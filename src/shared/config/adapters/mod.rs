@@ -223,7 +223,7 @@ mod tests {
                 crate::shared::env::domain::XdgDirs::new(
                     crate::shared::env::domain::XdgCacheHome::new(std::path::PathBuf::from("/tmp")),
                     crate::shared::env::domain::CrankyConfigDir::new(std::path::PathBuf::from(
-                        "/tmp/.config/cranky",
+                        "/tmp/elsewhere/cranky",
                     )),
                     crate::shared::env::domain::XdgRuntimeDir::new(std::path::PathBuf::from(
                         "/tmp",
@@ -236,7 +236,7 @@ mod tests {
         let adapter = ConfigAdapter::new(MockValidator, &app_env);
         assert_eq!(
             adapter.config_path,
-            std::path::Path::new("/tmp/.config/cranky/config.toml")
+            std::path::Path::new("/tmp/elsewhere/cranky/config.toml")
         );
     }
 
@@ -458,5 +458,25 @@ mod tests {
         };
         assert_eq!(err1.to_string(), "Failed to parse configuration: foo");
         assert_eq!(err2.to_string(), "Internal error: bar");
+    }
+
+    #[test]
+    fn test_config_adapter_watches_the_resolved_config_dir() {
+        crate::test_utils::block_on(async {
+            let home =
+                crate::test_utils::TestHome::with_config_dir("config-xdg", "elsewhere/cranky");
+            let path = home.config_dir().as_path().join("config.toml");
+            std::fs::create_dir_all(home.config_dir().as_path()).unwrap();
+            std::fs::write(&path, "root = { height = 50 }").unwrap();
+            let hub = SignalHub::new(Config::default());
+            let mut rx = hub.config_rx();
+            let adapter = ConfigAdapter::new(MockValidator, &home.env());
+            assert_eq!(adapter.load_initial().unwrap().root().height().value(), 50);
+            let _watcher = adapter.watch(&hub).unwrap();
+
+            std::fs::write(&path, "root = { height = 60 }").unwrap();
+
+            assert!(reaches_height(&mut rx, 60).await);
+        });
     }
 }

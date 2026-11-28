@@ -846,3 +846,23 @@ fn test_user_modules_are_searched_in_the_resolved_config_dir() {
         home.home().as_path().join("elsewhere/cranky/modules")
     );
 }
+
+#[test]
+fn test_a_user_module_in_the_resolved_config_dir_overrides_the_builtin() {
+    let home = TestHome::with_config_dir("builtins-xdg-override", "elsewhere/cranky");
+    write_user_module(&home, "clock.lua", &lua_text_module("moved"));
+
+    assert_eq!(found_text(&home, "clock", &EngineSelection::Auto), "moved");
+}
+
+#[test]
+fn test_watching_follows_the_resolved_config_dir() {
+    let home = TestHome::with_config_dir("builtins-xdg-watch", "elsewhere/cranky");
+    write_user_module(&home, "mine.lua", &lua_text_module("before"));
+    let (_watcher, rx) = watch(&home);
+
+    write_user_module(&home, "mine.lua", &lua_text_module("after"));
+
+    let names = reloads(&rx);
+    assert!(names.contains(&"mine".to_owned()), "{names:?}");
+}

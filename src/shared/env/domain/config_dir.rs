@@ -5,7 +5,8 @@ use std::path::PathBuf;
 /// The directory of the user's `config.toml`, `modules/` and `styles/`.
 ///
 /// It is `cranky` under `$XDG_CONFIG_HOME`, or under `~/.config` when that variable is unset,
-/// empty or not an absolute path, as the XDG Base Directory specification requires.
+/// empty, not valid Unicode or not an absolute path, as the XDG Base Directory specification
+/// requires.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CrankyConfigDir(PathBuf);
 impl CrankyConfigDir {
@@ -64,6 +65,19 @@ mod tests {
     fn test_config_dir_falls_back_to_home_when_relative() {
         assert_eq!(
             resolved(Some("relative/xdg")),
+            Path::new("/home/someone/.config/cranky")
+        );
+    }
+
+    #[test]
+    fn test_config_dir_keeps_an_absolute_xdg_config_home_with_a_trailing_slash() {
+        assert_eq!(resolved(Some("/etc/xdg/")), Path::new("/etc/xdg/cranky"));
+    }
+
+    #[test]
+    fn test_config_dir_treats_a_tilde_as_relative() {
+        assert_eq!(
+            resolved(Some("~")),
             Path::new("/home/someone/.config/cranky")
         );
     }

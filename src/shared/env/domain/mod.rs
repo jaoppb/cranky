@@ -85,7 +85,10 @@ impl HyprlandInstanceSignature {
     }
 }
 
-/// The XDG-derived directories: cache, cranky config and runtime.
+/// The directories derived from the XDG variables: cache, cranky config and runtime.
+///
+/// Unlike the other two, `config` is the `cranky` subdirectory of the config base, not
+/// `$XDG_CONFIG_HOME` itself.
 #[derive(Debug)]
 pub struct XdgDirs {
     cache: XdgCacheHome,

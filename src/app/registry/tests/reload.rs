@@ -100,12 +100,7 @@ fn a_reload_reports_a_script_that_is_gone() {
     let home = crate::test_utils::TestHome::new("registry");
     write_user_module(home.home().as_path(), "gone.lua", PLAIN_MODULE);
     let (mut registry, config, deps) = loaded_with(&home, "gone");
-    std::fs::remove_file(
-        home.home()
-            .as_path()
-            .join(".config/cranky/modules/gone.lua"),
-    )
-    .unwrap();
+    std::fs::remove_file(home.config_dir().as_path().join("modules/gone.lua")).unwrap();
 
     let gone = ModuleName::new("gone");
     let result = registry.reload_module(&gone, ModuleSetup::new(&config, &deps));
