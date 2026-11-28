@@ -42,7 +42,7 @@ Every recipe runs only inside the flake devShell (`nix develop`, or direnv with 
 | Tool pins | `just flake-update [input…]` (moves `flake.lock`, in a pull request of its own) |
 | Release | `just bump-version X.Y.Z` (see "Releasing" in `CONTRIBUTING.md`); `just release-check` builds the release tarball and the three AUR packages as `release-check.yml` does (needs docker) |
 
-`lefthook.yml` calls the recipes: `lint-fix` + `lint`, `arch-check`, and `loc-check` pre-commit; `check` pre-push.
+`lefthook.yml` calls the recipes: `lint-fix`, `fmt` and `lint` in sequence, `arch-check`, and `loc-check` pre-commit; `check` pre-push.
 
 ## Hard constraints (these fail the build, not just review)
 
