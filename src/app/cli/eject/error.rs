@@ -21,6 +21,10 @@ pub enum EjectError {
         /// Every name that can be ejected.
         valid: Vec<String>,
     },
+    /// A name was listed as a builtin, but its file cannot be read, as when the assets directory
+    /// has a directory or a file that is not UTF-8 under that name.
+    #[error("Cannot read the builtin {0}")]
+    Unreadable(String),
     /// `--with-style` was given for a module that has no style sheet of its name.
     #[error("The module {0} has no style sheet of the same name to eject with --with-style")]
     NoStyle(String),

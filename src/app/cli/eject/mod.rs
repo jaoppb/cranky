@@ -100,7 +100,7 @@ pub(in crate::app) enum Eject {
 /// Returns an [`EjectError`] when a name is unknown, a target exists without `--force`, or a file
 /// cannot be written.
 pub(super) fn run(cli: &Cli, env: AppEnvironment, eject: &Eject) -> Result<String, EjectError> {
-    let env = cli.apply_lenient(env)?;
+    let env = cli.apply(env)?;
     let files = plan::build(&env, eject)?;
     files.iter().try_for_each(File::write)?;
     Ok(files.iter().map(File::line).collect())

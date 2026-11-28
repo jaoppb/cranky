@@ -274,3 +274,122 @@ fn test_the_same_name_given_twice_is_written_once() {
 
     assert_eq!(output.lines().count(), 1);
 }
+
+#[test]
+fn test_a_module_without_a_style_sheet_fails_with_style_and_writes_nothing() {
+    let home = TestHome::new("eject-no-style");
+    write(&home.assets_path().join("widgets/solo.lua"), "-- solo");
+    let assets = home.assets_path();
+    let args = ["--assets-dir", assets.to_str().unwrap()];
+
+    let error = eject(
+        &home,
+        &[
+            &args[..],
+            &["module", "eject", "clock", "solo", "--with-style"],
+        ]
+        .concat(),
+    )
+    .unwrap_err();
+
+    assert!(
+        matches!(&error, EjectError::NoStyle(name) if name == "solo"),
+        "{error}"
+    );
+    assert!(!modules_dir(&home).exists() && !styles_dir(&home).exists());
+}
+
+#[test]
+fn test_with_style_refuses_when_only_the_style_target_exists() {
+    let home = TestHome::new("eject-style-conflict");
+    let sheet = styles_dir(&home).join("clock.css");
+    write(&sheet, "/* mine */");
+
+    let error = eject(&home, &["module", "eject", "clock", "--with-style"]).unwrap_err();
+
+    assert!(
+        matches!(&error, EjectError::Exists(paths) if paths.as_slice() == std::slice::from_ref(&sheet)),
+        "{error}"
+    );
+    assert_eq!(std::fs::read_to_string(sheet).unwrap(), "/* mine */");
+    assert!(!modules_dir(&home).exists());
+}
+
+#[test]
+fn test_style_eject_and_all_refuse_over_existing_files() {
+    let home = TestHome::new("eject-style-refuse");
+    let sheet = styles_dir(&home).join("base.css");
+    write(&sheet, "/* mine */");
+
+    let named = eject(&home, &["style", "eject", "base"]).unwrap_err();
+    let all = eject(&home, &["style", "eject", "--all"]).unwrap_err();
+
+    assert!(matches!(named, EjectError::Exists(_)));
+    assert!(matches!(all, EjectError::Exists(_)));
+    assert_eq!(names_in(&styles_dir(&home)), ["base.css"]);
+}
+
+#[test]
+fn test_all_with_the_rhai_engine_ejects_rhai_scripts_only() {
+    let home = TestHome::new("eject-all-rhai");
+
+    eject(&home, &["module", "eject", "--all", "--engine", "rhai"]).unwrap();
+
+    let names = names_in(&modules_dir(&home));
+    assert_eq!(names.len(), 7);
+    assert!(
+        names.iter().all(|name| Path::new(name)
+            .extension()
+            .is_some_and(|extension| extension == "rhai")),
+        "{names:?}"
+    );
+}
+
+#[test]
+fn test_a_file_that_cannot_be_written_names_its_path() {
+    let home = TestHome::new("eject-write-error");
+    write(&modules_dir(&home), "a file where the directory belongs");
+
+    let error = eject(&home, &["module", "eject", "clock"]).unwrap_err();
+
+    assert!(
+        matches!(&error, EjectError::Write { path, .. } if path.ends_with("modules/clock.lua")),
+        "{error}"
+    );
+}
+
+#[test]
+fn test_a_listed_builtin_that_cannot_be_read_is_an_error_not_a_silent_skip() {
+    let home = TestHome::new("eject-unreadable");
+    std::fs::create_dir_all(home.assets_path().join("widgets/odd.lua")).unwrap();
+    std::fs::create_dir_all(home.assets_path().join("styles/odd.css")).unwrap();
+    let assets = home.assets_path();
+    let assets = assets.to_str().unwrap();
+
+    let module = eject(&home, &["--assets-dir", assets, "module", "eject", "odd"]);
+    let style = eject(&home, &["--assets-dir", assets, "style", "eject", "odd"]);
+
+    assert!(matches!(module, Err(EjectError::Unreadable(_))));
+    assert!(matches!(style, Err(EjectError::Unreadable(_))));
+}
+
+#[test]
+fn test_a_mistyped_assets_dir_is_an_error_not_the_binarys_copy() {
+    let home = TestHome::new("eject-bad-assets");
+    let missing = home.path().join("no-such-dir");
+
+    let error = eject(
+        &home,
+        &[
+            "--assets-dir",
+            missing.to_str().unwrap(),
+            "module",
+            "eject",
+            "clock",
+        ],
+    )
+    .unwrap_err();
+
+    assert!(matches!(error, EjectError::Cli(_)), "{error}");
+    assert!(!modules_dir(&home).exists());
+}

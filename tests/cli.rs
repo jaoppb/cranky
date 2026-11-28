@@ -326,6 +326,7 @@ fn new_home() -> PathBuf {
     static NEXT: AtomicUsize = AtomicUsize::new(0);
     let sequence = NEXT.fetch_add(1, Ordering::Relaxed);
     let home = std::env::temp_dir().join(format!("cranky-eject-{}-{sequence}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&home);
     std::fs::create_dir_all(&home).unwrap();
     home
 }
@@ -365,4 +366,20 @@ fn test_ejecting_an_unknown_name_exits_1_and_lists_the_valid_names() {
         stderr(&unknown)
     );
     assert!(!written);
+}
+
+#[test]
+fn test_config_eject_writes_the_file_the_config_option_names() {
+    let home = new_home();
+    let target = home.join("elsewhere/mine.toml");
+
+    let ejected = cranky_in(
+        &home,
+        &["config", "eject", "--config", target.to_str().unwrap()],
+    );
+    let text = std::fs::read_to_string(&target).unwrap_or_default();
+    std::fs::remove_dir_all(&home).unwrap();
+
+    assert_eq!(ejected.status.code(), Some(0), "{}", stderr(&ejected));
+    assert!(text.contains("[root]"), "{text}");
 }

@@ -30,6 +30,13 @@ impl File {
         std::fs::write(&self.path, &self.text)
     }
 
+    fn new(path: PathBuf, text: &str) -> Self {
+        Self {
+            path,
+            text: text.to_owned(),
+        }
+    }
+
     /// The line the command prints once the file is written.
     pub(super) fn line(&self) -> String {
         format!("{}\n", self.path.display())
@@ -66,12 +73,11 @@ fn modules(
     let valid = assets::builtin_module_names(env, &[extension]);
     let mut files = Vec::new();
     for name in names(selection, valid, "module")? {
-        let script = assets::builtin_script(env, &name, extension);
-        let path = env
-            .config_dir()
-            .modules_dir()
-            .join(format!("{name}.{extension}"));
-        files.extend(script.map(|asset| File::new(path, asset.source())));
+        let file = format!("{name}.{extension}");
+        let script = assets::builtin_script(env, &name, extension)
+            .ok_or_else(|| EjectError::Unreadable(file.clone()))?;
+        let path = env.config_dir().modules_dir().join(file);
+        files.push(File::new(path, script.source()));
         if styles == Styles::Include {
             files.push(style_sheet(env, &name).ok_or(EjectError::NoStyle(name))?);
         }
@@ -82,10 +88,12 @@ fn modules(
 /// The style sheets of `selection`.
 fn style_sheets(env: &AppEnvironment, selection: &Selection) -> Result<Vec<File>, EjectError> {
     let valid = assets::builtin_style_names(env);
-    Ok(names(selection, valid, "style sheet")?
-        .iter()
-        .filter_map(|name| style_sheet(env, name))
-        .collect())
+    names(selection, valid, "style sheet")?
+        .into_iter()
+        .map(|name| {
+            style_sheet(env, &name).ok_or_else(|| EjectError::Unreadable(format!("{name}.css")))
+        })
+        .collect()
 }
 
 /// The builtin style sheet `name`, as the file it is ejected to.
@@ -140,13 +148,4 @@ fn refuse_existing(files: Vec<File>, overwrite: Overwrite) -> Result<Vec<File>, 
         return Err(EjectError::Exists(existing));
     }
     Ok(files)
-}
-
-impl File {
-    fn new(path: PathBuf, text: &str) -> Self {
-        Self {
-            path,
-            text: text.to_owned(),
-        }
-    }
 }

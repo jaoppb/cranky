@@ -73,13 +73,9 @@ fn flag(name: &'static str, help: impl Into<clap::builder::StyledStr>) -> Arg {
 
 /// The `module eject` command `leaf` names.
 pub(in crate::app::cli) fn parse_module(leaf: &ArgMatches) -> Result<Eject, clap::Error> {
-    let engine = leaf.try_get_one::<String>(ENGINE).map_err(internal_error)?;
     Ok(Eject::Module {
         selection: selection(leaf)?,
-        engine: match engine.map(String::as_str) {
-            Some("rhai") => Engine::Rhai,
-            _ => Engine::Lua,
-        },
+        engine: engine(leaf)?,
         styles: if leaf.get_flag(WITH_STYLE) {
             Styles::Include
         } else {
@@ -87,6 +83,19 @@ pub(in crate::app::cli) fn parse_module(leaf: &ArgMatches) -> Result<Eject, clap
         },
         overwrite: overwrite(leaf),
     })
+}
+
+/// The `--engine` value: the parser only lets `lua` and `rhai` through.
+fn engine(leaf: &ArgMatches) -> Result<Engine, clap::Error> {
+    let engine = leaf.try_get_one::<String>(ENGINE).map_err(internal_error)?;
+    match engine.map(String::as_str) {
+        Some("lua") => Ok(Engine::Lua),
+        Some("rhai") => Ok(Engine::Rhai),
+        other => Err(clap::Error::raw(
+            clap::error::ErrorKind::InvalidValue,
+            format!("unsupported engine {other:?}"),
+        )),
+    }
 }
 
 /// The `style eject` command `leaf` names.
