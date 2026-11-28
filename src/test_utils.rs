@@ -120,6 +120,22 @@ impl TestHome {
         build_env(&self.dir, self.env.config_dir().as_path())
     }
 
+    /// The directory [`Self::assets_env`] reads builtins from, `assets` under the home; it is not
+    /// created.
+    #[must_use]
+    pub(crate) fn assets_path(&self) -> std::path::PathBuf {
+        self.dir.join("assets")
+    }
+
+    /// An environment with the same directories that also reads builtins from
+    /// [`Self::assets_path`], as `--assets-dir` does.
+    #[must_use]
+    pub(crate) fn assets_env(&self) -> std::sync::Arc<crate::shared::env::domain::AppEnvironment> {
+        std::sync::Arc::new(self.fresh_env().with_assets_dir(
+            crate::shared::env::domain::AssetsDir::new(self.assets_path()),
+        ))
+    }
+
     /// The home directory itself.
     #[must_use]
     pub(crate) fn path(&self) -> &std::path::Path {

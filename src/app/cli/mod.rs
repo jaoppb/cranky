@@ -4,7 +4,7 @@
 //! errors, so the parser is built with clap's builder API. Clap types stay in this module; the
 //! rest of the app sees plain paths and names through [`AppEnvironment`].
 
-use crate::shared::env::domain::{AppEnvironment, InstanceName};
+use crate::shared::env::domain::{AppEnvironment, AssetsDir, AssetsDirError, InstanceName};
 use clap::builder::{OsStringValueParser, TypedValueParser};
 use clap::error::ErrorKind;
 use clap::{Arg, ArgMatches, Command as ClapCommand};
@@ -12,6 +12,7 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use thiserror::Error;
 
+const ASSETS_DIR: &str = "assets-dir";
 const CONFIG: &str = "config";
 const INSTANCE: &str = "instance";
 const RUN: &str = "run";
@@ -22,6 +23,9 @@ pub enum CliError {
     /// A relative `--config` path cannot be made absolute without the current directory.
     #[error("Cannot resolve the --config path against the working directory: {0}")]
     WorkingDirectory(std::io::Error),
+    /// `--assets-dir` names something that is not an existing directory.
+    #[error("{0}")]
+    AssetsDir(#[from] AssetsDirError),
 }
 
 /// What cranky does; bare `cranky` is [`Command::Run`].
@@ -38,6 +42,7 @@ pub(super) enum Command {
 #[derive(Debug)]
 pub(super) struct Cli {
     config: Option<PathBuf>,
+    assets_dir: Option<PathBuf>,
     instance: Option<InstanceName>,
     command: Command,
 }
@@ -53,6 +58,7 @@ fn parser() -> ClapCommand {
              command, before or after it.",
         )
         .arg(config_arg())
+        .arg(assets_dir_arg())
         .arg(instance_arg())
         .subcommand(ClapCommand::new(RUN).about("Starts the bar; what `cranky` does by default"))
 }
@@ -69,6 +75,22 @@ fn config_arg() -> Arg {
         .help(
             "The configuration file; it must exist. Default: config.toml in the config \
              directory ($XDG_CONFIG_HOME/cranky, or ~/.config/cranky)",
+        )
+}
+
+/// `--assets-dir` and `CRANKY_ASSETS_DIR`; an empty value counts as not given, like `--config`.
+fn assets_dir_arg() -> Arg {
+    Arg::new(ASSETS_DIR)
+        .long(ASSETS_DIR)
+        .env("CRANKY_ASSETS_DIR")
+        .value_name("DIR")
+        .global(true)
+        .value_parser(OsStringValueParser::new().map(PathBuf::from))
+        .help(
+            "Read the builtin widgets and styles from DIR, which must exist and is laid out \
+             like the repository's assets/ (widgets/ and styles/), and watch it. A user override \
+             still wins and a file missing from DIR comes from the binary. Default: unset, \
+             everything comes from the binary",
         )
 }
 
@@ -109,11 +131,15 @@ impl Cli {
         let config = matches
             .try_get_one::<PathBuf>(CONFIG)
             .map_err(internal_error)?;
+        let assets_dir = matches
+            .try_get_one::<PathBuf>(ASSETS_DIR)
+            .map_err(internal_error)?;
         let instance = matches
             .try_get_one::<InstanceName>(INSTANCE)
             .map_err(internal_error)?;
         Ok(Self {
             config: config.cloned(),
+            assets_dir: assets_dir.cloned(),
             instance: instance.cloned(),
             command: command_of(&matches)?,
         })
@@ -132,26 +158,37 @@ impl Cli {
     /// Returns [`CliError::WorkingDirectory`] when the current directory is needed to make a
     /// relative path absolute and cannot be read.
     pub(super) fn config_file(&self) -> Result<Option<PathBuf>, CliError> {
-        let Some(path) = self
-            .config
-            .as_ref()
-            .filter(|path| !path.as_os_str().is_empty())
-        else {
-            return Ok(None);
-        };
-        std::path::absolute(path)
-            .map(Some)
-            .map_err(CliError::WorkingDirectory)
+        given_path(self.config.as_ref())
     }
 
-    /// Applies the chosen config file and instance on top of the environment read at startup.
+    /// The `--assets-dir` directory, absolute, checked to exist; an empty value counts as not
+    /// given, so everything comes from the binary.
     ///
     /// # Errors
     ///
-    /// Returns a [`CliError`] when the config path cannot be resolved.
+    /// Returns [`CliError::WorkingDirectory`] when a relative path cannot be made absolute and
+    /// [`CliError::AssetsDir`] when the path is not an existing directory.
+    pub(super) fn assets_dir(&self) -> Result<Option<AssetsDir>, CliError> {
+        let Some(path) = given_path(self.assets_dir.as_ref())? else {
+            return Ok(None);
+        };
+        Ok(Some(AssetsDir::open(path)?))
+    }
+
+    /// Applies the chosen config file, assets directory and instance on top of the environment
+    /// read at startup.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliError`] when the config path cannot be resolved or the assets directory is
+    /// not usable.
     pub(super) fn apply(&self, env: AppEnvironment) -> Result<AppEnvironment, CliError> {
         let env = match self.config_file()? {
             Some(path) => env.with_config_file(path),
+            None => env,
+        };
+        let env = match self.assets_dir()? {
+            Some(dir) => env.with_assets_dir(dir),
             None => env,
         };
         Ok(match &self.instance {
@@ -159,6 +196,16 @@ impl Cli {
             None => env,
         })
     }
+}
+
+/// A path option as an absolute path; none when it was not given or is empty.
+fn given_path(path: Option<&PathBuf>) -> Result<Option<PathBuf>, CliError> {
+    let Some(path) = path.filter(|path| !path.as_os_str().is_empty()) else {
+        return Ok(None);
+    };
+    std::path::absolute(path)
+        .map(Some)
+        .map_err(CliError::WorkingDirectory)
 }
 
 /// The command a parsed command line names; none means `run`.

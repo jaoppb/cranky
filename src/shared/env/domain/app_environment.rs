@@ -1,7 +1,7 @@
 //! The environment the app runs in, bundled once at startup.
 use super::{
-    ConfigFile, CrankyConfigDir, HyprlandInstanceSignature, InstanceName, InstanceNameError,
-    RustLog, XdgCacheHome, XdgRuntimeDir,
+    AssetsDir, ConfigFile, CrankyConfigDir, HyprlandInstanceSignature, InstanceName,
+    InstanceNameError, RustLog, XdgCacheHome, XdgRuntimeDir,
 };
 use std::path::PathBuf;
 
@@ -49,6 +49,7 @@ pub struct AppEnvironment {
     rust_log: RustLog,
     hyprland_instance_signature: Option<HyprlandInstanceSignature>,
     config_file: Option<PathBuf>,
+    assets_dir: Option<AssetsDir>,
     instance: Option<InstanceName>,
     wayland_display: Option<String>,
 }
@@ -66,6 +67,7 @@ impl AppEnvironment {
             rust_log,
             hyprland_instance_signature,
             config_file: None,
+            assets_dir: None,
             instance: None,
             wayland_display: None,
         }
@@ -75,6 +77,14 @@ impl AppEnvironment {
     #[must_use]
     pub fn with_config_file(mut self, path: PathBuf) -> Self {
         self.config_file = Some(path);
+        self
+    }
+
+    /// Reads the builtin widgets and styles from `dir` before the copy in the binary; the user's
+    /// own overrides in the config directory still win.
+    #[must_use]
+    pub fn with_assets_dir(mut self, dir: AssetsDir) -> Self {
+        self.assets_dir = Some(dir);
         self
     }
 
@@ -101,6 +111,13 @@ impl AppEnvironment {
             || ConfigFile::Default(self.config_dir().as_path().join("config.toml")),
             ConfigFile::Explicit,
         )
+    }
+
+    /// The directory of builtin widgets and styles that replaces the binary's copy, when one was
+    /// given.
+    #[must_use]
+    pub const fn assets_dir(&self) -> Option<&AssetsDir> {
+        self.assets_dir.as_ref()
     }
 
     /// The name of this instance: the explicit one, else `$WAYLAND_DISPLAY`.
@@ -201,6 +218,15 @@ mod tests {
             env.config_file(),
             ConfigFile::Explicit(PathBuf::from("/tmp/dev.toml"))
         );
+        assert_eq!(env.config_dir().as_path(), Path::new("/cfg/cranky"));
+    }
+
+    #[test]
+    fn test_no_assets_dir_is_the_default_and_a_given_one_is_kept() {
+        assert_eq!(plain_env().assets_dir(), None);
+        let dir = AssetsDir::new(PathBuf::from("/repo/assets"));
+        let env = plain_env().with_assets_dir(dir.clone());
+        assert_eq!(env.assets_dir(), Some(&dir));
         assert_eq!(env.config_dir().as_path(), Path::new("/cfg/cranky"));
     }
 

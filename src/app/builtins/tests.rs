@@ -7,6 +7,7 @@ use crate::shared::config::domain::{Config, EngineId, EngineSelection, ModuleCon
 use crate::shared::events::signals::{SignalHub, SignalKind};
 use crate::shared::primitives::{FunctionName, ModuleOptions, MonitorId};
 use crate::test_utils::TestHome;
+use std::fs;
 
 fn get_test_env() -> crate::test_utils::TestHome {
     crate::test_utils::TestHome::new("builtins")

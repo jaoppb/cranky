@@ -1,0 +1,198 @@
+//! Tests of the module lookup and watch with an assets directory: user dir, then assets dir,
+//! then the binary.
+
+use super::*;
+use crate::shared::config::domain::{EngineId, EngineSelection};
+use crate::shared::primitives::ModuleName;
+use crate::test_utils::TestHome;
+use std::fs;
+
+fn write(dir: &Path, file: &str, source: &str) {
+    fs::create_dir_all(dir).unwrap();
+    fs::write(dir.join(file), source).unwrap();
+}
+
+fn user_dir(home: &TestHome) -> std::path::PathBuf {
+    home.config_dir().as_path().join("modules")
+}
+
+fn widgets_dir(home: &TestHome) -> std::path::PathBuf {
+    home.assets_path().join("widgets")
+}
+
+fn lua_text(text: &str) -> String {
+    format!("function render(monitor) return ui.text(\"{text}\") end")
+}
+
+fn rhai_text(text: &str) -> String {
+    format!("fn render(monitor) {{ ui.text(\"{text}\") }}")
+}
+
+/// The text the module `clock` renders, as found for `selection` in `home`'s assets environment.
+fn clock_text(home: &TestHome, selection: &EngineSelection) -> String {
+    let name = ModuleName::new("clock");
+    let mut module =
+        BuiltinModules::find_module(&name, selection, home.assets_env().as_ref()).unwrap();
+    module
+        .init(
+            &crate::shared::config::domain::ModuleConfig::new(
+                name,
+                crate::shared::primitives::ModuleOptions::default(),
+            ),
+            &crate::shared::config::domain::Config::default(),
+        )
+        .unwrap();
+    let node = module.render(&crate::shared::primitives::MonitorId::new("DP-1"));
+    let crate::features::vdom::domain::VNodeKind::Text { text } = node.kind() else {
+        panic!("expected a text node, got {:?}", node.kind());
+    };
+    text.as_str().to_owned()
+}
+
+#[test]
+fn test_a_module_comes_from_the_user_then_the_assets_dir_then_the_binary() {
+    let home = TestHome::new("builtins-assets-order");
+    let auto = EngineSelection::Auto;
+    write(&widgets_dir(&home), "clock.lua", &lua_text("assets"));
+    assert_eq!(clock_text(&home, &auto), "assets");
+
+    write(&user_dir(&home), "clock.lua", &lua_text("user"));
+    assert_eq!(clock_text(&home, &auto), "user");
+}
+
+#[test]
+fn test_a_module_missing_from_the_assets_dir_falls_back_to_the_embedded_one() {
+    let home = TestHome::new("builtins-assets-fallback");
+    fs::create_dir_all(widgets_dir(&home)).unwrap();
+
+    let module = BuiltinModules::find_module(
+        &ModuleName::new("clock"),
+        &EngineSelection::Auto,
+        home.assets_env().as_ref(),
+    );
+
+    assert!(module.is_ok());
+}
+
+/// The assets directory beats the binary for every engine before the binary is tried: an
+/// assets Rhai clock wins over the embedded Lua one, as a user one does.
+#[test]
+fn test_an_assets_script_of_any_engine_beats_the_embedded_builtin() {
+    let home = TestHome::new("builtins-assets-engine");
+    write(&widgets_dir(&home), "clock.rhai", &rhai_text("assets rhai"));
+
+    assert_eq!(clock_text(&home, &EngineSelection::Auto), "assets rhai");
+}
+
+#[test]
+fn test_a_user_script_of_any_engine_beats_an_assets_script() {
+    let home = TestHome::new("builtins-assets-user-engine");
+    write(&widgets_dir(&home), "clock.lua", &lua_text("assets lua"));
+    write(&user_dir(&home), "clock.rhai", &rhai_text("user rhai"));
+
+    assert_eq!(clock_text(&home, &EngineSelection::Auto), "user rhai");
+}
+
+#[test]
+fn test_an_explicit_engine_ignores_the_assets_script_of_the_other_one() {
+    let home = TestHome::new("builtins-assets-explicit");
+    write(&widgets_dir(&home), "clock.lua", &lua_text("assets lua"));
+    write(&widgets_dir(&home), "clock.rhai", &rhai_text("assets rhai"));
+
+    let rhai = EngineSelection::Explicit(EngineId::new("rhai"));
+    assert_eq!(clock_text(&home, &rhai), "assets rhai");
+}
+
+/// A script in the assets directory that does not load is skipped for the binary's copy.
+#[test]
+fn test_a_broken_assets_script_falls_through_to_the_embedded_one() {
+    let home = TestHome::new("builtins-assets-broken");
+    write(&widgets_dir(&home), "clock.rhai", "fn render(monitor) {");
+
+    let rhai = EngineSelection::Explicit(EngineId::new("rhai"));
+    let module =
+        BuiltinModules::find_module(&ModuleName::new("clock"), &rhai, home.assets_env().as_ref())
+            .unwrap();
+
+    assert_eq!(
+        module
+            .render(&crate::shared::primitives::MonitorId::new("DP-1"))
+            .tag(),
+        crate::features::vdom::domain::NodeTag::Text
+    );
+}
+
+#[test]
+fn test_without_an_assets_dir_the_assets_folder_is_not_read() {
+    let home = TestHome::new("builtins-assets-unset");
+    write(&widgets_dir(&home), "mine.lua", &lua_text("assets"));
+    let name = ModuleName::new("mine");
+
+    let without = BuiltinModules::find_module(&name, &EngineSelection::Auto, home.env().as_ref());
+    let with =
+        BuiltinModules::find_module(&name, &EngineSelection::Auto, home.assets_env().as_ref());
+
+    assert!(matches!(without, Err(BuiltinError::ModuleNotFound { .. })));
+    assert!(with.is_ok());
+}
+
+/// Every module the commands asked to reload until none arrives for two seconds.
+fn reloads(rx: &std::sync::mpsc::Receiver<crate::app::commands::SystemCommand>) -> Vec<String> {
+    let mut names = Vec::new();
+    while let Ok(command) = rx.recv_timeout(std::time::Duration::from_secs(2)) {
+        let crate::app::commands::SystemCommand::ReloadModule(name) = command else {
+            panic!("expected a module reload, got {command:?}");
+        };
+        names.push(name.as_str().to_owned());
+    }
+    names
+}
+
+fn watch(
+    home: &TestHome,
+) -> (
+    Box<dyn notify::Watcher>,
+    std::sync::mpsc::Receiver<crate::app::commands::SystemCommand>,
+) {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let sender = move |command: crate::app::commands::SystemCommand| {
+        let _ = tx.send(command);
+    };
+    let watcher =
+        BuiltinModules::watch_scripts(std::sync::Arc::new(sender), home.assets_env().as_ref())
+            .unwrap();
+    (watcher, rx)
+}
+
+#[test]
+fn test_watching_reloads_a_script_modified_in_the_assets_dir() {
+    let home = TestHome::new("builtins-assets-watch");
+    write(&widgets_dir(&home), "mine.lua", &lua_text("before"));
+    let (_watcher, rx) = watch(&home);
+
+    write(&widgets_dir(&home), "mine.lua", &lua_text("after"));
+
+    let names = reloads(&rx);
+    assert!(names.contains(&"mine".to_owned()), "{names:?}");
+}
+
+#[test]
+fn test_watching_still_reloads_the_user_directory_next_to_the_assets_dir() {
+    let home = TestHome::new("builtins-assets-watch-both");
+    write(&widgets_dir(&home), "theirs.lua", &lua_text("before"));
+    write(&user_dir(&home), "mine.lua", &lua_text("before"));
+    let (_watcher, rx) = watch(&home);
+
+    write(&user_dir(&home), "mine.lua", &lua_text("after"));
+
+    let names = reloads(&rx);
+    assert!(names.contains(&"mine".to_owned()), "{names:?}");
+}
+
+#[test]
+fn test_watching_starts_when_the_assets_dir_has_no_widgets_folder() {
+    let home = TestHome::new("builtins-assets-watch-empty");
+    fs::create_dir_all(home.assets_path()).unwrap();
+    // `watch` fails the test when `watch_scripts` returns an error.
+    let _started = watch(&home);
+}

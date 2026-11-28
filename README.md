@@ -75,6 +75,7 @@ Cranky looks for its configuration file at `config.toml` in its config directory
 | Option | Variable | Meaning |
 | --- | --- | --- |
 | `--config <path>` | `CRANKY_CONFIG` | The configuration file. The flag wins over the variable, the variable over `config.toml` in the config directory, and that over the default bundled in the binary. A path you name must exist: a missing file stops the start instead of falling back to the bundled default. A relative path is read from the directory you start `cranky` in, and an empty value counts as not given. Only the file changes: `modules/` and `styles/` still come from the config directory, and the file is watched for edits wherever it is. |
+| `--assets-dir <dir>` | `CRANKY_ASSETS_DIR` | Reads the builtin widgets and styles from `<dir>`, laid out like this repository's [`assets/`](assets) (`widgets/` and `styles/`), instead of from the binary, and reloads them when a file in it changes. The flag wins over the variable. The directory must exist, and a missing `widgets/` or `styles/` inside it is fine. A relative path is read from the directory you start `cranky` in, and an empty value counts as not given. Without it, the builtins come from the binary. |
 | `--instance <name>` | `CRANKY_INSTANCE` | The name of this bar, made of letters, digits, `.`, `_` and `-`; anything else is a usage error (exit code 2). Default: `$WAYLAND_DISPLAY`. It is parsed now and names the control socket of a later release. |
 
 ```toml
@@ -120,7 +121,7 @@ show_icon = true
 
 ## 🧩 Writing a module
 
-The built-in modules (`bar`, `workspace`, `clock`, `calendar`, `metrics`, `mpris`, `systray`) and their stylesheets are built into the binary, so nothing is installed or copied on first run. Versions before 0.15 deployed them to `~/.local/share/cranky`; cranky no longer reads or writes that folder, and you can delete it. A file with the same name in `modules/` or `styles/` of the config directory (`~/.config/cranky` by default) takes precedence, and a new name adds a module you can place in `[root]` like any other.
+The built-in modules (`bar`, `workspace`, `clock`, `calendar`, `metrics`, `mpris`, `systray`) and their stylesheets are built into the binary, so nothing is installed or copied on first run. Versions before 0.15 deployed them to `~/.local/share/cranky`; cranky no longer reads or writes that folder, and you can delete it. A file with the same name in `modules/` or `styles/` of the config directory (`~/.config/cranky` by default) takes precedence, and a new name adds a module you can place in `[root]` like any other. With `--assets-dir`, the order is your config directory, then that directory, then the binary.
 
 A module is a Lua (`.lua`) or Rhai (`.rhai`) script that defines four functions:
 
