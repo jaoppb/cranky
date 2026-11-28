@@ -19,7 +19,7 @@ fn registry_with_user_styles(
     home: &crate::test_utils::TestHome,
     sheets: &[(&str, &str)],
 ) -> ModuleRegistry {
-    let dir = home.home().as_path().join(".config/cranky/styles");
+    let dir = home.config_dir().as_path().join("styles");
     std::fs::create_dir_all(&dir).unwrap();
     for (name, css) in sheets {
         std::fs::write(dir.join(format!("{name}.css")), css).unwrap();

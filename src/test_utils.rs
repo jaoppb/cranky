@@ -90,6 +90,17 @@ impl TestHome {
     /// Panics if the temporary directory can't be created.
     #[must_use]
     pub(crate) fn new(label: &str) -> Self {
+        Self::with_config_dir(label, ".config/cranky")
+    }
+
+    /// Like [`Self::new`], but the cranky config directory is `config` under the home, as if
+    /// `XDG_CONFIG_HOME` pointed elsewhere.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the temporary directory can't be created.
+    #[must_use]
+    pub(crate) fn with_config_dir(label: &str, config: &str) -> Self {
         static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let sequence = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!(
@@ -102,8 +113,11 @@ impl TestHome {
         let env = std::sync::Arc::new(crate::shared::env::domain::AppEnvironment::new(
             crate::shared::env::domain::BaseDirectories::new(
                 crate::shared::env::domain::HomeDir::new(dir.clone()),
-                crate::shared::env::domain::XdgCacheHome::new(dir.join("cache")),
-                crate::shared::env::domain::XdgRuntimeDir::new(dir.join("runtime")),
+                crate::shared::env::domain::XdgDirs::new(
+                    crate::shared::env::domain::XdgCacheHome::new(dir.join("cache")),
+                    crate::shared::env::domain::CrankyConfigDir::new(dir.join(config)),
+                    crate::shared::env::domain::XdgRuntimeDir::new(dir.join("runtime")),
+                ),
             ),
             crate::shared::env::domain::RustLog::new(String::new()),
             None,

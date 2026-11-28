@@ -519,7 +519,7 @@ fn test_builtin_error_display() {
 
 /// Writes `source` as the module script `file` in the user module directory of `home`.
 fn write_user_module(home: &crate::test_utils::TestHome, file: &str, source: &str) {
-    let dir = home.home().as_path().join(".config/cranky/modules");
+    let dir = home.config_dir().as_path().join("modules");
     fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join(file), source).unwrap();
 }
@@ -653,7 +653,7 @@ fn test_watching_reloads_a_script_modified_in_either_module_directory() {
 fn test_watching_ignores_removals_and_creations() {
     let home = get_test_env();
     write_user_module(&home, "gone.lua", &lua_text_module("gone"));
-    let user = home.home().as_path().join(".config/cranky/modules");
+    let user = home.config_dir().as_path().join("modules");
     let (_watcher, rx) = watch(&home);
 
     fs::remove_file(user.join("gone.lua")).unwrap();
@@ -833,4 +833,36 @@ fn test_calendar_fills_its_host_lua_and_rhai() {
         laid_out[0], laid_out[1],
         "lua and rhai must lay out identically"
     );
+}
+
+#[test]
+fn test_user_modules_are_searched_in_the_resolved_config_dir() {
+    let home = TestHome::with_config_dir("builtins-xdg", "elsewhere/cranky");
+
+    let dirs = module_dirs(&home);
+
+    assert_eq!(
+        dirs[0],
+        home.home().as_path().join("elsewhere/cranky/modules")
+    );
+}
+
+#[test]
+fn test_a_user_module_in_the_resolved_config_dir_overrides_the_builtin() {
+    let home = TestHome::with_config_dir("builtins-xdg-override", "elsewhere/cranky");
+    write_user_module(&home, "clock.lua", &lua_text_module("moved"));
+
+    assert_eq!(found_text(&home, "clock", &EngineSelection::Auto), "moved");
+}
+
+#[test]
+fn test_watching_follows_the_resolved_config_dir() {
+    let home = TestHome::with_config_dir("builtins-xdg-watch", "elsewhere/cranky");
+    write_user_module(&home, "mine.lua", &lua_text_module("before"));
+    let (_watcher, rx) = watch(&home);
+
+    write_user_module(&home, "mine.lua", &lua_text_module("after"));
+
+    let names = reloads(&rx);
+    assert!(names.contains(&"mine".to_owned()), "{names:?}");
 }

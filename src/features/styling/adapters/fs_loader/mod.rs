@@ -1,6 +1,6 @@
 //! Loads, watches and composes the stylesheets modules declare.
 //!
-//! A sheet comes from `~/.config/cranky/styles/` (user overrides), then the deployed builtins in
+//! A sheet comes from `styles/` in the cranky config directory (user overrides), then the deployed builtins in
 //! `~/.local/share/cranky/styles/`, then the embedded copies; both directories are watched for hot
 //! reload, and a module's sheets are composed into one resolver.
 
@@ -68,9 +68,9 @@ impl FsStyleLoader {
             .map(|(_, content)| *content)
     }
 
-    /// The directory of the user's overriding sheets, `~/.config/cranky/styles`.
+    /// The directory of the user's overriding sheets, `styles/` under the cranky config directory.
     fn user_styles_dir(&self) -> PathBuf {
-        PathBuf::from(self.app_env.home().as_path()).join(".config/cranky/styles")
+        self.app_env.config_dir().as_path().join("styles")
     }
 
     /// The directory the built-in sheets are deployed to, `~/.local/share/cranky/styles`.
@@ -222,7 +222,6 @@ mod tests {
         FsStyleLoader::new(home.env()).load_stylesheet(&StyleSheetName::new(name)?)
     }
 
-    const USER_DIR: &str = ".config/cranky/styles";
     const SHARE_DIR: &str = ".local/share/cranky/styles";
 
     #[test]
@@ -235,7 +234,11 @@ mod tests {
         );
         assert_eq!(load(&home, "base").unwrap(), "/* share */");
 
-        write_style(&home.home().as_path().join(USER_DIR), "base", "/* user */");
+        write_style(
+            &home.config_dir().as_path().join("styles"),
+            "base",
+            "/* user */",
+        );
         assert_eq!(load(&home, "base").unwrap(), "/* user */");
     }
 
@@ -251,7 +254,11 @@ mod tests {
     #[test]
     fn stylesheet_with_no_builtin_is_loaded_from_disk() {
         let home = TestHome::new("styling");
-        write_style(&home.home().as_path().join(USER_DIR), "mine", "/* mine */");
+        write_style(
+            &home.config_dir().as_path().join("styles"),
+            "mine",
+            "/* mine */",
+        );
         assert_eq!(load(&home, "mine").unwrap(), "/* mine */");
     }
 
@@ -372,7 +379,7 @@ mod tests {
     #[test]
     fn watching_reloads_a_sheet_modified_in_either_style_directory() {
         let home = TestHome::new("styling");
-        let user = home.home().as_path().join(USER_DIR);
+        let user = home.config_dir().as_path().join("styles");
         let share = home.home().as_path().join(SHARE_DIR);
         fs::create_dir_all(&user).unwrap();
         fs::create_dir_all(&share).unwrap();
@@ -389,7 +396,7 @@ mod tests {
     #[test]
     fn watching_ignores_removals_creations_and_names_that_are_not_sheet_names() {
         let home = TestHome::new("styling");
-        let user = home.home().as_path().join(USER_DIR);
+        let user = home.config_dir().as_path().join("styles");
         write_style(&user, "gone", "/* gone */");
         let (_watcher, rx) = watch(&home);
 
@@ -409,5 +416,30 @@ mod tests {
         let home = TestHome::new("styling");
         // `watch` fails the test when `watch_styles` returns an error.
         let _started = watch(&home);
+    }
+
+    #[test]
+    fn user_stylesheet_is_read_from_the_resolved_config_dir() {
+        let home = TestHome::with_config_dir("styling-xdg", "elsewhere/cranky");
+        write_style(
+            &home.home().as_path().join("elsewhere/cranky/styles"),
+            "base",
+            "/* moved */",
+        );
+
+        assert_eq!(load(&home, "base").unwrap(), "/* moved */");
+    }
+
+    #[test]
+    fn watching_follows_the_resolved_config_dir() {
+        let home = TestHome::with_config_dir("styling-xdg-watch", "elsewhere/cranky");
+        let user = home.config_dir().as_path().join("styles");
+        fs::create_dir_all(&user).unwrap();
+        let (_watcher, rx) = watch(&home);
+
+        write_style(&user, "clock", "/* moved */");
+
+        let names = reloads(&rx, std::time::Duration::from_secs(2));
+        assert!(names.contains(&"clock".to_owned()), "{names:?}");
     }
 }

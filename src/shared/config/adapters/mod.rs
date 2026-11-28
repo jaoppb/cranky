@@ -1,4 +1,4 @@
-//! Loads `~/.config/cranky/config.toml` (or the bundled default when it is missing) and
+//! Loads `config.toml` in the cranky config directory (or the bundled default when it is missing) and
 //! watches its directory, pushing every edit that parses into the signal hub.
 pub mod dto;
 
@@ -38,7 +38,7 @@ pub(crate) struct ConfigAdapter<V: FontValidatorPort + Send + Sync + 'static> {
 impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
     #[must_use]
     pub(crate) fn new(validator: V, app_env: &crate::shared::env::domain::AppEnvironment) -> Self {
-        let config_path = app_env.home().as_path().join(".config/cranky/config.toml");
+        let config_path = app_env.config_dir().as_path().join("config.toml");
         Self {
             config_path,
             validator: Arc::new(validator),
@@ -220,14 +220,24 @@ mod tests {
         let app_env = std::sync::Arc::new(crate::shared::env::domain::AppEnvironment::new(
             crate::shared::env::domain::BaseDirectories::new(
                 crate::shared::env::domain::HomeDir::new(std::path::PathBuf::from("/tmp")),
-                crate::shared::env::domain::XdgCacheHome::new(std::path::PathBuf::from("/tmp")),
-                crate::shared::env::domain::XdgRuntimeDir::new(std::path::PathBuf::from("/tmp")),
+                crate::shared::env::domain::XdgDirs::new(
+                    crate::shared::env::domain::XdgCacheHome::new(std::path::PathBuf::from("/tmp")),
+                    crate::shared::env::domain::CrankyConfigDir::new(std::path::PathBuf::from(
+                        "/tmp/elsewhere/cranky",
+                    )),
+                    crate::shared::env::domain::XdgRuntimeDir::new(std::path::PathBuf::from(
+                        "/tmp",
+                    )),
+                ),
             ),
             crate::shared::env::domain::RustLog::new(String::new()),
             None,
         ));
         let adapter = ConfigAdapter::new(MockValidator, &app_env);
-        assert!(adapter.config_path.ends_with(".config/cranky/config.toml"));
+        assert_eq!(
+            adapter.config_path,
+            std::path::Path::new("/tmp/elsewhere/cranky/config.toml")
+        );
     }
 
     #[test]
@@ -448,5 +458,25 @@ mod tests {
         };
         assert_eq!(err1.to_string(), "Failed to parse configuration: foo");
         assert_eq!(err2.to_string(), "Internal error: bar");
+    }
+
+    #[test]
+    fn test_config_adapter_watches_the_resolved_config_dir() {
+        crate::test_utils::block_on(async {
+            let home =
+                crate::test_utils::TestHome::with_config_dir("config-xdg", "elsewhere/cranky");
+            let path = home.config_dir().as_path().join("config.toml");
+            std::fs::create_dir_all(home.config_dir().as_path()).unwrap();
+            std::fs::write(&path, "root = { height = 50 }").unwrap();
+            let hub = SignalHub::new(Config::default());
+            let mut rx = hub.config_rx();
+            let adapter = ConfigAdapter::new(MockValidator, &home.env());
+            assert_eq!(adapter.load_initial().unwrap().root().height().value(), 50);
+            let _watcher = adapter.watch(&hub).unwrap();
+
+            std::fs::write(&path, "root = { height = 60 }").unwrap();
+
+            assert!(reaches_height(&mut rx, 60).await);
+        });
     }
 }

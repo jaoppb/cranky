@@ -87,7 +87,7 @@ Each feature and shared unit repeats the same shape: `domain/` (pure logic and v
 
 ### Modules are scripts, and each one is an actor
 
-Every visual element — including the bar itself (`bar.lua`) — is a Lua or Rhai script in `assets/widgets/`, embedded via `include_str!` in `src/app/builtins/mod.rs` and deployed to `~/.local/share/cranky/modules/`. User overrides live in `~/.config/cranky/modules/` and take precedence. `EngineSelection::Auto` tries Lua then Rhai; `EngineSelection::Explicit` pins one.
+Every visual element — including the bar itself (`bar.lua`) — is a Lua or Rhai script in `assets/widgets/`, embedded via `include_str!` in `src/app/builtins/mod.rs` and deployed to `~/.local/share/cranky/modules/`. User overrides live in `modules/` of the cranky config directory (`$XDG_CONFIG_HOME/cranky`, else `~/.config/cranky`, resolved once in `AppEnvironment::config_dir`) and take precedence. `EngineSelection::Auto` tries Lua then Rhai; `EngineSelection::Explicit` pins one.
 
 The Rust side sees a module only through `AnyModulePort` (`src/features/module_runtime/ports/module.rs`): `init`, `subscriptions`, `dbus_subscriptions`, `styles`, `refresh`, `render(monitor) -> VNode`, `call_function`, `call_function_with_args`. The Lua and Rhai adapters (`src/shared/scripting/adapters/`) both implement it — **any change to the scripting API must be mirrored in both, and both are covered by the same tests in `src/app/builtins/tests.rs`.**
 
@@ -109,7 +109,7 @@ CSS files in `assets/styles/`, deployed like widgets and resolved per module —
 
 ### Hot reload
 
-`notify` watchers on the config file, `~/.config/cranky/modules/`, and the style directories push `SystemCommand::ReloadModule` / `ReloadStyle` into `CrankyApp`'s system channel, which rebuilds the affected modules in place. Editing a widget script or CSS file requires no restart.
+`notify` watchers on the config file, the config directory's `modules/`, and the style directories push `SystemCommand::ReloadModule` / `ReloadStyle` into `CrankyApp`'s system channel, which rebuilds the affected modules in place. Editing a widget script or CSS file requires no restart.
 
 ## Testing
 

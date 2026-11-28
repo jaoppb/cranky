@@ -66,7 +66,7 @@ The binary will be available at `target/release/cranky`.
 
 ## ⚙️ Configuration
 
-Cranky looks for its configuration file at `~/.config/cranky/config.toml`.
+Cranky looks for its configuration file at `config.toml` in its config directory, `$XDG_CONFIG_HOME/cranky`. When `XDG_CONFIG_HOME` is unset, empty or not an absolute path, that is `~/.config/cranky`. The `modules/` and `styles/` folders mentioned below live in the same directory.
 
 ```toml
 [root]
@@ -111,12 +111,12 @@ show_icon = true
 
 ## 🧩 Writing a module
 
-The built-in modules (`bar`, `workspace`, `clock`, `calendar`, `metrics`, `mpris`, `systray`) are deployed to `~/.local/share/cranky/modules/`, and their stylesheets to `~/.local/share/cranky/styles/`. A file with the same name in `~/.config/cranky/modules/` or `~/.config/cranky/styles/` takes precedence, and a new name adds a module you can place in `[root]` like any other.
+The built-in modules (`bar`, `workspace`, `clock`, `calendar`, `metrics`, `mpris`, `systray`) are deployed to `~/.local/share/cranky/modules/`, and their stylesheets to `~/.local/share/cranky/styles/`. A file with the same name in `modules/` or `styles/` of the config directory (`~/.config/cranky` by default) takes precedence, and a new name adds a module you can place in `[root]` like any other.
 
 A module is a Lua (`.lua`) or Rhai (`.rhai`) script that defines four functions:
 
 ```lua
--- ~/.config/cranky/modules/hello.lua
+-- ~/.config/cranky/modules/hello.lua (under $XDG_CONFIG_HOME/cranky when it is set)
 local greeting = "hello"
 
 function init()
