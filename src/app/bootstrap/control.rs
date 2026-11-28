@@ -30,10 +30,9 @@ fn paths_of(app_env: &AppEnvironment) -> Result<ControlPaths, BootError> {
 ///
 /// Returns a [`BootError`] when the name is invalid or taken, or the socket cannot be set up.
 pub(super) fn claim_instance(app_env: &AppEnvironment) -> Result<ControlEndpoint, BootError> {
-    Ok(ControlEndpoint::bind(
-        &paths_of(app_env)?,
-        &app_env.instance()?,
-    )?)
+    let instance = app_env.instance()?;
+    let paths = ControlPaths::new(app_env.xdg_runtime_dir(), &instance);
+    Ok(ControlEndpoint::bind(&paths, &instance)?)
 }
 
 /// Starts serving `endpoint` and returns the receiver of the commands clients send.

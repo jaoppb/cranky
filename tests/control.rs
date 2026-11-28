@@ -233,3 +233,37 @@ fn test_without_an_instance_name_the_command_says_so() {
         stderr(&output)
     );
 }
+
+#[test]
+fn test_a_reply_that_is_not_a_reply_exits_1() {
+    let runtime = Runtime::new();
+    let listener = runtime.listen("dev");
+    let bar = fake_bar(&listener, "hello\n");
+
+    let output = runtime.cranky(&["module", "reload", "--instance", "dev"]);
+
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).contains("does not understand"),
+        "{}",
+        stderr(&output)
+    );
+    bar.join().unwrap();
+}
+
+#[test]
+fn test_a_bar_that_hangs_up_without_answering_exits_1() {
+    let runtime = Runtime::new();
+    let listener = runtime.listen("dev");
+    let bar = fake_bar(&listener, "");
+
+    let output = runtime.cranky(&["style", "reload", "--instance", "dev"]);
+
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).contains("does not understand"),
+        "{}",
+        stderr(&output)
+    );
+    bar.join().unwrap();
+}

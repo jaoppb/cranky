@@ -10,7 +10,7 @@ use crate::shared::wayland::ports::DisplayServerError;
 use std::process::ExitCode;
 use thiserror::Error;
 
-/// A boot-fatal failure; `main` returns it, so its `Debug` text is what a failed start prints.
+/// A boot-fatal failure; `main` prints its `Display` text and exits with [`BootError::exit_code`].
 #[derive(Error, Debug)]
 pub enum BootError {
     /// The Tokio runtime could not be built.

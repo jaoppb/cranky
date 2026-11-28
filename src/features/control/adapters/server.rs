@@ -15,7 +15,11 @@ const MAX_CONNECTIONS: usize = 16;
 
 /// How long a client gets to send its request and receive the answer, so one that stalls cannot
 /// hold a slot.
-const CONNECTION_TIMEOUT: Duration = Duration::from_secs(5);
+const CONNECTION_TIMEOUT: Duration = if cfg!(test) {
+    Duration::from_millis(300)
+} else {
+    Duration::from_secs(5)
+};
 
 /// How long to wait before accepting again after the socket failed.
 const ACCEPT_RETRY_DELAY: Duration = Duration::from_millis(100);
@@ -196,6 +200,36 @@ mod tests {
         stalled
     }
 
+    /// Whether the bar answers a style reload with `ok`.
+    async fn is_accepted(paths: &ControlPaths) -> bool {
+        exchange(paths, RELOAD_STYLES).await == "{\"ok\":true}\n"
+    }
+
+    /// Waits until a request sits in the queue of `requests`.
+    async fn wait_until_queued(requests: &mpsc::Receiver<ControlRequest>) {
+        while requests.is_empty() {
+            tokio::task::yield_now().await;
+        }
+    }
+
+    /// Whether the bar answers a request within ten seconds, trying again as it is dropped.
+    async fn serves_again(paths: &ControlPaths) -> bool {
+        let mut served = false;
+        for _ in 0..100 {
+            served = served || accepted_or_wait(paths).await;
+        }
+        served
+    }
+
+    /// Whether the bar accepts a style reload now; when it does not, waits a moment.
+    async fn accepted_or_wait(paths: &ControlPaths) -> bool {
+        let accepted = is_accepted(paths).await;
+        if !accepted {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        accepted
+    }
+
     /// Starts an exchange on a task of its own.
     fn exchange_in_background(paths: &ControlPaths, bytes: &'static [u8]) -> JoinHandle<String> {
         let paths = paths.clone();
@@ -299,10 +333,10 @@ mod tests {
     fn test_a_full_queue_answers_busy() {
         block_on(async {
             let home = TestHome::new("server");
-            let (paths, _requests, _server) = listening(&home, 1);
-            // Nothing reads the queue: the first request fills it and waits for its answer.
+            let (paths, requests, _server) = listening(&home, 1);
+            // Nothing answers: the first request fills the queue and waits for its answer.
             let waiting = exchange_in_background(&paths, RELOAD_STYLES);
-            tokio::time::sleep(Duration::from_millis(100)).await;
+            wait_until_queued(&requests).await;
 
             let answer = exchange(&paths, RELOAD_STYLES).await;
 
@@ -324,8 +358,8 @@ mod tests {
             assert_eq!(dropped, "");
 
             // Once the stalled clients time out, the bar serves again.
-            tokio::time::sleep(CONNECTION_TIMEOUT + Duration::from_millis(500)).await;
-            assert_eq!(exchange(&paths, RELOAD_STYLES).await, "{\"ok\":true}\n");
+            let served = serves_again(&paths).await;
+            assert!(served, "the slots were never freed");
         });
     }
 

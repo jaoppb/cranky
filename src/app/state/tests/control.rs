@@ -93,6 +93,7 @@ fn test_reloading_a_style_reloads_the_modules_that_use_it() {
 
     assert_eq!(outcome.reply, Ok(()));
     assert_eq!(outcome.reloads, ["reload clock"]);
+    assert_eq!(outcome.display, ["render"]);
 }
 
 #[test]

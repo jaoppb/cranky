@@ -40,7 +40,8 @@ pub(super) enum SignalChange {
     MonitorScales,
 }
 
-/// The next system command or control socket request; a closed channel is no longer waited on,
+/// The next system command or control socket request, a separate select to keep `next_queued`
+/// under `cognitive_complexity`; a closed channel is no longer waited on,
 /// and a missing control channel never resolves, so with no way left to hear from, neither does
 /// this.
 async fn next_system_or_control(
