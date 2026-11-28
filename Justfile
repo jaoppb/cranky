@@ -26,7 +26,8 @@ clean:
 # Run Cranky in debug mode, reading the builtin widgets and styles from the repo's assets/ so editing one reloads the running bar
 [group('run')]
 run:
-    CRANKY_ASSETS_DIR="{{justfile_directory()}}/assets" cargo run
+    CRANKY_ASSETS_DIR="{{justfile_directory()}}/assets" \
+    cargo run
 
 # Run Cranky in release mode
 [group('run')]

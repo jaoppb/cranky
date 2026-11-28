@@ -22,7 +22,7 @@ This is the procedure: how to set up, file an issue, open a pull request and cut
 
 4. Check that everything works with `just check`.
 
-To see a change to a widget or style without rebuilding, start the bar with `just run`. It sets `CRANKY_ASSETS_DIR` to the repository's `assets/`, so the bar reads `assets/widgets/` and `assets/styles/` from disk and reloads a file when you save it. Your own overrides in `~/.config/cranky` still win over them, so move one aside if an edit seems to have no effect. `just run-release` runs the builtins compiled into the binary, as a release does. Outside `just`, pass `--assets-dir <dir>` or set `CRANKY_ASSETS_DIR`.
+To see a change to a widget or style without rebuilding, start the bar with `just run`. It sets `CRANKY_ASSETS_DIR` to the repository's `assets/`, so the bar reads `assets/widgets/` and `assets/styles/` from disk and reloads a file when you save it. Your own overrides in `~/.config/cranky` still win over them, so move one aside if an edit seems to have no effect. `just run-release` runs the builtins compiled into the binary, as a release does, unless `CRANKY_ASSETS_DIR` is already set in your shell. Outside `just`, pass `--assets-dir <dir>` or set `CRANKY_ASSETS_DIR`.
 
 ### GitHub access for the audit recipes
 

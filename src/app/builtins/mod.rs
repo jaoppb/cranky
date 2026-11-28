@@ -64,7 +64,7 @@ impl BuiltinModules {
         })
         .map_err(|error| ScriptWatchError(error.to_string()))?;
 
-        watch_if_present(&mut watcher, &user_modules_dir(app_env));
+        watch_if_present(&mut watcher, &app_env.config_dir().modules_dir());
         if let Some(assets_dir) = app_env.assets_dir() {
             watch_if_present(&mut watcher, &assets_dir.widgets_dir());
         }
@@ -98,11 +98,6 @@ fn select_engines<'engines>(
             Ok(matching)
         }
     }
-}
-
-/// The directory of the user's module scripts, `modules/` in the cranky config directory.
-fn user_modules_dir(app_env: &crate::shared::env::domain::AppEnvironment) -> std::path::PathBuf {
-    app_env.config_dir().as_path().join("modules")
 }
 
 /// The first module named `name` that loads, from the scripts of `env`'s three places in the

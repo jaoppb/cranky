@@ -24,7 +24,7 @@ pub enum CliError {
     #[error("Cannot resolve the --config path against the working directory: {0}")]
     WorkingDirectory(std::io::Error),
     /// `--assets-dir` names something that is not an existing directory.
-    #[error("{0}")]
+    #[error(transparent)]
     AssetsDir(#[from] AssetsDirError),
 }
 

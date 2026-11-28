@@ -68,11 +68,7 @@ fn script_in<'ext>(
 ) -> Option<ModuleScript<'ext>> {
     let file = format!("{name}.{extension}");
     let asset = match layer {
-        Layer::User => read(
-            &env.config_dir().as_path().join("modules"),
-            &file,
-            AssetOrigin::User,
-        ),
+        Layer::User => read(&env.config_dir().modules_dir(), &file, AssetOrigin::User),
         Layer::AssetsDir => read(
             &env.assets_dir()?.widgets_dir(),
             &file,
@@ -87,11 +83,7 @@ fn script_in<'ext>(
 fn style_in(layer: Layer, env: &AppEnvironment, name: &str) -> Option<Asset> {
     let file = format!("{name}.css");
     match layer {
-        Layer::User => read(
-            &env.config_dir().as_path().join("styles"),
-            &file,
-            AssetOrigin::User,
-        ),
+        Layer::User => read(&env.config_dir().styles_dir(), &file, AssetOrigin::User),
         Layer::AssetsDir => read(
             &env.assets_dir()?.styles_dir(),
             &file,

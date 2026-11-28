@@ -27,6 +27,18 @@ impl CrankyConfigDir {
         Self(base.join("cranky"))
     }
 
+    /// Where the user's module scripts are, `modules/` in the config directory.
+    #[must_use]
+    pub(crate) fn modules_dir(&self) -> PathBuf {
+        self.0.join("modules")
+    }
+
+    /// Where the user's style sheets are, `styles/` in the config directory.
+    #[must_use]
+    pub(crate) fn styles_dir(&self) -> PathBuf {
+        self.0.join("styles")
+    }
+
     #[must_use]
     pub(crate) const fn as_path(&self) -> &PathBuf {
         &self.0

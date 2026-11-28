@@ -63,15 +63,19 @@ fn test_a_module_comes_from_the_user_then_the_assets_dir_then_the_binary() {
 #[test]
 fn test_a_module_missing_from_the_assets_dir_falls_back_to_the_embedded_one() {
     let home = TestHome::new("builtins-assets-fallback");
-    fs::create_dir_all(widgets_dir(&home)).unwrap();
+    write(&widgets_dir(&home), "other.lua", &lua_text("other"));
+    let name = ModuleName::new("clock");
+    let embedded =
+        BuiltinModules::find_module(&name, &EngineSelection::Auto, home.env().as_ref()).unwrap();
+    let from_assets_env =
+        BuiltinModules::find_module(&name, &EngineSelection::Auto, home.assets_env().as_ref())
+            .unwrap();
+    let monitor = crate::shared::primitives::MonitorId::new("DP-1");
 
-    let module = BuiltinModules::find_module(
-        &ModuleName::new("clock"),
-        &EngineSelection::Auto,
-        home.assets_env().as_ref(),
+    assert_eq!(
+        from_assets_env.render(&monitor).kind(),
+        embedded.render(&monitor).kind()
     );
-
-    assert!(module.is_ok());
 }
 
 /// The assets directory beats the binary for every engine before the binary is tried: an
@@ -114,11 +118,12 @@ fn test_a_broken_assets_script_falls_through_to_the_embedded_one() {
         BuiltinModules::find_module(&ModuleName::new("clock"), &rhai, home.assets_env().as_ref())
             .unwrap();
 
+    let embedded =
+        BuiltinModules::find_module(&ModuleName::new("clock"), &rhai, home.env().as_ref()).unwrap();
+    let monitor = crate::shared::primitives::MonitorId::new("DP-1");
     assert_eq!(
-        module
-            .render(&crate::shared::primitives::MonitorId::new("DP-1"))
-            .tag(),
-        crate::features::vdom::domain::NodeTag::Text
+        module.render(&monitor).kind(),
+        embedded.render(&monitor).kind()
     );
 }
 
@@ -177,16 +182,18 @@ fn test_watching_reloads_a_script_modified_in_the_assets_dir() {
 }
 
 #[test]
-fn test_watching_still_reloads_the_user_directory_next_to_the_assets_dir() {
+fn test_watching_reloads_the_user_directory_and_the_assets_dir_together() {
     let home = TestHome::new("builtins-assets-watch-both");
     write(&widgets_dir(&home), "theirs.lua", &lua_text("before"));
     write(&user_dir(&home), "mine.lua", &lua_text("before"));
     let (_watcher, rx) = watch(&home);
 
     write(&user_dir(&home), "mine.lua", &lua_text("after"));
+    write(&widgets_dir(&home), "theirs.lua", &lua_text("after"));
 
     let names = reloads(&rx);
     assert!(names.contains(&"mine".to_owned()), "{names:?}");
+    assert!(names.contains(&"theirs".to_owned()), "{names:?}");
 }
 
 #[test]

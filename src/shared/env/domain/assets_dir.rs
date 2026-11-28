@@ -16,9 +16,10 @@ pub enum AssetsDirError {
 pub struct AssetsDir(PathBuf);
 
 impl AssetsDir {
-    /// Wraps the path as given; it is not checked to exist.
+    /// Wraps the path as given, unchecked, for tests that name a directory they never read.
+    #[cfg(test)]
     #[must_use]
-    pub const fn new(path: PathBuf) -> Self {
+    pub(crate) const fn new(path: PathBuf) -> Self {
         Self(path)
     }
 

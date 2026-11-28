@@ -32,7 +32,7 @@ impl FsStyleLoader {
     /// The directories whose sheets can be loaded from disk: the user's overrides, and the
     /// assets directory's when there is one.
     fn watched_dirs(&self) -> Vec<PathBuf> {
-        let user = self.app_env.config_dir().as_path().join("styles");
+        let user = self.app_env.config_dir().styles_dir();
         let assets = self.app_env.assets_dir().map(AssetsDir::styles_dir);
         std::iter::once(user).chain(assets).collect()
     }
