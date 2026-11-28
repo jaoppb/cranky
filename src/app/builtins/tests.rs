@@ -1,4 +1,4 @@
-//! Tests of the built-in modules: lookup, deployment and reload, with every script behaviour checked
+//! Tests of the built-in modules: lookup and reload, with every script behaviour checked
 //! against both the Lua and the Rhai builtins.
 
 use super::*;
@@ -51,38 +51,18 @@ fn render_on(module: &dyn AnyModulePort, monitor: &str) -> VNode {
     module.render(&MonitorId::new(monitor))
 }
 
+/// Every builtin module loads from an empty home in both engines, and loading creates nothing
+/// under it.
 #[test]
-fn test_ensure_builtins() {
-    let env = get_test_env();
-    let dir = BuiltinModules::ensure_builtins(&env).expect("ensure_builtins failed");
-    for file in [
-        "clock.rhai",
-        "clock.lua",
-        "calendar.rhai",
-        "calendar.lua",
-        "workspace.rhai",
-        "workspace.lua",
-        "systray.lua",
-        "systray.rhai",
-        "metrics.lua",
-        "metrics.rhai",
-    ] {
-        assert!(dir.join(file).exists(), "{file}");
+fn test_every_builtin_module_loads_from_an_empty_home_without_writing_to_it() {
+    let home = get_test_env();
+    for file_name in crate::shared::embedded::modules::file_names() {
+        let (name, engine) = file_name
+            .split_once('.')
+            .expect("a file name with an extension");
+        find_builtin(&home, name, engine);
     }
-}
-
-/// A deployed builtin that no longer matches the embedded one is overwritten with it.
-#[test]
-fn test_ensure_builtins_rewrites_a_stale_file() {
-    let env = get_test_env();
-    let dir = BuiltinModules::ensure_builtins(&env).expect("ensure_builtins failed");
-    let clock = dir.join("clock.lua");
-    let embedded = std::fs::read_to_string(&clock).expect("the deployed clock");
-    std::fs::write(&clock, "stale").expect("a stale clock");
-
-    BuiltinModules::ensure_builtins(&env).expect("ensure_builtins failed");
-
-    assert_eq!(std::fs::read_to_string(&clock).expect("clock"), embedded);
+    assert!(home.is_empty());
 }
 
 /// Metrics at 50% CPU, 1 KiB of 2 KiB of memory used, no swap, disk or traffic, and 45 °C.
@@ -492,12 +472,8 @@ fn test_find_module_not_found_with_engine() {
 fn test_builtin_error_display() {
     use crate::shared::primitives::ModuleName;
     assert_eq!(
-        BuiltinError::Env("var".into()).to_string(),
-        "HOME environment variable not set: var"
-    );
-    assert_eq!(
-        BuiltinError::InputOutput("error".into()).to_string(),
-        "IO error: error"
+        ScriptWatchError("denied".into()).to_string(),
+        "Failed to create watcher: denied"
     );
     assert_eq!(
         BuiltinError::UnsupportedEngine {
@@ -578,10 +554,10 @@ fn test_find_module_explicit_engine_skips_the_other_engine() {
     assert_eq!(found_text(&home, "pick", &rhai), "rhai");
 }
 
-/// The user directory is searched with every engine before the deployed builtins: a user
-/// Rhai clock wins over the deployed Lua one even though Lua comes first.
+/// The user directory is searched with every engine before the embedded builtins: a user
+/// Rhai clock wins over the embedded Lua one even though Lua comes first.
 #[test]
-fn test_find_module_user_script_of_any_engine_beats_a_deployed_builtin() {
+fn test_find_module_user_script_of_any_engine_beats_an_embedded_builtin() {
     let home = get_test_env();
     write_user_module(&home, "clock.rhai", &rhai_text_module("user clock"));
 
@@ -596,14 +572,11 @@ fn test_find_module_user_script_of_any_engine_beats_a_deployed_builtin() {
 #[test]
 fn test_find_module_falls_through_a_script_that_fails_to_load() {
     let home = get_test_env();
-    write_user_module(&home, "pick.rhai", "fn render(monitor) {");
-    let shadow = BuiltinModules::ensure_builtins(&home).unwrap();
-    fs::write(shadow.join("pick.lua"), lua_text_module("deployed lua")).unwrap();
+    write_user_module(&home, "clock.rhai", "fn render(monitor) {");
 
-    assert_eq!(
-        found_text(&home, "pick", &EngineSelection::Auto),
-        "deployed lua"
-    );
+    let found = find_builtin(&home, "clock", "rhai");
+
+    assert_eq!(render_on(found.as_ref(), "DP-1").tag(), NodeTag::Text);
 }
 
 /// Starts watching the module directories of `home`, returning the watcher and the commands
@@ -635,18 +608,15 @@ fn reloads(rx: &std::sync::mpsc::Receiver<crate::app::commands::SystemCommand>) 
 }
 
 #[test]
-fn test_watching_reloads_a_script_modified_in_either_module_directory() {
+fn test_watching_reloads_a_script_modified_in_the_user_module_directory() {
     let home = get_test_env();
-    let shadow = BuiltinModules::ensure_builtins(&home).unwrap();
     write_user_module(&home, "mine.lua", &lua_text_module("before"));
     let (_watcher, rx) = watch(&home);
 
     write_user_module(&home, "mine.lua", &lua_text_module("after"));
-    fs::write(shadow.join("clock.lua"), lua_text_module("edited")).unwrap();
 
     let names = reloads(&rx);
     assert!(names.contains(&"mine".to_owned()), "{names:?}");
-    assert!(names.contains(&"clock".to_owned()), "{names:?}");
 }
 
 #[test]
@@ -832,18 +802,6 @@ fn test_calendar_fills_its_host_lua_and_rhai() {
     assert_eq!(
         laid_out[0], laid_out[1],
         "lua and rhai must lay out identically"
-    );
-}
-
-#[test]
-fn test_user_modules_are_searched_in_the_resolved_config_dir() {
-    let home = TestHome::with_config_dir("builtins-xdg", "elsewhere/cranky");
-
-    let dirs = module_dirs(&home);
-
-    assert_eq!(
-        dirs[0],
-        home.home().as_path().join("elsewhere/cranky/modules")
     );
 }
 

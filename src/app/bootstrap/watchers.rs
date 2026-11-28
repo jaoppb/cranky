@@ -1,7 +1,7 @@
 //! The file watchers that reload module scripts and style sheets while the bar runs.
 
 use super::BootError;
-use super::{log_style_deploy_failed, log_style_watch_failed};
+use super::log_style_watch_failed;
 use crate::app::commands::{ChannelSystemSender, SystemCommand};
 use crate::features::styling::adapters::fs_loader::FsStyleLoader;
 use crate::features::styling::domain::StyleSheetName;
@@ -19,13 +19,13 @@ pub(super) struct FileWatchers {
     _styles: Option<Box<dyn notify::Watcher>>,
 }
 
-/// Deploys and watches the style sheets, then watches the module scripts, every change asking
-/// `system_tx` for a reload.
+/// Watches the style sheets and the module scripts, every change asking `system_tx` for a
+/// reload.
 ///
 /// # Errors
 ///
-/// Returns a [`BootError`] when the module script watcher cannot be created; the style steps
-/// only log their failures.
+/// Returns a [`BootError`] when the module script watcher cannot be created; the style watcher
+/// only logs its failure.
 pub(super) fn start_file_watchers(
     app_env: &Arc<AppEnvironment>,
     system_tx: mpsc::Sender<SystemCommand>,
@@ -41,17 +41,13 @@ pub(super) fn start_file_watchers(
     })
 }
 
-/// Deploys the builtin style sheets and watches the style directories, asking `system_tx` to
-/// reload a modified sheet; either step failing is logged, and a failed watch gives no watcher.
+/// Watches the user style directory, asking `system_tx` to reload a modified sheet; a failed
+/// watch is logged and gives no watcher.
 fn watch_builtin_styles(
     app_env: &Arc<AppEnvironment>,
     system_tx: mpsc::Sender<SystemCommand>,
 ) -> Option<Box<dyn notify::Watcher>> {
     let style_loader = FsStyleLoader::new(app_env.clone());
-    if let Err(error) = style_loader.ensure_builtin_styles() {
-        log_style_deploy_failed(&error);
-    }
-
     style_loader
         .watch_styles(style_reload_sender(system_tx))
         .inspect_err(log_style_watch_failed)
@@ -103,47 +99,20 @@ mod tests {
         );
     }
 
-    /// Builtin sheets that cannot be deployed, because a regular file stands where their
-    /// directory goes, are logged as an error under the `cranky::app::bootstrap` target, and the
-    /// style directories are still watched.
-    #[test]
-    fn test_a_failed_style_deploy_is_logged_under_the_bootstrap_target() {
-        let home = crate::test_utils::TestHome::new("bootstrap-watchers");
-        let share = home.home().as_path().join(".local/share/cranky");
-        std::fs::create_dir_all(&share).unwrap();
-        std::fs::write(share.join("styles"), "not a directory").unwrap();
-        let (system_tx, _system_rx) = mpsc::channel(4);
-
-        let mut watcher = None;
-        let logs = crate::features::module_runtime::test_support::capture_logs(|| {
-            watcher = watch_builtin_styles(&home.env(), system_tx);
-        });
-
-        let deploy_failures: Vec<&str> = logs
-            .lines()
-            .filter(|line| line.starts_with("ERROR"))
-            .collect();
-        assert_eq!(deploy_failures.len(), 1, "{logs}");
-        assert!(
-            deploy_failures[0].starts_with(
-                "ERROR cranky::app::bootstrap: Failed to deploy builtin styles: Style loader error: "
-            ),
-            "{logs}"
-        );
-        assert!(watcher.is_some());
-    }
-
-    /// The watchers deploy the builtin sheets and turn an edited sheet into a style reload and an
-    /// edited script into a module reload.
+    /// The watchers turn an edited sheet in the user directory into a style reload and an edited
+    /// script into a module reload.
     #[test]
     fn test_file_watchers_reload_edited_sheets_and_scripts() {
         let home = crate::test_utils::TestHome::new("bootstrap-watchers");
-        let modules = crate::app::builtins::BuiltinModules::ensure_builtins(&home).unwrap();
+        let modules = home.config_dir().as_path().join("modules");
+        let styles = home.config_dir().as_path().join("styles");
+        std::fs::create_dir_all(&modules).unwrap();
+        std::fs::create_dir_all(&styles).unwrap();
+        std::fs::write(modules.join("clock.lua"), "-- before").unwrap();
+        std::fs::write(styles.join("clock.css"), "/* before */").unwrap();
         let (system_tx, mut system_rx) = mpsc::channel(100);
 
         let _watchers = start_file_watchers(&home.env(), system_tx).unwrap();
-        let styles = home.home().as_path().join(".local/share/cranky/styles");
-        assert!(styles.join("base.css").exists());
         std::fs::write(styles.join("clock.css"), "/* edited */").unwrap();
         std::fs::write(modules.join("clock.lua"), "-- edited").unwrap();
 

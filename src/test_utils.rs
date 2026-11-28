@@ -73,10 +73,9 @@ pub(crate) fn block_on<F: Future>(future: F) -> F::Output {
 
 /// A throwaway `HOME` (and XDG dirs) for tests that write under it.
 ///
-/// `BuiltinModules::ensure_builtins`, for example, writes module scripts into
-/// `~/.local/share/cranky/modules`. Unique per process and per call, so
-/// parallel tests — and other checkouts running their own suites — never
-/// share files, and the user's real `HOME` is never touched. Removed on drop.
+/// A user override written into `~/.config/cranky/modules`, for example, lands there. Unique
+/// per process and per call, so parallel tests — and other checkouts running their own
+/// suites — never share files, and the user's real `HOME` is never touched. Removed on drop.
 #[cfg(test)]
 pub(crate) struct TestHome {
     dir: std::path::PathBuf,
@@ -112,7 +111,6 @@ impl TestHome {
 
         let env = std::sync::Arc::new(crate::shared::env::domain::AppEnvironment::new(
             crate::shared::env::domain::BaseDirectories::new(
-                crate::shared::env::domain::HomeDir::new(dir.clone()),
                 crate::shared::env::domain::XdgDirs::new(
                     crate::shared::env::domain::XdgCacheHome::new(dir.join("cache")),
                     crate::shared::env::domain::CrankyConfigDir::new(dir.join(config)),
@@ -123,6 +121,18 @@ impl TestHome {
             None,
         ));
         Self { dir, env }
+    }
+
+    /// The home directory itself.
+    #[must_use]
+    pub(crate) fn path(&self) -> &std::path::Path {
+        &self.dir
+    }
+
+    /// Whether nothing at all has been created under the home directory.
+    #[must_use]
+    pub(crate) fn is_empty(&self) -> bool {
+        std::fs::read_dir(&self.dir).is_ok_and(|mut entries| entries.next().is_none())
     }
 
     #[must_use]

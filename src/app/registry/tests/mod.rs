@@ -57,14 +57,11 @@ pub(super) fn config_from(toml: &str) -> Config {
 /// An environment whose home, cache and runtime directories are all `home`.
 pub(super) fn env_at(home: &std::path::Path) -> Arc<AppEnvironment> {
     Arc::new(AppEnvironment::new(
-        crate::shared::env::domain::BaseDirectories::new(
-            crate::shared::env::domain::HomeDir::new(home.to_path_buf()),
-            crate::shared::env::domain::XdgDirs::new(
-                crate::shared::env::domain::XdgCacheHome::new(home.to_path_buf()),
-                crate::shared::env::domain::CrankyConfigDir::new(home.join(".config/cranky")),
-                crate::shared::env::domain::XdgRuntimeDir::new(home.to_path_buf()),
-            ),
-        ),
+        crate::shared::env::domain::BaseDirectories::new(crate::shared::env::domain::XdgDirs::new(
+            crate::shared::env::domain::XdgCacheHome::new(home.to_path_buf()),
+            crate::shared::env::domain::CrankyConfigDir::new(home.join(".config/cranky")),
+            crate::shared::env::domain::XdgRuntimeDir::new(home.to_path_buf()),
+        )),
         crate::shared::env::domain::RustLog::new(String::new()),
         None,
     ))

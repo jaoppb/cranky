@@ -1,14 +1,10 @@
 use crate::features::module_runtime::ports::AnyModulePort;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use thiserror::Error;
 
 #[derive(Error, Debug, PartialEq, Eq)]
-pub enum BuiltinError {
-    #[error("HOME environment variable not set: {0}")]
-    Env(String),
-    #[error("IO error: {0}")]
-    InputOutput(String),
+pub(super) enum BuiltinError {
     #[error("Unsupported engine '{engine}' for module '{module_name}' (expected 'rhai' or 'lua')")]
     UnsupportedEngine {
         engine: String,
@@ -21,82 +17,14 @@ pub enum BuiltinError {
     },
 }
 
+/// The module script watcher could not be created.
+#[derive(Error, Debug, PartialEq, Eq)]
+#[error("Failed to create watcher: {0}")]
+pub struct ScriptWatchError(String);
+
 pub(super) struct BuiltinModules;
 
 impl BuiltinModules {
-    const BUILTINS: &[(&'static str, &'static str)] = &[
-        ("bar.lua", include_str!("../../../assets/widgets/bar.lua")),
-        ("bar.rhai", include_str!("../../../assets/widgets/bar.rhai")),
-        (
-            "clock.lua",
-            include_str!("../../../assets/widgets/clock.lua"),
-        ),
-        (
-            "clock.rhai",
-            include_str!("../../../assets/widgets/clock.rhai"),
-        ),
-        (
-            "calendar.lua",
-            include_str!("../../../assets/widgets/calendar.lua"),
-        ),
-        (
-            "calendar.rhai",
-            include_str!("../../../assets/widgets/calendar.rhai"),
-        ),
-        (
-            "workspace.lua",
-            include_str!("../../../assets/widgets/workspace.lua"),
-        ),
-        (
-            "workspace.rhai",
-            include_str!("../../../assets/widgets/workspace.rhai"),
-        ),
-        (
-            "systray.lua",
-            include_str!("../../../assets/widgets/systray.lua"),
-        ),
-        (
-            "systray.rhai",
-            include_str!("../../../assets/widgets/systray.rhai"),
-        ),
-        (
-            "metrics.lua",
-            include_str!("../../../assets/widgets/metrics.lua"),
-        ),
-        (
-            "metrics.rhai",
-            include_str!("../../../assets/widgets/metrics.rhai"),
-        ),
-        (
-            "mpris.lua",
-            include_str!("../../../assets/widgets/mpris.lua"),
-        ),
-        (
-            "mpris.rhai",
-            include_str!("../../../assets/widgets/mpris.rhai"),
-        ),
-    ];
-
-    /// Ensures that all builtin module files exist in the local share directory.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`BuiltinError::InputOutput`] if creating directories or reading/writing files fails.
-    pub(crate) fn ensure_builtins(
-        app_env: &crate::shared::env::domain::AppEnvironment,
-    ) -> Result<PathBuf, BuiltinError> {
-        let home = app_env.home().as_path();
-        let dir = home.join(".local/share/cranky/modules");
-
-        fs::create_dir_all(&dir).map_err(|error| BuiltinError::InputOutput(error.to_string()))?;
-
-        for (filename, content) in Self::BUILTINS {
-            write_if_stale(&dir.join(filename), content);
-        }
-
-        Ok(dir)
-    }
-
     fn registered_engines() -> Vec<Box<dyn crate::shared::scripting::ports::ScriptEnginePort>> {
         vec![
             Box::new(crate::shared::scripting::adapters::LuaEngineAdapter),
@@ -108,54 +36,41 @@ impl BuiltinModules {
     ///
     /// # Errors
     ///
-    /// Returns [`BuiltinError::UnsupportedEngine`] if the explicit engine is unknown,
-    /// [`BuiltinError::ModuleNotFound`] if no script matching the name and engine could be found or loaded,
-    /// or [`BuiltinError::InputOutput`] on filesystem error.
+    /// Returns [`BuiltinError::UnsupportedEngine`] if the explicit engine is unknown, or
+    /// [`BuiltinError::ModuleNotFound`] if no script matching the name and engine could be found
+    /// or loaded.
     pub(crate) fn find_module(
         name: &crate::shared::primitives::ModuleName,
         selection: &crate::shared::config::domain::EngineSelection,
         app_env: &crate::shared::env::domain::AppEnvironment,
     ) -> Result<Box<dyn AnyModulePort>, BuiltinError> {
-        let _ = Self::ensure_builtins(app_env)?;
-
-        let dirs = module_dirs(app_env);
+        let user_dir = user_modules_dir(app_env);
         let engines = Self::registered_engines();
         let target_engines = select_engines(&engines, selection, name)?;
 
-        load_first_found(&dirs, &target_engines, name).ok_or_else(|| not_found(name, selection))
+        load_first_found(&user_dir, &target_engines, name).ok_or_else(|| not_found(name, selection))
     }
 
-    /// Watches user and system module directories for changes and triggers reloads.
+    /// Watches the user module directory for changes and triggers reloads.
     ///
     /// # Errors
     ///
-    /// Returns [`BuiltinError::InputOutput`] if creating the file watcher fails.
+    /// Returns [`ScriptWatchError`] if creating the file watcher fails.
     pub(crate) fn watch_scripts(
         command_tx: std::sync::Arc<dyn crate::app::commands::SystemCommandSender>,
         app_env: &crate::shared::env::domain::AppEnvironment,
-    ) -> Result<Box<dyn notify::Watcher>, BuiltinError> {
-        let [user_dir, shadow_dir] = module_dirs(app_env);
+    ) -> Result<Box<dyn notify::Watcher>, ScriptWatchError> {
+        let user_dir = user_modules_dir(app_env);
 
         let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
             reload_modified_scripts(res, command_tx.as_ref());
         })
-        .map_err(|error| BuiltinError::InputOutput(format!("Failed to create watcher: {error}")))?;
+        .map_err(|error| ScriptWatchError(error.to_string()))?;
 
         watch_if_present(&mut watcher, &user_dir);
-        watch_if_present(&mut watcher, &shadow_dir);
 
         Ok(Box::new(watcher))
     }
-}
-
-/// The user module directory, then the directory the builtins are deployed to, under the home
-/// of `app_env`: the order modules are searched in.
-fn module_dirs(app_env: &crate::shared::env::domain::AppEnvironment) -> [PathBuf; 2] {
-    let home = app_env.home().as_path();
-    [
-        app_env.config_dir().as_path().join("modules"),
-        home.join(".local/share/cranky/modules"),
-    ]
 }
 
 /// The engines of `engines` that `selection` allows, in registration order.
@@ -185,37 +100,50 @@ fn select_engines<'engines>(
     }
 }
 
-/// Writes `content` to `path` unless the file already holds exactly it; a failed write is
-/// ignored.
-fn write_if_stale(path: &Path, content: &str) {
-    if path.exists() && fs::read_to_string(path).ok().as_deref() == Some(content) {
-        return;
-    }
-    let _ = fs::write(path, content);
+/// The directory of the user's module scripts, `modules/` in the cranky config directory.
+fn user_modules_dir(app_env: &crate::shared::env::domain::AppEnvironment) -> std::path::PathBuf {
+    app_env.config_dir().as_path().join("modules")
 }
 
-/// The first module named `name` that loads, searching each of `dirs` in order with every one
-/// of `engines` in order; a script that is missing or fails to load is skipped.
+/// The first module named `name` that loads, from the script in `user_dir` or else the embedded
+/// one, trying every one of `engines` in order in each; a script that is missing or fails to
+/// load is skipped.
 fn load_first_found(
-    dirs: &[PathBuf],
+    user_dir: &Path,
     engines: &[&dyn crate::shared::scripting::ports::ScriptEnginePort],
     name: &crate::shared::primitives::ModuleName,
 ) -> Option<Box<dyn AnyModulePort>> {
-    dirs.iter()
-        .flat_map(|dir| engines.iter().map(move |engine| (dir, *engine)))
-        .find_map(|(dir, engine)| load_from(dir, engine, name))
+    engines
+        .iter()
+        .find_map(|engine| load_user(user_dir, *engine, name))
+        .or_else(|| {
+            engines
+                .iter()
+                .find_map(|engine| load_embedded(*engine, name))
+        })
 }
 
-/// The module named `name` that `engine` loads from its script in `dir`, if the script exists
-/// and loads.
-fn load_from(
-    dir: &Path,
+/// The module named `name` that `engine` loads from its script in `user_dir`, if the script
+/// exists and loads.
+fn load_user(
+    user_dir: &Path,
     engine: &dyn crate::shared::scripting::ports::ScriptEnginePort,
     name: &crate::shared::primitives::ModuleName,
 ) -> Option<Box<dyn AnyModulePort>> {
-    let path = dir.join(format!("{name}.{}", engine.file_extension().as_str()));
+    let path = user_dir.join(format!("{name}.{}", engine.file_extension().as_str()));
     let source = fs::read_to_string(&path).ok()?;
     engine.load_module(name.as_str(), &source).ok()
+}
+
+/// The module named `name` that `engine` loads from the script the binary embeds, if there is
+/// one and it loads.
+fn load_embedded(
+    engine: &dyn crate::shared::scripting::ports::ScriptEnginePort,
+    name: &crate::shared::primitives::ModuleName,
+) -> Option<Box<dyn AnyModulePort>> {
+    let source =
+        crate::shared::embedded::modules::source(name.as_str(), engine.file_extension().as_str())?;
+    engine.load_module(name.as_str(), source).ok()
 }
 
 /// The error for a module `name` that no allowed engine found, naming the engine when

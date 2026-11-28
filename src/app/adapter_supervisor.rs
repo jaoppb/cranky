@@ -127,7 +127,6 @@ mod tests {
     fn test_env() -> Arc<AppEnvironment> {
         Arc::new(AppEnvironment::new(
             crate::shared::env::domain::BaseDirectories::new(
-                crate::shared::env::domain::HomeDir::new(std::path::PathBuf::from("/tmp")),
                 crate::shared::env::domain::XdgDirs::new(
                     crate::shared::env::domain::XdgCacheHome::new(std::path::PathBuf::from("/tmp")),
                     crate::shared::env::domain::CrankyConfigDir::new(std::path::PathBuf::from(

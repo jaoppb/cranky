@@ -98,7 +98,7 @@ fn a_reload_rebuilds_each_site_of_the_module_and_records_its_styles_and_signals(
 #[test]
 fn a_reload_reports_a_script_that_is_gone() {
     let home = crate::test_utils::TestHome::new("registry");
-    write_user_module(home.home().as_path(), "gone.lua", PLAIN_MODULE);
+    write_user_module(home.path(), "gone.lua", PLAIN_MODULE);
     let (mut registry, config, deps) = loaded_with(&home, "gone");
     std::fs::remove_file(home.config_dir().as_path().join("modules/gone.lua")).unwrap();
 
@@ -110,9 +110,9 @@ fn a_reload_reports_a_script_that_is_gone() {
 #[test]
 fn a_reload_reports_a_failing_init() {
     let home = crate::test_utils::TestHome::new("registry");
-    write_user_module(home.home().as_path(), "flaky.lua", PLAIN_MODULE);
+    write_user_module(home.path(), "flaky.lua", PLAIN_MODULE);
     let (mut registry, config, deps) = loaded_with(&home, "flaky");
-    write_user_module(home.home().as_path(), "flaky.lua", FAILING_INIT);
+    write_user_module(home.path(), "flaky.lua", FAILING_INIT);
 
     let flaky = ModuleName::new("flaky");
     match registry.reload_module(&flaky, ModuleSetup::new(&config, &deps)) {
@@ -147,22 +147,4 @@ fn a_reload_reports_an_unsupported_engine() {
         module_name: clock,
     };
     assert_eq!(result.err(), Some(expected));
-}
-
-#[test]
-fn a_reload_reports_a_home_that_is_no_longer_a_directory_as_internal() {
-    let home = crate::test_utils::TestHome::new("registry");
-    let (mut registry, config, deps) = loaded_with(&home, "clock");
-    let home_dir = home.home().as_path().clone();
-    std::fs::remove_dir_all(&home_dir).unwrap();
-    std::fs::write(&home_dir, "").unwrap();
-
-    let result =
-        registry.reload_module(&ModuleName::new("clock"), ModuleSetup::new(&config, &deps));
-    std::fs::remove_file(&home_dir).unwrap();
-    assert!(
-        matches!(&result, Err(RegistryLoadError::Internal(message)) if message.contains("os error")),
-        "{:?}",
-        result.map(|senders| senders.len())
-    );
 }

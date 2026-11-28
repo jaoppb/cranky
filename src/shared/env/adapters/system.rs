@@ -45,14 +45,11 @@ impl EnvironmentPort for OsEnvironmentAdapter {
         let hyprland_instance_signature = env::var("HYPRLAND_INSTANCE_SIGNATURE").ok();
 
         Ok(AppEnvironment::new(
-            BaseDirectories::new(
-                home_dir,
-                XdgDirs::new(
-                    XdgCacheHome::new(xdg_cache_home),
-                    config_dir,
-                    XdgRuntimeDir::new(PathBuf::from(xdg_runtime_dir)),
-                ),
-            ),
+            BaseDirectories::new(XdgDirs::new(
+                XdgCacheHome::new(xdg_cache_home),
+                config_dir,
+                XdgRuntimeDir::new(PathBuf::from(xdg_runtime_dir)),
+            )),
             RustLog::new(rust_log),
             hyprland_instance_signature.map(HyprlandInstanceSignature::new),
         ))

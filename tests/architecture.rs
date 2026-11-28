@@ -221,6 +221,33 @@ fn no_source_file_suppresses_a_lint() {
     );
 }
 
+/// Builtin widgets and styles are loaded from the binary, so nothing in the sources names the
+/// folder older versions deployed them to.
+#[test]
+fn no_source_file_names_the_old_deployment_folder() {
+    let mut files = Vec::new();
+    for root in ["src", "benches", "crates"] {
+        collect_rs_files(std::path::Path::new(root), &mut files);
+    }
+    assert!(!files.is_empty(), "the scan found no source files");
+
+    let naming: Vec<String> = files
+        .into_iter()
+        .filter(|file| {
+            std::fs::read_to_string(file)
+                .expect("Failed to read file")
+                .contains(".local/share")
+        })
+        .map(|file| file.display().to_string())
+        .collect();
+
+    assert!(
+        naming.is_empty(),
+        "the old ~/.local/share/cranky folder must not be used:\n{}",
+        naming.join("\n")
+    );
+}
+
 fn lints_table(manifest: &str) -> toml::Table {
     let content = std::fs::read_to_string(manifest).expect("Failed to read manifest");
     let manifest: toml::Table = content.parse().expect("Manifest is valid TOML");

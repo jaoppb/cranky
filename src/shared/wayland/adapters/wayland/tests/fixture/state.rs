@@ -3,8 +3,7 @@
 use super::Fake;
 use crate::shared::config::domain::{Config, PopupConfig, PopupEmbed};
 use crate::shared::env::domain::{
-    AppEnvironment, BaseDirectories, CrankyConfigDir, HomeDir, RustLog, XdgCacheHome, XdgDirs,
-    XdgRuntimeDir,
+    AppEnvironment, BaseDirectories, CrankyConfigDir, RustLog, XdgCacheHome, XdgDirs, XdgRuntimeDir,
 };
 use crate::shared::events::signals::SignalHub;
 use crate::shared::wayland::adapters::wayland::state::WaylandState;
@@ -41,14 +40,11 @@ pub(in crate::shared::wayland::adapters::wayland) fn environment_with_runtime_di
 ) -> Arc<AppEnvironment> {
     let tmp = || PathBuf::from("/tmp");
     Arc::new(AppEnvironment::new(
-        BaseDirectories::new(
-            HomeDir::new(tmp()),
-            XdgDirs::new(
-                XdgCacheHome::new(tmp()),
-                CrankyConfigDir::new(tmp()),
-                XdgRuntimeDir::new(runtime_dir),
-            ),
-        ),
+        BaseDirectories::new(XdgDirs::new(
+            XdgCacheHome::new(tmp()),
+            CrankyConfigDir::new(tmp()),
+            XdgRuntimeDir::new(runtime_dir),
+        )),
         RustLog::new(String::new()),
         None,
     ))

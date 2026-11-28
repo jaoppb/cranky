@@ -219,7 +219,6 @@ mod tests {
     fn test_config_adapter_new() {
         let app_env = std::sync::Arc::new(crate::shared::env::domain::AppEnvironment::new(
             crate::shared::env::domain::BaseDirectories::new(
-                crate::shared::env::domain::HomeDir::new(std::path::PathBuf::from("/tmp")),
                 crate::shared::env::domain::XdgDirs::new(
                     crate::shared::env::domain::XdgCacheHome::new(std::path::PathBuf::from("/tmp")),
                     crate::shared::env::domain::CrankyConfigDir::new(std::path::PathBuf::from(

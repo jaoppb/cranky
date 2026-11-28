@@ -100,9 +100,6 @@ pub(super) struct ModuleRegistry {
 impl ModuleRegistry {
     #[must_use]
     pub(crate) fn new(app_env: std::sync::Arc<crate::shared::env::domain::AppEnvironment>) -> Self {
-        let loader = FsStyleLoader::new(app_env.clone());
-        let _ = loader.ensure_builtin_styles();
-
         Self {
             modules: HashMap::new(),
             module_configs: HashMap::new(),
@@ -523,9 +520,6 @@ fn registry_load_error(
             engine,
             module_name,
         },
-        BuiltinError::Env(message) | BuiltinError::InputOutput(message) => {
-            RegistryLoadError::Internal(message)
-        }
     }
 }
 
