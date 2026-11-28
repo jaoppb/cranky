@@ -237,7 +237,7 @@ fn test_the_inspection_commands_parse_with_and_without_json() {
     ] {
         assert_eq!(
             parse(args).command(),
-            Command::Inspect(expected),
+            &Command::Inspect(expected),
             "{args:?}"
         );
     }

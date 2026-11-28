@@ -81,30 +81,44 @@ fn parser() -> ClapCommand {
         .arg(assets_dir_arg())
         .arg(instance_arg())
         .subcommand(ClapCommand::new(RUN).about("Starts the bar; what `cranky` does by default"))
-        .subcommand(group(
-            MODULE,
-            "Commands for the modules",
-            [
-                reload_command_def("module", "modules"),
-                list_command("Lists every module and where it loads from"),
-            ],
-        ))
-        .subcommand(group(
-            STYLE,
-            "Commands for the style sheets",
-            [
-                reload_command_def("style sheet", "style sheets"),
-                list_command("Lists every style sheet and where it loads from"),
-            ],
-        ))
-        .subcommand(group(
-            CONFIG_GROUP,
-            "Inspects the configuration",
-            [json_command(
-                PATHS,
-                "Prints the config file, config directory and assets directory, and what picked each",
-            )],
-        ))
+        .subcommand(module_group())
+        .subcommand(style_group())
+        .subcommand(config_group())
+}
+
+/// `module`: reload for the running bar, and the module list.
+fn module_group() -> ClapCommand {
+    group(
+        MODULE,
+        "Commands for the modules",
+        [
+            reload_command_def("module", "modules"),
+            list_command("Lists every module and where it loads from"),
+        ],
+    )
+}
+
+/// `style`: reload for the running bar, and the style sheet list.
+fn style_group() -> ClapCommand {
+    group(
+        STYLE,
+        "Commands for the style sheets",
+        [
+            reload_command_def("style sheet", "style sheets"),
+            list_command("Lists every style sheet and where it loads from"),
+        ],
+    )
+}
+
+/// `config`: the resolved paths.
+fn config_group() -> ClapCommand {
+    let about =
+        "Prints the config file, config directory and assets directory, and what picked each";
+    group(
+        CONFIG_GROUP,
+        "Inspects the configuration",
+        [json_command(PATHS, about)],
+    )
 }
 
 /// The `reload [<name>]` command of the `module` or `style` group: a command for the running
