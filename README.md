@@ -68,6 +68,15 @@ The binary will be available at `target/release/cranky`.
 
 Cranky looks for its configuration file at `config.toml` in its config directory, `$XDG_CONFIG_HOME/cranky`. When `XDG_CONFIG_HOME` is unset, empty or not an absolute path, that is `~/.config/cranky`. The `modules/` and `styles/` folders mentioned below live in the same directory.
 
+### Command line
+
+`cranky` starts the bar; `cranky run` does the same, so an existing `exec-once = cranky` line keeps working. `cranky --help` lists the options and `cranky --version` prints the version. The global options are valid on every command, before or after it.
+
+| Option | Variable | Meaning |
+| --- | --- | --- |
+| `--config <path>` | `CRANKY_CONFIG` | The configuration file. The flag wins over the variable, the variable over `config.toml` in the config directory, and that over the default bundled in the binary. A path you name must exist: a missing file stops the start instead of falling back to the bundled default. A relative path is read from the directory you start `cranky` in, and an empty value counts as not given. Only the file changes: `modules/` and `styles/` still come from the config directory, and the file is watched for edits wherever it is. |
+| `--instance <name>` | `CRANKY_INSTANCE` | The name of this bar, made of letters, digits, `.`, `_` and `-`; anything else is a usage error (exit code 2). Default: `$WAYLAND_DISPLAY`. It is parsed now and names the control socket of a later release. |
+
 ```toml
 [root]
 name = "bar"

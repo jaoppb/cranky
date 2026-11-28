@@ -1,4 +1,5 @@
 use crate::app::builtins::ScriptWatchError;
+use crate::app::cli::CliError;
 use crate::app::state::AppError;
 use crate::shared::config::adapters::ConfigAdapterError;
 use crate::shared::dbus::ports::DbusConnectionError;
@@ -18,6 +19,9 @@ pub enum BootError {
     /// The configuration could not be loaded or watched.
     #[error(transparent)]
     Config(#[from] ConfigAdapterError),
+    /// The command line could not be turned into an environment.
+    #[error(transparent)]
+    Cli(#[from] CliError),
     /// The Wayland connection could not be set up.
     #[error(transparent)]
     DisplayServer(#[from] DisplayServerError),

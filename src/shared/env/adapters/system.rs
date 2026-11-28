@@ -1,5 +1,5 @@
 //! Reads `HOME`, `XDG_CACHE_HOME`, `XDG_CONFIG_HOME`, `XDG_RUNTIME_DIR`, `RUST_LOG` and
-//! `HYPRLAND_INSTANCE_SIGNATURE` from the process environment, with fallbacks for the optional
+//! `HYPRLAND_INSTANCE_SIGNATURE` and `WAYLAND_DISPLAY` from the process environment, with fallbacks for the optional
 //! ones.
 use crate::shared::env::domain::{
     AppEnvironment, BaseDirectories, CrankyConfigDir, HomeDir, HyprlandInstanceSignature, RustLog,
@@ -44,7 +44,7 @@ impl EnvironmentPort for OsEnvironmentAdapter {
 
         let hyprland_instance_signature = env::var("HYPRLAND_INSTANCE_SIGNATURE").ok();
 
-        Ok(AppEnvironment::new(
+        let app_env = AppEnvironment::new(
             BaseDirectories::new(XdgDirs::new(
                 XdgCacheHome::new(xdg_cache_home),
                 config_dir,
@@ -52,6 +52,7 @@ impl EnvironmentPort for OsEnvironmentAdapter {
             )),
             RustLog::new(rust_log),
             hyprland_instance_signature.map(HyprlandInstanceSignature::new),
-        ))
+        );
+        Ok(app_env.with_wayland_display(env::var("WAYLAND_DISPLAY").ok()))
     }
 }

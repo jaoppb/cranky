@@ -1,0 +1,119 @@
+use super::*;
+use clap::error::ErrorKind;
+use std::path::Path;
+
+fn parse(args: &[&str]) -> Cli {
+    Cli::try_parse_from(std::iter::once("cranky").chain(args.iter().copied())).unwrap()
+}
+
+fn usage_error(args: &[&str]) -> clap::Error {
+    Cli::try_parse_from(std::iter::once("cranky").chain(args.iter().copied())).unwrap_err()
+}
+
+#[test]
+fn test_bare_cranky_is_cranky_run() {
+    assert_eq!(parse(&[]).command(), Command::Run);
+    assert_eq!(parse(&["run"]).command(), Command::Run);
+}
+
+#[test]
+fn test_an_unknown_command_is_a_usage_error() {
+    assert_eq!(usage_error(&["fly"]).kind(), ErrorKind::InvalidSubcommand);
+    assert_eq!(usage_error(&["fly"]).exit_code(), 2);
+}
+
+#[test]
+fn test_help_and_version_are_displayed_and_succeed() {
+    for flag in ["--help", "--version"] {
+        let error = usage_error(&[flag]);
+        assert!(!error.use_stderr(), "{flag}");
+        assert_eq!(error.exit_code(), 0, "{flag}");
+    }
+    let version = usage_error(&["--version"]).to_string();
+    assert!(version.contains(env!("CARGO_PKG_VERSION")), "{version}");
+}
+
+#[test]
+fn test_help_documents_both_global_options_and_their_variables() {
+    let help = usage_error(&["--help"]).to_string();
+    for needle in ["--config", "CRANKY_CONFIG", "--instance", "CRANKY_INSTANCE"] {
+        assert!(help.contains(needle), "{needle} missing from {help}");
+    }
+}
+
+#[test]
+fn test_global_options_are_valid_before_and_after_the_command() {
+    for args in [
+        ["--config", "/a.toml", "--instance", "dev", "run"],
+        ["run", "--config", "/a.toml", "--instance", "dev"],
+    ] {
+        let cli = parse(&args);
+        assert_eq!(
+            cli.config_file().unwrap().as_deref(),
+            Some(Path::new("/a.toml"))
+        );
+        assert_eq!(cli.instance.as_ref().map(InstanceName::as_str), Some("dev"));
+    }
+}
+
+#[test]
+fn test_an_invalid_instance_is_a_usage_error() {
+    for args in [
+        ["--instance", "a/b"],
+        ["--instance", ""],
+        ["--instance", "a b"],
+    ] {
+        let error = usage_error(&args);
+        assert_eq!(error.kind(), ErrorKind::ValueValidation, "{args:?}");
+        assert_eq!(error.exit_code(), 2);
+    }
+    assert_eq!(
+        usage_error(&["run", "--instance", "a/b"]).kind(),
+        ErrorKind::ValueValidation
+    );
+}
+
+#[test]
+fn test_no_config_flag_leaves_the_choice_to_the_environment_and_xdg() {
+    assert_eq!(parse(&[]).config_file().unwrap(), None);
+}
+
+#[test]
+fn test_an_empty_config_counts_as_not_given() {
+    assert_eq!(parse(&["--config", ""]).config_file().unwrap(), None);
+}
+
+#[test]
+fn test_a_relative_config_is_made_absolute_against_the_working_directory() {
+    let path = parse(&["--config", "dev/config.toml"])
+        .config_file()
+        .unwrap()
+        .unwrap();
+
+    assert!(path.is_absolute(), "{path:?}");
+    assert_eq!(
+        path,
+        std::env::current_dir().unwrap().join("dev/config.toml")
+    );
+}
+
+#[test]
+fn test_apply_puts_the_options_into_the_environment() {
+    let home = crate::test_utils::TestHome::new("cli");
+    let cli = parse(&["--config", "/tmp/dev.toml", "--instance", "dev"]);
+
+    let env = cli.apply(home.fresh_env()).unwrap();
+
+    assert_eq!(env.config_file().path(), Path::new("/tmp/dev.toml"));
+    assert_eq!(env.instance().unwrap().as_str(), "dev");
+}
+
+#[test]
+fn test_apply_without_options_keeps_the_xdg_config_file() {
+    let home = crate::test_utils::TestHome::new("cli_none");
+    let default = home.config_dir().as_path().join("config.toml");
+
+    let env = parse(&[]).apply(home.fresh_env()).unwrap();
+
+    assert_eq!(env.config_file().path(), default);
+}

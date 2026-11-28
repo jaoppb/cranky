@@ -109,18 +109,15 @@ impl TestHome {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("failed to create test HOME");
 
-        let env = std::sync::Arc::new(crate::shared::env::domain::AppEnvironment::new(
-            crate::shared::env::domain::BaseDirectories::new(
-                crate::shared::env::domain::XdgDirs::new(
-                    crate::shared::env::domain::XdgCacheHome::new(dir.join("cache")),
-                    crate::shared::env::domain::CrankyConfigDir::new(dir.join(config)),
-                    crate::shared::env::domain::XdgRuntimeDir::new(dir.join("runtime")),
-                ),
-            ),
-            crate::shared::env::domain::RustLog::new(String::new()),
-            None,
-        ));
+        let env = std::sync::Arc::new(build_env(&dir, &dir.join(config)));
         Self { dir, env }
+    }
+
+    /// A new environment with the same directories, for a test that changes it with the
+    /// `with_*` methods, which take it by value.
+    #[must_use]
+    pub(crate) fn fresh_env(&self) -> crate::shared::env::domain::AppEnvironment {
+        build_env(&self.dir, self.env.config_dir().as_path())
     }
 
     /// The home directory itself.
@@ -139,6 +136,23 @@ impl TestHome {
     pub(crate) fn env(&self) -> std::sync::Arc<crate::shared::env::domain::AppEnvironment> {
         self.env.clone()
     }
+}
+
+/// An environment rooted at the test `home`, with the cranky config directory at `config`.
+#[cfg(test)]
+fn build_env(
+    home: &std::path::Path,
+    config: &std::path::Path,
+) -> crate::shared::env::domain::AppEnvironment {
+    crate::shared::env::domain::AppEnvironment::new(
+        crate::shared::env::domain::BaseDirectories::new(crate::shared::env::domain::XdgDirs::new(
+            crate::shared::env::domain::XdgCacheHome::new(home.join("cache")),
+            crate::shared::env::domain::CrankyConfigDir::new(config.to_path_buf()),
+            crate::shared::env::domain::XdgRuntimeDir::new(home.join("runtime")),
+        )),
+        crate::shared::env::domain::RustLog::new(String::new()),
+        None,
+    )
 }
 
 #[cfg(test)]

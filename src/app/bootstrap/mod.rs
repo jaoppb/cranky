@@ -7,6 +7,7 @@ mod secondary;
 mod tracing_setup;
 mod watchers;
 
+use crate::app::cli::{Cli, Command};
 use crate::app::commands::SystemCommand;
 use crate::app::state::CrankyApp;
 use crate::features::layout_engine::domain::DisplayCommand;
@@ -39,19 +40,31 @@ type BarApp = CrankyApp<
     crate::app::registry::WatchLayoutSender,
 >;
 
-/// Runs the bar on a single-threaded Tokio runtime until the application
-/// loop exits.
+/// Parses the command line, then runs its command: the bar, on a single-threaded Tokio runtime
+/// until the application loop exits.
 ///
 /// # Errors
 ///
 /// Returns a [`BootError`] when a boot-fatal step fails: building the
-/// runtime, reading the environment, loading or watching the configuration,
+/// runtime, reading the environment or the command line, loading or watching the configuration,
 /// connecting to Wayland, building the application, watching the scripts, or
 /// the application loop.
 pub fn run() -> Result<(), BootError> {
+    let cli = Cli::from_process();
+    match cli.command() {
+        Command::Run => run_bar(&cli),
+    }
+}
+
+/// Runs the bar with the environment the command line `cli` adjusts.
+///
+/// # Errors
+///
+/// Returns a [`BootError`] on the failures [`run`] lists.
+fn run_bar(cli: &Cli) -> Result<(), BootError> {
     build_runtime()?.block_on(async {
         let env_adapter = crate::shared::env::adapters::system::OsEnvironmentAdapter;
-        let app_env = Arc::new(env_adapter.read_environment()?);
+        let app_env = Arc::new(cli.apply(env_adapter.read_environment()?)?);
 
         let _guard = init_tracing(&app_env);
 
