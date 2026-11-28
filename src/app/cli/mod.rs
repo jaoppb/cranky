@@ -93,7 +93,7 @@ fn module_group() -> ClapCommand {
         "Commands for the modules",
         [
             reload_command_def("module", "modules"),
-            list_command("Lists every module and where it loads from"),
+            json_command(LIST, "Lists every module and where it loads from"),
         ],
     )
 }
@@ -105,7 +105,7 @@ fn style_group() -> ClapCommand {
         "Commands for the style sheets",
         [
             reload_command_def("style sheet", "style sheets"),
-            list_command("Lists every style sheet and where it loads from"),
+            json_command(LIST, "Lists every style sheet and where it loads from"),
         ],
     )
 }
@@ -146,11 +146,6 @@ fn group<const COUNT: usize>(
         .subcommand_required(true)
         .arg_required_else_help(true)
         .subcommands(commands)
-}
-
-/// The `list` command of a group.
-fn list_command(about: &'static str) -> ClapCommand {
-    json_command(LIST, about)
 }
 
 /// A command that takes `--json`.
@@ -363,18 +358,22 @@ fn command_of(matches: &ArgMatches) -> Result<Command, clap::Error> {
     }
     let unknown = |name: &str| clap::Error::raw(ErrorKind::InvalidSubcommand, name.to_owned());
     let (verb, leaf) = matches.subcommand().ok_or_else(|| unknown(group))?;
-    let format = if leaf.get_flag(JSON) {
-        Format::Json
-    } else {
-        Format::Text
-    };
     match (group, verb) {
         (MODULE, RELOAD) => reload_command(leaf, ControlCommand::ModuleReload),
         (STYLE, RELOAD) => reload_command(leaf, ControlCommand::StyleReload),
-        (MODULE, LIST) => Ok(Command::Inspect(Inspect::ModuleList(format))),
-        (STYLE, LIST) => Ok(Command::Inspect(Inspect::StyleList(format))),
-        (CONFIG_GROUP, PATHS) => Ok(Command::Inspect(Inspect::ConfigPaths(format))),
+        (MODULE, LIST) => Ok(Command::Inspect(Inspect::ModuleList(format_of(leaf)))),
+        (STYLE, LIST) => Ok(Command::Inspect(Inspect::StyleList(format_of(leaf)))),
+        (CONFIG_GROUP, PATHS) => Ok(Command::Inspect(Inspect::ConfigPaths(format_of(leaf)))),
         _ => Err(unknown(&format!("{group} {verb}"))),
+    }
+}
+
+/// The output format a `list` or `paths` command asked for with `--json`.
+fn format_of(leaf: &ArgMatches) -> Format {
+    if leaf.get_flag(JSON) {
+        Format::Json
+    } else {
+        Format::Text
     }
 }
 

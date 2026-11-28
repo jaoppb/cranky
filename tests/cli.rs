@@ -293,3 +293,18 @@ fn test_a_group_without_its_command_is_a_usage_error() {
         assert!(output.stdout.is_empty(), "{group}");
     }
 }
+
+#[test]
+fn test_a_reload_command_without_a_running_bar_exits_3_without_panicking() {
+    for group in ["module", "style"] {
+        let output = cranky(&[group, "reload"], &[("CRANKY_INSTANCE", "nobody")]);
+
+        assert_eq!(
+            output.status.code(),
+            Some(3),
+            "{group}: {}",
+            stderr(&output)
+        );
+        assert!(!stderr(&output).contains("panicked"), "{}", stderr(&output));
+    }
+}
