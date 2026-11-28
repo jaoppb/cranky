@@ -167,3 +167,58 @@ fn test_the_instance_flag_wins_over_the_variable() {
         stderr(&output)
     );
 }
+
+#[test]
+fn test_the_assets_dir_flag_wins_over_the_variable_and_must_exist() {
+    let output = cranky(
+        &["--assets-dir", "/nonexistent/flag"],
+        &[("CRANKY_ASSETS_DIR", "/nonexistent/variable")],
+    );
+
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).contains("/nonexistent/flag"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(
+        !stderr(&output).contains("/nonexistent/variable"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn test_the_assets_dir_variable_is_read_and_the_flag_is_valid_after_the_command() {
+    let from_variable = cranky(&[], &[("CRANKY_ASSETS_DIR", "/nonexistent/variable")]);
+    let after_command = cranky(&["run", "--assets-dir", "/nonexistent/flag"], &[]);
+
+    assert_eq!(from_variable.status.code(), Some(1));
+    assert!(stderr(&from_variable).contains("/nonexistent/variable"));
+    assert_eq!(after_command.status.code(), Some(1));
+    assert!(stderr(&after_command).contains("/nonexistent/flag"));
+}
+
+#[test]
+fn test_an_empty_assets_dir_variable_counts_as_not_given() {
+    // No assets directory is not an error, so the boot reaches Wayland.
+    let output = cranky(&[], &[("CRANKY_ASSETS_DIR", "")]);
+
+    assert!(
+        stderr(&output).contains("DisplayServer"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn test_an_assets_dir_that_exists_lets_the_boot_reach_wayland() {
+    let dir = std::env::temp_dir();
+    let output = cranky(&["--assets-dir", dir.to_str().unwrap()], &[]);
+
+    assert!(
+        stderr(&output).contains("DisplayServer"),
+        "{}",
+        stderr(&output)
+    );
+}

@@ -36,7 +36,14 @@ fn test_help_and_version_are_displayed_and_succeed() {
 #[test]
 fn test_help_documents_both_global_options_and_their_variables() {
     let help = usage_error(&["--help"]).to_string();
-    for needle in ["--config", "CRANKY_CONFIG", "--instance", "CRANKY_INSTANCE"] {
+    for needle in [
+        "--config",
+        "CRANKY_CONFIG",
+        "--assets-dir",
+        "CRANKY_ASSETS_DIR",
+        "--instance",
+        "CRANKY_INSTANCE",
+    ] {
         assert!(help.contains(needle), "{needle} missing from {help}");
     }
 }
@@ -116,4 +123,66 @@ fn test_apply_without_options_keeps_the_xdg_config_file() {
     let env = parse(&[]).apply(home.fresh_env()).unwrap();
 
     assert_eq!(env.config_file().path(), default);
+}
+
+#[test]
+fn test_no_assets_dir_leaves_everything_to_the_binary() {
+    assert_eq!(parse(&[]).assets_dir().unwrap(), None);
+    assert_eq!(parse(&["--assets-dir", ""]).assets_dir().unwrap(), None);
+}
+
+#[test]
+fn test_an_assets_dir_is_valid_before_and_after_the_command() {
+    let home = crate::test_utils::TestHome::new("cli_assets_flag");
+    let dir = home.path().to_str().unwrap();
+    for args in [["--assets-dir", dir, "run"], ["run", "--assets-dir", dir]] {
+        let assets = parse(&args).assets_dir().unwrap().unwrap();
+        assert_eq!(assets.as_path(), home.path(), "{args:?}");
+    }
+}
+
+#[test]
+fn test_a_relative_assets_dir_is_made_absolute() {
+    let relative = parse(&["--assets-dir", "assets"])
+        .assets_dir()
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(
+        relative.as_path(),
+        std::env::current_dir().unwrap().join("assets")
+    );
+}
+
+#[test]
+fn test_an_assets_dir_that_is_missing_or_a_file_is_an_error() {
+    let home = crate::test_utils::TestHome::new("cli_assets_bad");
+    let file = home.path().join("file");
+    std::fs::write(&file, "").unwrap();
+    for path in [home.path().join("missing"), file] {
+        let cli = parse(&["--assets-dir", path.to_str().unwrap()]);
+
+        assert!(
+            matches!(cli.assets_dir(), Err(CliError::AssetsDir(_))),
+            "{path:?}"
+        );
+        assert!(cli.apply(home.fresh_env()).is_err(), "{path:?}");
+    }
+}
+
+#[test]
+fn test_apply_puts_the_assets_dir_into_the_environment() {
+    let home = crate::test_utils::TestHome::new("cli_assets_apply");
+    let cli = parse(&["--assets-dir", home.path().to_str().unwrap()]);
+
+    let env = cli.apply(home.fresh_env()).unwrap();
+
+    assert_eq!(env.assets_dir().unwrap().as_path(), home.path());
+    assert!(
+        parse(&[])
+            .apply(home.fresh_env())
+            .unwrap()
+            .assets_dir()
+            .is_none()
+    );
 }

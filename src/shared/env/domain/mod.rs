@@ -2,11 +2,13 @@
 use std::path::PathBuf;
 
 mod app_environment;
+mod assets_dir;
 mod config_dir;
 mod config_file;
 mod instance;
 
 pub use app_environment::{AppEnvironment, BaseDirectories, XdgDirs};
+pub use assets_dir::{AssetsDir, AssetsDirError};
 pub use config_dir::CrankyConfigDir;
 pub use config_file::ConfigFile;
 pub use instance::{InstanceName, InstanceNameError};

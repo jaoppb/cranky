@@ -1,17 +1,18 @@
 //! Loads, watches and composes the stylesheets modules declare.
 //!
-//! A sheet comes from `styles/` in the cranky config directory (user overrides), then the copy
-//! embedded in the binary; the user directory is watched for hot reload, and a module's sheets are
-//! composed into one resolver.
+//! A sheet comes from `styles/` in the cranky config directory (user overrides), then from the
+//! assets directory when `--assets-dir` names one, then from the copy embedded in the binary; the
+//! first two directories are watched for hot reload, and a module's sheets are composed into one
+//! resolver.
 
 pub mod composite;
 mod watch;
 
 use crate::features::styling::domain::{StyleSheetName, StylingError};
 use crate::features::styling::ports::{StyleLoaderPort, StyleReloadSender};
-use crate::shared::env::domain::AppEnvironment;
+use crate::shared::assets::AssetOrigin;
+use crate::shared::env::domain::{AppEnvironment, AssetsDir};
 use notify::Event;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use watch::{reload_modified_sheets, watch_if_present};
@@ -28,28 +29,20 @@ impl FsStyleLoader {
         Self { app_env }
     }
 
-    /// The directory of the user's overriding sheets, `styles/` under the cranky config directory.
-    fn user_styles_dir(&self) -> PathBuf {
-        self.app_env.config_dir().as_path().join("styles")
-    }
-
-    /// Reads sheet `name` from the user directory, logging where it was found.
-    fn read_from_disk(&self, name: &StyleSheetName) -> Option<String> {
-        let path = self.user_styles_dir().join(format!("{name}.css"));
-        let content = fs::read_to_string(&path).ok()?;
-        log_loaded_from_disk(name, &path);
-        Some(content)
+    /// The directories whose sheets can be loaded from disk: the user's overrides, and the
+    /// assets directory's when there is one.
+    fn watched_dirs(&self) -> Vec<PathBuf> {
+        let user = self.app_env.config_dir().styles_dir();
+        let assets = self.app_env.assets_dir().map(AssetsDir::styles_dir);
+        std::iter::once(user).chain(assets).collect()
     }
 }
 
 impl StyleLoaderPort for FsStyleLoader {
     fn load_stylesheet(&self, name: &StyleSheetName) -> Result<String, StylingError> {
-        if let Some(content) = self.read_from_disk(name) {
-            return Ok(content);
-        }
-        if let Some(content) = crate::shared::embedded::styles::source(name.as_str()) {
-            log_loaded_embedded(name);
-            return Ok(content.to_string());
+        if let Some(asset) = crate::shared::assets::stylesheet(&self.app_env, name.as_str()) {
+            log_loaded(name, asset.origin());
+            return Ok(asset.source().to_owned());
         }
         log_not_found(name);
         Err(StylingError::LoaderError(format!(
@@ -61,30 +54,24 @@ impl StyleLoaderPort for FsStyleLoader {
         &self,
         command_tx: Arc<dyn StyleReloadSender>,
     ) -> Result<Box<dyn notify::Watcher>, StylingError> {
-        let user_dir = self.user_styles_dir();
         let mut watcher = notify::recommended_watcher(move |res: notify::Result<Event>| {
             reload_modified_sheets(res, command_tx.as_ref());
         })
         .map_err(|error| {
             StylingError::LoaderError(format!("Failed to create style watcher: {error}"))
         })?;
-        watch_if_present(&mut watcher, &user_dir);
+        for dir in self.watched_dirs() {
+            watch_if_present(&mut watcher, &dir);
+        }
         Ok(Box::new(watcher))
     }
 }
 
-/// Logs that sheet `name` was loaded from `path` in the user styles directory.
+/// Logs that sheet `name` was loaded from `origin`.
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
-fn log_loaded_from_disk(name: &StyleSheetName, path: &Path) {
-    tracing::debug!(stylesheet = %name.as_str(), source = "user_config", path = ?path, "Loaded stylesheet");
-}
-
-/// Logs that sheet `name` fell back to its embedded copy.
-///
-/// Kept out of line to keep its caller under `cognitive_complexity`.
-fn log_loaded_embedded(name: &StyleSheetName) {
-    tracing::debug!(stylesheet = %name.as_str(), source = "embedded_builtin", "Loaded stylesheet");
+fn log_loaded(name: &StyleSheetName, origin: &AssetOrigin) {
+    tracing::debug!(stylesheet = %name.as_str(), source = origin.label(), path = ?origin.path(), "Loaded stylesheet");
 }
 
 /// Logs that sheet `name` exists in no search path.
@@ -106,6 +93,7 @@ mod tests {
     use super::*;
 
     use crate::test_utils::TestHome;
+    use std::fs;
 
     #[test]
     fn test_load_stylesheet_fallback() {
@@ -264,5 +252,71 @@ mod tests {
 
         let names = reloads(&rx, std::time::Duration::from_secs(2));
         assert!(names.contains(&"clock".to_owned()), "{names:?}");
+    }
+
+    fn assets_styles(home: &TestHome) -> std::path::PathBuf {
+        home.assets_path().join("styles")
+    }
+
+    fn load_with_assets(home: &TestHome, name: &str) -> Result<String, StylingError> {
+        FsStyleLoader::new(home.assets_env()).load_stylesheet(&StyleSheetName::new(name)?)
+    }
+
+    #[test]
+    fn a_stylesheet_comes_from_the_user_then_the_assets_dir_then_the_binary() {
+        let home = TestHome::new("styling-assets");
+        let embedded = crate::shared::embedded::styles::source("clock").unwrap();
+        assert_eq!(load_with_assets(&home, "clock").unwrap(), embedded);
+
+        write_style(&assets_styles(&home), "clock", "/* assets */");
+        assert_eq!(load_with_assets(&home, "clock").unwrap(), "/* assets */");
+
+        write_style(
+            &home.config_dir().as_path().join("styles"),
+            "clock",
+            "/* user */",
+        );
+        assert_eq!(load_with_assets(&home, "clock").unwrap(), "/* user */");
+    }
+
+    #[test]
+    fn a_sheet_missing_from_the_assets_dir_falls_back_to_the_binary() {
+        let home = TestHome::new("styling-assets-fallback");
+        write_style(&assets_styles(&home), "other", "/* other */");
+
+        assert_eq!(
+            load_with_assets(&home, "base").unwrap(),
+            crate::shared::embedded::styles::source("base").unwrap()
+        );
+    }
+
+    #[test]
+    fn watching_reloads_a_sheet_modified_in_the_assets_dir() {
+        let home = TestHome::new("styling-assets-watch");
+        write_style(&assets_styles(&home), "clock", "/* before */");
+        let (tx, rx) = std::sync::mpsc::channel();
+        let sender = move |name: StyleSheetName| {
+            let _ = tx.send(name);
+        };
+        let _watcher = FsStyleLoader::new(home.assets_env())
+            .watch_styles(Arc::new(sender))
+            .unwrap();
+
+        write_style(&assets_styles(&home), "clock", "/* after */");
+
+        let names = reloads(&rx, std::time::Duration::from_secs(2));
+        assert!(names.contains(&"clock".to_owned()), "{names:?}");
+    }
+
+    #[test]
+    fn watching_starts_when_the_assets_dir_has_no_styles_folder() {
+        let home = TestHome::new("styling-assets-watch-empty");
+        fs::create_dir_all(home.assets_path()).unwrap();
+        let sender = |_: StyleSheetName| {};
+        assert!(
+            FsStyleLoader::new(home.assets_env())
+                .watch_styles(Arc::new(sender))
+                .is_ok()
+        );
     }
 }

@@ -1,5 +1,4 @@
 use crate::features::module_runtime::ports::AnyModulePort;
-use std::fs;
 use std::path::Path;
 use thiserror::Error;
 
@@ -44,14 +43,14 @@ impl BuiltinModules {
         selection: &crate::shared::config::domain::EngineSelection,
         app_env: &crate::shared::env::domain::AppEnvironment,
     ) -> Result<Box<dyn AnyModulePort>, BuiltinError> {
-        let user_dir = user_modules_dir(app_env);
         let engines = Self::registered_engines();
         let target_engines = select_engines(&engines, selection, name)?;
 
-        load_first_found(&user_dir, &target_engines, name).ok_or_else(|| not_found(name, selection))
+        load_first_found(app_env, &target_engines, name).ok_or_else(|| not_found(name, selection))
     }
 
-    /// Watches the user module directory for changes and triggers reloads.
+    /// Watches the user module directory, and the `widgets/` of the assets directory when there
+    /// is one, for changes and triggers reloads.
     ///
     /// # Errors
     ///
@@ -60,14 +59,15 @@ impl BuiltinModules {
         command_tx: std::sync::Arc<dyn crate::app::commands::SystemCommandSender>,
         app_env: &crate::shared::env::domain::AppEnvironment,
     ) -> Result<Box<dyn notify::Watcher>, ScriptWatchError> {
-        let user_dir = user_modules_dir(app_env);
-
         let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
             reload_modified_scripts(res, command_tx.as_ref());
         })
         .map_err(|error| ScriptWatchError(error.to_string()))?;
 
-        watch_if_present(&mut watcher, &user_dir);
+        watch_if_present(&mut watcher, &app_env.config_dir().modules_dir());
+        if let Some(assets_dir) = app_env.assets_dir() {
+            watch_if_present(&mut watcher, &assets_dir.widgets_dir());
+        }
 
         Ok(Box::new(watcher))
     }
@@ -100,50 +100,30 @@ fn select_engines<'engines>(
     }
 }
 
-/// The directory of the user's module scripts, `modules/` in the cranky config directory.
-fn user_modules_dir(app_env: &crate::shared::env::domain::AppEnvironment) -> std::path::PathBuf {
-    app_env.config_dir().as_path().join("modules")
-}
-
-/// The first module named `name` that loads, from the script in `user_dir` or else the embedded
-/// one, trying every one of `engines` in order in each; a script that is missing or fails to
-/// load is skipped.
+/// The first module named `name` that loads, from the scripts of `env`'s three places in the
+/// order of [`crate::shared::assets::module_scripts`], each place trying every one of `engines`
+/// in order; a script that fails to load is skipped.
 fn load_first_found(
-    user_dir: &Path,
+    env: &crate::shared::env::domain::AppEnvironment,
     engines: &[&dyn crate::shared::scripting::ports::ScriptEnginePort],
     name: &crate::shared::primitives::ModuleName,
 ) -> Option<Box<dyn AnyModulePort>> {
-    engines
+    let extensions: Vec<_> = engines
         .iter()
-        .find_map(|engine| load_user(user_dir, *engine, name))
-        .or_else(|| {
-            engines
-                .iter()
-                .find_map(|engine| load_embedded(*engine, name))
-        })
-}
-
-/// The module named `name` that `engine` loads from its script in `user_dir`, if the script
-/// exists and loads.
-fn load_user(
-    user_dir: &Path,
-    engine: &dyn crate::shared::scripting::ports::ScriptEnginePort,
-    name: &crate::shared::primitives::ModuleName,
-) -> Option<Box<dyn AnyModulePort>> {
-    let path = user_dir.join(format!("{name}.{}", engine.file_extension().as_str()));
-    let source = fs::read_to_string(&path).ok()?;
-    engine.load_module(name.as_str(), &source).ok()
-}
-
-/// The module named `name` that `engine` loads from the script the binary embeds, if there is
-/// one and it loads.
-fn load_embedded(
-    engine: &dyn crate::shared::scripting::ports::ScriptEnginePort,
-    name: &crate::shared::primitives::ModuleName,
-) -> Option<Box<dyn AnyModulePort>> {
-    let source =
-        crate::shared::embedded::modules::source(name.as_str(), engine.file_extension().as_str())?;
-    engine.load_module(name.as_str(), source).ok()
+        .map(|engine| engine.file_extension())
+        .collect();
+    let extensions: Vec<&str> = extensions
+        .iter()
+        .map(crate::shared::config::domain::FileExtension::as_str)
+        .collect();
+    crate::shared::assets::module_scripts(env, name.as_str(), &extensions).find_map(|script| {
+        let engine = engines
+            .iter()
+            .find(|engine| engine.file_extension().as_str() == script.extension())?;
+        engine
+            .load_module(name.as_str(), script.asset().source())
+            .ok()
+    })
 }
 
 /// The error for a module `name` that no allowed engine found, naming the engine when
@@ -202,5 +182,7 @@ fn watch_if_present(watcher: &mut impl notify::Watcher, dir: &Path) {
     }
 }
 
+#[cfg(test)]
+mod assets_dir_tests;
 #[cfg(test)]
 mod tests;
