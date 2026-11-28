@@ -1,5 +1,5 @@
 use crate::app::builtins::ScriptWatchError;
-use crate::app::cli::CliError;
+use crate::app::cli::{CliError, EjectError};
 use crate::app::state::AppError;
 use crate::features::control::adapters::{ClientError, EndpointError};
 use crate::shared::config::adapters::ConfigAdapterError;
@@ -28,6 +28,9 @@ pub enum BootError {
     /// The output of a read-only command could not be written to stdout.
     #[error("Cannot write to stdout: {0}")]
     Output(std::io::Error),
+    /// An eject command refused or failed to write.
+    #[error(transparent)]
+    Eject(#[from] EjectError),
     /// The Wayland connection could not be set up.
     #[error(transparent)]
     DisplayServer(#[from] DisplayServerError),

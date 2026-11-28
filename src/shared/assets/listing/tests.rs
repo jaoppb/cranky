@@ -102,3 +102,20 @@ fn test_module_names_take_only_the_asked_extensions() {
     );
     assert!(!names.contains("other"), "{names:?}");
 }
+
+#[test]
+fn test_builtin_names_leave_out_the_users_own_files() {
+    let home = TestHome::new("assets-builtin-names");
+    write(&user(&home, "modules"), "mine.lua", "-- user");
+    write(&user(&home, "styles"), "mine.css", "/* user */");
+    write(&assets(&home, "widgets"), "extra.lua", "-- assets");
+    write(&assets(&home, "styles"), "extra.css", "/* assets */");
+    let env = home.assets_env();
+
+    let modules = builtin_module_names(&env, &EXT);
+    let styles = builtin_style_names(&env);
+
+    assert!(modules.contains("clock") && modules.contains("extra"));
+    assert!(styles.contains("base") && styles.contains("extra"));
+    assert!(!modules.contains("mine") && !styles.contains("mine"));
+}

@@ -35,6 +35,32 @@ pub fn style_names(env: &AppEnvironment) -> BTreeSet<String> {
         .collect()
 }
 
+/// Every module name the binary or the assets directory holds a script with one of `extensions`
+/// for, sorted: the modules that can be ejected, since the user's own files are not builtins.
+#[must_use]
+pub fn builtin_module_names(env: &AppEnvironment, extensions: &[&str]) -> BTreeSet<String> {
+    let embedded = modules::file_names().map(OsString::from);
+    let assets = env
+        .assets_dir()
+        .map(|dir| file_names_in(&dir.widgets_dir()));
+    embedded
+        .chain(assets.into_iter().flatten())
+        .filter_map(|file| stem_with(&file, extensions))
+        .collect()
+}
+
+/// Every style sheet name the binary or the assets directory holds, sorted.
+#[must_use]
+pub fn builtin_style_names(env: &AppEnvironment) -> BTreeSet<String> {
+    let assets = env.assets_dir().map(|dir| file_names_in(&dir.styles_dir()));
+    assets
+        .into_iter()
+        .flatten()
+        .filter_map(|file| stem_with(&file, &["css"]))
+        .chain(styles::names().map(str::to_owned))
+        .collect()
+}
+
 /// The names of the entries of `dir`; none when it cannot be read.
 fn file_names_in(dir: &Path) -> impl Iterator<Item = OsString> + use<> {
     std::fs::read_dir(dir)

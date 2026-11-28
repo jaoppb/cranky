@@ -60,6 +60,25 @@ pub fn stylesheet(env: &AppEnvironment, name: &str) -> Option<Asset> {
         .find_map(|layer| style_in(layer, env, name))
 }
 
+/// The builtin script `(name, extension)`: the copy the bar runs when the user has not
+/// overridden it, from the assets directory or else the binary.
+#[must_use]
+pub fn builtin_script(env: &AppEnvironment, name: &str, extension: &str) -> Option<Asset> {
+    [Layer::AssetsDir, Layer::Embedded]
+        .into_iter()
+        .find_map(|layer| script_in(layer, env, (name, extension)))
+        .map(|script| script.asset)
+}
+
+/// The builtin style sheet `name`: the copy the bar runs when the user has not overridden it,
+/// from the assets directory or else the binary.
+#[must_use]
+pub fn builtin_stylesheet(env: &AppEnvironment, name: &str) -> Option<Asset> {
+    [Layer::AssetsDir, Layer::Embedded]
+        .into_iter()
+        .find_map(|layer| style_in(layer, env, name))
+}
+
 /// The script `(name, extension)` in `layer`, if it has one.
 fn script_in<'ext>(
     layer: Layer,

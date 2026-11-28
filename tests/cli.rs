@@ -308,3 +308,61 @@ fn test_a_reload_command_without_a_running_bar_exits_3_without_panicking() {
         assert!(!stderr(&output).contains("panicked"), "{}", stderr(&output));
     }
 }
+
+/// Runs `cranky` with `args` in the existing `home`, with no Wayland session and no bar.
+fn cranky_in(home: &std::path::Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_cranky"))
+        .args(args)
+        .env_clear()
+        .env("HOME", home)
+        .env("XDG_RUNTIME_DIR", home)
+        .env("XDG_CONFIG_HOME", home.join("config"))
+        .output()
+        .unwrap()
+}
+
+/// A new empty `HOME` for `cranky_in`.
+fn new_home() -> PathBuf {
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let sequence = NEXT.fetch_add(1, Ordering::Relaxed);
+    let home = std::env::temp_dir().join(format!("cranky-eject-{}-{sequence}", std::process::id()));
+    std::fs::create_dir_all(&home).unwrap();
+    home
+}
+
+#[test]
+fn test_eject_writes_without_a_session_and_refuses_to_overwrite() {
+    let home = new_home();
+    let script = home.join("config/cranky/modules/clock.lua");
+
+    let first = cranky_in(&home, &["module", "eject", "clock"]);
+    let again = cranky_in(&home, &["module", "eject", "clock"]);
+    let forced = cranky_in(&home, &["module", "eject", "clock", "--force"]);
+    std::fs::remove_dir_all(&home).unwrap();
+
+    assert_eq!(first.status.code(), Some(0), "{}", stderr(&first));
+    assert_eq!(
+        String::from_utf8_lossy(&first.stdout),
+        format!("{}\n", script.display())
+    );
+    assert_eq!(again.status.code(), Some(1));
+    assert!(stderr(&again).contains("--force"), "{}", stderr(&again));
+    assert_eq!(forced.status.code(), Some(0));
+}
+
+#[test]
+fn test_ejecting_an_unknown_name_exits_1_and_lists_the_valid_names() {
+    let home = new_home();
+
+    let unknown = cranky_in(&home, &["style", "eject", "nope"]);
+    let written = home.join("config").exists();
+    std::fs::remove_dir_all(&home).unwrap();
+
+    assert_eq!(unknown.status.code(), Some(1));
+    assert!(
+        stderr(&unknown).contains("valid names"),
+        "{}",
+        stderr(&unknown)
+    );
+    assert!(!written);
+}
