@@ -31,6 +31,15 @@ impl BuiltinModules {
         ]
     }
 
+    /// The script extensions of the registered engines, in the order the loader tries them when
+    /// no engine is pinned; the module listing resolves with the same order.
+    pub(super) fn auto_extensions() -> Vec<String> {
+        Self::registered_engines()
+            .iter()
+            .map(|engine| engine.file_extension().as_str().to_owned())
+            .collect()
+    }
+
     /// Finds and instantiates a module matching the given name and engine selection.
     ///
     /// # Errors

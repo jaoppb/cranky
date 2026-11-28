@@ -9,7 +9,7 @@ mod instance;
 
 pub use app_environment::{AppEnvironment, BaseDirectories, XdgDirs};
 pub use assets_dir::{AssetsDir, AssetsDirError};
-pub use config_dir::CrankyConfigDir;
+pub use config_dir::{ConfigDirOrigin, CrankyConfigDir};
 pub use config_file::ConfigFile;
 pub use instance::{InstanceName, InstanceNameError};
 

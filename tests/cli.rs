@@ -228,3 +228,83 @@ fn test_an_assets_dir_that_exists_lets_the_boot_reach_wayland() {
         stderr(&output)
     );
 }
+
+fn paths_json(args: &[&str], variables: &[(&str, &str)]) -> serde_json::Value {
+    let output = cranky(args, variables);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(output.stderr.is_empty(), "{}", stderr(&output));
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+#[test]
+fn test_config_paths_names_the_rule_behind_each_path_without_a_compositor() {
+    let document = paths_json(&["config", "paths", "--json"], &[]);
+
+    assert_eq!(document["config_file"]["origin"], "default");
+    assert_eq!(document["config_dir"]["origin"], "xdg");
+    assert_eq!(document["assets_dir"]["origin"], "unset");
+
+    let document = paths_json(
+        &["config", "paths", "--json"],
+        &[
+            ("CRANKY_CONFIG", "/nonexistent/dev.toml"),
+            ("CRANKY_ASSETS_DIR", "/nonexistent/assets"),
+        ],
+    );
+    assert_eq!(document["config_file"]["origin"], "env");
+    assert_eq!(document["config_file"]["path"], "/nonexistent/dev.toml");
+    assert_eq!(document["assets_dir"]["origin"], "env");
+    assert_eq!(document["assets_dir"]["exists"], false);
+}
+
+#[test]
+fn test_config_paths_prefers_the_flag_to_the_variable_and_ignores_an_empty_variable() {
+    let document = paths_json(
+        &["--config", "/etc/flag.toml", "config", "paths", "--json"],
+        &[("CRANKY_CONFIG", "/etc/var.toml")],
+    );
+    assert_eq!(document["config_file"]["origin"], "flag");
+    assert_eq!(document["config_file"]["path"], "/etc/flag.toml");
+
+    let document = paths_json(&["config", "paths", "--json"], &[("CRANKY_CONFIG", "")]);
+    assert_eq!(document["config_file"]["origin"], "default");
+}
+
+#[test]
+fn test_the_list_commands_print_json_on_stdout_and_a_table_without_the_flag() {
+    for (group, key) in [("module", "modules"), ("style", "styles")] {
+        let output = cranky(&[group, "list", "--json"], &[]);
+        assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+        let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert!(!document[key].as_array().unwrap().is_empty(), "{document}");
+
+        let table = cranky(&[group, "list"], &[]);
+        assert_eq!(table.status.code(), Some(0));
+        assert!(String::from_utf8_lossy(&table.stdout).starts_with("NAME"));
+    }
+}
+
+#[test]
+fn test_a_group_without_its_command_is_a_usage_error() {
+    for group in ["module", "style", "config"] {
+        let output = cranky(&[group], &[]);
+
+        assert_eq!(output.status.code(), Some(2), "{group}");
+        assert!(output.stdout.is_empty(), "{group}");
+    }
+}
+
+#[test]
+fn test_a_reload_command_without_a_running_bar_exits_3_without_panicking() {
+    for group in ["module", "style"] {
+        let output = cranky(&[group, "reload"], &[("CRANKY_INSTANCE", "nobody")]);
+
+        assert_eq!(
+            output.status.code(),
+            Some(3),
+            "{group}: {}",
+            stderr(&output)
+        );
+        assert!(!stderr(&output).contains("panicked"), "{}", stderr(&output));
+    }
+}

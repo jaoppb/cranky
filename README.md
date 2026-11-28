@@ -78,6 +78,28 @@ Cranky looks for its configuration file at `config.toml` in its config directory
 | `--assets-dir <dir>` | `CRANKY_ASSETS_DIR` | Reads the builtin widgets and styles from `<dir>`, laid out like this repository's [`assets/`](assets) (`widgets/` and `styles/`), instead of from the binary, and reloads them when a file in it changes. The flag wins over the variable. The directory must exist, and a missing `widgets/` or `styles/` inside it is fine. A relative path is read from the directory you start `cranky` in, and an empty value counts as not given. Without it, the builtins come from the binary. |
 | `--instance <name>` | `CRANKY_INSTANCE` | The name of this bar, made of letters, digits, `.`, `_` and `-`; anything else is a usage error (exit code 2). Default: `$WAYLAND_DISPLAY`. It names the control socket, and only one bar can run under a name: see [Controlling a running bar](#controlling-a-running-bar). |
 
+#### Seeing what is loaded
+
+Three read-only commands show which copy of a module or style sheet the bar would load and which rule picked each path. They need no Wayland session and no running bar. Results go to stdout; without `--json` they are a table for people, whose layout can change.
+
+| Command | Prints |
+| --- | --- |
+| `cranky module list` | Every module (builtin, in your `modules/` folder or in the assets directory) with its engine, where it loads from and the file. |
+| `cranky style list` | The same for style sheets, without the engine. |
+| `cranky config paths` | The config file, the config directory and the assets directory, each with the rule that picked it and whether it exists. |
+
+A module is shown once, as the copy the bar loads when no engine is pinned: your override first, then the assets directory, then the binary, trying Lua before Rhai in each place. The origin is `user`, `assets_dir` or `embedded`, and `path` is `null` for `embedded`. A script that fails to parse is still listed as the winner; the bar skips it at load time.
+
+`--json` prints one JSON object whose keys are stable:
+
+```json
+{"modules":[{"name":"clock","engine":"lua","origin":"user","path":"/home/me/.config/cranky/modules/clock.lua"}]}
+{"styles":[{"name":"base","origin":"embedded","path":null}]}
+{"config_file":{"path":"/home/me/.config/cranky/config.toml","origin":"default","exists":true},"config_dir":{"path":"/home/me/.config/cranky","origin":"xdg","exists":true},"assets_dir":{"path":null,"origin":"unset","exists":null}}
+```
+
+For `config paths`, `origin` is `flag`, `env`, `xdg`, `default` or, for an assets directory nobody gave, `unset` (then `path` and `exists` are `null`). A path that does not exist is reported with `"exists":false` instead of stopping the command, so a wrong `--assets-dir` shows up here. The exit code is 0, or 2 for a usage error.
+
 ```toml
 [root]
 name = "bar"

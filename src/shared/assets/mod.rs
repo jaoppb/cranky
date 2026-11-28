@@ -5,8 +5,10 @@
 //! ([`crate::shared::embedded`]). The loaders, and the commands that list or eject assets, all
 //! resolve through [`module_scripts`] and [`stylesheet`], so they agree on which copy is in use.
 
+mod listing;
 mod resolve;
 
+pub use listing::{module_names, style_names};
 pub use resolve::{ModuleScript, module_scripts, stylesheet};
 
 use std::path::{Path, PathBuf};

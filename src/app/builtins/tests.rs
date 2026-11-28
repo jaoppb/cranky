@@ -825,3 +825,8 @@ fn test_watching_follows_the_resolved_config_dir() {
     let names = reloads(&rx);
     assert!(names.contains(&"mine".to_owned()), "{names:?}");
 }
+
+#[test]
+fn test_the_automatic_extensions_are_lua_then_rhai() {
+    assert_eq!(BuiltinModules::auto_extensions(), ["lua", "rhai"]);
+}

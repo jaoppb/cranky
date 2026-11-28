@@ -8,7 +8,7 @@ mod secondary;
 mod tracing_setup;
 mod watchers;
 
-use crate::app::cli::{Cli, Command};
+use crate::app::cli::{Cli, Command, Inspect};
 use crate::app::commands::SystemCommand;
 use crate::app::state::CrankyApp;
 use crate::features::control::domain::ControlCommand;
@@ -25,6 +25,7 @@ use crate::shared::wayland::adapters::wayland::WaylandAdapter;
 use channels::BootChannels;
 pub use error::BootError;
 use secondary::init_secondary_adapters;
+use std::io::Write;
 use std::sync::Arc;
 use tokio::sync::mpsc;
 use tracing::{error, info, info_span};
@@ -56,6 +57,7 @@ pub fn run() -> Result<(), BootError> {
     match cli.command() {
         Command::Run => run_bar(&cli),
         Command::Control(command) => send_control_command(&cli, command),
+        Command::Inspect(inspect) => run_inspect(&cli, *inspect),
     }
 }
 
@@ -116,6 +118,23 @@ fn run_bar(cli: &Cli) -> Result<(), BootError> {
 
         Ok(())
     })
+}
+
+/// Prints what `inspect` reports to stdout; no runtime, no tracing, no Wayland.
+///
+/// # Errors
+///
+/// Returns a [`BootError`] when the environment or the command line cannot be read or stdout
+/// cannot be written; a closed pipe, as in `cranky module list | head`, is not an error.
+fn run_inspect(cli: &Cli, inspect: Inspect) -> Result<(), BootError> {
+    let env_adapter = crate::shared::env::adapters::system::OsEnvironmentAdapter;
+    let output = cli.inspect(env_adapter.read_environment()?, inspect)?;
+    match std::io::stdout().lock().write_all(output.as_bytes()) {
+        Err(error) if error.kind() != std::io::ErrorKind::BrokenPipe => {
+            Err(BootError::Output(error))
+        }
+        _ => Ok(()),
+    }
 }
 
 /// The single-threaded Tokio runtime, with every driver enabled, the bar runs on.

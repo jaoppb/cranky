@@ -25,6 +25,9 @@ pub enum BootError {
     /// The command line could not be turned into an environment.
     #[error(transparent)]
     Cli(#[from] CliError),
+    /// The output of a read-only command could not be written to stdout.
+    #[error("Cannot write to stdout: {0}")]
+    Output(std::io::Error),
     /// The Wayland connection could not be set up.
     #[error(transparent)]
     DisplayServer(#[from] DisplayServerError),

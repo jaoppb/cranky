@@ -8,10 +8,15 @@ use crate::features::control::domain::ControlCommand;
 use crate::shared::env::domain::{AppEnvironment, AssetsDir, AssetsDirError, InstanceName};
 use clap::builder::{OsStringValueParser, TypedValueParser};
 use clap::error::ErrorKind;
-use clap::{Arg, ArgMatches, Command as ClapCommand};
+use clap::parser::ValueSource;
+use clap::{Arg, ArgAction, ArgMatches, Command as ClapCommand};
+pub(in crate::app) use inspect::Inspect;
+use inspect::{Format, Origin, PathOrigins};
 use std::ffi::OsString;
 use std::path::PathBuf;
 use thiserror::Error;
+
+mod inspect;
 
 const ASSETS_DIR: &str = "assets-dir";
 const CONFIG: &str = "config";
@@ -21,6 +26,10 @@ const MODULE: &str = "module";
 const STYLE: &str = "style";
 const RELOAD: &str = "reload";
 const NAME: &str = "name";
+const CONFIG_GROUP: &str = "config";
+const LIST: &str = "list";
+const PATHS: &str = "paths";
+const JSON: &str = "json";
 
 /// Why the parsed options could not be turned into an environment.
 #[derive(Error, Debug)]
@@ -43,6 +52,8 @@ pub(super) enum Command {
     Run,
     /// Sends a command to the running bar of the instance, over its control socket.
     Control(ControlCommand),
+    /// Prints what the bar would load and exits; needs no Wayland session.
+    Inspect(Inspect),
 }
 
 /// The parsed command line.
@@ -51,6 +62,8 @@ pub(super) struct Cli {
     config: Option<PathBuf>,
     assets_dir: Option<PathBuf>,
     instance: Option<InstanceName>,
+    config_origin: Origin,
+    assets_origin: Origin,
     command: Command,
 }
 
@@ -68,14 +81,50 @@ fn parser() -> ClapCommand {
         .arg(assets_dir_arg())
         .arg(instance_arg())
         .subcommand(ClapCommand::new(RUN).about("Starts the bar; what `cranky` does by default"))
-        .subcommand(reload_group(MODULE, "module", "modules"))
-        .subcommand(reload_group(STYLE, "style sheet", "style sheets"))
+        .subcommand(module_group())
+        .subcommand(style_group())
+        .subcommand(config_group())
 }
 
-/// The `module` or `style` group, whose one verb so far is `reload [<name>]`: a command for the
-/// running bar, sent over its control socket.
-fn reload_group(group: &'static str, one: &'static str, every: &'static str) -> ClapCommand {
-    let reload = ClapCommand::new(RELOAD)
+/// `module`: reload for the running bar, and the module list.
+fn module_group() -> ClapCommand {
+    group(
+        MODULE,
+        "Commands for the modules",
+        [
+            reload_command_def("module", "modules"),
+            json_command(LIST, "Lists every module and where it loads from"),
+        ],
+    )
+}
+
+/// `style`: reload for the running bar, and the style sheet list.
+fn style_group() -> ClapCommand {
+    group(
+        STYLE,
+        "Commands for the style sheets",
+        [
+            reload_command_def("style sheet", "style sheets"),
+            json_command(LIST, "Lists every style sheet and where it loads from"),
+        ],
+    )
+}
+
+/// `config`: the resolved paths.
+fn config_group() -> ClapCommand {
+    let about =
+        "Prints the config file, config directory and assets directory, and what picked each";
+    group(
+        CONFIG_GROUP,
+        "Inspects the configuration",
+        [json_command(PATHS, about)],
+    )
+}
+
+/// The `reload [<name>]` command of the `module` or `style` group: a command for the running
+/// bar, sent over its control socket.
+fn reload_command_def(one: &'static str, every: &'static str) -> ClapCommand {
+    ClapCommand::new(RELOAD)
         .about(format!(
             "Reloads one {one}, or all {every} when none is named"
         ))
@@ -83,12 +132,30 @@ fn reload_group(group: &'static str, one: &'static str, every: &'static str) -> 
             Arg::new(NAME)
                 .value_name("NAME")
                 .help(format!("The {one} to reload; default: all {every}")),
-        );
-    ClapCommand::new(group)
-        .about(format!("Commands for the {every} of the running bar"))
+        )
+}
+
+/// A command group such as `module`, which needs one of its commands.
+fn group<const COUNT: usize>(
+    name: &'static str,
+    about: &'static str,
+    commands: [ClapCommand; COUNT],
+) -> ClapCommand {
+    ClapCommand::new(name)
+        .about(about)
         .subcommand_required(true)
         .arg_required_else_help(true)
-        .subcommand(reload)
+        .subcommands(commands)
+}
+
+/// A command that takes `--json`.
+fn json_command(name: &'static str, about: &'static str) -> ClapCommand {
+    ClapCommand::new(name).about(about).arg(
+        Arg::new(JSON)
+            .long(JSON)
+            .action(ArgAction::SetTrue)
+            .help("Print a JSON document for scripts instead of a table"),
+    )
 }
 
 /// `--config` and `CRANKY_CONFIG`; an empty value reaches [`Cli::config_file`], which counts it
@@ -169,6 +236,8 @@ impl Cli {
             config: config.cloned(),
             assets_dir: assets_dir.cloned(),
             instance: instance.cloned(),
+            config_origin: origin_of(&matches, CONFIG),
+            assets_origin: origin_of(&matches, ASSETS_DIR),
             command: command_of(&matches)?,
         })
     }
@@ -203,6 +272,37 @@ impl Cli {
         Ok(Some(AssetsDir::open(path)?))
     }
 
+    /// What to print for `inspect`, run against the environment `env` read at startup.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliError`] when a relative path cannot be made absolute.
+    pub(super) fn inspect(
+        &self,
+        env: AppEnvironment,
+        inspect: Inspect,
+    ) -> Result<String, CliError> {
+        inspect::render(self, env, inspect)
+    }
+
+    /// Like [`Self::apply`], but an `--assets-dir` that is not a directory is left out instead of
+    /// being an error, which is what the loaders do with it.
+    fn apply_lenient(&self, env: AppEnvironment) -> Result<AppEnvironment, CliError> {
+        let assets =
+            given_path(self.assets_dir.as_ref())?.and_then(|path| AssetsDir::open(path).ok());
+        self.apply_with(env, assets)
+    }
+
+    /// The rules that picked the config file and the assets directory.
+    fn path_origins(&self) -> Result<PathOrigins, CliError> {
+        let config = match self.config_file()? {
+            Some(_) => self.config_origin,
+            None => Origin::Default,
+        };
+        let assets = given_path(self.assets_dir.as_ref())?.map(|path| (path, self.assets_origin));
+        Ok(PathOrigins::new(config, assets))
+    }
+
     /// Applies the chosen config file, assets directory and instance on top of the environment
     /// read at startup.
     ///
@@ -211,11 +311,21 @@ impl Cli {
     /// Returns a [`CliError`] when the config path cannot be resolved or the assets directory is
     /// not usable.
     pub(super) fn apply(&self, env: AppEnvironment) -> Result<AppEnvironment, CliError> {
+        let assets = self.assets_dir()?;
+        self.apply_with(env, assets)
+    }
+
+    /// Applies the chosen config file and instance, and `assets` as the assets directory.
+    fn apply_with(
+        &self,
+        env: AppEnvironment,
+        assets: Option<AssetsDir>,
+    ) -> Result<AppEnvironment, CliError> {
         let env = match self.config_file()? {
             Some(path) => env.with_config_file(path),
             None => env,
         };
-        let env = match self.assets_dir()? {
+        let env = match assets {
             Some(dir) => env.with_assets_dir(dir),
             None => env,
         };
@@ -240,25 +350,49 @@ fn given_path(path: Option<&PathBuf>) -> Result<Option<PathBuf>, CliError> {
 ///
 /// A subcommand declared in [`parser`] but missing here is reported, never run as `run`.
 fn command_of(matches: &ArgMatches) -> Result<Command, clap::Error> {
-    match matches.subcommand() {
-        None | Some((RUN, _)) => Ok(Command::Run),
-        Some((MODULE, group)) => reload_command(group, ControlCommand::ModuleReload),
-        Some((STYLE, group)) => reload_command(group, ControlCommand::StyleReload),
-        Some((other, _)) => Err(clap::Error::raw(ErrorKind::InvalidSubcommand, other)),
+    let Some((group, matches)) = matches.subcommand() else {
+        return Ok(Command::Run);
+    };
+    if group == RUN {
+        return Ok(Command::Run);
+    }
+    let unknown = |name: &str| clap::Error::raw(ErrorKind::InvalidSubcommand, name.to_owned());
+    let (verb, leaf) = matches.subcommand().ok_or_else(|| unknown(group))?;
+    match (group, verb) {
+        (MODULE, RELOAD) => reload_command(leaf, ControlCommand::ModuleReload),
+        (STYLE, RELOAD) => reload_command(leaf, ControlCommand::StyleReload),
+        (MODULE, LIST) => Ok(Command::Inspect(Inspect::ModuleList(format_of(leaf)))),
+        (STYLE, LIST) => Ok(Command::Inspect(Inspect::StyleList(format_of(leaf)))),
+        (CONFIG_GROUP, PATHS) => Ok(Command::Inspect(Inspect::ConfigPaths(format_of(leaf)))),
+        _ => Err(unknown(&format!("{group} {verb}"))),
     }
 }
 
-/// The reload command of a `module` or `style` group, built from the name it names, if any.
+/// The output format a `list` or `paths` command asked for with `--json`.
+fn format_of(leaf: &ArgMatches) -> Format {
+    if leaf.get_flag(JSON) {
+        Format::Json
+    } else {
+        Format::Text
+    }
+}
+
+/// Where the value of option `id` came from: the flag or its variable; anything else, including
+/// no value, is the default.
+fn origin_of(matches: &ArgMatches, id: &str) -> Origin {
+    match matches.value_source(id) {
+        Some(ValueSource::CommandLine) => Origin::Flag,
+        Some(ValueSource::EnvVariable) => Origin::Env,
+        _ => Origin::Default,
+    }
+}
+
+/// The reload command of a `module` or `style` group, built from the name `reload` names, if
+/// any.
 fn reload_command(
-    group: &ArgMatches,
+    reload: &ArgMatches,
     build: fn(Option<String>) -> ControlCommand,
 ) -> Result<Command, clap::Error> {
-    let Some((RELOAD, reload)) = group.subcommand() else {
-        return Err(clap::Error::raw(
-            ErrorKind::InvalidSubcommand,
-            "missing verb",
-        ));
-    };
     let name = reload.try_get_one::<String>(NAME).map_err(internal_error)?;
     Ok(Command::Control(build(name.cloned())))
 }
