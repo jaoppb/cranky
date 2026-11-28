@@ -116,7 +116,6 @@ mod tests {
     fn test_real_provider_paths() {
         let app_env = std::sync::Arc::new(crate::shared::env::domain::AppEnvironment::new(
             crate::shared::env::domain::BaseDirectories::new(
-                crate::shared::env::domain::HomeDir::new(std::path::PathBuf::from("/")),
                 crate::shared::env::domain::XdgDirs::new(
                     crate::shared::env::domain::XdgCacheHome::new(std::path::PathBuf::from("/")),
                     crate::shared::env::domain::CrankyConfigDir::new(std::path::PathBuf::from(

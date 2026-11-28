@@ -204,24 +204,10 @@ fn an_unsupported_engine_is_reported_with_the_engine_and_module() {
     );
 }
 
-/// A home the built-in scripts cannot be deployed under is an internal error.
-#[test]
-fn a_home_that_is_not_a_directory_is_an_internal_error() {
-    let home = crate::test_utils::TestHome::new("registry");
-    let not_a_dir = home.home().as_path().join("not-a-directory");
-    std::fs::write(&not_a_dir, "").unwrap();
-    let mut registry = ModuleRegistry::new(env_at(&not_a_dir));
-    let result = TestRegistryPort::load(&mut registry, &config_from("[root]\nname = \"bar\""));
-    assert!(
-        matches!(&result, Err(RegistryLoadError::Internal(message)) if message.contains("os error")),
-        "{result:?}"
-    );
-}
-
 #[test]
 fn a_failing_init_is_reported_with_the_module_name_and_its_error() {
     let home = crate::test_utils::TestHome::new("registry");
-    write_user_module(home.home().as_path(), "failing.lua", FAILING_INIT);
+    write_user_module(home.path(), "failing.lua", FAILING_INIT);
     let mut registry = ModuleRegistry::new(home.env());
     let toml = "[root]\nname = \"bar\"\nleft = [\"failing\"]";
     match TestRegistryPort::load(&mut registry, &config_from(toml)) {
@@ -249,7 +235,7 @@ const WATCHER: &str = r#"
 #[test]
 fn a_loaded_module_records_its_subscriptions_styles_and_configuration() {
     let home = crate::test_utils::TestHome::new("registry");
-    write_user_module(home.home().as_path(), "watcher.lua", WATCHER);
+    write_user_module(home.path(), "watcher.lua", WATCHER);
     let (registry, _config) = loaded(home.env(), "[root]\nname = \"bar\"\nleft = [\"watcher\"]");
     let watcher = ModuleName::new("watcher");
     let [id] = registry.name_to_ids[&watcher].as_slice() else {

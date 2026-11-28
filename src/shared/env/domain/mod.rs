@@ -5,7 +5,7 @@ mod config_dir;
 
 pub use config_dir::CrankyConfigDir;
 
-/// The user's `$HOME`, root of the `~/.local/share/cranky` path and the `~/.config` fallback.
+/// The user's `$HOME`, root of the `~/.config` fallback.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HomeDir(PathBuf);
 impl HomeDir {
@@ -108,18 +108,17 @@ impl XdgDirs {
     }
 }
 
-/// The directories the app keeps its files under: the home directory and the XDG ones.
+/// The directories the app keeps its files under: the XDG ones.
 #[derive(Debug)]
 pub struct BaseDirectories {
-    home: HomeDir,
     xdg: XdgDirs,
 }
 
 impl BaseDirectories {
-    /// Bundles the home directory and the XDG directories as already read.
+    /// Bundles the XDG directories as already read.
     #[must_use]
-    pub const fn new(home: HomeDir, xdg: XdgDirs) -> Self {
-        Self { home, xdg }
+    pub const fn new(xdg: XdgDirs) -> Self {
+        Self { xdg }
     }
 }
 
@@ -144,11 +143,6 @@ impl AppEnvironment {
             rust_log,
             hyprland_instance_signature,
         }
-    }
-
-    #[must_use]
-    pub(crate) const fn home(&self) -> &HomeDir {
-        &self.directories.home
     }
 
     #[must_use]
@@ -186,18 +180,14 @@ mod tests {
     #[test]
     fn test_app_environment_keeps_each_value_in_its_place() {
         let env = AppEnvironment::new(
-            BaseDirectories::new(
-                HomeDir::new(PathBuf::from("/home/someone")),
-                XdgDirs::new(
-                    XdgCacheHome::new(PathBuf::from("/var/cache/someone")),
-                    CrankyConfigDir::new(PathBuf::from("/etc/someone/cranky")),
-                    XdgRuntimeDir::new(PathBuf::from("/run/user/1000")),
-                ),
-            ),
+            BaseDirectories::new(XdgDirs::new(
+                XdgCacheHome::new(PathBuf::from("/var/cache/someone")),
+                CrankyConfigDir::new(PathBuf::from("/etc/someone/cranky")),
+                XdgRuntimeDir::new(PathBuf::from("/run/user/1000")),
+            )),
             RustLog::new("cranky=debug".to_string()),
             Some(HyprlandInstanceSignature::new("abc123".to_string())),
         );
-        assert_eq!(env.home().as_path(), Path::new("/home/someone"));
         assert_eq!(
             env.xdg_cache_home().as_path(),
             Path::new("/var/cache/someone")

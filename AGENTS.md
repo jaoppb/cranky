@@ -71,7 +71,7 @@ Hexagonal (ports & adapters) inside Feature-Sliced Design, driven by a reactive 
 ```
 src/app/       composition root: registry, builtins, global state, system commands
 src/features/  vertical slices, each with domain/ ports/ adapters/
-src/shared/    cross-cutting infra: config, dbus, env, events, primitives,
+src/shared/    cross-cutting infra: config, dbus, embedded, env, events, primitives,
                rendering, scripting, wayland
 ```
 
@@ -87,7 +87,7 @@ Each feature and shared unit repeats the same shape: `domain/` (pure logic and v
 
 ### Modules are scripts, and each one is an actor
 
-Every visual element — including the bar itself (`bar.lua`) — is a Lua or Rhai script in `assets/widgets/`, embedded via `include_str!` in `src/app/builtins/mod.rs` and deployed to `~/.local/share/cranky/modules/`. User overrides live in `modules/` of the cranky config directory (`$XDG_CONFIG_HOME/cranky`, else `~/.config/cranky`, resolved once in `AppEnvironment::config_dir`) and take precedence. `EngineSelection::Auto` tries Lua then Rhai; `EngineSelection::Explicit` pins one.
+Every visual element — including the bar itself (`bar.lua`) — is a Lua or Rhai script in `assets/widgets/`, embedded in the binary via `include_str!` (`src/shared/embedded/`, which also embeds the style sheets of `assets/styles/`) and never written to disk. User overrides live in `modules/` of the cranky config directory (`$XDG_CONFIG_HOME/cranky`, else `~/.config/cranky`, resolved once in `AppEnvironment::config_dir`) and take precedence over the embedded copy. `EngineSelection::Auto` tries Lua then Rhai; `EngineSelection::Explicit` pins one.
 
 The Rust side sees a module only through `AnyModulePort` (`src/features/module_runtime/ports/module.rs`): `init`, `subscriptions`, `dbus_subscriptions`, `styles`, `refresh`, `render(monitor) -> VNode`, `call_function`, `call_function_with_args`. The Lua and Rhai adapters (`src/shared/scripting/adapters/`) both implement it — **any change to the scripting API must be mirrored in both, and both are covered by the same tests in `src/app/builtins/tests.rs`.**
 
@@ -105,11 +105,11 @@ State kept per `MonitorId`, so multi-monitor is a first-class dimension througho
 
 ### Styling
 
-CSS files in `assets/styles/`, deployed like widgets and resolved per module — a module declares its sheets in `metadata().styles`. Classes are scoped per module (convention 7). Element tags (`bar`, `text`, `flex`, …) and pseudo-classes (`:focus`, `:hover`) are selectable.
+CSS files in `assets/styles/`, embedded like widgets and resolved per module — a module declares its sheets in `metadata().styles`. Classes are scoped per module (convention 7). Element tags (`bar`, `text`, `flex`, …) and pseudo-classes (`:focus`, `:hover`) are selectable.
 
 ### Hot reload
 
-`notify` watchers on the config file, the config directory's `modules/`, and the style directories push `SystemCommand::ReloadModule` / `ReloadStyle` into `CrankyApp`'s system channel, which rebuilds the affected modules in place. Editing a widget script or CSS file requires no restart.
+`notify` watchers on the config file, the config directory's `modules/` and `styles/` push `SystemCommand::ReloadModule` / `ReloadStyle` into `CrankyApp`'s system channel, which rebuilds the affected modules in place. Editing a widget script or CSS file requires no restart.
 
 ## Testing
 

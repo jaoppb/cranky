@@ -6,8 +6,7 @@ use crate::support::{Context, Outcome, within};
 use cranky::features::layout_engine::domain::DisplayCommand;
 use cranky::shared::config::domain::Config;
 use cranky::shared::env::domain::{
-    AppEnvironment, BaseDirectories, CrankyConfigDir, HomeDir, RustLog, XdgCacheHome, XdgDirs,
-    XdgRuntimeDir,
+    AppEnvironment, BaseDirectories, CrankyConfigDir, RustLog, XdgCacheHome, XdgDirs, XdgRuntimeDir,
 };
 use cranky::shared::events::signals::SignalHub;
 use cranky::shared::primitives::geometry::{Position, Scale, Size};
@@ -36,14 +35,11 @@ pub(crate) struct Bar {
 /// An environment whose directories all lie under `dir`.
 fn environment_at(dir: PathBuf) -> Arc<AppEnvironment> {
     Arc::new(AppEnvironment::new(
-        BaseDirectories::new(
-            HomeDir::new(dir.clone()),
-            XdgDirs::new(
-                XdgCacheHome::new(dir.clone()),
-                CrankyConfigDir::new(dir.join(".config/cranky")),
-                XdgRuntimeDir::new(dir),
-            ),
-        ),
+        BaseDirectories::new(XdgDirs::new(
+            XdgCacheHome::new(dir.clone()),
+            CrankyConfigDir::new(dir.join(".config/cranky")),
+            XdgRuntimeDir::new(dir),
+        )),
         RustLog::new(String::new()),
         None,
     ))
