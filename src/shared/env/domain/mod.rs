@@ -1,7 +1,11 @@
 //! The environment variables Cranky depends on, each wrapped in its own type.
 use std::path::PathBuf;
 
-/// The user's `$HOME`, root of the `~/.config/cranky` and `~/.local/share/cranky` paths.
+mod config_dir;
+
+pub use config_dir::CrankyConfigDir;
+
+/// The user's `$HOME`, root of the `~/.local/share/cranky` path and the `~/.config` fallback.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HomeDir(PathBuf);
 impl HomeDir {
@@ -81,24 +85,38 @@ impl HyprlandInstanceSignature {
     }
 }
 
-/// The directories the app keeps its files under: the home directory, and the XDG cache and
-/// runtime directories.
+/// The XDG-derived directories: cache, cranky config and runtime.
 #[derive(Debug)]
-pub struct BaseDirectories {
-    home: HomeDir,
+pub struct XdgDirs {
     cache: XdgCacheHome,
+    config: CrankyConfigDir,
     runtime: XdgRuntimeDir,
 }
 
-impl BaseDirectories {
-    /// Bundles the three directories as already read.
+impl XdgDirs {
+    /// Bundles the three directories as already resolved.
     #[must_use]
-    pub const fn new(home: HomeDir, cache: XdgCacheHome, runtime: XdgRuntimeDir) -> Self {
+    pub const fn new(cache: XdgCacheHome, config: CrankyConfigDir, runtime: XdgRuntimeDir) -> Self {
         Self {
-            home,
             cache,
+            config,
             runtime,
         }
+    }
+}
+
+/// The directories the app keeps its files under: the home directory and the XDG ones.
+#[derive(Debug)]
+pub struct BaseDirectories {
+    home: HomeDir,
+    xdg: XdgDirs,
+}
+
+impl BaseDirectories {
+    /// Bundles the home directory and the XDG directories as already read.
+    #[must_use]
+    pub const fn new(home: HomeDir, xdg: XdgDirs) -> Self {
+        Self { home, xdg }
     }
 }
 
@@ -132,12 +150,18 @@ impl AppEnvironment {
 
     #[must_use]
     pub(crate) const fn xdg_cache_home(&self) -> &XdgCacheHome {
-        &self.directories.cache
+        &self.directories.xdg.cache
+    }
+
+    /// The resolved directory of the user's configuration, modules and styles.
+    #[must_use]
+    pub(crate) const fn config_dir(&self) -> &CrankyConfigDir {
+        &self.directories.xdg.config
     }
 
     #[must_use]
     pub(crate) const fn xdg_runtime_dir(&self) -> &XdgRuntimeDir {
-        &self.directories.runtime
+        &self.directories.xdg.runtime
     }
 
     #[must_use]
@@ -161,8 +185,11 @@ mod tests {
         let env = AppEnvironment::new(
             BaseDirectories::new(
                 HomeDir::new(PathBuf::from("/home/someone")),
-                XdgCacheHome::new(PathBuf::from("/var/cache/someone")),
-                XdgRuntimeDir::new(PathBuf::from("/run/user/1000")),
+                XdgDirs::new(
+                    XdgCacheHome::new(PathBuf::from("/var/cache/someone")),
+                    CrankyConfigDir::new(PathBuf::from("/etc/someone/cranky")),
+                    XdgRuntimeDir::new(PathBuf::from("/run/user/1000")),
+                ),
             ),
             RustLog::new("cranky=debug".to_string()),
             Some(HyprlandInstanceSignature::new("abc123".to_string())),
@@ -172,6 +199,7 @@ mod tests {
             env.xdg_cache_home().as_path(),
             Path::new("/var/cache/someone")
         );
+        assert_eq!(env.config_dir().as_path(), Path::new("/etc/someone/cranky"));
         assert_eq!(env.xdg_runtime_dir().as_path(), Path::new("/run/user/1000"));
         assert_eq!(env.rust_log().as_str(), "cranky=debug");
         assert_eq!(

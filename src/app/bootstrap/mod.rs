@@ -159,7 +159,7 @@ mod tests {
 
     /// Writes `toml` as the user configuration file of `home`.
     fn write_config(home: &crate::test_utils::TestHome, toml: &str) {
-        let dir = home.home().as_path().join(".config/cranky");
+        let dir = home.config_dir().as_path().clone();
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("config.toml"), toml).unwrap();
     }

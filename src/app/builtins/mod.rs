@@ -153,7 +153,7 @@ impl BuiltinModules {
 fn module_dirs(app_env: &crate::shared::env::domain::AppEnvironment) -> [PathBuf; 2] {
     let home = app_env.home().as_path();
     [
-        home.join(".config/cranky/modules"),
+        app_env.config_dir().as_path().join("modules"),
         home.join(".local/share/cranky/modules"),
     ]
 }

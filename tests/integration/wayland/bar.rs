@@ -6,7 +6,8 @@ use crate::support::{Context, Outcome, within};
 use cranky::features::layout_engine::domain::DisplayCommand;
 use cranky::shared::config::domain::Config;
 use cranky::shared::env::domain::{
-    AppEnvironment, BaseDirectories, HomeDir, RustLog, XdgCacheHome, XdgRuntimeDir,
+    AppEnvironment, BaseDirectories, CrankyConfigDir, HomeDir, RustLog, XdgCacheHome, XdgDirs,
+    XdgRuntimeDir,
 };
 use cranky::shared::events::signals::SignalHub;
 use cranky::shared::primitives::geometry::{Position, Scale, Size};
@@ -32,21 +33,29 @@ pub(crate) struct Bar {
     renders_requested: usize,
 }
 
+/// An environment whose directories all lie under `dir`.
+fn environment_at(dir: PathBuf) -> Arc<AppEnvironment> {
+    Arc::new(AppEnvironment::new(
+        BaseDirectories::new(
+            HomeDir::new(dir.clone()),
+            XdgDirs::new(
+                XdgCacheHome::new(dir.clone()),
+                CrankyConfigDir::new(dir.join(".config/cranky")),
+                XdgRuntimeDir::new(dir),
+            ),
+        ),
+        RustLog::new(String::new()),
+        None,
+    ))
+}
+
 impl Bar {
     /// Connects through the environment, exactly as `main` does.
     pub(crate) fn connect() -> Outcome<Self> {
         let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR")
             .map(PathBuf::from)
             .context("XDG_RUNTIME_DIR is not set")?;
-        let env = Arc::new(AppEnvironment::new(
-            BaseDirectories::new(
-                HomeDir::new(runtime_dir.clone()),
-                XdgCacheHome::new(runtime_dir.clone()),
-                XdgRuntimeDir::new(runtime_dir),
-            ),
-            RustLog::new(String::new()),
-            None,
-        ));
+        let env = environment_at(runtime_dir);
         let hub = Arc::new(SignalHub::new(Config::default()));
         let (sender, commands) = mpsc::channel(64);
         let (adapter, manager) =

@@ -1,6 +1,6 @@
 //! Loads, watches and composes the stylesheets modules declare.
 //!
-//! A sheet comes from `~/.config/cranky/styles/` (user overrides), then the deployed builtins in
+//! A sheet comes from `styles/` in the cranky config directory (user overrides), then the deployed builtins in
 //! `~/.local/share/cranky/styles/`, then the embedded copies; both directories are watched for hot
 //! reload, and a module's sheets are composed into one resolver.
 
@@ -68,9 +68,9 @@ impl FsStyleLoader {
             .map(|(_, content)| *content)
     }
 
-    /// The directory of the user's overriding sheets, `~/.config/cranky/styles`.
+    /// The directory of the user's overriding sheets, `styles/` under the cranky config directory.
     fn user_styles_dir(&self) -> PathBuf {
-        PathBuf::from(self.app_env.home().as_path()).join(".config/cranky/styles")
+        self.app_env.config_dir().as_path().join("styles")
     }
 
     /// The directory the built-in sheets are deployed to, `~/.local/share/cranky/styles`.
@@ -409,5 +409,17 @@ mod tests {
         let home = TestHome::new("styling");
         // `watch` fails the test when `watch_styles` returns an error.
         let _started = watch(&home);
+    }
+
+    #[test]
+    fn user_stylesheet_is_read_from_the_resolved_config_dir() {
+        let home = TestHome::with_config_dir("styling-xdg", "elsewhere/cranky");
+        write_style(
+            &home.home().as_path().join("elsewhere/cranky/styles"),
+            "base",
+            "/* moved */",
+        );
+
+        assert_eq!(load(&home, "base").unwrap(), "/* moved */");
     }
 }

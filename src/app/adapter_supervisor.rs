@@ -128,8 +128,15 @@ mod tests {
         Arc::new(AppEnvironment::new(
             crate::shared::env::domain::BaseDirectories::new(
                 crate::shared::env::domain::HomeDir::new(std::path::PathBuf::from("/tmp")),
-                crate::shared::env::domain::XdgCacheHome::new(std::path::PathBuf::from("/tmp")),
-                crate::shared::env::domain::XdgRuntimeDir::new(std::path::PathBuf::from("/tmp")),
+                crate::shared::env::domain::XdgDirs::new(
+                    crate::shared::env::domain::XdgCacheHome::new(std::path::PathBuf::from("/tmp")),
+                    crate::shared::env::domain::CrankyConfigDir::new(std::path::PathBuf::from(
+                        "/tmp/.config/cranky",
+                    )),
+                    crate::shared::env::domain::XdgRuntimeDir::new(std::path::PathBuf::from(
+                        "/tmp",
+                    )),
+                ),
             ),
             crate::shared::env::domain::RustLog::new(String::new()),
             None,
