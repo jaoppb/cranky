@@ -73,7 +73,7 @@ impl StyleLoaderPort for FsStyleLoader {
     }
 }
 
-/// Logs that sheet `name` was loaded from `path`, found in the directory `source` names.
+/// Logs that sheet `name` was loaded from `path` in the user styles directory.
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
 fn log_loaded_from_disk(name: &StyleSheetName, path: &Path) {
