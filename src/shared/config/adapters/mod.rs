@@ -3,6 +3,7 @@
 pub mod dto;
 
 use crate::shared::config::domain::Config;
+use crate::shared::env::domain::ConfigFile;
 use crate::shared::events::signals::SignalHub;
 use thiserror::Error;
 
@@ -14,6 +15,12 @@ pub enum ConfigAdapterError {
     ConfigParseError {
         /// The read or parse error, as text.
         reason: String,
+    },
+    /// The file named with `--config` or `CRANKY_CONFIG` does not exist.
+    #[error("Configuration file {path} does not exist")]
+    NotFound {
+        /// The path that was asked for.
+        path: String,
     },
     /// The file watcher could not be created or attached to the config directory.
     #[error("Internal error: {message}")]
@@ -31,16 +38,15 @@ use std::sync::Arc;
 use tracing::{error, info, info_span};
 
 pub(crate) struct ConfigAdapter<V: FontValidatorPort + Send + Sync + 'static> {
-    config_path: PathBuf,
+    config_file: ConfigFile,
     validator: Arc<V>,
 }
 
 impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
     #[must_use]
     pub(crate) fn new(validator: V, app_env: &crate::shared::env::domain::AppEnvironment) -> Self {
-        let config_path = app_env.config_dir().as_path().join("config.toml");
         Self {
-            config_path,
+            config_file: app_env.config_file(),
             validator: Arc::new(validator),
         }
     }
@@ -48,22 +54,33 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
     #[cfg(test)]
     #[must_use]
     pub(crate) fn with_path(config_path: PathBuf, validator: V) -> Self {
+        Self::with_file(ConfigFile::Default(config_path), validator)
+    }
+
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn with_file(config_file: ConfigFile, validator: V) -> Self {
         Self {
-            config_path,
+            config_file,
             validator: Arc::new(validator),
         }
     }
 
-    /// Loads the initial configuration, falling back to the bundled placeholder if the file does not exist.
+    /// Loads the initial configuration, falling back to the bundled placeholder if the default
+    /// file does not exist; a file named explicitly must exist.
     ///
     /// # Errors
     ///
-    /// Returns `ConfigAdapterError` if reading or parsing the configuration fails.
+    /// Returns `ConfigAdapterError` if reading or parsing the configuration fails, or if an
+    /// explicitly named file is missing.
     pub(crate) fn load_initial(&self) -> Result<Config, ConfigAdapterError> {
-        if self.config_path.exists() {
-            self.load_from_path(&self.config_path)
-        } else {
-            self.load_bundled_default()
+        match &self.config_file {
+            ConfigFile::Explicit(path) if !path.exists() => Err(ConfigAdapterError::NotFound {
+                path: path.display().to_string(),
+            }),
+            ConfigFile::Explicit(path) => self.load_from_path(path),
+            ConfigFile::Default(path) if path.exists() => self.load_from_path(path),
+            ConfigFile::Default(_) => self.load_bundled_default(),
         }
     }
 
@@ -71,7 +88,7 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
     fn load_bundled_default(&self) -> Result<Config, ConfigAdapterError> {
         info!(
             "Config not found at {:?}, using default placeholder config",
-            self.config_path
+            self.config_file.path()
         );
         self.load_from_str(include_str!("../../../../config.toml"))
     }
@@ -100,7 +117,7 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
     /// Returns `ConfigAdapterError` if creating or starting the filesystem watcher fails.
     pub(crate) fn watch(&self, hub: &SignalHub) -> Result<Box<dyn Watcher>, ConfigAdapterError> {
         let reloader = ConfigReloader {
-            path: self.config_path.clone(),
+            path: self.config_file.path().to_path_buf(),
             validator: self.validator.clone(),
             config_tx: hub.config_tx(),
         };
@@ -117,7 +134,7 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
 
     /// Attaches `watcher` to the directory holding the config file, when that directory exists.
     fn watch_config_dir(&self, watcher: &mut impl Watcher) -> Result<(), ConfigAdapterError> {
-        if let Some(parent) = self.config_path.parent()
+        if let Some(parent) = self.config_file.path().parent()
             && parent.exists()
         {
             watcher
@@ -234,7 +251,7 @@ mod tests {
         ));
         let adapter = ConfigAdapter::new(MockValidator, &app_env);
         assert_eq!(
-            adapter.config_path,
+            adapter.config_file.path(),
             std::path::Path::new("/tmp/elsewhere/cranky/config.toml")
         );
     }
@@ -245,7 +262,7 @@ mod tests {
             PathBuf::from("/definitely/not/a/real/path/cranky.toml"),
             MockValidator,
         );
-        let res = adapter.load_from_path(&adapter.config_path);
+        let res = adapter.load_from_path(adapter.config_file.path());
         assert!(matches!(
             res,
             Err(ConfigAdapterError::ConfigParseError { .. })
@@ -373,6 +390,51 @@ mod tests {
             std::fs::write(&path, "root = { height = 60 }").unwrap();
 
             assert!(reaches_height(&mut rx, 60).await);
+            drop(watcher);
+            std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+        });
+    }
+
+    #[test]
+    fn test_an_explicit_file_that_is_missing_is_an_error_not_the_default() {
+        let path = PathBuf::from("/definitely/not/a/real/path/cranky.toml");
+        let adapter = ConfigAdapter::with_file(ConfigFile::Explicit(path), MockValidator);
+
+        let error = adapter.load_initial().unwrap_err();
+
+        assert!(
+            matches!(&error, ConfigAdapterError::NotFound { path } if path.ends_with("cranky.toml")),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn test_an_explicit_file_is_the_one_loaded() {
+        let path = fresh_config_path("explicit");
+        std::fs::write(&path, "root = { height = 77 }").unwrap();
+
+        let config = ConfigAdapter::with_file(ConfigFile::Explicit(path.clone()), MockValidator)
+            .load_initial()
+            .unwrap();
+
+        assert_eq!(config.root().height().value(), 77);
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn test_the_watcher_follows_an_explicit_file_outside_the_config_dir() {
+        crate::test_utils::block_on(async {
+            let path = fresh_config_path("explicit_watch");
+            std::fs::write(&path, "root = { height = 50 }").unwrap();
+            let hub = SignalHub::new(Config::default());
+            let mut rx = hub.config_rx();
+            let adapter =
+                ConfigAdapter::with_file(ConfigFile::Explicit(path.clone()), MockValidator);
+            let watcher = adapter.watch(&hub).unwrap();
+
+            std::fs::write(&path, "root = { height = 61 }").unwrap();
+
+            assert!(reaches_height(&mut rx, 61).await);
             drop(watcher);
             std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
         });

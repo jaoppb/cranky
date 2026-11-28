@@ -4,6 +4,7 @@
 mod adapter_supervisor;
 mod bootstrap;
 mod builtins;
+mod cli;
 mod commands;
 mod registry;
 pub mod state;

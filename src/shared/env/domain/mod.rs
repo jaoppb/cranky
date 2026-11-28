@@ -1,9 +1,15 @@
 //! The environment variables Cranky depends on, each wrapped in its own type.
 use std::path::PathBuf;
 
+mod app_environment;
 mod config_dir;
+mod config_file;
+mod instance;
 
+pub use app_environment::{AppEnvironment, BaseDirectories, XdgDirs};
 pub use config_dir::CrankyConfigDir;
+pub use config_file::ConfigFile;
+pub use instance::{InstanceName, InstanceNameError};
 
 /// The user's `$HOME`, root of the `~/.config` fallback.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -82,123 +88,5 @@ impl HyprlandInstanceSignature {
     #[must_use]
     pub(crate) fn as_str(&self) -> &str {
         &self.0
-    }
-}
-
-/// The directories derived from the XDG variables: cache, cranky config and runtime.
-///
-/// Unlike the other two, `config` is the `cranky` subdirectory of the config base, not
-/// `$XDG_CONFIG_HOME` itself.
-#[derive(Debug)]
-pub struct XdgDirs {
-    cache: XdgCacheHome,
-    config: CrankyConfigDir,
-    runtime: XdgRuntimeDir,
-}
-
-impl XdgDirs {
-    /// Bundles the three directories as already resolved.
-    #[must_use]
-    pub const fn new(cache: XdgCacheHome, config: CrankyConfigDir, runtime: XdgRuntimeDir) -> Self {
-        Self {
-            cache,
-            config,
-            runtime,
-        }
-    }
-}
-
-/// The directories the app keeps its files under: the XDG ones.
-#[derive(Debug)]
-pub struct BaseDirectories {
-    xdg: XdgDirs,
-}
-
-impl BaseDirectories {
-    /// Bundles the XDG directories as already read.
-    #[must_use]
-    pub const fn new(xdg: XdgDirs) -> Self {
-        Self { xdg }
-    }
-}
-
-/// Everything the app reads from the process environment, captured once at startup.
-#[derive(Debug)]
-pub struct AppEnvironment {
-    directories: BaseDirectories,
-    rust_log: RustLog,
-    hyprland_instance_signature: Option<HyprlandInstanceSignature>,
-}
-
-impl AppEnvironment {
-    /// Bundles already-read values; the Hyprland signature is `None` outside a Hyprland session.
-    #[must_use]
-    pub const fn new(
-        directories: BaseDirectories,
-        rust_log: RustLog,
-        hyprland_instance_signature: Option<HyprlandInstanceSignature>,
-    ) -> Self {
-        Self {
-            directories,
-            rust_log,
-            hyprland_instance_signature,
-        }
-    }
-
-    #[must_use]
-    pub(crate) const fn xdg_cache_home(&self) -> &XdgCacheHome {
-        &self.directories.xdg.cache
-    }
-
-    /// The resolved directory of the user's configuration, modules and styles.
-    #[must_use]
-    pub(crate) const fn config_dir(&self) -> &CrankyConfigDir {
-        &self.directories.xdg.config
-    }
-
-    #[must_use]
-    pub(crate) const fn xdg_runtime_dir(&self) -> &XdgRuntimeDir {
-        &self.directories.xdg.runtime
-    }
-
-    #[must_use]
-    pub(crate) const fn rust_log(&self) -> &RustLog {
-        &self.rust_log
-    }
-
-    #[must_use]
-    pub(crate) const fn hyprland_instance_signature(&self) -> Option<&HyprlandInstanceSignature> {
-        self.hyprland_instance_signature.as_ref()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::path::{Path, PathBuf};
-
-    #[test]
-    fn test_app_environment_keeps_each_value_in_its_place() {
-        let env = AppEnvironment::new(
-            BaseDirectories::new(XdgDirs::new(
-                XdgCacheHome::new(PathBuf::from("/var/cache/someone")),
-                CrankyConfigDir::new(PathBuf::from("/etc/someone/cranky")),
-                XdgRuntimeDir::new(PathBuf::from("/run/user/1000")),
-            )),
-            RustLog::new("cranky=debug".to_string()),
-            Some(HyprlandInstanceSignature::new("abc123".to_string())),
-        );
-        assert_eq!(
-            env.xdg_cache_home().as_path(),
-            Path::new("/var/cache/someone")
-        );
-        assert_eq!(env.config_dir().as_path(), Path::new("/etc/someone/cranky"));
-        assert_eq!(env.xdg_runtime_dir().as_path(), Path::new("/run/user/1000"));
-        assert_eq!(env.rust_log().as_str(), "cranky=debug");
-        assert_eq!(
-            env.hyprland_instance_signature()
-                .map(HyprlandInstanceSignature::as_str),
-            Some("abc123")
-        );
     }
 }
