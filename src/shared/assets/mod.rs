@@ -8,7 +8,7 @@
 mod listing;
 mod resolve;
 
-pub use listing::{MODULE_EXTENSIONS, module_names, module_script, style_names};
+pub use listing::{module_names, style_names};
 pub use resolve::{ModuleScript, module_scripts, stylesheet};
 
 use std::path::{Path, PathBuf};

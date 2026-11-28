@@ -827,16 +827,6 @@ fn test_watching_follows_the_resolved_config_dir() {
 }
 
 #[test]
-fn test_the_listed_extensions_are_the_registered_engines_in_loading_order() {
-    let engines = BuiltinModules::registered_engines();
-    let extensions: Vec<_> = engines
-        .iter()
-        .map(|engine| engine.file_extension())
-        .collect();
-    let extensions: Vec<&str> = extensions
-        .iter()
-        .map(crate::shared::config::domain::FileExtension::as_str)
-        .collect();
-
-    assert_eq!(extensions, crate::shared::assets::MODULE_EXTENSIONS);
+fn test_the_automatic_extensions_are_lua_then_rhai() {
+    assert_eq!(BuiltinModules::auto_extensions(), ["lua", "rhai"]);
 }

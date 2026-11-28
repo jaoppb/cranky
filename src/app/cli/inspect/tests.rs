@@ -75,26 +75,30 @@ fn test_the_module_list_reports_each_origin_and_user_only_modules() {
 }
 
 #[test]
-fn test_the_module_list_agrees_with_the_loader_on_every_module() {
-    let home = TestHome::new("inspect-agrees");
+fn test_the_module_list_is_sorted_and_names_each_module_once() {
+    let home = TestHome::new("inspect-sorted");
     write(
         &home.config_dir().as_path().join("modules/clock.rhai"),
         "// mine",
     );
-    let env = home.fresh_env();
+    write(
+        &home.config_dir().as_path().join("modules/aaa.lua"),
+        "-- mine",
+    );
 
     let document = json(&home, &[], Inspect::ModuleList(Format::Json));
 
-    for name in crate::shared::assets::module_names(&env) {
-        let (extension, asset) = crate::shared::assets::module_script(&env, &name).unwrap();
-        let listed = entry(&document, "modules", &name);
-        assert_eq!(listed["engine"], extension.as_str(), "{name}");
-        assert_eq!(
-            listed["origin"] == "embedded",
-            asset.origin().path().is_none(),
-            "{name}"
-        );
-    }
+    let names: Vec<&str> = document["modules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["name"].as_str().unwrap())
+        .collect();
+    let mut sorted = names.clone();
+    sorted.sort_unstable();
+    sorted.dedup();
+    assert_eq!(names, sorted);
+    assert_eq!(names.first(), Some(&"aaa"));
 }
 
 #[test]
@@ -137,6 +141,9 @@ fn test_the_text_lists_are_aligned_tables_with_a_header() {
         .find(|line| line.starts_with("base"))
         .unwrap();
     assert!(base.ends_with("embedded  -"), "{base:?}");
+    let column = |line: &str, word: &str| line.find(word).unwrap();
+    assert_eq!(column(&styles, "ORIGIN"), column(base, "embedded"));
+    assert_eq!(column(&styles, "ORIGIN"), column(clock, "user"));
 }
 
 #[test]
@@ -281,4 +288,22 @@ fn test_a_missing_assets_dir_does_not_stop_the_lists() {
     );
 
     assert_eq!(entry(&document, "modules", "clock")["origin"], "embedded");
+}
+
+#[test]
+fn test_paths_report_existing_directories_and_files_as_existing() {
+    let home = TestHome::new("inspect-paths-exist");
+    let assets = home.assets_path();
+    std::fs::create_dir_all(&assets).unwrap();
+    write(&home.config_dir().as_path().join("config.toml"), "");
+    let args = ["--assets-dir", assets.to_str().unwrap()];
+
+    let document = json(&home, &args, Inspect::ConfigPaths(Format::Json));
+
+    for key in ["config_file", "config_dir", "assets_dir"] {
+        assert_eq!(document[key]["exists"], true, "{key}");
+    }
+    let text = run(&home, &args, Inspect::ConfigPaths(Format::Text));
+    assert!(!text.contains("missing"), "{text}");
+    assert!(text.lines().last().unwrap().ends_with("(flag)"), "{text}");
 }

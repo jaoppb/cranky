@@ -1,10 +1,11 @@
 //! `module list` and `style list`.
 
 use super::Format;
+use crate::app::builtins::BuiltinModules;
 use crate::shared::assets::{self, Asset, AssetOrigin};
 use crate::shared::env::domain::AppEnvironment;
 use serde_json::{Value, json};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// One module or style sheet and the copy that wins.
 struct Entry {
@@ -15,17 +16,17 @@ struct Entry {
 }
 
 impl Entry {
-    fn new(name: String, engine: Option<String>, asset: &Asset) -> Self {
-        let (origin, path) = match asset.origin() {
-            AssetOrigin::User(path) => ("user", Some(path.clone())),
-            AssetOrigin::AssetsDir(path) => ("assets_dir", Some(path.clone())),
-            AssetOrigin::Embedded => ("embedded", None),
+    fn new(name: String, engine: Option<&str>, asset: &Asset) -> Self {
+        let origin = match asset.origin() {
+            AssetOrigin::User(_) => "user",
+            AssetOrigin::AssetsDir(_) => "assets_dir",
+            AssetOrigin::Embedded => "embedded",
         };
         Self {
             name,
-            engine,
+            engine: engine.map(str::to_owned),
             origin,
-            path,
+            path: asset.origin().path().map(Path::to_path_buf),
         }
     }
 
@@ -53,10 +54,18 @@ impl Entry {
 
 /// Every module and the script the bar loads for it, as `format` says.
 pub(super) fn modules(env: &AppEnvironment, format: Format) -> String {
-    let entries = assets::module_names(env).into_iter().filter_map(|name| {
-        let (extension, asset) = assets::module_script(env, &name)?;
-        Some(Entry::new(name, Some(extension), &asset))
-    });
+    let extensions = BuiltinModules::auto_extensions();
+    let extensions: Vec<&str> = extensions.iter().map(String::as_str).collect();
+    let entries = assets::module_names(env, &extensions)
+        .into_iter()
+        .filter_map(|name| {
+            let script = assets::module_scripts(env, &name, &extensions).next()?;
+            Some(Entry::new(
+                name.clone(),
+                Some(script.extension()),
+                script.asset(),
+            ))
+        });
     let header = ["NAME", "ENGINE", "ORIGIN", "PATH"];
     render(&entries.collect::<Vec<_>>(), ("modules", &header), format)
 }

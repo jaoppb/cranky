@@ -1,7 +1,8 @@
 use super::*;
-use crate::shared::assets::AssetOrigin;
 use crate::test_utils::TestHome;
 use std::path::{Path, PathBuf};
+
+const EXT: [&str; 2] = ["lua", "rhai"];
 
 /// Writes `source` as `file` in `dir`, creating it.
 fn write(dir: &Path, file: &str, source: &str) {
@@ -26,7 +27,7 @@ fn test_module_names_join_the_three_places_once_each_and_sorted() {
     write(&assets(&home, "widgets"), "extra.rhai", "// assets");
     write(&assets(&home, "widgets"), "notes.txt", "not a module");
 
-    let names: Vec<String> = module_names(&home.assets_env()).into_iter().collect();
+    let names: Vec<String> = module_names(&home.assets_env(), &EXT).into_iter().collect();
 
     let embedded = [
         "bar",
@@ -47,7 +48,7 @@ fn test_module_names_ignore_the_assets_dir_unless_one_is_given() {
     let home = TestHome::new("assets-names-none");
     write(&assets(&home, "widgets"), "extra.lua", "-- assets");
 
-    assert!(!module_names(&home.env()).contains("extra"));
+    assert!(!module_names(&home.env(), &EXT).contains("extra"));
 }
 
 #[test]
@@ -78,25 +79,26 @@ fn test_style_names_join_the_three_places_and_skip_other_files() {
 fn test_a_missing_directory_adds_no_names() {
     let home = TestHome::new("assets-names-missing");
 
-    assert_eq!(module_names(&home.assets_env()), module_names(&home.env()));
+    assert_eq!(
+        module_names(&home.assets_env(), &EXT),
+        module_names(&home.env(), &EXT)
+    );
     assert_eq!(style_names(&home.assets_env()), style_names(&home.env()));
-    assert!(module_names(&home.env()).contains("clock"));
+    assert!(module_names(&home.env(), &EXT).contains("clock"));
     assert!(style_names(&home.env()).contains("base"));
 }
 
 #[test]
-fn test_module_script_is_the_first_script_the_loader_tries() {
-    let home = TestHome::new("assets-module-script");
-    let env = home.assets_env();
-    let (extension, asset) = module_script(&env, "clock").unwrap();
-    assert_eq!(
-        (extension.as_str(), asset.origin()),
-        ("lua", &AssetOrigin::Embedded)
-    );
+fn test_module_names_take_only_the_asked_extensions() {
+    let home = TestHome::new("assets-names-ext");
+    write(&user(&home, "modules"), "mine.rhai", "// user");
+    write(&user(&home, "modules"), "other.lua", "-- user");
 
-    write(&user(&home, "modules"), "clock.rhai", "// user");
-    let (extension, asset) = module_script(&env, "clock").unwrap();
-    assert_eq!(extension, "rhai");
-    assert_eq!(asset.source(), "// user");
-    assert_eq!(module_script(&env, "nope"), None);
+    let names = module_names(&home.env(), &["rhai"]);
+
+    assert!(
+        names.contains("mine") && names.contains("clock"),
+        "{names:?}"
+    );
+    assert!(!names.contains("other"), "{names:?}");
 }

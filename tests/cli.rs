@@ -247,12 +247,12 @@ fn test_config_paths_names_the_rule_behind_each_path_without_a_compositor() {
     let document = paths_json(
         &["config", "paths", "--json"],
         &[
-            ("CRANKY_CONFIG", "/etc/dev.toml"),
-            ("CRANKY_ASSETS_DIR", "/etc/assets"),
+            ("CRANKY_CONFIG", "/nonexistent/dev.toml"),
+            ("CRANKY_ASSETS_DIR", "/nonexistent/assets"),
         ],
     );
     assert_eq!(document["config_file"]["origin"], "env");
-    assert_eq!(document["config_file"]["path"], "/etc/dev.toml");
+    assert_eq!(document["config_file"]["path"], "/nonexistent/dev.toml");
     assert_eq!(document["assets_dir"]["origin"], "env");
     assert_eq!(document["assets_dir"]["exists"], false);
 }

@@ -286,16 +286,14 @@ fn test_the_origin_of_an_option_is_the_flag_unless_it_is_empty_or_missing() {
 
     let given = parse(&["--config", "/a.toml", "--assets-dir", flag]);
     let origins = given.path_origins().unwrap();
-    assert_eq!(given.config_origin, Origin::Flag);
-    assert_eq!(given.assets_origin, Origin::Flag);
-    assert!(format!("{origins:?}").contains("Flag"), "{origins:?}");
+    assert_eq!(origins.config_file(), Origin::Flag);
+    let (path, origin) = origins.assets_dir().unwrap();
+    assert_eq!((path.as_path(), *origin), (home.path(), Origin::Flag));
 
     let empty = parse(&["--config", "", "--assets-dir", ""]);
-    let origins = format!("{:?}", empty.path_origins().unwrap());
-    assert_eq!(
-        origins,
-        "PathOrigins { config_file: Default, assets_dir: None }"
-    );
+    let origins = empty.path_origins().unwrap();
+    assert_eq!(origins.config_file(), Origin::Default);
+    assert!(origins.assets_dir().is_none());
 }
 
 #[test]

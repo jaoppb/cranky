@@ -1,18 +1,15 @@
 //! Which modules and style sheets exist, and which copy of one wins.
 
-use super::{Asset, module_scripts};
 use crate::shared::embedded::{modules, styles};
 use crate::shared::env::domain::AppEnvironment;
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::path::Path;
 
-/// The extensions of module scripts, in the order the loader tries the engines: Lua, then Rhai.
-pub const MODULE_EXTENSIONS: [&str; 2] = ["lua", "rhai"];
-
-/// Every module name any of the three places holds a script for, sorted.
+/// Every module name any of the three places holds a script with one of `extensions` for,
+/// sorted.
 #[must_use]
-pub fn module_names(env: &AppEnvironment) -> BTreeSet<String> {
+pub fn module_names(env: &AppEnvironment, extensions: &[&str]) -> BTreeSet<String> {
     let embedded = modules::file_names().map(OsString::from);
     let user = file_names_in(&env.config_dir().modules_dir());
     let assets = env
@@ -21,7 +18,7 @@ pub fn module_names(env: &AppEnvironment) -> BTreeSet<String> {
     embedded
         .chain(user)
         .chain(assets.into_iter().flatten())
-        .filter_map(|file| stem_with(&file, &MODULE_EXTENSIONS))
+        .filter_map(|file| stem_with(&file, extensions))
         .collect()
 }
 
@@ -36,14 +33,6 @@ pub fn style_names(env: &AppEnvironment) -> BTreeSet<String> {
         .filter_map(|file| stem_with(&file, &["css"]))
         .chain(embedded)
         .collect()
-}
-
-/// The script of module `name` the bar loads when no engine is pinned: the first one of
-/// [`module_scripts`] over [`MODULE_EXTENSIONS`], with its extension.
-#[must_use]
-pub fn module_script(env: &AppEnvironment, name: &str) -> Option<(String, Asset)> {
-    let script = module_scripts(env, name, &MODULE_EXTENSIONS).next()?;
-    Some((script.extension().to_owned(), script.asset().clone()))
 }
 
 /// The names of the entries of `dir`; none when it cannot be read.

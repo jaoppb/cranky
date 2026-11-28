@@ -25,6 +25,16 @@ impl PathOrigins {
             assets_dir,
         }
     }
+
+    /// The rule that picked the config file.
+    pub(in crate::app::cli) const fn config_file(&self) -> Origin {
+        self.config_file
+    }
+
+    /// The assets directory as given and the rule that picked it, none when it was not given.
+    pub(in crate::app::cli) const fn assets_dir(&self) -> Option<&(PathBuf, Origin)> {
+        self.assets_dir.as_ref()
+    }
 }
 
 /// One resolved path and the rule that picked it.
@@ -54,9 +64,9 @@ impl Line {
         }
     }
 
-    const fn unset(label: &'static str) -> Self {
+    const fn assets_unset() -> Self {
         Self {
-            label,
+            label: "assets dir",
             path: None,
             origin: "unset",
             exists: None,
@@ -105,7 +115,11 @@ pub(super) fn render(env: &AppEnvironment, origins: &PathOrigins, format: Format
 }
 
 fn config_file(env: &AppEnvironment, origins: &PathOrigins) -> Line {
-    Line::file("config file", env.config_file().path(), origins.config_file)
+    Line::file(
+        "config file",
+        env.config_file().path(),
+        origins.config_file(),
+    )
 }
 
 fn config_dir(env: &AppEnvironment) -> Line {
@@ -118,8 +132,9 @@ fn config_dir(env: &AppEnvironment) -> Line {
 }
 
 fn assets_dir(origins: &PathOrigins) -> Line {
-    origins.assets_dir.as_ref().map_or_else(
-        || Line::unset("assets dir"),
-        |(path, origin)| Line::dir("assets dir", path, *origin),
-    )
+    origins
+        .assets_dir()
+        .map_or_else(Line::assets_unset, |(path, origin)| {
+            Line::dir("assets dir", path, *origin)
+        })
 }
