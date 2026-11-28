@@ -10,12 +10,18 @@ use clap::builder::{OsStringValueParser, TypedValueParser};
 use clap::error::ErrorKind;
 use clap::parser::ValueSource;
 use clap::{Arg, ArgAction, ArgMatches, Command as ClapCommand};
+pub(in crate::app) use eject::Eject;
+pub(in crate::app) use eject::EjectError;
+use eject::{
+    config_command, module_command, parse_config, parse_module, parse_style, style_command,
+};
 pub(in crate::app) use inspect::Inspect;
 use inspect::{Format, Origin, PathOrigins};
 use std::ffi::OsString;
 use std::path::PathBuf;
 use thiserror::Error;
 
+mod eject;
 mod inspect;
 
 const ASSETS_DIR: &str = "assets-dir";
@@ -25,6 +31,7 @@ const RUN: &str = "run";
 const MODULE: &str = "module";
 const STYLE: &str = "style";
 const RELOAD: &str = "reload";
+const EJECT: &str = "eject";
 const NAME: &str = "name";
 const CONFIG_GROUP: &str = "config";
 const LIST: &str = "list";
@@ -54,6 +61,8 @@ pub(super) enum Command {
     Control(ControlCommand),
     /// Prints what the bar would load and exits; needs no Wayland session.
     Inspect(Inspect),
+    /// Copies builtins into the config directory; needs no Wayland session.
+    Eject(Eject),
 }
 
 /// The parsed command line.
@@ -86,7 +95,7 @@ fn parser() -> ClapCommand {
         .subcommand(config_group())
 }
 
-/// `module`: reload for the running bar, and the module list.
+/// `module`: reload for the running bar, the module list, and eject.
 fn module_group() -> ClapCommand {
     group(
         MODULE,
@@ -94,11 +103,12 @@ fn module_group() -> ClapCommand {
         [
             reload_command_def("module", "modules"),
             json_command(LIST, "Lists every module and where it loads from"),
+            module_command(),
         ],
     )
 }
 
-/// `style`: reload for the running bar, and the style sheet list.
+/// `style`: reload for the running bar, the style sheet list, and eject.
 fn style_group() -> ClapCommand {
     group(
         STYLE,
@@ -106,18 +116,19 @@ fn style_group() -> ClapCommand {
         [
             reload_command_def("style sheet", "style sheets"),
             json_command(LIST, "Lists every style sheet and where it loads from"),
+            style_command(),
         ],
     )
 }
 
-/// `config`: the resolved paths.
+/// `config`: the resolved paths, and eject.
 fn config_group() -> ClapCommand {
     let about =
         "Prints the config file, config directory and assets directory, and what picked each";
     group(
         CONFIG_GROUP,
         "Inspects the configuration",
-        [json_command(PATHS, about)],
+        [json_command(PATHS, about), config_command()],
     )
 }
 
@@ -293,6 +304,16 @@ impl Cli {
         self.apply_with(env, assets)
     }
 
+    /// What to print for `eject`, once its files are written, against the environment `env`
+    /// read at startup.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EjectError`] when nothing could be written, or a file could not be.
+    pub(super) fn eject(&self, env: AppEnvironment, eject: &Eject) -> Result<String, EjectError> {
+        eject::run(self, env, eject)
+    }
+
     /// The rules that picked the config file and the assets directory.
     fn path_origins(&self) -> Result<PathOrigins, CliError> {
         let config = match self.config_file()? {
@@ -363,6 +384,9 @@ fn command_of(matches: &ArgMatches) -> Result<Command, clap::Error> {
         (STYLE, RELOAD) => reload_command(leaf, ControlCommand::StyleReload),
         (MODULE, LIST) => Ok(Command::Inspect(Inspect::ModuleList(format_of(leaf)))),
         (STYLE, LIST) => Ok(Command::Inspect(Inspect::StyleList(format_of(leaf)))),
+        (MODULE, EJECT) => Ok(Command::Eject(parse_module(leaf)?)),
+        (STYLE, EJECT) => Ok(Command::Eject(parse_style(leaf)?)),
+        (CONFIG_GROUP, EJECT) => Ok(Command::Eject(parse_config(leaf))),
         (CONFIG_GROUP, PATHS) => Ok(Command::Inspect(Inspect::ConfigPaths(format_of(leaf)))),
         _ => Err(unknown(&format!("{group} {verb}"))),
     }

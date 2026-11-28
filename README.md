@@ -156,6 +156,18 @@ Only one bar can own a name. Starting a second `cranky` under a name in use stop
 
 The protocol is one JSON object per line, one request per connection: send `{"v":1,"cmd":"module.reload","args":{"name":"clock"}}` and read back `{"ok":true}` or `{"ok":false,"error":{"code":"unknown_module","message":"..."}}`. A line is at most 64 KiB. The error codes are stable and the messages are not.
 
+#### Customising a builtin
+
+To change a builtin, copy it into your config directory and edit the copy; the bar reloads it when you save. These commands need no Wayland session and no running bar, and each prints the path of every file it writes.
+
+| Command | Writes |
+| --- | --- |
+| `cranky module eject <name>…` | The module script into `modules/`. `--with-style` also writes the style sheet of the same name into `styles/`, `--engine lua\|rhai` picks the flavour (default `lua`), and `--all` ejects every builtin module. |
+| `cranky style eject <name>…` | The style sheet into `styles/`; `--all` ejects every builtin one, `base` included. |
+| `cranky config eject` | The default `config.toml`, to the file `--config` or the config directory names. |
+
+For example, `cranky module eject clock --with-style` writes `modules/clock.lua` and `styles/clock.css`. The copy is the builtin the bar would run without your override: from `--assets-dir` when given, else from the binary. An existing file is never overwritten unless you pass `--force`, and a refusal or an unknown name (the error lists the valid ones) exits 1 without writing anything.
+
 ## 🧩 Writing a module
 
 The built-in modules (`bar`, `workspace`, `clock`, `calendar`, `metrics`, `mpris`, `systray`) and their stylesheets are built into the binary, so nothing is installed or copied on first run. Versions before 0.15 deployed them to `~/.local/share/cranky`; cranky no longer reads or writes that folder, and you can delete it. A file with the same name in `modules/` or `styles/` of the config directory (`~/.config/cranky` by default) takes precedence, and a new name adds a module you can place in `[root]` like any other. With `--assets-dir`, the order is your config directory, then that directory, then the binary.

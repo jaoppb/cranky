@@ -324,3 +324,78 @@ fn test_apply_lenient_drops_an_assets_dir_that_apply_rejects() {
     let env = real.apply_lenient(home.fresh_env()).unwrap();
     assert_eq!(env.assets_dir().unwrap().as_path(), home.path());
 }
+
+#[test]
+fn test_module_eject_parses_every_option() {
+    let module = parse(&[
+        "module",
+        "eject",
+        "clock",
+        "bar",
+        "--engine",
+        "rhai",
+        "--with-style",
+        "--force",
+    ]);
+
+    assert_eq!(
+        module.command(),
+        &Command::Eject(Eject::Module {
+            selection: eject::Selection::Names(vec!["clock".to_owned(), "bar".to_owned()]),
+            engine: eject::Engine::Rhai,
+            styles: eject::Styles::Include,
+            overwrite: eject::Overwrite::Allow,
+        })
+    );
+}
+
+#[test]
+fn test_module_eject_defaults_to_lua_script_only_and_no_overwrite() {
+    let defaults = parse(&["module", "eject", "--all"]);
+
+    assert_eq!(
+        defaults.command(),
+        &Command::Eject(Eject::Module {
+            selection: eject::Selection::All,
+            engine: eject::Engine::Lua,
+            styles: eject::Styles::Skip,
+            overwrite: eject::Overwrite::Refuse,
+        })
+    );
+}
+
+#[test]
+fn test_style_and_config_eject_parse_their_options() {
+    let style = parse(&["style", "eject", "base", "--force"]);
+    let config = parse(&["config", "eject"]);
+
+    assert_eq!(
+        style.command(),
+        &Command::Eject(Eject::Style {
+            selection: eject::Selection::Names(vec!["base".to_owned()]),
+            overwrite: eject::Overwrite::Allow,
+        })
+    );
+    assert_eq!(
+        config.command(),
+        &Command::Eject(Eject::Config {
+            overwrite: eject::Overwrite::Refuse
+        })
+    );
+}
+
+#[test]
+fn test_eject_needs_names_or_all_but_not_both() {
+    for args in [
+        &["module", "eject"][..],
+        &["style", "eject"],
+        &["module", "eject", "clock", "--all"],
+        &["style", "eject", "clock", "--all"],
+        &["module", "eject", "clock", "--engine", "python"],
+        &["style", "eject", "clock", "--engine", "lua"],
+        &["style", "eject", "clock", "--with-style"],
+        &["config", "eject", "--all"],
+    ] {
+        assert_eq!(usage_error(args).exit_code(), 2, "{args:?}");
+    }
+}

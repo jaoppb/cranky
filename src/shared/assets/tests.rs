@@ -146,3 +146,38 @@ fn test_origins_expose_their_path_and_label() {
     assert_eq!(AssetOrigin::User(path.clone()).path(), Some(path.as_path()));
     assert_eq!(AssetOrigin::Embedded.path(), None);
 }
+
+#[test]
+fn test_the_builtin_lookups_skip_the_user_copy() {
+    let home = TestHome::new("assets-builtin");
+    write(&user(&home, "modules"), "clock.lua", "-- user");
+    write(&user(&home, "styles"), "clock.css", "/* user */");
+    let env = home.assets_env();
+
+    let script = builtin_script(&env, "clock", "lua").unwrap();
+    let style = builtin_stylesheet(&env, "clock").unwrap();
+
+    assert_eq!(script.origin(), &AssetOrigin::Embedded);
+    assert_eq!(style.origin(), &AssetOrigin::Embedded);
+    assert!(!script.source().contains("-- user"));
+}
+
+#[test]
+fn test_the_builtin_lookups_prefer_the_assets_dir_and_ignore_user_only_files() {
+    let home = TestHome::new("assets-builtin-dir");
+    write(&assets(&home, "widgets"), "clock.lua", "-- assets");
+    write(&assets(&home, "styles"), "clock.css", "/* assets */");
+    write(&user(&home, "modules"), "mine.lua", "-- user");
+    let env = home.assets_env();
+
+    assert_eq!(
+        builtin_script(&env, "clock", "lua").unwrap().source(),
+        "-- assets"
+    );
+    assert_eq!(
+        builtin_stylesheet(&env, "clock").unwrap().source(),
+        "/* assets */"
+    );
+    assert!(builtin_script(&env, "mine", "lua").is_none());
+    assert!(builtin_stylesheet(&env, "nope").is_none());
+}

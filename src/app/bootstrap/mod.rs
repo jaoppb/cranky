@@ -8,7 +8,7 @@ mod secondary;
 mod tracing_setup;
 mod watchers;
 
-use crate::app::cli::{Cli, Command, Inspect};
+use crate::app::cli::{Cli, Command, Eject, Inspect};
 use crate::app::commands::SystemCommand;
 use crate::app::state::CrankyApp;
 use crate::features::control::domain::ControlCommand;
@@ -58,6 +58,7 @@ pub fn run() -> Result<(), BootError> {
         Command::Run => run_bar(&cli),
         Command::Control(command) => send_control_command(&cli, command),
         Command::Inspect(inspect) => run_inspect(&cli, *inspect),
+        Command::Eject(eject) => run_eject(&cli, eject),
     }
 }
 
@@ -129,6 +130,24 @@ fn run_bar(cli: &Cli) -> Result<(), BootError> {
 fn run_inspect(cli: &Cli, inspect: Inspect) -> Result<(), BootError> {
     let env_adapter = crate::shared::env::adapters::system::OsEnvironmentAdapter;
     let output = cli.inspect(env_adapter.read_environment()?, inspect)?;
+    print_output(&output)
+}
+
+/// Ejects builtins into the config directory and prints the files written; no runtime, no
+/// tracing, no Wayland.
+///
+/// # Errors
+///
+/// Returns a [`BootError`] when the environment cannot be read, a name is unknown, a file exists
+/// without `--force`, or a file cannot be written.
+fn run_eject(cli: &Cli, eject: &Eject) -> Result<(), BootError> {
+    let env_adapter = crate::shared::env::adapters::system::OsEnvironmentAdapter;
+    let output = cli.eject(env_adapter.read_environment()?, eject)?;
+    print_output(&output)
+}
+
+/// Writes `output` to stdout; a closed pipe is not an error.
+fn print_output(output: &str) -> Result<(), BootError> {
     match std::io::stdout().lock().write_all(output.as_bytes()) {
         Err(error) if error.kind() != std::io::ErrorKind::BrokenPipe => {
             Err(BootError::Output(error))
