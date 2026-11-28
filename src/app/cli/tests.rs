@@ -26,7 +26,7 @@ fn test_an_unknown_command_is_a_usage_error() {
 fn test_help_and_version_are_displayed_and_succeed() {
     for flag in ["--help", "--version"] {
         let error = usage_error(&[flag]);
-        assert!(error.use_stderr() || error.exit_code() == 0, "{flag}");
+        assert!(!error.use_stderr(), "{flag}");
         assert_eq!(error.exit_code(), 0, "{flag}");
     }
     let version = usage_error(&["--version"]).to_string();

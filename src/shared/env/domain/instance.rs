@@ -10,8 +10,8 @@ pub enum InstanceNameError {
     /// The name holds a character outside `[A-Za-z0-9._-]`; carries it.
     #[error("an instance name allows only letters, digits, '.', '_' and '-', not {0:?}")]
     InvalidCharacter(char),
-    /// Neither `--instance`, `CRANKY_INSTANCE` nor `WAYLAND_DISPLAY` gave a name.
-    #[error("no instance name: pass --instance, or set CRANKY_INSTANCE or WAYLAND_DISPLAY")]
+    /// No name was given and `WAYLAND_DISPLAY` is unset.
+    #[error("no instance name was given and WAYLAND_DISPLAY is unset")]
     Unset,
 }
 

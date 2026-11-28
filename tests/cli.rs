@@ -6,22 +6,27 @@
 
 use std::path::PathBuf;
 use std::process::{Command, Output};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// Runs `cranky` with `args` and, when set, `CRANKY_CONFIG`, in a throwaway `HOME`.
-fn cranky(args: &[&str], config_variable: Option<&str>) -> Output {
-    let home = std::env::temp_dir().join(format!("cranky-cli-test-{}", std::process::id()));
+/// Runs `cranky` with `args` and the `CRANKY_*` variables in `variables`, in a throwaway
+/// `HOME` of its own that is removed afterwards.
+fn cranky(args: &[&str], variables: &[(&str, &str)]) -> Output {
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let sequence = NEXT.fetch_add(1, Ordering::Relaxed);
+    let home =
+        std::env::temp_dir().join(format!("cranky-cli-test-{}-{sequence}", std::process::id()));
     std::fs::create_dir_all(&home).unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_cranky"));
-    command
+    let output = Command::new(env!("CARGO_BIN_EXE_cranky"))
         .args(args)
         .env_clear()
         .env("HOME", &home)
         .env("XDG_RUNTIME_DIR", &home)
-        .env("XDG_CONFIG_HOME", home.join("config"));
-    if let Some(value) = config_variable {
-        command.env("CRANKY_CONFIG", value);
-    }
-    command.output().unwrap()
+        .env("XDG_CONFIG_HOME", home.join("config"))
+        .envs(variables.iter().copied())
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(&home).unwrap();
+    output
 }
 
 fn stderr(output: &Output) -> String {
@@ -32,7 +37,7 @@ fn stderr(output: &Output) -> String {
 fn test_the_flag_wins_over_the_variable() {
     let output = cranky(
         &["--config", "/nonexistent/flag.toml"],
-        Some("/nonexistent/variable.toml"),
+        &[("CRANKY_CONFIG", "/nonexistent/variable.toml")],
     );
 
     assert_eq!(output.status.code(), Some(1));
@@ -50,7 +55,7 @@ fn test_the_flag_wins_over_the_variable() {
 
 #[test]
 fn test_the_variable_wins_over_the_xdg_location() {
-    let output = cranky(&[], Some("/nonexistent/variable.toml"));
+    let output = cranky(&[], &[("CRANKY_CONFIG", "/nonexistent/variable.toml")]);
 
     assert_eq!(output.status.code(), Some(1));
     assert!(
@@ -62,7 +67,7 @@ fn test_the_variable_wins_over_the_xdg_location() {
 
 #[test]
 fn test_the_flag_is_valid_after_the_command() {
-    let output = cranky(&["run", "--config", "/nonexistent/flag.toml"], None);
+    let output = cranky(&["run", "--config", "/nonexistent/flag.toml"], &[]);
 
     assert_eq!(output.status.code(), Some(1));
     assert!(
@@ -74,7 +79,7 @@ fn test_the_flag_is_valid_after_the_command() {
 
 #[test]
 fn test_an_explicit_file_that_does_not_exist_is_an_error_not_the_default_config() {
-    let output = cranky(&["--config", "/nonexistent/config.toml"], None);
+    let output = cranky(&["--config", "/nonexistent/config.toml"], &[]);
 
     assert_eq!(output.status.code(), Some(1));
     assert!(
@@ -87,7 +92,7 @@ fn test_an_explicit_file_that_does_not_exist_is_an_error_not_the_default_config(
 #[test]
 fn test_an_empty_variable_falls_through_to_the_xdg_location() {
     // The XDG file is missing too, so the bundled default loads and the boot reaches Wayland.
-    let output = cranky(&[], Some(""));
+    let output = cranky(&[], &[("CRANKY_CONFIG", "")]);
 
     assert!(
         stderr(&output).contains("DisplayServer"),
@@ -98,7 +103,7 @@ fn test_an_empty_variable_falls_through_to_the_xdg_location() {
 
 #[test]
 fn test_a_relative_flag_is_made_absolute() {
-    let output = cranky(&["--config", "relative/config.toml"], None);
+    let output = cranky(&["--config", "relative/config.toml"], &[]);
 
     let message = stderr(&output);
     let expected: PathBuf = std::env::current_dir()
@@ -109,7 +114,7 @@ fn test_a_relative_flag_is_made_absolute() {
 
 #[test]
 fn test_an_invalid_instance_is_a_usage_error() {
-    let output = cranky(&["--instance", "a/b"], None);
+    let output = cranky(&["--instance", "a/b"], &[]);
 
     assert_eq!(output.status.code(), Some(2));
     assert!(
@@ -122,8 +127,43 @@ fn test_an_invalid_instance_is_a_usage_error() {
 #[test]
 fn test_version_and_help_succeed() {
     for flag in ["--version", "--help"] {
-        let output = cranky(&[flag], None);
+        let output = cranky(&[flag], &[]);
         assert_eq!(output.status.code(), Some(0), "{flag}");
         assert!(!output.stdout.is_empty(), "{flag}");
     }
+}
+
+#[test]
+fn test_an_invalid_instance_variable_is_a_usage_error() {
+    let output = cranky(&[], &[("CRANKY_INSTANCE", "a/b")]);
+
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        stderr(&output).contains("--instance"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn test_a_valid_instance_variable_is_accepted() {
+    // Parsing passes, so the boot goes on to Wayland, which is not there.
+    let output = cranky(&[], &[("CRANKY_INSTANCE", "dev")]);
+
+    assert!(
+        stderr(&output).contains("DisplayServer"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn test_the_instance_flag_wins_over_the_variable() {
+    let output = cranky(&["--instance", "dev"], &[("CRANKY_INSTANCE", "a/b")]);
+
+    assert!(
+        stderr(&output).contains("DisplayServer"),
+        "{}",
+        stderr(&output)
+    );
 }

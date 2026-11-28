@@ -16,7 +16,7 @@ pub enum ConfigAdapterError {
         /// The read or parse error, as text.
         reason: String,
     },
-    /// The file named with `--config` or `CRANKY_CONFIG` does not exist.
+    /// The configuration file that was named explicitly does not exist.
     #[error("Configuration file {path} does not exist")]
     NotFound {
         /// The path that was asked for.

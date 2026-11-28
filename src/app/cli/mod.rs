@@ -172,7 +172,7 @@ fn command_of(matches: &ArgMatches) -> Result<Command, clap::Error> {
 }
 
 /// A mismatch between the arguments [`parser`] declares and the types read back, which is a
-/// bug in this module, reported as a clap error rather than a panic.
+/// bug in this module, reported as a clap error (exit code 2) rather than a panic.
 fn internal_error(error: clap::parser::MatchesError) -> clap::Error {
     clap::Error::raw(ErrorKind::Io, error)
 }
