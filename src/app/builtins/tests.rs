@@ -825,3 +825,18 @@ fn test_watching_follows_the_resolved_config_dir() {
     let names = reloads(&rx);
     assert!(names.contains(&"mine".to_owned()), "{names:?}");
 }
+
+#[test]
+fn test_the_listed_extensions_are_the_registered_engines_in_loading_order() {
+    let engines = BuiltinModules::registered_engines();
+    let extensions: Vec<_> = engines
+        .iter()
+        .map(|engine| engine.file_extension())
+        .collect();
+    let extensions: Vec<&str> = extensions
+        .iter()
+        .map(crate::shared::config::domain::FileExtension::as_str)
+        .collect();
+
+    assert_eq!(extensions, crate::shared::assets::MODULE_EXTENSIONS);
+}

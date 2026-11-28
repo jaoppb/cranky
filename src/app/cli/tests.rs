@@ -223,3 +223,106 @@ fn test_apply_puts_the_assets_dir_into_the_environment() {
             .is_none()
     );
 }
+
+#[test]
+fn test_the_inspection_commands_parse_with_and_without_json() {
+    use inspect::{Format::*, Inspect::*};
+    for (args, expected) in [
+        (&["module", "list"][..], ModuleList(Text)),
+        (&["module", "list", "--json"][..], ModuleList(Json)),
+        (&["style", "list"][..], StyleList(Text)),
+        (&["style", "list", "--json"][..], StyleList(Json)),
+        (&["config", "paths"][..], ConfigPaths(Text)),
+        (&["config", "paths", "--json"][..], ConfigPaths(Json)),
+    ] {
+        assert_eq!(
+            parse(args).command(),
+            Command::Inspect(expected),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn test_global_options_are_valid_after_an_inspection_command() {
+    let cli = parse(&[
+        "config",
+        "paths",
+        "--config",
+        "/a.toml",
+        "--instance",
+        "dev",
+    ]);
+
+    assert_eq!(
+        cli.config_file().unwrap().as_deref(),
+        Some(Path::new("/a.toml"))
+    );
+}
+
+#[test]
+fn test_a_group_alone_or_an_unknown_verb_is_a_usage_error() {
+    for args in [
+        &["module"][..],
+        &["config"],
+        &["module", "paths"],
+        &["config", "list"],
+    ] {
+        assert_eq!(usage_error(args).exit_code(), 2, "{args:?}");
+    }
+    assert_eq!(usage_error(&["style", "list", "--nope"]).exit_code(), 2);
+}
+
+#[test]
+fn test_json_is_not_a_global_option() {
+    assert_eq!(usage_error(&["--json", "module", "list"]).exit_code(), 2);
+    assert_eq!(usage_error(&["run", "--json"]).exit_code(), 2);
+}
+
+#[test]
+fn test_the_origin_of_an_option_is_the_flag_unless_it_is_empty_or_missing() {
+    let home = crate::test_utils::TestHome::new("cli_origin");
+    let flag = home.path().to_str().unwrap();
+
+    let given = parse(&["--config", "/a.toml", "--assets-dir", flag]);
+    let origins = given.path_origins().unwrap();
+    assert_eq!(given.config_origin, Origin::Flag);
+    assert_eq!(given.assets_origin, Origin::Flag);
+    assert!(format!("{origins:?}").contains("Flag"), "{origins:?}");
+
+    let empty = parse(&["--config", "", "--assets-dir", ""]);
+    let origins = format!("{:?}", empty.path_origins().unwrap());
+    assert_eq!(
+        origins,
+        "PathOrigins { config_file: Default, assets_dir: None }"
+    );
+}
+
+#[test]
+fn test_a_value_read_from_the_environment_has_the_env_origin() {
+    // `PATH` is always set, so an option bound to it is read from the environment.
+    let matches = ClapCommand::new("probe")
+        .arg(Arg::new("from_env").env("PATH"))
+        .arg(Arg::new("from_flag").long("from-flag"))
+        .arg(Arg::new("unset").long("unset"))
+        .get_matches_from(["probe", "--from-flag", "x"]);
+
+    assert_eq!(origin_of(&matches, "from_env"), Origin::Env);
+    assert_eq!(origin_of(&matches, "from_flag"), Origin::Flag);
+    assert_eq!(origin_of(&matches, "unset"), Origin::Default);
+}
+
+#[test]
+fn test_apply_lenient_drops_an_assets_dir_that_apply_rejects() {
+    let home = crate::test_utils::TestHome::new("cli_lenient");
+    let missing = home.path().join("missing");
+    let cli = parse(&["--assets-dir", missing.to_str().unwrap()]);
+
+    assert!(cli.apply(home.fresh_env()).is_err());
+    let env = cli.apply_lenient(home.fresh_env()).unwrap();
+
+    assert!(env.assets_dir().is_none());
+    let real = parse(&["--assets-dir", home.path().to_str().unwrap()]);
+    let env = real.apply_lenient(home.fresh_env()).unwrap();
+    assert_eq!(env.assets_dir().unwrap().as_path(), home.path());
+}

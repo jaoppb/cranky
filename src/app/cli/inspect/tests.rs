@@ -1,0 +1,284 @@
+use super::*;
+use crate::test_utils::TestHome;
+use serde_json::Value;
+use std::path::Path;
+
+fn cli(args: &[&str]) -> Cli {
+    Cli::try_parse_from(std::iter::once("cranky").chain(args.iter().copied())).unwrap()
+}
+
+fn run(home: &TestHome, args: &[&str], inspect: Inspect) -> String {
+    render(&cli(args), home.fresh_env(), inspect).unwrap()
+}
+
+fn json(home: &TestHome, args: &[&str], inspect: Inspect) -> Value {
+    serde_json::from_str(&run(home, args, inspect)).unwrap()
+}
+
+fn write(path: &Path, text: &str) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}
+
+fn entry<'doc>(document: &'doc Value, key: &str, name: &str) -> &'doc Value {
+    document[key]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["name"] == name)
+        .unwrap_or_else(|| panic!("{name} not in {document}"))
+}
+
+#[test]
+fn test_a_user_override_shadows_the_builtin_in_the_module_list() {
+    let home = TestHome::new("inspect-shadow");
+    let script = home.config_dir().as_path().join("modules/clock.rhai");
+    write(&script, "// mine");
+
+    let document = json(&home, &[], Inspect::ModuleList(Format::Json));
+
+    let clock = entry(&document, "modules", "clock");
+    assert_eq!(clock["engine"], "rhai");
+    assert_eq!(clock["origin"], "user");
+    assert_eq!(clock["path"], script.to_str().unwrap());
+    let bar = entry(&document, "modules", "bar");
+    assert_eq!(
+        (&bar["engine"], &bar["origin"], &bar["path"]),
+        (&Value::from("lua"), &Value::from("embedded"), &Value::Null)
+    );
+}
+
+#[test]
+fn test_the_module_list_reports_each_origin_and_user_only_modules() {
+    let home = TestHome::new("inspect-origins");
+    let assets = home.assets_path();
+    write(&assets.join("widgets/extra.lua"), "-- assets");
+    write(
+        &home.config_dir().as_path().join("modules/mine.lua"),
+        "-- user",
+    );
+    let assets_arg = assets.to_str().unwrap();
+
+    let document = json(
+        &home,
+        &["--assets-dir", assets_arg],
+        Inspect::ModuleList(Format::Json),
+    );
+
+    assert_eq!(entry(&document, "modules", "extra")["origin"], "assets_dir");
+    assert_eq!(
+        entry(&document, "modules", "extra")["path"],
+        assets.join("widgets/extra.lua").to_str().unwrap()
+    );
+    assert_eq!(entry(&document, "modules", "mine")["origin"], "user");
+    assert_eq!(entry(&document, "modules", "clock")["origin"], "embedded");
+}
+
+#[test]
+fn test_the_module_list_agrees_with_the_loader_on_every_module() {
+    let home = TestHome::new("inspect-agrees");
+    write(
+        &home.config_dir().as_path().join("modules/clock.rhai"),
+        "// mine",
+    );
+    let env = home.fresh_env();
+
+    let document = json(&home, &[], Inspect::ModuleList(Format::Json));
+
+    for name in crate::shared::assets::module_names(&env) {
+        let (extension, asset) = crate::shared::assets::module_script(&env, &name).unwrap();
+        let listed = entry(&document, "modules", &name);
+        assert_eq!(listed["engine"], extension.as_str(), "{name}");
+        assert_eq!(
+            listed["origin"] == "embedded",
+            asset.origin().path().is_none(),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn test_the_style_list_reports_the_winning_copy_without_an_engine() {
+    let home = TestHome::new("inspect-styles");
+    let sheet = home.config_dir().as_path().join("styles/clock.css");
+    write(&sheet, "/* mine */");
+
+    let document = json(&home, &[], Inspect::StyleList(Format::Json));
+
+    let clock = entry(&document, "styles", "clock");
+    assert_eq!(clock["origin"], "user");
+    assert_eq!(clock["path"], sheet.to_str().unwrap());
+    assert!(clock.get("engine").is_none(), "{clock}");
+    assert_eq!(entry(&document, "styles", "base")["origin"], "embedded");
+}
+
+#[test]
+fn test_the_text_lists_are_aligned_tables_with_a_header() {
+    let home = TestHome::new("inspect-text");
+    write(
+        &home.config_dir().as_path().join("styles/clock.css"),
+        "/* mine */",
+    );
+
+    let styles = run(&home, &[], Inspect::StyleList(Format::Text));
+
+    let header: Vec<&str> = styles.lines().next().unwrap().split_whitespace().collect();
+    assert_eq!(header, ["NAME", "ORIGIN", "PATH"]);
+    let clock = styles
+        .lines()
+        .find(|line| line.starts_with("clock"))
+        .unwrap();
+    assert!(
+        clock.contains("user") && clock.contains("clock.css"),
+        "{clock}"
+    );
+    let base = styles
+        .lines()
+        .find(|line| line.starts_with("base"))
+        .unwrap();
+    assert!(base.ends_with("embedded  -"), "{base:?}");
+}
+
+#[test]
+fn test_the_module_table_has_an_engine_column_and_no_trailing_blanks() {
+    let home = TestHome::new("inspect-text-modules");
+
+    let modules = run(&home, &[], Inspect::ModuleList(Format::Text));
+
+    let header: Vec<&str> = modules.lines().next().unwrap().split_whitespace().collect();
+    assert_eq!(header, ["NAME", "ENGINE", "ORIGIN", "PATH"]);
+    assert!(
+        modules.lines().all(|line| line == line.trim_end()),
+        "{modules:?}"
+    );
+}
+
+#[test]
+fn test_paths_report_the_default_file_and_directory() {
+    let home = TestHome::new("inspect-paths-default");
+
+    let document = json(&home, &[], Inspect::ConfigPaths(Format::Json));
+
+    let dir = home.config_dir().as_path().to_str().unwrap().to_owned();
+    assert_eq!(document["config_file"]["origin"], "default");
+    assert_eq!(
+        document["config_file"]["path"],
+        format!("{dir}/config.toml")
+    );
+    assert_eq!(document["config_file"]["exists"], false);
+    assert_eq!(document["config_dir"]["origin"], "default");
+    assert_eq!(document["config_dir"]["path"], dir.as_str());
+}
+
+#[test]
+fn test_paths_report_no_assets_dir_as_unset_with_nulls() {
+    let home = TestHome::new("inspect-paths-unset-json");
+
+    let document = json(&home, &[], Inspect::ConfigPaths(Format::Json));
+
+    assert_eq!(document["assets_dir"]["path"], Value::Null);
+    assert_eq!(document["assets_dir"]["origin"], "unset");
+    assert_eq!(document["assets_dir"]["exists"], Value::Null);
+}
+
+#[test]
+fn test_paths_report_a_flag_for_the_file_and_the_assets_dir_and_whether_they_exist() {
+    let home = TestHome::new("inspect-paths-flags");
+    let config = home.path().join("dev.toml");
+    write(&config, "");
+    let missing = home.path().join("missing-assets");
+    let args = [
+        "--config",
+        config.to_str().unwrap(),
+        "--assets-dir",
+        missing.to_str().unwrap(),
+    ];
+
+    let document = json(&home, &args, Inspect::ConfigPaths(Format::Json));
+
+    assert_eq!(document["config_file"]["origin"], "flag");
+    assert_eq!(document["config_file"]["exists"], true);
+    assert_eq!(document["assets_dir"]["origin"], "flag");
+    assert_eq!(document["assets_dir"]["path"], missing.to_str().unwrap());
+    assert_eq!(document["assets_dir"]["exists"], false);
+}
+
+#[test]
+fn test_paths_name_the_xdg_origin_of_a_config_dir_taken_from_the_variable() {
+    let env = || {
+        crate::shared::env::domain::AppEnvironment::new(
+            crate::shared::env::domain::BaseDirectories::new(
+                crate::shared::env::domain::XdgDirs::new(
+                    crate::shared::env::domain::XdgCacheHome::new("/cache".into()),
+                    crate::shared::env::domain::CrankyConfigDir::resolve(
+                        Some("/etc/xdg"),
+                        &crate::shared::env::domain::HomeDir::new("/home/x".into()),
+                    ),
+                    crate::shared::env::domain::XdgRuntimeDir::new("/run".into()),
+                ),
+            ),
+            crate::shared::env::domain::RustLog::new(String::new()),
+            None,
+        )
+    };
+
+    let output = render(&cli(&[]), env(), Inspect::ConfigPaths(Format::Json)).unwrap();
+
+    let document: Value = serde_json::from_str(&output).unwrap();
+    assert_eq!(document["config_dir"]["origin"], "xdg");
+    assert_eq!(document["config_dir"]["path"], "/etc/xdg/cranky");
+    assert_eq!(
+        document["config_file"]["path"],
+        "/etc/xdg/cranky/config.toml"
+    );
+}
+
+#[test]
+fn test_the_paths_text_names_each_origin_and_flags_missing_paths() {
+    let home = TestHome::new("inspect-paths-text");
+    let missing = home.path().join("nope");
+
+    let text = run(
+        &home,
+        &["--assets-dir", missing.to_str().unwrap()],
+        Inspect::ConfigPaths(Format::Text),
+    );
+
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 3, "{text}");
+    assert!(
+        lines[0].starts_with("config file") && lines[0].ends_with("(default, missing)"),
+        "{text}"
+    );
+    assert!(
+        lines[1].starts_with("config dir") && lines[1].ends_with("(default, missing)"),
+        "{text}"
+    );
+    assert!(
+        lines[2].starts_with("assets dir") && lines[2].ends_with("(flag, missing)"),
+        "{text}"
+    );
+}
+
+#[test]
+fn test_an_unset_assets_dir_says_the_builtins_come_from_the_binary() {
+    let home = TestHome::new("inspect-paths-unset");
+
+    let text = run(&home, &[], Inspect::ConfigPaths(Format::Text));
+
+    assert!(text.lines().last().unwrap().contains("unset"), "{text}");
+}
+
+#[test]
+fn test_a_missing_assets_dir_does_not_stop_the_lists() {
+    let home = TestHome::new("inspect-lenient");
+    let missing = home.path().join("nope");
+
+    let document = json(
+        &home,
+        &["--assets-dir", missing.to_str().unwrap()],
+        Inspect::ModuleList(Format::Json),
+    );
+
+    assert_eq!(entry(&document, "modules", "clock")["origin"], "embedded");
+}
