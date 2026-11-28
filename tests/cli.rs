@@ -202,10 +202,13 @@ fn test_the_assets_dir_variable_is_read_and_the_flag_is_valid_after_the_command(
 #[test]
 fn test_an_empty_assets_dir_variable_counts_as_not_given() {
     // No assets directory is not an error, so the boot reaches Wayland.
-    let output = cranky(&[], &[("CRANKY_ASSETS_DIR", "")]);
+    let output = cranky(
+        &[],
+        &[("CRANKY_ASSETS_DIR", ""), ("CRANKY_INSTANCE", "dev")],
+    );
 
     assert!(
-        stderr(&output).contains("DisplayServer"),
+        stderr(&output).contains("Display server connection failed"),
         "{}",
         stderr(&output)
     );
@@ -214,10 +217,13 @@ fn test_an_empty_assets_dir_variable_counts_as_not_given() {
 #[test]
 fn test_an_assets_dir_that_exists_lets_the_boot_reach_wayland() {
     let dir = std::env::temp_dir();
-    let output = cranky(&["--assets-dir", dir.to_str().unwrap()], &[]);
+    let output = cranky(
+        &["--assets-dir", dir.to_str().unwrap(), "--instance", "dev"],
+        &[],
+    );
 
     assert!(
-        stderr(&output).contains("DisplayServer"),
+        stderr(&output).contains("Display server connection failed"),
         "{}",
         stderr(&output)
     );
