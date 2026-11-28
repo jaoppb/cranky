@@ -4,10 +4,12 @@
 pre-commit:
   parallel: true
   commands:
+    # Format after `lint-fix` in the same command, so the two never race on a
+    # file and `lint` checks (and `stage_fixed` stages) the formatted result.
     lint:
       glob: "*.rs"
       stage_fixed: true
-      run: just lint-fix && just lint
+      run: just lint-fix && just fmt && just lint
     arch-check:
       glob: "*.rs"
       run: just arch-check
