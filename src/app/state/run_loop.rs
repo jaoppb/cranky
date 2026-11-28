@@ -3,6 +3,7 @@
 
 use super::{AppError, CrankyApp};
 use crate::app::commands::SystemCommand;
+use crate::features::control::domain::ControlRequest;
 use crate::features::layout_engine::domain::DisplayCommand;
 use crate::features::module_runtime::ports::LayoutEvent;
 use crate::features::vdom::domain::UiCommand;
@@ -29,6 +30,7 @@ pub(super) enum Queued {
     Layout(LayoutEvent),
     Interface(UiCommand),
     System(SystemCommand),
+    Control(ControlRequest),
 }
 
 /// A hub signal that changed, with the value it changed to.
@@ -36,6 +38,29 @@ pub(super) enum SignalChange {
     Config(Box<Config>),
     Hyprland(Box<HyprlandState>),
     MonitorScales,
+}
+
+/// The next system command or control socket request; a closed channel is no longer waited on,
+/// and a missing control channel never resolves, so with no way left to hear from, neither does
+/// this.
+async fn next_system_or_control(
+    system: &mut tokio::sync::mpsc::Receiver<SystemCommand>,
+    control: &mut Option<tokio::sync::mpsc::Receiver<ControlRequest>>,
+) -> Queued {
+    tokio::select! {
+        Some(command) = system.recv() => Queued::System(command),
+        Some(request) = next_control_request(control) => Queued::Control(request),
+        else => std::future::pending().await,
+    }
+}
+
+/// The next request on the control socket's channel; with no channel, or once it closes, this
+/// never resolves.
+async fn next_control_request(
+    requests: &mut Option<tokio::sync::mpsc::Receiver<ControlRequest>>,
+) -> Option<ControlRequest> {
+    let receiver = requests.as_mut()?;
+    receiver.recv().await
 }
 
 /// The display server and the systray host the run loop drives.
@@ -101,14 +126,14 @@ impl<
         }
     }
 
-    /// Waits for the next command or layout event on any of the four channels; a closed channel
-    /// is no longer waited on, and with all four closed this never resolves.
+    /// Waits for the next command or layout event on any of the four channels, or a control socket
+    /// request; a closed channel is no longer waited on, and with all of them closed this never resolves.
     async fn next_queued(&mut self) -> Queued {
         tokio::select! {
             Some(display_cmd) = self.display_rx.recv() => Queued::Display(display_cmd),
             Some(layout_event) = self.layout_rx.recv() => Queued::Layout(layout_event),
             Some(ui_cmd) = self.ui_rx.recv() => Queued::Interface(ui_cmd),
-            Some(sys_cmd) = self.system_rx.recv() => Queued::System(sys_cmd),
+            queued = next_system_or_control(&mut self.system_rx, &mut self.control_rx) => queued,
             else => std::future::pending().await,
         }
     }
@@ -147,6 +172,7 @@ impl<
             }
             Queued::Interface(ui_cmd) => self.handle_ui_commands(ui_cmd, sni).await,
             Queued::System(sys_cmd) => self.handle_system_commands(sys_cmd, display),
+            Queued::Control(request) => self.handle_control_request(request, display),
         }
     }
 

@@ -23,16 +23,17 @@ release:
 clean:
     cargo clean
 
-# Run Cranky in debug mode, reading the builtin widgets and styles from the repo's assets/ so editing one reloads the running bar
+# Run Cranky in debug mode as the instance `dev`, so it runs next to an installed bar (`CRANKY_INSTANCE=dev cranky <command>` reaches it), reading the builtin widgets and styles from the repo's assets/ so editing one reloads the running bar
 [group('run')]
 run:
+    CRANKY_INSTANCE=dev \
     CRANKY_ASSETS_DIR="{{justfile_directory()}}/assets" \
     cargo run
 
 # Run Cranky in release mode
 [group('run')]
 run-release:
-    cargo run --release
+    CRANKY_INSTANCE=dev cargo run --release
 
 # Run the full gate a pull request must pass: formatting, Clippy, documentation, architecture, LOC limits, tests, dependencies and workflows
 [group('quality')]

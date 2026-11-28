@@ -2,6 +2,7 @@
 //! application, and drives it until it exits.
 
 mod channels;
+mod control;
 mod error;
 mod secondary;
 mod tracing_setup;
@@ -10,6 +11,7 @@ mod watchers;
 use crate::app::cli::{Cli, Command};
 use crate::app::commands::SystemCommand;
 use crate::app::state::CrankyApp;
+use crate::features::control::domain::ControlCommand;
 use crate::features::layout_engine::domain::DisplayCommand;
 use crate::features::module_runtime::ports::LayoutEvent;
 use crate::features::styling::domain::StylingError;
@@ -53,7 +55,20 @@ pub fn run() -> Result<(), BootError> {
     let cli = Cli::from_process();
     match cli.command() {
         Command::Run => run_bar(&cli),
+        Command::Control(command) => send_control_command(&cli, command),
     }
+}
+
+/// Sends `command` to the running bar, in the environment the command line `cli` adjusts.
+///
+/// # Errors
+///
+/// Returns a [`BootError`] when the environment cannot be read, no bar listens on the instance's
+/// socket, or the bar refuses the command.
+fn send_control_command(cli: &Cli, command: &ControlCommand) -> Result<(), BootError> {
+    let env_adapter = crate::shared::env::adapters::system::OsEnvironmentAdapter;
+    let app_env = cli.apply(env_adapter.read_environment()?)?;
+    control::send_command(&app_env, command)
 }
 
 /// Runs the bar with the environment the command line `cli` adjusts.
@@ -76,6 +91,10 @@ fn run_bar(cli: &Cli) -> Result<(), BootError> {
         // 1. Initial configuration and Core Hub
         let (config_adapter, hub) = load_config(&app_env)?;
 
+        // Take the instance name before touching Wayland, so a second bar on the same name
+        // fails here, and starts serving once the application is built.
+        let control_endpoint = control::claim_instance(&app_env)?;
+
         // 2. Initialize Wayland and Core App
         let (wayland_adapter, mut app, system_tx) = build_core(&hub, &app_env)?;
 
@@ -86,6 +105,7 @@ fn run_bar(cli: &Cli) -> Result<(), BootError> {
         let (bus, adapter_supervisor) =
             init_secondary_adapters(&hub, &app_env, app.active_signals()).await?;
         app.set_adapter_supervisor(adapter_supervisor);
+        app.set_control_requests(control::serve(control_endpoint));
 
         let _config_watcher = config_adapter.watch(&hub)?;
         let _file_watchers = start_file_watchers(&app_env, system_tx)?;

@@ -1,5 +1,14 @@
-//! The `cranky` binary: runs the bar until it exits.
+//! The `cranky` binary: runs the bar, or sends a command to a running one.
 
-fn main() -> Result<(), cranky::app::BootError> {
-    cranky::app::run()
+use std::io::Write;
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    match cranky::app::run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            let _ = writeln!(std::io::stderr(), "Error: {error}");
+            error.exit_code()
+        }
+    }
 }

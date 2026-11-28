@@ -1,0 +1,368 @@
+use super::endpoint::ControlEndpoint;
+use crate::features::control::domain::{
+    ControlRequest, ErrorCode, ErrorReply, MAX_LINE_BYTES, Reply, decode_request, encode_reply,
+};
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::net::UnixStream;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot};
+use tokio::task::JoinHandle;
+use tracing::{debug, warn};
+
+/// How many clients are served at once; one more is dropped without an answer.
+const MAX_CONNECTIONS: usize = 16;
+
+/// How long a client gets to send its request and receive the answer, so one that stalls cannot
+/// hold a slot.
+const CONNECTION_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// How long to wait before accepting again after the socket failed.
+const ACCEPT_RETRY_DELAY: Duration = Duration::from_millis(100);
+
+impl ControlEndpoint {
+    /// Serves the socket on a task of its own, handing every valid request to `requests`.
+    ///
+    /// The task owns the endpoint, so the socket and the lock go when the task ends or the
+    /// runtime shuts down. Must run inside the Tokio runtime.
+    pub fn serve(self, requests: mpsc::Sender<ControlRequest>) -> JoinHandle<()> {
+        tokio::spawn(accept_loop(self, requests))
+    }
+}
+
+/// Accepts connections for as long as the endpoint lives.
+async fn accept_loop(endpoint: ControlEndpoint, requests: mpsc::Sender<ControlRequest>) {
+    let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
+    loop {
+        match endpoint.listener.accept().await {
+            Ok((stream, _address)) => admit(stream, &requests, &slots),
+            Err(error) => {
+                log_accept_failed(&error);
+                tokio::time::sleep(ACCEPT_RETRY_DELAY).await;
+            }
+        }
+    }
+}
+
+/// Serves `stream` on a task of its own when a slot is free, and drops it when none is.
+fn admit(stream: UnixStream, requests: &mpsc::Sender<ControlRequest>, slots: &Arc<Semaphore>) {
+    let Ok(slot) = Arc::clone(slots).try_acquire_owned() else {
+        log_too_many_clients();
+        return;
+    };
+    let requests = requests.clone();
+    tokio::spawn(async move {
+        converse_within_limit(stream, requests, slot).await;
+    });
+}
+
+/// Runs one conversation, giving up after [`CONNECTION_TIMEOUT`]; the slot is freed after it.
+async fn converse_within_limit(
+    stream: UnixStream,
+    requests: mpsc::Sender<ControlRequest>,
+    _slot: OwnedSemaphorePermit,
+) {
+    if tokio::time::timeout(CONNECTION_TIMEOUT, converse(stream, &requests))
+        .await
+        .is_err()
+    {
+        log_client_timed_out();
+    }
+}
+
+/// Reads one request line, answers it and closes the connection.
+async fn converse(stream: UnixStream, requests: &mpsc::Sender<ControlRequest>) {
+    let (read_half, mut write_half) = stream.into_split();
+    let reply = match read_line(read_half).await {
+        Ok(line) => answer(&line, requests).await,
+        Err(refusal) => Err(refusal),
+    };
+    let _ = write_half.write_all(encode_reply(&reply).as_bytes()).await;
+    let _ = write_half.shutdown().await;
+}
+
+/// The first line of the stream, without its line ending, read up to the size limit.
+async fn read_line(read_half: tokio::net::unix::OwnedReadHalf) -> Result<Vec<u8>, ErrorReply> {
+    let limit = u64::try_from(MAX_LINE_BYTES).unwrap_or(u64::MAX);
+    let mut reader = BufReader::new(read_half.take(limit.saturating_add(1)));
+    let mut line = Vec::new();
+    reader
+        .read_until(b'\n', &mut line)
+        .await
+        .map_err(|error| ErrorReply::new(ErrorCode::BadRequest, format!("read failed: {error}")))?;
+    if line.len() > MAX_LINE_BYTES {
+        return Err(ErrorReply::new(
+            ErrorCode::BadRequest,
+            format!("the request is longer than {MAX_LINE_BYTES} bytes"),
+        ));
+    }
+    while matches!(line.last(), Some(b'\n' | b'\r')) {
+        line.pop();
+    }
+    Ok(line)
+}
+
+/// Decodes `line` and gets the bar's answer to the command in it.
+async fn answer(line: &[u8], requests: &mpsc::Sender<ControlRequest>) -> Reply {
+    let command = decode_request(line)?;
+    let (reply_tx, reply_rx) = oneshot::channel();
+    requests
+        .try_send(ControlRequest::new(command, reply_tx))
+        .map_err(|error| match error {
+            mpsc::error::TrySendError::Full(_) => {
+                ErrorReply::new(ErrorCode::Busy, "the command queue is full, try again")
+            }
+            mpsc::error::TrySendError::Closed(_) => {
+                ErrorReply::new(ErrorCode::Busy, "the instance is shutting down")
+            }
+        })?;
+    reply_rx.await.unwrap_or_else(|_closed| {
+        Err(ErrorReply::new(
+            ErrorCode::Busy,
+            "the instance dropped the command",
+        ))
+    })
+}
+
+/// Logs that accepting a connection failed.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_accept_failed(error: &std::io::Error) {
+    warn!("control socket: accept failed: {error}");
+}
+
+/// Logs that a client was dropped because every slot was busy.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_too_many_clients() {
+    warn!("control socket: too many clients at once, dropping one");
+}
+
+/// Logs that a client was cut off for being too slow.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_client_timed_out() {
+    debug!("control socket: a client timed out");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::features::control::adapters::{ClientError, ControlPaths, send};
+    use crate::features::control::domain::ControlCommand;
+    use crate::shared::env::domain::InstanceName;
+    use crate::test_utils::{TestHome, block_on};
+    use tokio::io::AsyncReadExt;
+
+    const RELOAD_STYLES: &[u8] = b"{\"v\":1,\"cmd\":\"style.reload\"}\n";
+
+    /// A bar listening for the instance `dev` under `home`, with the receiver of its requests.
+    fn listening(
+        home: &TestHome,
+        capacity: usize,
+    ) -> (ControlPaths, mpsc::Receiver<ControlRequest>, JoinHandle<()>) {
+        let instance = InstanceName::parse("dev").unwrap();
+        let paths = ControlPaths::new(home.xdg_runtime_dir(), &instance);
+        let endpoint = ControlEndpoint::bind(&paths, &instance).unwrap();
+        let (requests_tx, requests_rx) = mpsc::channel(capacity);
+        (paths, requests_rx, endpoint.serve(requests_tx))
+    }
+
+    /// Writes `bytes` to the socket and reads the whole answer.
+    async fn exchange(paths: &ControlPaths, bytes: &[u8]) -> String {
+        let mut stream = UnixStream::connect(paths.socket()).await.unwrap();
+        // The bar may hang up on an oversized request before it is written out.
+        let _ = stream.write_all(bytes).await;
+        let mut answer = String::new();
+        // A bar that drops the connection with unread input resets it: that reads as no answer.
+        let _ = stream.read_to_string(&mut answer).await;
+        answer
+    }
+
+    /// Asserts that the answer to `input` mentions `code`.
+    async fn assert_answers(paths: &ControlPaths, input: &[u8], code: &str) {
+        let answer = exchange(paths, input).await;
+        assert!(answer.contains(code), "{input:?} -> {answer}");
+    }
+
+    /// Opens `count` connections that send half a request and then stay silent.
+    async fn stall(paths: &ControlPaths, count: usize) -> Vec<UnixStream> {
+        let mut stalled = Vec::new();
+        for _ in 0..count {
+            let mut stream = UnixStream::connect(paths.socket()).await.unwrap();
+            stream.write_all(b"{\"v\":1").await.unwrap();
+            stalled.push(stream);
+        }
+        stalled
+    }
+
+    /// Starts an exchange on a task of its own.
+    fn exchange_in_background(paths: &ControlPaths, bytes: &'static [u8]) -> JoinHandle<String> {
+        let paths = paths.clone();
+        tokio::spawn(async move { exchange(&paths, bytes).await })
+    }
+
+    /// Sends `command` with the blocking client, off the runtime thread the bar runs on.
+    async fn send_from_client(
+        paths: &ControlPaths,
+        command: &ControlCommand,
+    ) -> Result<(), ClientError> {
+        let paths = paths.clone();
+        let command = command.clone();
+        tokio::task::spawn_blocking(move || send(&paths, &command))
+            .await
+            .unwrap()
+    }
+
+    /// Answers every request with `reply` until the channel closes.
+    async fn answer_all(mut requests: mpsc::Receiver<ControlRequest>, reply: Reply) {
+        while let Some(request) = requests.recv().await {
+            let (_command, sender) = request.into_parts();
+            let _ = sender.send(reply.clone());
+        }
+    }
+
+    #[test]
+    fn test_a_valid_request_reaches_the_bar_and_its_answer_comes_back() {
+        block_on(async {
+            let home = TestHome::new("server");
+            let (paths, mut requests, _server) = listening(&home, 4);
+            let request = b"{\"v\":1,\"cmd\":\"module.reload\",\"args\":{\"name\":\"clock\"}}\n";
+            let client = exchange_in_background(&paths, request);
+
+            let (command, reply) = requests.recv().await.unwrap().into_parts();
+            reply.send(Ok(())).unwrap();
+
+            let target = ControlCommand::ModuleReload(Some("clock".to_string()));
+            assert_eq!(command, target);
+            assert_eq!(client.await.unwrap(), "{\"ok\":true}\n");
+        });
+    }
+
+    #[test]
+    fn test_an_error_reply_of_the_bar_reaches_the_client() {
+        block_on(async {
+            let home = TestHome::new("server");
+            let (paths, requests, _server) = listening(&home, 4);
+            let refusal = ErrorReply::new(ErrorCode::UnknownModule, "no module");
+            tokio::spawn(answer_all(requests, Err(refusal)));
+
+            let answer = exchange(&paths, b"{\"v\":1,\"cmd\":\"module.reload\"}\n").await;
+
+            assert!(answer.contains("\"unknown_module\""), "{answer}");
+            assert!(answer.contains("\"ok\":false"), "{answer}");
+        });
+    }
+
+    #[test]
+    fn test_bad_input_is_answered_without_troubling_the_bar() {
+        block_on(async {
+            let home = TestHome::new("server");
+            let (paths, mut requests, _server) = listening(&home, 4);
+            assert_answers(&paths, b"garbage\n", "bad_request").await;
+            assert_answers(
+                &paths,
+                b"{\"v\":9,\"cmd\":\"module.reload\"}\n",
+                "unsupported_version",
+            )
+            .await;
+            assert_answers(
+                &paths,
+                b"{\"v\":1,\"cmd\":\"bar.hide\"}\n",
+                "unknown_command",
+            )
+            .await;
+            assert!(requests.try_recv().is_err());
+        });
+    }
+
+    #[test]
+    fn test_a_request_over_the_size_limit_is_refused() {
+        block_on(async {
+            let home = TestHome::new("server");
+            let (paths, mut requests, _server) = listening(&home, 4);
+            // One byte over the limit, with the line still open: the bar reads exactly that.
+            let just_over = vec![b'a'; MAX_LINE_BYTES + 1];
+
+            let answer = exchange(&paths, &just_over).await;
+
+            assert!(answer.contains("bad_request"), "{answer}");
+            assert!(answer.contains("bytes"), "{answer}");
+            // Far over the limit the bar may reset the connection before the answer lands, but it
+            // never forwards the request.
+            let _ = exchange(&paths, &vec![b'a'; MAX_LINE_BYTES * 4]).await;
+            assert!(requests.try_recv().is_err());
+        });
+    }
+
+    #[test]
+    fn test_a_full_queue_answers_busy() {
+        block_on(async {
+            let home = TestHome::new("server");
+            let (paths, _requests, _server) = listening(&home, 1);
+            // Nothing reads the queue: the first request fills it and waits for its answer.
+            let waiting = exchange_in_background(&paths, RELOAD_STYLES);
+            tokio::time::sleep(Duration::from_millis(100)).await;
+
+            let answer = exchange(&paths, RELOAD_STYLES).await;
+
+            assert!(answer.contains("\"busy\""), "{answer}");
+            waiting.abort();
+        });
+    }
+
+    #[test]
+    fn test_a_client_that_never_finishes_its_line_frees_its_slot() {
+        block_on(async {
+            let home = TestHome::new("server");
+            let (paths, requests, _server) = listening(&home, 4);
+            tokio::spawn(answer_all(requests, Ok(())));
+            let _stalled = stall(&paths, MAX_CONNECTIONS).await;
+
+            // Every slot is taken by a client that stays silent, so this one is dropped.
+            let dropped = exchange(&paths, RELOAD_STYLES).await;
+            assert_eq!(dropped, "");
+
+            // Once the stalled clients time out, the bar serves again.
+            tokio::time::sleep(CONNECTION_TIMEOUT + Duration::from_millis(500)).await;
+            assert_eq!(exchange(&paths, RELOAD_STYLES).await, "{\"ok\":true}\n");
+        });
+    }
+
+    #[test]
+    fn test_the_client_sees_the_bars_answer() {
+        block_on(async {
+            let home = TestHome::new("server");
+            let (paths, requests, _server) = listening(&home, 4);
+            tokio::spawn(answer_all(requests, Ok(())));
+
+            let sent = send_from_client(&paths, &ControlCommand::StyleReload(None)).await;
+
+            assert!(sent.is_ok(), "{sent:?}");
+        });
+    }
+
+    #[test]
+    fn test_the_client_reports_a_rejection_and_a_missing_bar() {
+        block_on(async {
+            let home = TestHome::new("server");
+            let (paths, requests, server) = listening(&home, 4);
+            let refusal = ErrorReply::new(ErrorCode::UnknownStyle, "no such style");
+            tokio::spawn(answer_all(requests, Err(refusal)));
+            let command = ControlCommand::StyleReload(Some("nope".to_string()));
+
+            let rejected = send_from_client(&paths, &command).await;
+            let is_unknown_style = matches!(&rejected, Err(ClientError::Rejected(reply)) if reply.code() == "unknown_style");
+            assert!(is_unknown_style, "{rejected:?}");
+
+            // The task owns the endpoint: aborting it removes the socket.
+            server.abort();
+            let _ = server.await;
+            let missing = send_from_client(&paths, &command).await;
+            assert!(
+                matches!(missing, Err(ClientError::NotListening { .. })),
+                "{missing:?}"
+            );
+        });
+    }
+}

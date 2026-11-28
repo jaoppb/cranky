@@ -4,6 +4,7 @@
 //! errors, so the parser is built with clap's builder API. Clap types stay in this module; the
 //! rest of the app sees plain paths and names through [`AppEnvironment`].
 
+use crate::features::control::domain::ControlCommand;
 use crate::shared::env::domain::{AppEnvironment, AssetsDir, AssetsDirError, InstanceName};
 use clap::builder::{OsStringValueParser, TypedValueParser};
 use clap::error::ErrorKind;
@@ -16,6 +17,10 @@ const ASSETS_DIR: &str = "assets-dir";
 const CONFIG: &str = "config";
 const INSTANCE: &str = "instance";
 const RUN: &str = "run";
+const MODULE: &str = "module";
+const STYLE: &str = "style";
+const RELOAD: &str = "reload";
+const NAME: &str = "name";
 
 /// Why the parsed options could not be turned into an environment.
 #[derive(Error, Debug)]
@@ -32,10 +37,12 @@ pub enum CliError {
 ///
 /// Later commands are new variants and new clap subcommands in [`parser`]: each of them sees the
 /// global options of [`Cli`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Command {
     /// Starts the bar; what `cranky` does without a command.
     Run,
+    /// Sends a command to the running bar of the instance, over its control socket.
+    Control(ControlCommand),
 }
 
 /// The parsed command line.
@@ -61,6 +68,27 @@ fn parser() -> ClapCommand {
         .arg(assets_dir_arg())
         .arg(instance_arg())
         .subcommand(ClapCommand::new(RUN).about("Starts the bar; what `cranky` does by default"))
+        .subcommand(reload_group(MODULE, "module", "modules"))
+        .subcommand(reload_group(STYLE, "style sheet", "style sheets"))
+}
+
+/// The `module` or `style` group, whose one verb so far is `reload [<name>]`: a command for the
+/// running bar, sent over its control socket.
+fn reload_group(group: &'static str, one: &'static str, every: &'static str) -> ClapCommand {
+    let reload = ClapCommand::new(RELOAD)
+        .about(format!(
+            "Reloads one {one}, or all {every} when none is named"
+        ))
+        .arg(
+            Arg::new(NAME)
+                .value_name("NAME")
+                .help(format!("The {one} to reload; default: all {every}")),
+        );
+    ClapCommand::new(group)
+        .about(format!("Commands for the {every} of the running bar"))
+        .subcommand_required(true)
+        .arg_required_else_help(true)
+        .subcommand(reload)
 }
 
 /// `--config` and `CRANKY_CONFIG`; an empty value reaches [`Cli::config_file`], which counts it
@@ -146,8 +174,8 @@ impl Cli {
     }
 
     /// The command to run: bare `cranky` is `cranky run`.
-    pub(super) const fn command(&self) -> Command {
-        self.command
+    pub(super) const fn command(&self) -> &Command {
+        &self.command
     }
 
     /// The `--config` path, absolute; an empty one counts as not given, so the XDG location
@@ -212,10 +240,27 @@ fn given_path(path: Option<&PathBuf>) -> Result<Option<PathBuf>, CliError> {
 ///
 /// A subcommand declared in [`parser`] but missing here is reported, never run as `run`.
 fn command_of(matches: &ArgMatches) -> Result<Command, clap::Error> {
-    match matches.subcommand_name() {
-        None | Some(RUN) => Ok(Command::Run),
-        Some(other) => Err(clap::Error::raw(ErrorKind::InvalidSubcommand, other)),
+    match matches.subcommand() {
+        None | Some((RUN, _)) => Ok(Command::Run),
+        Some((MODULE, group)) => reload_command(group, ControlCommand::ModuleReload),
+        Some((STYLE, group)) => reload_command(group, ControlCommand::StyleReload),
+        Some((other, _)) => Err(clap::Error::raw(ErrorKind::InvalidSubcommand, other)),
     }
+}
+
+/// The reload command of a `module` or `style` group, built from the name it names, if any.
+fn reload_command(
+    group: &ArgMatches,
+    build: fn(Option<String>) -> ControlCommand,
+) -> Result<Command, clap::Error> {
+    let Some((RELOAD, reload)) = group.subcommand() else {
+        return Err(clap::Error::raw(
+            ErrorKind::InvalidSubcommand,
+            "missing verb",
+        ));
+    };
+    let name = reload.try_get_one::<String>(NAME).map_err(internal_error)?;
+    Ok(Command::Control(build(name.cloned())))
 }
 
 /// A mismatch between the arguments [`parser`] declares and the types read back, which is a

@@ -76,7 +76,7 @@ Cranky looks for its configuration file at `config.toml` in its config directory
 | --- | --- | --- |
 | `--config <path>` | `CRANKY_CONFIG` | The configuration file. The flag wins over the variable, the variable over `config.toml` in the config directory, and that over the default bundled in the binary. A path you name must exist: a missing file stops the start instead of falling back to the bundled default. A relative path is read from the directory you start `cranky` in, and an empty value counts as not given. Only the file changes: `modules/` and `styles/` still come from the config directory, and the file is watched for edits wherever it is. |
 | `--assets-dir <dir>` | `CRANKY_ASSETS_DIR` | Reads the builtin widgets and styles from `<dir>`, laid out like this repository's [`assets/`](assets) (`widgets/` and `styles/`), instead of from the binary, and reloads them when a file in it changes. The flag wins over the variable. The directory must exist, and a missing `widgets/` or `styles/` inside it is fine. A relative path is read from the directory you start `cranky` in, and an empty value counts as not given. Without it, the builtins come from the binary. |
-| `--instance <name>` | `CRANKY_INSTANCE` | The name of this bar, made of letters, digits, `.`, `_` and `-`; anything else is a usage error (exit code 2). Default: `$WAYLAND_DISPLAY`. It is parsed now and names the control socket of a later release. |
+| `--instance <name>` | `CRANKY_INSTANCE` | The name of this bar, made of letters, digits, `.`, `_` and `-`; anything else is a usage error (exit code 2). Default: `$WAYLAND_DISPLAY`. It names the control socket, and only one bar can run under a name: see [Controlling a running bar](#controlling-a-running-bar). |
 
 ```toml
 [root]
@@ -118,6 +118,21 @@ icon_size = 22
 [modules.mpris]
 show_icon = true
 ```
+
+### Controlling a running bar
+
+A running bar listens on a Unix socket, `$XDG_RUNTIME_DIR/cranky/<instance>.sock`, in a directory only you can enter (mode `0700`). The instance name is `--instance` / `CRANKY_INSTANCE`, else `$WAYLAND_DISPLAY`, so a command reaches the bar of the same session by default, and two bars with different names run side by side, each reached only by its own name.
+
+| Command | Does |
+| --- | --- |
+| `cranky module reload [<name>]` | Reloads one module, or every module when no name is given. |
+| `cranky style reload [<name>]` | Reloads one style sheet (`base` reloads every module), or every module when no name is given. |
+
+A command prints nothing when the bar accepted it: the bar checks the name, queues the reload and answers, and does not make the command wait for the reload itself. Exit codes: `0` accepted, `1` the bar refused it (an unknown module or style, for example) or the command failed, `2` a usage error, `3` no bar is listening on the instance's socket.
+
+Only one bar can own a name. Starting a second `cranky` under a name in use stops with an error that suggests `--instance`; a socket a crashed bar left behind is replaced by the next start. `just run` starts the bar as the instance `dev`, so a repo build runs next to your installed bar: reach it with `CRANKY_INSTANCE=dev cranky module reload`.
+
+The protocol is one JSON object per line, one request per connection: send `{"v":1,"cmd":"module.reload","args":{"name":"clock"}}` and read back `{"ok":true}` or `{"ok":false,"error":{"code":"unknown_module","message":"..."}}`. A line is at most 64 KiB. The error codes are stable and the messages are not.
 
 ## 🧩 Writing a module
 

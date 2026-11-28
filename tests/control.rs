@@ -1,0 +1,235 @@
+//! The control socket of the `cranky` binary, run as a process: the exit codes of the commands
+//! that talk to a bar, the guard against a second bar on one name, and a stale socket.
+//!
+//! No compositor is needed: the bar side is played by a listener of the test, and a real
+//! `cranky run` stops at the Wayland connection, after it took the socket.
+
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixListener;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread::JoinHandle;
+
+/// A throwaway runtime directory, removed on drop.
+struct Runtime(PathBuf);
+
+impl Runtime {
+    fn new() -> Self {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let sequence = NEXT.fetch_add(1, Ordering::Relaxed);
+        let path =
+            std::env::temp_dir().join(format!("cranky-ctl-test-{}-{sequence}", std::process::id()));
+        std::fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+
+    /// The socket of `instance`.
+    fn socket(&self, instance: &str) -> PathBuf {
+        self.0.join("cranky").join(format!("{instance}.sock"))
+    }
+
+    /// Runs `cranky` with `args` against this runtime directory, with `WAYLAND_DISPLAY` unset.
+    fn cranky(&self, args: &[&str]) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_cranky"))
+            .args(args)
+            .env_clear()
+            .env("HOME", &self.0)
+            .env("XDG_RUNTIME_DIR", &self.0)
+            .env("XDG_CONFIG_HOME", self.0.join("config"))
+            .output()
+            .unwrap()
+    }
+
+    /// A listener on the socket of `instance`, in a directory made as the bar makes it.
+    fn listen(&self, instance: &str) -> UnixListener {
+        let directory = self.0.join("cranky");
+        std::fs::create_dir_all(&directory).unwrap();
+        UnixListener::bind(self.socket(instance)).unwrap()
+    }
+}
+
+impl Drop for Runtime {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+/// Plays a bar that reads one request line, answers `reply` and returns what it read.
+fn fake_bar(listener: &UnixListener, reply: &'static str) -> JoinHandle<String> {
+    let listener = listener.try_clone().unwrap();
+    std::thread::spawn(move || {
+        let (stream, _address) = listener.accept().unwrap();
+        let mut line = String::new();
+        BufReader::new(&stream).read_line(&mut line).unwrap();
+        (&stream).write_all(reply.as_bytes()).unwrap();
+        line
+    })
+}
+
+#[test]
+fn test_a_reload_with_no_bar_listening_exits_3() {
+    let runtime = Runtime::new();
+
+    let output = runtime.cranky(&["module", "reload", "--instance", "dev"]);
+
+    assert_eq!(output.status.code(), Some(3));
+    let message = stderr(&output);
+    assert!(
+        message.contains("no cranky instance is listening"),
+        "{message}"
+    );
+    assert!(message.contains("dev.sock"), "{message}");
+}
+
+#[test]
+fn test_a_socket_that_refuses_connections_exits_3() {
+    let runtime = Runtime::new();
+    drop(runtime.listen("dev"));
+
+    let output = runtime.cranky(&["style", "reload", "--instance", "dev"]);
+
+    assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
+}
+
+#[test]
+fn test_an_accepted_reload_exits_0_and_prints_nothing() {
+    let runtime = Runtime::new();
+    let listener = runtime.listen("dev");
+    let bar = fake_bar(&listener, "{\"ok\":true}\n");
+
+    let output = runtime.cranky(&["--instance", "dev", "module", "reload", "clock"]);
+
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(output.stdout.is_empty() && output.stderr.is_empty());
+    let request: serde_json::Value = serde_json::from_str(&bar.join().unwrap()).unwrap();
+    assert_eq!(
+        request,
+        serde_json::json!({"v": 1, "cmd": "module.reload", "args": {"name": "clock"}})
+    );
+}
+
+#[test]
+fn test_reloading_everything_sends_no_name() {
+    let runtime = Runtime::new();
+    let listener = runtime.listen("dev");
+    let bar = fake_bar(&listener, "{\"ok\":true}\n");
+
+    let output = runtime.cranky(&["style", "reload", "--instance", "dev"]);
+
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let request: serde_json::Value = serde_json::from_str(&bar.join().unwrap()).unwrap();
+    assert_eq!(
+        request,
+        serde_json::json!({"v": 1, "cmd": "style.reload", "args": {}})
+    );
+}
+
+#[test]
+fn test_a_refused_command_exits_1_with_the_message() {
+    let runtime = Runtime::new();
+    let listener = runtime.listen("dev");
+    let reply =
+        "{\"ok\":false,\"error\":{\"code\":\"unknown_module\",\"message\":\"no module nope\"}}\n";
+    let bar = fake_bar(&listener, reply);
+
+    let output = runtime.cranky(&["module", "reload", "nope", "--instance", "dev"]);
+
+    assert_eq!(output.status.code(), Some(1));
+    let message = stderr(&output);
+    assert!(message.contains("no module nope"), "{message}");
+    assert!(message.contains("unknown_module"), "{message}");
+    bar.join().unwrap();
+}
+
+#[test]
+fn test_each_client_reaches_only_its_own_instance() {
+    let runtime = Runtime::new();
+    let one = runtime.listen("one");
+    let two = runtime.listen("two");
+    let bar_one = fake_bar(&one, "{\"ok\":true}\n");
+    let bar_two = fake_bar(&two, "{\"ok\":true}\n");
+
+    let output = runtime.cranky(&["module", "reload", "a", "--instance", "two"]);
+
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(bar_two.join().unwrap().contains("\"a\""));
+    // The first bar was never contacted: a client for it still gets through afterwards.
+    let output = runtime.cranky(&["module", "reload", "b", "--instance", "one"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(bar_one.join().unwrap().contains("\"b\""));
+}
+
+#[test]
+fn test_a_second_bar_on_a_taken_name_is_refused_with_the_instance_hint() {
+    let runtime = Runtime::new();
+    let _running = runtime.listen("dev");
+
+    let output = runtime.cranky(&["run", "--instance", "dev"]);
+
+    assert_eq!(output.status.code(), Some(1));
+    let message = stderr(&output);
+    assert!(message.contains("already running"), "{message}");
+    assert!(message.contains("--instance"), "{message}");
+    assert!(
+        runtime.socket("dev").exists(),
+        "the running bar keeps its socket"
+    );
+}
+
+#[test]
+fn test_a_stale_socket_does_not_block_the_next_start() {
+    let runtime = Runtime::new();
+    drop(runtime.listen("dev"));
+    assert!(Path::new(&runtime.socket("dev")).exists());
+
+    let output = runtime.cranky(&["--instance", "dev"]);
+
+    // The name was free, so the boot went on to Wayland, which is not there.
+    let message = stderr(&output);
+    assert!(
+        message.contains("Display server connection failed"),
+        "{message}"
+    );
+    assert!(
+        !runtime.socket("dev").exists(),
+        "a bar that stops frees its socket"
+    );
+}
+
+#[test]
+fn test_the_socket_directory_is_private() {
+    use std::os::unix::fs::PermissionsExt;
+    let runtime = Runtime::new();
+
+    let output = runtime.cranky(&["--instance", "dev"]);
+
+    assert!(
+        stderr(&output).contains("Display server"),
+        "{}",
+        stderr(&output)
+    );
+    let mode = std::fs::metadata(runtime.0.join("cranky"))
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o700);
+}
+
+#[test]
+fn test_without_an_instance_name_the_command_says_so() {
+    let runtime = Runtime::new();
+
+    let output = runtime.cranky(&["module", "reload"]);
+
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).contains("WAYLAND_DISPLAY"),
+        "{}",
+        stderr(&output)
+    );
+}

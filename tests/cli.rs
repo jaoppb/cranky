@@ -83,7 +83,7 @@ fn test_an_explicit_file_that_does_not_exist_is_an_error_not_the_default_config(
 
     assert_eq!(output.status.code(), Some(1));
     assert!(
-        !stderr(&output).contains("DisplayServer"),
+        !stderr(&output).contains("Display server connection failed"),
         "{}",
         stderr(&output)
     );
@@ -92,10 +92,10 @@ fn test_an_explicit_file_that_does_not_exist_is_an_error_not_the_default_config(
 #[test]
 fn test_an_empty_variable_falls_through_to_the_xdg_location() {
     // The XDG file is missing too, so the bundled default loads and the boot reaches Wayland.
-    let output = cranky(&[], &[("CRANKY_CONFIG", "")]);
+    let output = cranky(&[], &[("CRANKY_CONFIG", ""), ("CRANKY_INSTANCE", "dev")]);
 
     assert!(
-        stderr(&output).contains("DisplayServer"),
+        stderr(&output).contains("Display server connection failed"),
         "{}",
         stderr(&output)
     );
@@ -151,7 +151,7 @@ fn test_a_valid_instance_variable_is_accepted() {
     let output = cranky(&[], &[("CRANKY_INSTANCE", "dev")]);
 
     assert!(
-        stderr(&output).contains("DisplayServer"),
+        stderr(&output).contains("Display server connection failed"),
         "{}",
         stderr(&output)
     );
@@ -162,7 +162,7 @@ fn test_the_instance_flag_wins_over_the_variable() {
     let output = cranky(&["--instance", "dev"], &[("CRANKY_INSTANCE", "a/b")]);
 
     assert!(
-        stderr(&output).contains("DisplayServer"),
+        stderr(&output).contains("Display server connection failed"),
         "{}",
         stderr(&output)
     );

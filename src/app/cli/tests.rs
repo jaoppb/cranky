@@ -12,8 +12,45 @@ fn usage_error(args: &[&str]) -> clap::Error {
 
 #[test]
 fn test_bare_cranky_is_cranky_run() {
-    assert_eq!(parse(&[]).command(), Command::Run);
-    assert_eq!(parse(&["run"]).command(), Command::Run);
+    assert_eq!(parse(&[]).command(), &Command::Run);
+    assert_eq!(parse(&["run"]).command(), &Command::Run);
+}
+
+#[test]
+fn test_reload_commands_name_their_target_or_none() {
+    let control = |command| Command::Control(command);
+    assert_eq!(
+        parse(&["module", "reload"]).command(),
+        &control(ControlCommand::ModuleReload(None))
+    );
+    assert_eq!(
+        parse(&["module", "reload", "clock"]).command(),
+        &control(ControlCommand::ModuleReload(Some("clock".to_string())))
+    );
+    assert_eq!(
+        parse(&["style", "reload"]).command(),
+        &control(ControlCommand::StyleReload(None))
+    );
+    assert_eq!(
+        parse(&["style", "reload", "base"]).command(),
+        &control(ControlCommand::StyleReload(Some("base".to_string())))
+    );
+}
+
+#[test]
+fn test_a_reload_group_without_its_verb_is_a_usage_error() {
+    for group in ["module", "style"] {
+        assert_eq!(usage_error(&[group]).exit_code(), 2, "{group}");
+    }
+    assert_eq!(usage_error(&["module", "fly"]).exit_code(), 2);
+}
+
+#[test]
+fn test_the_instance_option_is_valid_on_a_reload_command() {
+    let cli = parse(&["module", "reload", "clock", "--instance", "dev"]);
+    assert_eq!(cli.instance.as_ref().map(InstanceName::as_str), Some("dev"));
+    let cli = parse(&["--instance", "dev", "style", "reload"]);
+    assert_eq!(cli.instance.as_ref().map(InstanceName::as_str), Some("dev"));
 }
 
 #[test]
