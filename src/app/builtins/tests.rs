@@ -472,12 +472,8 @@ fn test_find_module_not_found_with_engine() {
 fn test_builtin_error_display() {
     use crate::shared::primitives::ModuleName;
     assert_eq!(
-        BuiltinError::Env("var".into()).to_string(),
-        "HOME environment variable not set: var"
-    );
-    assert_eq!(
-        BuiltinError::InputOutput("error".into()).to_string(),
-        "IO error: error"
+        ScriptWatchError("denied".into()).to_string(),
+        "Failed to create watcher: denied"
     );
     assert_eq!(
         BuiltinError::UnsupportedEngine {
@@ -558,10 +554,10 @@ fn test_find_module_explicit_engine_skips_the_other_engine() {
     assert_eq!(found_text(&home, "pick", &rhai), "rhai");
 }
 
-/// The user directory is searched with every engine before the deployed builtins: a user
-/// Rhai clock wins over the deployed Lua one even though Lua comes first.
+/// The user directory is searched with every engine before the embedded builtins: a user
+/// Rhai clock wins over the embedded Lua one even though Lua comes first.
 #[test]
-fn test_find_module_user_script_of_any_engine_beats_a_deployed_builtin() {
+fn test_find_module_user_script_of_any_engine_beats_an_embedded_builtin() {
     let home = get_test_env();
     write_user_module(&home, "clock.rhai", &rhai_text_module("user clock"));
 

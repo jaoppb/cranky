@@ -37,7 +37,7 @@ impl FsStyleLoader {
     fn read_from_disk(&self, name: &StyleSheetName) -> Option<String> {
         let path = self.user_styles_dir().join(format!("{name}.css"));
         let content = fs::read_to_string(&path).ok()?;
-        log_loaded_from_disk(name, "user_config", &path);
+        log_loaded_from_disk(name, &path);
         Some(content)
     }
 }
@@ -76,8 +76,8 @@ impl StyleLoaderPort for FsStyleLoader {
 /// Logs that sheet `name` was loaded from `path`, found in the directory `source` names.
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
-fn log_loaded_from_disk(name: &StyleSheetName, source: &str, path: &Path) {
-    tracing::debug!(stylesheet = %name.as_str(), source = source, path = ?path, "Loaded stylesheet");
+fn log_loaded_from_disk(name: &StyleSheetName, path: &Path) {
+    tracing::debug!(stylesheet = %name.as_str(), source = "user_config", path = ?path, "Loaded stylesheet");
 }
 
 /// Logs that sheet `name` fell back to its embedded copy.

@@ -1,4 +1,4 @@
-use crate::app::builtins::BuiltinError;
+use crate::app::builtins::ScriptWatchError;
 use crate::app::state::AppError;
 use crate::shared::config::adapters::ConfigAdapterError;
 use crate::shared::dbus::ports::DbusConnectionError;
@@ -27,7 +27,7 @@ pub enum BootError {
     DbusConnection(DbusConnectionError),
     /// The module script directories could not be watched.
     #[error(transparent)]
-    Builtins(#[from] BuiltinError),
+    ScriptWatcher(#[from] ScriptWatchError),
     /// The application failed to load its modules or its loop stopped on an error.
     #[error(transparent)]
     App(#[from] AppError),

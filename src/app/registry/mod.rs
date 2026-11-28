@@ -520,9 +520,6 @@ fn registry_load_error(
             engine,
             module_name,
         },
-        BuiltinError::Env(message) | BuiltinError::InputOutput(message) => {
-            RegistryLoadError::Internal(message)
-        }
     }
 }
 

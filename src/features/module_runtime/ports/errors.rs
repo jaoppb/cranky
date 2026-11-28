@@ -28,8 +28,8 @@ pub enum RegistryLoadError {
         #[source]
         source: ModuleInitError,
     },
-    /// No script for this name (and pinned engine) could be read and loaded from the user or
-    /// built-in modules directory.
+    /// No script for this name (and pinned engine) could be read and loaded from the user modules
+    /// directory or the embedded builtins.
     #[error("Module not found: {0}")]
     ModuleNotFound(crate::shared::primitives::ModuleName),
     /// The config pins an engine name that is not `lua` or `rhai`.
@@ -40,7 +40,4 @@ pub enum RegistryLoadError {
         /// The module it was asked for.
         module_name: crate::shared::primitives::ModuleName,
     },
-    /// Creating the shared modules directory for the built-in scripts failed with an I/O error.
-    #[error("Internal registry error: {0}")]
-    Internal(String),
 }

@@ -4,11 +4,7 @@ use std::path::Path;
 use thiserror::Error;
 
 #[derive(Error, Debug, PartialEq, Eq)]
-pub enum BuiltinError {
-    #[error("HOME environment variable not set: {0}")]
-    Env(String),
-    #[error("IO error: {0}")]
-    InputOutput(String),
+pub(super) enum BuiltinError {
     #[error("Unsupported engine '{engine}' for module '{module_name}' (expected 'rhai' or 'lua')")]
     UnsupportedEngine {
         engine: String,
@@ -20,6 +16,11 @@ pub enum BuiltinError {
         engine_suffix: String,
     },
 }
+
+/// The module script watcher could not be created.
+#[derive(Error, Debug, PartialEq, Eq)]
+#[error("Failed to create watcher: {0}")]
+pub struct ScriptWatchError(String);
 
 pub(super) struct BuiltinModules;
 
@@ -35,15 +36,15 @@ impl BuiltinModules {
     ///
     /// # Errors
     ///
-    /// Returns [`BuiltinError::UnsupportedEngine`] if the explicit engine is unknown,
-    /// [`BuiltinError::ModuleNotFound`] if no script matching the name and engine could be found or loaded,
-    /// or [`BuiltinError::InputOutput`] on filesystem error.
+    /// Returns [`BuiltinError::UnsupportedEngine`] if the explicit engine is unknown, or
+    /// [`BuiltinError::ModuleNotFound`] if no script matching the name and engine could be found
+    /// or loaded.
     pub(crate) fn find_module(
         name: &crate::shared::primitives::ModuleName,
         selection: &crate::shared::config::domain::EngineSelection,
         app_env: &crate::shared::env::domain::AppEnvironment,
     ) -> Result<Box<dyn AnyModulePort>, BuiltinError> {
-        let user_dir = app_env.config_dir().as_path().join("modules");
+        let user_dir = user_modules_dir(app_env);
         let engines = Self::registered_engines();
         let target_engines = select_engines(&engines, selection, name)?;
 
@@ -54,17 +55,17 @@ impl BuiltinModules {
     ///
     /// # Errors
     ///
-    /// Returns [`BuiltinError::InputOutput`] if creating the file watcher fails.
+    /// Returns [`ScriptWatchError`] if creating the file watcher fails.
     pub(crate) fn watch_scripts(
         command_tx: std::sync::Arc<dyn crate::app::commands::SystemCommandSender>,
         app_env: &crate::shared::env::domain::AppEnvironment,
-    ) -> Result<Box<dyn notify::Watcher>, BuiltinError> {
-        let user_dir = app_env.config_dir().as_path().join("modules");
+    ) -> Result<Box<dyn notify::Watcher>, ScriptWatchError> {
+        let user_dir = user_modules_dir(app_env);
 
         let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
             reload_modified_scripts(res, command_tx.as_ref());
         })
-        .map_err(|error| BuiltinError::InputOutput(format!("Failed to create watcher: {error}")))?;
+        .map_err(|error| ScriptWatchError(error.to_string()))?;
 
         watch_if_present(&mut watcher, &user_dir);
 
@@ -97,6 +98,11 @@ fn select_engines<'engines>(
             Ok(matching)
         }
     }
+}
+
+/// The directory of the user's module scripts, `modules/` in the cranky config directory.
+fn user_modules_dir(app_env: &crate::shared::env::domain::AppEnvironment) -> std::path::PathBuf {
+    app_env.config_dir().as_path().join("modules")
 }
 
 /// The first module named `name` that loads, from the script in `user_dir` or else the embedded
