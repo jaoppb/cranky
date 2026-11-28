@@ -1,6 +1,7 @@
 //! Tests of the application actor.
 
 mod app;
+mod control;
 mod display;
 mod fakes;
 mod fixtures;

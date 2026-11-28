@@ -18,7 +18,7 @@ use std::collections::{HashMap, HashSet};
 
 /// A registry of a `bar` (id 0) and a `clock` (id 1), whose stylesheet `clock-theme` the clock
 /// uses and `bar-theme` the bar uses.
-fn bar_and_clock() -> FakeRegistry {
+pub(super) fn bar_and_clock() -> FakeRegistry {
     let mut registry = FakeRegistry::default();
     let bar = ModuleName::new("bar");
     let clock = ModuleName::new("clock");

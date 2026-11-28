@@ -2,6 +2,7 @@
 //! display, layout, UI and system commands between the modules and the Wayland adapter.
 
 use crate::app::commands::SystemCommand;
+use crate::features::control::domain::ControlRequest;
 use crate::features::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
 use crate::features::module_runtime::ports::{
     LayoutEvent, LazySite, ModuleRuntimeDependencies, ModuleSetup, SpawnedModule,
@@ -17,6 +18,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
+mod control;
 mod run_loop;
 
 use run_loop::{LoopPorts, SignalReceivers};
@@ -77,6 +79,9 @@ pub(super) struct CrankyApp<
     /// can't ensure any adapter; nothing in v1 lazily spawns before boot
     /// finishes, so this is never actually observed empty in practice.
     adapter_supervisor: Option<crate::app::adapter_supervisor::AdapterSupervisor>,
+    /// The commands clients send over the control socket; `None` until `bootstrap` opens the
+    /// socket, and in tests.
+    control_rx: Option<mpsc::Receiver<ControlRequest>>,
 }
 
 /// The receiving ends of the three channels module actors send through: the
@@ -173,6 +178,7 @@ impl<
             registry,
             focused_monitor: String::new(),
             adapter_supervisor: None,
+            control_rx: None,
         };
         app.layout_senders = app.registry.spawn_all(&app.deps);
         Ok(app)

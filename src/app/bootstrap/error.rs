@@ -1,13 +1,16 @@
 use crate::app::builtins::ScriptWatchError;
 use crate::app::cli::CliError;
 use crate::app::state::AppError;
+use crate::features::control::adapters::{ClientError, EndpointError};
 use crate::shared::config::adapters::ConfigAdapterError;
 use crate::shared::dbus::ports::DbusConnectionError;
+use crate::shared::env::domain::InstanceNameError;
 use crate::shared::env::ports::EnvironmentError;
 use crate::shared::wayland::ports::DisplayServerError;
+use std::process::ExitCode;
 use thiserror::Error;
 
-/// A boot-fatal failure; `main` returns it, so its `Debug` text is what a failed start prints.
+/// A boot-fatal failure; `main` prints its `Display` text and exits with [`BootError::exit_code`].
 #[derive(Error, Debug)]
 pub enum BootError {
     /// The Tokio runtime could not be built.
@@ -32,7 +35,27 @@ pub enum BootError {
     /// The module script directories could not be watched.
     #[error(transparent)]
     ScriptWatcher(#[from] ScriptWatchError),
+    /// The instance name is missing or invalid.
+    #[error(transparent)]
+    Instance(#[from] InstanceNameError),
+    /// The control socket cannot be taken, usually because another bar owns the instance name.
+    #[error(transparent)]
+    ControlEndpoint(#[from] EndpointError),
+    /// A command sent to a running bar failed.
+    #[error(transparent)]
+    Control(#[from] ClientError),
     /// The application failed to load its modules or its loop stopped on an error.
     #[error(transparent)]
     App(#[from] AppError),
+}
+
+impl BootError {
+    /// The process exit code for this failure: 3 when a command found no bar listening, 1 for
+    /// every other failure.
+    pub fn exit_code(&self) -> ExitCode {
+        match self {
+            Self::Control(ClientError::NotListening { .. }) => ExitCode::from(3),
+            _ => ExitCode::FAILURE,
+        }
+    }
 }
