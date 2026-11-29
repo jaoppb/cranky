@@ -102,6 +102,21 @@ async fn next_of<S: tokio_stream::Stream + Unpin>(what: &str, stream: &mut S) ->
         .ok_or_else(|| Failure::new(format!("the {what} stream ended")))
 }
 
+/// Draws item list changes from `items` until the list lists `entry` as `tracking` says.
+async fn list_reaches(
+    items: &mut zbus::proxy::PropertyStream<'static, Vec<String>>,
+    entry: &str,
+    tracking: Tracking,
+) -> Outcome {
+    loop {
+        let change = next_of("item list change", items).await?;
+        let listed = change.get().await.context("the changed item list")?;
+        if listed.iter().any(|item| item == entry) == (tracking == Tracking::Tracked) {
+            return Ok(());
+        }
+    }
+}
+
 /// The announcements of the watcher, subscribed to now: its three signals and the change of the
 /// item list.
 struct Streams {
@@ -154,13 +169,15 @@ impl Streams {
         self.expect_listed(entry, Tracking::Tracked).await
     }
 
-    /// Waits for the item list to change and checks whether it lists `entry` now. The signal and
-    /// the list name an item the same way.
-    async fn expect_listed(&mut self, entry: &str, listed: Tracking) -> Outcome {
-        let change = next_of("item list change", &mut self.items).await?;
-        let items = change.get().await.context("the changed item list")?;
-        let present = items.iter().any(|item| item == entry);
-        ensure_eq("entry is listed", &present, &(listed == Tracking::Tracked))
+    /// Waits until the item list reports a change after which it lists `entry` as `tracking`
+    /// says. The signal and the list name an item the same way. The property cache is read when
+    /// a change is handled, not when it was sent, so changes are drawn until the list agrees.
+    async fn expect_listed(&mut self, entry: &str, tracking: Tracking) -> Outcome {
+        within(
+            "the item list to change",
+            list_reaches(&mut self.items, entry, tracking),
+        )
+        .await?
     }
 
     /// Waits for a removal and checks it names `entry`.

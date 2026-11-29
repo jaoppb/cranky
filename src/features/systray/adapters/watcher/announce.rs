@@ -54,6 +54,7 @@ impl Watcher {
         }
     }
 
+    /// Emits `kind` for each of `ids`, then the change of the item list.
     async fn emit(conn: &Connection, ids: &[SystrayId], kind: Announcement) -> zbus::Result<()> {
         let interface = conn
             .object_server()
