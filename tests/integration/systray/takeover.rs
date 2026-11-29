@@ -65,8 +65,8 @@ async fn registered_in(hub: &SignalHub) -> Outcome<(ItemService, SystrayId)> {
     Ok((item, id))
 }
 
-/// The second instance finds the name taken and shows the first one's tray; an item that
-/// registers afterwards still reaches the first, which stays the watcher.
+/// The second instance starts as a host on the first one's tray, and an item that registers
+/// afterwards still reaches the first, which stays the watcher.
 async fn a_second_instance_does_not_steal_the_name() -> Outcome {
     let first_hub = Arc::new(SignalHub::new(Config::default()));
     let _first = tray::start_adapter(&first_hub).await?;
@@ -83,12 +83,8 @@ async fn a_second_instance_does_not_steal_the_name() -> Outcome {
     registered_in(&first_hub).await.map(|_| ())
 }
 
-async fn a_queued_instance_becomes_the_watcher_when_the_owner_exits() -> Outcome {
-    tray::watcher_name_free().await?;
-    let owner = ForeignWatcher::start(Vec::new()).await?;
-    let hub = Arc::new(SignalHub::new(Config::default()));
-    let _queued = tray::started(&hub).await?;
-    drop(owner);
+/// Registers an item once a watcher serves the call, and waits until the tray of `hub` tracks it.
+async fn registered_when_served(hub: &SignalHub) -> Outcome {
     let item = ItemService::start().await?;
     let id = SystrayId::new(item.tray_id()?);
     within(
@@ -96,5 +92,19 @@ async fn a_queued_instance_becomes_the_watcher_when_the_owner_exits() -> Outcome
         register_when_served(&item),
     )
     .await?;
-    tracks(&hub, &id).await
+    tracks(hub, &id).await
+}
+
+/// The queued tray shows the owner's items while it waits, then serves the watcher once the
+/// owner leaves: an item that registers then is tracked.
+async fn a_queued_instance_becomes_the_watcher_when_the_owner_exits() -> Outcome {
+    tray::watcher_name_free().await?;
+    let listed = ItemService::start().await?;
+    let entry = listed.tray_id()?;
+    let owner = ForeignWatcher::start(vec![entry.clone()]).await?;
+    let hub = Arc::new(SignalHub::new(Config::default()));
+    let _queued = tray::started(&hub).await?;
+    tracks(&hub, &SystrayId::new(entry)).await?;
+    drop(owner);
+    registered_when_served(&hub).await
 }

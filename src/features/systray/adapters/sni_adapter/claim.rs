@@ -54,6 +54,8 @@ impl SniAdapter {
             RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner => {
                 self.serve_watcher(conn).await?;
             }
+            // `Exists` only answers a request with `DO_NOT_QUEUE`, which this one never sets; it
+            // is treated as queued to be safe.
             RequestNameReply::InQueue | RequestNameReply::Exists => self.join_watcher(conn).await,
         }
         tokio::spawn(self.clone().follow_name(conn.clone(), events));
@@ -104,7 +106,8 @@ impl SniAdapter {
     }
 
     /// Serves the `StatusNotifierWatcher` interface, once its name is ours; does nothing when it
-    /// is served already.
+    /// is served already. The guard matters: the `NameAcquired` that echoes a grant served by
+    /// [`Self::claim_watcher`] reaches [`Self::take_over`] too.
     async fn serve_watcher(&self, conn: &Connection) -> Result<(), SniPortError> {
         let server = conn.object_server();
         if server.interface::<_, Watcher>(WATCHER_PATH).await.is_ok() {
