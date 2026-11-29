@@ -1,6 +1,7 @@
 //! The `StatusNotifier` adapters (`src/features/systray/adapters/`) against the
 //! private bus: watcher, fetcher, proxy signals, actions and cleanup.
 
+pub mod follow;
 pub mod foreign;
 pub mod host;
 pub mod item;
@@ -43,10 +44,19 @@ pub(crate) fn cases() -> Vec<Case> {
         case!(systray::reports_a_registered_host),
         case!(systray::drops_an_item_that_left_the_bus),
     ];
-    cases.extend(host::cases());
-    cases.extend(takeover::cases());
-    cases.extend(race::cases());
+    cases.extend(submodule_cases());
     cases
+}
+
+/// The cases of the submodules, each of which lists its own.
+fn submodule_cases() -> Vec<Case> {
+    let groups = [
+        follow::cases(),
+        host::cases(),
+        takeover::cases(),
+        race::cases(),
+    ];
+    groups.into_iter().flatten().collect()
 }
 
 async fn claims_the_watcher_name() -> Outcome {
