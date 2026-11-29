@@ -12,7 +12,12 @@ use zbus::fdo::NameOwnerChangedStream;
 pub(super) async fn session() -> Result<Connection, SniPortError> {
     Connection::session()
         .await
-        .map_err(|error| SniPortError::StartFailed(error.to_string()))
+        .map_err(|error| start_failed(&error))
+}
+
+/// A D-Bus failure while starting, as [`SniPortError::StartFailed`].
+pub(super) fn start_failed(error: &zbus::Error) -> SniPortError {
+    SniPortError::StartFailed(error.to_string())
 }
 
 /// The bus's `NameOwnerChanged` signals, or `None` after logging why they are unavailable.

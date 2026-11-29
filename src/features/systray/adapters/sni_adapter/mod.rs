@@ -1,9 +1,9 @@
 mod bus;
+mod claim;
 
 use super::action_invoker::invoke_action;
 use super::host::HostMode;
 use super::tray_items::TrayItems;
-use super::watcher::Watcher;
 use crate::features::systray::domain::{SystrayActionCall, SystrayId, SystrayItem};
 use crate::features::systray::ports::{SniPort, SniPortError};
 use crate::shared::events::signals::SignalHub;
@@ -12,7 +12,7 @@ use bus::{follow_name_owners, item_proxy, session};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use tokio::sync::RwLock;
-use tracing::{Instrument, debug, error, info};
+use tracing::{Instrument, debug, error};
 use zbus::Connection;
 
 /// The tray's SNI host on the session bus, which also becomes the `StatusNotifierWatcher` when no
@@ -50,16 +50,6 @@ fn log_no_name_owner_changed() {
     error!("Failed to subscribe to NameOwnerChanged");
 }
 
-/// Logs that this process claimed the watcher name, out of line to keep its caller under `cognitive_complexity`.
-fn log_watcher_claimed() {
-    info!("Successfully claimed org.kde.StatusNotifierWatcher");
-}
-
-/// Logs that another process owns the watcher, so this one is only a host, out of line to keep its caller under `cognitive_complexity`.
-fn log_host_only() {
-    info!("Could not claim org.kde.StatusNotifierWatcher. Running as a host on its owner.");
-}
-
 #[async_trait]
 impl SniPort for SniAdapter {
     async fn start(&mut self) -> Result<(), SniPortError> {
@@ -84,45 +74,6 @@ impl SniPort for SniAdapter {
 }
 
 impl SniAdapter {
-    /// Becomes the `StatusNotifierWatcher` when the name is free; otherwise the tray runs as a
-    /// host only.
-    async fn claim_watcher(&self, conn: &Connection) -> Result<(), SniPortError> {
-        // Attempt to request the Watcher name
-        if conn
-            .request_name("org.kde.StatusNotifierWatcher")
-            .await
-            .is_ok()
-        {
-            self.serve_watcher(conn).await
-        } else {
-            self.join_watcher(conn).await;
-            Ok(())
-        }
-    }
-
-    /// Shows the tray of the watcher another process owns, replacing any host mode running.
-    async fn join_watcher(&self, conn: &Connection) {
-        log_host_only();
-        let host = HostMode::start(conn.clone(), self.tray.clone());
-        *self.host.lock().await = Some(host);
-    }
-
-    /// Serves the `StatusNotifierWatcher` interface, once its name is ours.
-    async fn serve_watcher(&self, conn: &Connection) -> Result<(), SniPortError> {
-        log_watcher_claimed();
-        let watcher = Watcher::new(
-            self.tray.clone(),
-            conn.clone(),
-            tokio::runtime::Handle::current(),
-        );
-        let _rejected: Option<Watcher> = conn
-            .object_server()
-            .at::<&str, Watcher>("/StatusNotifierWatcher", watcher)
-            .await
-            .map_err(|error: zbus::Error| SniPortError::StartFailed(error.to_string()))?;
-        Ok(())
-    }
-
     /// The connection, when started, and the item `id`, when tracked.
     async fn lookup(&self, id: &SystrayId) -> (Option<Connection>, Option<SystrayItem>) {
         let lock = self.conn.lock().await;
