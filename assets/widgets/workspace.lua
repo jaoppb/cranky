@@ -11,6 +11,19 @@ function metadata()
 	}
 end
 
+-- A special workspace is a negative number on older Hyprland, and a name (a string) on 0.57.
+local function has_special(id)
+	return type(id) == "string" or (type(id) == "number" and id ~= 0)
+end
+
+-- Regular workspaces first, then numbered specials, then specials known only by name.
+local function order_rank(id)
+	if type(id) == "string" then
+		return 2
+	end
+	return id > 0 and 0 or 1
+end
+
 function refresh()
 	local hyprland = signals.hyprland
 	if not hyprland then
@@ -41,7 +54,7 @@ function refresh()
 			})
 		end
 
-		if type(m.special_workspace_id) == "number" and m.special_workspace_id ~= 0 then
+		if has_special(m.special_workspace_id) then
 			local found_sp = false
 			for _, ws in ipairs(workspaces) do
 				if ws.id == m.special_workspace_id then
@@ -60,13 +73,17 @@ function refresh()
 	end
 
 	table.sort(workspaces, function(a, b)
-		if a.id > 0 and b.id > 0 then
+		local rank_a, rank_b = order_rank(a.id), order_rank(b.id)
+		if rank_a ~= rank_b then
+			return rank_a < rank_b
+		end
+		if rank_a == 0 then
 			return a.id < b.id
 		end
-		if a.id < 0 and b.id < 0 then
+		if rank_a == 1 then
 			return a.id > b.id
 		end
-		return a.id > b.id
+		return a.id < b.id
 	end)
 end
 
@@ -78,7 +95,7 @@ function render(monitor)
 
 	for _, ws in ipairs(workspaces) do
 		if ws.monitor == monitor_id then
-			local is_special = ws.name:match("^special:") or (ws.id < 0)
+			local is_special = ws.name:match("^special:") or type(ws.id) == "string" or ws.id < 0
 			local label = ws.name:match("^special:(.*)") or ws.name
 			if label == "" or label == tostring(ws.id) then
 				if is_special then
@@ -86,8 +103,7 @@ function render(monitor)
 				end
 			end
 
-			local active_ws = (type(active_ids.special) == "number" and active_ids.special ~= 0) and active_ids.special
-				or active_ids.active
+			local active_ws = has_special(active_ids.special) and active_ids.special or active_ids.active
 			local is_visible = (ws.id == active_ws)
 
 			local exec_cmd
@@ -96,6 +112,9 @@ function render(monitor)
 			else
 				exec_cmd = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"" .. ws.id .. "\"})'"
 			end
+
+			-- A special workspace's name has a colon, which an element id cannot hold.
+			local item_id = "ws-" .. tostring(ws.id):gsub("[^%w_-]", "-")
 
 			local text_node = ui.text({
 				class = "label",
@@ -115,8 +134,8 @@ function render(monitor)
 				children,
 				ui.flex({
 					class = classes,
-					id = "ws-" .. ws.id,
-					key = "ws-" .. ws.id,
+					id = item_id,
+					key = item_id,
 					on_click = ui.action.exec(exec_cmd),
 					tooltip = ui.flex({
 						class = "tooltip",

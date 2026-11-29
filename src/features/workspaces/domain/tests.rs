@@ -55,3 +55,13 @@ fn test_monitor_operations() {
     monitor.set_special_workspace(Some(WorkspaceId::new(3)));
     assert_eq!(monitor.special_workspace_id(), Some(&WorkspaceId::new(3)));
 }
+
+/// Scripts read a workspace id as a number, or as the name of a special workspace without one.
+#[test]
+fn test_workspace_id_serializes_as_a_number_or_a_name() {
+    assert_eq!(serde_json::to_string(&WorkspaceId::new(4)).unwrap(), "4");
+    assert_eq!(
+        serde_json::to_string(&WorkspaceId::special("special:magic")).unwrap(),
+        r#""special:magic""#
+    );
+}

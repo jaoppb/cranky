@@ -28,7 +28,7 @@ pub(crate) use layout::{
     ChildBounds, ChildModuleLayout, ChildReport, ChildSizesMap, LayoutSurface, ModuleKey,
     ModuleSite,
 };
-pub use monitor::ScriptMonitorInfo;
+pub use monitor::{ScriptMonitorInfo, ScriptWorkspaceId};
 pub use offset::PopupOffset;
 pub use options::ModuleOptions;
 pub use text_align::{TextAlign, TextAlignment};

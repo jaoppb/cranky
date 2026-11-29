@@ -143,6 +143,34 @@ fn test_hyprland_adapter_get_state_picks_the_focused_monitor() {
     );
 }
 
+/// Hyprland 0.57.2 sample: the special workspace has no `id` in either reply, and the whole
+/// state still parses, with the special workspace keyed by its name.
+#[test]
+fn test_hyprland_adapter_get_state_keys_an_id_less_special_workspace_by_name() {
+    use crate::features::workspaces::domain::{MonitorName, WorkspaceId};
+
+    let provider = Arc::new(FakeHyprland::new(
+        r#"[{"id": 7, "name": "7", "monitor": "eDP-1", "windows": 0},
+            {"address": "special:magic", "type": "special", "name": "special:magic", "monitor": "eDP-1", "monitorID": 0, "windows": 1}]"#,
+        r#"[{"name": "eDP-1", "activeWorkspace": {"id": 7, "name": "7"},
+             "specialWorkspace": {"address": "special:magic", "type": "special", "name": "special:magic"}, "focused": true}]"#,
+    ));
+    let (workspaces, monitors, _) = HyprlandAdapter::with_provider(provider)
+        .get_state()
+        .unwrap();
+
+    let magic = WorkspaceId::special("special:magic");
+    assert_eq!(workspaces.len(), 2);
+    assert_eq!(
+        workspaces[&magic].monitor(),
+        Some(&MonitorName::new("eDP-1"))
+    );
+    assert_eq!(
+        monitors[&MonitorName::new("eDP-1")].special_workspace_id(),
+        Some(&magic)
+    );
+}
+
 #[test]
 fn test_hyprland_adapter_run() {
     crate::test_utils::block_on(async {

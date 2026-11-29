@@ -1,4 +1,4 @@
-use crate::shared::primitives::ScriptMonitorInfo;
+use crate::shared::primitives::{ScriptMonitorInfo, ScriptWorkspaceId};
 use rhai::{Dynamic, Scope};
 
 pub(super) fn get_hostname() -> String {
@@ -30,7 +30,7 @@ pub(super) fn monitor_info_to_rhai_map(info: &ScriptMonitorInfo) -> rhai::Map {
     );
     map.insert(
         "special_workspace_id".into(),
-        workspace_id_value(info.special_workspace_id()),
+        special_workspace_value(info.special_workspace_id()),
     );
     map
 }
@@ -40,6 +40,15 @@ fn workspace_id_value(workspace_id: Option<i32>) -> Dynamic {
     workspace_id.map_or(Dynamic::UNIT, |workspace_id| {
         Dynamic::from(i64::from(workspace_id))
     })
+}
+
+/// A special workspace as a script sees it: an integer, its name, or unit when there is none.
+fn special_workspace_value(special: Option<&ScriptWorkspaceId>) -> Dynamic {
+    match special {
+        Some(ScriptWorkspaceId::Number(number)) => Dynamic::from(i64::from(*number)),
+        Some(ScriptWorkspaceId::Name(name)) => Dynamic::from(name.clone()),
+        None => Dynamic::UNIT,
+    }
 }
 
 /// `props` as an element of the kind `element_type`.

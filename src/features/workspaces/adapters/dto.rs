@@ -8,7 +8,9 @@ use serde::Deserialize;
 
 #[derive(Deserialize)]
 pub(super) struct HyprWorkspaceDto {
-    pub(crate) id: i32,
+    /// Absent on a special workspace in Hyprland 0.57.2, which is then keyed by its name.
+    #[serde(default)]
+    pub(crate) id: Option<i32>,
     pub(crate) name: String,
     pub(crate) monitor: String,
 }
@@ -16,8 +18,11 @@ pub(super) struct HyprWorkspaceDto {
 impl HyprWorkspaceDto {
     #[must_use]
     pub(crate) fn into_domain(self) -> Workspace {
+        let id = self
+            .id
+            .map_or_else(|| WorkspaceId::special(&self.name), WorkspaceId::new);
         Workspace::new(
-            WorkspaceId::new(self.id),
+            id,
             WorkspaceName::new(self.name),
             Some(MonitorName::new(self.monitor)),
         )
@@ -40,17 +45,25 @@ pub(crate) struct HyprActiveWorkspaceDto {
     pub(crate) id: i32,
 }
 
-/// A monitor's special workspace. Hyprland omits `id` when none is active (0.57.2), and older
-/// versions reported `id: 0` instead; both mean no special workspace.
+/// A monitor's special workspace. Older Hyprland reports its `id`, and `id: 0` when none is
+/// open. 0.57.2 reports no `id` at all, only the `name` of the open one, and an empty `name`
+/// when none is open.
 #[derive(Deserialize)]
 pub(crate) struct HyprSpecialWorkspaceDto {
     #[serde(default)]
     pub(crate) id: Option<i32>,
+    #[serde(default)]
+    pub(crate) name: String,
 }
 
 impl HyprSpecialWorkspaceDto {
     fn into_domain(self) -> Option<WorkspaceId> {
-        self.id.filter(|id| *id != 0).map(WorkspaceId::new)
+        match self.id {
+            Some(0) => None,
+            Some(number) => Some(WorkspaceId::new(number)),
+            None if self.name.is_empty() => None,
+            None => Some(WorkspaceId::special(self.name)),
+        }
     }
 }
 
@@ -99,6 +112,35 @@ mod tests {
     fn test_special_workspace_with_id_is_kept() {
         let monitor = parse(r#"{"id":-98,"name":"special:scratch"}"#);
         assert_eq!(monitor.special_workspace_id(), Some(&WorkspaceId::new(-98)));
+    }
+
+    #[test]
+    fn test_open_special_workspace_without_id_is_keyed_by_name() {
+        let monitor =
+            parse(r#"{"address":"special:magic","type":"special","name":"special:magic"}"#);
+        assert_eq!(
+            monitor.special_workspace_id(),
+            Some(&WorkspaceId::special("special:magic"))
+        );
+    }
+
+    #[test]
+    fn test_workspace_without_id_is_keyed_by_name() {
+        let json = r#"{"address":"special:magic","type":"special","name":"special:magic","monitor":"eDP-1","monitorID":0,"windows":1}"#;
+        let workspace = serde_json::from_str::<HyprWorkspaceDto>(json)
+            .unwrap()
+            .into_domain();
+        assert_eq!(workspace.id(), &WorkspaceId::special("special:magic"));
+        assert_eq!(workspace.monitor().unwrap().as_str(), "eDP-1");
+    }
+
+    #[test]
+    fn test_workspace_with_id_keeps_its_number() {
+        let json = r#"{"id":-98,"name":"special:magic","monitor":"eDP-1"}"#;
+        let workspace = serde_json::from_str::<HyprWorkspaceDto>(json)
+            .unwrap()
+            .into_domain();
+        assert_eq!(workspace.id(), &WorkspaceId::new(-98));
     }
 
     #[test]

@@ -131,7 +131,10 @@ mod tests {
             .with_size(crate::shared::primitives::geometry::Size::new(1920, 1080))
             .with_scale(crate::shared::primitives::geometry::Scale::new(1.5))
             .with_focused(crate::shared::primitives::MonitorFocus::Focused)
-            .with_workspaces(Some(1), Some(2));
+            .with_workspaces(
+                Some(1),
+                Some(crate::shared::primitives::ScriptWorkspaceId::Number(2)),
+            );
         let unfocused = ScriptMonitorInfo::from_id(&MonitorId::new("DP-2"));
         module.cached_monitors = vec![test_mon, unfocused];
 

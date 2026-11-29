@@ -1,24 +1,35 @@
 //! Newtypes for the numbers and names Hyprland uses to identify workspaces and monitors.
 use serde::Serialize;
 
+/// What identifies a workspace: Hyprland's number, or the name of a special workspace, which
+/// Hyprland 0.57 reports without any number.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Hash)]
-pub(crate) struct WorkspaceId(i32);
+#[serde(untagged)]
+pub(crate) enum WorkspaceId {
+    /// A workspace with a number; special workspaces of older Hyprland have a negative one.
+    Number(i32),
+    /// A special workspace with no number, keyed by its name (`special:magic`).
+    Special(String),
+}
 
 impl WorkspaceId {
     #[must_use]
     pub(crate) const fn new(id: i32) -> Self {
-        Self(id)
+        Self::Number(id)
     }
 
     #[must_use]
-    pub(crate) const fn value(&self) -> i32 {
-        self.0
+    pub(crate) fn special(name: impl Into<String>) -> Self {
+        Self::Special(name.into())
     }
 }
 
 impl std::fmt::Display for WorkspaceId {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.0)
+        match self {
+            Self::Number(number) => write!(f, "{number}"),
+            Self::Special(name) => write!(f, "{name}"),
+        }
     }
 }
 

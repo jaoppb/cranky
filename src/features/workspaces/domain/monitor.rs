@@ -34,11 +34,11 @@ impl Monitor {
         &self.active_workspace_id
     }
 
-    pub(crate) const fn set_active_workspace(&mut self, id: WorkspaceId) {
+    pub(crate) fn set_active_workspace(&mut self, id: WorkspaceId) {
         self.active_workspace_id = id;
     }
 
-    pub(crate) const fn set_special_workspace(&mut self, id: Option<WorkspaceId>) {
+    pub(crate) fn set_special_workspace(&mut self, id: Option<WorkspaceId>) {
         self.special_workspace_id = id;
     }
 

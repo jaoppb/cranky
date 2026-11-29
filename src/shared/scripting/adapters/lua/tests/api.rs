@@ -1,5 +1,5 @@
 use crate::shared::primitives::geometry::{Scale, Size};
-use crate::shared::primitives::{MonitorId, ScriptMonitorInfo};
+use crate::shared::primitives::{MonitorId, ScriptMonitorInfo, ScriptWorkspaceId};
 use crate::shared::scripting::adapters::lua::{LuaMonitor, register_cranky_api};
 use mlua::Lua;
 
@@ -90,7 +90,7 @@ fn test_lua_rich_monitor_userdata() {
         .with_size(Size::new(1920, 1080))
         .with_scale(Scale::new(1.5))
         .with_focused(crate::shared::primitives::MonitorFocus::Focused)
-        .with_workspaces(Some(1), Some(2));
+        .with_workspaces(Some(1), Some(ScriptWorkspaceId::Number(2)));
     let mon = LuaMonitor(info);
     lua.globals().set("test_mon", mon).unwrap();
     let unfocused = LuaMonitor(ScriptMonitorInfo::from_id(&MonitorId::new("DP-2")));
@@ -108,4 +108,20 @@ fn test_lua_monitor_without_a_name_is_named_after_its_id() {
 
     let name = lua.load("return unnamed.name").eval::<String>().unwrap();
     assert_eq!(name, "DP-3");
+}
+
+/// A special workspace Hyprland reports without a number reaches scripts as its name.
+#[test]
+fn test_lua_monitor_special_workspace_without_number_is_its_name() {
+    let lua = Lua::new();
+    let info = ScriptMonitorInfo::from_id(&MonitorId::new("DP-1")).with_workspaces(
+        Some(1),
+        Some(ScriptWorkspaceId::Name("special:magic".into())),
+    );
+    lua.globals().set("test_mon", LuaMonitor(info)).unwrap();
+    let name: String = lua
+        .load("return test_mon.special_workspace_id")
+        .eval()
+        .unwrap();
+    assert_eq!(name, "special:magic");
 }
