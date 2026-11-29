@@ -76,10 +76,10 @@ impl ForeignWatcher {
         self.hosts.recv().await.context("the host channel closed")
     }
 
-    /// Lists `entry` and announces it with `StatusNotifierItemRegistered`.
+    /// Announces `entry` with `StatusNotifierItemRegistered` without listing it, so a host can
+    /// only learn of it from the signal.
     pub(crate) async fn announce(&self, entry: &str) -> Outcome {
         let interface = self.interface().await?;
-        interface.get_mut().await.items.push(entry.to_string());
         Watcher::status_notifier_item_registered(interface.signal_emitter(), entry)
             .await
             .context("foreign watcher: emit StatusNotifierItemRegistered")

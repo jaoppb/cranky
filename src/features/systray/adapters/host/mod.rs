@@ -2,14 +2,13 @@
 //!
 //! The host registers itself on that watcher, tracks the items it lists and follows the items it
 //! announces and withdraws. The entry point is [`HostMode::start`]; dropping the handle stops
-//! it, so a caller that wins the watcher name takes over by dropping it. The items already
+//! it (clones of the adapter share one handle, so the last drop does), so a caller that wins the watcher name takes over by dropping it. The items already
 //! tracked stay tracked.
 mod entry;
 mod proxy;
 
 use super::tray_items::TrayItems;
 use super::watcher::Watcher;
-use crate::features::systray::domain::SystrayId;
 use entry::entry_address;
 use proxy::{
     StatusNotifierItemRegisteredStream, StatusNotifierItemUnregisteredStream,
@@ -31,7 +30,7 @@ impl HostMode {
     /// task of its own on the current runtime. Failures are logged, not returned.
     pub(super) fn start(conn: Connection, tray: TrayItems) -> Self {
         Self {
-            task: tokio::spawn(run(Host { conn, tray })),
+            task: tokio::spawn(Host { conn, tray }.run()),
         }
     }
 }
@@ -54,14 +53,14 @@ struct Host {
     tray: TrayItems,
 }
 
-/// Runs the host until the watcher's signals end, logging why it stopped early.
-async fn run(host: Host) {
-    if let Err(error) = host.join().await {
-        log_host_failed(&error);
-    }
-}
-
 impl Host {
+    /// Runs the host until the watcher's signals end, logging why it stopped early.
+    async fn run(self) {
+        if let Err(error) = self.join().await {
+            log_host_failed(&error);
+        }
+    }
+
     /// Registers on the watcher, tracks its items and follows its changes. Subscribes before
     /// reading the list, so no item announced in between is missed.
     async fn join(&self) -> zbus::Result<()> {
@@ -91,6 +90,7 @@ impl Host {
         Ok(())
     }
 
+    /// Applies the watcher's item announcements until its signals end.
     async fn follow(
         &self,
         registered: StatusNotifierItemRegisteredStream,
@@ -113,7 +113,8 @@ impl Host {
         }
     }
 
-    /// Tracks the item `entry` names, unless it is tracked already.
+    /// Tracks the item `entry` names, unless it is tracked already. Callers await it one entry at
+    /// a time on purpose: the order is what keeps the check against tracking an item twice safe.
     async fn track(&self, entry: &str) {
         let Some(address) = entry_address(entry) else {
             log_bad_entry(entry);
@@ -134,8 +135,7 @@ impl Host {
             log_bad_entry(entry);
             return;
         };
-        let id: SystrayId = address.id();
-        self.tray.remove_and_publish(&id).await;
+        self.tray.remove_and_publish(&address.id()).await;
     }
 }
 

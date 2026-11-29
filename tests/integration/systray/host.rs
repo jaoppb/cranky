@@ -18,6 +18,7 @@ pub(super) fn cases() -> Vec<Case> {
         case!(host::registers_a_host_on_a_foreign_owner),
         case!(host::follows_an_item_registered_later),
         case!(host::drops_an_item_the_owner_unregistered),
+        case!(host::skips_entries_it_cannot_track),
     ]
 }
 
@@ -34,7 +35,7 @@ async fn beside_owner(items: Vec<String>) -> Outcome<Beside> {
     })
 }
 
-/// The tray and its foreign neighbour; the tray stops following when the adapter is dropped.
+/// The tray and its foreign neighbour; the tray stops following when the last clone of the adapter is dropped.
 struct Beside {
     foreign: ForeignWatcher,
     hub: Arc<SignalHub>,
@@ -102,4 +103,17 @@ async fn drops_an_item_the_owner_unregistered() -> Outcome {
     tracks(&beside.hub, &id).await?;
     beside.foreign.withdraw(&entry).await?;
     drops(&beside.hub, &id).await
+}
+
+/// A malformed entry and one on a bus name nobody owns do not stop the entries after them.
+async fn skips_entries_it_cannot_track() -> Outcome {
+    let item = ItemService::start().await?;
+    let entry = item.tray_id()?;
+    let listed = vec![
+        String::new(),
+        ":1.99999/StatusNotifierItem".to_string(),
+        entry.clone(),
+    ];
+    let beside = beside_owner(listed).await?;
+    tracks(&beside.hub, &SystrayId::new(entry)).await
 }
