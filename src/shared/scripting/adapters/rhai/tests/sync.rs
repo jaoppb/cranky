@@ -52,3 +52,25 @@ fn test_rhai_refresh_sees_the_signals_and_sys_mirrored_into_cranky() {
     module.refresh(&SignalHub::new(Config::default()), &[SignalKind::Time]);
     assert_eq!(rendered_text(&module, "DP-1"), "string|array");
 }
+
+#[test]
+fn test_rhai_refresh_publishes_none_as_unit_so_fallbacks_apply() {
+    use crate::features::mpris::domain::{MprisState, PlayerName, PlayerState};
+    let mut module = init_module(
+        "bare",
+        r#"fn render(monitor) {
+               let player = signals.mpris.players.bare;
+               ui.text(`${type_of(player.track_name)}|${player.track_name ?? "Unknown"}|${type_of(signals.mpris.active_player)}`)
+           }"#,
+    );
+    let hub = SignalHub::new(Config::default());
+    let player = PlayerState::new(PlayerName::new("bare"));
+    hub.mpris_tx()
+        .send(MprisState {
+            active_player: None,
+            players: std::collections::HashMap::from([("bare".to_string(), player)]),
+        })
+        .unwrap();
+    module.refresh(&hub, &[SignalKind::Mpris]);
+    assert_eq!(rendered_text(&module, "DP-1"), "()|Unknown|()");
+}

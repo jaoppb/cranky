@@ -53,3 +53,19 @@ fn test_lua_config_that_is_no_table_fails_the_next_init() {
         "{error:?}"
     );
 }
+
+#[test]
+fn test_lua_config_options_hold_a_null_option_as_nil() {
+    let options = std::collections::HashMap::from([("label".to_string(), DynamicValue::Null)]);
+    let config = ModuleConfig::new("nulled".into(), ModuleOptions::new(options));
+    let source = r#"
+        seen = tostring(config.options.label == nil) .. "|" .. (config.options.label or "fallback")
+        function render(monitor) return ui.text(seen) end
+    "#;
+    let mut module = LuaModule::new("nulled".to_string(), source.to_string());
+    module.init(&config, &Config::default()).unwrap();
+    assert_eq!(
+        text_of(&module.render(&MonitorId::new("DP-1"))),
+        "true|fallback"
+    );
+}

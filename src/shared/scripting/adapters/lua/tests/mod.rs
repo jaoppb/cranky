@@ -10,5 +10,6 @@ mod metadata;
 mod module_port;
 mod support;
 mod sync;
+mod sync_absent;
 mod sys;
 mod tables;

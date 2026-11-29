@@ -6,7 +6,7 @@ use crate::shared::events::signals::SignalKind;
 use crate::shared::scripting::adapters::subscriptions::{
     bus_type_named, signal_kind_named, with_default_style,
 };
-use mlua::{Function, Lua, LuaSerdeExt};
+use mlua::{Function, Lua};
 
 pub(super) fn setup_config_tables(
     lua: &Lua,
@@ -21,7 +21,7 @@ pub(super) fn setup_config_tables(
         .set("root", root_config_table)
         .map_err(|error| script_error(&error))?;
 
-    let options_lua = lua.to_value(config.options()).map_err(|error| {
+    let options_lua = super::convert::to_lua(lua, config.options()).map_err(|error| {
         ModuleInitError::ConfigError(format!("Failed to convert config to Lua: {error}"))
     })?;
     config_table
