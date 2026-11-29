@@ -33,7 +33,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 - Flex containers default to `align-items: stretch`.
 - **Breaking:** `signals.time` is a fixed 25-byte string in whole seconds with a numeric offset, such as `2026-11-18T08:06:40-03:00`, and no longer carries a fraction of a second. The first 19 characters, which the builtin clock and calendar read, are unchanged.
 - The release binary is stripped, and the `cranky-git` AUR package builds from release tags.
-- **Breaking:** on Hyprland 0.57 a special workspace's id in `signals.hyprland` (the workspace's `id` and a monitor's `special_workspace_id`) is its name, a string such as `special:magic`, not a negative number; a script override that compares it as a number must check `type()` first.
+- **Breaking:** on Hyprland 0.57 a special workspace's id in `signals.hyprland` (the workspace's `id` and a monitor's `special_workspace_id`) is its name, a string such as `special:magic`, not a negative number; a script override that compares it as a number must check its type first (`type()` in Lua, `type_of()` in Rhai).
 
 ### Fixed
 
