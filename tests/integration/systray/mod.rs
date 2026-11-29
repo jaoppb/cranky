@@ -4,6 +4,7 @@
 pub mod foreign;
 pub mod host;
 pub mod item;
+pub mod race;
 pub mod takeover;
 pub mod themes;
 pub mod tray;
@@ -44,6 +45,7 @@ pub(crate) fn cases() -> Vec<Case> {
     ];
     cases.extend(host::cases());
     cases.extend(takeover::cases());
+    cases.extend(race::cases());
     cases
 }
 

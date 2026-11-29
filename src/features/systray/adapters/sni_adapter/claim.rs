@@ -36,8 +36,9 @@ async fn name_events(
 
 impl SniAdapter {
     /// Requests the watcher name in the bus's queue: no replacing the owner, no allowing to be
-    /// replaced, no giving up when it is taken. Serves the watcher at once when the name is free;
-    /// otherwise shows the owner's tray until the name is handed over.
+    /// replaced, no giving up when it is taken. The watcher is served before the request, so a
+    /// client that sees the name appear can register at once; it is removed again when the name
+    /// is taken, and the owner's tray is shown until the name is handed over.
     pub(super) async fn claim_watcher(&self, conn: &Connection) -> Result<(), SniPortError> {
         let bus = DBusProxy::new(conn)
             .await
@@ -46,20 +47,33 @@ impl SniAdapter {
         let events = name_events(&bus)
             .await
             .map_err(|error| start_failed(&error))?;
-        let reply = conn
-            .request_name_with_flags(WATCHER_NAME, RequestNameFlags::empty())
-            .await
-            .map_err(|error| start_failed(&error))?;
+        self.serve_watcher(conn).await?;
+        let reply = self.request_watcher_name(conn).await?;
         match reply {
-            RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner => {
-                self.serve_watcher(conn).await?;
-            }
+            RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner => {}
             // `Exists` only answers a request with `DO_NOT_QUEUE`, which this one never sets; it
             // is treated as queued to be safe.
-            RequestNameReply::InQueue | RequestNameReply::Exists => self.join_watcher(conn).await,
+            RequestNameReply::InQueue | RequestNameReply::Exists => {
+                self.unserve_watcher(conn).await;
+                self.join_watcher(conn).await;
+            }
         }
         tokio::spawn(self.clone().follow_name(conn.clone(), events));
         Ok(())
+    }
+
+    /// Requests the watcher name, removing the watcher served for it when the request fails.
+    async fn request_watcher_name(
+        &self,
+        conn: &Connection,
+    ) -> Result<RequestNameReply, SniPortError> {
+        let reply = conn
+            .request_name_with_flags(WATCHER_NAME, RequestNameFlags::empty())
+            .await;
+        if reply.is_err() {
+            self.unserve_watcher(conn).await;
+        }
+        reply.map_err(|error| start_failed(&error))
     }
 
     /// Takes over or falls back as the bus hands the name over or takes it away, for as long as it
@@ -83,11 +97,18 @@ impl SniAdapter {
             log_take_over_failed(&error);
             return;
         }
+        log_watcher_claimed();
         *self.host.lock().await = None;
     }
 
     /// Stops serving the watcher, whose name is no longer ours, and shows the new owner's tray.
     async fn fall_back(&self, conn: &Connection) {
+        self.unserve_watcher(conn).await;
+        self.join_watcher(conn).await;
+    }
+
+    /// Stops serving the watcher; a failure is logged.
+    async fn unserve_watcher(&self, conn: &Connection) {
         let removed = conn
             .object_server()
             .remove::<Watcher, _>(WATCHER_PATH)
@@ -95,7 +116,6 @@ impl SniAdapter {
         if let Err(error) = removed {
             log_unserve_failed(&error);
         }
-        self.join_watcher(conn).await;
     }
 
     /// Shows the tray of the watcher another process owns, replacing any host mode running.
@@ -105,15 +125,14 @@ impl SniAdapter {
         *self.host.lock().await = Some(host);
     }
 
-    /// Serves the `StatusNotifierWatcher` interface, once its name is ours; does nothing when it
-    /// is served already. The guard matters: the `NameAcquired` that echoes a grant served by
-    /// [`Self::claim_watcher`] reaches [`Self::take_over`] too.
+    /// Serves the `StatusNotifierWatcher` interface; does nothing when it is served already. The
+    /// guard matters: the `NameAcquired` that follows a grant requested by
+    /// [`Self::claim_watcher`] reaches [`Self::take_over`] too, with the watcher served already.
     async fn serve_watcher(&self, conn: &Connection) -> Result<(), SniPortError> {
         let server = conn.object_server();
         if server.interface::<_, Watcher>(WATCHER_PATH).await.is_ok() {
             return Ok(());
         }
-        log_watcher_claimed();
         let watcher = Watcher::new(
             self.tray.clone(),
             conn.clone(),
