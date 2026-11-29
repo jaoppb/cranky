@@ -132,3 +132,68 @@ fn test_parse_event_monitor_ids_are_not_parsed() {
         )
     );
 }
+
+/// Hyprland 0.57.2 names a special workspace instead of numbering it; an empty id and name close it.
+#[test]
+fn test_parse_event_special_workspace_named_instead_of_numbered() {
+    let dp2 = || MonitorName::new("DP-2");
+    assert_parses(
+        "activespecialv2>>special:magic,special:magic,DP-2",
+        WindowManagerEvent::SpecialWorkspaceActivated {
+            id: Some(WorkspaceId::special("special:magic")),
+            name: Some(WorkspaceName::new("special:magic")),
+            monitor_name: dp2(),
+        },
+    );
+    assert_parses(
+        "activespecialv2>>,,DP-2",
+        WindowManagerEvent::SpecialWorkspaceActivated {
+            id: None,
+            name: None,
+            monitor_name: dp2(),
+        },
+    );
+}
+
+/// A special workspace named instead of numbered is created, destroyed and moved by its name.
+#[test]
+fn test_parse_event_named_special_workspace_lifecycle() {
+    let magic = || WorkspaceId::special("special:magic");
+    let name = || WorkspaceName::new("special:magic");
+    assert_parses(
+        "createworkspacev2>>special:magic,special:magic",
+        WindowManagerEvent::WorkspaceCreated {
+            id: magic(),
+            name: name(),
+        },
+    );
+    assert_parses(
+        "destroyworkspacev2>>special:magic,special:magic",
+        WindowManagerEvent::WorkspaceDestroyed {
+            id: magic(),
+            name: name(),
+        },
+    );
+    assert_parses(
+        "moveworkspacev2>>special:magic,special:magic,DP-2",
+        WindowManagerEvent::WorkspaceMoved {
+            id: magic(),
+            name: name(),
+            monitor_name: MonitorName::new("DP-2"),
+        },
+    );
+}
+
+/// An id that is neither a number nor a `special:` name identifies no workspace.
+#[test]
+fn test_parse_event_rejects_a_non_numeric_id_without_the_special_prefix() {
+    assert_eq!(parse_event("createworkspacev2>>abc,abc"), None);
+    assert_eq!(
+        parse_event("activespecialv2>>abc,x,DP-2"),
+        Some(WindowManagerEvent::SpecialWorkspaceActivated {
+            id: None,
+            name: None,
+            monitor_name: MonitorName::new("DP-2"),
+        })
+    );
+}

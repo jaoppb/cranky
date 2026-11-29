@@ -161,4 +161,32 @@ mod tests {
         );
         assert!(infos[0].is_focused(), "the only monitor counts as focused");
     }
+
+    #[test]
+    fn test_get_monitor_infos_reports_a_special_workspace_without_a_number_by_name() {
+        let hub = SignalHub::new(Config::default());
+        let mut monitors = BTreeMap::new();
+        monitors.insert(
+            MonitorName::new("DP-1"),
+            Monitor::new(
+                MonitorName::new("DP-1"),
+                WorkspaceId::new(4),
+                Some(WorkspaceId::special("special:magic")),
+            ),
+        );
+        let h_state = HyprlandState::new(BTreeMap::new(), monitors, None);
+        hub.hyprland_tx().send(h_state).unwrap();
+        let mut scales = hub.monitor_scales_rx().borrow().clone();
+        scales.insert(
+            crate::shared::primitives::MonitorId::new("DP-1"),
+            Scale::new(1.0),
+        );
+        hub.monitor_scales_tx().send(scales).unwrap();
+
+        let infos = hub.get_monitor_infos();
+        assert_eq!(
+            infos[0].special_workspace_id(),
+            Some(&ScriptWorkspaceId::Name("special:magic".into()))
+        );
+    }
 }

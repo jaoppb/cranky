@@ -93,57 +93,6 @@ fn test_parse_event_special_workspace() {
     );
 }
 
-/// Hyprland 0.57.2 names a special workspace instead of numbering it; an empty id and name close it.
-#[test]
-fn test_parse_event_special_workspace_named_instead_of_numbered() {
-    let dp2 = || MonitorName::new("DP-2");
-    assert_parses(
-        "activespecialv2>>special:magic,special:magic,DP-2",
-        WindowManagerEvent::SpecialWorkspaceActivated {
-            id: Some(WorkspaceId::special("special:magic")),
-            name: Some(WorkspaceName::new("special:magic")),
-            monitor_name: dp2(),
-        },
-    );
-    assert_parses(
-        "activespecialv2>>,,DP-2",
-        WindowManagerEvent::SpecialWorkspaceActivated {
-            id: None,
-            name: None,
-            monitor_name: dp2(),
-        },
-    );
-}
-
-/// A special workspace named instead of numbered is created, destroyed and moved by its name.
-#[test]
-fn test_parse_event_named_special_workspace_lifecycle() {
-    let magic = || WorkspaceId::special("special:magic");
-    let name = || WorkspaceName::new("special:magic");
-    assert_parses(
-        "createworkspacev2>>special:magic,special:magic",
-        WindowManagerEvent::WorkspaceCreated {
-            id: magic(),
-            name: name(),
-        },
-    );
-    assert_parses(
-        "destroyworkspacev2>>special:magic,special:magic",
-        WindowManagerEvent::WorkspaceDestroyed {
-            id: magic(),
-            name: name(),
-        },
-    );
-    assert_parses(
-        "moveworkspacev2>>special:magic,special:magic,DP-2",
-        WindowManagerEvent::WorkspaceMoved {
-            id: magic(),
-            name: name(),
-            monitor_name: MonitorName::new("DP-2"),
-        },
-    );
-}
-
 #[test]
 fn test_parse_event_windows_and_invalid_lines() {
     // activewindowv2
