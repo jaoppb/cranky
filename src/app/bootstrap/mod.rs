@@ -8,7 +8,7 @@ mod secondary;
 mod tracing_setup;
 mod watchers;
 
-use crate::app::cli::{Cli, Command, Eject, Inspect};
+use crate::app::cli::{Cli, Command, Eject, Format, Inspect, Report};
 use crate::app::commands::SystemCommand;
 use crate::app::state::CrankyApp;
 use crate::features::control::domain::ControlCommand;
@@ -59,6 +59,7 @@ pub fn run() -> Result<(), BootError> {
         Command::Control(command) => send_control_command(&cli, command),
         Command::Inspect(inspect) => run_inspect(&cli, *inspect),
         Command::Eject(eject) => run_eject(&cli, eject),
+        Command::Check(format) => run_check(&cli, *format),
     }
 }
 
@@ -144,6 +145,28 @@ fn run_eject(cli: &Cli, eject: &Eject) -> Result<(), BootError> {
     let env_adapter = crate::shared::env::adapters::system::OsEnvironmentAdapter;
     let output = cli.eject(env_adapter.read_environment()?, eject)?;
     print_output(&output)
+}
+
+/// Checks the setup and prints what is wrong, or `ok`; no runtime, no tracing, no Wayland.
+///
+/// # Errors
+///
+/// Returns a [`BootError`] when the environment or the command line cannot be read, stdout cannot
+/// be written, or [`BootError::Check`] when the setup has problems.
+fn run_check(cli: &Cli, format: Format) -> Result<(), BootError> {
+    let env_adapter = crate::shared::env::adapters::system::OsEnvironmentAdapter;
+    let report = cli.check(env_adapter.read_environment()?)?;
+    print_output(&report.render(format))?;
+    check_result(&report)
+}
+
+/// `Ok` for a valid setup, [`BootError::Check`] for one with problems, which is what makes the
+/// process exit with 1.
+const fn check_result(report: &Report) -> Result<(), BootError> {
+    match report.problem_count() {
+        0 => Ok(()),
+        problems => Err(BootError::Check { problems }),
+    }
 }
 
 /// Writes `output` to stdout; a closed pipe is not an error.
@@ -246,6 +269,25 @@ mod tests {
         let error = load_config(&home.env()).err().unwrap();
 
         assert!(matches!(error, BootError::Config(_)), "{error:?}");
+    }
+
+    #[test]
+    fn test_a_setup_with_problems_fails_the_check_and_a_valid_one_passes() {
+        let home = crate::test_utils::TestHome::new("bootstrap-check");
+        let cli = |args: &[&str]| {
+            Cli::try_parse_from(std::iter::once("cranky").chain(args.iter().copied())).unwrap()
+        };
+        let valid = cli(&[]).check(home.fresh_env()).unwrap();
+        let missing = home.path().join("nowhere.toml");
+        let broken = cli(&["--config", missing.to_str().unwrap()])
+            .check(home.fresh_env())
+            .unwrap();
+
+        assert!(check_result(&valid).is_ok());
+        assert!(matches!(
+            check_result(&broken),
+            Err(BootError::Check { problems: 1 })
+        ));
     }
 
     #[test]

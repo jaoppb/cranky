@@ -168,6 +168,12 @@ To change a builtin, copy it into your config directory and edit the copy; the b
 
 For example, `cranky module eject clock --with-style` writes `modules/clock.lua` and `styles/clock.css`. The copy is the builtin the bar would run without your override: from `--assets-dir` when given, else from the binary. An existing file is never overwritten unless you pass `--force`, and a refusal or an unknown name (the error lists the valid ones) exits 1 without writing anything.
 
+#### Checking a setup
+
+`cranky config check` validates a setup without starting the bar, for use before a restart and in CI for a config kept in a repository. It loads the config file, then every module the bar would load (the root, each enabled `[modules.*]` entry and the modules named in `left`, `center` and `right`) with its engine, runs each module's `init()`, and parses `base` and every style sheet those modules declare. It needs no Wayland session and no D-Bus, and honours `--config`, `--assets-dir` and `--instance` like the bar.
+
+It reports every problem, one line each as `<kind> <subject>: <message> (<file>)`, and prints `ok` when there is none. A broken script is reported even when a lower-priority copy (the builtin, say) would load in its place, and a style sheet that is missing or does not parse is a problem. A config that cannot be loaded ends the check there, since it names the modules. Modules a script embeds at run time with `ui.module()` are not checked, and neither is a script file the bar cannot read (it falls back to the next copy, as the bar does) or a Rhai `init()` that throws (the bar ignores it). `--json` prints `{"ok": false, "problems": [{"kind": "config|module|style", "subject": "...", "path": "..." or null, "message": "..."}]}` instead; the keys are stable and the messages are not. Both go to stdout; the exit code is `0` for a valid setup and `1` for problems.
+
 ## 🧩 Writing a module
 
 The built-in modules (`bar`, `workspace`, `clock`, `calendar`, `metrics`, `mpris`, `systray`) and their stylesheets are built into the binary, so nothing is installed or copied on first run. Versions before 0.15 deployed them to `~/.local/share/cranky`; cranky no longer reads or writes that folder, and you can delete it. A file with the same name in `modules/` or `styles/` of the config directory (`~/.config/cranky` by default) takes precedence, and a new name adds a module you can place in `[root]` like any other. With `--assets-dir`, the order is your config directory, then that directory, then the binary.

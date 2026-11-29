@@ -392,21 +392,16 @@ impl ModuleRegistry {
         (ctx, WatchLayoutSender { tx: layout_tx })
     }
 
-    /// Loads the root module, configured under `[modules.<root>]` or else
-    /// from the `[root]` options, on the bar with no parent, and makes it
-    /// the registry's root.
+    /// Loads the root module on the bar with no parent, and makes it the registry's root.
     fn load_root(
         &mut self,
+        root_cfg: &ModuleConfig,
         config: &crate::shared::config::domain::Config,
     ) -> Result<(), crate::features::module_runtime::ports::RegistryLoadError> {
-        let root_name = config.root().name();
-        let root_cfg = config.modules().get(root_name).cloned().unwrap_or_else(|| {
-            ModuleConfig::new(root_name.clone(), config.root().options().clone())
-        });
         let LoadedModule {
             id: root_id,
             module: root_module,
-        } = self.load_single_module(&root_cfg, config)?;
+        } = self.load_single_module(root_cfg, config)?;
         self.record_site(
             root_id,
             ModuleSiteInfo::configured(root_cfg.name().clone(), None),
@@ -414,51 +409,6 @@ impl ModuleRegistry {
         self.modules.insert(root_id, root_module);
         self.root_module = Some(root_id);
         Ok(())
-    }
-
-    /// Loads every enabled module configured under `[modules]`, except the
-    /// root, as a child of the root.
-    fn load_configured_children(
-        &mut self,
-        config: &crate::shared::config::domain::Config,
-    ) -> Result<(), crate::features::module_runtime::ports::RegistryLoadError> {
-        let root_name = config.root().name();
-        let children = config
-            .modules()
-            .modules()
-            .values()
-            .filter(|mod_cfg| mod_cfg.is_enabled() && mod_cfg.name() != root_name);
-        for mod_cfg in children {
-            self.load_child(mod_cfg, config)?;
-        }
-        Ok(())
-    }
-
-    /// Loads, with default options, every module the root's `left`,
-    /// `center` and `right` sections name that is not loaded yet, as a
-    /// child of the root.
-    fn load_section_modules(
-        &mut self,
-        config: &crate::shared::config::domain::Config,
-    ) -> Result<(), crate::features::module_runtime::ports::RegistryLoadError> {
-        for mod_name in root_section_module_names(config) {
-            self.load_section_module(mod_name, config)?;
-        }
-        Ok(())
-    }
-
-    /// Loads the module `mod_name`, with default options, as a child of the root, unless one by
-    /// that name is loaded already.
-    fn load_section_module(
-        &mut self,
-        mod_name: crate::shared::primitives::ModuleName,
-        config: &crate::shared::config::domain::Config,
-    ) -> Result<(), crate::features::module_runtime::ports::RegistryLoadError> {
-        if self.name_to_ids.contains_key(&mod_name) {
-            return Ok(());
-        }
-        let auto_cfg = ModuleConfig::new(mod_name, ModuleOptions::default());
-        self.load_child(&auto_cfg, config)
     }
 
     /// Loads the module `cfg` names on the bar under the root `load_root`
@@ -533,6 +483,38 @@ fn log_style_dependencies(config: &ModuleConfig, id: ModuleId, mod_styles: &[Sty
         styles = ?mod_styles.iter().map(super::super::features::styling::domain::StyleSheetName::as_str).collect::<Vec<_>>(),
         "Registered module style dependencies"
     );
+}
+
+/// The modules the bar loads: the root, configured under `[modules.<root>]` or else from the
+/// `[root]` options; then, as its children, every enabled `[modules.*]` entry, by name; then the
+/// modules the root's `left`, `center` and `right` name that are not loaded yet, with default
+/// options. `config check` validates this same set.
+pub(in crate::app) fn bar_modules(
+    config: &crate::shared::config::domain::Config,
+) -> (ModuleConfig, Vec<ModuleConfig>) {
+    let root_name = config.root().name();
+    let root =
+        config.modules().get(root_name).cloned().unwrap_or_else(|| {
+            ModuleConfig::new(root_name.clone(), config.root().options().clone())
+        });
+    let mut children: Vec<ModuleConfig> = config
+        .modules()
+        .modules()
+        .values()
+        .filter(|module| module.is_enabled() && module.name() != root_name)
+        .cloned()
+        .collect();
+    children.sort_by(|left, right| left.name().as_str().cmp(right.name().as_str()));
+    let mut loaded: HashSet<crate::shared::primitives::ModuleName> = children
+        .iter()
+        .map(|module| module.name().clone())
+        .collect();
+    loaded.insert(root_name.clone());
+    let sections = root_section_module_names(config)
+        .filter(|name| loaded.insert(name.clone()))
+        .map(|name| ModuleConfig::new(name, ModuleOptions::default()));
+    children.extend(sections);
+    (root, children)
 }
 
 /// The module names, in order, listed in the root's `left`, `center` and
@@ -659,12 +641,11 @@ impl<
     ) -> Result<(), crate::features::module_runtime::ports::RegistryLoadError> {
         self.clear();
 
-        // 1. Load the root module (default "bar")
-        self.load_root(config)?;
-        // 2. Load all configured child modules
-        self.load_configured_children(config)?;
-        // 3. Also load any modules referenced in root options (left, center, right)
-        self.load_section_modules(config)?;
+        let (root, children) = bar_modules(config);
+        self.load_root(&root, config)?;
+        for child in &children {
+            self.load_child(child, config)?;
+        }
 
         Ok(())
     }

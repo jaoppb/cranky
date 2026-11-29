@@ -6,6 +6,7 @@
 
 use crate::features::control::domain::ControlCommand;
 use crate::shared::env::domain::{AppEnvironment, AssetsDir, AssetsDirError, InstanceName};
+pub(in crate::app) use check::Report;
 use clap::builder::{OsStringValueParser, TypedValueParser};
 use clap::error::ErrorKind;
 use clap::parser::ValueSource;
@@ -15,12 +16,14 @@ pub(in crate::app) use eject::EjectError;
 use eject::{
     config_command, module_command, parse_config, parse_module, parse_style, style_command,
 };
+pub(in crate::app) use inspect::Format;
 pub(in crate::app) use inspect::Inspect;
-use inspect::{Format, Origin, PathOrigins};
+use inspect::{Origin, PathOrigins};
 use std::ffi::OsString;
 use std::path::PathBuf;
 use thiserror::Error;
 
+mod check;
 mod eject;
 mod inspect;
 
@@ -36,6 +39,7 @@ const NAME: &str = "name";
 const CONFIG_GROUP: &str = "config";
 const LIST: &str = "list";
 const PATHS: &str = "paths";
+const CHECK: &str = "check";
 const JSON: &str = "json";
 
 /// Why the parsed options could not be turned into an environment.
@@ -63,6 +67,9 @@ pub(super) enum Command {
     Inspect(Inspect),
     /// Copies builtins into the config directory; needs no Wayland session.
     Eject(Eject),
+    /// Validates the config, its modules and their style sheets and exits; needs no Wayland
+    /// session.
+    Check(Format),
 }
 
 /// The parsed command line.
@@ -121,14 +128,21 @@ fn style_group() -> ClapCommand {
     )
 }
 
-/// `config`: the resolved paths, and eject.
+/// `config`: the resolved paths, check, and eject.
 fn config_group() -> ClapCommand {
     let about =
         "Prints the config file, config directory and assets directory, and what picked each";
     group(
         CONFIG_GROUP,
         "Inspects the configuration",
-        [json_command(PATHS, about), config_command()],
+        [
+            json_command(PATHS, about),
+            json_command(
+                CHECK,
+                "Validates the config, the modules it names and their style sheets, and lists every problem",
+            ),
+            config_command(),
+        ],
     )
 }
 
@@ -314,6 +328,15 @@ impl Cli {
         eject::run(self, env, eject)
     }
 
+    /// What `check` found, run against the environment `env` read at startup.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliError`] when a path option cannot be resolved or is not usable.
+    pub(super) fn check(&self, env: AppEnvironment) -> Result<Report, CliError> {
+        check::run(self, env)
+    }
+
     /// The rules that picked the config file and the assets directory.
     fn path_origins(&self) -> Result<PathOrigins, CliError> {
         let config = match self.config_file()? {
@@ -387,6 +410,7 @@ fn command_of(matches: &ArgMatches) -> Result<Command, clap::Error> {
         (MODULE, EJECT) => Ok(Command::Eject(parse_module(leaf)?)),
         (STYLE, EJECT) => Ok(Command::Eject(parse_style(leaf)?)),
         (CONFIG_GROUP, EJECT) => Ok(Command::Eject(parse_config(leaf))),
+        (CONFIG_GROUP, CHECK) => Ok(Command::Check(format_of(leaf))),
         (CONFIG_GROUP, PATHS) => Ok(Command::Inspect(Inspect::ConfigPaths(format_of(leaf)))),
         _ => Err(unknown(&format!("{group} {verb}"))),
     }

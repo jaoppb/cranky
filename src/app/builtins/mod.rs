@@ -2,6 +2,9 @@ use crate::features::module_runtime::ports::AnyModulePort;
 use std::path::Path;
 use thiserror::Error;
 
+mod trial;
+pub(super) use trial::Trial;
+
 #[derive(Error, Debug, PartialEq, Eq)]
 pub(super) enum BuiltinError {
     #[error("Unsupported engine '{engine}' for module '{module_name}' (expected 'rhai' or 'lua')")]
@@ -117,22 +120,12 @@ fn load_first_found(
     engines: &[&dyn crate::shared::scripting::ports::ScriptEnginePort],
     name: &crate::shared::primitives::ModuleName,
 ) -> Option<Box<dyn AnyModulePort>> {
-    let extensions: Vec<_> = engines
-        .iter()
-        .map(|engine| engine.file_extension())
-        .collect();
+    let extensions = trial::extensions_of(engines);
     let extensions: Vec<&str> = extensions
         .iter()
         .map(crate::shared::config::domain::FileExtension::as_str)
         .collect();
-    crate::shared::assets::module_scripts(env, name.as_str(), &extensions).find_map(|script| {
-        let engine = engines
-            .iter()
-            .find(|engine| engine.file_extension().as_str() == script.extension())?;
-        engine
-            .load_module(name.as_str(), script.asset().source())
-            .ok()
-    })
+    trial::candidate_loads((env, name), engines, &extensions).find_map(Trial::into_module)
 }
 
 /// The error for a module `name` that no allowed engine found, naming the engine when
