@@ -33,9 +33,14 @@ Entries are written by hand and list only what a user or a script author sees; a
 - Flex containers default to `align-items: stretch`.
 - **Breaking:** `signals.time` is a fixed 25-byte string in whole seconds with a numeric offset, such as `2026-11-18T08:06:40-03:00`, and no longer carries a fraction of a second. The first 19 characters, which the builtin clock and calendar read, are unchanged.
 - The release binary is stripped, and the `cranky-git` AUR package builds from release tags.
+- **Breaking:** on Hyprland 0.57 a special workspace's id in `signals.hyprland` (the workspace's `id` and a monitor's `special_workspace_id`) is its name, a string such as `special:magic`, not a negative number; a script override that compares it as a number must check `type()` first.
 
 ### Fixed
 
+- Special workspaces show again on Hyprland 0.57.2 (#191).
+- The workspace module no longer stays empty on Hyprland 0.57.2 when no special workspace is active (#18).
+- A failing Hyprland state fetch no longer retries and logs on every event (#111).
+- Esc closes popups again after cranky restarts in the same Hyprland session (#163).
 - A crash on stale or ghost Hyprland monitor state, and workspace state after monitors are added or removed or the active monitor is not yet known.
 - A layout panic on containers that were emptied and repopulated.
 - Text is painted inside its padding.
