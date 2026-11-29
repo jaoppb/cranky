@@ -1,5 +1,4 @@
-//! Pointer input, surface lifecycle and interaction events, and the broadcast channel that carries
-//! them.
+//! Pointer input, surface lifecycle and interaction events.
 
 use crate::shared::primitives::geometry::Position;
 
@@ -157,17 +156,6 @@ pub(crate) enum InteractionEvent {
     Pointer(PointerEvent),
     Lifecycle(SurfaceLifecycleEvent),
 }
-
-pub(crate) type PointerSender = tokio::sync::broadcast::Sender<(
-    crate::shared::primitives::ModuleId,
-    crate::shared::primitives::MonitorId,
-    InteractionEvent,
-)>;
-pub(crate) type PointerReceiver = tokio::sync::broadcast::Receiver<(
-    crate::shared::primitives::ModuleId,
-    crate::shared::primitives::MonitorId,
-    InteractionEvent,
-)>;
 
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,

@@ -10,7 +10,7 @@ use crate::features::mpris::domain::MprisState;
 use crate::features::systray::domain::SystrayState;
 use crate::shared::config::domain::Config;
 use crate::shared::dbus::domain::DBusState;
-use crate::shared::events::core::{PointerReceiver, PointerSender};
+use crate::shared::events::core::PointerRouter;
 use crate::shared::primitives::geometry::Scale;
 use crate::shared::primitives::{ChildSizesMap, ModuleSite, MonitorId};
 
@@ -26,7 +26,7 @@ pub(crate) type MonitorScalesMap = HashMap<MonitorId, Scale>;
 /// an entry) wakes the render loop exactly like a size change does.
 pub(crate) type ModuleErrorsMap = HashMap<ModuleSite, String>;
 
-/// Holds one `watch` channel per state source plus the pointer broadcast; adapters write to the senders, and module actors wake on the receivers of the signals they subscribe to.
+/// Holds one `watch` channel per state source plus the pointer router; adapters write to the senders, and module actors wake on the receivers of the signals they subscribe to.
 #[derive(Debug)]
 pub struct SignalHub {
     config: (watch::Sender<Config>, watch::Receiver<Config>),
@@ -35,7 +35,7 @@ pub struct SignalHub {
     dbus: (watch::Sender<DBusState>, watch::Receiver<DBusState>),
     systray: (watch::Sender<SystrayState>, watch::Receiver<SystrayState>),
     metrics: (watch::Sender<MetricsState>, watch::Receiver<MetricsState>),
-    pointer: (PointerSender, PointerReceiver),
+    pointer: PointerRouter,
     mpris: (watch::Sender<MprisState>, watch::Receiver<MprisState>),
     module_sizes: (
         watch::Sender<ModuleSizesMap>,
@@ -68,8 +68,8 @@ impl SignalHub {
             systray: watch::channel(SystrayState::default()),
             metrics: watch::channel(MetricsState::default()),
             mpris: watch::channel(MprisState::default()),
-            // Pointer interactions, broadcast to the module actors.
-            pointer: tokio::sync::broadcast::channel(32),
+            // Pointer interactions, each routed to the module it is for.
+            pointer: PointerRouter::default(),
             // What module actors and the Wayland side report to each other, per monitor and site.
             module_sizes: watch::channel(HashMap::new()),
             monitor_scales: watch::channel(HashMap::new()),
@@ -180,12 +180,7 @@ impl SignalHub {
     }
 
     #[must_use]
-    pub(crate) const fn pointer_tx(&self) -> &PointerSender {
-        &self.pointer.0
-    }
-
-    #[must_use]
-    pub(crate) fn pointer_rx(&self) -> PointerReceiver {
-        self.pointer.0.subscribe()
+    pub(crate) const fn pointer_router(&self) -> &PointerRouter {
+        &self.pointer
     }
 }

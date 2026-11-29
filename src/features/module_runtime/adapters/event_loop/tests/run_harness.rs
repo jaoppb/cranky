@@ -43,7 +43,7 @@ impl Running {
         let _ = self
             .wiring
             .hub
-            .pointer_tx()
+            .pointer_router()
             .send((module, MonitorId::new("DP-1"), event));
     }
 }
@@ -62,6 +62,14 @@ pub(super) async fn start(port: RecordingModulePort) -> Running {
     let task = tokio::spawn(event_loop.run());
     settle().await;
     Running { wiring, log, task }
+}
+
+/// A pointer motion to (5, 5) on the bar.
+pub(super) fn motion() -> InteractionEvent {
+    InteractionEvent::Pointer(PointerEvent::PointerMotion {
+        surface: SurfaceKind::Bar,
+        pos: Position::new(5, 5),
+    })
 }
 
 /// A left click at (5, 5) on the bar.

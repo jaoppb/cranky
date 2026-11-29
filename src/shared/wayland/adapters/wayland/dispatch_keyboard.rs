@@ -117,7 +117,7 @@ mod tests {
         let (mut state, surface) = popup(&fake, 1);
         state.keyboard = KeyboardInput::with_escape_code(ESC);
         state.keyboard.set_focus(surface);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         assert!(handle_key(&mut state, ESC));
         assert!(state.floating_surfaces.is_empty());
         assert_eq!(drain(&mut rx), vec![dismissed(OWNER)]);
@@ -127,7 +127,7 @@ mod tests {
     fn esc_closes_nested_popups_with_their_parent_and_notifies_both() {
         let fake = Fake::new();
         let mut state = nested(&fake);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         assert!(handle_key(&mut state, ESC));
         assert!(state.floating_surfaces.is_empty());
         assert_eq!(drain(&mut rx), vec![dismissed(CHILD), dismissed(OWNER)]);

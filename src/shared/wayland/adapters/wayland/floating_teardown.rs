@@ -98,7 +98,7 @@ fn notify_dismissed(state: &WaylandState, kind: &FloatingKind) {
         FloatingKind::Panel(target) => (target, SurfaceLifecycleEvent::PanelDismissed),
         FloatingKind::Tooltip => return,
     };
-    let _ = state.hub.pointer_tx().send((
+    let _ = state.hub.pointer_router().send((
         target.module_id(),
         target.monitor_id().clone(),
         InteractionEvent::Lifecycle(event),
@@ -148,7 +148,7 @@ mod tests {
     fn teardown_clears_pointer_target_and_sends_leave() {
         let fake = Fake::new();
         let (mut state, surface) = popup(&fake, 1);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (11.0, 3.0));
         drain(&mut rx);
         teardown_floating(&mut state, &popup_kind(), TeardownCause::External);
@@ -164,7 +164,7 @@ mod tests {
     fn teardown_after_compositor_leave_sends_no_second_leave() {
         let fake = Fake::new();
         let (mut state, surface) = popup(&fake, 1);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (11.0, 3.0));
         drain(&mut rx);
         handle_pointer_leave(&mut state);
@@ -180,7 +180,7 @@ mod tests {
         let fake = Fake::new();
         let (mut state, surface) = popup(&fake, 1);
         let bar_surface = bar_module(&fake, &mut state);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (11.0, 3.0));
         drain(&mut rx);
         hide_floating(&mut state, &popup_kind());
@@ -193,7 +193,7 @@ mod tests {
     fn teardown_cancels_grab_frozen_on_torn_down_child() {
         let fake = Fake::new();
         let (mut state, surface) = popup(&fake, 1);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (11.0, 3.0));
         record_button_serial(&mut state, 7);
         handle_pointer_button(&mut state, LEFT, PRESSED);
@@ -209,7 +209,7 @@ mod tests {
     fn teardown_while_hovering_owner_area_leaves_owner() {
         let fake = Fake::new();
         let (mut state, surface) = popup(&fake, 1);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (1.0, 1.0));
         drain(&mut rx);
         hide_floating(&mut state, &popup_kind());
@@ -224,7 +224,7 @@ mod tests {
         let bar_surface = bar_module(&fake, &mut state);
         handle_pointer_enter(&mut state, &bar_surface, (4.0, 4.0));
         let before = state.pointer_target.clone();
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         hide_floating(&mut state, &popup_kind());
         assert_eq!(drain(&mut rx), vec![]);
         assert!(before.is_some());
@@ -244,7 +244,7 @@ mod tests {
         let mut floating = fake.floating(Size::new(1, 1), solid(1, 1, [0; 4]));
         floating.parent = Some(popup_kind());
         state.floating_surfaces.insert(nested, floating);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         teardown_floating(&mut state, &popup_kind(), TeardownCause::OwnerClosed);
         let event = InteractionEvent::Lifecycle(SurfaceLifecycleEvent::PopupDismissed);
         let expected = vec![(ModuleId::new(CHILD), MonitorId::new("DP-1"), event)];

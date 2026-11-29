@@ -176,7 +176,7 @@ mod tests {
     fn pointer_events_reach_the_module_under_the_pointer() {
         let fake = Fake::new();
         let (mut state, surface) = popup(&fake, 1);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         for event in pointer_session(&surface) {
             deliver(&fake, &mut state, event);
         }

@@ -3,7 +3,7 @@ use super::runner::EventLoop;
 use crate::features::layout_engine::domain::DisplayCommandSender;
 use crate::features::module_runtime::ports::LayoutEventSender;
 use crate::features::vdom::domain::UiCommandSender;
-use crate::shared::events::core::InteractionEvent;
+use crate::shared::events::core::PointerMessage;
 use crate::shared::events::signals::SignalKind;
 use crate::shared::primitives::ModuleId;
 use crate::shared::primitives::MonitorId;
@@ -11,11 +11,7 @@ use crate::shared::rendering::ports::canvas::CanvasFactory;
 use futures_util::StreamExt;
 use futures_util::stream::{BoxStream, SelectAll};
 use std::collections::{HashMap, HashSet};
-use tokio::sync::broadcast;
 use tokio::sync::watch::error::RecvError;
-
-/// What the interaction broadcast carries: the module it is for, the monitor and the event.
-type Interaction = (ModuleId, MonitorId, InteractionEvent);
 
 impl<
     F: CanvasFactory + 'static,
@@ -63,34 +59,14 @@ fn watch_event(res: Result<(), RecvError>, event: EventLoopEvent) -> EventLoopEv
     res.map_or(EventLoopEvent::Shutdown, |()| event)
 }
 
-/// The event an interaction broadcast yields for module `ctx_id`: the interaction when it is for
-/// this module, no signal when it is for another or messages were skipped, shutdown once the
-/// channel closed.
-fn input_event(
-    ctx_id: ModuleId,
-    res: Result<Interaction, broadcast::error::RecvError>,
-) -> EventLoopEvent {
-    match res {
-        Ok((target_id, monitor_id, event)) if target_id == ctx_id => {
-            EventLoopEvent::Interaction(monitor_id, event)
-        }
-        Ok(_) => EventLoopEvent::Signals(Vec::new()),
-        Err(broadcast::error::RecvError::Lagged(count)) => {
-            log_input_lagged(ctx_id, count);
-            EventLoopEvent::Signals(Vec::new())
-        }
-        Err(broadcast::error::RecvError::Closed) => {
-            log_input_closed(ctx_id);
-            EventLoopEvent::Shutdown
-        }
+/// The event the next message of module `ctx_id`'s inbox yields: the interaction, or shutdown
+/// once the router closed the inbox.
+fn input_event(ctx_id: ModuleId, message: Option<PointerMessage>) -> EventLoopEvent {
+    if let Some((_, monitor_id, event)) = message {
+        return EventLoopEvent::Interaction(monitor_id, event);
     }
-}
-
-/// Logs that module `ctx_id` fell `count` interactions behind, which were skipped.
-///
-/// Kept out of line to keep its caller under `cognitive_complexity`.
-fn log_input_lagged(ctx_id: ModuleId, count: u64) {
-    tracing::warn!(module = %ctx_id, lagged = count, "ModuleActor input_rx lagged, skipped messages");
+    log_input_closed(ctx_id);
+    EventLoopEvent::Shutdown
 }
 
 /// Logs that the interaction channel of module `ctx_id` closed.
@@ -102,55 +78,34 @@ fn log_input_closed(ctx_id: ModuleId) {
 
 #[cfg(test)]
 mod tests {
-    use super::{EventLoopEvent, Interaction, input_event};
+    use super::{EventLoopEvent, input_event};
     use crate::features::module_runtime::test_support::capture_logs;
     use crate::shared::events::core::{InteractionEvent, PointerEvent, SurfaceKind};
     use crate::shared::primitives::geometry::Position;
     use crate::shared::primitives::{ModuleId, MonitorId};
-    use tokio::sync::broadcast::error::RecvError;
 
     const MODULE: ModuleId = ModuleId::new(42);
     const TARGET: &str = "cranky::features::module_runtime::adapters::event_loop::poll";
 
-    /// A pointer motion on DP-1's bar, for module `id`.
-    fn motion_for(id: ModuleId) -> Interaction {
+    #[test]
+    fn a_message_is_yielded_as_an_interaction_without_a_log() {
+        let monitor = MonitorId::new("DP-1");
         let event = InteractionEvent::Pointer(PointerEvent::PointerMotion {
             surface: SurfaceKind::Bar,
             pos: Position::new(3, 4),
         });
-        (id, MonitorId::new("DP-1"), event)
-    }
-
-    /// The event `res` yields for module 42, and what it logged.
-    fn yielded(res: Result<Interaction, RecvError>) -> (EventLoopEvent, String) {
-        let mut event = None;
-        let logs = capture_logs(|| event = Some(input_event(MODULE, res)));
-        (event.expect("input_event ran"), logs)
+        let message = (MODULE, monitor.clone(), event.clone());
+        let mut yielded = None;
+        let logs = capture_logs(|| yielded = Some(input_event(MODULE, Some(message))));
+        assert_eq!(yielded, Some(EventLoopEvent::Interaction(monitor, event)));
+        assert_eq!(logs, "");
     }
 
     #[test]
-    fn an_interaction_for_this_module_is_yielded_and_one_for_another_is_no_signal() {
-        let (_, monitor, event) = motion_for(MODULE);
-        let expected = EventLoopEvent::Interaction(monitor, event);
-        assert_eq!(yielded(Ok(motion_for(MODULE))).0, expected);
-        let other = yielded(Ok(motion_for(ModuleId::new(7))));
-        assert_eq!(other, (EventLoopEvent::Signals(Vec::new()), String::new()));
-    }
-
-    #[test]
-    fn skipped_interactions_are_logged_and_yield_no_signal() {
-        let (event, logs) = yielded(Err(RecvError::Lagged(3)));
-        assert_eq!(event, EventLoopEvent::Signals(Vec::new()));
-        let line = format!(
-            "WARN {TARGET}: ModuleActor input_rx lagged, skipped messages module=42 lagged=3\n"
-        );
-        assert_eq!(logs.trim_start(), line);
-    }
-
-    #[test]
-    fn a_closed_channel_is_logged_and_shuts_the_loop_down() {
-        let (event, logs) = yielded(Err(RecvError::Closed));
-        assert_eq!(event, EventLoopEvent::Shutdown);
+    fn a_closed_inbox_is_logged_and_shuts_the_loop_down() {
+        let mut yielded = None;
+        let logs = capture_logs(|| yielded = Some(input_event(MODULE, None)));
+        assert_eq!(yielded, Some(EventLoopEvent::Shutdown));
         let line = format!("DEBUG {TARGET}: ModuleActor input_rx closed module=42\n");
         assert_eq!(logs, line);
     }

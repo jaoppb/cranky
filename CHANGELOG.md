@@ -41,6 +41,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 - The workspace module no longer stays empty on Hyprland 0.57.2 when no special workspace is active (#18).
 - A failing Hyprland state fetch no longer retries and logs on every event (#111).
 - Esc closes popups again after cranky restarts in the same Hyprland session (#163).
+- Moving the pointer no longer floods the log with `input_rx lagged` warnings, and a click, leave or popup dismissal is no longer lost to a burst of motion (#164).
 - A crash on stale or ghost Hyprland monitor state, and workspace state after monitors are added or removed or the active monitor is not yet known.
 - A layout panic on containers that were emptied and repopulated.
 - Text is painted inside its padding.

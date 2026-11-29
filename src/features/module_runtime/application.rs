@@ -23,7 +23,7 @@ pub(crate) struct ModuleContext<
     identity: ModuleIdentity,
     handles: ModuleHandles<LS, DS, US>,
     layout_rx: watch::Receiver<HashMap<MonitorId, ChildBounds>>,
-    pointer_rx: crate::shared::events::core::PointerReceiver,
+    pointer_rx: crate::shared::events::core::PointerInbox,
 }
 
 impl<
@@ -37,7 +37,7 @@ impl<
         handles: ModuleHandles<LS, DS, US>,
         layout_rx: watch::Receiver<HashMap<MonitorId, ChildBounds>>,
     ) -> Self {
-        let pointer_rx = handles.hub().pointer_rx();
+        let pointer_rx = handles.hub().pointer_router().register(id);
         Self {
             identity: ModuleIdentity::new(id),
             handles,
@@ -115,7 +115,7 @@ impl<
         &mut self,
     ) -> (
         &mut watch::Receiver<HashMap<MonitorId, ChildBounds>>,
-        &mut crate::shared::events::core::PointerReceiver,
+        &mut crate::shared::events::core::PointerInbox,
     ) {
         (&mut self.layout_rx, &mut self.pointer_rx)
     }
@@ -502,7 +502,7 @@ mod tests {
             let systray = crate::features::systray::domain::SystrayState::default();
             hub.systray_tx().send(systray).unwrap();
             let _ = hub
-                .pointer_tx()
+                .pointer_router()
                 .send((id, MonitorId::new("DP-1"), bar_click()));
 
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;

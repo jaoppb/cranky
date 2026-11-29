@@ -1,7 +1,7 @@
 //! The actor's run loop: what the signals, bounds and child sizes it polls refresh and render
 //! again, and when it stops.
 use super::fixture::MODULE;
-use super::run_harness::{Running, SUBS, click, clickable, kinds, settle, start};
+use super::run_harness::{Running, SUBS, click, clickable, kinds, motion, settle, start};
 use crate::features::module_runtime::test_support::{PortLog, RecordingModulePort, capture_logs};
 use crate::shared::events::signals::HyprlandState;
 use crate::shared::primitives::geometry::{Position, Rect, Size};
@@ -97,22 +97,23 @@ fn the_loop_stops_when_the_layout_watch_closes() {
     });
 }
 
-/// Interactions the loop fell too far behind on are logged as skipped, and the loop goes on.
+/// 50 motions for another module, 50 for the module under test, then a click for it.
+fn burst_then_click(running: &Running) {
+    (0..50).for_each(|_| running.interact(ModuleId::new(7), motion()));
+    (0..50).for_each(|_| running.interact(MODULE, motion()));
+    running.interact(MODULE, click());
+}
+
+/// Motion bursts for this and for another module never cost the loop a click or a warning.
 #[test]
-fn a_lagging_interaction_channel_is_logged_and_the_loop_goes_on() {
+fn motion_bursts_neither_drop_clicks_nor_log_lag() {
     let logs = capture_logs(|| {
         crate::test_utils::block_on(async {
             let running = start(RecordingModulePort::new(clickable(), SUBS.to_vec())).await;
-            (0..40).for_each(|_| running.interact(ModuleId::new(7), click()));
+            (0..100).for_each(|_| burst_then_click(&running));
             settle().await;
-            running.take();
-            running.interact(MODULE, click());
-            settle().await;
-            assert_eq!(running.take().calls.len(), 1);
+            assert_eq!(running.take().calls.len(), 100);
         });
     });
-    assert!(logs.contains(
-        "WARN cranky::features::module_runtime::adapters::event_loop::poll: ModuleActor input_rx \
-         lagged, skipped messages module=42 lagged=8"
-    ));
+    assert!(!logs.contains("lagged"));
 }
