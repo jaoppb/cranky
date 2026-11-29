@@ -1,7 +1,8 @@
 //! Copies the signals the hub reports as changed into a Lua state's `signals` global.
+use super::convert::to_lua;
 use super::userdata::LuaMonitor;
 use crate::shared::events::signals::{SignalHub, SignalKind};
-use mlua::{Function, Lua, LuaSerdeExt};
+use mlua::{Function, Lua};
 use std::time::Instant;
 use tokio::sync::watch;
 
@@ -77,7 +78,7 @@ impl SignalsTable<'_> {
 
     /// Sets `key` to `value` converted to Lua, unless it does not convert.
     fn set_converted(&self, key: &str, value: &impl serde::Serialize) -> mlua::Result<()> {
-        if let Ok(val) = self.lua.to_value(value) {
+        if let Ok(val) = to_lua(self.lua, value) {
             self.table.set(key, val)?;
         }
         Ok(())
@@ -90,7 +91,7 @@ impl SignalsTable<'_> {
         let items = systray.items().values().collect::<Vec<_>>();
         let item_count = items.len();
         log_serializing_systray(item_count);
-        match self.lua.to_value(&items) {
+        match to_lua(self.lua, &items) {
             Ok(val) => {
                 self.table.set("systray", val)?;
                 log_systray_serialized(item_count, start);

@@ -3,6 +3,7 @@
 pub mod api;
 mod api_elements;
 mod api_sys;
+mod convert;
 mod dsl_container;
 mod dsl_leaf;
 mod metadata;

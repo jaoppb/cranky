@@ -9,7 +9,7 @@ use crate::shared::primitives::{FunctionName, ModuleOptions, MonitorId};
 use crate::test_utils::TestHome;
 use std::fs;
 
-fn get_test_env() -> crate::test_utils::TestHome {
+pub(super) fn get_test_env() -> crate::test_utils::TestHome {
     crate::test_utils::TestHome::new("builtins")
 }
 
@@ -26,7 +26,7 @@ fn find_builtin(env: &TestHome, name: &str, engine: &str) -> Box<dyn AnyModulePo
 
 /// The built-in `name` for the engine `engine`, initialised with `options`, pinned to that
 /// engine, under the default configuration.
-fn init_builtin(
+pub(super) fn init_builtin(
     env: &TestHome,
     (name, engine): (&str, &str),
     options: ModuleOptions,
@@ -48,7 +48,7 @@ fn refresh_time(module: &mut dyn AnyModulePort, unix_seconds: i64) {
 }
 
 /// What `module` renders on the monitor `monitor`.
-fn render_on(module: &dyn AnyModulePort, monitor: &str) -> VNode {
+pub(super) fn render_on(module: &dyn AnyModulePort, monitor: &str) -> VNode {
     module.render(&MonitorId::new(monitor))
 }
 
@@ -101,7 +101,7 @@ fn test_find_module_systray_and_metrics_rhai() {
     assert_eq!(metrics_node.tag(), NodeTag::Flex);
 }
 
-fn collect_texts(node: &crate::features::vdom::domain::VNode, texts: &mut Vec<String>) {
+pub(super) fn collect_texts(node: &crate::features::vdom::domain::VNode, texts: &mut Vec<String>) {
     if let crate::features::vdom::domain::VNodeKind::Text { text } = node.kind() {
         texts.push(text.as_str().to_string());
     }
