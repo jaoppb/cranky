@@ -3,6 +3,7 @@
 //! a changed state is published to the hub.
 //!
 //! Every log of the loop is written from this module, so they all keep its target.
+mod backoff;
 mod batch;
 mod resync;
 mod stream;
@@ -101,6 +102,20 @@ fn log_resync_failed(error: &WindowManagerError) {
     tracing::error!("Failed to resync Hyprland state after inconsistency: {error}");
 }
 
+/// Logs a batch that left the state inconsistent but did not resync, while backing off.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_resync_skipped() {
+    tracing::trace!("Hyprland state still inconsistent, resync skipped while backing off");
+}
+
+/// Logs the first resync that succeeds after some failed.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_resync_recovered() {
+    tracing::info!("Hyprland state resynced after failed attempts");
+}
+
 /// Logs an initial state query that failed.
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
@@ -132,7 +147,7 @@ fn log_connect_failed(error: &HyprError) {
 #[cfg(test)]
 mod tests {
     use super::batch::drain_batch;
-    use super::resync::{check_and_resync, fetch_initial_state};
+    use super::resync::{Resyncer, fetch_initial_state};
     use super::*;
     use crate::features::workspaces::adapters::tests::fixtures::{self, monitor, workspace};
     use crate::features::workspaces::domain::{
@@ -304,7 +319,7 @@ mod tests {
             Some("eDP-1"),
         ))));
 
-        check_and_resync(&mock, &mut state, &applied(&["monitorremoved>>HDMI-A-1"]));
+        Resyncer::new(&mock).check(&mut state, &applied(&["monitorremoved>>HDMI-A-1"]));
 
         let workspace_4 = state.workspaces().get(&WorkspaceId::new(4));
         assert_eq!(
@@ -342,7 +357,7 @@ mod tests {
 
         let mock = FakeWindowManager::new(None);
 
-        check_and_resync(&mock, &mut state, &applied(&[]));
+        Resyncer::new(&mock).check(&mut state, &applied(&[]));
 
         assert_eq!(mock.queries(), 0);
         assert_eq!(state, before);
@@ -362,7 +377,7 @@ mod tests {
             events: vec!["monitoraddedv2>>1,HDMI-A-1,x".to_string()],
             outcome: LineOutcome::AppliedNeedsResync,
         };
-        check_and_resync(&mock, &mut state, &batch);
+        Resyncer::new(&mock).check(&mut state, &batch);
 
         assert_eq!(
             (mock.queries(), state.monitors().keys().collect::<Vec<_>>()),
@@ -443,10 +458,114 @@ mod tests {
 
         let mock = FakeWindowManager::new(None);
 
-        check_and_resync(&mock, &mut state, &applied(&[]));
+        Resyncer::new(&mock).check(&mut state, &applied(&[]));
 
         assert_eq!(mock.queries(), 1);
         assert_eq!(state, before);
+    }
+
+    /// A window manager whose first `failures` queries fail, then reports `state`.
+    struct FlakyWindowManager {
+        state: WindowManagerState,
+        failures: usize,
+        queries: AtomicUsize,
+    }
+
+    impl WindowManagerPort for FlakyWindowManager {
+        fn get_state(&self) -> Result<WindowManagerState, WindowManagerError> {
+            let seen = self.queries.fetch_add(1, Ordering::SeqCst);
+            (seen >= self.failures)
+                .then(|| self.state.clone())
+                .ok_or_else(|| WindowManagerError::IpcError {
+                    reason: "boom".to_string(),
+                })
+        }
+    }
+
+    fn feed<P: WindowManagerPort>(
+        resyncer: &mut Resyncer<'_, P>,
+        state: &mut HyprlandState,
+        batches: usize,
+    ) {
+        for _ in 0..batches {
+            resyncer.check(state, &applied(&["activewindow>>kitty,title"]));
+        }
+    }
+
+    /// Feeds `batches` consecutive unrelated batches to a resyncer that holds an inconsistent
+    /// state, and returns the logs written.
+    fn run_batches<P: WindowManagerPort>(
+        resyncer: &mut Resyncer<'_, P>,
+        state: &mut HyprlandState,
+        batches: usize,
+    ) -> String {
+        crate::features::module_runtime::test_support::capture_logs(|| {
+            feed(resyncer, state, batches);
+        })
+    }
+
+    fn count_lines(logs: &str, needle: &str) -> usize {
+        logs.lines().filter(|line| line.contains(needle)).count()
+    }
+
+    /// A window manager that never answers is asked, and logged about, a handful of times over
+    /// a hundred batches, not once per batch.
+    #[test]
+    fn test_a_persistent_failure_bounds_the_attempts_and_the_logs() {
+        let mock = FakeWindowManager::new(None);
+        let mut state = inconsistent_state();
+        let logs = run_batches(&mut Resyncer::new(&mock), &mut state, 100);
+
+        // Attempts land on batches 0, 2, 5, 10, 19, 36, 69.
+        assert_eq!(mock.queries(), 7);
+        assert_eq!(count_lines(&logs, " WARN "), 1);
+        assert_eq!(count_lines(&logs, "ERROR "), 1);
+    }
+
+    #[test]
+    fn test_a_successful_resync_after_failures_recovers_the_full_state() {
+        let healthy = consistent_monitor("DP-1");
+        let mock = FlakyWindowManager {
+            state: healthy.clone(),
+            failures: 2,
+            queries: AtomicUsize::new(0),
+        };
+        let mut state = inconsistent_state();
+        let mut resyncer = Resyncer::new(&mock);
+
+        // Attempts at batches 0 and 2 fail; the one at batch 5 succeeds.
+        let logs = run_batches(&mut resyncer, &mut state, 6);
+
+        assert_eq!(reported(&state), healthy);
+        assert_eq!(mock.queries.load(Ordering::SeqCst), 3);
+        assert_eq!(count_lines(&logs, "INFO "), 1);
+        assert!(logs.contains("Hyprland state resynced after failed attempts"));
+        // Recovered: the schedule is reset, so a consistent state needs no further query.
+        run_batches(&mut resyncer, &mut state, 5);
+        assert_eq!(mock.queries.load(Ordering::SeqCst), 3);
+    }
+
+    /// A monitor added bypasses the backoff and starts it over.
+    #[test]
+    fn test_a_forced_resync_bypasses_the_backoff() {
+        let mock = FlakyWindowManager {
+            state: consistent_monitor("DP-1"),
+            failures: 1,
+            queries: AtomicUsize::new(0),
+        };
+        let mut state = inconsistent_state();
+        let mut resyncer = Resyncer::new(&mock);
+        run_batches(&mut resyncer, &mut state, 1);
+        assert_eq!(mock.queries.load(Ordering::SeqCst), 1);
+
+        // Batch 2 would be skipped, but the monitor added forces an attempt, which succeeds.
+        let forced = EventBatch {
+            events: vec!["monitoraddedv2>>1,DP-1".to_string()],
+            outcome: LineOutcome::AppliedNeedsResync,
+        };
+        resyncer.check(&mut state, &forced);
+        assert_eq!(mock.queries.load(Ordering::SeqCst), 2);
+        assert_eq!(reported(&state), consistent_monitor("DP-1"));
     }
 
     /// The tracing target of every log this loop writes.
@@ -547,7 +666,7 @@ mod tests {
     ) -> String {
         let fake = FakeWindowManager::new(reported);
         crate::features::module_runtime::test_support::capture_logs(|| {
-            check_and_resync(&fake, &mut state, batch);
+            Resyncer::new(&fake).check(&mut state, batch);
         })
     }
 
