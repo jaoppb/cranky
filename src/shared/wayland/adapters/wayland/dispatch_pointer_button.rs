@@ -202,7 +202,7 @@ mod tests {
     fn dispatch_pointer_button_click_on_child_is_local_to_child() {
         let fake = Fake::new();
         let (mut state, surface) = popup(&fake, 1);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (13.0, 5.0));
         drain(&mut rx);
         record_button_serial(&mut state, 7);
@@ -220,7 +220,7 @@ mod tests {
     fn dispatch_pointer_button_click_on_owner_area_goes_to_owner() {
         let fake = Fake::new();
         let (mut state, surface) = popup(&fake, 1);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (5.0, 6.0));
         drain(&mut rx);
         record_button_serial(&mut state, 7);
@@ -256,7 +256,7 @@ mod tests {
     fn dispatch_pointer_button_drag_off_child_stays_on_child() {
         let fake = Fake::new();
         let (mut state, surface) = popup(&fake, 1);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (11.0, 3.0));
         drain(&mut rx);
         left_button(&mut state, 7, PRESSED);
@@ -283,7 +283,7 @@ mod tests {
     fn dispatch_pointer_button_release_follows_child_moved_during_hold() {
         let fake = Fake::new();
         let (mut state, surface) = popup(&fake, 1);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (11.0, 3.0));
         record_button_serial(&mut state, 7);
         handle_pointer_button(&mut state, LEFT, PRESSED);
@@ -311,7 +311,7 @@ mod tests {
     fn dispatch_pointer_button_unmatched_release_neither_panics_nor_freezes() {
         let fake = Fake::new();
         let (mut state, surface) = popup(&fake, 1);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (11.0, 3.0));
         drain(&mut rx);
         record_button_serial(&mut state, 7);
@@ -333,7 +333,7 @@ mod tests {
     fn dispatch_pointer_button_other_release_keeps_grab() {
         let fake = Fake::new();
         let (mut state, surface) = popup(&fake, 1);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (11.0, 3.0));
         record_button_serial(&mut state, 7);
         handle_pointer_button(&mut state, LEFT, PRESSED);
@@ -358,7 +358,7 @@ mod tests {
     fn dispatch_pointer_button_compositor_leave_ends_grab() {
         let fake = Fake::new();
         let (mut state, surface) = popup(&fake, 1);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (11.0, 3.0));
         record_button_serial(&mut state, 7);
         handle_pointer_button(&mut state, LEFT, PRESSED);
@@ -381,7 +381,7 @@ mod tests {
         let fake = Fake::new();
         let mut state = fake.state(PopupEmbed::Composite);
         let surface = bar_module(&fake, &mut state);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (5.0, 6.0));
         scroll_down(&mut state);
         let expected = vec![bar(enter(SurfaceKind::Bar)), bar(scroll(SurfaceKind::Bar))];
@@ -394,7 +394,7 @@ mod tests {
         let fake = Fake::new();
         let mut state = fake.state(PopupEmbed::Composite);
         let surface = bar_module(&fake, &mut state);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (5.0, 6.0));
         drain(&mut rx);
         handle_pointer_axis(&mut state, WEnum::Value(Axis::HorizontalScroll), 1.5);
@@ -410,7 +410,7 @@ mod tests {
     fn dispatch_pointer_button_axis_without_target_is_dropped() {
         let fake = Fake::new();
         let mut state = fake.state(PopupEmbed::Composite);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         scroll_down(&mut state);
         assert_eq!(drain(&mut rx), vec![]);
     }
@@ -419,7 +419,7 @@ mod tests {
     fn dispatch_pointer_button_serial_recorded_without_target() {
         let fake = Fake::new();
         let mut state = fake.state(PopupEmbed::Composite);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         record_button_serial(&mut state, 42);
         handle_pointer_button(&mut state, LEFT, PRESSED);
         assert_eq!(state.last_button_serial, Some(PointerSerial::new(42)));
@@ -435,7 +435,7 @@ mod tests {
     fn dispatch_pointer_button_unknown_state_records_the_serial_only() {
         let fake = Fake::new();
         let (mut state, surface) = popup(&fake, 1);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (13.0, 5.0));
         drain(&mut rx);
         record_button_serial(&mut state, 5);

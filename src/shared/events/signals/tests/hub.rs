@@ -96,18 +96,17 @@ mod tests {
     fn test_signal_hub_pointer_propagation() {
         crate::test_utils::block_on(async {
             let hub = SignalHub::new(Config::default());
-            let mut ptr_rx = hub.pointer_rx();
+            let mut inbox = hub.pointer_router().register(ModuleId::new(1));
             let leave = PointerEvent::PointerLeave {
                 surface: SurfaceKind::Bar,
             };
-            hub.pointer_tx()
-                .send((
-                    ModuleId::new(1),
-                    MonitorId::new("1"),
-                    crate::shared::events::core::InteractionEvent::Pointer(leave),
-                ))
-                .unwrap();
-            assert!(ptr_rx.recv().await.is_ok());
+            let sent = hub.pointer_router().send((
+                ModuleId::new(1),
+                MonitorId::new("1"),
+                crate::shared::events::core::InteractionEvent::Pointer(leave),
+            ));
+            assert!(sent);
+            assert!(inbox.recv().await.is_some());
         });
     }
 

@@ -58,10 +58,11 @@ pub(super) fn route(
 pub(super) fn send(state: &WaylandState, target: &PointerTarget, event: PointerEvent) {
     let (id, monitor, _) = target;
     tracing::debug!(module = %id, monitor = %monitor, ?event, "Forwarding pointer event");
-    let _ = state
-        .hub
-        .pointer_tx()
-        .send((*id, monitor.clone(), InteractionEvent::Pointer(event)));
+    let _ =
+        state
+            .hub
+            .pointer_router()
+            .send((*id, monitor.clone(), InteractionEvent::Pointer(event)));
 }
 
 /// The pointer's surface-local logical position.
@@ -178,7 +179,7 @@ mod tests {
     fn dispatch_pointer_enter_on_owner_area_sends_only_enter() {
         let fake = Fake::new();
         let (mut state, surface) = popup(&fake, 1);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (1.0, 1.0));
         assert_eq!(drain(&mut rx), vec![owner(enter(SurfaceKind::Popup))]);
     }
@@ -187,7 +188,7 @@ mod tests {
     fn dispatch_pointer_enter_on_child_sends_enter_then_local_motion() {
         let fake = Fake::new();
         let (mut state, surface) = popup(&fake, 1);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (11.0, 3.0));
         assert_eq!(
             drain(&mut rx),
@@ -202,7 +203,7 @@ mod tests {
     fn dispatch_pointer_owner_area_to_child_crosses() {
         let fake = Fake::new();
         let (mut state, surface) = popup(&fake, 1);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (1.0, 1.0));
         drain(&mut rx);
         handle_pointer_motion(&mut state, (11.0, 3.0));
@@ -231,7 +232,7 @@ mod tests {
     fn dispatch_pointer_leaving_popup_from_child_leaves_child_once() {
         let fake = Fake::new();
         let (mut state, surface) = popup(&fake, 1);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (11.0, 3.0));
         drain(&mut rx);
         handle_pointer_leave(&mut state);
@@ -275,7 +276,7 @@ mod tests {
         let fake = Fake::new();
         let mut state = fake.state(PopupEmbed::Composite);
         let surface = bar_module(&fake, &mut state);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (5.0, 6.0));
         handle_pointer_motion(&mut state, (5.0, 6.0));
         record_button_serial(&mut state, 1);
@@ -297,7 +298,7 @@ mod tests {
         let fake = Fake::new();
         let (mut state, popup_surface) = popup(&fake, 1);
         let bar_surface = bar_module(&fake, &mut state);
-        let mut rx = state.hub.pointer_rx();
+        let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &popup_surface, (11.0, 3.0));
         drain(&mut rx);
         handle_pointer_enter(&mut state, &bar_surface, (4.0, 4.0));

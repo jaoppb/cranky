@@ -7,7 +7,7 @@ use crate::shared::events::core::{InteractionEvent, PointerButton, PointerEvent,
 use crate::shared::primitives::render::{ModuleFrame, PlacedBuffer};
 use crate::shared::primitives::{ModuleId, MonitorId, Position, Size};
 use crate::shared::wayland::adapters::wayland::state::WaylandState;
-use tokio::sync::broadcast::Receiver;
+use tokio::sync::mpsc::UnboundedReceiver as Receiver;
 use wayland_client::WEnum;
 use wayland_client::protocol::wl_pointer::ButtonState;
 use wayland_client::protocol::wl_surface::WlSurface;
