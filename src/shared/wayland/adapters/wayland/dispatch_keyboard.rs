@@ -6,6 +6,7 @@
 //! works on exactly those; any other focus (the bar, a panel) is ignored.
 
 use super::floating_teardown::{TeardownCause, teardown_floating};
+use super::keyboard::KeymapSource;
 use super::state::WaylandState;
 use crate::features::layout_engine::domain::FloatingKind;
 use wayland_client::protocol::wl_keyboard::{self, KeyState, WlKeyboard};
@@ -22,10 +23,12 @@ impl Dispatch<WlKeyboard, ()> for WaylandState {
     ) {
         match event {
             wl_keyboard::Event::Keymap {
+                format,
                 fd: descriptor,
                 size,
-                ..
-            } => state.keyboard.load_keymap(descriptor, size),
+            } => state
+                .keyboard
+                .load_keymap(KeymapSource::new(format, descriptor, size)),
             wl_keyboard::Event::Enter { surface, .. } => state.keyboard.set_focus(surface),
             wl_keyboard::Event::Leave { surface, .. } => state.keyboard.forget_focus(&surface),
             wl_keyboard::Event::Key {

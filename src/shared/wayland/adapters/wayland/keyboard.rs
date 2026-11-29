@@ -4,18 +4,39 @@
 //! Raw key codes are not enough to recognise Esc: compositors apply layout
 //! options (`caps:escape`, …) by shipping a remapped keymap, so the physical
 //! key and the keysym differ. The keymap arrives as a file descriptor, which
-//! is read as text (`new_from_string`) rather than mmapped (which would need
-//! `unsafe`). It is then reduced to the set of Escape key codes up front,
+//! is mapped privately (`PrivateMapping`, never `read`, which would move the
+//! offset the compositor shares between its clients) and compiled with
+//! `new_from_string`. It is then reduced to the set of Escape key codes up front,
 //! because xkb handles are not `Send` and the state must live in the adapter.
 
-use std::io::Read;
+use cranky_unsafe::PrivateMapping;
 use std::os::fd::OwnedFd;
-use wayland_client::protocol::{wl_keyboard::WlKeyboard, wl_seat::WlSeat, wl_surface::WlSurface};
-use wayland_client::{Dispatch, Proxy, QueueHandle};
+use wayland_client::protocol::wl_keyboard::{KeymapFormat, WlKeyboard};
+use wayland_client::protocol::{wl_seat::WlSeat, wl_surface::WlSurface};
+use wayland_client::{Dispatch, Proxy, QueueHandle, WEnum};
 use xkbcommon::xkb;
 
 /// evdev key codes are offset by 8 in xkb.
 const EVDEV_OFFSET: u32 = 8;
+
+/// A `wl_keyboard::Event::Keymap` as received: where the keymap is, how long
+/// it is, and what it is encoded as.
+#[derive(Debug)]
+pub(crate) struct KeymapSource {
+    format: WEnum<KeymapFormat>,
+    descriptor: OwnedFd,
+    size: u32,
+}
+
+impl KeymapSource {
+    pub(crate) const fn new(format: WEnum<KeymapFormat>, descriptor: OwnedFd, size: u32) -> Self {
+        Self {
+            format,
+            descriptor,
+            size,
+        }
+    }
+}
 
 #[derive(Default)]
 pub(crate) struct KeyboardInput {
@@ -65,11 +86,15 @@ impl KeyboardInput {
         }
     }
 
-    /// Replaces the keymap with the text read from `descriptor`; on any failure no
+    /// Replaces the keymap with the text in `descriptor`; on any failure, or for
+    /// a `format` other than xkb v1 (`NoKeymap`, or one this does not know), no
     /// key is recognised until the next keymap.
-    pub(crate) fn load_keymap(&mut self, descriptor: OwnedFd, size: u32) {
-        self.escape_codes =
-            read_keymap(descriptor, size).map_or_default(|keymap| escape_codes(&keymap));
+    pub(crate) fn load_keymap(&mut self, source: KeymapSource) {
+        self.escape_codes = match source.format {
+            WEnum::Value(KeymapFormat::XkbV1) => read_keymap(source.descriptor, source.size),
+            _ => None,
+        }
+        .map_or_default(|keymap| escape_codes(&keymap));
     }
 
     #[cfg(test)]
@@ -87,16 +112,12 @@ impl KeyboardInput {
 }
 
 fn read_keymap(descriptor: OwnedFd, size: u32) -> Option<xkb::Keymap> {
-    let mut bytes = Vec::new();
-    std::fs::File::from(descriptor)
-        .take(u64::from(size))
-        .read_to_end(&mut bytes)
-        .ok()?;
+    let mapping = PrivateMapping::new(descriptor, usize::try_from(size).ok()?).ok()?;
     // The protocol terminates the text with a NUL.
-    while bytes.last() == Some(&0) {
-        bytes.pop();
-    }
-    let text = String::from_utf8(bytes).ok()?;
+    let text = std::str::from_utf8(mapping.bytes())
+        .ok()?
+        .trim_end_matches('\0')
+        .to_owned();
     let context = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
     xkb::Keymap::new_from_string(
         &context,
@@ -168,10 +189,12 @@ mod tests {
         (fd_with(&text), size)
     }
 
+    const XKB_V1: WEnum<KeymapFormat> = WEnum::Value(KeymapFormat::XkbV1);
+
     fn input_with(options: &str) -> KeyboardInput {
         let (descriptor, size) = keymap_fd(options);
         let mut input = KeyboardInput::default();
-        input.load_keymap(descriptor, size);
+        input.load_keymap(KeymapSource::new(XKB_V1, descriptor, size));
         input
     }
 
@@ -253,7 +276,77 @@ mod tests {
     #[test]
     fn test_garbage_keymap_leaves_no_keymap() {
         let mut input = input_with("");
-        input.load_keymap(fd_with(b"not a keymap\0"), 13);
+        input.load_keymap(KeymapSource::new(XKB_V1, fd_with(b"not a keymap\0"), 13));
+        assert!(!input.is_escape(ESC_EVDEV));
+    }
+
+    /// A keymap whose fd another recipient already read to the end, as the
+    /// second client of a compositor sharing one `memfd` sees it.
+    fn consumed_keymap_fd(options: &str) -> (OwnedFd, u32) {
+        let (descriptor, size) = keymap_fd(options);
+        let mut file = std::fs::File::from(descriptor);
+        std::io::Read::read_to_end(&mut file, &mut Vec::new()).unwrap();
+        (OwnedFd::from(file), size)
+    }
+
+    #[test]
+    fn test_keymap_is_read_from_a_descriptor_already_at_the_end() {
+        let (descriptor, size) = consumed_keymap_fd("caps:escape");
+        let mut input = KeyboardInput::default();
+        input.load_keymap(KeymapSource::new(XKB_V1, descriptor, size));
+        assert!(input.is_escape(ESC_EVDEV));
+        assert!(input.is_escape(CAPS_EVDEV));
+    }
+
+    #[test]
+    fn test_loading_a_keymap_leaves_the_shared_offset_where_it_was() {
+        let (descriptor, size) = keymap_fd("");
+        let mut peer = std::fs::File::from(descriptor.try_clone().unwrap());
+        std::io::Seek::seek(&mut peer, std::io::SeekFrom::Start(7)).unwrap();
+        let mut input = KeyboardInput::default();
+        input.load_keymap(KeymapSource::new(XKB_V1, descriptor, size));
+        assert!(input.is_escape(ESC_EVDEV));
+        assert_eq!(std::io::Seek::stream_position(&mut peer).unwrap(), 7);
+    }
+
+    #[test]
+    fn test_a_keymap_spanning_several_pages_loads() {
+        let (descriptor, size) = keymap_fd("");
+        assert!(size > 4096, "the fixture must outgrow one page");
+        let mut input = KeyboardInput::default();
+        input.load_keymap(KeymapSource::new(XKB_V1, descriptor, size));
+        assert!(input.is_escape(ESC_EVDEV));
+    }
+
+    #[test]
+    fn test_no_keymap_format_clears_the_keymap() {
+        let mut input = input_with("");
+        let (descriptor, size) = keymap_fd("");
+        input.load_keymap(KeymapSource::new(
+            WEnum::Value(KeymapFormat::NoKeymap),
+            descriptor,
+            size,
+        ));
+        assert!(!input.is_escape(ESC_EVDEV));
+    }
+
+    #[test]
+    fn test_unknown_keymap_format_clears_the_keymap() {
+        let mut input = input_with("");
+        let (descriptor, size) = keymap_fd("");
+        input.load_keymap(KeymapSource::new(WEnum::Unknown(99), descriptor, size));
+        assert!(!input.is_escape(ESC_EVDEV));
+    }
+
+    #[test]
+    fn test_size_beyond_the_file_leaves_no_keymap() {
+        let mut input = input_with("");
+        let (descriptor, size) = keymap_fd("");
+        input.load_keymap(KeymapSource::new(
+            XKB_V1,
+            descriptor,
+            size.saturating_add(1),
+        ));
         assert!(!input.is_escape(ESC_EVDEV));
     }
 }
