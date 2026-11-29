@@ -1,0 +1,280 @@
+# Changelog
+
+All notable changes to Cranky are recorded here, newest first. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Entries are written by hand and list only what a user or a script author sees; a breaking change starts with **Breaking:**. A pull request adds its entry under `## [Unreleased]`; "Pull requests" in [`CONTRIBUTING.md`](CONTRIBUTING.md) says when. The sections for 0.14.0 and earlier were written after the fact from the git history, so they are a summary; the [GitHub releases](https://github.com/jaoppb/cranky/releases) have the generated notes.
+
+## [Unreleased]
+
+### Added
+
+- Command line: `cranky --help` and `cranky --version`; `cranky` and `cranky run` both start the bar, so an existing `exec-once = cranky` keeps working.
+- `--config <path>` and `CRANKY_CONFIG` select the configuration file; a named file must exist instead of falling back to the bundled default.
+- `--instance <name>` and `CRANKY_INSTANCE` name a bar (default `$WAYLAND_DISPLAY`), so a repo build such as `just run` (instance `dev`) runs next to the installed bar; a second bar under the same name refuses to start.
+- `--assets-dir <dir>` and `CRANKY_ASSETS_DIR` read the builtin widgets and styles from a directory laid out like `assets/`, and reload them when its files change.
+- A control socket at `$XDG_RUNTIME_DIR/cranky/<instance>.sock` with `cranky module reload [<name>]` and `cranky style reload [<name>]`, to reload one or every module or style sheet of a running bar.
+- `cranky module list`, `cranky style list` and `cranky config paths` show which copy of a module or style sheet loads and which rule picked each path, as a table or with `--json`; no Wayland session or running bar needed.
+- `cranky module eject <name>…` (`--with-style`, `--engine lua|rhai`, `--all`), `cranky style eject <name>…` (`--all`) and `cranky config eject` copy the builtins and the default config into your config directory to customise them; an existing file is kept unless `--force` is given.
+- `cranky config check` validates the config file, every module it loads (including each `init()`) and every style sheet, without starting the bar; `--json` output, exit code 1 on problems.
+- A calendar widget (`calendar` module) opened from the clock popup, built on a new CSS grid element (`ui.grid`).
+- Popups and panels: a popup system with exclusivity (`[popup] behavior`: `global`, `per_monitor`, `per_module`, `per_module_and_monitor`), `[popup] offset` from the bar edge, nested popups, modules embedded in popups with `ui.module`, and Esc closing the focused popup.
+- `[popup] embed` chooses how embedded modules are drawn: `composite` (default) or `subsurface`, which does not render live on Hyprland 0.56.2 and older.
+- A `cranky` global in Lua and Rhai scripts that holds `ui`, `signals`, `config` and `sys`; the bare globals still work.
+- Multi-button `on_click` handlers and systray fallbacks.
+- CSS support: pseudo-classes (`:hover`, `:focus`) with reactive styling, real gradient borders, specificity, cascade layers and `!important`, inheritance of `color`, `font-family` and `font-size`, `var()` and custom properties, `calc()` with percentages, real `em`/`rem` resolution, and `text-align` on text.
+- Native HiDPI scaling.
+- A broken embedded module shows an error placeholder, and modules embedded in a popup are spawned only when needed.
+
+### Changed
+
+- The builtin widgets and styles are built into the binary and no longer deployed at start. `~/.local/share/cranky` is no longer read or written by cranky and can be deleted; files in `modules/` and `styles/` of your config directory still take precedence.
+- The config file, `modules/` and `styles/` follow `XDG_CONFIG_HOME` (falling back to `~/.config/cranky` when it is unset, empty or not absolute).
+- **Breaking:** the `hour` module is now `clock`: rename `[modules.hour]` to `[modules.clock]` and `hour` to `clock` in `left`, `center` and `right`, and any `hour.lua`/`hour.css` override to `clock.*`.
+- Flex containers default to `align-items: stretch`.
+- **Breaking:** `signals.time` is a fixed 25-byte string in whole seconds with a numeric offset, such as `2026-11-18T08:06:40-03:00`, and no longer carries a fraction of a second. The first 19 characters, which the builtin clock and calendar read, are unchanged.
+- The release binary is stripped, and the `cranky-git` AUR package builds from release tags.
+
+### Fixed
+
+- A crash on stale or ghost Hyprland monitor state, and workspace state after monitors are added or removed or the active monitor is not yet known.
+- A layout panic on containers that were emptied and repopulated.
+- Text is painted inside its padding.
+- Embedded modules fill the box their embedder resolves, and keep their surface across hot reload.
+- Popups, tooltips and pointer input on Hyprland: tooltips are click-through, popups anchor and tear down correctly with children, and the pointer target stays fixed while a button is held.
+- Systray applet icons update live instead of being cached.
+- A missing temperature sensor is reported as absent.
+
+## [0.14.0] - 2026-08-30
+
+### Added
+
+- CSS styling: widgets are styled with per-module stylesheets (parsed with lightningcss), deployed to the local share directory and hot-reloaded on change.
+- Default stylesheets for the base, hour, workspace, applet, mpris and metrics modules.
+- Lua widgets can build their UI with a new DSL (`flex`, `text`, `progress`, `rect`, `image`, `module`); all built-in Lua widgets now use it.
+- Modules can embed other modules recursively, each rendered as its own subsurface.
+
+### Changed
+
+- The Hyprland workspace module uses the Hyprland 0.55+ Lua dispatch syntax.
+- Background services (metrics, systray, MPRIS, Hyprland, time) start only when a loaded module subscribes to them.
+- The applet module and its signals are renamed to systray.
+- Rendering uses double buffering, and module updates run as native async tasks, for smoother output and lower overhead.
+- Faster startup (lighter system info collection) and cached systray icons.
+
+### Fixed
+
+- Image pixel byte order is no longer wrong when painting images.
+
+## [0.13.0] - 2026-08-18
+
+### Added
+
+- The MPRIS widget has clickable controls: play/pause, next, previous and cycling between active players.
+- The MPRIS widget truncates long track titles and shows a multi-line tooltip with title, artist, status and player.
+
+### Changed
+
+- The MPRIS widget uses Nerd Font icons for its buttons.
+
+### Fixed
+
+- The MPRIS widget now updates when MPRIS D-Bus signals arrive.
+- Modules render correctly after a monitor is hot-plugged.
+- Clicking to toggle special workspaces now works.
+
+## [0.12.0] - 2026-08-05
+
+### Added
+
+- Modules accept an optional `engine` field in their config to choose the scripting engine (Lua or Rhai).
+- Rhai versions of the built-in applet, metrics, hour and workspace modules.
+
+### Fixed
+
+- SNI tooltip text has its HTML formatting tags stripped.
+
+## [0.11.1] - 2026-07-28
+
+### Fixed
+
+- Special workspace tracking and appearance in the workspace module.
+
+## [0.11.0] - 2026-07-28
+
+### Changed
+
+- Better SNI tray applet state and icon handling.
+
+### Fixed
+
+- Tray tooltips are redrawn in place instead of being recreated.
+
+## [0.10.0] - 2026-07-26
+
+### Added
+
+- Tooltips are laid out as real elements, and pointer events bubble up through the element tree like in the DOM.
+
+### Fixed
+
+- Pointer hit testing and the processing of queued pointer events.
+
+## [0.9.0] - 2026-07-24
+
+### Changed
+
+- Faster handling of D-Bus and system tray events.
+
+### Fixed
+
+- The bar now renders correctly after a monitor is plugged in or out, because active layouts are recalculated.
+
+## [0.8.0] - 2026-07-18
+
+### Changed
+
+- Lua and Rhai modules now refresh when the events they subscribe to arrive, which lowers idle CPU use.
+
+## [0.7.0] - 2026-07-10
+
+### Changed
+
+- Workspace state and the workspace module logic were reworked for Hyprland.
+
+### Fixed
+
+- Bars on an unfocused monitor no longer freeze.
+
+## [0.6.3] - 2026-07-04
+
+Release-process changes only; no user-visible changes.
+
+## [0.6.2] - 2026-07-04
+
+Release-process changes only; no user-visible changes.
+
+## [0.6.1] - 2026-07-04
+
+Release-process changes only; no user-visible changes (fixes AUR package publishing).
+
+## [0.6.0] - 2026-07-04
+
+### Added
+
+- Hyprland special workspaces are supported in the workspace module.
+- The bar follows monitors that are connected or disconnected while it runs.
+- The metrics module has a refreshed look and options to disable individual metrics.
+
+### Fixed
+
+- The Wayland bar no longer disappears or breaks after a hot reload.
+
+## [0.5.0] - 2026-06-22
+
+### Added
+
+- System tray support through StatusNotifierItem applets, with live property updates, robust icon loading and High-DPI icons.
+- System metrics collection through `sysinfo`, exposed to the metrics widget.
+- Modules are now Lua scripts, and the bar renders each one on its own Wayland subsurface.
+- Pointer input handling for modules.
+- Inactive bar styling based on monitor focus.
+- Full configuration hot reloading.
+- Bars are created dynamically for outputs as they become available.
+- Margins and borders for the bar.
+
+### Changed
+
+- Rendering is now multi-surface, with layout calculated separately from painting.
+- Icons are redrawn when a monitor's scale changes, which fixes blurry rendering.
+
+### Fixed
+
+- Metrics module not updating, and text clipping.
+- Lua runtime error for applets without an icon.
+- Wrong colors (endianness, inverted icon colors) and overlapping subsurfaces.
+- Wayland EPIPE errors, memory leaks, and HiDPI scaling problems.
+- Workspace updates arriving late.
+- Startup panics and errors (Tokio reactor, Wayland configure, zbus invalid bus name).
+
+## [0.4.0] - 2026-04-26
+
+### Changed
+
+- Faster applet icon rendering.
+
+## [0.3.1] - 2026-04-25
+
+### Fixed
+
+- Applets for disconnected apps are now disposed of correctly.
+
+## [0.3.0] - 2026-04-21
+
+### Added
+
+- Applet module.
+- Rendering mode setting in the configuration, with a render scheduler.
+
+## [0.2.0] - 2026-04-12
+
+### Added
+
+- Separate configuration for the unfocused bar.
+- Hyprland-style gradients for bar colors.
+- Dynamic monitor hotplugging.
+- Configuration hot reloading, with an error overlay when the config is invalid.
+- Font family mapping.
+
+### Changed
+
+- Bar height and margins are applied when the configuration changes.
+- Hyprland state is now polled centrally.
+
+### Fixed
+
+- Font selection issues.
+
+## [0.1.2] - 2026-04-02
+
+### Added
+
+- Arch Linux `PKGBUILD-bin` package that installs a prebuilt release.
+
+### Changed
+
+- Release packages now include the README and LICENSE.
+
+## [0.1.1] - 2026-04-02
+
+### Added
+
+- Arch Linux PKGBUILDs and systemd unit files (standard and uwsm).
+
+## [0.1.0] - 2026-04-01
+
+### Added
+
+- Initial release of the Cranky Wayland bar for Hyprland, with a workspace module that styles the focused monitor.
+
+[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/jaoppb/cranky/compare/v0.13.0...v0.14.0
+[0.13.0]: https://github.com/jaoppb/cranky/compare/v0.12.0...v0.13.0
+[0.12.0]: https://github.com/jaoppb/cranky/compare/v0.11.1...v0.12.0
+[0.11.1]: https://github.com/jaoppb/cranky/compare/v0.11.0...v0.11.1
+[0.11.0]: https://github.com/jaoppb/cranky/compare/v0.10.0...v0.11.0
+[0.10.0]: https://github.com/jaoppb/cranky/compare/v0.9.0...v0.10.0
+[0.9.0]: https://github.com/jaoppb/cranky/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/jaoppb/cranky/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/jaoppb/cranky/compare/v0.6.3...v0.7.0
+[0.6.3]: https://github.com/jaoppb/cranky/compare/v0.6.2...v0.6.3
+[0.6.2]: https://github.com/jaoppb/cranky/compare/v0.6.1...v0.6.2
+[0.6.1]: https://github.com/jaoppb/cranky/compare/v0.6.0...v0.6.1
+[0.6.0]: https://github.com/jaoppb/cranky/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/jaoppb/cranky/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/jaoppb/cranky/compare/v0.3.1...v0.4.0
+[0.3.1]: https://github.com/jaoppb/cranky/compare/v0.3.0...v0.3.1
+[0.3.0]: https://github.com/jaoppb/cranky/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/jaoppb/cranky/compare/v0.1.2...v0.2.0
+[0.1.2]: https://github.com/jaoppb/cranky/compare/v0.1.1...v0.1.2
+[0.1.1]: https://github.com/jaoppb/cranky/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/jaoppb/cranky/releases/tag/v0.1.0
