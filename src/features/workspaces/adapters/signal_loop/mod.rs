@@ -703,7 +703,7 @@ mod tests {
             logs,
             format!(
                 " WARN {TARGET}: Hyprland state inconsistent after event batch, forcing full resync \
-                 reasons=[WorkspaceMonitorNotFound {{ workspace_id: WorkspaceId(4), \
+                 reasons=[WorkspaceMonitorNotFound {{ workspace_id: Number(4), \
                  workspace_name: WorkspaceName(\"4\"), monitor_name: MonitorName(\"HDMI-A-1\") }}] \
                  batch_events=[\"e\"]\n"
             )

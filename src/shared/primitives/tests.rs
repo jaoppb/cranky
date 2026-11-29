@@ -2,6 +2,7 @@
 use crate::shared::primitives::geometry::Size;
 use crate::shared::primitives::{
     ChildSizesMap, DynamicValue, ModuleInstanceId, ModuleKey, ModuleName, ModuleOptions,
+    ScriptWorkspaceId,
 };
 use std::collections::HashMap;
 
@@ -100,7 +101,7 @@ fn test_script_monitor_info_builder() {
         .with_size(Size::new(2560, 1440))
         .with_scale(crate::shared::primitives::Scale::new(2.0))
         .with_focused(crate::shared::primitives::MonitorFocus::Focused)
-        .with_workspaces(Some(3), Some(4));
+        .with_workspaces(Some(3), Some(ScriptWorkspaceId::Number(4)));
 
     assert_eq!(info.id(), &id);
     assert_eq!(info.name(), "DisplayPort-2");
@@ -108,7 +109,10 @@ fn test_script_monitor_info_builder() {
     assert_eq!(info.scale(), crate::shared::primitives::Scale::new(2.0));
     assert!(info.is_focused());
     assert_eq!(info.active_workspace_id(), Some(3));
-    assert_eq!(info.special_workspace_id(), Some(4));
+    assert_eq!(
+        info.special_workspace_id(),
+        Some(&ScriptWorkspaceId::Number(4))
+    );
 }
 
 #[test]

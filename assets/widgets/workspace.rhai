@@ -11,6 +11,18 @@ fn metadata() {
     }
 }
 
+// A special workspace is a negative number on older Hyprland, and a name (a string) on 0.57.
+fn has_special(id) {
+    let kind = type_of(id);
+    kind == "string" || ((kind == "i64" || kind == "i32") && id != 0)
+}
+
+// Regular workspaces first, then numbered specials, then specials known only by name.
+fn order_rank(id) {
+    if type_of(id) == "string" { return 2; }
+    if id > 0 { 0 } else { 1 }
+}
+
 fn refresh() {
     if !("hyprland" in signals) || signals.hyprland == () { return; }
     let hypr = signals.hyprland;
@@ -26,11 +38,8 @@ fn refresh() {
     for m in hypr.monitors {
         let state = #{};
         state.active = m.active_workspace_id;
-        let t = type_of(m.special_workspace_id);
-        if t == "i64" || t == "i32" {
-            if m.special_workspace_id != 0 {
-                state.special = m.special_workspace_id;
-            }
+        if has_special(m.special_workspace_id) {
+            state.special = m.special_workspace_id;
         }
         active_workspaces[m.name] = state;
         
@@ -68,13 +77,15 @@ fn refresh() {
     }
     
     workspaces.sort(|a, b| {
-        if a.id > 0 && b.id > 0 {
-            if a.id < b.id { -1 } else if a.id > b.id { 1 } else { 0 }
-        } else if a.id < 0 && b.id < 0 {
-            if a.id < b.id { -1 } else if a.id > b.id { 1 } else { 0 }
-        } else {
-            if a.id > b.id { -1 } else { 1 }
+        let rank_a = order_rank(a.id);
+        let rank_b = order_rank(b.id);
+        if rank_a != rank_b {
+            return if rank_a < rank_b { -1 } else { 1 };
         }
+        if a.id == b.id { return 0; }
+        // Numbered specials count down from -1, the others count up.
+        let a_first = if rank_a == 1 { a.id > b.id } else { a.id < b.id };
+        if a_first { -1 } else { 1 }
     });
 }
 
@@ -99,11 +110,11 @@ fn render(monitor) {
             if label.starts_with("special:") {
                 label = label.sub_string(8);
                 is_special = true;
-            } else if ws.id < 0 {
+            } else if type_of(ws.id) == "string" || ws.id < 0 {
                 is_special = true;
                 if label == ws.id.to_string() { label = "special"; }
             }
-            let current_active = if special_id != -1 && special_id != 0 { special_id } else { active_id };
+            let current_active = if has_special(special_id) && special_id != -1 { special_id } else { active_id };
             let is_visible = (ws.id == current_active);
             
             let on_click_cmd = if is_special {
@@ -133,10 +144,16 @@ fn render(monitor) {
                 }
             }
 
+            // A special workspace's name has a colon, which an element id cannot hold.
+            let item_name = ws.id.to_string();
+            item_name.replace(":", "-");
+            item_name.replace(" ", "-");
+            let item_id = "ws-" + item_name;
+
             let box_node = ui.flex(#{
                 class: classes,
-                id: "ws-" + ws.id.to_string(),
-                key: "ws-" + ws.id.to_string(),
+                id: item_id,
+                key: item_id,
                 children: [text_node],
                 on_click: on_click_cmd,
                 tooltip: tooltip_node

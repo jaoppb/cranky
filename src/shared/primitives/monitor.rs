@@ -3,6 +3,16 @@ use super::geometry::{self, Size};
 use super::ids::MonitorId;
 use serde::{Deserialize, Serialize};
 
+/// A special workspace as scripts see it: its number on older Hyprland, else its name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ScriptWorkspaceId {
+    /// A number, as an integer.
+    Number(i32),
+    /// A name such as `special:magic`, as a string.
+    Name(String),
+}
+
 /// Information about a monitor/display output exposed to script environments.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ScriptMonitorInfo {
@@ -13,7 +23,7 @@ pub struct ScriptMonitorInfo {
     #[serde(rename = "is_focused")]
     focus: MonitorFocus,
     active_workspace_id: Option<i32>,
-    special_workspace_id: Option<i32>,
+    special_workspace_id: Option<ScriptWorkspaceId>,
 }
 
 impl ScriptMonitorInfo {
@@ -42,10 +52,10 @@ impl ScriptMonitorInfo {
     }
 
     #[must_use]
-    pub(crate) const fn with_workspaces(
+    pub(crate) fn with_workspaces(
         mut self,
         active: Option<i32>,
-        special: Option<i32>,
+        special: Option<ScriptWorkspaceId>,
     ) -> Self {
         self.active_workspace_id = active;
         self.special_workspace_id = special;
@@ -108,7 +118,7 @@ impl ScriptMonitorInfo {
     }
 
     #[must_use]
-    pub(crate) const fn special_workspace_id(&self) -> Option<i32> {
-        self.special_workspace_id
+    pub(crate) const fn special_workspace_id(&self) -> Option<&ScriptWorkspaceId> {
+        self.special_workspace_id.as_ref()
     }
 }

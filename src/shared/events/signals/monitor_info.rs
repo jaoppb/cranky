@@ -1,8 +1,8 @@
 //! The monitor list handed to scripts, built from Wayland's monitors and Hyprland's workspace data.
 
-use crate::features::workspaces::domain::{Monitor, MonitorName};
+use crate::features::workspaces::domain::{Monitor, MonitorName, WorkspaceId};
 use crate::shared::primitives::geometry::Size;
-use crate::shared::primitives::{MonitorFocus, ScriptMonitorInfo};
+use crate::shared::primitives::{MonitorFocus, ScriptMonitorInfo, ScriptWorkspaceId};
 
 use super::hub::SignalHub;
 
@@ -47,19 +47,21 @@ impl SignalHub {
 }
 
 /// The ids of the regular and the special workspace `monitor` shows, as scripts see them.
-fn workspace_ids(monitor: &Monitor) -> (Option<i32>, Option<i32>) {
-    (
-        Some(monitor.active_workspace_id().value()),
-        monitor
-            .special_workspace_id()
-            .map(crate::features::workspaces::domain::WorkspaceId::value),
-    )
+fn workspace_ids(monitor: &Monitor) -> (Option<i32>, Option<ScriptWorkspaceId>) {
+    let active = match monitor.active_workspace_id() {
+        WorkspaceId::Number(number) => Some(*number),
+        WorkspaceId::Special(_) => None,
+    };
+    let special = monitor.special_workspace_id().map(|id| match id {
+        WorkspaceId::Number(number) => ScriptWorkspaceId::Number(*number),
+        WorkspaceId::Special(name) => ScriptWorkspaceId::Name(name.clone()),
+    });
+    (active, special)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::features::workspaces::domain::{Monitor, WorkspaceId};
     use crate::shared::config::domain::Config;
     use crate::shared::events::signals::HyprlandState;
     use crate::shared::primitives::geometry::Scale;
@@ -153,7 +155,10 @@ mod tests {
         hub.monitor_scales_tx().send(scales).unwrap();
 
         let infos = hub.get_monitor_infos();
-        assert_eq!(infos[0].special_workspace_id(), Some(-98));
+        assert_eq!(
+            infos[0].special_workspace_id(),
+            Some(&ScriptWorkspaceId::Number(-98))
+        );
         assert!(infos[0].is_focused(), "the only monitor counts as focused");
     }
 }

@@ -830,3 +830,59 @@ fn test_watching_follows_the_resolved_config_dir() {
 fn test_the_automatic_extensions_are_lua_then_rhai() {
     assert_eq!(BuiltinModules::auto_extensions(), ["lua", "rhai"]);
 }
+
+/// Workspace 7 shown on `DP-1`, with the special workspace `special:magic`, which has no number,
+/// open there.
+fn state_with_named_special_workspace() -> crate::shared::events::signals::HyprlandState {
+    use crate::features::workspaces::domain::{
+        Monitor, MonitorName, Workspace, WorkspaceId, WorkspaceName,
+    };
+    let dp1 = MonitorName::new("DP-1");
+    let magic = WorkspaceId::special("special:magic");
+    let workspaces = [(WorkspaceId::new(7), "7"), (magic.clone(), "special:magic")]
+        .into_iter()
+        .map(|(id, name)| {
+            let workspace = Workspace::new(id.clone(), WorkspaceName::new(name), Some(dp1.clone()));
+            (id, workspace)
+        })
+        .collect();
+    let monitor = Monitor::new(dp1.clone(), WorkspaceId::new(7), Some(magic));
+    crate::shared::events::signals::HyprlandState::new(
+        workspaces,
+        [(dp1.clone(), monitor)].into(),
+        Some(dp1),
+    )
+}
+
+/// Renders the built-in workspace widget of `engine` on `DP-1` over the Hyprland state `state`,
+/// and returns every text it shows.
+fn render_workspace_texts(
+    engine: &str,
+    state: crate::shared::events::signals::HyprlandState,
+) -> Vec<String> {
+    let env = get_test_env();
+    let mut module = init_builtin(&env, ("workspace", engine), ModuleOptions::default());
+    let hub = SignalHub::new(Config::default());
+    hub.hyprland_tx().send(state).unwrap();
+    let mut scales = hub.monitor_scales_rx().borrow().clone();
+    scales.insert(
+        MonitorId::new("DP-1"),
+        crate::shared::primitives::Scale::new(1.0),
+    );
+    hub.monitor_scales_tx().send(scales).unwrap();
+    module.refresh(&hub, &[SignalKind::Hyprland]);
+
+    let mut texts = Vec::new();
+    collect_texts(&render_on(module.as_ref(), "DP-1"), &mut texts);
+    texts
+}
+
+/// A special workspace Hyprland 0.57 reports by name only shows in the bar, after the regular
+/// workspaces and labelled without its `special:` prefix, in both engines.
+#[test]
+fn test_workspace_widget_shows_a_special_workspace_keyed_by_name_lua_and_rhai() {
+    for engine in ["lua", "rhai"] {
+        let texts = render_workspace_texts(engine, state_with_named_special_workspace());
+        assert_eq!(texts, ["7", "magic"], "{engine}");
+    }
+}

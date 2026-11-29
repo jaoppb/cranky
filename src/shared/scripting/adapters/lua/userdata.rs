@@ -1,8 +1,8 @@
 //! Lua userdata wrappers that carry `VNode`s, popups, panels and monitor info across the Lua
 //! boundary.
 use crate::features::vdom::domain::{PanelSpec, PopupSpec, VNode};
-use crate::shared::primitives::ScriptMonitorInfo;
-use mlua::{UserData, UserDataFields, UserDataMethods};
+use crate::shared::primitives::{ScriptMonitorInfo, ScriptWorkspaceId};
+use mlua::{IntoLua, UserData, UserDataFields, UserDataMethods};
 
 #[derive(Clone)]
 pub(crate) struct LuaVNode(pub VNode);
@@ -33,8 +33,12 @@ impl UserData for LuaMonitor {
         fields.add_field_method_get("active_workspace_id", |_, this| {
             Ok(this.0.active_workspace_id())
         });
-        fields.add_field_method_get("special_workspace_id", |_, this| {
-            Ok(this.0.special_workspace_id())
+        fields.add_field_method_get("special_workspace_id", |lua, this| {
+            match this.0.special_workspace_id() {
+                Some(ScriptWorkspaceId::Number(number)) => number.into_lua(lua),
+                Some(ScriptWorkspaceId::Name(name)) => name.as_str().into_lua(lua),
+                None => Ok(mlua::Value::Nil),
+            }
         });
     }
 

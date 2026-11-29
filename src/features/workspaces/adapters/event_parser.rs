@@ -23,13 +23,21 @@ pub(super) fn parse_event(raw_line: &str) -> Option<WindowManagerEvent> {
     }
 }
 
-/// Splits an `id,name` payload into a numeric workspace id and the name, which keeps its commas.
+/// The workspace a payload field identifies: a number, or, on Hyprland 0.57 where a special
+/// workspace has none, its `special:` name. Anything else identifies no workspace.
+fn workspace_id(field: &str) -> Option<WorkspaceId> {
+    if let Ok(number) = field.parse() {
+        return Some(WorkspaceId::new(number));
+    }
+    field
+        .starts_with("special:")
+        .then(|| WorkspaceId::special(field))
+}
+
+/// Splits an `id,name` payload into a workspace id and the name, which keeps its commas.
 fn id_and_name(payload: &str) -> Option<(WorkspaceId, WorkspaceName)> {
     let (id_str, name) = payload.split_once(',')?;
-    Some((
-        WorkspaceId::new(id_str.parse().ok()?),
-        WorkspaceName::new(name),
-    ))
+    Some((workspace_id(id_str)?, WorkspaceName::new(name)))
 }
 
 /// Splits a payload into its first three fields, the third keeping any further commas.
@@ -77,7 +85,7 @@ fn workspace_destroyed(payload: &str) -> Option<WindowManagerEvent> {
 fn workspace_moved(payload: &str) -> Option<WindowManagerEvent> {
     let (id_str, name, monitor_name) = three_fields(payload)?;
     Some(WindowManagerEvent::WorkspaceMoved {
-        id: WorkspaceId::new(id_str.parse().ok()?),
+        id: workspace_id(id_str)?,
         name: WorkspaceName::new(name),
         monitor_name: MonitorName::new(monitor_name),
     })
@@ -89,14 +97,12 @@ fn workspace_renamed(payload: &str) -> Option<WindowManagerEvent> {
     Some(WindowManagerEvent::WorkspaceRenamed { id, new_name })
 }
 
-/// Parses `activespecialv2>>id,name,monitor`: an id that is zero or not a number closes the
-/// special workspace, and the name is kept only with an id and when it is not empty.
+/// Parses `activespecialv2>>id,name,monitor`: an id that is zero, empty or neither a number nor a
+/// `special:` name closes the special workspace, and the name is kept only with an id and when it
+/// is not empty.
 fn special_workspace_activated(payload: &str) -> Option<WindowManagerEvent> {
     let (id_str, name_str, monitor_str) = three_fields(payload)?;
-    let id = match id_str.parse::<i32>() {
-        Ok(0) | Err(_) => None,
-        Ok(val) => Some(WorkspaceId::new(val)),
-    };
+    let id = workspace_id(id_str).filter(|id| *id != WorkspaceId::new(0));
     let ws_name = if id.is_none() || name_str.is_empty() {
         None
     } else {

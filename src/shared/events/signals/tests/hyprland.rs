@@ -366,6 +366,31 @@ mod tests {
     }
 
     #[test]
+    fn test_special_workspace_keyed_by_name_is_shown_and_closed() {
+        let mut state = one_monitor_state(BTreeMap::new());
+        let magic = WorkspaceId::special("special:magic");
+        let open = WindowManagerEvent::SpecialWorkspaceActivated {
+            id: Some(magic.clone()),
+            name: Some(WorkspaceName::new("special:magic")),
+            monitor_name: MonitorName::new("DP-1"),
+        };
+
+        state.apply_event(&open);
+
+        let monitor = state.monitors().get(&MonitorName::new("DP-1")).unwrap();
+        assert_eq!(monitor.special_workspace_id(), Some(&magic));
+        assert_eq!(
+            state.workspaces().get(&magic).unwrap().monitor(),
+            Some(&MonitorName::new("DP-1"))
+        );
+
+        state.apply_event(&special_activated(None, None, "DP-1"));
+
+        let monitor = state.monitors().get(&MonitorName::new("DP-1")).unwrap();
+        assert_eq!(monitor.special_workspace_id(), None);
+    }
+
+    #[test]
     fn test_special_workspace_without_a_name_is_not_created() {
         let mut state = one_monitor_state(BTreeMap::new());
 
