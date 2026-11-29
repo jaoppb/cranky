@@ -4,6 +4,7 @@
 pub mod foreign;
 pub mod host;
 pub mod item;
+pub mod takeover;
 pub mod themes;
 pub mod tray;
 
@@ -42,6 +43,7 @@ pub(crate) fn cases() -> Vec<Case> {
         case!(systray::drops_an_item_that_left_the_bus),
     ];
     cases.extend(host::cases());
+    cases.extend(takeover::cases());
     cases
 }
 
