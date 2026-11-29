@@ -240,10 +240,10 @@ async fn owner_left(
     }
 }
 
-/// Starts the adapter once the watcher name is free. The previous case's
-/// process has exited, but the daemon learns that on its own schedule, and
-/// an adapter that finds the name taken silently runs without a watcher.
-pub(crate) async fn start_adapter(hub: &Arc<SignalHub>) -> Outcome<SniAdapter> {
+/// Returns once the watcher name is free. The previous case's process has
+/// exited, but the daemon learns that on its own schedule, and whoever starts
+/// next would find the name taken.
+pub(crate) async fn watcher_name_free() -> Outcome<()> {
     let connection = zbus::Connection::session()
         .await
         .context("observer connection")?;
@@ -255,14 +255,32 @@ pub(crate) async fn start_adapter(hub: &Arc<SignalHub>) -> Outcome<SniAdapter> {
         .await
         .context("subscribe to name changes")?;
     let name = zbus::names::BusName::try_from(WATCHER).context("watcher name")?;
-    wait_until_unowned(&bus, &mut changes, &name).await?;
+    wait_until_unowned(&bus, &mut changes, &name).await
+}
 
-    let mut adapter = SniAdapter::new(Arc::clone(hub));
-    adapter.start().await.context("start the SNI adapter")?;
+/// Starts the adapter once the watcher name is free; an adapter that finds
+/// the name taken silently runs as a host.
+pub(crate) async fn start_adapter(hub: &Arc<SignalHub>) -> Outcome<SniAdapter> {
+    watcher_name_free().await?;
+    let adapter = started(hub).await?;
+    let connection = zbus::Connection::session()
+        .await
+        .context("observer connection")?;
+    let bus = zbus::fdo::DBusProxy::new(&connection)
+        .await
+        .context("bus proxy")?;
+    let name = zbus::names::BusName::try_from(WATCHER).context("watcher name")?;
     let owned = bus.name_has_owner(name).await.context("NameHasOwner")?;
     ensure(
         || owned,
         || format!("{WATCHER} has no owner after the adapter started"),
     )?;
+    Ok(adapter)
+}
+
+/// Starts the adapter on whatever the watcher name's state is.
+pub(crate) async fn started(hub: &Arc<SignalHub>) -> Outcome<SniAdapter> {
+    let mut adapter = SniAdapter::new(Arc::clone(hub));
+    adapter.start().await.context("start the SNI adapter")?;
     Ok(adapter)
 }
