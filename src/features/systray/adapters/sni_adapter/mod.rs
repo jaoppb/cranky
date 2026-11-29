@@ -1,6 +1,7 @@
 mod bus;
 
 use super::action_invoker::invoke_action;
+use super::host::HostMode;
 use super::tray_items::TrayItems;
 use super::watcher::Watcher;
 use crate::features::systray::domain::{SystrayActionCall, SystrayId, SystrayItem};
@@ -23,6 +24,7 @@ use zbus::Connection;
 pub struct SniAdapter {
     tray: TrayItems,
     conn: Arc<tokio::sync::Mutex<Option<Connection>>>,
+    host: Arc<tokio::sync::Mutex<Option<HostMode>>>,
 }
 
 impl SniAdapter {
@@ -33,6 +35,7 @@ impl SniAdapter {
         Self {
             tray: TrayItems::new(Arc::new(RwLock::new(BTreeMap::new())), hub),
             conn: Arc::new(tokio::sync::Mutex::new(None)),
+            host: Arc::new(tokio::sync::Mutex::new(None)),
         }
     }
 }
@@ -54,7 +57,7 @@ fn log_watcher_claimed() {
 
 /// Logs that another process owns the watcher, so this one is only a host, out of line to keep its caller under `cognitive_complexity`.
 fn log_host_only() {
-    info!("Could not claim org.kde.StatusNotifierWatcher. Will attempt to run as host only.");
+    info!("Could not claim org.kde.StatusNotifierWatcher. Running as a host on its owner.");
 }
 
 #[async_trait]
@@ -92,9 +95,16 @@ impl SniAdapter {
         {
             self.serve_watcher(conn).await
         } else {
-            log_host_only();
+            self.join_watcher(conn).await;
             Ok(())
         }
+    }
+
+    /// Shows the tray of the watcher another process owns, replacing any host mode running.
+    async fn join_watcher(&self, conn: &Connection) {
+        log_host_only();
+        let host = HostMode::start(conn.clone(), self.tray.clone());
+        *self.host.lock().await = Some(host);
     }
 
     /// Serves the `StatusNotifierWatcher` interface, once its name is ours.

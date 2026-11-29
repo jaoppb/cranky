@@ -1,6 +1,8 @@
 //! The `StatusNotifier` adapters (`src/features/systray/adapters/`) against the
 //! private bus: watcher, fetcher, proxy signals, actions and cleanup.
 
+pub mod foreign;
+pub mod host;
 pub mod item;
 pub mod themes;
 pub mod tray;
@@ -18,7 +20,7 @@ use themes::{ATTENTION_ICON, MAIN_ICON, OVERLAY_ICON, Theme};
 use tray::Tray;
 
 pub(crate) fn cases() -> Vec<Case> {
-    vec![
+    let mut cases = vec![
         case!(systray::claims_the_watcher_name),
         case!(systray::fetches_a_registered_item),
         case!(systray::follows_title_and_status_signals),
@@ -38,7 +40,9 @@ pub(crate) fn cases() -> Vec<Case> {
         case!(systray::context_menu_falls_back_to_activate_last),
         case!(systray::reports_a_registered_host),
         case!(systray::drops_an_item_that_left_the_bus),
-    ]
+    ];
+    cases.extend(host::cases());
+    cases
 }
 
 async fn claims_the_watcher_name() -> Outcome {
