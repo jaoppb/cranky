@@ -35,17 +35,55 @@ pub(super) fn check(env: &AppEnvironment, wanted: &BTreeMap<String, Vec<String>>
 
 /// The problem of the sheet `name`, declared by `modules`, if it has one.
 fn check_sheet(env: &AppEnvironment, name: &str, modules: &[String]) -> Option<Problem> {
-    let problem = |message: String| Problem::new(Kind::Style, name, message);
+    let declared_by = if modules.is_empty() {
+        String::new()
+    } else {
+        format!(", declared by {}", modules.join(", "))
+    };
     let Some(asset) = assets::stylesheet(env, name) else {
-        let declared_by = if modules.is_empty() {
-            String::new()
-        } else {
-            format!(", declared by {}", modules.join(", "))
-        };
-        return Some(problem(format!("style sheet not found{declared_by}")));
+        let message = format!("style sheet not found{declared_by}");
+        return Some(Problem::new(Kind::Style, name, message));
     };
     let parsed = StyleSheetName::new(name)
         .and_then(|sheet| LightningCssAdapter::new().parse_stylesheet(sheet, asset.source()));
     let error = parsed.err()?;
-    Some(problem(error.to_string()).in_file(asset.origin().path().map(Path::to_path_buf)))
+    let message = format!("{error}{declared_by}");
+    Some(
+        Problem::new(Kind::Style, name, message)
+            .in_file(asset.origin().path().map(Path::to_path_buf)),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sheets(names: &[&str]) -> Vec<StyleSheetName> {
+        names
+            .iter()
+            .map(|name| StyleSheetName::new(*name).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn test_base_is_always_wanted_and_a_sheet_lists_each_declaring_module_once() {
+        let declared = vec![
+            ("bar".to_owned(), sheets(&["shared", "bar"])),
+            ("clock".to_owned(), sheets(&["shared", "shared"])),
+        ];
+
+        let wanted = wanted(&declared);
+
+        assert_eq!(
+            wanted.into_iter().collect::<Vec<_>>(),
+            [
+                ("bar".to_owned(), vec!["bar".to_owned()]),
+                ("base".to_owned(), vec![]),
+                (
+                    "shared".to_owned(),
+                    vec!["bar".to_owned(), "clock".to_owned()]
+                ),
+            ]
+        );
+    }
 }

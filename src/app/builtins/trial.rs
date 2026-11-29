@@ -7,7 +7,7 @@ use crate::shared::assets::{self, AssetOrigin};
 use crate::shared::config::domain::{EngineSelection, FileExtension};
 use crate::shared::env::domain::AppEnvironment;
 use crate::shared::primitives::ModuleName;
-use crate::shared::scripting::ports::ModuleError;
+use crate::shared::scripting::ports::{ModuleError, ScriptEnginePort};
 
 /// One script of a module and what loading it gave.
 pub(in crate::app) struct Trial {
@@ -17,6 +17,11 @@ pub(in crate::app) struct Trial {
 }
 
 impl Trial {
+    /// The loaded module, when the engine accepted the script.
+    pub(super) fn into_module(self) -> Option<Box<dyn AnyModulePort>> {
+        self.outcome.ok()
+    }
+
     /// Where the script was read from, its extension (which names its engine), and the loaded
     /// module or why the engine rejected the script.
     pub(in crate::app) fn into_parts(
@@ -28,6 +33,37 @@ impl Trial {
     ) {
         (self.origin, self.extension, self.outcome)
     }
+}
+
+/// The extensions of `engines`, in order.
+pub(super) fn extensions_of(engines: &[&dyn ScriptEnginePort]) -> Vec<FileExtension> {
+    engines
+        .iter()
+        .map(|engine| engine.file_extension())
+        .collect()
+}
+
+/// Loads, lazily and in the order the bar tries them (see [`assets::module_scripts`]), each
+/// script of module `name` with one of `extensions`, the extensions of `engines`.
+///
+/// The bar takes the first that loads ([`super::load_first_found`]); `config check` keeps them
+/// all. Both go through here, so they cannot disagree on which scripts are candidates.
+pub(super) fn candidate_loads<'a>(
+    module: (&'a AppEnvironment, &'a ModuleName),
+    engines: &'a [&'a dyn ScriptEnginePort],
+    extensions: &'a [&'a str],
+) -> impl Iterator<Item = Trial> + 'a {
+    let (env, name) = module;
+    assets::module_scripts(env, name.as_str(), extensions).filter_map(move |script| {
+        let engine = engines
+            .iter()
+            .find(|engine| engine.file_extension().as_str() == script.extension())?;
+        Some(Trial {
+            origin: script.asset().origin().clone(),
+            extension: script.extension().to_owned(),
+            outcome: engine.load_module(name.as_str(), script.asset().source()),
+        })
+    })
 }
 
 impl BuiltinModules {
@@ -45,22 +81,8 @@ impl BuiltinModules {
     ) -> Result<Vec<Trial>, BuiltinError> {
         let engines = Self::registered_engines();
         let allowed = select_engines(&engines, selection, name)?;
-        let extensions: Vec<FileExtension> = allowed
-            .iter()
-            .map(|engine| engine.file_extension())
-            .collect();
+        let extensions = extensions_of(&allowed);
         let extensions: Vec<&str> = extensions.iter().map(FileExtension::as_str).collect();
-        Ok(assets::module_scripts(env, name.as_str(), &extensions)
-            .filter_map(|script| {
-                let engine = allowed
-                    .iter()
-                    .find(|engine| engine.file_extension().as_str() == script.extension())?;
-                Some(Trial {
-                    origin: script.asset().origin().clone(),
-                    extension: script.extension().to_owned(),
-                    outcome: engine.load_module(name.as_str(), script.asset().source()),
-                })
-            })
-            .collect())
+        Ok(candidate_loads((env, name), &allowed, &extensions).collect())
     }
 }

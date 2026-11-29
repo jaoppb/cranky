@@ -80,7 +80,7 @@ fn test_a_broken_config_is_the_only_problem_reported() {
 
     let problems = problems(&home, &[]);
 
-    assert_eq!(subjects(&problems), [("config", config.to_str().unwrap())]);
+    assert_eq!(subjects(&problems), [("config", "config")]);
     assert_eq!(problems[0]["path"], config.to_str().unwrap());
 }
 
@@ -91,7 +91,8 @@ fn test_a_config_named_with_the_option_that_is_missing_is_a_problem() {
 
     let problems = problems(&home, &["--config", missing.to_str().unwrap()]);
 
-    assert_eq!(subjects(&problems), [("config", missing.to_str().unwrap())]);
+    assert_eq!(subjects(&problems), [("config", "config")]);
+    assert_eq!(problems[0]["path"], missing.to_str().unwrap());
     assert!(
         problems[0]["message"]
             .as_str()
@@ -243,4 +244,99 @@ fn test_every_problem_is_reported_not_just_the_first() {
     assert!(text.contains("module clock: rhai script"), "{text}");
     assert!(text.contains("module workspace: "), "{text}");
     assert!(text.contains("style base: "), "{text}");
+}
+
+const LUA_BAD_INIT: &str = "function init() error(\"boom\") end\n\
+     function refresh() end\n\
+     function metadata() return { subscriptions = {}, styles = { \"nope\" } } end\n\
+     function render(monitor) return ui.text(\"x\") end\n";
+const RHAI_BAD_INIT: &str = "fn init() { throw \"boom\"; }\nfn refresh() {}\n\
+     fn metadata() { #{ subscriptions: [], styles: [\"nope\"] } }\n\
+     fn render(monitor) { ui.text(\"x\") }\n";
+
+#[test]
+fn test_a_lua_script_that_loads_but_fails_in_init_is_a_problem() {
+    let home = TestHome::new("check-init");
+    let script = user_file(&home, "modules/mine.lua");
+    write(&script, LUA_BAD_INIT);
+    write(
+        &user_file(&home, "config.toml"),
+        "[root]\nleft = [\"mine\"]\n",
+    );
+
+    let problems = problems(&home, &[]);
+
+    // The sheet `nope` it declares is not read from a module that failed to initialise.
+    assert_eq!(subjects(&problems), [("module", "mine")]);
+    assert_eq!(problems[0]["path"], script.to_str().unwrap());
+    assert!(problems[0]["message"].as_str().unwrap().contains("boom"));
+}
+
+#[test]
+fn test_a_rhai_init_that_throws_is_not_a_problem_because_the_bar_ignores_it() {
+    let home = TestHome::new("check-rhai-init");
+    write(&user_file(&home, "modules/mine.rhai"), RHAI_BAD_INIT);
+    write(
+        &user_file(&home, "config.toml"),
+        "[root]\nleft = [\"mine\"]\n",
+    );
+
+    // Only the missing sheet it declares is found, as the bar's init() skips the error.
+    assert_eq!(subjects(&problems(&home, &[])), [("style", "nope")]);
+}
+
+#[test]
+fn test_a_declared_style_sheet_that_does_not_parse_names_its_module() {
+    let home = TestHome::new("check-sheet-broken");
+    write(&user_file(&home, "modules/mine.lua"), SHEET_LESS_MODULE);
+    write(&user_file(&home, "styles/nope.css"), BROKEN_SHEET);
+    write(
+        &user_file(&home, "config.toml"),
+        "[root]\nleft = [\"mine\"]\n",
+    );
+
+    let problems = problems(&home, &[]);
+
+    assert_eq!(subjects(&problems), [("style", "nope")]);
+    assert!(
+        problems[0]["message"]
+            .as_str()
+            .unwrap()
+            .ends_with("declared by mine")
+    );
+}
+
+#[test]
+fn test_a_text_line_names_kind_subject_message_and_file_and_json_has_a_null_path() {
+    let with_path =
+        Problem::new(Kind::Module, "clock", "boom").in_file(Some("/x/clock.lua".into()));
+    let without = Problem::new(Kind::Module, "ghost", "no script found");
+    let report = Report::new(vec![with_path, without]);
+
+    assert_eq!(
+        report.render(Format::Text),
+        "module clock: boom (/x/clock.lua)\nmodule ghost: no script found\n"
+    );
+    let json: Value = serde_json::from_str(&report.render(Format::Json)).unwrap();
+    assert_eq!(json["problems"][0]["path"], "/x/clock.lua");
+    assert_eq!(json["problems"][1]["path"], Value::Null);
+}
+
+#[test]
+fn test_the_modules_checked_are_the_root_then_the_enabled_ones_by_name_then_section_names() {
+    let home = TestHome::new("check-configured");
+    write(
+        &user_file(&home, "config.toml"),
+        "[root]\nname = \"top\"\nleft = [\"zeta\", \"off\", \"beta\", \"zeta\"]\n\
+         [modules.zeta]\nenable = true\n[modules.alpha]\nenable = true\n\
+         [modules.off]\nenable = false\n[modules.top]\nenable = true\n",
+    );
+    let config = load_config(&home.fresh_env()).unwrap();
+
+    let names: Vec<String> = modules::configured(&config)
+        .iter()
+        .map(|module| module.name().as_str().to_owned())
+        .collect();
+
+    assert_eq!(names, ["top", "alpha", "zeta", "off", "beta"]);
 }

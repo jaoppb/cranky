@@ -38,12 +38,8 @@ fn load_config(env: &AppEnvironment) -> Result<Config, Problem> {
     let adapter = ConfigAdapter::new(CosmicFontValidatorAdapter::new(), env);
     let file = env.config_file();
     adapter.load_initial().map_err(|error| {
-        Problem::new(
-            Kind::Config,
-            file.path().display().to_string(),
-            error.to_string(),
-        )
-        .in_file(Some(file.path().to_path_buf()))
+        Problem::new(Kind::Config, "config", error.to_string())
+            .in_file(Some(file.path().to_path_buf()))
     })
 }
 

@@ -2,14 +2,13 @@
 
 use super::report::{Kind, Problem};
 use crate::app::builtins::{BuiltinModules, Trial};
-use crate::app::registry::root_section_module_names;
+use crate::app::registry::bar_modules;
 use crate::features::module_runtime::ports::AnyModulePort;
 use crate::features::styling::domain::StyleSheetName;
 use crate::shared::assets::AssetOrigin;
 use crate::shared::config::domain::{Config, ModuleConfig};
 use crate::shared::env::domain::AppEnvironment;
-use crate::shared::primitives::{ModuleName, ModuleOptions};
-use std::collections::HashSet;
+use crate::shared::primitives::ModuleName;
 use std::path::Path;
 
 /// The script the bar would use for a module, with the place it was read from.
@@ -31,30 +30,10 @@ impl Outcome {
     }
 }
 
-/// The modules the bar loads: the root, every enabled `[modules.*]` entry, and the modules the
-/// root's `left`, `center` and `right` name, with default options, when not configured.
+/// The modules the bar loads, the root first.
 pub(super) fn configured(config: &Config) -> Vec<ModuleConfig> {
-    let root_name = config.root().name();
-    let root =
-        config.modules().get(root_name).cloned().unwrap_or_else(|| {
-            ModuleConfig::new(root_name.clone(), config.root().options().clone())
-        });
-    let mut children: Vec<&ModuleConfig> = config
-        .modules()
-        .modules()
-        .values()
-        .filter(|module| module.is_enabled() && module.name() != root_name)
-        .collect();
-    children.sort_by(|left, right| left.name().as_str().cmp(right.name().as_str()));
-    let mut seen: HashSet<ModuleName> = HashSet::from([root_name.clone()]);
-    seen.extend(children.iter().map(|module| module.name().clone()));
-    let sections = root_section_module_names(config)
-        .filter(|name| seen.insert(name.clone()))
-        .map(|name| ModuleConfig::new(name, ModuleOptions::default()));
-    std::iter::once(root)
-        .chain(children.into_iter().cloned())
-        .chain(sections)
-        .collect()
+    let (root, children) = bar_modules(config);
+    std::iter::once(root).chain(children).collect()
 }
 
 /// Loads the scripts of `module` as the bar does, and reports each one that fails, whether or
