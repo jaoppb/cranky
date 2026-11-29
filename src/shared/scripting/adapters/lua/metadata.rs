@@ -1,3 +1,4 @@
+use super::convert::to_lua;
 use crate::features::module_runtime::ports::ModuleInitError;
 use crate::features::styling::domain::StyleSheetName;
 use crate::shared::config::domain::{ModuleConfig, RootConfig};
@@ -21,7 +22,7 @@ pub(super) fn setup_config_tables(
         .set("root", root_config_table)
         .map_err(|error| script_error(&error))?;
 
-    let options_lua = super::convert::to_lua(lua, config.options()).map_err(|error| {
+    let options_lua = to_lua(lua, config.options()).map_err(|error| {
         ModuleInitError::ConfigError(format!("Failed to convert config to Lua: {error}"))
     })?;
     config_table

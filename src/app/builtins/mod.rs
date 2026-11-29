@@ -185,6 +185,8 @@ fn watch_if_present(watcher: &mut impl notify::Watcher, dir: &Path) {
 }
 
 #[cfg(test)]
+mod absent_value_tests;
+#[cfg(test)]
 mod assets_dir_tests;
 #[cfg(test)]
 mod tests;
