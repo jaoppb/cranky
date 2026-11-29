@@ -1,4 +1,4 @@
-use memmap2::{Mmap, MmapMut, MmapOptions};
+use memmap2::{MmapMut, MmapOptions};
 use std::fs::File;
 use std::io::{Error, ErrorKind, Result};
 use std::os::fd::OwnedFd;
@@ -38,48 +38,40 @@ impl SharedMapping {
     }
 }
 
-/// A read-only, private mapping of the first bytes of a file received from
-/// another process.
+/// Copies the first `len` bytes of a `wl_keyboard` keymap file out through a
+/// private, read-only mapping, and closes the descriptor.
 ///
 /// Unlike `read`, mapping never moves the descriptor's file offset, which a
-/// peer may share with other recipients (a compositor hands every client the
-/// same keymap `memfd`), and it always starts at offset 0.
-#[derive(Debug)]
-pub struct PrivateMapping {
-    mmap: Mmap,
-}
-
-impl PrivateMapping {
-    /// Maps the first `len` bytes of `descriptor` (`MAP_PRIVATE`, read-only) and
-    /// closes the descriptor.
-    ///
-    /// # Errors
-    ///
-    /// Returns an I/O error if the file is shorter than `len`, or cannot be
-    /// mapped.
-    pub fn new(descriptor: OwnedFd, len: usize) -> Result<Self> {
-        let file = File::from(descriptor);
-        // Touching a page past the end of the file is a SIGBUS, not an error.
-        if usize::try_from(file.metadata()?.len()).is_ok_and(|actual| actual < len) {
-            return Err(Error::new(
-                ErrorKind::UnexpectedEof,
-                "file shorter than mapping",
-            ));
-        }
-        // SAFETY: a mapping is undefined behaviour if the file is truncated while
-        // it is mapped. The descriptor comes from the compositor, which for a
-        // `wl_keyboard` keymap promises not to change it and expects clients to
-        // map it `MAP_PRIVATE` (version 7 of the protocol); the length was
-        // checked above.
-        let mmap = unsafe { MmapOptions::new().len(len).map_copy_read_only(&file) }?;
-        Ok(Self { mmap })
+/// compositor shares between all its clients (it hands every one the same
+/// keymap `memfd`), and it always starts at offset 0. The mapping lives only
+/// inside this call, so no reference into it escapes.
+///
+/// `descriptor` must be the keymap file of a `wl_keyboard.keymap` event: the
+/// compositor is trusted not to truncate or write it while this runs.
+///
+/// # Errors
+///
+/// Returns an I/O error if the file is shorter than `len`, or cannot be mapped.
+pub fn read_keymap_file(descriptor: OwnedFd, len: usize) -> Result<Vec<u8>> {
+    let file = File::from(descriptor);
+    // Touching a page past the end of the file is a SIGBUS, not an error.
+    if usize::try_from(file.metadata()?.len()).is_ok_and(|actual| actual < len) {
+        return Err(Error::new(
+            ErrorKind::UnexpectedEof,
+            "file shorter than mapping",
+        ));
     }
-
-    /// The mapped bytes.
-    #[must_use]
-    pub fn bytes(&self) -> &[u8] {
-        &self.mmap
-    }
+    // SAFETY: a mapping is undefined behaviour if the file is truncated while
+    // it is mapped, and `MAP_PRIVATE` does not hide a write the file's owner
+    // makes through its own descriptor to a page not yet copied. The protocol
+    // asks clients to map a keymap `MAP_PRIVATE` (`wl_keyboard` version 7) and
+    // the compositor, which already controls all of Cranky's input, is trusted
+    // not to truncate or write the file during this call. The length check
+    // above only rejects a misreported `size`; it cannot close a later race, so
+    // the worst case is a SIGBUS or a garbled keymap, never memory the
+    // compositor chooses. The mapping is read here and dropped before return.
+    let mmap = unsafe { MmapOptions::new().len(len).map_copy_read_only(&file) }?;
+    Ok(mmap.to_vec())
 }
 
 fn create_unlinked_file(len: usize, dir: &Path) -> Result<File> {
@@ -102,7 +94,7 @@ fn create_unlinked_file(len: usize, dir: &Path) -> Result<File> {
 
 #[cfg(test)]
 mod tests {
-    use super::{PrivateMapping, SharedMapping};
+    use super::{SharedMapping, read_keymap_file};
     use std::io::{Read, Seek, SeekFrom, Write};
     use std::os::fd::OwnedFd;
     use std::path::Path;
@@ -141,28 +133,34 @@ mod tests {
     }
 
     #[test]
-    fn a_private_mapping_reads_from_offset_zero_whatever_the_descriptor_offset() {
-        let mapping = PrivateMapping::new(file_with(b"keymap"), 6).unwrap();
-        assert_eq!(mapping.bytes(), b"keymap");
+    fn a_keymap_file_is_read_from_offset_zero_whatever_the_descriptor_offset() {
+        assert_eq!(
+            read_keymap_file(file_with(b"keymap"), 6).unwrap(),
+            b"keymap"
+        );
     }
 
     #[test]
-    fn a_private_mapping_leaves_the_shared_offset_alone() {
+    fn reading_a_keymap_file_leaves_the_shared_offset_alone() {
         let descriptor = file_with(b"keymap");
         let mut peer = std::fs::File::from(descriptor.try_clone().unwrap());
         peer.seek(SeekFrom::Start(2)).unwrap();
-        PrivateMapping::new(descriptor, 6).unwrap();
+        read_keymap_file(descriptor, 6).unwrap();
         assert_eq!(peer.stream_position().unwrap(), 2);
     }
 
     #[test]
-    fn a_private_mapping_longer_than_the_file_is_an_error() {
-        assert!(PrivateMapping::new(file_with(b"abc"), 4).is_err());
+    fn a_keymap_file_shorter_than_the_length_is_an_error() {
+        assert!(read_keymap_file(file_with(b"abc"), 4).is_err());
     }
 
     #[test]
-    fn a_private_mapping_maps_only_the_requested_prefix() {
-        let mapping = PrivateMapping::new(file_with(b"abc"), 2).unwrap();
-        assert_eq!(mapping.bytes(), b"ab");
+    fn only_the_requested_prefix_of_a_keymap_file_is_read() {
+        assert_eq!(read_keymap_file(file_with(b"abc"), 2).unwrap(), b"ab");
+    }
+
+    #[test]
+    fn a_zero_length_keymap_file_gives_nothing_or_an_error() {
+        assert!(read_keymap_file(file_with(b"abc"), 0).is_ok_and(|bytes| bytes.is_empty()));
     }
 }
