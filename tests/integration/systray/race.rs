@@ -1,7 +1,7 @@
 //! The watcher name and the watcher object appear together: a client that acts on seeing the name
 //! is served, and a tray that does not get the name serves nothing.
 
-use super::foreign::{ForeignWatcher, WATCHER};
+use super::foreign::{ForeignWatcher, PATH, WATCHER};
 use super::item::ItemService;
 use super::tray;
 use crate::cases::{Case, case};
@@ -37,8 +37,9 @@ async fn register_on_appearance(
     ))
 }
 
-/// An item that registers the moment the name appears is served: the object is already there when
-/// the name is acquired.
+/// An item that registers the moment the name appears is served. A contract check: on the
+/// single-thread runtime of a case it cannot reproduce the old ordering, so the queued case below
+/// is the one that fails on a regression.
 async fn an_item_registers_the_moment_the_name_appears() -> Outcome {
     tray::watcher_name_free().await?;
     let connection = zbus::Connection::session()
@@ -65,12 +66,12 @@ async fn serving_watchers(connection: &zbus::Connection) -> Outcome<Vec<String>>
     let mut serving = Vec::new();
     let own = connection.unique_name().map(ToString::to_string);
     for name in bus.list_names().await.context("ListNames")? {
-        if !name.starts_with(':') || Some(&name.to_string()) == own.as_ref() {
+        if !name.starts_with(':') || own.as_deref() == Some(name.as_str()) {
             continue;
         }
         let call = connection.call_method(
             Some(name.as_str()),
-            "/StatusNotifierWatcher",
+            PATH,
             Some("org.freedesktop.DBus.Introspectable"),
             "Introspect",
             &(),

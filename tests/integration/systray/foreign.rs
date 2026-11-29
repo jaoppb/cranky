@@ -6,7 +6,7 @@ use tokio::sync::mpsc;
 use zbus::object_server::{InterfaceRef, SignalEmitter};
 
 pub(crate) const WATCHER: &str = "org.kde.StatusNotifierWatcher";
-const PATH: &str = "/StatusNotifierWatcher";
+pub(crate) const PATH: &str = "/StatusNotifierWatcher";
 
 struct Watcher {
     items: Vec<String>,

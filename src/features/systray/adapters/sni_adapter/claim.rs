@@ -1,5 +1,6 @@
 //! Owning `org.kde.StatusNotifierWatcher` without taking it from anyone: the tray queues for the
-//! name, serves the watcher when it gets it, and shows the owner's tray (host mode) until then.
+//! name, serves the watcher for the request and keeps it only if the name is granted, and shows
+//! the owner's tray (host mode) until then.
 use super::SniAdapter;
 use super::bus::start_failed;
 use crate::features::systray::adapters::host::HostMode;
