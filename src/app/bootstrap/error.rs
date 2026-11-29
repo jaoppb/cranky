@@ -31,6 +31,12 @@ pub enum BootError {
     /// An eject command refused or failed to write.
     #[error(transparent)]
     Eject(#[from] EjectError),
+    /// `config check` found problems, which it has printed.
+    #[error("The setup has {problems} problem(s)")]
+    Check {
+        /// How many problems were found.
+        problems: usize,
+    },
     /// The Wayland connection could not be set up.
     #[error(transparent)]
     DisplayServer(#[from] DisplayServerError),

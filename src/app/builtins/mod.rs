@@ -2,6 +2,9 @@ use crate::features::module_runtime::ports::AnyModulePort;
 use std::path::Path;
 use thiserror::Error;
 
+mod trial;
+pub(super) use trial::Trial;
+
 #[derive(Error, Debug, PartialEq, Eq)]
 pub(super) enum BuiltinError {
     #[error("Unsupported engine '{engine}' for module '{module_name}' (expected 'rhai' or 'lua')")]

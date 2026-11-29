@@ -538,7 +538,7 @@ fn log_style_dependencies(config: &ModuleConfig, id: ModuleId, mod_styles: &[Sty
 /// The module names, in order, listed in the root's `left`, `center` and
 /// `right` sections, skipping a section that is not a list and an item
 /// that is not a string.
-fn root_section_module_names(
+pub(in crate::app) fn root_section_module_names(
     config: &crate::shared::config::domain::Config,
 ) -> impl Iterator<Item = crate::shared::primitives::ModuleName> + '_ {
     let check_sections = ["left", "center", "right"];

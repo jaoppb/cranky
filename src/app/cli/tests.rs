@@ -399,3 +399,15 @@ fn test_eject_needs_names_or_all_but_not_both() {
         assert_eq!(usage_error(args).exit_code(), 2, "{args:?}");
     }
 }
+
+#[test]
+fn test_config_check_takes_json() {
+    assert_eq!(
+        parse(&["config", "check"]).command(),
+        &Command::Check(Format::Text)
+    );
+    assert_eq!(
+        parse(&["config", "check", "--json"]).command(),
+        &Command::Check(Format::Json)
+    );
+}
