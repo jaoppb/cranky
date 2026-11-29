@@ -35,6 +35,9 @@ pub(super) trait Announcements {
 
     #[zbus(signal)]
     fn status_notifier_host_registered(&self) -> zbus::Result<()>;
+
+    #[zbus(property)]
+    fn registered_status_notifier_items(&self) -> zbus::Result<Vec<String>>;
 }
 
 /// Whether a tray tracks an item.
@@ -80,6 +83,8 @@ async fn a_host_shows_an_item_registered_after_it_joined() -> Outcome {
     .await
 }
 
+/// An end-to-end check: the host's own bus-name follower drops the item too, so the signal cases
+/// below are what guard the owner's announcements.
 async fn a_host_drops_an_item_that_left() -> Outcome {
     let (host_hub, _trays) = host_on_owner().await?;
     let item = ItemService::start().await?;
@@ -97,8 +102,10 @@ async fn next_of<S: tokio_stream::Stream + Unpin>(what: &str, stream: &mut S) ->
         .ok_or_else(|| Failure::new(format!("the {what} stream ended")))
 }
 
-/// The three announcement streams of the watcher, subscribed to now.
+/// The announcements of the watcher, subscribed to now: its three signals and the change of the
+/// item list.
 struct Streams {
+    items: zbus::proxy::PropertyStream<'static, Vec<String>>,
     registered: StatusNotifierItemRegisteredStream,
     unregistered: StatusNotifierItemUnregisteredStream,
     hosts: StatusNotifierHostRegisteredStream,
@@ -113,6 +120,9 @@ impl Streams {
             .await
             .context("watcher proxy")?;
         Ok(Self {
+            items: watcher
+                .receive_registered_status_notifier_items_changed()
+                .await,
             registered: watcher
                 .receive_status_notifier_item_registered()
                 .await
@@ -137,17 +147,28 @@ impl Streams {
     }
 
     /// Waits for a registration and checks it names `entry`.
-    async fn expect_registered(&mut self, entry: &String) -> Outcome {
+    async fn expect_registered(&mut self, entry: &str) -> Outcome {
         let signal = next_of("item registration", &mut self.registered).await?;
         let args = signal.args().context("registration arguments")?;
-        ensure_eq("registered entry", args.service(), entry)
+        ensure_eq("registered entry", &args.service().as_str(), &entry)?;
+        self.expect_listed(entry, Tracking::Tracked).await
+    }
+
+    /// Waits for the item list to change and checks whether it lists `entry` now. The signal and
+    /// the list name an item the same way.
+    async fn expect_listed(&mut self, entry: &str, listed: Tracking) -> Outcome {
+        let change = next_of("item list change", &mut self.items).await?;
+        let items = change.get().await.context("the changed item list")?;
+        let present = items.iter().any(|item| item == entry);
+        ensure_eq("entry is listed", &present, &(listed == Tracking::Tracked))
     }
 
     /// Waits for a removal and checks it names `entry`.
-    async fn expect_unregistered(&mut self, entry: &String) -> Outcome {
+    async fn expect_unregistered(&mut self, entry: &str) -> Outcome {
         let signal = next_of("item removal", &mut self.unregistered).await?;
         let args = signal.args().context("removal arguments")?;
-        ensure_eq("unregistered entry", args.service(), entry)
+        ensure_eq("unregistered entry", &args.service().as_str(), &entry)?;
+        self.expect_listed(entry, Tracking::Dropped).await
     }
 }
 

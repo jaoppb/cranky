@@ -48,25 +48,9 @@ pub(super) async fn follow_name_owners(tray: TrayItems, conn: Connection) {
                 .is_none_or(|owner| owner.as_str().is_empty())
         {
             let removed = Watcher::remove_by_destination(&tray, args.name()).await;
-            announce_removed(&conn, &removed).await;
+            Watcher::announce_unregistered(&conn, &removed).await;
         }
     }
-}
-
-/// Tells the hosts of the watcher this connection serves that `removed` left. A tray that serves
-/// no watcher (host mode) has nobody to tell, so a failure is only logged.
-async fn announce_removed(conn: &Connection, removed: &[SystrayId]) {
-    if removed.is_empty() {
-        return;
-    }
-    if let Err(error) = Watcher::announce_unregistered(conn, removed).await {
-        log_announce_failed(&error);
-    }
-}
-
-/// Logs that the removal could not be announced, out of line to keep its caller under `cognitive_complexity`.
-fn log_announce_failed(error: &zbus::Error) {
-    tracing::debug!("Could not announce the removed SNI items: {error}");
 }
 
 /// A proxy on the item's `org.kde.StatusNotifierItem` interface; a failure is logged and becomes

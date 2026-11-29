@@ -8,7 +8,8 @@ use tracing::Instrument;
 use zbus::Connection;
 
 impl Watcher {
-    /// Tracks a new status notifier item, fetching its initial state and spawning its event loop.
+    /// Tracks a new status notifier item, fetching its initial state, telling the hosts of the
+    /// watcher this connection serves (if any) about it and spawning its event loop.
     ///
     /// # Errors
     ///
@@ -18,31 +19,14 @@ impl Watcher {
         tray: TrayItems,
         address: SystrayAddress,
     ) -> zbus::Result<()> {
-        let span = item_span(&address);
+        let span = tracing::info_span!(
+            "track_item",
+            dest = ?address.destination().as_str(),
+            path_str = ?address.path().as_str()
+        );
         async {
             let (proxy, id) = Self::fetch(&conn, &tray, address).await?;
-            run_signal_loop(proxy, tray, id.as_str().to_owned()).await;
-            Ok(())
-        }
-        .instrument(span)
-        .await
-    }
-
-    /// Tracks an item that registered on the watcher this process serves, and tells the hosts of
-    /// that watcher about it once it is tracked.
-    ///
-    /// # Errors
-    ///
-    /// Returns a [`zbus::Error`] if creating the proxy or establishing D-Bus tracking fails.
-    pub(super) async fn track_announced_item(
-        conn: Connection,
-        tray: TrayItems,
-        address: SystrayAddress,
-    ) -> zbus::Result<()> {
-        let span = item_span(&address);
-        async {
-            let (proxy, id) = Self::fetch(&conn, &tray, address).await?;
-            announce_logged(&conn, &id).await;
+            Self::announce_registered(&conn, &id).await;
             run_signal_loop(proxy, tray, id.as_str().to_owned()).await;
             Ok(())
         }
@@ -83,29 +67,6 @@ impl Watcher {
         tray.publish().await;
         keys_to_remove
     }
-}
-
-/// The span of the task that follows the item at `address`.
-fn item_span(address: &SystrayAddress) -> tracing::Span {
-    tracing::info_span!(
-        "track_item",
-        dest = ?address.destination().as_str(),
-        path_str = ?address.path().as_str()
-    )
-}
-
-/// Announces the registered item `id`, logging instead of returning a failure: a watcher that is
-/// no longer served has nobody to tell.
-async fn announce_logged(conn: &Connection, id: &SystrayId) {
-    if let Err(error) = Watcher::announce_registered(conn, id).await {
-        log_announce_failed(&error);
-    }
-}
-
-/// Logs that announcing an item to the watcher's hosts failed, out of line to keep its caller
-/// under `cognitive_complexity`.
-fn log_announce_failed(error: &zbus::Error) {
-    tracing::debug!("Could not announce the SNI item: {error}");
 }
 
 /// A proxy on the item's `org.kde.StatusNotifierItem` interface, for its signals.

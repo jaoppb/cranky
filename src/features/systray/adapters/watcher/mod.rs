@@ -65,7 +65,7 @@ fn item_address(service: &str, sender: Sender) -> SystrayAddress {
 
 /// Tracks the item at `address`, logging instead of returning a failure: nobody awaits the task.
 async fn track_logged(conn: Connection, tray: TrayItems, address: SystrayAddress) {
-    if let Err(error) = Watcher::track_announced_item(conn, tray, address).await {
+    if let Err(error) = Watcher::track_item(conn, tray, address).await {
         log_track_failed(&error);
     }
 }
