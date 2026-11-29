@@ -1,6 +1,6 @@
 //! Follows one connection to the event socket until it closes or fails.
 use super::batch::drain_batch;
-use super::resync::{check_and_resync, fetch_initial_state, publish_if_changed};
+use super::resync::{Resyncer, fetch_initial_state, publish_if_changed};
 use super::{LineOutcome, log_read_failed, log_socket_closed};
 use crate::features::workspaces::ports::WindowManagerPort;
 use crate::shared::events::signals::HyprlandState;
@@ -18,7 +18,7 @@ struct EventStream<'a, P> {
     reader: BufReader<UnixStream>,
     line: String,
     state: HyprlandState,
-    adapter: &'a P,
+    resyncer: Resyncer<'a, P>,
     hypr_tx: &'a watch::Sender<HyprlandState>,
 }
 
@@ -34,7 +34,7 @@ pub(super) fn process_event_stream<P: WindowManagerPort>(
         reader,
         line: String::new(),
         state,
-        adapter,
+        resyncer: Resyncer::new(adapter),
         hypr_tx,
     };
     events.run();
@@ -78,7 +78,7 @@ impl<P: WindowManagerPort> EventStream<'_, P> {
         if batch.outcome == LineOutcome::Ignored {
             return;
         }
-        check_and_resync(self.adapter, &mut self.state, &batch);
+        self.resyncer.check(&mut self.state, &batch);
         publish_if_changed(self.hypr_tx, &self.state);
     }
 }
