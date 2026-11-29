@@ -1,4 +1,4 @@
-//! Delivers each pointer and lifecycle event to the one module it is for, without loss.
+//! Delivers each pointer and lifecycle event to the one module it is for, never dropping a discrete one.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -13,6 +13,9 @@ pub(crate) type PointerMessage = (ModuleId, MonitorId, InteractionEvent);
 
 /// Routes every [`PointerMessage`] to the inbox its module registered, so a motion burst never
 /// wakes an unrelated module and never pushes a discrete event out of a bounded queue.
+///
+/// The queues are unbounded on purpose: a module whose script hangs lets its own motions pile up
+/// until it recovers, which is the price of never dropping a click.
 #[derive(Default)]
 pub(crate) struct PointerRouter {
     routes: Mutex<HashMap<ModuleId, UnboundedSender<PointerMessage>>>,
@@ -132,6 +135,8 @@ fn same_motion_stream(current: &PointerMessage, next: &PointerMessage) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use futures_util::FutureExt;
+
     use super::{PointerInbox, PointerMessage, PointerRouter};
     use crate::shared::events::core::{
         InteractionEvent, PointerButton, PointerEvent, SurfaceKind, SurfaceLifecycleEvent,
@@ -183,16 +188,21 @@ mod tests {
 
     /// Everything `inbox` has queued, as its consumer would see it.
     fn drain(inbox: &mut PointerInbox) -> Vec<PointerMessage> {
-        crate::test_utils::block_on(collect(inbox))
-    }
-
-    async fn collect(inbox: &mut PointerInbox) -> Vec<PointerMessage> {
         let mut seen = Vec::new();
-        let wait = std::time::Duration::from_millis(5);
-        while let Ok(Some(next)) = tokio::time::timeout(wait, inbox.recv()).await {
+        while let Some(Some(next)) = inbox.recv().now_or_never() {
             seen.push(next);
         }
         seen
+    }
+
+    fn drain_one(inbox: &mut PointerInbox) -> Option<PointerMessage> {
+        inbox.recv().now_or_never().flatten()
+    }
+
+    fn popup_motion(module: ModuleId, x: i32) -> PointerMessage {
+        let surface = SurfaceKind::Popup;
+        let pos = Position::new(x, 0);
+        message(module, "DP-1", PointerEvent::PointerMotion { surface, pos })
     }
 
     /// Sends motions at x = 0..count to `module` on DP-1.
@@ -278,5 +288,37 @@ mod tests {
         router.send(motion(ONE, "DP-1", 2));
         assert_eq!(tap.try_recv().ok(), Some(motion(ONE, "DP-1", 1)));
         assert_eq!(tap.try_recv().ok(), Some(motion(ONE, "DP-1", 2)));
+    }
+
+    #[test]
+    fn motions_on_different_surfaces_are_not_folded_together() {
+        let router = PointerRouter::default();
+        let mut inbox = router.register(ONE);
+        router.send(motion(ONE, "DP-1", 1));
+        router.send(popup_motion(ONE, 2));
+        router.send(popup_motion(ONE, 3));
+        let expected = vec![motion(ONE, "DP-1", 1), popup_motion(ONE, 3)];
+        assert_eq!(drain(&mut inbox), expected);
+    }
+
+    #[test]
+    fn dropping_the_router_closes_the_inbox_after_its_queued_messages() {
+        let router = PointerRouter::default();
+        let mut inbox = router.register(ONE);
+        router.send(click(ONE));
+        drop(router);
+        assert_eq!(crate::test_utils::block_on(inbox.recv()), Some(click(ONE)));
+        assert_eq!(crate::test_utils::block_on(inbox.recv()), None);
+    }
+
+    #[test]
+    fn a_message_held_back_by_a_motion_survives_a_cancelled_recv() {
+        let router = PointerRouter::default();
+        let mut inbox = router.register(ONE);
+        router.send(motion(ONE, "DP-1", 1));
+        router.send(click(ONE));
+        assert_eq!(drain_one(&mut inbox), Some(motion(ONE, "DP-1", 1)));
+        router.send(leave(ONE));
+        assert_eq!(drain(&mut inbox), vec![click(ONE), leave(ONE)]);
     }
 }
