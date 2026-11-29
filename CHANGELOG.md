@@ -2,7 +2,7 @@
 
 All notable changes to Cranky are recorded here, newest first. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-Entries are written by hand and list only what a user or a script author sees: commands and flags, the config, the scripting API, behaviour, removals and notable fixes. Each is a line under `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` or `Security`. Internal changes (refactors, tests, lints, CI) are left out. A pull request adds its entry under `## [Unreleased]`; see "Pull requests" in [`CONTRIBUTING.md`](CONTRIBUTING.md). The sections for 0.14.0 and earlier were written after the fact from the git history, so they are a summary; the [GitHub releases](https://github.com/jaoppb/cranky/releases) have the generated notes.
+Entries are written by hand and list only what a user or a script author sees; a breaking change starts with **Breaking:**. A pull request adds its entry under `## [Unreleased]`; "Pull requests" in [`CONTRIBUTING.md`](CONTRIBUTING.md) says when. The sections for 0.14.0 and earlier were written after the fact from the git history, so they are a summary; the [GitHub releases](https://github.com/jaoppb/cranky/releases) have the generated notes.
 
 ## [Unreleased]
 
@@ -19,7 +19,7 @@ Entries are written by hand and list only what a user or a script author sees: c
 - A calendar widget (`calendar` module) opened from the clock popup, built on a new CSS grid element (`ui.grid`).
 - Popups and panels: a popup system with exclusivity (`[popup] behavior`: `global`, `per_monitor`, `per_module`, `per_module_and_monitor`), `[popup] offset` from the bar edge, nested popups, modules embedded in popups with `ui.module`, and Esc closing the focused popup.
 - `[popup] embed` chooses how embedded modules are drawn: `composite` (default) or `subsurface`, which does not render live on Hyprland 0.56.2 and older.
-- A unified global `cranky` API in the Lua and Rhai scripts.
+- A `cranky` global in Lua and Rhai scripts that holds `ui`, `signals`, `config` and `sys`; the bare globals still work.
 - Multi-button `on_click` handlers and systray fallbacks.
 - CSS support: pseudo-classes (`:hover`, `:focus`) with reactive styling, real gradient borders, specificity, cascade layers and `!important`, inheritance of `color`, `font-family` and `font-size`, `var()` and custom properties, `calc()` with percentages, real `em`/`rem` resolution, and `text-align` on text.
 - Native HiDPI scaling.
@@ -29,9 +29,9 @@ Entries are written by hand and list only what a user or a script author sees: c
 
 - The builtin widgets and styles are built into the binary and no longer deployed at start. `~/.local/share/cranky` is no longer read or written by cranky and can be deleted; files in `modules/` and `styles/` of your config directory still take precedence.
 - The config file, `modules/` and `styles/` follow `XDG_CONFIG_HOME` (falling back to `~/.config/cranky` when it is unset, empty or not absolute).
-- The `hour` module is now `clock`: rename `[modules.hour]` to `[modules.clock]` and `hour` to `clock` in `left`, `center` and `right`, and any `hour.lua`/`hour.css` override to `clock.*`.
+- **Breaking:** the `hour` module is now `clock`: rename `[modules.hour]` to `[modules.clock]` and `hour` to `clock` in `left`, `center` and `right`, and any `hour.lua`/`hour.css` override to `clock.*`.
 - Flex containers default to `align-items: stretch`.
-- The local time and time zone come from the new dependency-free `cranky-time` crate instead of `chrono`.
+- **Breaking:** `signals.time` is a fixed 25-byte string in whole seconds with a numeric offset, such as `2026-11-18T08:06:40-03:00`, and no longer carries a fraction of a second. The first 19 characters, which the builtin clock and calendar read, are unchanged.
 - The release binary is stripped, and the `cranky-git` AUR package builds from release tags.
 
 ### Fixed
@@ -52,7 +52,6 @@ Entries are written by hand and list only what a user or a script author sees: c
 - Default stylesheets for the base, hour, workspace, applet, mpris and metrics modules.
 - Lua widgets can build their UI with a new DSL (`flex`, `text`, `progress`, `rect`, `image`, `module`); all built-in Lua widgets now use it.
 - Modules can embed other modules recursively, each rendered as its own subsurface.
-- Debug logs omit binary data by default.
 
 ### Changed
 
@@ -122,13 +121,13 @@ Entries are written by hand and list only what a user or a script author sees: c
 
 ## [0.9.0] - 2026-07-24
 
-### Fixed
-
-- The bar now renders correctly after a monitor is plugged in or out, because active layouts are recalculated.
-
 ### Changed
 
 - Faster handling of D-Bus and system tray events.
+
+### Fixed
+
+- The bar now renders correctly after a monitor is plugged in or out, because active layouts are recalculated.
 
 ## [0.8.0] - 2026-07-18
 
@@ -237,13 +236,13 @@ Release-process changes only; no user-visible changes (fixes AUR package publish
 
 ## [0.1.2] - 2026-04-02
 
-### Changed
-
-- Release packages now include the README and LICENSE.
-
 ### Added
 
 - Arch Linux `PKGBUILD-bin` package that installs a prebuilt release.
+
+### Changed
+
+- Release packages now include the README and LICENSE.
 
 ## [0.1.1] - 2026-04-02
 
