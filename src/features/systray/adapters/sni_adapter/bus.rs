@@ -47,7 +47,8 @@ pub(super) async fn follow_name_owners(tray: TrayItems, conn: Connection) {
                 .as_ref()
                 .is_none_or(|owner| owner.as_str().is_empty())
         {
-            Watcher::remove_by_destination(&tray, args.name()).await;
+            let removed = Watcher::remove_by_destination(&tray, args.name()).await;
+            Watcher::announce_unregistered(&conn, &removed).await;
         }
     }
 }

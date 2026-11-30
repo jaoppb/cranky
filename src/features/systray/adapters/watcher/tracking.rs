@@ -8,7 +8,8 @@ use tracing::Instrument;
 use zbus::Connection;
 
 impl Watcher {
-    /// Tracks a new status notifier item, fetching its initial state and spawning its event loop.
+    /// Tracks a new status notifier item, fetching its initial state, telling the hosts of the
+    /// watcher this connection serves (if any) about it and spawning its event loop.
     ///
     /// # Errors
     ///
@@ -23,38 +24,48 @@ impl Watcher {
             dest = ?address.destination().as_str(),
             path_str = ?address.path().as_str()
         );
-        Self::fetch_and_follow(conn, tray, address)
-            .instrument(span)
-            .await
+        async {
+            let (proxy, id) = Self::fetch(&conn, &tray, address).await?;
+            Self::announce_registered(&conn, &id).await;
+            run_signal_loop(proxy, tray, id.as_str().to_owned()).await;
+            Ok(())
+        }
+        .instrument(span)
+        .await
     }
 
-    async fn fetch_and_follow(
-        conn: Connection,
-        tray: TrayItems,
+    /// Fetches the item at `address`, stores and publishes it, and returns the proxy for its
+    /// signals with its id.
+    async fn fetch(
+        conn: &Connection,
+        tray: &TrayItems,
         address: SystrayAddress,
-    ) -> zbus::Result<()> {
+    ) -> zbus::Result<(StatusNotifierItemProxy<'static>, SystrayId)> {
         let id = address.id();
-        let proxy = signal_proxy(&conn, &address).await?;
-        let item = fetch_systray_item(&conn, address).await;
+        let proxy = signal_proxy(conn, &address).await?;
+        let item = fetch_systray_item(conn, address).await;
         tray.insert_and_publish(id.clone(), item).await;
         log_following(&id);
-        run_signal_loop(proxy, tray, id.as_str().to_owned()).await;
-        Ok(())
+        Ok((proxy, id))
     }
 
-    pub(crate) async fn remove_by_destination(tray: &TrayItems, destination: &str) -> bool {
+    /// Drops every tracked item the bus name `destination` serves and returns their ids.
+    pub(crate) async fn remove_by_destination(
+        tray: &TrayItems,
+        destination: &str,
+    ) -> Vec<SystrayId> {
         let keys_to_remove = ids_at(tray, destination).await;
         if keys_to_remove.is_empty() {
-            return false;
+            return keys_to_remove;
         }
         let mut lock = tray.items().write().await;
-        for key in keys_to_remove {
-            log_removing(&key, destination);
-            lock.remove(&key);
+        for key in &keys_to_remove {
+            log_removing(key, destination);
+            lock.remove(key);
         }
         drop(lock);
         tray.publish().await;
-        true
+        keys_to_remove
     }
 }
 

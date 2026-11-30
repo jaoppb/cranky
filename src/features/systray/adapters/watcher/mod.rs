@@ -1,8 +1,10 @@
+mod announce;
 mod tracking;
 
 use super::tray_items::TrayItems;
 use crate::features::systray::domain::{Destination, ObjectPath, SystrayAddress};
 use tracing::{debug, error};
+use zbus::object_server::SignalEmitter;
 use zbus::{Connection, interface};
 
 /// Which host the watcher reports as registered. Cranky is itself the host, so one is registered
@@ -68,6 +70,11 @@ async fn track_logged(conn: Connection, tray: TrayItems, address: SystrayAddress
     }
 }
 
+/// Logs that a host registered, out of line to keep its caller under `cognitive_complexity`.
+fn log_host_registered(host: HostRegistration, service: &str) {
+    debug!(?host, "Registered SNI host: {service}");
+}
+
 /// Logs that tracking an item failed, out of line to keep its caller under `cognitive_complexity`.
 fn log_track_failed(error: &zbus::Error) {
     error!("Failed to track SNI item: {error}");
@@ -86,9 +93,30 @@ impl Watcher {
             .spawn(track_logged(self.conn.clone(), self.tray.clone(), address));
     }
 
-    fn register_status_notifier_host(&self, service: &str) {
-        debug!(host = ?self.host, "Registered SNI host: {service}");
+    async fn register_status_notifier_host(
+        &self,
+        service: &str,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> zbus::fdo::Result<()> {
+        log_host_registered(self.host, service);
+        Self::status_notifier_host_registered(&emitter).await?;
+        Ok(())
     }
+
+    #[zbus(signal)]
+    async fn status_notifier_item_registered(
+        emitter: &SignalEmitter<'_>,
+        service: &str,
+    ) -> zbus::Result<()>;
+
+    #[zbus(signal)]
+    async fn status_notifier_item_unregistered(
+        emitter: &SignalEmitter<'_>,
+        service: &str,
+    ) -> zbus::Result<()>;
+
+    #[zbus(signal)]
+    async fn status_notifier_host_registered(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 
     #[zbus(property)]
     async fn registered_status_notifier_items(&self) -> Vec<String> {
