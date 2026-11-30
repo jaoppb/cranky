@@ -6,6 +6,8 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-11-29
+
 ### Added
 
 - Command line: `cranky --help` and `cranky --version`; `cranky` and `cranky run` both start the bar, so an existing `exec-once = cranky` keeps working.
@@ -265,7 +267,8 @@ Release-process changes only; no user-visible changes (fixes AUR package publish
 
 - Initial release of the Cranky Wayland bar for Hyprland, with a workspace module that styles the focused monitor.
 
-[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/jaoppb/cranky/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/jaoppb/cranky/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/jaoppb/cranky/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/jaoppb/cranky/compare/v0.11.1...v0.12.0

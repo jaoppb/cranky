@@ -580,7 +580,7 @@ dependencies = [
 
 [[package]]
 name = "cranky"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "arch-lint",
  "async-trait",
@@ -622,11 +622,11 @@ dependencies = [
 
 [[package]]
 name = "cranky-time"
-version = "0.14.0"
+version = "0.15.0"
 
 [[package]]
 name = "cranky-unsafe"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "memmap2",
  "taffy",
