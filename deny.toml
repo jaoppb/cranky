@@ -13,7 +13,6 @@ yanked = "deny"
 # crate may be ignored only when it is transitive and upstream has no fix, and
 # each entry names the issue that removes it.
 ignore = [
-    { id = "RUSTSEC-2026-0249", reason = "smartstring is unmaintained and rhai still depends on it: https://github.com/jaoppb/cranky/issues/36" },
     { id = "RUSTSEC-2026-0192", reason = "ttf-parser is unmaintained and cosmic-text still depends on it through fontdb: https://github.com/jaoppb/cranky/issues/37" },
 ]
 
