@@ -93,6 +93,10 @@ pub(super) struct ModuleRegistry {
     lazy_actor_handles: HashMap<ModuleId, tokio::task::JoinHandle<()>>,
     dbus_subscriptions: Vec<crate::shared::dbus::domain::DBusSubscription>,
     style_to_modules: HashMap<StyleSheetName, HashSet<crate::shared::primitives::ModuleName>>,
+    /// The signals each loaded module subscribes to, so a reload that drops one can recompute
+    /// `active_signals` instead of only ever adding to it.
+    signal_subscriptions: HashMap<ModuleId, Vec<crate::shared::events::signals::SignalKind>>,
+    /// Every signal some loaded module subscribes to, recomputed from `signal_subscriptions`.
     active_signals: HashSet<crate::shared::events::signals::SignalKind>,
     app_env: std::sync::Arc<crate::shared::env::domain::AppEnvironment>,
 }
@@ -112,6 +116,7 @@ impl ModuleRegistry {
             lazy_actor_handles: HashMap::new(),
             dbus_subscriptions: Vec::new(),
             style_to_modules: HashMap::new(),
+            signal_subscriptions: HashMap::new(),
             active_signals: HashSet::new(),
             app_env,
         }
@@ -137,6 +142,7 @@ impl ModuleRegistry {
         self.next_module_id = 0;
         self.dbus_subscriptions.clear();
         self.style_to_modules.clear();
+        self.signal_subscriptions.clear();
         self.active_signals.clear();
     }
 
@@ -191,7 +197,7 @@ impl ModuleRegistry {
         let module = self.instantiate_module(config, full_config)?;
 
         self.record_dbus_subscriptions(module.as_ref());
-        self.record_signal_subscriptions(module.as_ref());
+        self.record_signal_subscriptions(id, module.as_ref());
 
         let mod_styles = module.styles();
         log_style_dependencies(config, id, mod_styles);
@@ -243,11 +249,17 @@ impl ModuleRegistry {
         }
     }
 
-    /// Marks the signals `module` subscribes to as active.
-    fn record_signal_subscriptions(&mut self, module: &dyn AnyModulePort) {
-        for sub in module.subscriptions() {
-            self.active_signals.insert(*sub);
-        }
+    /// Records the signals `module`, loaded as `id`, subscribes to, replacing what an earlier
+    /// module under `id` subscribed to, and recomputes the active signals from every module.
+    fn record_signal_subscriptions(&mut self, id: ModuleId, module: &dyn AnyModulePort) {
+        self.signal_subscriptions
+            .insert(id, module.subscriptions().to_vec());
+        self.active_signals = self
+            .signal_subscriptions
+            .values()
+            .flatten()
+            .copied()
+            .collect();
     }
 
     /// Lists the module `name` among the users of each sheet in `styles`.
@@ -681,7 +693,7 @@ impl<
         for (id, cfg) in self.configs_named(name) {
             let module = self.instantiate_module(&cfg, config)?;
             self.record_style_dependencies(cfg.name(), module.styles());
-            self.record_signal_subscriptions(module.as_ref());
+            self.record_signal_subscriptions(id, module.as_ref());
 
             let (sender, _) = self.spawn_site_actor(LoadedModule { id, module }, deps);
             new_senders.insert(id, sender);

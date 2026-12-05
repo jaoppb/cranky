@@ -148,3 +148,29 @@ fn a_reload_reports_an_unsupported_engine() {
     };
     assert_eq!(result.err(), Some(expected));
 }
+
+/// A Lua module script that subscribes to metrics and renders nothing.
+const METRICS_MODULE: &str = r#"
+    function metadata() return { subscriptions = { "metrics" }, styles = {} } end
+    function render(monitor) return ui.text("") end
+"#;
+
+/// A reload whose new script no longer subscribes to a signal drops that signal from the
+/// active ones, so the adapter supervisor can stop its adapter.
+#[test]
+fn a_reload_that_drops_a_subscription_drops_it_from_the_active_signals() {
+    crate::test_utils::block_on(async {
+        let home = crate::test_utils::TestHome::new("registry");
+        write_user_module(home.path(), "meter.lua", METRICS_MODULE);
+        let (mut registry, config, deps) = loaded_with(&home, "meter");
+        assert!(registry.active_signals.contains(&SignalKind::Metrics));
+
+        write_user_module(home.path(), "meter.lua", PLAIN_MODULE);
+        let meter = ModuleName::new("meter");
+        registry
+            .reload_module(&meter, ModuleSetup::new(&config, &deps))
+            .unwrap();
+
+        assert!(!registry.active_signals.contains(&SignalKind::Metrics));
+    });
+}
