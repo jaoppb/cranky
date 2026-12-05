@@ -468,18 +468,14 @@ impl<
         self.read_model.module_keys = self.registry.module_keys();
     }
 
-    /// Starts, through the adapter supervisor once it is wired in, the adapter behind every
-    /// signal a loaded module subscribes to.
+    /// Through the adapter supervisor once it is wired in, stops the adapters no loaded module
+    /// subscribes to any more and starts the adapter behind every signal one subscribes to.
     async fn ensure_active_adapters(&mut self) {
         let Some(supervisor) = self.adapter_supervisor.as_mut() else {
             return;
         };
-        let kinds: Vec<_> = self
-            .registry
-            .active_signal_subscriptions()
-            .iter()
-            .copied()
-            .collect();
+        let kinds = self.registry.active_signal_subscriptions().clone();
+        supervisor.release_unused(&kinds);
         for kind in kinds {
             supervisor.ensure(kind).await;
         }

@@ -25,6 +25,8 @@ pub(super) struct AdapterSupervisor {
     metrics_config: MetricsConfig,
     dbus_conn: Arc<dyn DbusConnectionPort>,
     started: HashSet<SignalKind>,
+    /// The running metrics sampler, aborted once no module subscribes to metrics.
+    metrics_task: Option<tokio::task::JoinHandle<()>>,
 }
 
 impl AdapterSupervisor {
@@ -41,6 +43,7 @@ impl AdapterSupervisor {
             metrics_config,
             dbus_conn,
             started: HashSet::new(),
+            metrics_task: None,
         }
     }
 
@@ -61,7 +64,10 @@ impl AdapterSupervisor {
     /// which is treated as terminal for the session rather than retried on
     /// every render (see `SPEC.md`'s Risks: a signal whose adapter refuses
     /// to start leaves its subscriber silently blank).
+    ///
+    /// A metrics sampler that has ended, or was stopped by `release_unused`, is started again.
     pub(crate) async fn ensure(&mut self, kind: SignalKind) {
+        self.forget_ended_metrics();
         if !self.started.insert(kind) {
             return;
         }
@@ -86,10 +92,35 @@ impl AdapterSupervisor {
         }
     }
 
-    /// Starts the metrics sampler with the `[metrics]` settings the supervisor was built with.
-    fn start_metrics(&self) {
+    /// Stops the adapters whose signal no loaded module subscribes to any more, so a later
+    /// `ensure` starts them again. Only the metrics sampler is stopped this way.
+    pub(crate) fn release_unused(&mut self, active: &HashSet<SignalKind>) {
+        if active.contains(&SignalKind::Metrics) {
+            return;
+        }
+        if let Some(task) = self.metrics_task.take() {
+            task.abort();
+            self.started.remove(&SignalKind::Metrics);
+        }
+    }
+
+    /// Forgets a metrics sampler whose task has ended, so `ensure` starts a new one.
+    fn forget_ended_metrics(&mut self) {
+        if self
+            .metrics_task
+            .as_ref()
+            .is_some_and(tokio::task::JoinHandle::is_finished)
+        {
+            self.metrics_task = None;
+            self.started.remove(&SignalKind::Metrics);
+        }
+    }
+
+    /// Starts the metrics sampler with the `[metrics]` settings the supervisor was built with,
+    /// and keeps its task so it can be stopped.
+    fn start_metrics(&mut self) {
         let adapter = SysinfoAdapter::new(self.metrics_config.clone(), self.hub.clone());
-        adapter.start();
+        self.metrics_task = Some(adapter.start());
     }
 
     /// Spawns the Hyprland event loop that feeds the hub, in its own `hyprland_adapter` span.
@@ -210,6 +241,53 @@ mod tests {
             assert_eq!(alive_tasks().checked_sub(before), Some(2), "time");
             supervisor.ensure(SignalKind::Hyprland).await;
             assert_eq!(alive_tasks().checked_sub(before), Some(3), "hyprland");
+        });
+    }
+
+    /// Once no module subscribes to metrics, the sampler's task is stopped, and a later
+    /// `ensure` starts a fresh one.
+    #[test]
+    fn test_release_unused_stops_the_sampler_and_ensure_restarts_it() {
+        crate::test_utils::block_on(async {
+            let hub = Arc::new(SignalHub::new(Config::default()));
+            let mut supervisor = disconnected_supervisor(&hub);
+            let before = alive_tasks();
+            supervisor.ensure(SignalKind::Metrics).await;
+            supervisor.release_unused(&HashSet::from([SignalKind::Metrics]));
+            assert_eq!(
+                alive_tasks().checked_sub(before),
+                Some(1),
+                "still subscribed"
+            );
+
+            supervisor.release_unused(&HashSet::new());
+            tokio::task::yield_now().await;
+            assert_eq!(alive_tasks(), before, "stopped");
+            assert!(!supervisor.started.contains(&SignalKind::Metrics));
+
+            supervisor.ensure(SignalKind::Metrics).await;
+            assert_eq!(alive_tasks().checked_sub(before), Some(1), "restarted");
+        });
+    }
+
+    /// A sampler whose task ended on its own is started again by the next `ensure`.
+    #[test]
+    fn test_ensure_restarts_a_sampler_that_ended() {
+        crate::test_utils::block_on(async {
+            let hub = Arc::new(SignalHub::new(Config::default()));
+            let mut supervisor = disconnected_supervisor(&hub);
+            supervisor.ensure(SignalKind::Metrics).await;
+            let ended = supervisor.metrics_task.take().unwrap();
+            ended.abort();
+            let _ = ended.await;
+            supervisor.metrics_task = Some(tokio::spawn(std::future::ready(())));
+            tokio::task::yield_now().await;
+
+            let before = alive_tasks();
+            supervisor.ensure(SignalKind::Metrics).await;
+
+            assert_eq!(alive_tasks().checked_sub(before), Some(1));
+            assert!(!supervisor.metrics_task.as_ref().unwrap().is_finished());
         });
     }
 

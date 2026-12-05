@@ -259,3 +259,25 @@ fn test_ensure_lazy_spawn_keeps_the_spawned_actor() {
         assert!(hub.module_errors_rx().borrow().is_empty());
     });
 }
+
+/// Once no loaded module subscribes to metrics any more, bringing the adapters in line with the
+/// modules stops the metrics sampler, so `ensure` would start it again.
+#[test]
+fn test_ensure_active_adapters_stops_the_sampler_no_module_subscribes_to() {
+    crate::test_utils::block_on(async {
+        let (mut app, hub) = app_over(Config::default(), FakeRegistry::default());
+        let home = crate::test_utils::TestHome::new("state-release-adapters");
+        let mut supervisor = AdapterSupervisor::new(
+            hub,
+            home.env(),
+            Arc::new(crate::shared::dbus::ports::DisconnectedBus),
+        );
+        supervisor.ensure(SignalKind::Metrics).await;
+        app.set_adapter_supervisor(supervisor);
+
+        app.ensure_active_adapters().await;
+
+        let supervisor = app.adapter_supervisor.as_ref().unwrap();
+        assert!(!supervisor.has_started(SignalKind::Metrics));
+    });
+}

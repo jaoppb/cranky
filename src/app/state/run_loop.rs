@@ -151,7 +151,7 @@ impl<
         match wakeup {
             Wakeup::DisplayEvents(res) => Self::dispatch_display_events(res, &mut ports.display)?,
             Wakeup::Queued(queued) => self.handle_queued(queued, ports).await,
-            Wakeup::Signal(change) => self.handle_signal_change(change, &mut ports.display),
+            Wakeup::Signal(change) => self.handle_signal_change(change, &mut ports.display).await,
         }
         Ok(())
     }
@@ -172,15 +172,26 @@ impl<
                 self.handle_layout_events(layout_event, display).await;
             }
             Queued::Interface(ui_cmd) => self.handle_ui_commands(ui_cmd, sni).await,
-            Queued::System(sys_cmd) => self.handle_system_commands(sys_cmd, display),
+            Queued::System(sys_cmd) => {
+                self.handle_system_commands(sys_cmd, display);
+                self.ensure_active_adapters().await;
+            }
             Queued::Control(request) => self.handle_control_request(request, display),
         }
     }
 
-    /// Hands a signal change to its handler.
-    fn handle_signal_change(&mut self, change: SignalChange, display: &mut impl DisplayServerPort) {
+    /// Hands a signal change to its handler; after a configuration reload, the adapters follow
+    /// the signals the reloaded modules subscribe to.
+    async fn handle_signal_change(
+        &mut self,
+        change: SignalChange,
+        display: &mut impl DisplayServerPort,
+    ) {
         match change {
-            SignalChange::Config(new_config) => self.handle_config_changed(*new_config),
+            SignalChange::Config(new_config) => {
+                self.handle_config_changed(*new_config);
+                self.ensure_active_adapters().await;
+            }
             SignalChange::Hyprland(state) => self.handle_hyprland_changed(&state, display),
             SignalChange::MonitorScales => self.prune_removed_monitors(),
         }
