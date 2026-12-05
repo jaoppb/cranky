@@ -105,7 +105,7 @@ fn test_time_signal_is_whole_second_rfc_3339_with_a_numeric_offset() {
         fn subscriptions() { return [\"time\"]; }
         fn refresh() {}
         fn render(monitor) {
-            return ui.text(signals.time);
+            return ui.text(signals.time.rfc3339);
         }
     ";
     let mut module = RhaiModule::new("time_text".into(), source).unwrap();

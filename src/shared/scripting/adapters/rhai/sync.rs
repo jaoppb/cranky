@@ -2,6 +2,7 @@ use super::helpers::monitor_info_to_rhai_map;
 use super::script::RhaiScript;
 use crate::shared::events::signals::{SignalHub, SignalKind};
 use crate::shared::primitives::ScriptMonitorInfo;
+use crate::shared::scripting::adapters::time_table::TimeTable;
 use rhai::{Dynamic, Engine};
 use tokio::sync::watch;
 
@@ -75,8 +76,8 @@ impl SignalsMap<'_> {
     fn publish(&mut self, hub: &SignalHub, signal: SignalKind) {
         match signal {
             SignalKind::Time => {
-                let time = hub.time_rx().borrow().to_string();
-                self.map.insert("time".into(), Dynamic::from(time));
+                let time = snapshot(&hub.time_rx());
+                self.insert_converted("time", &TimeTable::new(&time));
             }
             SignalKind::Hyprland => {
                 self.insert_converted("hyprland", &snapshot(&hub.hyprland_rx()));

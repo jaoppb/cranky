@@ -53,14 +53,17 @@ function on_popup_dismiss(mon)
 end
 
 function refresh()
-	if signals.time then
-		local y, m, d, h, min, s = signals.time:match("^(%d+)%-(%d+)%-(%d+)T(%d+):(%d+):(%d+)")
-		if y then
-			local ts = os.time({ year = y, month = m, day = d, hour = h, min = min, sec = s })
-			time_str = os.date(format, ts)
-		else
-			time_str = signals.time
-		end
+	local time = signals.time
+	if type(time) == "table" then
+		local ts = os.time({
+			year = time.year,
+			month = time.month,
+			day = time.day,
+			hour = time.hour,
+			min = time.minute,
+			sec = time.second,
+		})
+		time_str = os.date(format, ts)
 	else
 		time_str = os.date(format)
 	end

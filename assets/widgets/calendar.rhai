@@ -62,43 +62,15 @@ fn reset_today() {
     view_month = today_month;
 }
 
-fn parse_dec(s) {
-    let val = 0;
-    let i = 0;
-    while i < s.len() {
-        let ch = s.sub_string(i, 1);
-        if ch == "0" { val = val * 10 + 0; }
-        else if ch == "1" { val = val * 10 + 1; }
-        else if ch == "2" { val = val * 10 + 2; }
-        else if ch == "3" { val = val * 10 + 3; }
-        else if ch == "4" { val = val * 10 + 4; }
-        else if ch == "5" { val = val * 10 + 5; }
-        else if ch == "6" { val = val * 10 + 6; }
-        else if ch == "7" { val = val * 10 + 7; }
-        else if ch == "8" { val = val * 10 + 8; }
-        else if ch == "9" { val = val * 10 + 9; }
-        i = i + 1;
-    }
-    val
-}
-
 fn refresh() {
-    if "time" in signals && signals.time != () {
-        let t = signals.time.to_string();
-        if t.len() >= 10 {
-            let y_str = t.sub_string(0, 4);
-            let m_str = t.sub_string(5, 2);
-            let d_str = t.sub_string(8, 2);
-            let ny = parse_dec(y_str);
-            let nm = parse_dec(m_str);
-            let nd = parse_dec(d_str);
-            today_year = ny;
-            today_month = nm;
-            today_day = nd;
-            if view_year == 0 {
-                view_year = ny;
-                view_month = nm;
-            }
+    if "time" in signals && type_of(signals.time) == "map" {
+        let time = signals.time;
+        today_year = time.year;
+        today_month = time.month;
+        today_day = time.day;
+        if view_year == 0 {
+            view_year = time.year;
+            view_month = time.month;
         }
     }
 }

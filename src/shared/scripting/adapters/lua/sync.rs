@@ -2,6 +2,7 @@
 use super::convert::to_lua;
 use super::userdata::LuaMonitor;
 use crate::shared::events::signals::{SignalHub, SignalKind};
+use crate::shared::scripting::adapters::time_table::TimeTable;
 use mlua::{Function, Lua};
 use std::time::Instant;
 use tokio::sync::watch;
@@ -62,8 +63,8 @@ impl SignalsTable<'_> {
     fn publish(&self, hub: &SignalHub, signal: SignalKind) -> mlua::Result<()> {
         match signal {
             SignalKind::Time => {
-                let time = hub.time_rx().borrow().to_string();
-                self.table.set("time", time)
+                let time = snapshot(&hub.time_rx());
+                self.set_converted("time", &TimeTable::new(&time))
             }
             SignalKind::Hyprland => self.set_converted("hyprland", &snapshot(&hub.hyprland_rx())),
             SignalKind::DBus => self.set_converted("dbus", snapshot(&hub.dbus_rx()).properties()),

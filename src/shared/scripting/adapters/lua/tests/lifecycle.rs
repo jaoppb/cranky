@@ -141,7 +141,7 @@ const TIME_TEXT_SOURCE: &str = r#"
         function init() end
         function metadata() return { subscriptions = { "time" }, styles = {} } end
         function refresh() end
-        function render(monitor) return ui.text({ text = signals.time }) end
+        function render(monitor) return ui.text({ text = signals.time.rfc3339 }) end
     "#;
 
 #[test]

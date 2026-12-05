@@ -15,7 +15,7 @@ fn test_rhai_refresh_publishes_time_and_metrics_only_when_changed() {
     module.refresh(&hub, &[SignalKind::Mpris]);
     assert_eq!(rendered_text(&module, "DP-1"), "()|()|map");
     module.refresh(&hub, &[SignalKind::Time, SignalKind::Metrics]);
-    assert_eq!(rendered_text(&module, "DP-1"), "string|map|map");
+    assert_eq!(rendered_text(&module, "DP-1"), "map|map|map");
 }
 
 #[test]
@@ -26,7 +26,7 @@ fn test_rhai_refresh_keeps_what_the_script_added_to_signals_and_sys() {
            fn render(monitor) { ui.text(`${signals.custom}|${sys.monitors.extra}|${cranky.sys.monitors.extra}|${cranky.signals.custom}|${type_of(cranky.signals.time)}`) }"#,
     );
     module.refresh(&SignalHub::new(Config::default()), &[SignalKind::Time]);
-    assert_eq!(rendered_text(&module, "DP-1"), "kept|5|5|kept|string");
+    assert_eq!(rendered_text(&module, "DP-1"), "kept|5|5|kept|map");
 }
 
 #[test]
@@ -38,7 +38,7 @@ fn test_rhai_refresh_without_a_cranky_map_still_publishes_and_refreshes() {
            fn render(monitor) { ui.text(`${type_of(cranky)}|${type_of(signals.time)}|${refreshed}`) }"#,
     );
     module.refresh(&SignalHub::new(Config::default()), &[SignalKind::Time]);
-    assert_eq!(rendered_text(&module, "DP-1"), "i64|string|yes");
+    assert_eq!(rendered_text(&module, "DP-1"), "i64|map|yes");
 }
 
 #[test]
@@ -50,7 +50,7 @@ fn test_rhai_refresh_sees_the_signals_and_sys_mirrored_into_cranky() {
            fn render(monitor) { ui.text(seen) }"#,
     );
     module.refresh(&SignalHub::new(Config::default()), &[SignalKind::Time]);
-    assert_eq!(rendered_text(&module, "DP-1"), "string|array");
+    assert_eq!(rendered_text(&module, "DP-1"), "map|array");
 }
 
 #[test]
