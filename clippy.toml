@@ -41,20 +41,21 @@ excessive-nesting-threshold = 3
 allowed-duplicate-crates = [
     "font-types",
     "fontdb",
-    "getrandom",
     "harfrust",
     "miniz_oxide",
     "phf",
     "phf_generator",
     "phf_shared",
     "read-fonts",
-    "roxmltree",
     "skrifa",
     "syn",
     "thiserror",
     "thiserror-impl",
-    # Pulled only on targets `deny.toml` does not evaluate (UEFI and Windows), so
-    # they have no `skip` entry there; clippy reads the lockfile for every target.
+    # Pulled only on targets `deny.toml` does not evaluate (Redox, UEFI, WASI and
+    # Windows), so they have no `skip` entry there; clippy reads the lockfile for
+    # every target.
+    "getrandom",
     "r-efi",
+    "windows-link",
     "windows-sys",
 ]
