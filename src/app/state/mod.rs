@@ -111,14 +111,14 @@ impl ModuleReceivers {
 /// subscriptions the modules asked for, registered when the loop starts, and
 /// the systray host that UI commands trigger item actions on.
 pub(super) struct BusAdapters<S> {
-    subscriptions: crate::shared::dbus::subscription_manager::DbusSubscriptionManager,
+    subscriptions: cranky_dbus::subscription_manager::DbusSubscriptionManager,
     systray: S,
 }
 
 impl<S> BusAdapters<S> {
     #[must_use]
     pub(crate) const fn new(
-        subscriptions: crate::shared::dbus::subscription_manager::DbusSubscriptionManager,
+        subscriptions: cranky_dbus::subscription_manager::DbusSubscriptionManager,
         systray: S,
     ) -> Self {
         Self {

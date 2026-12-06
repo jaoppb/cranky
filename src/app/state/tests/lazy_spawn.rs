@@ -86,7 +86,7 @@ fn test_ensure_lazy_spawn_starts_the_adapters_the_modules_subscribe_to() {
         app.set_adapter_supervisor(AdapterSupervisor::new(
             hub.clone(),
             home.env(),
-            Arc::new(crate::shared::dbus::ports::DisconnectedBus),
+            Arc::new(cranky_dbus::ports::DisconnectedBus),
         ));
         let mut time_rx = hub.time_rx();
 
@@ -270,7 +270,7 @@ fn test_ensure_active_adapters_stops_the_sampler_no_module_subscribes_to() {
         let mut supervisor = AdapterSupervisor::new(
             hub,
             home.env(),
-            Arc::new(crate::shared::dbus::ports::DisconnectedBus),
+            Arc::new(cranky_dbus::ports::DisconnectedBus),
         );
         supervisor.ensure(SignalKind::Metrics).await;
         app.set_adapter_supervisor(supervisor);

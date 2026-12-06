@@ -7,13 +7,13 @@ use async_trait::async_trait;
 use tokio::sync::{mpsc, watch};
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
-use crate::shared::dbus::domain::{
+use crate::shared::events::state::mpris::MprisState;
+use cranky_dbus::domain::{
     BusObject, BusType, DBusSubscription, DBusValue, Destination, Interface, NameChangedStream,
     NameOwnerChanged, PropertiesMap, PropertyChangedStream, PropertyName, QualifiedMember,
     SignalStream,
 };
-use crate::shared::dbus::ports::{DbusConnectionError, DbusConnectionPort};
-use crate::shared::events::state::mpris::MprisState;
+use cranky_dbus::ports::{DbusConnectionError, DbusConnectionPort};
 
 /// One `PropertiesChanged` signal: the interface and the properties it carries.
 pub(super) type Change = (Interface, PropertiesMap);

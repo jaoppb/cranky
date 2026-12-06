@@ -5,22 +5,30 @@ use tokio::sync::watch;
 use tokio_stream::StreamExt;
 use tracing::debug;
 
-use crate::shared::dbus::domain::{
+use crate::domain::{
     BusObject, DBusState, DBusSubscription, Path, PropertyChangedStream, SignalStream,
 };
-use crate::shared::dbus::ports::{DbusConnectionError, DbusConnectionPort};
+use crate::ports::{DbusConnectionError, DbusConnectionPort};
 
-pub(crate) struct DbusSubscriptionManager {
+/// Turns the subscriptions modules ask for into streams that update a `DBus` state channel.
+pub struct DbusSubscriptionManager {
     conn: Arc<dyn DbusConnectionPort>,
     dbus_tx: watch::Sender<DBusState>,
 }
 
+impl std::fmt::Debug for DbusSubscriptionManager {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("DbusSubscriptionManager")
+            .field("dbus_tx", &self.dbus_tx)
+            .finish_non_exhaustive()
+    }
+}
+
 impl DbusSubscriptionManager {
+    /// Subscribes through `conn` and publishes what arrives on `dbus_tx`.
     #[must_use]
-    pub(crate) const fn new(
-        conn: Arc<dyn DbusConnectionPort>,
-        dbus_tx: watch::Sender<DBusState>,
-    ) -> Self {
+    pub const fn new(conn: Arc<dyn DbusConnectionPort>, dbus_tx: watch::Sender<DBusState>) -> Self {
         Self { conn, dbus_tx }
     }
 
@@ -29,7 +37,7 @@ impl DbusSubscriptionManager {
     /// # Errors
     ///
     /// Returns `DbusConnectionError` if subscribing on the underlying `DBus` connection fails.
-    pub(crate) async fn subscribe(&self, sub: DBusSubscription) -> Result<(), DbusConnectionError> {
+    pub async fn subscribe(&self, sub: DBusSubscription) -> Result<(), DbusConnectionError> {
         let is_properties_changed = sub
             .member()
             .is_some_and(|member| member.as_str() == "PropertiesChanged");
@@ -127,12 +135,12 @@ mod tests {
     use tokio::sync::watch;
 
     use super::DbusSubscriptionManager;
-    use crate::shared::dbus::domain::{
+    use crate::domain::{
         BusObject, BusType, DBusState, DBusSubscription, DBusValue, Destination, Interface, Member,
         NameChangedStream, Path, PropertiesMap, PropertyChangedStream, PropertyName,
         QualifiedMember, SignalStream,
     };
-    use crate::shared::dbus::ports::{DbusConnectionError, DbusConnectionPort, DisconnectedBus};
+    use crate::ports::{DbusConnectionError, DbusConnectionPort, DisconnectedBus};
 
     /// A bus that replays canned signals and records what it was asked to subscribe to.
     #[derive(Default)]

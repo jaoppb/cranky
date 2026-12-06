@@ -8,12 +8,12 @@ use tokio::sync::mpsc;
 use tokio_stream::StreamExt;
 use zbus::Connection;
 
-use crate::shared::dbus::domain::{
+use crate::domain::{
     BusObject, BusType, DBusSubscription, DBusValue, Destination, Interface, Member,
     NameChangedStream, NameOwnerChanged, Path, PropertiesMap, PropertyChangedStream, PropertyName,
     SignalStream,
 };
-use crate::shared::dbus::ports::DbusConnectionError;
+use crate::ports::DbusConnectionError;
 
 use super::adapter::{Connected, ZbusConnectionAdapter};
 use super::methods::parse_value;

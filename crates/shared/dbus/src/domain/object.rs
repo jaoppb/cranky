@@ -21,18 +21,21 @@ impl BusObject {
         }
     }
 
+    /// The bus the object is on.
     #[must_use]
-    pub(crate) const fn bus(&self) -> BusType {
+    pub const fn bus(&self) -> BusType {
         self.bus
     }
 
+    /// The bus name that owns the object.
     #[must_use]
-    pub(crate) const fn destination(&self) -> &Destination {
+    pub const fn destination(&self) -> &Destination {
         &self.destination
     }
 
+    /// The object's path on the bus.
     #[must_use]
-    pub(crate) const fn path(&self) -> &Path {
+    pub const fn path(&self) -> &Path {
         &self.path
     }
 }

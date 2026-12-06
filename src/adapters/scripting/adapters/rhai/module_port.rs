@@ -47,7 +47,7 @@ impl AnyModulePort for RhaiModule {
         &self.cached_subs
     }
 
-    fn dbus_subscriptions(&self) -> &[crate::shared::dbus::domain::DBusSubscription] {
+    fn dbus_subscriptions(&self) -> &[cranky_dbus::domain::DBusSubscription] {
         &self.cached_dbus_subs
     }
 

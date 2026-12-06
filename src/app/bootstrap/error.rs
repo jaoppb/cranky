@@ -4,7 +4,7 @@ use crate::app::cli::{CliError, EjectError};
 use crate::app::state::AppError;
 use crate::features::control::adapters::{ClientError, EndpointError};
 use crate::shared::config::adapters::ConfigAdapterError;
-use crate::shared::dbus::ports::DbusConnectionError;
+use cranky_dbus::ports::DbusConnectionError;
 use cranky_env::domain::InstanceNameError;
 use cranky_env::ports::EnvironmentError;
 use std::process::ExitCode;

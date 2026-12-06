@@ -2,8 +2,8 @@ use super::BootError;
 use crate::app::adapter_supervisor::AdapterSupervisor;
 use crate::features::systray::adapters::SniAdapter;
 use crate::features::systray::ports::SniPort;
-use crate::shared::dbus::ports::DbusConnectionPort;
 use crate::shared::events::signals::{SignalHub, SignalKind};
+use cranky_dbus::ports::DbusConnectionPort;
 use cranky_env::domain::AppEnvironment;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -37,7 +37,7 @@ pub(super) async fn init_secondary_adapters(
 > {
     let conn = connect_bus().await?;
 
-    let dbus_manager = crate::shared::dbus::subscription_manager::DbusSubscriptionManager::new(
+    let dbus_manager = cranky_dbus::subscription_manager::DbusSubscriptionManager::new(
         conn.clone(),
         hub.dbus_tx(),
     );
@@ -59,7 +59,7 @@ pub(super) async fn init_secondary_adapters(
 ///
 /// Returns [`BootError::DbusConnection`] when the connection cannot be set up.
 async fn connect_bus() -> Result<Arc<dyn DbusConnectionPort>, BootError> {
-    let conn_adapter = crate::shared::dbus::adapters::connection::ZbusConnectionAdapter::new()
+    let conn_adapter = cranky_dbus::adapters::connection::ZbusConnectionAdapter::new()
         .connect()
         .await
         .map_err(BootError::DbusConnection)?;
@@ -116,7 +116,7 @@ fn claim_systray(supervisor: &mut AdapterSupervisor, active_signals: &HashSet<Si
 mod tests {
     use super::*;
     use crate::shared::config::domain::Config;
-    use crate::shared::dbus::ports::DisconnectedBus;
+    use cranky_dbus::ports::DisconnectedBus;
 
     /// A supervisor over a fresh hub and a bus that refuses every call.
     fn supervisor(home: &cranky_test_utils::TestHome) -> AdapterSupervisor {

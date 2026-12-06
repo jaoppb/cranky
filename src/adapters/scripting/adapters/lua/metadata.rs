@@ -5,8 +5,8 @@ use crate::adapters::scripting::adapters::subscriptions::{
 use crate::features::module_runtime::ports::ModuleInitError;
 use crate::features::render::styling::domain::StyleSheetName;
 use crate::shared::config::domain::{ModuleConfig, RootConfig};
-use crate::shared::dbus::domain::{DBusSubscription, Destination, Interface, Member, Path};
 use crate::shared::events::signals::SignalKind;
+use cranky_dbus::domain::{DBusSubscription, Destination, Interface, Member, Path};
 use mlua::{Function, Lua};
 
 pub(super) fn setup_config_tables(

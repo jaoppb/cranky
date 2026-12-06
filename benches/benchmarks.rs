@@ -37,8 +37,8 @@ use cranky::shared::canvas::ports::draw::{BorderStroke, PaintTarget, RoundedRect
 use cranky::shared::canvas::ports::text::Font;
 use cranky::shared::canvas::ports::text::{TextFont, TextPlacement, TextRun};
 use cranky::shared::config::domain::{AxisMargins, Config, FontFamily, FontSize, ModuleConfig};
-use cranky::shared::dbus::domain::DBusSubscription;
 use cranky::shared::events::signals::{SignalHub, SignalKind};
+use cranky_dbus::domain::DBusSubscription;
 use cranky_primitives::color::{Color, DrawingColor};
 use cranky_primitives::geometry::{LogicalPx, Position, Rect, Scale, Size};
 use cranky_primitives::{FunctionName, ModuleOptions, MonitorId, SizeConstraint, TextAlignment};

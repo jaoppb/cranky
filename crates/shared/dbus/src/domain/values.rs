@@ -33,8 +33,9 @@ pub enum DBusValue {
 pub struct PropertiesMap(HashMap<PropertyName, DBusValue>);
 
 impl PropertiesMap {
+    /// Wraps the properties of one interface as given.
     #[must_use]
-    pub(crate) const fn new(inner: HashMap<PropertyName, DBusValue>) -> Self {
+    pub const fn new(inner: HashMap<PropertyName, DBusValue>) -> Self {
         Self(inner)
     }
 
@@ -59,19 +60,22 @@ impl<'a> IntoIterator for &'a PropertiesMap {
     }
 }
 
+/// The properties of every watched D-Bus object, as the hub publishes them to modules.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-pub(crate) struct DBusState {
+pub struct DBusState {
     properties: HashMap<String, DBusValue>,
 }
 
 impl DBusState {
+    /// Wraps the properties as collected; nothing is validated.
     #[must_use]
-    pub(crate) const fn new(properties: HashMap<String, DBusValue>) -> Self {
+    pub const fn new(properties: HashMap<String, DBusValue>) -> Self {
         Self { properties }
     }
 
+    /// The properties keyed by the object path and name they were reported under.
     #[must_use]
-    pub(crate) const fn properties(&self) -> &HashMap<String, DBusValue> {
+    pub const fn properties(&self) -> &HashMap<String, DBusValue> {
         &self.properties
     }
 }

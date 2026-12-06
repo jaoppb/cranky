@@ -183,7 +183,7 @@ pub(crate) trait ModuleRegistryPort<
 
     async fn register_dbus_subscriptions(
         &self,
-        dbus: &mut crate::shared::dbus::subscription_manager::DbusSubscriptionManager,
+        dbus: &mut cranky_dbus::subscription_manager::DbusSubscriptionManager,
     );
 
     fn active_signal_subscriptions(&self) -> &std::collections::HashSet<SignalKind>;

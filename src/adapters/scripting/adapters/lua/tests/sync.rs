@@ -26,10 +26,10 @@ fn hub_with_signals() -> SignalHub {
         })
         .unwrap();
     hub.dbus_tx()
-        .send(crate::shared::dbus::domain::DBusState::new(
+        .send(cranky_dbus::domain::DBusState::new(
             std::collections::HashMap::from([(
                 "org.example.Volume".to_string(),
-                crate::shared::dbus::domain::DBusValue::Int(42),
+                cranky_dbus::domain::DBusValue::Int(42),
             )]),
         ))
         .unwrap();

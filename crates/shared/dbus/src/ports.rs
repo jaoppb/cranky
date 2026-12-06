@@ -1,6 +1,6 @@
 //! The port every `DBus` consumer talks to, and its error type.
 
-use crate::shared::dbus::domain::{
+use crate::domain::{
     BusObject, BusType, DBusSubscription, DBusValue, Destination, Interface, NameChangedStream,
     PropertiesMap, PropertyChangedStream, QualifiedMember, SignalStream,
 };
@@ -92,10 +92,9 @@ pub trait DbusConnectionPort: Send + Sync {
 }
 
 /// A bus with no connection: every request fails with `NotInitialized`.
-#[cfg(test)]
-pub(crate) struct DisconnectedBus;
+#[derive(Debug)]
+pub struct DisconnectedBus;
 
-#[cfg(test)]
 #[async_trait]
 impl DbusConnectionPort for DisconnectedBus {
     async fn call_method(

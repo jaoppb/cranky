@@ -63,11 +63,10 @@ fn test_module_registry_register_dbus() {
         let (registry, config) = loaded(home.env(), BAR_WITH_CLOCK);
 
         let hub = std::sync::Arc::new(crate::shared::events::signals::SignalHub::new(config));
-        let mut dbus_manager =
-            crate::shared::dbus::subscription_manager::DbusSubscriptionManager::new(
-                std::sync::Arc::new(crate::shared::dbus::ports::DisconnectedBus),
-                hub.dbus_tx(),
-            );
+        let mut dbus_manager = cranky_dbus::subscription_manager::DbusSubscriptionManager::new(
+            std::sync::Arc::new(cranky_dbus::ports::DisconnectedBus),
+            hub.dbus_tx(),
+        );
         TestRegistryPort::register_dbus_subscriptions(&registry, &mut dbus_manager).await;
     });
 }

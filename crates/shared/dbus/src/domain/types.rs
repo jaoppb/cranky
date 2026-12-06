@@ -42,8 +42,9 @@ impl Path {
         Self(val.into())
     }
 
+    /// The name as given.
     #[must_use]
-    pub(crate) fn as_str(&self) -> &str {
+    pub fn as_str(&self) -> &str {
         &self.0
     }
 }
@@ -59,8 +60,9 @@ impl Interface {
         Self(val.into())
     }
 
+    /// The interface name as given.
     #[must_use]
-    pub(crate) fn as_str(&self) -> &str {
+    pub fn as_str(&self) -> &str {
         &self.0
     }
 }
@@ -76,8 +78,9 @@ impl Member {
         Self(val.into())
     }
 
+    /// The member name as given.
     #[must_use]
-    pub(crate) fn as_str(&self) -> &str {
+    pub fn as_str(&self) -> &str {
         &self.0
     }
 }
@@ -93,8 +96,9 @@ impl PropertyName {
         Self(val.into())
     }
 
+    /// The property name as given.
     #[must_use]
-    pub(crate) fn as_str(&self) -> &str {
+    pub fn as_str(&self) -> &str {
         &self.0
     }
 }

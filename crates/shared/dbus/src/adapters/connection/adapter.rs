@@ -3,8 +3,8 @@ use std::marker::PhantomData;
 use tracing::{debug, error};
 use zbus::Connection;
 
-use crate::shared::dbus::domain::BusType;
-use crate::shared::dbus::ports::DbusConnectionError;
+use crate::domain::BusType;
+use crate::ports::DbusConnectionError;
 
 /// Typestate marker: the adapter has attempted both bus connections and can serve requests.
 #[derive(Debug)]

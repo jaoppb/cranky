@@ -9,11 +9,11 @@ pub use adapter::{Connected, Disconnected, ZbusConnectionAdapter};
 
 use async_trait::async_trait;
 
-use crate::shared::dbus::domain::{
+use crate::domain::{
     BusObject, BusType, DBusSubscription, DBusValue, Destination, Interface, NameChangedStream,
     PropertiesMap, PropertyChangedStream, QualifiedMember, SignalStream,
 };
-use crate::shared::dbus::ports::{DbusConnectionError, DbusConnectionPort};
+use crate::ports::{DbusConnectionError, DbusConnectionPort};
 
 #[async_trait]
 impl DbusConnectionPort for ZbusConnectionAdapter<Connected> {

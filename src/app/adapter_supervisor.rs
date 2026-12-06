@@ -1,8 +1,8 @@
 use crate::features::metrics::adapters::SysinfoAdapter;
 use crate::features::workspaces::adapters::hyprland::HyprlandAdapter;
 use crate::shared::config::domain::MetricsConfig;
-use crate::shared::dbus::ports::DbusConnectionPort;
 use crate::shared::events::signals::{SignalHub, SignalKind};
+use cranky_dbus::ports::DbusConnectionPort;
 use cranky_env::domain::AppEnvironment;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -145,7 +145,7 @@ impl AdapterSupervisor {
 /// Logs that the MPRIS watcher could not start on demand.
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
-fn log_mpris_start_failed(error: &crate::shared::dbus::ports::DbusConnectionError) {
+fn log_mpris_start_failed(error: &cranky_dbus::ports::DbusConnectionError) {
     tracing::error!("Failed to start MPRIS watcher on demand: {error}");
 }
 
@@ -153,7 +153,7 @@ fn log_mpris_start_failed(error: &crate::shared::dbus::ports::DbusConnectionErro
 mod tests {
     use super::*;
     use crate::shared::config::domain::Config;
-    use crate::shared::dbus::ports::DisconnectedBus;
+    use cranky_dbus::ports::DisconnectedBus;
 
     fn test_env() -> Arc<AppEnvironment> {
         Arc::new(AppEnvironment::new(

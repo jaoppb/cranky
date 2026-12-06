@@ -18,7 +18,7 @@ pub trait AnyModulePort: Send + Sync {
     /// Signals whose changes wake this module; it is never refreshed for any other.
     fn subscriptions(&self) -> &[SignalKind];
     /// `DBus` signals this module wants delivered, from its `metadata()`; none by default.
-    fn dbus_subscriptions(&self) -> &[crate::shared::dbus::domain::DBusSubscription] {
+    fn dbus_subscriptions(&self) -> &[cranky_dbus::domain::DBusSubscription] {
         &[]
     }
     /// Stylesheets this module's tree is styled with, as declared in its `metadata().styles`.

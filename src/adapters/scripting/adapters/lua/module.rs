@@ -1,7 +1,7 @@
 //! The Lua module type and, in tests, a loader for the built-in Lua widgets.
 use super::api::register_vdom_dsl;
-use crate::shared::dbus::domain::DBusSubscription;
 use crate::shared::events::signals::SignalKind;
+use cranky_dbus::domain::DBusSubscription;
 use mlua::Lua;
 use std::sync::Mutex;
 

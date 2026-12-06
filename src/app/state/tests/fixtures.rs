@@ -104,8 +104,8 @@ pub(super) fn config_sampling_every_2500_ms() -> Config {
 /// The session-bus adapters `run` takes: subscriptions on a bus that is never connected, and
 /// `systray`.
 pub(super) fn bus_with<S>(hub: &Arc<SignalHub>, systray: S) -> BusAdapters<S> {
-    let subscriptions = crate::shared::dbus::subscription_manager::DbusSubscriptionManager::new(
-        Arc::new(crate::shared::dbus::ports::DisconnectedBus),
+    let subscriptions = cranky_dbus::subscription_manager::DbusSubscriptionManager::new(
+        Arc::new(cranky_dbus::ports::DisconnectedBus),
         hub.dbus_tx(),
     );
     BusAdapters::new(subscriptions, systray)

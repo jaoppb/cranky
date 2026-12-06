@@ -92,7 +92,7 @@ pub(super) struct ModuleRegistry {
     /// orphaned and able to collide with a freshly re-minted `ModuleId`
     /// once `next_module_id` resets.
     lazy_actor_handles: HashMap<ModuleId, tokio::task::JoinHandle<()>>,
-    dbus_subscriptions: Vec<crate::shared::dbus::domain::DBusSubscription>,
+    dbus_subscriptions: Vec<cranky_dbus::domain::DBusSubscription>,
     style_to_modules: HashMap<StyleSheetName, HashSet<cranky_primitives::ModuleName>>,
     /// The signals each loaded module subscribes to, so a reload that drops one can recompute
     /// `active_signals` instead of only ever adding to it.
@@ -699,7 +699,7 @@ impl<
 
     async fn register_dbus_subscriptions(
         &self,
-        dbus: &mut crate::shared::dbus::subscription_manager::DbusSubscriptionManager,
+        dbus: &mut cranky_dbus::subscription_manager::DbusSubscriptionManager,
     ) {
         for sub in &self.dbus_subscriptions {
             if let Err(error) = dbus.subscribe(sub.clone()).await {

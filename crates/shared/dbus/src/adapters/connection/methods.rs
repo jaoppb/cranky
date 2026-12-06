@@ -2,11 +2,11 @@
 //! zbus variants into `DBusValue`.
 use std::collections::HashMap;
 
-use crate::shared::dbus::domain::{
+use crate::domain::{
     BusObject, BusType, DBusValue, Destination, Interface, PropertiesMap, PropertyName,
     QualifiedMember,
 };
-use crate::shared::dbus::ports::DbusConnectionError;
+use crate::ports::DbusConnectionError;
 
 use super::adapter::{Connected, ZbusConnectionAdapter};
 
@@ -126,7 +126,7 @@ mod tests {
     use zbus::Variant;
 
     use super::parse_value;
-    use crate::shared::dbus::domain::DBusValue;
+    use crate::domain::DBusValue;
 
     #[test]
     fn every_integer_width_becomes_an_int() {

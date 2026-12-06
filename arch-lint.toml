@@ -42,9 +42,6 @@ paths = ["src/adapters/**"]
 
 
 
-[[scopes]]
-name = "unit-dbus"
-paths = ["src/shared/dbus/**"]
 
 [[scopes]]
 name = "unit-config"
@@ -138,9 +135,6 @@ message = "The adapters layer must not depend on app (composition layer)."
 
 
 
-[[allow-dep]]
-from = "unit-dbus"
-to = ["shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-config"
@@ -152,7 +146,7 @@ to = ["unit-config", "shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-events"
-to = ["unit-config", "unit-dbus", "shared", "domain", "ports", "adapters"]
+to = ["unit-config", "shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-render"
@@ -168,7 +162,7 @@ to = ["unit-events", "unit-config", "features", "shared", "domain", "ports", "ad
 
 [[allow-dep]]
 from = "unit-mpris"
-to = ["unit-dbus", "unit-events", "unit-config", "features", "shared", "domain", "ports", "adapters"]
+to = ["unit-events", "unit-config", "features", "shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-systray"
@@ -180,15 +174,15 @@ to = ["unit-events", "unit-config", "features", "shared", "domain", "ports", "ad
 
 [[allow-dep]]
 from = "unit-module-runtime"
-to = ["unit-render", "unit-canvas", "unit-config", "unit-dbus", "unit-events", "features", "shared", "domain", "ports", "adapters"]
+to = ["unit-render", "unit-canvas", "unit-config", "unit-events", "features", "shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-scripting"
-to = ["unit-module-runtime", "unit-render", "unit-config", "unit-dbus", "unit-events", "adapters-layer", "features", "shared", "domain", "ports", "adapters"]
+to = ["unit-module-runtime", "unit-render", "unit-config", "unit-events", "adapters-layer", "features", "shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-wayland"
 to = ["unit-module-runtime", "unit-render", "unit-config", "unit-events", "adapters-layer", "features", "shared", "domain", "ports", "adapters"]
 
 [[acyclic]]
-scopes = ["unit-dbus", "unit-config", "unit-canvas", "unit-events", "unit-render", "unit-control", "unit-metrics", "unit-mpris", "unit-systray", "unit-workspaces", "unit-module-runtime", "unit-scripting", "unit-wayland"]
+scopes = ["unit-config", "unit-canvas", "unit-events", "unit-render", "unit-control", "unit-metrics", "unit-mpris", "unit-systray", "unit-workspaces", "unit-module-runtime", "unit-scripting", "unit-wayland"]

@@ -62,31 +62,36 @@ impl DBusSubscription {
         self
     }
 
+    /// The bus the subscription listens on.
     #[must_use]
-    pub(crate) const fn bus(&self) -> BusType {
+    pub const fn bus(&self) -> BusType {
         self.bus
     }
+    /// The bus name signals must come from, or `None` for any sender.
     #[must_use]
-    pub(crate) const fn destination(&self) -> Option<&Destination> {
+    pub const fn destination(&self) -> Option<&Destination> {
         self.destination.as_ref()
     }
+    /// The object path signals must come from, or `None` for any path.
     #[must_use]
-    pub(crate) const fn path(&self) -> Option<&Path> {
+    pub const fn path(&self) -> Option<&Path> {
         self.path.as_ref()
     }
+    /// The interface signals must belong to, or `None` for any interface.
     #[must_use]
-    pub(crate) const fn interface(&self) -> Option<&Interface> {
+    pub const fn interface(&self) -> Option<&Interface> {
         self.interface.as_ref()
     }
+    /// The signal member, or `None` for any member.
     #[must_use]
-    pub(crate) const fn member(&self) -> Option<&Member> {
+    pub const fn member(&self) -> Option<&Member> {
         self.member.as_ref()
     }
 }
 
 /// A stream of property change signals from `DBus`.
 /// Consumers await this for updates without knowing the underlying implementation.
-pub(crate) type PropertyChangedStream =
+pub type PropertyChangedStream =
     Pin<Box<dyn Stream<Item = (Interface, PropertiesMap)> + Send + Sync>>;
 
 /// A stream of bus name ownership changes.
@@ -101,8 +106,9 @@ pub struct NameOwnerChanged {
 }
 
 impl NameOwnerChanged {
+    /// Describes a `NameOwnerChanged` signal: the name that changed hands, its previous owner and its new one.
     #[must_use]
-    pub(crate) const fn new(
+    pub const fn new(
         name: Destination,
         old_owner: Option<Destination>,
         new_owner: Option<Destination>,
@@ -130,4 +136,5 @@ impl NameOwnerChanged {
     }
 }
 
-pub(crate) type SignalStream = Pin<Box<dyn Stream<Item = (Path, Member, DBusValue)> + Send + Sync>>;
+/// The signals a subscription delivers, each with the path and member it was sent for and its payload.
+pub type SignalStream = Pin<Box<dyn Stream<Item = (Path, Member, DBusValue)> + Send + Sync>>;

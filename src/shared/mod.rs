@@ -3,5 +3,4 @@
 
 pub mod canvas;
 pub mod config;
-pub mod dbus;
 pub mod events;
