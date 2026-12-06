@@ -3,11 +3,11 @@ use super::command::{
     SystemMetrics,
 };
 use super::config::{CpuMode, MetricsConfig, TemperatureMode};
-use super::sensors::ThermalReadings;
-use super::state::{CpuSample, MetricsState};
-use super::types::{
+use super::readings::ThermalReadings;
+use super::readings::{
     CpuUsage, DiskMetric, DiskName, DiskSpace, MemoryBytes, MountPoint, NetworkSpeed, Temperature,
 };
+use super::state::{CpuSample, MetricsState};
 
 #[test]
 fn test_normalize_cpu_usage_0to100() {

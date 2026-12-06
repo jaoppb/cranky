@@ -1,21 +1,16 @@
 //! The `sysinfo`-backed sampler that gathers a `MetricsState` every update interval and
 //! sends it on the hub's metrics channel.
-mod network;
-mod readings;
-
 use crate::features::metrics::domain::{
-    CpuMetrics, CreateMetricsCommand, DeviceMetrics, DiskMetric, DiskName, DiskSpace, MemoryBytes,
-    MemoryMetrics, MemoryUsage, MetricsConfig, MetricsState, MountPoint, NetworkMetrics, RawSensor,
-    SystemMetrics, ThermalReadings,
+    CpuMetrics, CpuMode, CpuSample, CreateMetricsCommand, DeviceMetrics, DiskMetric, DiskMode,
+    DiskName, DiskSpace, InterfaceTraffic, Link, MemoryBytes, MemoryMetrics, MemoryUsage,
+    MetricsConfig, MetricsState, MountPoint, NetworkMetrics, NetworkMode, NetworkSpeed, RawSensor,
+    SystemMetrics, TemperatureMode, ThermalReadings, network_rates,
 };
 use crate::shared::events::signals::SignalHub;
-use network::NetworkReader;
-use readings::{
-    cpu_metrics, disk_enabled, network_enabled, network_metrics, temperature_enabled,
-    thermal_readings,
-};
+use std::path::Path;
 use std::sync::Arc;
-use sysinfo::{Components, Disks, System};
+use std::time::{Duration, Instant};
+use sysinfo::{Components, Disks, Networks, System};
 use tokio::sync::watch;
 
 pub(crate) struct SysinfoAdapter {
@@ -165,6 +160,114 @@ fn disk_metric(disk: &sysinfo::Disk) -> DiskMetric {
             MemoryBytes::new(disk.total_space().saturating_sub(disk.available_space())),
         ),
     )
+}
+
+/// Where Linux lists the interfaces no hardware backs: loopback, bridges, veth pairs, tunnels.
+const VIRTUAL_INTERFACES: &str = "/sys/devices/virtual/net";
+
+/// sysinfo's interface counters and the time the latest refresh covers.
+struct NetworkReader {
+    networks: Networks,
+    refreshed_at: Instant,
+    elapsed: Duration,
+}
+
+impl NetworkReader {
+    /// The interfaces of this machine, with the clock starting now.
+    fn new() -> Self {
+        Self {
+            networks: Networks::new_with_refreshed_list(),
+            refreshed_at: Instant::now(),
+            elapsed: Duration::ZERO,
+        }
+    }
+
+    /// Reads each interface's bytes since the previous refresh and the time that passed.
+    fn refresh(&mut self) {
+        self.networks.refresh(true);
+        let now = Instant::now();
+        self.elapsed = now.saturating_duration_since(self.refreshed_at);
+        self.refreshed_at = now;
+    }
+
+    /// The time the latest refresh's byte counts cover.
+    const fn elapsed(&self) -> Duration {
+        self.elapsed
+    }
+
+    /// Each interface's name, link and bytes since the previous refresh.
+    fn traffic(&self) -> impl Iterator<Item = InterfaceTraffic> + '_ {
+        let root = Path::new(VIRTUAL_INTERFACES);
+        self.networks.iter().map(move |(name, data)| {
+            let bytes = (data.transmitted(), data.received());
+            InterfaceTraffic::new(name.as_str(), link_in(root, name), bytes)
+        })
+    }
+}
+
+/// `Virtual` when `virtual_root` lists the interface `name`, otherwise `Physical`.
+fn link_in(virtual_root: &Path, name: &str) -> Link {
+    if virtual_root.join(name).exists() {
+        Link::Virtual
+    } else {
+        Link::Physical
+    }
+}
+
+/// Whether `config` sets a network mode other than `disabled`.
+fn network_enabled(config: &MetricsConfig) -> bool {
+    config
+        .network()
+        .is_some_and(|mode| *mode != NetworkMode::Disabled)
+}
+
+/// Whether `config` sets a disk mode other than `disabled`.
+fn disk_enabled(config: &MetricsConfig) -> bool {
+    config
+        .disk()
+        .is_some_and(|mode| *mode != DiskMode::Disabled)
+}
+
+/// Whether `config` sets a temperature mode other than `disabled`.
+fn temperature_enabled(config: &MetricsConfig) -> bool {
+    config
+        .temperature()
+        .is_some_and(|mode| *mode != TemperatureMode::Disabled)
+}
+
+/// The CPU usage `mode` asks for, from the overall usage and each core's usage as sysinfo
+/// reports them. The core count `mode` may scale by is the number of per-core readings, or 1
+/// when that number does not fit a `u16`.
+fn cpu_metrics(global: f32, per_core: Vec<f32>, mode: &CpuMode) -> CpuMetrics {
+    let nproc = f32::from(u16::try_from(per_core.len()).unwrap_or(1));
+    CpuSample::new(global, nproc, per_core).normalize(mode)
+}
+
+/// The bytes per second the counted interfaces of `traffic` sent and received over `elapsed`,
+/// counting the interfaces `config` lists, or the physical ones when it lists none. Zero both
+/// ways, without reading `traffic`, when `config` leaves network off.
+fn network_metrics(
+    config: &MetricsConfig,
+    traffic: impl IntoIterator<Item = InterfaceTraffic>,
+    elapsed: Duration,
+) -> NetworkMetrics {
+    if !network_enabled(config) {
+        return NetworkMetrics::new(NetworkSpeed::new(0), NetworkSpeed::new(0));
+    }
+    network_rates(traffic, config.network_interfaces(), elapsed)
+}
+
+/// The temperature readings of `sensors` for the sensor and scale `config` sets, with
+/// nothing selected or listed when temperature is not configured or is `disabled`.
+fn thermal_readings(
+    config: &MetricsConfig,
+    sensors: impl IntoIterator<Item = RawSensor>,
+) -> ThermalReadings {
+    config
+        .temperature()
+        .map_or_else(ThermalReadings::default, |mode| {
+            ThermalReadings::from_sensors(sensors, config.temperature_sensor(), mode)
+        })
 }
 
 #[cfg(test)]
@@ -387,5 +490,155 @@ mod tests {
         let wait = std::time::Duration::from_secs(5);
         tokio::time::timeout(wait, rx.changed()).await.ok()?.ok()?;
         Some(rx.borrow_and_update().clone())
+    }
+}
+
+#[cfg(test)]
+mod tests_network {
+    use super::*;
+
+    #[test]
+    fn test_an_interface_is_virtual_only_when_the_virtual_root_lists_it() {
+        let root = std::env::temp_dir().join(format!("cranky-links-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("docker0")).unwrap();
+        assert_eq!(link_in(&root, "docker0"), Link::Virtual);
+        assert_eq!(link_in(&root, "wlan0"), Link::Physical);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn test_loopback_is_virtual_on_this_host() {
+        let root = Path::new(VIRTUAL_INTERFACES);
+        if root.exists() {
+            assert_eq!(link_in(root, "lo"), Link::Virtual);
+        }
+    }
+
+    #[test]
+    fn test_refresh_measures_the_time_since_the_previous_refresh() {
+        let mut reader = NetworkReader::new();
+        std::thread::sleep(Duration::from_millis(20));
+        reader.refresh();
+        assert!(reader.elapsed() >= Duration::from_millis(20));
+        let start = Instant::now();
+        reader.refresh();
+        reader.refresh();
+        assert!(reader.elapsed() <= start.elapsed());
+    }
+}
+
+#[cfg(test)]
+mod tests_readings {
+    use super::*;
+    use crate::features::metrics::domain::{CpuUsage, Link, Temperature};
+
+    /// A config with only `key` set to `mode`, every other setting at its default.
+    fn config_with(key: &str, mode: &str) -> MetricsConfig {
+        serde_json::from_value(serde_json::json!({ key: mode })).unwrap()
+    }
+
+    /// `predicate` on a config without `key`, with `key` disabled, and with `key` `enabled`.
+    fn gate(predicate: fn(&MetricsConfig) -> bool, key: &str, enabled: &str) -> [bool; 3] {
+        [
+            predicate(&MetricsConfig::default()),
+            predicate(&config_with(key, "disabled")),
+            predicate(&config_with(key, enabled)),
+        ]
+    }
+
+    #[test]
+    fn test_each_device_is_enabled_only_by_a_mode_other_than_disabled() {
+        let expected = [false, false, true];
+        assert_eq!(gate(network_enabled, "network", "tx_rx"), expected);
+        assert_eq!(gate(disk_enabled, "disk", "absolute"), expected);
+        assert_eq!(gate(disk_enabled, "disk", "percentual"), expected);
+        assert_eq!(
+            gate(temperature_enabled, "temperature", "celsius"),
+            expected
+        );
+        assert_eq!(
+            gate(temperature_enabled, "temperature", "fahrenheit"),
+            expected
+        );
+    }
+
+    /// The overall and per-core usages of `cpu_metrics` over three cores in `mode`.
+    fn three_cores(mode: &CpuMode) -> (CpuUsage, Vec<CpuUsage>) {
+        cpu_metrics(30.0, vec![10.0, 20.0, 60.0], mode).into_parts()
+    }
+
+    #[test]
+    fn test_cpu_metrics_scales_by_the_core_count_in_each_mode() {
+        let cores = |values: [f32; 3]| values.map(CpuUsage::new).to_vec();
+        let as_reported = (CpuUsage::new(30.0), cores([10.0, 20.0, 60.0]));
+        assert_eq!(three_cores(&CpuMode::Percentage0to100), as_reported);
+        let scaled = (CpuUsage::new(90.0), cores([10.0, 20.0, 60.0]));
+        assert_eq!(three_cores(&CpuMode::PercentageNproc), scaled);
+        let zeroed = (CpuUsage::new(0.0), cores([0.0; 3]));
+        assert_eq!(three_cores(&CpuMode::Disabled), zeroed);
+    }
+
+    /// The `(tx, rx)` rates of `network_metrics` over one second under `config`, for a
+    /// physical `eth0` and a virtual `lo`.
+    fn rates(config: &MetricsConfig) -> (u64, u64) {
+        let traffic = [
+            InterfaceTraffic::new("eth0", Link::Physical, (100, 7)),
+            InterfaceTraffic::new("lo", Link::Virtual, (20, 3000)),
+        ];
+        let metrics = network_metrics(config, traffic, Duration::from_secs(1));
+        (metrics.tx().value(), metrics.rx().value())
+    }
+
+    #[test]
+    fn test_network_metrics_counts_the_configured_interfaces_when_enabled() {
+        assert_eq!(rates(&config_with("network", "tx_rx")), (100, 7));
+        let listed: MetricsConfig = serde_json::from_value(serde_json::json!({
+            "network": "tx_rx",
+            "network_interfaces": ["lo"],
+        }))
+        .unwrap();
+        assert_eq!(rates(&listed), (20, 3000));
+    }
+
+    #[test]
+    fn test_network_metrics_is_zero_when_network_is_off() {
+        assert_eq!(rates(&MetricsConfig::default()), (0, 0));
+        assert_eq!(rates(&config_with("network", "disabled")), (0, 0));
+    }
+
+    /// The selected temperature of `sensors` under `config`.
+    fn degrees(config: &MetricsConfig, sensors: &[(&str, f32)]) -> Option<Temperature> {
+        let raw = sensors
+            .iter()
+            .map(|&(label, celsius)| RawSensor::new(label, Some(celsius)));
+        thermal_readings(config, raw).into_parts().0
+    }
+
+    #[test]
+    fn test_temperature_reads_the_configured_sensor_in_the_configured_scale() {
+        let sensors = [("nvme Composite", 30.0), ("k10temp Tctl", 50.0)];
+        let celsius = config_with("temperature", "celsius");
+        assert_eq!(degrees(&celsius, &sensors), Some(Temperature::new(50.0)));
+        let fahrenheit = config_with("temperature", "fahrenheit");
+        assert_eq!(
+            degrees(&fahrenheit, &sensors),
+            Some(Temperature::new(122.0))
+        );
+        let picked: MetricsConfig = serde_json::from_value(serde_json::json!({
+            "temperature": "celsius",
+            "temperature_sensor": "NVME composite",
+        }))
+        .unwrap();
+        assert_eq!(degrees(&picked, &sensors), Some(Temperature::new(30.0)));
+    }
+
+    #[test]
+    fn test_temperature_is_absent_when_temperature_is_off() {
+        let sensors = [("k10temp Tctl", 50.0)];
+        assert_eq!(degrees(&MetricsConfig::default(), &sensors), None);
+        let disabled = config_with("temperature", "disabled");
+        assert_eq!(degrees(&disabled, &sensors), None);
+        let raw = [RawSensor::new("k10temp Tctl", Some(50.0))];
+        assert_eq!(thermal_readings(&disabled, raw), ThermalReadings::default());
     }
 }
