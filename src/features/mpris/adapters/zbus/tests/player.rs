@@ -8,11 +8,9 @@ use super::fake_bus::{
     FakeBus, let_tasks_run, metadata, mpris_name, player_read, player_watch, props, reaches, text,
 };
 use crate::features::mpris::adapters::zbus::player::add_player;
-use crate::shared::events::state::mpris::{
-    MprisState, PlaybackStatus, PlayerName, PlayerState, TrackName,
-};
 use cranky_dbus::domain::{Destination, Interface, PropertiesMap};
 use cranky_dbus::ports::DbusConnectionPort;
+use cranky_events::state::mpris::{MprisState, PlaybackStatus, PlayerName, PlayerState, TrackName};
 
 /// The `GetAll` answer of a player playing `title`.
 fn playing(title: &str) -> PropertiesMap {
@@ -73,11 +71,11 @@ fn test_add_player_reads_the_player_interface_and_publishes_it_as_active() {
 
         let state = tx.borrow().clone();
         assert_eq!(
-            state.players.get("vlc"),
+            state.players().get("vlc"),
             Some(&playing_state("vlc", "Song"))
         );
-        assert_eq!(state.players.len(), 1);
-        assert_eq!(state.active_player, Some(PlayerName::new("vlc")));
+        assert_eq!(state.players().len(), 1);
+        assert_eq!(state.active_player(), Some(&PlayerName::new("vlc")));
         assert_eq!(*bus.reads.lock().unwrap(), [player_read("vlc")]);
         assert_eq!(*bus.watched.lock().unwrap(), [player_watch("vlc")]);
     });
@@ -93,11 +91,11 @@ fn test_a_second_player_does_not_take_over_the_active_one() {
 
         let state = tx.borrow().clone();
         assert_eq!(
-            state.players.get("mpv"),
+            state.players().get("mpv"),
             Some(&playing_state("mpv", "Clip"))
         );
-        assert_eq!(state.players.len(), 2);
-        assert_eq!(state.active_player, Some(PlayerName::new("vlc")));
+        assert_eq!(state.players().len(), 2);
+        assert_eq!(state.active_player(), Some(&PlayerName::new("vlc")));
     });
 }
 
@@ -111,10 +109,10 @@ fn test_a_name_without_the_mpris_prefix_is_kept_whole() {
 
         let state = tx.borrow().clone();
         let mut expected = playing_state("org.example.Player", "Song");
-        assert_eq!(state.players.get("org.example.Player"), Some(&expected));
+        assert_eq!(state.players().get("org.example.Player"), Some(&expected));
         assert_eq!(
-            state.active_player,
-            Some(PlayerName::new("org.example.Player"))
+            state.active_player(),
+            Some(&PlayerName::new("org.example.Player"))
         );
 
         let paused = props(vec![("PlaybackStatus", text("Paused"))]);
@@ -122,7 +120,7 @@ fn test_a_name_without_the_mpris_prefix_is_kept_whole() {
         changes.send((player, paused)).unwrap();
         expected.set_status(PlaybackStatus::Paused);
         let updated =
-            |state: &MprisState| state.players.get("org.example.Player") == Some(&expected);
+            |state: &MprisState| state.players().get("org.example.Player") == Some(&expected);
         assert!(reaches(&mut rx, updated).await);
     });
 }
@@ -147,7 +145,7 @@ fn test_a_failed_subscription_still_publishes_the_player() {
         let Added { bus, tx, .. } = added(bus, &[&mpris_name("vlc")]).await;
 
         assert_eq!(
-            tx.borrow().players.get("vlc"),
+            tx.borrow().players().get("vlc"),
             Some(&playing_state("vlc", "Song"))
         );
         assert_eq!(*bus.watched.lock().unwrap(), [player_watch("vlc")]);
@@ -170,8 +168,12 @@ fn test_player_interface_changes_update_the_player_and_others_are_ignored() {
 
         let mut expected = playing_state("vlc", "Song");
         expected.set_status(PlaybackStatus::Paused);
-        assert!(reaches(&mut rx, |state| state.players.get("vlc") == Some(&expected)).await);
-        assert_eq!(tx.borrow().active_player, Some(PlayerName::new("vlc")));
+        assert!(
+            reaches(&mut rx, |state| state.players().get("vlc")
+                == Some(&expected))
+            .await
+        );
+        assert_eq!(tx.borrow().active_player(), Some(&PlayerName::new("vlc")));
     });
 }
 

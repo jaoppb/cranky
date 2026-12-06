@@ -4,8 +4,8 @@ use crate::adapters::wayland::ports::{AppReadModel, DisplayServerError, DisplayS
 use crate::features::module_runtime::ports::LayoutSender;
 use crate::features::render::layout_engine::domain::{FloatingKind, ShowFloating};
 use crate::features::systray::ports::{SniPort, SniPortError};
-use crate::shared::events::state::systray::{SystrayActionCall, SystrayId};
 use async_trait::async_trait;
+use cranky_events::state::systray::{SystrayActionCall, SystrayId};
 use cranky_primitives::ModuleId;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};

@@ -1,6 +1,6 @@
 //! Fixtures for the adapter tests: icon files on disk for the tests that resolve icons by name
 //! and theme path, and tracked items.
-use crate::shared::events::state::systray::{
+use cranky_events::state::systray::{
     CreateSystrayItemCommand, Destination, IconImage, ItemIsMenu, ObjectPath, SystrayAddress,
     SystrayCategory, SystrayId, SystrayItem, SystrayItemParams, SystrayStatus, Title,
 };

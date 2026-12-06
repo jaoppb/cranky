@@ -31,7 +31,6 @@ use cranky::features::render::vdom::domain::{
     ElementSelectors, Interactions, NodeKey, TextContent, VNode,
 };
 use cranky::features::render::vdom::ports::VdomDiffPort;
-use cranky::shared::events::signals::{SignalHub, SignalKind};
 use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use cranky_canvas::ports::canvas::{Canvas, CanvasFactory};
 use cranky_canvas::ports::draw::{BorderStroke, PaintTarget, RoundedRect};
@@ -39,6 +38,7 @@ use cranky_canvas::ports::text::Font;
 use cranky_canvas::ports::text::{TextFont, TextPlacement, TextRun};
 use cranky_config::domain::{AxisMargins, Config, FontFamily, FontSize, ModuleConfig};
 use cranky_dbus::domain::DBusSubscription;
+use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_primitives::color::{Color, DrawingColor};
 use cranky_primitives::geometry::{LogicalPx, Position, Rect, Scale, Size};
 use cranky_primitives::{FunctionName, ModuleOptions, MonitorId, SizeConstraint, TextAlignment};

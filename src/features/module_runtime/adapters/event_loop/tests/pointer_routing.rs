@@ -8,10 +8,8 @@ use crate::features::render::styling::domain::ComputedStyle;
 use crate::features::render::vdom::domain::{
     ClickHandlers, ElementSelectors, Interactions, TextContent, UiAction, UiCommand, VNode,
 };
-use crate::shared::events::core::{
-    PointerButton, PointerEvent, SurfaceKind, SurfaceLifecycleEvent,
-};
-use crate::shared::events::signals::SignalKind;
+use cranky_events::core::{PointerButton, PointerEvent, SurfaceKind, SurfaceLifecycleEvent};
+use cranky_events::signals::SignalKind;
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::{FunctionName, MonitorId};
 use cranky_test_utils::capture_logs;

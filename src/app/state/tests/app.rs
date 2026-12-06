@@ -10,8 +10,8 @@ use crate::app::state::AppError;
 use crate::app::test_fakes::{FakeDisplayServer, FakeRegistry, FakeSni};
 use crate::features::module_runtime::ports::{LayoutEvent, RegistryLoadError};
 use crate::features::render::layout_engine::domain::DisplayCommand;
-use crate::shared::events::signals::{HyprlandState, SignalHub};
 use cranky_config::domain::Config;
+use cranky_events::signals::{HyprlandState, SignalHub};
 use cranky_primitives::geometry::{Scale, Size};
 use cranky_primitives::{ModuleId, ModuleName, MonitorId};
 use std::sync::Arc;
@@ -97,9 +97,7 @@ fn change_every_signal(hub: &SignalHub) {
         .send(HyprlandState::new(
             std::collections::BTreeMap::new(),
             std::collections::BTreeMap::new(),
-            Some(crate::shared::events::state::workspaces::MonitorName::new(
-                "1",
-            )),
+            Some(cranky_events::state::workspaces::MonitorName::new("1")),
         ))
         .unwrap();
     let mut scales = hub.monitor_scales_rx().borrow().clone();

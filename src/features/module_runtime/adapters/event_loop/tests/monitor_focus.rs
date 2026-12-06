@@ -8,8 +8,8 @@ use crate::features::render::styling::domain::{
 use crate::features::render::styling::ports::StyleResolverPort;
 use crate::features::render::vdom::adapters::DefaultVdomDiffAdapter;
 use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
-use crate::shared::events::signals::HyprlandState;
-use crate::shared::events::state::workspaces::MonitorName;
+use cranky_events::signals::HyprlandState;
+use cranky_events::state::workspaces::MonitorName;
 use cranky_primitives::MonitorId;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;

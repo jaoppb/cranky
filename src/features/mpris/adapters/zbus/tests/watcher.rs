@@ -6,11 +6,11 @@ use tokio::sync::mpsc;
 
 use super::fake_bus::{FakeBus, mpris_name, player_read, props, reaches, text};
 use crate::features::mpris::adapters::zbus::ZbusMprisAdapter;
-use crate::shared::events::signals::SignalHub;
-use crate::shared::events::state::mpris::{MprisState, PlayerName};
 use cranky_config::domain::Config;
 use cranky_dbus::domain::{BusType, Destination, NameOwnerChanged};
 use cranky_dbus::ports::{DbusConnectionError, DbusConnectionPort};
+use cranky_events::signals::SignalHub;
+use cranky_events::state::mpris::{MprisState, PlayerName};
 
 /// A bus where `vlc` and `mpv` answer `GetAll`, listing `names`, with its name stream open.
 fn bus_listing(names: &[&str]) -> (FakeBus, mpsc::UnboundedSender<NameOwnerChanged>) {
@@ -47,9 +47,9 @@ fn event(name: &str, kind: &str) -> NameOwnerChanged {
 
 /// The sorted player keys and the active player of `state`.
 fn summary(state: &MprisState) -> (Vec<String>, Option<PlayerName>) {
-    let mut keys: Vec<String> = state.players.keys().cloned().collect();
+    let mut keys: Vec<String> = state.players().keys().cloned().collect();
     keys.sort();
-    (keys, state.active_player.clone())
+    (keys, state.active_player().cloned())
 }
 
 /// The `summary` of a state holding `keys` with `active` active.
@@ -124,7 +124,7 @@ fn test_new_mpris_names_are_added_and_other_names_ignored() {
         events.send(event(&mpris_name("vlc"), "switched")).unwrap();
         events.send(event(&mpris_name("mpv"), "new")).unwrap();
 
-        assert!(reaches(&mut rx, |state| !state.players.is_empty()).await);
+        assert!(reaches(&mut rx, |state| !state.players().is_empty()).await);
         assert_eq!(summary(&rx.borrow()), expect(&["mpv"], Some("mpv")));
         assert_eq!(*bus.reads.lock().unwrap(), [player_read("mpv")]);
     });
@@ -139,7 +139,7 @@ fn test_a_gone_active_player_hands_over_to_the_remaining_one() {
 
         events.send(event(&mpris_name("vlc"), "gone")).unwrap();
 
-        assert!(reaches(&mut rx, |state| state.players.len() == 1).await);
+        assert!(reaches(&mut rx, |state| state.players().len() == 1).await);
         assert_eq!(summary(&rx.borrow()), expect(&["mpv"], Some("mpv")));
     });
 }
@@ -151,12 +151,12 @@ fn test_a_gone_inactive_player_keeps_the_active_one() {
         let (_bus, hub, _result) = started(bus).await;
         let elsewhere = Some(PlayerName::new("elsewhere"));
         hub.mpris_tx()
-            .send_modify(|state| state.active_player.clone_from(&elsewhere));
+            .send_modify(|state| state.set_active_player(elsewhere.clone()));
         let mut rx = hub.mpris_rx();
 
         events.send(event(&mpris_name("mpv"), "gone")).unwrap();
 
-        assert!(reaches(&mut rx, |state| state.players.len() == 1).await);
+        assert!(reaches(&mut rx, |state| state.players().len() == 1).await);
         assert_eq!(summary(&rx.borrow()), expect(&["vlc"], Some("elsewhere")));
     });
 }
@@ -173,7 +173,7 @@ fn test_the_last_gone_player_leaves_no_active_player() {
             .unwrap();
         events.send(event(&mpris_name("vlc"), "gone")).unwrap();
 
-        assert!(reaches(&mut rx, |state| state.players.is_empty()).await);
+        assert!(reaches(&mut rx, |state| state.players().is_empty()).await);
         assert_eq!(summary(&rx.borrow()), expect(&[], None));
     });
 }

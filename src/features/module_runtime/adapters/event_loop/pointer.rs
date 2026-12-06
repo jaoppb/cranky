@@ -4,10 +4,8 @@ use crate::features::module_runtime::domain::{PointerAction, PointerHandler};
 use crate::features::module_runtime::ports::{LayoutEventSender, ModuleInitError};
 use crate::features::render::layout_engine::domain::DisplayCommandSender;
 use crate::features::render::vdom::domain::UiCommandSender;
-use crate::shared::events::core::{
-    InteractionEvent, PointerEvent, SurfaceKind, SurfaceLifecycleEvent,
-};
 use cranky_canvas::ports::canvas::CanvasFactory;
+use cranky_events::core::{InteractionEvent, PointerEvent, SurfaceKind, SurfaceLifecycleEvent};
 use cranky_primitives::{FunctionName, ModuleId, MonitorId};
 
 impl<
@@ -180,7 +178,7 @@ mod tests {
     use crate::features::module_runtime::domain::pointer_handler::PointerOutcome;
     use crate::features::module_runtime::test_support::{PortLog, RecordingModulePort};
     use crate::features::render::vdom::domain::{ElementSelectors, Interactions, UiCommand, VNode};
-    use crate::shared::events::signals::SignalKind;
+    use cranky_events::signals::SignalKind;
     use cranky_primitives::{FunctionName, MonitorId};
 
     /// A call that names no monitor runs the script function with no argument.

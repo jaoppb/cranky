@@ -13,7 +13,7 @@ use crate::adapters::wayland::composite::{CompositeLayers, PixelsMut};
 use crate::adapters::wayland::ports::DisplayServerError;
 use crate::features::render::layout_engine::domain::FloatingKind;
 use crate::features::render::layout_engine::domain::popup::descendants_deepest_first;
-use crate::shared::events::core::{InteractionEvent, PointerEvent, SurfaceLifecycleEvent};
+use cranky_events::core::{InteractionEvent, PointerEvent, SurfaceLifecycleEvent};
 use wayland_client::QueueHandle;
 use wayland_protocols::xdg::shell::client::xdg_positioner::XdgPositioner;
 
@@ -289,9 +289,9 @@ mod floating_setup_tests {
         Fake, lose_runtime_dir, popup_kind, solid,
     };
     use crate::features::render::layout_engine::domain::PopupTarget;
-    use crate::shared::events::core::PointerSerial;
-    use crate::shared::events::core::SurfaceKind;
     use cranky_config::domain::PopupEmbed;
+    use cranky_events::core::PointerSerial;
+    use cranky_events::core::SurfaceKind;
     use cranky_primitives::{ModuleId, MonitorId, PopupOffset};
 
     /// `xdg_popup.grab`.
@@ -475,8 +475,8 @@ mod floating_teardown_tests {
     use crate::adapters::wayland::adapters::wayland::tests::fixture::{Fake, popup_kind, solid};
     use crate::adapters::wayland::composite::CompositeLayers;
     use crate::features::render::layout_engine::domain::PopupTarget;
-    use crate::shared::events::core::SurfaceKind;
     use cranky_config::domain::PopupEmbed;
+    use cranky_events::core::SurfaceKind;
     use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
     use cranky_primitives::{ModuleId, MonitorId, Position, Size};
 

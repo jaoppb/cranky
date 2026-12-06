@@ -1,8 +1,8 @@
 //! What a Rhai module's `metadata()` or `subscriptions()` subscribes to.
 use super::support::init_module;
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::shared::events::signals::SignalKind;
 use cranky_dbus::domain::BusType;
+use cranky_events::signals::SignalKind;
 
 #[test]
 fn test_rhai_metadata_subscriptions_name_each_signal_and_skip_others() {

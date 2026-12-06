@@ -1,4 +1,2 @@
 //! Infrastructure every feature relies on: configuration, `DBus`, the environment, the signal
 //! hub and the canvas.
-
-pub mod events;

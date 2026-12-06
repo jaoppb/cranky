@@ -7,9 +7,9 @@ use crate::adapters::wayland::composite::CompositeLayers;
 use crate::adapters::wayland::composite::PointerTarget;
 use crate::adapters::wayland::ports::DisplayServerError;
 use crate::features::render::layout_engine::domain::{DisplayCommand, FloatingKind};
-use crate::shared::events::core::SurfaceKind;
-use crate::shared::events::signals::SignalHub;
 use cranky_env::domain::AppEnvironment;
+use cranky_events::core::SurfaceKind;
+use cranky_events::signals::SignalHub;
 use cranky_primitives::geometry::{Scale, Size};
 use cranky_primitives::{ModuleId, MonitorId};
 use std::collections::HashMap;
@@ -50,7 +50,7 @@ pub(crate) struct WaylandState {
     /// Composite child frames that arrived before their floating surface
     /// existed; moved into its `layers` when it is created.
     pub(crate) pending_children: HashMap<FloatingKind, CompositeLayers>,
-    pub(crate) last_button_serial: Option<crate::shared::events::core::PointerSerial>,
+    pub(crate) last_button_serial: Option<cranky_events::core::PointerSerial>,
     pub(crate) app_env: Arc<AppEnvironment>,
 }
 

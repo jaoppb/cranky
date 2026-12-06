@@ -1,5 +1,5 @@
 //! What a node does when clicked or hovered, and the UI commands those actions send to the app.
-use crate::shared::events::core::PointerButton;
+use cranky_events::core::PointerButton;
 use cranky_primitives::geometry::Position;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -12,9 +12,9 @@ pub enum UiAction {
     /// Asks a tray item to perform an action.
     SystrayAction {
         /// The tray item to act on.
-        id: crate::shared::events::state::systray::SystrayId,
+        id: cranky_events::state::systray::SystrayId,
         /// Which `StatusNotifierItem` method, or fallback chain, to invoke on it.
-        action: crate::shared::events::state::systray::SystrayActionName,
+        action: cranky_events::state::systray::SystrayActionName,
         /// Ignored when dispatched: the pointer position of the event is sent instead.
         #[serde(default)]
         pos: Option<Position>,
@@ -27,8 +27,8 @@ pub enum UiAction {
 pub(crate) enum UiCommand {
     Exec(String),
     SystrayAction {
-        id: crate::shared::events::state::systray::SystrayId,
-        action: crate::shared::events::state::systray::SystrayActionName,
+        id: cranky_events::state::systray::SystrayId,
+        action: cranky_events::state::systray::SystrayActionName,
         pos: Option<Position>,
     },
 }

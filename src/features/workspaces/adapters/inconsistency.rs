@@ -2,8 +2,8 @@
 //!
 //! It flags references that do not resolve (such as a monitor whose active workspace is missing),
 //! a workspace with no monitor, and monitor and workspace records that disagree.
-use crate::shared::events::signals::HyprlandState;
-use crate::shared::events::state::workspaces::{
+use cranky_events::signals::HyprlandState;
+use cranky_events::state::workspaces::{
     Monitor, MonitorName, Workspace, WorkspaceId, WorkspaceName,
 };
 use serde::Serialize;

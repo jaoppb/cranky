@@ -4,7 +4,7 @@ use crate::features::workspaces::adapters::hyprland::HyprlandAdapter;
 use crate::features::workspaces::adapters::hyprland::{HyprError, HyprlandProvider};
 use crate::features::workspaces::adapters::signal_loop::RECONNECT_PAUSE;
 use crate::features::workspaces::ports::WindowManagerPort;
-use crate::shared::events::signals::SignalHub;
+use cranky_events::signals::SignalHub;
 use std::os::unix::net::UnixStream;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -97,9 +97,7 @@ fn test_hyprland_adapter_get_state_takes_the_last_focused_monitor() {
         .unwrap();
     assert_eq!(
         focused,
-        Some(crate::shared::events::state::workspaces::MonitorName::new(
-            "DP-1"
-        ))
+        Some(cranky_events::state::workspaces::MonitorName::new("DP-1"))
     );
 }
 

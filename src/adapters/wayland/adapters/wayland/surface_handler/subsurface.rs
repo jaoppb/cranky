@@ -11,7 +11,7 @@ use crate::adapters::wayland::composite::PointerTarget;
 use crate::adapters::wayland::ports::DisplayServerError;
 use crate::features::module_runtime::ports::SurfaceParent;
 use crate::features::render::layout_engine::domain::FloatingKind;
-use crate::shared::events::core::SurfaceKind;
+use cranky_events::core::SurfaceKind;
 use cranky_primitives::ModuleId;
 use cranky_primitives::geometry::Size;
 use std::collections::HashMap;

@@ -10,7 +10,7 @@ use crate::features::render::vdom::domain::{
     AnchorDirection, ClickHandlers, ElementSelectors, Interactions, NodeKey, PanelSpec, UiAction,
     VNode,
 };
-use crate::shared::events::core::PointerButton;
+use cranky_events::core::PointerButton;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::{BinaryData, ModuleKey, ModuleName, ModuleOptions};
 

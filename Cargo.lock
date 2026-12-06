@@ -592,6 +592,7 @@ dependencies = [
  "cranky-dbus",
  "cranky-embedded",
  "cranky-env",
+ "cranky-events",
  "cranky-primitives",
  "cranky-test-utils",
  "cranky-time",
@@ -689,6 +690,22 @@ name = "cranky-env"
 version = "0.15.0"
 dependencies = [
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "cranky-events"
+version = "0.15.0"
+dependencies = [
+ "cranky-config",
+ "cranky-dbus",
+ "cranky-primitives",
+ "cranky-test-utils",
+ "cranky-time",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-stream",
 ]
 
 [[package]]

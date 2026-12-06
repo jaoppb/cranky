@@ -1,8 +1,8 @@
 //! Reads one batch of event lines and applies each to the state.
 use super::{EventBatch, LineOutcome, log_event_received};
 use crate::features::workspaces::adapters::parser::parse_event;
-use crate::shared::events::core::WindowManagerEvent;
-use crate::shared::events::signals::HyprlandState;
+use cranky_events::core::WindowManagerEvent;
+use cranky_events::signals::HyprlandState;
 use std::io::{BufRead, ErrorKind};
 
 fn process_line(

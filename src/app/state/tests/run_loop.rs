@@ -10,8 +10,8 @@ use crate::app::state::AppError;
 use crate::app::test_fakes::FakeRegistry;
 use crate::features::module_runtime::ports::LayoutEvent;
 use crate::features::render::layout_engine::domain::DisplayCommand;
-use crate::shared::events::signals::{HyprlandState, SignalHub};
 use cranky_config::domain::Config;
+use cranky_events::signals::{HyprlandState, SignalHub};
 use cranky_primitives::geometry::{Scale, Size};
 use cranky_primitives::{ModuleId, ModuleName, MonitorId};
 use std::collections::{BTreeMap, HashMap};
@@ -35,7 +35,7 @@ fn change_every_signal(hub: &SignalHub) {
     hub.config_tx()
         .send(config_sampling_every_2500_ms())
         .unwrap();
-    let monitor = crate::shared::events::state::workspaces::MonitorName::new("DP-3");
+    let monitor = cranky_events::state::workspaces::MonitorName::new("DP-3");
     let focused = HyprlandState::new(BTreeMap::new(), BTreeMap::new(), Some(monitor));
     hub.hyprland_tx().send(focused).unwrap();
     let scales = HashMap::from([(MonitorId::new("eDP-1"), Scale::new(1.0))]);

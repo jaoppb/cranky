@@ -9,9 +9,9 @@ use crate::features::workspaces::ports::{
     WindowManagerError, WindowManagerPort, WindowManagerState,
 };
 #[cfg(test)]
-use crate::shared::events::signals::HyprlandState;
-use crate::shared::events::signals::SignalHub;
-use crate::shared::events::state::workspaces::{Monitor, MonitorName, Workspace, WorkspaceId};
+use cranky_events::signals::HyprlandState;
+use cranky_events::signals::SignalHub;
+use cranky_events::state::workspaces::{Monitor, MonitorName, Workspace, WorkspaceId};
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;

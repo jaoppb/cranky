@@ -62,7 +62,7 @@ fn test_module_registry_register_dbus() {
         let home = cranky_test_utils::TestHome::new("registry");
         let (registry, config) = loaded(home.env(), BAR_WITH_CLOCK);
 
-        let hub = std::sync::Arc::new(crate::shared::events::signals::SignalHub::new(config));
+        let hub = std::sync::Arc::new(cranky_events::signals::SignalHub::new(config));
         let mut dbus_manager = cranky_dbus::subscription_manager::DbusSubscriptionManager::new(
             std::sync::Arc::new(cranky_dbus::ports::DisconnectedBus),
             hub.dbus_tx(),
@@ -82,7 +82,7 @@ fn test_module_registry_spawn_all() {
         assert!(registry.modules.is_empty());
         assert!(
             TestRegistryPort::active_signal_subscriptions(&registry)
-                .contains(&crate::shared::events::signals::SignalKind::Time)
+                .contains(&cranky_events::signals::SignalKind::Time)
         );
     });
 }

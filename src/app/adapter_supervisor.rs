@@ -1,9 +1,9 @@
 use crate::features::metrics::adapters::SysinfoAdapter;
 use crate::features::workspaces::adapters::hyprland::HyprlandAdapter;
-use crate::shared::events::signals::{SignalHub, SignalKind};
 use cranky_config::domain::MetricsConfig;
 use cranky_dbus::ports::DbusConnectionPort;
 use cranky_env::domain::AppEnvironment;
+use cranky_events::signals::{SignalHub, SignalKind};
 use std::collections::HashSet;
 use std::sync::Arc;
 use tracing::Instrument;

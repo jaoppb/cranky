@@ -193,7 +193,7 @@ mod tests {
         ClassNameList, ElementId, Orientation, ProgressValue,
     };
     use crate::features::render::vdom::domain::{ClickHandlers, UiAction};
-    use crate::shared::events::core::PointerButton;
+    use cranky_events::core::PointerButton;
     use cranky_primitives::BinaryData;
     use cranky_primitives::geometry::Size;
     use cranky_primitives::{DynamicValue, ModuleInstanceId, ModuleName, ModuleOptions};

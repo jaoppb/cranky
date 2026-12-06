@@ -11,7 +11,7 @@
 use super::state::WaylandState;
 use crate::adapters::wayland::composite::{PointerTarget, crossing, hit};
 use crate::features::render::layout_engine::domain::FloatingKind;
-use crate::shared::events::core::{
+use cranky_events::core::{
     InteractionEvent, PointerButton, PointerEvent, PointerSerial, ScrollAxis, ScrollDelta,
     SurfaceKind,
 };
@@ -493,10 +493,8 @@ mod dispatch_pointer_button_tests {
         leave, motion, owner, popup, press, release,
     };
     use crate::adapters::wayland::adapters::wayland::tests::fixture::{Fake, popup_kind, solid};
-    use crate::shared::events::core::{
-        PointerEvent, PointerSerial, ScrollAxis, ScrollDelta, SurfaceKind,
-    };
     use cranky_config::domain::PopupEmbed;
+    use cranky_events::core::{PointerEvent, PointerSerial, ScrollAxis, ScrollDelta, SurfaceKind};
     use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
     use cranky_primitives::{ModuleId, MonitorId, Position};
     use wayland_client::WEnum;

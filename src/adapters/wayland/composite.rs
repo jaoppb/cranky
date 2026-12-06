@@ -2,7 +2,7 @@
 //!
 //! The child layers are kept in z-order from bottom to top, blended over the popup's base pixels,
 //! and the pointer is routed over them.
-use crate::shared::events::core::SurfaceKind;
+use cranky_events::core::SurfaceKind;
 use cranky_primitives::render::{ModuleFrame, RenderBuffer};
 use cranky_primitives::{ModuleId, MonitorId, Position, Size};
 

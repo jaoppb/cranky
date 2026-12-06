@@ -1,9 +1,9 @@
 //! A `HyprlandState` that applies workspace events stays consistent by the adapter's own check.
 
 use crate::features::workspaces::adapters::hyprland::HyprlandAdapter;
-use crate::shared::events::core::WindowManagerEvent;
-use crate::shared::events::signals::hyprland::HyprlandState;
-use crate::shared::events::state::workspaces::{Monitor, MonitorName, WorkspaceId, WorkspaceName};
+use cranky_events::core::WindowManagerEvent;
+use cranky_events::signals::hyprland::HyprlandState;
+use cranky_events::state::workspaces::{Monitor, MonitorName, WorkspaceId, WorkspaceName};
 use std::collections::BTreeMap;
 
 /// The monitor workspace `id` is on, or `None` when it is unknown or on no monitor.

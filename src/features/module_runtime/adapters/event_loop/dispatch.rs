@@ -11,8 +11,8 @@ use crate::features::render::layout_engine::domain::{
     DisplayCommand, DisplayCommandSender, FloatingKind, PopupTarget, RenderNode, ShowFloating,
 };
 use crate::features::render::vdom::domain::UiCommandSender;
-use crate::shared::events::signals::SignalHub;
 use cranky_canvas::ports::canvas::CanvasFactory;
+use cranky_events::signals::SignalHub;
 use cranky_primitives::geometry::{Rect, Scale};
 use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
 use cranky_primitives::{LayoutSurface, ModuleId, MonitorId, PopupOffset};

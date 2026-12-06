@@ -14,7 +14,7 @@ use crate::adapters::wayland::composite::{PixelsMut, PointerTarget};
 use crate::adapters::wayland::ports::DisplayServerError;
 use crate::features::render::layout_engine::domain::popup::ancestors;
 use crate::features::render::layout_engine::domain::{FloatingKind, ShowFloating};
-use crate::shared::events::core::SurfaceKind;
+use cranky_events::core::SurfaceKind;
 use cranky_primitives::PopupOffset;
 use cranky_primitives::render::RenderBuffer;
 use wayland_client::QueueHandle;

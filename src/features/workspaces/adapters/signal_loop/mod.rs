@@ -11,7 +11,7 @@ mod stream;
 use super::hyprland::{HyprError, HyprlandProvider};
 use super::inconsistency::StateInconsistency;
 use crate::features::workspaces::ports::{WindowManagerError, WindowManagerPort};
-use crate::shared::events::signals::{HyprlandState, SignalHub};
+use cranky_events::signals::{HyprlandState, SignalHub};
 use std::sync::Arc;
 use std::time::Duration;
 use stream::process_event_stream;
@@ -151,7 +151,7 @@ mod tests {
     use super::*;
     use crate::features::workspaces::adapters::tests::fixtures::{self, monitor, workspace};
     use crate::features::workspaces::ports::{WindowManagerError, WindowManagerState};
-    use crate::shared::events::state::workspaces::{
+    use cranky_events::state::workspaces::{
         Monitor, MonitorName, Workspace, WorkspaceId, WorkspaceName,
     };
     use std::collections::BTreeMap;
@@ -292,7 +292,7 @@ mod tests {
         let mut workspaces = BTreeMap::new();
         workspaces.insert(
             WorkspaceId::new(4),
-            crate::shared::events::state::workspaces::Workspace::new(
+            cranky_events::state::workspaces::Workspace::new(
                 WorkspaceId::new(4),
                 WorkspaceName::new("4"),
                 Some(MonitorName::new("HDMI-A-1")),
@@ -341,7 +341,7 @@ mod tests {
         let mut workspaces = BTreeMap::new();
         workspaces.insert(
             WorkspaceId::new(1),
-            crate::shared::events::state::workspaces::Workspace::new(
+            cranky_events::state::workspaces::Workspace::new(
                 WorkspaceId::new(1),
                 WorkspaceName::new("1"),
                 Some(MonitorName::new("DP-1")),
@@ -417,7 +417,7 @@ mod tests {
         let (mut workspaces, monitors, active) = one_monitor(name);
         workspaces.insert(
             WorkspaceId::new(1),
-            crate::shared::events::state::workspaces::Workspace::new(
+            cranky_events::state::workspaces::Workspace::new(
                 WorkspaceId::new(1),
                 WorkspaceName::new("1"),
                 Some(MonitorName::new(name)),

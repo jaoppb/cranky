@@ -4,10 +4,10 @@ use std::sync::Arc;
 use tokio::sync::watch;
 use tokio_stream::StreamExt;
 
-use crate::shared::events::signals::SignalHub;
-use crate::shared::events::state::mpris::{MprisState, PlayerName};
 use cranky_dbus::domain::{BusType, NameChangedStream, NameOwnerChanged};
 use cranky_dbus::ports::{DbusConnectionError, DbusConnectionPort};
+use cranky_events::signals::SignalHub;
+use cranky_events::state::mpris::{MprisState, PlayerName};
 
 use super::player::add_player;
 
@@ -105,11 +105,12 @@ async fn apply_name_change(
 fn remove_player(tx: &watch::Sender<MprisState>, player_name: &str) {
     log_player_gone(player_name);
     let mut mpris_state = tx.borrow().clone();
-    mpris_state.players.remove(player_name);
-    if let Some(active) = &mpris_state.active_player
+    mpris_state.remove_player(player_name);
+    if let Some(active) = mpris_state.active_player()
         && active.as_str() == player_name
     {
-        mpris_state.active_player = mpris_state.players.keys().next().map(PlayerName::new);
+        let next = mpris_state.players().keys().next().map(PlayerName::new);
+        mpris_state.set_active_player(next);
     }
     let _ = tx.send(mpris_state);
 }

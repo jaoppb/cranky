@@ -3,7 +3,7 @@
 use super::fixture::MODULE;
 use super::run_harness::{Running, SUBS, click, clickable, kinds, motion, settle, start};
 use crate::features::module_runtime::test_support::{PortLog, RecordingModulePort};
-use crate::shared::events::signals::HyprlandState;
+use cranky_events::signals::HyprlandState;
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::{ChildBounds, ChildSizesMap, ModuleId, MonitorId, SizeConstraint};
 use cranky_test_utils::capture_logs;

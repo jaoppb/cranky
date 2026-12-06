@@ -1,6 +1,6 @@
 use crate::adapters::scripting::adapters::rhai::RhaiModule;
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::shared::events::signals::{SignalHub, SignalKind};
+use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_primitives::{FunctionName, MonitorId};
 
 #[test]

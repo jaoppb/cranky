@@ -2,11 +2,11 @@
 
 use super::Fake;
 use crate::adapters::wayland::adapters::wayland::state::WaylandState;
-use crate::shared::events::signals::SignalHub;
 use cranky_config::domain::{Config, PopupConfig, PopupEmbed};
 use cranky_env::domain::{
     AppEnvironment, BaseDirectories, CrankyConfigDir, RustLog, XdgCacheHome, XdgDirs, XdgRuntimeDir,
 };
+use cranky_events::signals::SignalHub;
 use std::path::PathBuf;
 use std::sync::Arc;
 

@@ -1,11 +1,11 @@
 use crate::adapters::scripting::adapters::lua::LuaModule;
 use crate::features::module_runtime::ports::AnyModulePort;
 use crate::features::render::vdom::domain::{NodeTag, VNode, VNodeKind};
-use crate::shared::events::signals::SignalHub;
-use crate::shared::events::state::systray::{
+use cranky_config::domain::ModuleConfig;
+use cranky_events::signals::SignalHub;
+use cranky_events::state::systray::{
     Destination, ObjectPath, SystrayId, SystrayItem, SystrayState, SystrayStatus, Title,
 };
-use cranky_config::domain::ModuleConfig;
 use cranky_primitives::MonitorId;
 
 /// `module` initialised with `options` and the default configuration.
@@ -25,10 +25,10 @@ fn init_built_in(name: &str, options: cranky_primitives::ModuleOptions) -> LuaMo
 }
 
 /// An active tray item, with `icon` when given.
-fn systray_item(icon: Option<crate::shared::events::state::systray::SystrayIcon>) -> SystrayItem {
-    let params = crate::shared::events::state::systray::SystrayItemParams::new(
+fn systray_item(icon: Option<cranky_events::state::systray::SystrayIcon>) -> SystrayItem {
+    let params = cranky_events::state::systray::SystrayItemParams::new(
         SystrayId::new("test_systray"),
-        crate::shared::events::state::systray::SystrayAddress::new(
+        cranky_events::state::systray::SystrayAddress::new(
             Destination::new("dest"),
             ObjectPath::new("/path"),
         ),
@@ -40,12 +40,10 @@ fn systray_item(icon: Option<crate::shared::events::state::systray::SystrayIcon>
         None => params,
     };
     SystrayItem::new(
-        crate::shared::events::state::systray::CreateSystrayItemCommand::new(
+        cranky_events::state::systray::CreateSystrayItemCommand::new(
             params
-                .with_category(
-                    crate::shared::events::state::systray::SystrayCategory::ApplicationStatus,
-                )
-                .with_item_is_menu(crate::shared::events::state::systray::ItemIsMenu::Activatable),
+                .with_category(cranky_events::state::systray::SystrayCategory::ApplicationStatus)
+                .with_item_is_menu(cranky_events::state::systray::ItemIsMenu::Activatable),
         ),
     )
 }
@@ -81,14 +79,12 @@ fn test_systray_missing_icon_regression() {
 #[test]
 fn test_systray_with_icon_renders_image() {
     use NodeTag;
-    let icon_img = crate::shared::events::state::systray::IconImage::new(
+    let icon_img = cranky_events::state::systray::IconImage::new(
         vec![255; 16 * 16 * 4],
         cranky_primitives::geometry::Size::new(16, 16),
     );
-    let icon = crate::shared::events::state::systray::SystrayIcon::new(
-        Some(crate::shared::events::state::systray::IconName::new(
-            "test-icon",
-        )),
+    let icon = cranky_events::state::systray::SystrayIcon::new(
+        Some(cranky_events::state::systray::IconName::new("test-icon")),
         Some(icon_img),
     );
     assert_eq!(
@@ -149,7 +145,7 @@ fn test_time_signal_is_whole_second_rfc_3339_with_a_numeric_offset() {
     hub.time_tx()
         .send(cranky_time::Clock::new().at_instant(instant, &west))
         .unwrap();
-    module.refresh(&hub, &[crate::shared::events::signals::SignalKind::Time]);
+    module.refresh(&hub, &[cranky_events::signals::SignalKind::Time]);
 
     let node = module.render(&MonitorId::new("DP-1"));
     let VNodeKind::Text { text } = node.kind() else {

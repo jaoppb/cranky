@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use cranky_time::{Clock, LocalTime, Source};
 
-use crate::shared::events::signals::SignalHub;
+use cranky_events::signals::SignalHub;
 
 /// What to tell the user about a time zone that did not come from where it
 /// should.

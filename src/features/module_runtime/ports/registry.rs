@@ -5,9 +5,9 @@ use super::errors::RegistryLoadError;
 use super::layout::{LayoutEventSender, LayoutSender};
 use crate::features::render::layout_engine::domain::DisplayCommandSender;
 use crate::features::render::vdom::domain::UiCommandSender;
-use crate::shared::events::signals::SignalKind;
 use async_trait::async_trait;
 use cranky_config::domain::Config;
+use cranky_events::signals::SignalKind;
 use cranky_primitives::{LayoutSurface, ModuleId, ModuleKey, ModuleOptions};
 
 /// The `ModuleId` minted for a lazy spawn, plus the sender its new actor's

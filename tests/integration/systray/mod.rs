@@ -12,9 +12,9 @@ pub mod tray;
 
 use crate::cases::{Case, case};
 use crate::support::{Outcome, ensure, ensure_eq, within};
-use cranky::shared::events::signals::SignalHub;
-use cranky::shared::events::state::systray::SystrayActionName;
 use cranky_config::domain::Config;
+use cranky_events::signals::SignalHub;
+use cranky_events::state::systray::SystrayActionName;
 use cranky_primitives::geometry::Position;
 use item::{Call, ItemService};
 use serde_json::Value;

@@ -3,7 +3,7 @@
 use super::fixture::MODULE;
 use super::run_harness::{SUBS, click, clickable, settle, start};
 use crate::features::module_runtime::test_support::RecordingModulePort;
-use crate::shared::events::core::{
+use cranky_events::core::{
     InteractionEvent, PointerButton, PointerEvent, SurfaceKind, SurfaceLifecycleEvent,
 };
 use cranky_primitives::geometry::Position;

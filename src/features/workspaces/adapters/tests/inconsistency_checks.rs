@@ -2,7 +2,7 @@ use super::fixtures::{monitor, state, workspace};
 use crate::features::workspaces::adapters::inconsistency::{
     StateInconsistency, find_state_inconsistencies,
 };
-use crate::shared::events::state::workspaces::{MonitorName, WorkspaceId, WorkspaceName};
+use cranky_events::state::workspaces::{MonitorName, WorkspaceId, WorkspaceName};
 
 #[test]
 fn test_find_state_inconsistencies_workspace_missing_monitor() {

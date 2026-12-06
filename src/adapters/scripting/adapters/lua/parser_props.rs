@@ -5,7 +5,7 @@ use crate::features::render::styling::domain::{ClassNameList, ElementId};
 use crate::features::render::vdom::domain::{
     ClickHandlers, ElementSelectors, Interactions, NodeKey, PanelSpec, PopupSpec, UiAction, VNode,
 };
-use crate::shared::events::core::PointerButton;
+use cranky_events::core::PointerButton;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::{BinaryData, ModuleOptions};
 use mlua::{Lua, LuaSerdeExt};

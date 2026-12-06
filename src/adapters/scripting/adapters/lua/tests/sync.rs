@@ -3,27 +3,27 @@
 use super::support::api_state;
 use crate::adapters::scripting::adapters::lua::sync::LuaStateSynchronizer;
 use crate::adapters::scripting::adapters::test_support::hub_with_monitors;
-use crate::shared::events::signals::{SignalHub, SignalKind};
-use crate::shared::events::state::mpris::{MprisState, PlayerName};
-use crate::shared::events::state::workspaces::MonitorName;
 use cranky_config::domain::Config;
+use cranky_events::signals::{SignalHub, SignalKind};
+use cranky_events::state::mpris::{MprisState, PlayerName};
+use cranky_events::state::workspaces::MonitorName;
 use mlua::Lua;
 
 /// A hub whose Hyprland focus, MPRIS player and `DBus` properties are set.
 fn hub_with_signals() -> SignalHub {
     let hub = SignalHub::new(Config::default());
     hub.hyprland_tx()
-        .send(crate::shared::events::signals::HyprlandState::new(
+        .send(cranky_events::signals::HyprlandState::new(
             std::collections::BTreeMap::new(),
             std::collections::BTreeMap::new(),
             Some(MonitorName::new("DP-7")),
         ))
         .unwrap();
     hub.mpris_tx()
-        .send(MprisState {
-            active_player: Some(PlayerName::new("spotify")),
-            players: std::collections::HashMap::new(),
-        })
+        .send(MprisState::new(
+            Some(PlayerName::new("spotify")),
+            std::collections::HashMap::new(),
+        ))
         .unwrap();
     hub.dbus_tx()
         .send(cranky_dbus::domain::DBusState::new(

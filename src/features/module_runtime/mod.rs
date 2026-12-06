@@ -17,13 +17,13 @@ pub mod test_support {
     };
     use crate::features::render::layout_engine::domain::{DisplayCommand, DisplayCommandSender};
     use crate::features::render::vdom::domain::{UiCommand, UiCommandSender, VNode};
-    use crate::shared::events::signals::{SignalHub, SignalKind};
     use cranky_canvas::ports::canvas::{Canvas, CanvasFactory};
     use cranky_canvas::ports::draw::{BorderStroke, PaintTarget, RgbaImage, RoundedRect};
     use cranky_canvas::ports::text::Font;
     use cranky_canvas::ports::text::TextMeasurer;
     use cranky_canvas::ports::text::{TextFont, TextPlacement, TextRun};
     use cranky_config::domain::{Config, ModuleConfig};
+    use cranky_events::signals::{SignalHub, SignalKind};
     use cranky_primitives::geometry::{Position, Rect, Scale, Size};
     use cranky_primitives::render::ModuleFrame;
     use cranky_primitives::{FunctionName, MonitorId};

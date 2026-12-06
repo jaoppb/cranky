@@ -142,8 +142,8 @@ fn test_lua_refresh_survives_a_failed_sync() {
     "#;
     let mut module = init_module("read_only", source).unwrap();
     let hub = hub_with_monitors();
-    module.refresh(&hub, &[crate::shared::events::signals::SignalKind::Time]);
+    module.refresh(&hub, &[cranky_events::signals::SignalKind::Time]);
     assert_eq!(text_of(&module.render(&MonitorId::new("DP-1"))), "false");
-    module.refresh(&hub, &[crate::shared::events::signals::SignalKind::Mpris]);
+    module.refresh(&hub, &[cranky_events::signals::SignalKind::Mpris]);
     assert_eq!(text_of(&module.render(&MonitorId::new("DP-1"))), "true");
 }

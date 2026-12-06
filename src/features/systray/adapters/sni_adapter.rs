@@ -5,9 +5,9 @@ use super::host::HostMode;
 use super::tray_items::TrayItems;
 use super::watcher::Watcher;
 use crate::features::systray::ports::{SniPort, SniPortError};
-use crate::shared::events::signals::SignalHub;
-use crate::shared::events::state::systray::{SystrayActionCall, SystrayId, SystrayItem};
 use async_trait::async_trait;
+use cranky_events::signals::SignalHub;
+use cranky_events::state::systray::{SystrayActionCall, SystrayId, SystrayItem};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use tokio::sync::RwLock;
@@ -369,9 +369,9 @@ mod tests {
     use super::SniAdapter;
     use crate::features::systray::adapters::tests::fixtures::item;
     use crate::features::systray::ports::SniPort;
-    use crate::shared::events::signals::SignalHub;
-    use crate::shared::events::state::systray::{SystrayActionCall, SystrayActionName, SystrayId};
     use cranky_config::domain::Config;
+    use cranky_events::signals::SignalHub;
+    use cranky_events::state::systray::{SystrayActionCall, SystrayActionName, SystrayId};
     use cranky_test_utils::capture_logs;
     use std::sync::Arc;
 

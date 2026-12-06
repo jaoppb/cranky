@@ -96,9 +96,9 @@ pub(super) struct ModuleRegistry {
     style_to_modules: HashMap<StyleSheetName, HashSet<cranky_primitives::ModuleName>>,
     /// The signals each loaded module subscribes to, so a reload that drops one can recompute
     /// `active_signals` instead of only ever adding to it.
-    signal_subscriptions: HashMap<ModuleId, Vec<crate::shared::events::signals::SignalKind>>,
+    signal_subscriptions: HashMap<ModuleId, Vec<cranky_events::signals::SignalKind>>,
     /// Every signal some loaded module subscribes to, recomputed from `signal_subscriptions`.
-    active_signals: HashSet<crate::shared::events::signals::SignalKind>,
+    active_signals: HashSet<cranky_events::signals::SignalKind>,
     app_env: std::sync::Arc<cranky_env::domain::AppEnvironment>,
 }
 
@@ -710,7 +710,7 @@ impl<
 
     fn active_signal_subscriptions(
         &self,
-    ) -> &std::collections::HashSet<crate::shared::events::signals::SignalKind> {
+    ) -> &std::collections::HashSet<cranky_events::signals::SignalKind> {
         &self.active_signals
     }
 }

@@ -9,8 +9,8 @@ use crate::features::module_runtime::ports::{
 };
 use crate::features::render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
 use crate::features::render::vdom::domain::UiCommand;
-use crate::shared::events::signals::{HyprlandState, SignalHub};
 use cranky_config::domain::Config;
+use cranky_events::signals::{HyprlandState, SignalHub};
 use cranky_primitives::{
     ChildBounds, ChildModuleLayout, ChildReport, ModuleId, ModuleSite, MonitorId,
 };
@@ -217,7 +217,7 @@ impl<
     #[must_use]
     pub(crate) fn active_signals(
         &self,
-    ) -> &std::collections::HashSet<crate::shared::events::signals::SignalKind> {
+    ) -> &std::collections::HashSet<cranky_events::signals::SignalKind> {
         self.registry.active_signal_subscriptions()
     }
 
@@ -557,8 +557,7 @@ impl<
             UiCommand::Exec(cmd_str) => Self::exec_in_shell(cmd_str),
             UiCommand::SystrayAction { id, action, pos } => {
                 log_systray_requested(&id, &action, pos);
-                let call =
-                    crate::shared::events::state::systray::SystrayActionCall::new(action, pos);
+                let call = cranky_events::state::systray::SystrayActionCall::new(action, pos);
                 Self::trigger_systray_action(sni, &id, &call).await;
             }
         }
@@ -576,8 +575,8 @@ impl<
     /// Asks the systray host to make `call` on the item `id`, logging the outcome.
     async fn trigger_systray_action(
         sni: &impl crate::features::systray::ports::SniPort,
-        id: &crate::shared::events::state::systray::SystrayId,
-        call: &crate::shared::events::state::systray::SystrayActionCall,
+        id: &cranky_events::state::systray::SystrayId,
+        call: &cranky_events::state::systray::SystrayActionCall,
     ) {
         match sni.trigger_action(id, call).await {
             Ok(()) => log_systray_succeeded(id, call.name()),
@@ -909,8 +908,8 @@ fn log_lazy_spawn_failed(
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
 fn log_systray_requested(
-    id: &crate::shared::events::state::systray::SystrayId,
-    action: &crate::shared::events::state::systray::SystrayActionName,
+    id: &cranky_events::state::systray::SystrayId,
+    action: &cranky_events::state::systray::SystrayActionName,
     pos: Option<cranky_primitives::geometry::Position>,
 ) {
     tracing::debug!(
@@ -925,8 +924,8 @@ fn log_systray_requested(
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
 fn log_systray_succeeded(
-    id: &crate::shared::events::state::systray::SystrayId,
-    action: &crate::shared::events::state::systray::SystrayActionName,
+    id: &cranky_events::state::systray::SystrayId,
+    action: &cranky_events::state::systray::SystrayActionName,
 ) {
     tracing::debug!(?id, ?action, "SNI trigger_action succeeded");
 }
@@ -935,8 +934,8 @@ fn log_systray_succeeded(
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
 fn log_systray_failed(
-    id: &crate::shared::events::state::systray::SystrayId,
-    action: &crate::shared::events::state::systray::SystrayActionName,
+    id: &cranky_events::state::systray::SystrayId,
+    action: &cranky_events::state::systray::SystrayActionName,
     error: &crate::features::systray::ports::SniPortError,
 ) {
     tracing::error!(?id, ?action, err = ?error, "SNI trigger_action failed");

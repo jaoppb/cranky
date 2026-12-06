@@ -45,9 +45,6 @@ paths = ["src/adapters/**"]
 
 
 
-[[scopes]]
-name = "unit-events"
-paths = ["src/shared/events/**"]
 
 [[scopes]]
 name = "unit-render"
@@ -132,13 +129,10 @@ message = "The adapters layer must not depend on app (composition layer)."
 
 
 
-[[allow-dep]]
-from = "unit-events"
-to = ["shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-render"
-to = ["unit-events", "features", "shared", "domain", "ports", "adapters"]
+to = ["features", "shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-control"
@@ -146,31 +140,31 @@ to = ["features", "shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-metrics"
-to = ["unit-events", "features", "shared", "domain", "ports", "adapters"]
+to = ["features", "shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-mpris"
-to = ["unit-events", "features", "shared", "domain", "ports", "adapters"]
+to = ["features", "shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-systray"
-to = ["unit-events", "features", "shared", "domain", "ports", "adapters"]
+to = ["features", "shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-workspaces"
-to = ["unit-events", "features", "shared", "domain", "ports", "adapters"]
+to = ["features", "shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-module-runtime"
-to = ["unit-render", "unit-events", "features", "shared", "domain", "ports", "adapters"]
+to = ["unit-render", "features", "shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-scripting"
-to = ["unit-module-runtime", "unit-render", "unit-events", "adapters-layer", "features", "shared", "domain", "ports", "adapters"]
+to = ["unit-module-runtime", "unit-render", "adapters-layer", "features", "shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-wayland"
-to = ["unit-module-runtime", "unit-render", "unit-events", "adapters-layer", "features", "shared", "domain", "ports", "adapters"]
+to = ["unit-module-runtime", "unit-render", "adapters-layer", "features", "shared", "domain", "ports", "adapters"]
 
 [[acyclic]]
-scopes = ["unit-events", "unit-render", "unit-control", "unit-metrics", "unit-mpris", "unit-systray", "unit-workspaces", "unit-module-runtime", "unit-scripting", "unit-wayland"]
+scopes = ["unit-render", "unit-control", "unit-metrics", "unit-mpris", "unit-systray", "unit-workspaces", "unit-module-runtime", "unit-scripting", "unit-wayland"]

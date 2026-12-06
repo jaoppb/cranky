@@ -3,12 +3,12 @@
 
 use super::tests::{get_test_env, init_builtin, render_on};
 use crate::features::render::vdom::domain::{VNode, VNodeKind};
-use crate::shared::events::signals::{SignalHub, SignalKind};
-use crate::shared::events::state::metrics::{
-    DiskMetric, DiskName, DiskSpace, MemoryBytes, MetricsState, MountPoint, NetworkSpeed,
-};
 use cranky_config::domain::Config;
 use cranky_config::domain::MetricsConfig;
+use cranky_events::signals::{SignalHub, SignalKind};
+use cranky_events::state::metrics::{
+    DiskMetric, DiskName, DiskSpace, MemoryBytes, MetricsState, MountPoint, NetworkSpeed,
+};
 use cranky_primitives::ModuleOptions;
 
 /// What one item of the widget shows after its label.
@@ -68,12 +68,12 @@ fn text(text: &str) -> Shown {
 #[test]
 fn test_network_shows_rates_per_second_lua_and_rhai() {
     for engine in ["lua", "rhai"] {
-        let state = MetricsState {
-            network_rx: NetworkSpeed::new(1536),
-            network_tx: NetworkSpeed::new(200),
-            config: config(serde_json::json!({ "cpu": "disabled", "network": "tx_rx" })),
-            ..MetricsState::default()
-        };
+        let state = MetricsState::default()
+            .with_network_rx(NetworkSpeed::new(1536))
+            .with_network_tx(NetworkSpeed::new(200))
+            .with_config(config(
+                serde_json::json!({ "cpu": "disabled", "network": "tx_rx" }),
+            ));
         let items = items_for(engine, state);
         let expected = text("▼1.5 KB/s ▲200.0 B/s");
         assert_eq!(shown(&items, "NET"), Some(&expected), "{engine}");
@@ -93,15 +93,13 @@ fn disk(name: &str, mount: &str, used: u64) -> DiskMetric {
 /// The items of `engine` for `/boot` listed before `/` and `/home`, with `[metrics]` set from
 /// `json`.
 fn disk_items(engine: &str, json: serde_json::Value) -> Vec<(String, Shown)> {
-    let state = MetricsState {
-        disks: vec![
+    let state = MetricsState::default()
+        .with_disks(vec![
             disk("sda1", "/boot", 100),
             disk("sda2", "/", 250),
             disk("sdb1", "/home", 900),
-        ],
-        config: config(json),
-        ..MetricsState::default()
-    };
+        ])
+        .with_config(config(json));
     items_for(engine, state)
 }
 
@@ -131,12 +129,10 @@ fn swap_items(
     (used, total): (u64, u64),
     json: serde_json::Value,
 ) -> Vec<(String, Shown)> {
-    let state = MetricsState {
-        swap_used: MemoryBytes::new(used),
-        swap_total: MemoryBytes::new(total),
-        config: config(json),
-        ..MetricsState::default()
-    };
+    let state = MetricsState::default()
+        .with_swap_used(MemoryBytes::new(used))
+        .with_swap_total(MemoryBytes::new(total))
+        .with_config(config(json));
     items_for(engine, state)
 }
 
@@ -171,13 +167,11 @@ fn test_swap_is_hidden_without_swap_or_when_disabled_lua_and_rhai() {
 
 /// The CPU item of `engine` at `usage` over four cores, with the CPU mode set to `mode`.
 fn cpu_shown(engine: &str, usage: f32, mode: &str) -> Option<Shown> {
-    use crate::shared::events::state::metrics::CpuUsage;
-    let state = MetricsState {
-        cpu_usage: CpuUsage::new(usage),
-        per_core: vec![CpuUsage::new(0.0); 4],
-        config: config(serde_json::json!({ "cpu": mode })),
-        ..MetricsState::default()
-    };
+    use cranky_events::state::metrics::CpuUsage;
+    let state = MetricsState::default()
+        .with_cpu_usage(CpuUsage::new(usage))
+        .with_per_core(vec![CpuUsage::new(0.0); 4])
+        .with_config(config(serde_json::json!({ "cpu": mode })));
     let items = items_for(engine, state);
     items
         .into_iter()
@@ -200,18 +194,16 @@ fn test_cpu_bar_spans_every_core_in_percentage_nproc_lua_and_rhai() {
 
 #[test]
 fn test_numbers_round_to_one_decimal_lua_and_rhai() {
-    use crate::shared::events::state::metrics::Temperature;
+    use cranky_events::state::metrics::Temperature;
     for engine in ["lua", "rhai"] {
-        let state = MetricsState {
-            memory_used: MemoryBytes::new(1600),
-            temperature: Some(Temperature::new(45.06)),
-            config: config(serde_json::json!({
+        let state = MetricsState::default()
+            .with_memory_used(MemoryBytes::new(1600))
+            .with_temperature(Some(Temperature::new(45.06)))
+            .with_config(config(serde_json::json!({
                 "cpu": "disabled",
                 "memory": "absolute",
                 "temperature": "celsius",
-            })),
-            ..MetricsState::default()
-        };
+            })));
         let items = items_for(engine, state);
         assert_eq!(shown(&items, "RAM"), Some(&text("1.6 KB")), "{engine}");
         assert_eq!(shown(&items, "TMP"), Some(&text("45.1°C")), "{engine}");

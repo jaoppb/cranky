@@ -3,8 +3,8 @@ mod tests {
     use crate::adapters::scripting::adapters::rhai::RhaiModule;
     use crate::features::module_runtime::ports::AnyModulePort;
     use crate::features::render::vdom::domain::UiAction;
-    use crate::shared::events::core::PointerButton;
-    use crate::shared::events::state::systray::{SystrayActionName, SystrayId};
+    use cranky_events::core::PointerButton;
+    use cranky_events::state::systray::{SystrayActionName, SystrayId};
     use cranky_primitives::{MonitorId, ScriptMonitorInfo};
 
     const NAMESPACES_SOURCE: &str = r#"

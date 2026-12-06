@@ -5,8 +5,8 @@ use crate::features::module_runtime::test_support::{PortLog, RecordingModulePort
 use crate::features::render::vdom::domain::{
     ClickHandlers, ElementSelectors, Interactions, TextContent, UiAction, VNode,
 };
-use crate::shared::events::core::{InteractionEvent, PointerButton, PointerEvent, SurfaceKind};
-use crate::shared::events::signals::SignalKind;
+use cranky_events::core::{InteractionEvent, PointerButton, PointerEvent, SurfaceKind};
+use cranky_events::signals::SignalKind;
 use cranky_primitives::geometry::Position;
 use cranky_primitives::{FunctionName, ModuleId, MonitorId};
 use std::collections::HashSet;

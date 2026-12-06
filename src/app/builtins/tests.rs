@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::features::render::vdom::domain::{NodeTag, VNode, VNodeKind};
-use crate::shared::events::signals::{SignalHub, SignalKind};
 use cranky_config::domain::{Config, EngineId, EngineSelection, ModuleConfig};
+use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_primitives::{FunctionName, ModuleOptions, MonitorId};
 use cranky_test_utils::TestHome;
 use std::fs;
@@ -63,13 +63,13 @@ fn test_every_builtin_module_loads_from_an_empty_home_without_writing_to_it() {
 }
 
 /// Metrics at 50% CPU, 1 KiB of 2 KiB of memory used, no swap, disk or traffic, and 45 °C.
-fn sample_metrics_state() -> crate::shared::events::state::metrics::MetricsState {
-    use crate::shared::events::state::metrics::{
+fn sample_metrics_state() -> cranky_events::state::metrics::MetricsState {
+    use cranky_config::domain::{MetricsConfig, TemperatureMode};
+    use cranky_events::state::metrics::{
         CpuMetrics, CpuUsage, CreateMetricsCommand, DeviceMetrics, MemoryBytes, MemoryMetrics,
         MemoryUsage, MetricsState, NetworkMetrics, NetworkSpeed, RawSensor, SystemMetrics,
         ThermalReadings,
     };
-    use cranky_config::domain::{MetricsConfig, TemperatureMode};
     let memory = MemoryMetrics::new(
         MemoryUsage::new(MemoryBytes::new(1024), MemoryBytes::new(2048)),
         MemoryUsage::new(MemoryBytes::new(0), MemoryBytes::new(0)),
@@ -116,20 +116,18 @@ pub(super) fn collect_texts(
 /// `temperature` as the sampled value, and returns every text it shows.
 fn render_metrics_texts(
     engine: &str,
-    temperature: Option<crate::shared::events::state::metrics::Temperature>,
+    temperature: Option<cranky_events::state::metrics::Temperature>,
 ) -> Vec<String> {
-    use crate::shared::events::state::metrics::MetricsState;
     use cranky_config::domain::MetricsConfig;
+    use cranky_events::state::metrics::MetricsState;
     let env = get_test_env();
     let mut metrics_mod = init_builtin(&env, ("metrics", engine), ModuleOptions::default());
     let hub = SignalHub::new(Config::default());
     let config: MetricsConfig =
         serde_json::from_value(serde_json::json!({ "temperature": "celsius" })).unwrap();
-    let metrics_state = MetricsState {
-        temperature,
-        config,
-        ..MetricsState::default()
-    };
+    let metrics_state = MetricsState::default()
+        .with_temperature(temperature)
+        .with_config(config);
     hub.metrics_tx().send(metrics_state).unwrap();
     metrics_mod.refresh(&hub, &[SignalKind::Metrics]);
 
@@ -143,9 +141,7 @@ fn test_metrics_widget_shows_the_temperature_lua_and_rhai() {
     for engine in ["lua", "rhai"] {
         let texts = render_metrics_texts(
             engine,
-            Some(crate::shared::events::state::metrics::Temperature::new(
-                45.0,
-            )),
+            Some(cranky_events::state::metrics::Temperature::new(45.0)),
         );
         assert!(texts.contains(&"TMP".to_string()), "{engine}: {texts:?}");
         assert!(texts.contains(&"45.0°C".to_string()), "{engine}: {texts:?}");
@@ -845,9 +841,9 @@ fn test_the_automatic_extensions_are_lua_then_rhai() {
 /// Workspace 7 shown on `DP-1`, the special workspace `special:old` numbered -98, and the
 /// special workspace `special:magic` with no number; `open` is the one open on the monitor.
 fn state_with_special_workspaces(
-    open: Option<crate::shared::events::state::workspaces::WorkspaceId>,
-) -> crate::shared::events::signals::HyprlandState {
-    use crate::shared::events::state::workspaces::{
+    open: Option<cranky_events::state::workspaces::WorkspaceId>,
+) -> cranky_events::signals::HyprlandState {
+    use cranky_events::state::workspaces::{
         Monitor, MonitorName, Workspace, WorkspaceId, WorkspaceName,
     };
     let dp1 = MonitorName::new("DP-1");
@@ -863,7 +859,7 @@ fn state_with_special_workspaces(
     })
     .collect();
     let monitor = Monitor::new(dp1.clone(), WorkspaceId::new(7), open);
-    crate::shared::events::signals::HyprlandState::new(
+    cranky_events::signals::HyprlandState::new(
         workspaces,
         [(dp1.clone(), monitor)].into(),
         Some(dp1),
@@ -871,7 +867,7 @@ fn state_with_special_workspaces(
 }
 
 /// Renders the built-in workspace widget of `engine` on `DP-1` over the Hyprland state `state`.
-fn render_workspace(engine: &str, state: crate::shared::events::signals::HyprlandState) -> VNode {
+fn render_workspace(engine: &str, state: cranky_events::signals::HyprlandState) -> VNode {
     let env = get_test_env();
     let mut module = init_builtin(&env, ("workspace", engine), ModuleOptions::default());
     let hub = SignalHub::new(Config::default());
@@ -905,7 +901,7 @@ fn workspace_items(bar: &VNode) -> Vec<(String, String, String, String)> {
 /// open special is the active item, its id has no colon, and its click toggles it by name.
 #[test]
 fn test_workspace_widget_orders_and_marks_special_workspaces_lua_and_rhai() {
-    use crate::shared::events::state::workspaces::WorkspaceId;
+    use cranky_events::state::workspaces::WorkspaceId;
     for engine in ["lua", "rhai"] {
         let open = Some(WorkspaceId::special("special:magic"));
         let items = workspace_items(&render_workspace(

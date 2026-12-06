@@ -6,8 +6,8 @@ use crate::features::module_runtime::ports::DynSurfaceManager;
 use crate::features::module_runtime::ports::{AnyModulePort, LayoutEventSender, ModuleHandles};
 use crate::features::render::layout_engine::domain::DisplayCommandSender;
 use crate::features::render::vdom::domain::UiCommandSender;
-use crate::shared::events::signals::SignalHub;
 use cranky_canvas::ports::canvas::CanvasFactory;
+use cranky_events::signals::SignalHub;
 #[cfg(test)]
 use cranky_primitives::ModuleInstanceId;
 use cranky_primitives::{ChildBounds, LayoutSurface, ModuleId, MonitorId};
@@ -23,7 +23,7 @@ pub(crate) struct ModuleContext<
     identity: ModuleIdentity,
     handles: ModuleHandles<LS, DS, US>,
     layout_rx: watch::Receiver<HashMap<MonitorId, ChildBounds>>,
-    pointer_rx: crate::shared::events::core::PointerInbox,
+    pointer_rx: cranky_events::core::PointerInbox,
 }
 
 impl<
@@ -115,7 +115,7 @@ impl<
         &mut self,
     ) -> (
         &mut watch::Receiver<HashMap<MonitorId, ChildBounds>>,
-        &mut crate::shared::events::core::PointerInbox,
+        &mut cranky_events::core::PointerInbox,
     ) {
         (&mut self.layout_rx, &mut self.pointer_rx)
     }
@@ -179,8 +179,8 @@ mod tests {
     use crate::features::render::styling::adapters::fs_loader::CompositeStyleResolver;
     use crate::features::render::vdom::adapters::DefaultVdomDiffAdapter;
     use crate::features::render::vdom::domain::{ElementSelectors, Interactions, UiCommand, VNode};
-    use crate::shared::events::signals::{HyprlandState, SignalKind};
     use cranky_config::domain::Config;
+    use cranky_events::signals::{HyprlandState, SignalKind};
     use cranky_primitives::SizeConstraint;
     use cranky_primitives::geometry::{Position, Rect, Size};
 
@@ -215,19 +215,19 @@ mod tests {
     fn hyprland_with(monitors: &[&'static str]) -> HyprlandState {
         let mut monitors_map = std::collections::BTreeMap::new();
         for monitor in monitors {
-            let name = crate::shared::events::state::workspaces::MonitorName::new(*monitor);
+            let name = cranky_events::state::workspaces::MonitorName::new(*monitor);
             monitors_map.insert(
                 name.clone(),
-                crate::shared::events::state::workspaces::Monitor::new(
+                cranky_events::state::workspaces::Monitor::new(
                     name,
-                    crate::shared::events::state::workspaces::WorkspaceId::new(1),
+                    cranky_events::state::workspaces::WorkspaceId::new(1),
                     None,
                 ),
             );
         }
         let focused = monitors
             .first()
-            .map(|monitor| crate::shared::events::state::workspaces::MonitorName::new(*monitor));
+            .map(|monitor| cranky_events::state::workspaces::MonitorName::new(*monitor));
         HyprlandState::new(std::collections::BTreeMap::new(), monitors_map, focused)
     }
 
@@ -476,14 +476,12 @@ mod tests {
     }
 
     /// A left click at (5, 5) on the bar of DP-1.
-    fn bar_click() -> crate::shared::events::core::InteractionEvent {
-        crate::shared::events::core::InteractionEvent::Pointer(
-            crate::shared::events::core::PointerEvent::Click {
-                surface: crate::shared::events::core::SurfaceKind::Bar,
-                button: crate::shared::events::core::PointerButton::Left,
-                pos: cranky_primitives::geometry::Position::new(5, 5),
-            },
-        )
+    fn bar_click() -> cranky_events::core::InteractionEvent {
+        cranky_events::core::InteractionEvent::Pointer(cranky_events::core::PointerEvent::Click {
+            surface: cranky_events::core::SurfaceKind::Bar,
+            button: cranky_events::core::PointerButton::Left,
+            pos: cranky_primitives::geometry::Position::new(5, 5),
+        })
     }
 
     #[test]
@@ -501,7 +499,7 @@ mod tests {
 
             let hub = &fixture.hub;
             hub.time_tx().send(cranky_time::LocalTime::utc(0)).unwrap();
-            let systray = crate::shared::events::state::systray::SystrayState::default();
+            let systray = cranky_events::state::systray::SystrayState::default();
             hub.systray_tx().send(systray).unwrap();
             let _ = hub
                 .pointer_router()
