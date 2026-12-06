@@ -1,5 +1,5 @@
-use crate::features::workspaces::adapters::hyprland_adapter::HyprlandAdapter;
-use crate::features::workspaces::adapters::hyprland_provider::{HyprError, HyprlandProvider};
+use crate::features::workspaces::adapters::hyprland::HyprlandAdapter;
+use crate::features::workspaces::adapters::hyprland::{HyprError, HyprlandProvider};
 use crate::features::workspaces::ports::WindowManagerPort;
 use crate::shared::events::signals::SignalHub;
 use std::os::unix::net::UnixStream;
