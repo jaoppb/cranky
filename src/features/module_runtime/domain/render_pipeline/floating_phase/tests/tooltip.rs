@@ -1,4 +1,4 @@
-use super::super::tooltip::{HoverTrees, layout_tooltip};
+use super::super::content::{HoverTrees, layout_tooltip};
 use super::super::{FloatingEngine, FloatingPass};
 use super::{RecordingEngine, Spec, tooltip_content};
 use crate::features::layout_engine::domain::{RenderNode, StyledNode};

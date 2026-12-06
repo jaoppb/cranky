@@ -1,21 +1,19 @@
 //! Second pipeline phase: resolves styles, lays out the module's tree and its floating content,
 //! and records any size change to report to the embedder.
-mod floating;
-
 use super::context::{LayoutContext, PipelineDiff};
-use super::floating_phase::apply_gate;
-use super::measurer::ModuleSizeMeasurer;
+use super::floating_phase::{
+    FloatingEngine, FloatingEngines, FloatingLayouts, FloatingPass, apply_gate, layout_floating,
+};
 use super::outcome::{EmbedReport, PipelineLayout, SizeChange};
+use super::phases::ModuleSizeMeasurer;
 use super::pipeline::RenderPipeline;
-use crate::features::layout_engine::domain::{LayoutError, LayoutRoot};
-use crate::features::layout_engine::domain::{RenderNode, StyledNode};
+use crate::features::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode, StyledNode};
 use crate::features::layout_engine::ports::LayoutEnginePort;
 use crate::features::vdom::domain::VNode;
 use crate::shared::primitives::geometry::{Position, Size};
 use crate::shared::primitives::{ChildModuleLayout, ChildReport, MonitorId};
 use crate::shared::rendering::ports::canvas::CanvasFactory;
 use crate::shared::rendering::ports::text::Font;
-use floating::floating_layouts;
 
 /// Records what this layout reports to its embedder and returns the change,
 /// if any: the unpinned size, not the pinned one (the embedder sizes the host
@@ -187,4 +185,29 @@ pub(crate) fn layout_pipeline<F: CanvasFactory, E: LayoutEnginePort>(
         floating,
         EmbedReport::new(size_change, child_layouts),
     ))
+}
+
+/// Lays out the floating content open in `render_node`, each kind with its own engine and cache.
+pub(super) fn floating_layouts<F: CanvasFactory, E: LayoutEnginePort>(
+    pipeline: &mut RenderPipeline,
+    render_node: &RenderNode,
+    ctx: &mut LayoutContext<'_, F, E>,
+) -> FloatingLayouts {
+    let caches = pipeline.floating_content_caches_mut();
+    let engines = FloatingEngines {
+        popup: FloatingEngine::new(ctx.popup_layout_engine, caches.popup),
+        panel: FloatingEngine::new(ctx.panel_layout_engine, caches.panel),
+        tooltip: FloatingEngine::new(ctx.tooltip_layout_engine, caches.tooltip),
+    };
+    layout_floating(
+        render_node,
+        engines,
+        &mut FloatingPass {
+            monitor_id: ctx.monitor_id,
+            canvas_factory: ctx.canvas_factory,
+            scale: ctx.scale,
+            current_child_sizes: ctx.current_child_sizes,
+            interaction: ctx.interaction_context.as_ref(),
+        },
+    )
 }
