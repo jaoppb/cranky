@@ -30,7 +30,7 @@ pub enum ConfigAdapterError {
 }
 
 use crate::shared::config::adapters::dto::ConfigDto;
-use crate::shared::rendering::ports::text::FontValidatorPort;
+use crate::shared::config::ports::FontValidatorPort;
 use notify::{Event, RecursiveMode, Watcher};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

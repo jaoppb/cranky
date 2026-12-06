@@ -34,7 +34,7 @@ const FULL_CONFIG: &str = r#"
 
 struct AnyFamily;
 
-impl crate::shared::rendering::ports::text::FontValidatorPort for AnyFamily {
+impl crate::shared::config::ports::FontValidatorPort for AnyFamily {
     fn is_valid_family(&self, _family: &str) -> bool {
         true
     }

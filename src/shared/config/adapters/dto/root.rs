@@ -5,9 +5,9 @@ use std::collections::HashMap;
 use serde::Deserialize;
 
 use crate::shared::config::domain::{self, CreatePartialRootConfigCommand};
+use crate::shared::config::ports::FontValidatorPort;
 use crate::shared::primitives::geometry::BarHeight;
 use crate::shared::primitives::{DynamicValue, ModuleName, ModuleOptions};
-use crate::shared::rendering::ports::text::FontValidatorPort;
 
 use super::margin::{MarginConfigDto, PartialMarginConfigDto};
 use super::module::ModulesConfigDto;
