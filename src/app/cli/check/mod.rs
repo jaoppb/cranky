@@ -1,7 +1,7 @@
 //! `config check`: validates the config, the modules it names and the style sheets they declare,
 //! and reports every problem found rather than the first.
 //!
-//! It loads through the code the bar runs ([`crate::shared::assets`], the script engines, the
+//! It loads through the code the bar runs ([`cranky_assets`], the script engines, the
 //! CSS parser), so what it accepts is what the bar accepts, and it never starts Wayland or
 //! D-Bus. A config that cannot be loaded ends the check there, since the modules to load are
 //! named by it. Modules the scripts embed at run time through `ui.module()` are not known

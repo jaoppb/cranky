@@ -586,6 +586,7 @@ dependencies = [
  "async-trait",
  "clap",
  "cosmic-text",
+ "cranky-assets",
  "cranky-embedded",
  "cranky-env",
  "cranky-primitives",
@@ -622,6 +623,15 @@ dependencies = [
  "wayland-protocols-wlr",
  "xkbcommon",
  "zbus",
+]
+
+[[package]]
+name = "cranky-assets"
+version = "0.15.0"
+dependencies = [
+ "cranky-embedded",
+ "cranky-env",
+ "cranky-test-utils",
 ]
 
 [[package]]

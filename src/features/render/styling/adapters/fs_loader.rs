@@ -13,7 +13,7 @@ use crate::features::render::styling::domain::{
 use crate::features::render::styling::ports::{
     ParsedStyleSheetPort, StyleLoaderPort, StyleReloadSender, StyleResolverPort,
 };
-use crate::shared::assets::AssetOrigin;
+use cranky_assets::AssetOrigin;
 use cranky_env::domain::{AppEnvironment, AssetsDir};
 use notify::{Event, RecursiveMode, Watcher};
 use std::path::{Path, PathBuf};
@@ -40,7 +40,7 @@ impl FsStyleLoader {
 
 impl StyleLoaderPort for FsStyleLoader {
     fn load_stylesheet(&self, name: &StyleSheetName) -> Result<String, StylingError> {
-        if let Some(asset) = crate::shared::assets::stylesheet(&self.app_env, name.as_str()) {
+        if let Some(asset) = cranky_assets::stylesheet(&self.app_env, name.as_str()) {
             log_loaded(name, asset.origin());
             return Ok(asset.source().to_owned());
         }

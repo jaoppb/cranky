@@ -1,7 +1,7 @@
 //! What an eject command would write, worked out before anything is written.
 
 use super::{Eject, EjectError, Engine, Overwrite, Selection, Styles};
-use crate::shared::assets;
+use cranky_assets as assets;
 use cranky_embedded::config;
 use cranky_env::domain::AppEnvironment;
 use std::collections::BTreeSet;

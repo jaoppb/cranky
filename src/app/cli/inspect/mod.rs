@@ -2,7 +2,7 @@
 //! `config paths`. They read the files and the environment, never start Wayland or D-Bus, and
 //! return their output as text, which the caller writes to stdout.
 //!
-//! Which copy of a module or style sheet is in use comes from [`crate::shared::assets`], the
+//! Which copy of a module or style sheet is in use comes from [`cranky_assets`], the
 //! code the loaders run, so the lists cannot disagree with the bar.
 
 mod list;

@@ -113,7 +113,7 @@ fn select_engines<'engines>(
 }
 
 /// The first module named `name` that loads, from the scripts of `env`'s three places in the
-/// order of [`crate::shared::assets::module_scripts`], each place trying every one of `engines`
+/// order of [`cranky_assets::module_scripts`], each place trying every one of `engines`
 /// in order; a script that fails to load is skipped.
 fn load_first_found(
     env: &cranky_env::domain::AppEnvironment,

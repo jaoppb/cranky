@@ -4,7 +4,7 @@ use super::report::{Kind, Problem};
 use crate::features::render::styling::adapters::lightningcss::LightningCssAdapter;
 use crate::features::render::styling::domain::StyleSheetName;
 use crate::features::render::styling::ports::CssParserPort;
-use crate::shared::assets;
+use cranky_assets as assets;
 use cranky_env::domain::AppEnvironment;
 use std::collections::BTreeMap;
 use std::path::Path;
