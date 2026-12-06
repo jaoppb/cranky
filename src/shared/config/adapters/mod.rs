@@ -439,15 +439,16 @@ mod tests {
         });
     }
 
-    /// A reloader for the file at `path` that publishes on `config_tx`.
+    /// A reloader for the file at `path` that publishes on `config_tx`, which the caller keeps
+    /// so the channel outlives the reloader.
     fn reloader(
         path: PathBuf,
-        config_tx: tokio::sync::watch::Sender<Config>,
+        config_tx: &tokio::sync::watch::Sender<Config>,
     ) -> ConfigReloader<MockValidator> {
         ConfigReloader {
             path,
             validator: Arc::new(MockValidator),
-            config_tx,
+            config_tx: config_tx.clone(),
         }
     }
 
@@ -469,7 +470,7 @@ mod tests {
         std::fs::write(&path, "root = { height = 60 }").unwrap();
         let (config_tx, mut rx) = tokio::sync::watch::channel(Config::default());
 
-        reloader(path.clone(), config_tx).handle(Ok(file_event(modified(), &path)));
+        reloader(path.clone(), &config_tx).handle(Ok(file_event(modified(), &path)));
 
         assert!(rx.has_changed().unwrap());
         assert_eq!(rx.borrow_and_update().root().height().value(), 60);
@@ -482,7 +483,7 @@ mod tests {
         std::fs::write(&path, "root = { height = ").unwrap();
         let (config_tx, rx) = tokio::sync::watch::channel(Config::default());
 
-        reloader(path.clone(), config_tx).handle(Ok(file_event(modified(), &path)));
+        reloader(path.clone(), &config_tx).handle(Ok(file_event(modified(), &path)));
 
         assert!(
             !rx.has_changed().unwrap(),
@@ -496,7 +497,7 @@ mod tests {
         let path = fresh_config_path("reloader_kinds");
         std::fs::write(&path, "root = { height = 60 }").unwrap();
         let (config_tx, rx) = tokio::sync::watch::channel(Config::default());
-        let reloader = reloader(path.clone(), config_tx);
+        let reloader = reloader(path.clone(), &config_tx);
 
         let create = notify::EventKind::Create(notify::event::CreateKind::File);
         let access = notify::EventKind::Access(notify::event::AccessKind::Read);
