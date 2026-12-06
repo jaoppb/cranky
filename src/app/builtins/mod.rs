@@ -189,6 +189,8 @@ mod absent_value_tests;
 #[cfg(test)]
 mod assets_dir_tests;
 #[cfg(test)]
+mod metrics_widget_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod time_table_tests;

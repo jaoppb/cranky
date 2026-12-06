@@ -104,7 +104,7 @@ local function get_widgets()
 			{
 				type = "text",
 				label = "NET",
-				text = string.format("▼%s ▲%s", format_bytes(state.net_rx), format_bytes(state.net_tx)),
+				text = string.format("▼%s/s ▲%s/s", format_bytes(state.net_rx), format_bytes(state.net_tx)),
 			}
 		)
 	end

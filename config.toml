@@ -46,6 +46,8 @@ swap = "percentual"
 disk = "percentual"
 # Network: "tx_rx" or "disabled"; off unless set
 # network = "tx_rx"
+# The interfaces whose bytes per second to show; every physical interface when unset
+# network_interfaces = ["wlan0"]
 # Temperature: "celsius", "fahrenheit" or "disabled"; off unless set
 # temperature = "celsius"
 # The sensor to read, by its label (k10temp Tctl, coretemp Package id 0, ...); the CPU

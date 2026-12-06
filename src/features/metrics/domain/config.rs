@@ -68,7 +68,8 @@ impl UpdateInterval {
 /// It also holds the unit each reading is shown in (the bundled widget scripts apply the memory
 /// and disk modes; the swap mode reaches scripts but none reads it) and the sampling interval in
 /// milliseconds (1000 by default). Network, temperature and disk are off unless set. The
-/// temperature is the sensor labelled `temperature_sensor`, or the CPU package sensor when unset.
+/// temperature is the sensor labelled `temperature_sensor`, or the CPU package sensor when unset;
+/// the network rates count the `network_interfaces`, or every physical interface when unset.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct MetricsConfig {
     #[serde(default)]
@@ -78,6 +79,8 @@ pub struct MetricsConfig {
     #[serde(default)]
     swap: MemoryMode,
     network: Option<NetworkMode>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    network_interfaces: Option<Vec<String>>,
     temperature: Option<TemperatureMode>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     temperature_sensor: Option<String>,
@@ -97,6 +100,7 @@ impl Default for MetricsConfig {
             memory: MemoryMode::default(),
             swap: MemoryMode::default(),
             network: None,
+            network_interfaces: None,
             temperature: None,
             temperature_sensor: None,
             disk: None,
@@ -113,6 +117,11 @@ impl MetricsConfig {
     #[must_use]
     pub(crate) const fn network(&self) -> Option<&NetworkMode> {
         self.network.as_ref()
+    }
+    /// The interfaces whose traffic the network rates count, when the user listed them.
+    #[must_use]
+    pub(crate) fn network_interfaces(&self) -> Option<&[String]> {
+        self.network_interfaces.as_deref()
     }
     #[must_use]
     pub(crate) const fn temperature(&self) -> Option<&TemperatureMode> {

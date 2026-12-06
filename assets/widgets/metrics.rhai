@@ -100,7 +100,7 @@ fn get_widgets(s, cfg) {
     }
 
     if "network" in s.config && is_enabled("network", s.config.network, cfg) {
-        let text_val = "▼" + format_bytes(s.net_rx) + " ▲" + format_bytes(s.net_tx);
+        let text_val = "▼" + format_bytes(s.net_rx) + "/s ▲" + format_bytes(s.net_tx) + "/s";
         widgets.push(#{ type: "text", label: "NET", text: text_val });
     }
 
