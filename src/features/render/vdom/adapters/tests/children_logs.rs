@@ -2,7 +2,7 @@
 //! keyed child's patches, and the warning and trace the reconciliation logs.
 use super::{diff, flex, keyed, text};
 use crate::features::render::vdom::domain::{ChildPatchOp, Patch};
-use crate::test_utils::capture_logs;
+use cranky_test_utils::capture_logs;
 
 #[test]
 fn a_moved_and_changed_keyed_child_is_moved_before_it_is_updated() {

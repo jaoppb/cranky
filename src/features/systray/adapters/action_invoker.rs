@@ -324,7 +324,7 @@ mod tests {
         SystrayActionName, SystrayAddress, SystrayId, SystrayItem, SystrayItemParams, Title,
     };
     use crate::shared::primitives::geometry::Position;
-    use crate::test_utils::capture_logs;
+    use cranky_test_utils::capture_logs;
     use std::sync::Mutex;
 
     /// The target every line of the invoker is logged under.
@@ -376,7 +376,7 @@ mod tests {
         let Trigger(name, position) = trigger;
         let call = SystrayActionCall::new(name, position);
         let logs = capture_logs(|| {
-            crate::test_utils::block_on(invoke_action(&fake, &item, &call));
+            cranky_test_utils::block_on(invoke_action(&fake, &item, &call));
         });
         (fake.calls.into_inner().unwrap(), logs)
     }

@@ -10,7 +10,7 @@ use crate::features::render::layout_engine::ports::LayoutEnginePort;
 use crate::features::render::vdom::domain::{ElementSelectors, Interactions, TextContent, VNode};
 use crate::shared::canvas::ports::text::TextMeasurer;
 use crate::shared::primitives::MonitorId;
-use crate::test_utils::capture_logs;
+use cranky_test_utils::capture_logs;
 
 const TARGET: &str = "cranky::features::module_runtime::domain::render_pipeline";
 

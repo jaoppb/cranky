@@ -372,7 +372,7 @@ mod tests {
     use crate::shared::config::domain::Config;
     use crate::shared::events::signals::SignalHub;
     use crate::shared::events::state::systray::{SystrayActionCall, SystrayActionName, SystrayId};
-    use crate::test_utils::capture_logs;
+    use cranky_test_utils::capture_logs;
     use std::sync::Arc;
 
     #[test]
@@ -381,7 +381,7 @@ mod tests {
         let call = SystrayActionCall::new(SystrayActionName::Activate, None);
         let logs = capture_logs(|| {
             let id = SystrayId::new("ghost");
-            let result = crate::test_utils::block_on(adapter.trigger_action(&id, &call));
+            let result = cranky_test_utils::block_on(adapter.trigger_action(&id, &call));
             assert!(result.is_ok());
         });
         let span = "trigger_action{id=SystrayId(\"ghost\") action=Activate pos=None}";
@@ -402,10 +402,10 @@ mod tests {
         let adapter = SniAdapter::new(Arc::new(SignalHub::new(Config::default())));
         let id = SystrayId::new("app");
         let tracked = item("app", ":1.42");
-        crate::test_utils::block_on(adapter.tray.insert_and_publish(id.clone(), tracked));
+        cranky_test_utils::block_on(adapter.tray.insert_and_publish(id.clone(), tracked));
         let call = SystrayActionCall::new(SystrayActionName::Activate, None);
         let logs = capture_logs(|| {
-            let result = crate::test_utils::block_on(adapter.trigger_action(&id, &call));
+            let result = cranky_test_utils::block_on(adapter.trigger_action(&id, &call));
             assert!(result.is_ok());
         });
         let span = "trigger_action{id=SystrayId(\"app\") action=Activate pos=None}";

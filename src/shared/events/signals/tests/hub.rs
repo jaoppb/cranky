@@ -19,7 +19,7 @@ mod tests {
 
     #[test]
     fn test_signal_hub_config_propagation() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = SignalHub::new(Config::default());
             let config_rx = hub.config_rx();
             let config_tx = hub.config_tx();
@@ -33,7 +33,7 @@ mod tests {
 
     #[test]
     fn test_signal_hub_hyprland_propagation() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = SignalHub::new(Config::default());
             let hypr_rx = hub.hyprland_rx();
             let hypr_tx = hub.hyprland_tx();
@@ -51,7 +51,7 @@ mod tests {
 
     #[test]
     fn test_signal_hub_time_propagation() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = SignalHub::new(Config::default());
             let mut time_rx = hub.time_rx();
             let time_tx = hub.time_tx();
@@ -64,7 +64,7 @@ mod tests {
 
     #[test]
     fn test_signal_hub_dbus_propagation() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = SignalHub::new(Config::default());
             let mut dbus_rx = hub.dbus_rx();
             hub.dbus_tx().send(DBusState::default()).unwrap();
@@ -74,7 +74,7 @@ mod tests {
 
     #[test]
     fn test_signal_hub_systray_propagation() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = SignalHub::new(Config::default());
             let mut systray_rx = hub.systray_rx();
             hub.systray_tx().send(SystrayState::default()).unwrap();
@@ -84,7 +84,7 @@ mod tests {
 
     #[test]
     fn test_signal_hub_metrics_propagation() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = SignalHub::new(Config::default());
             let mut metrics_rx = hub.metrics_rx();
             hub.metrics_tx().send(MetricsState::default()).unwrap();
@@ -94,7 +94,7 @@ mod tests {
 
     #[test]
     fn test_signal_hub_pointer_propagation() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = SignalHub::new(Config::default());
             let mut inbox = hub.pointer_router().register(ModuleId::new(1));
             let leave = PointerEvent::PointerLeave {
@@ -112,7 +112,7 @@ mod tests {
 
     #[test]
     fn test_signal_hub_subscribe_streams() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = SignalHub::new(Config::default());
             let subs = vec![
                 SignalKind::Time,
@@ -139,7 +139,7 @@ mod tests {
 
     #[test]
     fn test_signal_to_stream_all_kinds() {
-        crate::test_utils::block_on(each_kind_streams_its_current_value_first());
+        cranky_test_utils::block_on(each_kind_streams_its_current_value_first());
     }
 
     /// Asserts that a fresh stream of every signal kind first yields that kind, for the value
@@ -164,7 +164,7 @@ mod tests {
 
     #[test]
     fn test_signal_hub_monitor_scales_propagation() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = SignalHub::new(Config::default());
             let mut scales_rx = hub.monitor_scales_rx();
             let scales_tx = hub.monitor_scales_tx();

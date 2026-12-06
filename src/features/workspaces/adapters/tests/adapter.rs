@@ -84,7 +84,7 @@ impl HyprlandProvider for FakeHyprland {
 
 #[test]
 fn test_hyprland_adapter_get_state() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let provider = Arc::new(FakeHyprland::new("[]", "[]"));
         let adapter = HyprlandAdapter::with_provider(provider.clone());
 
@@ -98,7 +98,7 @@ fn test_hyprland_adapter_get_state() {
 
 #[test]
 fn test_hyprland_adapter_get_state_valid() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let provider = Arc::new(FakeHyprland::new(
             r#"[{"id": 1, "name": "1", "monitor": "DP-1"}]"#,
             r#"[{"name": "DP-1", "activeWorkspace": {"id": 1}, "specialWorkspace": {"id": 0}, "focused": true}]"#,
@@ -175,7 +175,7 @@ fn test_hyprland_adapter_get_state_keys_an_id_less_special_workspace_by_name() {
 
 #[test]
 fn test_hyprland_adapter_run() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         use std::io::Write;
 
         let (mut sender, receiver) = UnixStream::pair().unwrap();

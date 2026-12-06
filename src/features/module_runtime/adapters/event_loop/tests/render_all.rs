@@ -14,7 +14,7 @@ use crate::shared::primitives::{
     ChildBounds, ModuleId, ModuleKey, ModuleName, ModuleOptions, ModuleSite, MonitorId,
     SizeConstraint,
 };
-use crate::test_utils::capture_logs;
+use cranky_test_utils::capture_logs;
 use std::collections::HashMap;
 use std::sync::mpsc::Receiver;
 

@@ -13,7 +13,7 @@ use tokio::sync::RwLock;
 
 #[test]
 fn test_remove_by_destination_removes_matching_items() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let hub = Arc::new(SignalHub::new(Config::default()));
         let map = BTreeMap::from([
             (SystrayId::new("app1"), item("app1", ":1.42")),
@@ -38,7 +38,7 @@ fn test_remove_by_destination_removes_matching_items() {
 
 #[test]
 fn test_remove_by_destination_no_match_returns_false() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let hub = Arc::new(SignalHub::new(Config::default()));
         let mut map = BTreeMap::new();
 
@@ -70,7 +70,7 @@ fn test_remove_by_destination_no_match_returns_false() {
 
 #[test]
 fn test_remove_by_destination_without_match_does_not_publish() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let hub = Arc::new(SignalHub::new(Config::default()));
         let mut map = BTreeMap::new();
         map.insert(SystrayId::new("app1"), item("app1", ":1.42"));

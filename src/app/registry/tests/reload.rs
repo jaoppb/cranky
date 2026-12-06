@@ -22,7 +22,7 @@ use crate::shared::primitives::{LayoutSurface, ModuleId, ModuleKey, ModuleName, 
 /// the site's recorded surface forward across a reload instead.
 #[test]
 fn test_reload_preserves_embedded_surface() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let mut bar = LoadedBar::new();
         // Spawn "calendar" lazily, embedded under the root as a Popup site — mirroring a
         // module embedded via `ui.module()` inside an open `ui.popup`.
@@ -53,7 +53,7 @@ fn test_reload_preserves_embedded_surface() {
 /// A registry over `home` that loaded the root and the module `name`, with its configuration
 /// and the actor dependencies a reload needs.
 fn loaded_with(
-    home: &crate::test_utils::TestHome,
+    home: &cranky_test_utils::TestHome,
     name: &str,
 ) -> (ModuleRegistry, Config, TestDeps) {
     let toml = format!("[root]\nname = \"bar\"\nleft = [\"{name}\"]");
@@ -66,8 +66,8 @@ fn loaded_with(
 /// signals of the new script again.
 #[test]
 fn a_reload_rebuilds_each_site_of_the_module_and_records_its_styles_and_signals() {
-    crate::test_utils::block_on(async {
-        let home = crate::test_utils::TestHome::new("registry");
+    cranky_test_utils::block_on(async {
+        let home = cranky_test_utils::TestHome::new("registry");
         let (mut registry, config, deps) = loaded_with(&home, "clock");
         let clock = ModuleName::new("clock");
         // A second site of the same module, embedded lazily under the first one.
@@ -97,7 +97,7 @@ fn a_reload_rebuilds_each_site_of_the_module_and_records_its_styles_and_signals(
 
 #[test]
 fn a_reload_reports_a_script_that_is_gone() {
-    let home = crate::test_utils::TestHome::new("registry");
+    let home = cranky_test_utils::TestHome::new("registry");
     write_user_module(home.path(), "gone.lua", PLAIN_MODULE);
     let (mut registry, config, deps) = loaded_with(&home, "gone");
     std::fs::remove_file(home.config_dir().as_path().join("modules/gone.lua")).unwrap();
@@ -109,7 +109,7 @@ fn a_reload_reports_a_script_that_is_gone() {
 
 #[test]
 fn a_reload_reports_a_failing_init() {
-    let home = crate::test_utils::TestHome::new("registry");
+    let home = cranky_test_utils::TestHome::new("registry");
     write_user_module(home.path(), "flaky.lua", PLAIN_MODULE);
     let (mut registry, config, deps) = loaded_with(&home, "flaky");
     write_user_module(home.path(), "flaky.lua", FAILING_INIT);
@@ -133,7 +133,7 @@ fn a_reload_reports_a_failing_init() {
 /// The site's recorded configuration pins the engine a reload uses.
 #[test]
 fn a_reload_reports_an_unsupported_engine() {
-    let home = crate::test_utils::TestHome::new("registry");
+    let home = cranky_test_utils::TestHome::new("registry");
     let (mut registry, config, deps) = loaded_with(&home, "clock");
     let clock = ModuleName::new("clock");
     let id = registry.name_to_ids[&clock][0];
@@ -159,8 +159,8 @@ const METRICS_MODULE: &str = r#"
 /// active ones, so the adapter supervisor can stop its adapter.
 #[test]
 fn a_reload_that_drops_a_subscription_drops_it_from_the_active_signals() {
-    crate::test_utils::block_on(async {
-        let home = crate::test_utils::TestHome::new("registry");
+    cranky_test_utils::block_on(async {
+        let home = cranky_test_utils::TestHome::new("registry");
         write_user_module(home.path(), "meter.lua", METRICS_MODULE);
         let (mut registry, config, deps) = loaded_with(&home, "meter");
         assert!(registry.active_signals.contains(&SignalKind::Metrics));

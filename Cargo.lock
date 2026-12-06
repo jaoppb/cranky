@@ -587,6 +587,7 @@ dependencies = [
  "clap",
  "cosmic-text",
  "cranky-env",
+ "cranky-test-utils",
  "cranky-time",
  "cranky-unsafe",
  "criterion",
@@ -626,6 +627,17 @@ name = "cranky-env"
 version = "0.15.0"
 dependencies = [
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "cranky-test-utils"
+version = "0.15.0"
+dependencies = [
+ "cranky-env",
+ "tiny-skia",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

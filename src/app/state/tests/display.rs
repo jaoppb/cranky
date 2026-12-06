@@ -5,13 +5,13 @@ use super::fixtures::{drain, errors_in, harness, hide_tooltip, send_all, show_to
 use crate::app::test_fakes::FakeRegistry;
 use crate::features::render::layout_engine::domain::DisplayCommand;
 use crate::shared::config::domain::Config;
-use crate::test_utils::capture_logs;
+use cranky_test_utils::capture_logs;
 
 /// Every command already queued behind the first one is carried out in the order it was sent,
 /// and however many of them ask for a render, the display renders once, after all of them.
 #[test]
 fn test_handle_display_commands_drains_the_queue_and_renders_once_at_the_end() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let mut harness = harness(Config::default(), FakeRegistry::default());
         let mut display = RecordingDisplay::new();
         let calls = display.calls();
@@ -38,7 +38,7 @@ fn test_handle_display_commands_drains_the_queue_and_renders_once_at_the_end() {
 /// Floating-surface requests alone do not render the bar.
 #[test]
 fn test_handle_display_commands_renders_only_when_asked() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let mut harness = harness(Config::default(), FakeRegistry::default());
         let mut display = RecordingDisplay::new();
         let calls = display.calls();
@@ -56,7 +56,7 @@ fn test_handle_display_commands_renders_only_when_asked() {
 #[test]
 fn test_handle_display_commands_logs_each_floating_request_it_carries_out() {
     let logs = capture_logs(|| {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let mut harness = harness(Config::default(), FakeRegistry::default());
             harness.queues.display.send(hide_tooltip()).await.unwrap();
             harness
@@ -82,7 +82,7 @@ fn test_handle_display_commands_logs_each_floating_request_it_carries_out() {
 fn test_handle_display_commands_logs_a_refused_request_and_goes_on() {
     let mut calls = Vec::new();
     let logs = capture_logs(|| {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let mut harness = harness(Config::default(), FakeRegistry::default());
             let mut display = RecordingDisplay::failing();
             let queued = [hide_tooltip(), DisplayCommand::RequestRender];

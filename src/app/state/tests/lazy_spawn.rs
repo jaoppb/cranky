@@ -10,7 +10,7 @@ use crate::shared::primitives::{
     ChildModuleLayout, DynamicValue, LayoutSurface, ModuleId, ModuleInstanceId, ModuleKey,
     ModuleName, ModuleOptions, ModuleSite, MonitorId,
 };
-use crate::test_utils::capture_logs;
+use cranky_test_utils::capture_logs;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -21,7 +21,7 @@ use std::time::Duration;
 #[test]
 fn test_ensure_lazy_spawn_refreshes_the_module_lists_of_the_read_model() {
     let logs = capture_logs(|| {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let mut registry = FakeRegistry::default();
             registry.spawned_id = Some(ModuleId::new(7));
             let (mut app, _hub) = app_over(Config::default(), registry);
@@ -54,7 +54,7 @@ fn test_ensure_lazy_spawn_refreshes_the_module_lists_of_the_read_model() {
 #[test]
 fn test_ensure_lazy_spawn_logs_a_failed_spawn() {
     let logs = capture_logs(|| {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let (mut app, _hub) = app_over(Config::default(), FakeRegistry::default());
             let site = laid_out(key("calendarr"), 0, LayoutSurface::Bar);
             app.handle_container_layouts(
@@ -77,12 +77,12 @@ fn test_ensure_lazy_spawn_logs_a_failed_spawn() {
 /// started: here the time adapter, which then feeds the hub's time signal.
 #[test]
 fn test_ensure_lazy_spawn_starts_the_adapters_the_modules_subscribe_to() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let mut registry = FakeRegistry::default();
         registry.spawned_id = Some(ModuleId::new(7));
         registry.subscribe_to(SignalKind::Time);
         let (mut app, hub) = app_over(Config::default(), registry);
-        let home = crate::test_utils::TestHome::new("state-lazy-adapters");
+        let home = cranky_test_utils::TestHome::new("state-lazy-adapters");
         app.set_adapter_supervisor(AdapterSupervisor::new(
             hub.clone(),
             home.env(),
@@ -119,7 +119,7 @@ async fn lay_out_one(app: &mut TestApp, parent: ModuleId, child: ChildModuleLayo
 
 #[test]
 fn test_ensure_lazy_spawn_rejects_self_cycle() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         // A parent named "calendar" embedding another "calendar" would
         // create a cycle — must be rejected and recorded without ever
         // calling `spawn_module`.
@@ -142,7 +142,7 @@ fn test_ensure_lazy_spawn_rejects_self_cycle() {
 
 #[test]
 fn test_ensure_lazy_spawn_does_not_retry_after_recorded_failure() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let parent = ModuleId::new(1);
         let mut registry = FakeRegistry::default();
         registry.module_names = HashMap::from([(parent, ModuleName::new("bar"))]);
@@ -167,7 +167,7 @@ fn test_ensure_lazy_spawn_does_not_retry_after_recorded_failure() {
 /// surface of the site the parent laid its child out at.
 #[test]
 fn test_ensure_lazy_spawn_passes_the_site_options_and_surface_to_the_registry() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let parent = ModuleId::new(1);
         let registry = FakeRegistry::default();
         let requests = registry.spawn_requests.clone();
@@ -208,7 +208,7 @@ fn instance_key(name: &str, instance: &str) -> ModuleKey {
 /// identity.
 #[test]
 fn test_would_cycle_distinguishes_instances_from_real_ancestors() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         // `inner` is nested under `outer`; `outer` embeds "clock" as
         // instance "a".
         let outer = ModuleId::new(10);
@@ -242,7 +242,7 @@ fn test_would_cycle_distinguishes_instances_from_real_ancestors() {
 /// list of the read model from the registry, recording no error for the site.
 #[test]
 fn test_ensure_lazy_spawn_keeps_the_spawned_actor() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let parent = ModuleId::new(1);
         let spawned = ModuleId::new(7);
         let mut registry = FakeRegistry::default();
@@ -264,9 +264,9 @@ fn test_ensure_lazy_spawn_keeps_the_spawned_actor() {
 /// modules stops the metrics sampler, so `ensure` would start it again.
 #[test]
 fn test_ensure_active_adapters_stops_the_sampler_no_module_subscribes_to() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let (mut app, hub) = app_over(Config::default(), FakeRegistry::default());
-        let home = crate::test_utils::TestHome::new("state-release-adapters");
+        let home = cranky_test_utils::TestHome::new("state-release-adapters");
         let mut supervisor = AdapterSupervisor::new(
             hub,
             home.env(),

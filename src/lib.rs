@@ -12,7 +12,3 @@ pub mod adapters;
 pub mod app;
 pub mod features;
 pub mod shared;
-
-#[cfg(test)]
-#[macro_use]
-pub mod test_utils;

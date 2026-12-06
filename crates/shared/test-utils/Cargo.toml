@@ -1,0 +1,59 @@
+[package]
+name = "cranky-test-utils"
+version.workspace = true
+description = "The helpers the tests of every Cranky crate share"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[dependencies]
+cranky-env = { path = "../env" }
+tiny-skia.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+# The workspace table with the lints a test may break relaxed: `unwrap_used`, `expect_used`,
+# `panic`, `indexing_slicing`, `print_stdout`, `print_stderr` and `dbg_macro`, as `clippy.toml`
+# relaxes them inside tests. `tests/architecture.rs` checks nothing else differs, and that no
+# crate lists this one under `[dependencies]`.
+[lints.rust]
+unused = { level = "deny", priority = -1 }
+rust_2018_idioms = { level = "deny", priority = -1 }
+future_incompatible = { level = "deny", priority = -1 }
+unreachable_pub = "forbid"
+missing_debug_implementations = "forbid"
+missing_docs = "forbid"
+unsafe_code = "forbid"
+
+[lints.rustdoc]
+all = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
+cargo = { level = "deny", priority = -1 }
+allow_attributes = "forbid"
+allow_attributes_without_reason = "forbid"
+arithmetic_side_effects = "forbid"
+unreachable = "forbid"
+unimplemented = "forbid"
+unchecked_time_subtraction = "forbid"
+todo = "forbid"
+string_slice = "forbid"
+panic_in_result_fn = "forbid"
+exit = "forbid"
+as_conversions = "forbid"
+unwrap_in_result = "forbid"
+get_unwrap = "forbid"
+self_named_module_files = "forbid"
+min_ident_chars = "forbid"
+cognitive_complexity = "forbid"
+excessive_nesting = "forbid"

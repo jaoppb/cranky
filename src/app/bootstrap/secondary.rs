@@ -119,7 +119,7 @@ mod tests {
     use crate::shared::dbus::ports::DisconnectedBus;
 
     /// A supervisor over a fresh hub and a bus that refuses every call.
-    fn supervisor(home: &crate::test_utils::TestHome) -> AdapterSupervisor {
+    fn supervisor(home: &cranky_test_utils::TestHome) -> AdapterSupervisor {
         let hub = Arc::new(SignalHub::new(Config::default()));
         AdapterSupervisor::new(hub, home.env(), Arc::new(DisconnectedBus))
     }
@@ -140,8 +140,8 @@ mod tests {
 
     #[test]
     fn test_boot_starts_only_the_active_supervised_signals() {
-        crate::test_utils::block_on(async {
-            let home = crate::test_utils::TestHome::new("secondary");
+        cranky_test_utils::block_on(async {
+            let home = cranky_test_utils::TestHome::new("secondary");
             let mut supervisor = supervisor(&home);
             let active = HashSet::from([SignalKind::Metrics, SignalKind::Time, SignalKind::DBus]);
 
@@ -176,7 +176,7 @@ mod tests {
 
     #[test]
     fn test_an_active_systray_is_claimed_from_the_supervisor() {
-        let home = crate::test_utils::TestHome::new("secondary");
+        let home = cranky_test_utils::TestHome::new("secondary");
         let mut supervisor = supervisor(&home);
 
         assert!(claim_systray(
@@ -188,8 +188,8 @@ mod tests {
 
     #[test]
     fn test_an_inactive_systray_is_left_alone() {
-        crate::test_utils::block_on(async {
-            let home = crate::test_utils::TestHome::new("secondary");
+        cranky_test_utils::block_on(async {
+            let home = cranky_test_utils::TestHome::new("secondary");
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut supervisor = supervisor(&home);
             let active = HashSet::from([SignalKind::Time]);

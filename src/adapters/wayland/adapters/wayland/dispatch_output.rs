@@ -200,7 +200,7 @@ mod tests {
     /// size and asks for a render.
     #[test]
     fn layer_surface_configure_to_a_new_size_reallocates_and_requests_a_render() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let fake = Fake::new();
             let mut state = fake.state(PopupEmbed::Composite);
             let (command_tx, mut command_rx) = tokio::sync::mpsc::channel(1);
@@ -219,7 +219,7 @@ mod tests {
     /// records the new size.
     #[test]
     fn layer_surface_resize_without_memory_keeps_the_old_buffer() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let fake = Fake::new();
             let mut state = fake.state(PopupEmbed::Composite);
             state.bars.push(fake.bar("DP-1", 1));
@@ -234,7 +234,7 @@ mod tests {
     /// A configure at the bar's own size keeps its buffer.
     #[test]
     fn layer_surface_configure_at_the_same_size_keeps_the_buffer() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let fake = Fake::new();
             let mut state = fake.state(PopupEmbed::Composite);
             state.bars.push(fake.bar("DP-1", 1));
@@ -308,7 +308,7 @@ mod tests {
     /// new size and asks for a render.
     #[test]
     fn layer_surface_resize_without_shm_keeps_the_old_buffer() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let fake = Fake::new();
             let mut state = fake.state(PopupEmbed::Composite);
             let (command_tx, mut command_rx) = tokio::sync::mpsc::channel(1);

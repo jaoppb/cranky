@@ -68,7 +68,7 @@ async fn harness_with_every_wakeup_pending() -> (Harness, CallLog) {
 /// and the loop ends with the display's error once nothing else wakes it.
 #[test]
 fn test_run_routes_every_wakeup_to_its_handler() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let (mut harness, calls) = harness_with_every_wakeup_pending().await;
         let dead = MonitorId::new(DEAD_MONITOR);
         let (display, sni) = (RecordingDisplay::new(), RecordingSni::new());
@@ -96,7 +96,7 @@ fn test_run_routes_every_wakeup_to_its_handler() {
 /// A layout event queued for the loop reaches the read model.
 #[test]
 fn test_run_routes_a_layout_event_to_the_read_model() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let mut harness = harness(Config::default(), FakeRegistry::default());
         let size_change = LayoutEvent::ModuleSizeChanged {
             monitor_id: MonitorId::new("DP-1"),
@@ -120,7 +120,7 @@ fn test_run_routes_a_layout_event_to_the_read_model() {
 /// loop, its pending events are dispatched, and a dispatch failure ends the loop with that error.
 #[test]
 fn test_run_ends_with_the_error_of_a_failed_dispatch() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let mut harness = harness(Config::default(), FakeRegistry::default());
         let display = RecordingDisplay::failing();
         let calls = display.calls();

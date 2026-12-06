@@ -171,7 +171,7 @@ mod tests {
 
     #[test]
     fn test_ensure_metrics_is_idempotent() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut supervisor = AdapterSupervisor::new(hub, test_env(), Arc::new(DisconnectedBus));
 
@@ -187,7 +187,7 @@ mod tests {
 
     #[test]
     fn test_mark_started_prevents_later_ensure() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut supervisor = AdapterSupervisor::new(hub, test_env(), Arc::new(DisconnectedBus));
 
@@ -226,7 +226,7 @@ mod tests {
     /// Hyprland one, so it is dropped with the runtime before it ever polls the real socket.
     #[test]
     fn test_ensure_spawns_one_task_per_polled_adapter() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut supervisor = disconnected_supervisor(&hub);
             let before = alive_tasks();
@@ -244,7 +244,7 @@ mod tests {
     /// `ensure` starts a fresh one.
     #[test]
     fn test_release_unused_stops_the_sampler_and_ensure_restarts_it() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut supervisor = disconnected_supervisor(&hub);
             let before = alive_tasks();
@@ -269,7 +269,7 @@ mod tests {
     /// A sampler whose task ended on its own is started again by the next `ensure`.
     #[test]
     fn test_ensure_restarts_a_sampler_that_ended() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut supervisor = disconnected_supervisor(&hub);
             supervisor.ensure(SignalKind::Metrics).await;
@@ -289,7 +289,7 @@ mod tests {
 
     #[test]
     fn test_ensure_systray_and_dbus_start_nothing() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut supervisor = disconnected_supervisor(&hub);
             let before = alive_tasks();
@@ -305,7 +305,7 @@ mod tests {
 
     #[test]
     fn test_ensure_time_feeds_the_hub() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut time_rx = hub.time_rx();
             let mut supervisor = disconnected_supervisor(&hub);
@@ -331,8 +331,8 @@ mod tests {
     /// it is not retried.
     #[test]
     fn test_ensure_mpris_logs_a_watcher_that_cannot_start() {
-        let logs = crate::test_utils::capture_logs(|| {
-            crate::test_utils::block_on(ensure_mpris_and_check_it_counts_as_started());
+        let logs = cranky_test_utils::capture_logs(|| {
+            cranky_test_utils::block_on(ensure_mpris_and_check_it_counts_as_started());
         });
         assert!(
             logs.contains(

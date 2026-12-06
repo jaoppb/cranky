@@ -6,11 +6,11 @@ use crate::features::render::vdom::domain::{NodeTag, VNode, VNodeKind};
 use crate::shared::config::domain::{Config, EngineId, EngineSelection, ModuleConfig};
 use crate::shared::events::signals::{SignalHub, SignalKind};
 use crate::shared::primitives::{FunctionName, ModuleOptions, MonitorId};
-use crate::test_utils::TestHome;
+use cranky_test_utils::TestHome;
 use std::fs;
 
-pub(super) fn get_test_env() -> crate::test_utils::TestHome {
-    crate::test_utils::TestHome::new("builtins")
+pub(super) fn get_test_env() -> cranky_test_utils::TestHome {
+    cranky_test_utils::TestHome::new("builtins")
 }
 
 /// The built-in `name` that `find_module` finds for the engine `engine`.
@@ -504,7 +504,7 @@ fn test_builtin_error_display() {
 }
 
 /// Writes `source` as the module script `file` in the user module directory of `home`.
-fn write_user_module(home: &crate::test_utils::TestHome, file: &str, source: &str) {
+fn write_user_module(home: &cranky_test_utils::TestHome, file: &str, source: &str) {
     let dir = home.config_dir().as_path().join("modules");
     fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join(file), source).unwrap();
@@ -522,7 +522,7 @@ fn rhai_text_module(text: &str) -> String {
 
 /// The text rendered on DP-1 by the module `name` that `find_module` picks for `selection`.
 fn found_text(
-    home: &crate::test_utils::TestHome,
+    home: &cranky_test_utils::TestHome,
     name: &str,
     selection: &EngineSelection,
 ) -> String {
@@ -592,7 +592,7 @@ fn test_find_module_falls_through_a_script_that_fails_to_load() {
 /// Starts watching the module directories of `home`, returning the watcher and the commands
 /// it sends.
 fn watch(
-    home: &crate::test_utils::TestHome,
+    home: &cranky_test_utils::TestHome,
 ) -> (
     Box<dyn notify::Watcher>,
     std::sync::mpsc::Receiver<crate::app::commands::SystemCommand>,
@@ -655,7 +655,7 @@ fn test_a_modified_script_is_logged_under_the_builtins_target() {
         let _ = tx.send(command);
     };
 
-    let logs = crate::test_utils::capture_logs(|| {
+    let logs = cranky_test_utils::capture_logs(|| {
         reload_script(Path::new("/modules/clock.lua"), &sender);
     });
 

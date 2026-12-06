@@ -15,7 +15,7 @@ use crate::shared::primitives::layout::ChildSizesMap;
 use crate::shared::primitives::{
     ChildReport, LayoutSurface, ModuleId, ModuleKey, ModuleName, MonitorId,
 };
-use crate::test_utils::capture_logs;
+use cranky_test_utils::capture_logs;
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 
@@ -32,7 +32,7 @@ fn parent_embedding_child() -> FakeRegistry {
 #[test]
 fn test_handle_container_layouts_traces_each_placed_and_withdrawn_child() {
     let logs = capture_logs(|| {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let (mut app, _hub) = app_over(Config::default(), parent_embedding_child());
             let monitor = MonitorId::new("DP-1");
             let child = laid_out(key("calendar"), 30, LayoutSurface::Popup);
@@ -56,7 +56,7 @@ fn test_handle_container_layouts_traces_each_placed_and_withdrawn_child() {
 /// A child laid out on two monitors is sent its bounds on both, each where its parent put it.
 #[test]
 fn test_container_layouts_calculated_preserves_multi_monitors() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let (bar_sender, _bar_layouts) = layout_channel();
         let (clock_sender, clock_layouts) = layout_channel();
         let mut registry = bar_embedding_clock();
@@ -108,7 +108,7 @@ fn calendar_under_two_parents() -> FakeRegistry {
 
 #[test]
 fn test_handle_container_layouts_does_not_cross_talk_between_sites() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         // Two different parents (10 and 20) each embed a module named
         // "calendar" — resolve_site must route each parent's layout event to
         // its own site's ModuleId, never the other parent's.
@@ -140,7 +140,7 @@ fn has_rect(app: &TestApp, monitor: &MonitorId, child: ModuleId) -> bool {
 
 #[test]
 fn test_handle_container_layouts_suspends_child_whose_site_closed() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         // Decision 14: once a parent's render no longer embeds a child on a
         // monitor (its popup closed), the stale `computed_layouts` entry
         // must be cleared and the child told directly — this is what stops
@@ -195,7 +195,7 @@ fn kept_size(app: &TestApp, monitor: &str, module: ModuleId) -> Option<Size> {
 /// and the hub with the width the module settled at, and the loop then renders.
 #[test]
 fn test_handle_layout_events_records_a_reported_size() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let clock = ModuleId::new(3);
         let (mut app, hub) = app_over(Config::default(), keyed_clock(clock));
         let mut display = FakeDisplayServer::failing("unused");
@@ -222,7 +222,7 @@ fn test_handle_layout_events_records_a_reported_size() {
 /// module's key, together with the width the module settled at.
 #[test]
 fn test_handle_size_changed_records_the_size_and_reports_the_settled_width() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let clock = ModuleId::new(1);
         let (mut app, hub) = app_over(Config::default(), keyed_clock(clock));
         let monitor = MonitorId::new("DP-2");
@@ -262,7 +262,7 @@ fn seed_monitor(app: &mut TestApp, monitor: &MonitorId) {
 /// with no surface left.
 #[test]
 fn test_prune_removed_monitors_drops_only_the_dead_monitor() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let (mut app, hub) = app_over(Config::default(), FakeRegistry::default());
         let live_mon = MonitorId::new("eDP-1");
         let dead_mon = MonitorId::new("HDMI-A-1");
@@ -290,7 +290,7 @@ fn test_prune_removed_monitors_drops_only_the_dead_monitor() {
 /// monitor it moved to.
 #[test]
 fn test_handle_hyprland_changed_renders_only_when_the_focus_moves() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let (mut app, _hub) = app_over(Config::default(), FakeRegistry::default());
         let mut display = FakeDisplayServer::failing("unused");
         let renders = display.renders.clone();

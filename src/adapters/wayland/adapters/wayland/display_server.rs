@@ -190,7 +190,7 @@ mod tests {
     /// a bar of the new height for each output.
     #[test]
     fn config_change_recreates_every_bar() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let fake = Fake::new();
             let mut state = fake.state(PopupEmbed::Composite);
             state.outputs.push(fake.output_info(7, "DP-1"));
@@ -218,7 +218,7 @@ mod tests {
     /// bar that cannot be created yet is deferred without failing.
     #[test]
     fn outputs_without_bars_get_one_once_named() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let fake = Fake::new();
             let mut state = fake.state(PopupEmbed::Composite);
             state.outputs.push(fake.output_info(7, "DP-1"));

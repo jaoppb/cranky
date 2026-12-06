@@ -225,7 +225,7 @@ mod tests {
     /// its other wakeups.
     #[test]
     fn test_signal_receivers_wait_forever_once_the_hub_is_gone() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = SignalHub::new(Config::default());
             let mut signals = SignalReceivers::new(&hub);
             drop(hub);

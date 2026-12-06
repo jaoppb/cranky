@@ -66,7 +66,7 @@ async fn listeners_end(bus: &Arc<FakeBus>) -> bool {
 
 #[test]
 fn test_add_player_reads_the_player_interface_and_publishes_it_as_active() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let mut bus = FakeBus::default();
         let _changes = bus.with_player(&mpris_name("vlc"), playing("Song"));
         let Added { bus, tx, .. } = added(bus, &[&mpris_name("vlc")]).await;
@@ -85,7 +85,7 @@ fn test_add_player_reads_the_player_interface_and_publishes_it_as_active() {
 
 #[test]
 fn test_a_second_player_does_not_take_over_the_active_one() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let mut bus = FakeBus::default();
         let _vlc = bus.with_player(&mpris_name("vlc"), playing("Song"));
         let _mpv = bus.with_player(&mpris_name("mpv"), playing("Clip"));
@@ -104,7 +104,7 @@ fn test_a_second_player_does_not_take_over_the_active_one() {
 /// The whole name keys the player both when it is added and when its changes arrive.
 #[test]
 fn test_a_name_without_the_mpris_prefix_is_kept_whole() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let mut bus = FakeBus::default();
         let changes = bus.with_player("org.example.Player", playing("Song"));
         let Added { tx, mut rx, .. } = added(bus, &["org.example.Player"]).await;
@@ -129,7 +129,7 @@ fn test_a_name_without_the_mpris_prefix_is_kept_whole() {
 
 #[test]
 fn test_a_failed_read_publishes_nothing_and_follows_nothing() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let Added { bus, tx: _tx, rx } = added(FakeBus::default(), &[&mpris_name("vlc")]).await;
 
         assert_eq!(*rx.borrow(), MprisState::default());
@@ -141,7 +141,7 @@ fn test_a_failed_read_publishes_nothing_and_follows_nothing() {
 
 #[test]
 fn test_a_failed_subscription_still_publishes_the_player() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let mut bus = FakeBus::default();
         bus.players.insert(mpris_name("vlc"), playing("Song"));
         let Added { bus, tx, .. } = added(bus, &[&mpris_name("vlc")]).await;
@@ -156,7 +156,7 @@ fn test_a_failed_subscription_still_publishes_the_player() {
 
 #[test]
 fn test_player_interface_changes_update_the_player_and_others_are_ignored() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let mut bus = FakeBus::default();
         let changes = bus.with_player(&mpris_name("vlc"), playing("Song"));
         let Added { tx, mut rx, .. } = added(bus, &[&mpris_name("vlc")]).await;
@@ -177,7 +177,7 @@ fn test_player_interface_changes_update_the_player_and_others_are_ignored() {
 
 #[test]
 fn test_changes_for_a_player_no_longer_published_are_dropped() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let mut bus = FakeBus::default();
         let changes = bus.with_player(&mpris_name("vlc"), playing("Song"));
         let Added { bus, tx, rx: _rx } = added(bus, &[&mpris_name("vlc")]).await;

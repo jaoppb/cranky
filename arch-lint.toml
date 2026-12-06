@@ -1,6 +1,11 @@
 # arch-lint.toml - Architecture linting rules for Cranky
 preset = "minimal"
 
+# The test-helper crate is test code that sits outside `#[cfg(test)]`, so it may unwrap as a
+# test does; `tests/architecture.rs` keeps it a dev-dependency only.
+[rules.no-unwrap-expect]
+exclude_files = ["crates/shared/test-utils/**"]
+
 # Architectural Scopes
 [[scopes]]
 name = "domain"

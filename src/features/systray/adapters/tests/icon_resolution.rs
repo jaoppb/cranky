@@ -27,7 +27,7 @@ fn test_in_memory_systray_icon_cache() {
 
 #[test]
 fn test_resolve_icon_dynamic_pixmap_updates_not_stale() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let pixmap1 = vec![(1, 1, vec![255, 10, 20, 30])];
         let pixmap2 = vec![(1, 1, vec![255, 99, 88, 77])];
 
@@ -47,7 +47,7 @@ fn test_resolve_icon_dynamic_pixmap_updates_not_stale() {
 
 #[test]
 fn test_resolve_icon_negative_cache_allows_pixmap_fallback() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let icon_name = Some("nonexistent-theme-icon-67890".to_string());
         let icon_none = resolve_icon(icon_name.clone(), None, None).await;
         assert!(icon_none.is_none());
@@ -64,7 +64,7 @@ fn test_resolve_icon_negative_cache_allows_pixmap_fallback() {
 
 #[test]
 fn test_resolve_icon_empty_string_name_handled() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let pixmap = vec![(1, 1, vec![255, 1, 2, 3])];
         let icon = resolve_icon(Some("   ".to_string()), Some(String::new()), Some(pixmap)).await;
         assert!(icon.is_some());
@@ -117,7 +117,7 @@ fn test_resolve_pixmap_data_rejects_the_closest_pixmap_when_malformed() {
 
 #[test]
 fn test_resolve_icon_prefers_the_theme_png_over_the_svg() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let dir = TempIconDir::new("png-over-svg");
         dir.png("cranky-png-over-svg", [0, 255, 0]);
         dir.svg("cranky-png-over-svg", "#ff0000");
@@ -137,7 +137,7 @@ fn test_resolve_icon_prefers_the_theme_png_over_the_svg() {
 
 #[test]
 fn test_resolve_icon_falls_back_to_the_theme_svg() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let dir = TempIconDir::new("svg-only");
         dir.svg("cranky-svg-only", "#0000ff");
         let image = resolve_icon(
@@ -154,7 +154,7 @@ fn test_resolve_icon_falls_back_to_the_theme_svg() {
 
 #[test]
 fn test_resolve_icon_loads_an_absolute_icon_path() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let dir = TempIconDir::new("absolute");
         let path = dir.svg("cranky-absolute", "#ff0000");
         // The freedesktop lookup would take the PNG next to it; the exact path wins.
@@ -170,7 +170,7 @@ fn test_resolve_icon_loads_an_absolute_icon_path() {
 
 #[test]
 fn test_resolve_icon_without_name_uses_the_pixmap_and_caches_nothing() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let dir = TempIconDir::new("no-name");
         let pixmap = vec![(1, 1, vec![255, 7, 8, 9])];
         let image = resolve_icon(None, Some(dir.theme_path()), Some(pixmap))

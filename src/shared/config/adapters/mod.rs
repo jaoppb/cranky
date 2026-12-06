@@ -296,7 +296,7 @@ mod tests {
 
     #[test]
     fn test_config_adapter_watch_modify_event() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             // Create a temporary file
             let dir = std::env::temp_dir();
             let file_path = dir.join(format!(
@@ -375,7 +375,7 @@ mod tests {
 
     #[test]
     fn test_config_adapter_watch_publishes_an_edit_that_parses() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let path = fresh_config_path("reload");
             std::fs::write(&path, "root = { height = 50 }").unwrap();
             let (config_tx, mut rx) = tokio::sync::watch::channel(Config::default());
@@ -419,7 +419,7 @@ mod tests {
 
     #[test]
     fn test_the_watcher_follows_an_explicit_file_outside_the_config_dir() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let path = fresh_config_path("explicit_watch");
             std::fs::write(&path, "root = { height = 50 }").unwrap();
             let (config_tx, mut rx) = tokio::sync::watch::channel(Config::default());
@@ -519,9 +519,9 @@ mod tests {
 
     #[test]
     fn test_config_adapter_watches_the_resolved_config_dir() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let home =
-                crate::test_utils::TestHome::with_config_dir("config-xdg", "elsewhere/cranky");
+                cranky_test_utils::TestHome::with_config_dir("config-xdg", "elsewhere/cranky");
             let path = home.config_dir().as_path().join("config.toml");
             std::fs::create_dir_all(home.config_dir().as_path()).unwrap();
             std::fs::write(&path, "root = { height = 50 }").unwrap();

@@ -16,7 +16,7 @@ const BLUE: Color = Color::rgb(0, 0, 255);
 
 /// A registry over `home` whose user styles directory holds `sheets` as `(name, css)`.
 fn registry_with_user_styles(
-    home: &crate::test_utils::TestHome,
+    home: &cranky_test_utils::TestHome,
     sheets: &[(&str, &str)],
 ) -> ModuleRegistry {
     let dir = home.config_dir().as_path().join("styles");
@@ -47,14 +47,14 @@ fn probe_background(registry: &ModuleRegistry, styles: &[&str]) -> Option<Color>
 
 #[test]
 fn the_base_sheet_applies_to_a_module_with_no_sheet_of_its_own() {
-    let home = crate::test_utils::TestHome::new("registry-styles");
+    let home = cranky_test_utils::TestHome::new("registry-styles");
     let registry = registry_with_user_styles(&home, &[("base", BASE_RED)]);
     assert_eq!(probe_background(&registry, &[]), Some(RED));
 }
 
 #[test]
 fn a_module_sheet_overrides_the_base_sheet() {
-    let home = crate::test_utils::TestHome::new("registry-styles");
+    let home = cranky_test_utils::TestHome::new("registry-styles");
     let registry = registry_with_user_styles(&home, &[("base", BASE_RED), ("probe", PROBE_BLUE)]);
     assert_eq!(probe_background(&registry, &["probe"]), Some(BLUE));
 }
@@ -63,14 +63,14 @@ fn a_module_sheet_overrides_the_base_sheet() {
 /// layer, whatever its place in the list.
 #[test]
 fn base_listed_after_a_module_sheet_still_yields_to_it() {
-    let home = crate::test_utils::TestHome::new("registry-styles");
+    let home = cranky_test_utils::TestHome::new("registry-styles");
     let registry = registry_with_user_styles(&home, &[("base", BASE_RED), ("probe", PROBE_BLUE)]);
     assert_eq!(probe_background(&registry, &["probe", "base"]), Some(BLUE));
 }
 
 #[test]
 fn a_missing_or_unparseable_module_sheet_is_skipped_and_the_next_one_still_loads() {
-    let home = crate::test_utils::TestHome::new("registry-styles");
+    let home = cranky_test_utils::TestHome::new("registry-styles");
     let sheets = [("broken", UNPARSEABLE), ("probe", PROBE_BLUE)];
     let registry = registry_with_user_styles(&home, &sheets);
     let styles = ["no-such-sheet", "broken", "probe"];
@@ -79,7 +79,7 @@ fn a_missing_or_unparseable_module_sheet_is_skipped_and_the_next_one_still_loads
 
 #[test]
 fn an_unparseable_base_sheet_is_skipped_and_the_module_sheets_still_load() {
-    let home = crate::test_utils::TestHome::new("registry-styles");
+    let home = cranky_test_utils::TestHome::new("registry-styles");
     let registry =
         registry_with_user_styles(&home, &[("base", UNPARSEABLE), ("probe", PROBE_BLUE)]);
     assert_eq!(probe_background(&registry, &[]), None);

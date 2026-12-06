@@ -166,7 +166,7 @@ fn reload_sheet_at(path: &Path, command_tx: &dyn StyleReloadSender) {
 mod tests {
     use super::*;
 
-    use crate::test_utils::TestHome;
+    use cranky_test_utils::TestHome;
     use std::fs;
 
     #[test]

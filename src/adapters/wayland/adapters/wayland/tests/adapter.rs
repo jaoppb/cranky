@@ -25,7 +25,7 @@ fn tmp_environment() -> Arc<AppEnvironment> {
 
 #[test]
 fn test_wayland_state_initialization() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let (command_tx, _) = tokio::sync::mpsc::channel(10);
         let hub = Arc::new(SignalHub::new(Config::default()));
         let state = WaylandState::new(hub, command_tx, tmp_environment());
@@ -61,7 +61,7 @@ fn unserved_adapter(hub: &Arc<SignalHub>) -> WaylandAdapter {
 
 #[test]
 fn test_wayland_adapter_methods() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let hub = Arc::new(SignalHub::new(Config::default()));
         let mut adapter = unserved_adapter(&hub);
 

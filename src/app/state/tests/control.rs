@@ -18,7 +18,7 @@ struct Outcome {
 
 /// Sends `command` to an app over the registry of a `bar` and a `clock`, and reports what it did.
 fn handle(command: ControlCommand) -> Outcome {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let registry = bar_and_clock();
         let calls = registry.calls.clone();
         let mut app = harness(Config::default(), registry).app;
@@ -113,7 +113,7 @@ fn test_a_style_no_loaded_module_uses_is_refused() {
 /// A request on the control channel wakes the run loop, which hands it to its handler.
 #[test]
 fn test_a_control_request_wakes_the_run_loop() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let mut harness = harness(Config::default(), bar_and_clock());
         let (requests_tx, requests_rx) = mpsc::channel(4);
         harness.app.set_control_requests(requests_rx);

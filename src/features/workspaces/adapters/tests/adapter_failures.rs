@@ -18,7 +18,7 @@ fn failed_state(provider: FakeHyprland) -> (String, (usize, usize, usize), Strin
     let provider = Arc::new(provider);
     let adapter = HyprlandAdapter::with_provider(provider.clone());
     let mut result = None;
-    let logs = crate::test_utils::capture_logs(|| {
+    let logs = cranky_test_utils::capture_logs(|| {
         result = Some(adapter.get_state());
     });
     let Some(Err(error)) = result else {
@@ -141,7 +141,7 @@ fn test_hyprland_adapter_run_retries_a_refused_event_socket() {
     ));
     let started = std::time::Instant::now();
     // The runtime waits for the reconnect thread, which ends on the retry.
-    crate::test_utils::block_on(adapter.run(hub));
+    cranky_test_utils::block_on(adapter.run(hub));
     assert!(started.elapsed() >= RECONNECT_PAUSE);
     // Pins the pause itself: the elapsed check alone would also pass for a zero pause.
     assert_eq!(RECONNECT_PAUSE, std::time::Duration::from_secs(1));

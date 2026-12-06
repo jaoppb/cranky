@@ -41,7 +41,7 @@ fn frame(side: u32) -> ModuleFrame {
 
 #[test]
 fn test_wayland_surface_manager() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let (manager, pending_surfaces, mut notify_rx) = manager();
         let module_id = crate::shared::primitives::ModuleId::new(1);
         let monitor_id = crate::shared::primitives::MonitorId::new("DP-1");
@@ -65,7 +65,7 @@ fn test_wayland_surface_manager() {
 
 #[test]
 fn test_wayland_surface_manager_coalesces_latest_frame() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let (manager, pending_surfaces, mut notify_rx) = manager();
         let module_id = crate::shared::primitives::ModuleId::new(1);
         let monitor_id = crate::shared::primitives::MonitorId::new("DP-1");

@@ -10,7 +10,7 @@ use crate::shared::primitives::geometry::Position;
 /// A click calls the script on its monitor, then refreshes with the subscriptions and renders.
 #[test]
 fn a_click_calls_the_script_then_refreshes_and_renders() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let running = start(RecordingModulePort::new(clickable(), SUBS.to_vec())).await;
         running.take();
         running.interact(MODULE, click());
@@ -25,7 +25,7 @@ fn a_click_calls_the_script_then_refreshes_and_renders() {
 /// A failed call changes nothing a click would render, so there is neither refresh nor render.
 #[test]
 fn a_click_whose_call_fails_neither_refreshes_nor_renders() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let port = RecordingModulePort::new(clickable(), SUBS.to_vec()).failing_calls("boom");
         let running = start(port).await;
         running.take();
@@ -41,7 +41,7 @@ fn a_click_whose_call_fails_neither_refreshes_nor_renders() {
 /// calls its handler, refreshes and renders.
 #[test]
 fn a_press_renders_and_a_dismissed_popup_calls_its_handler_and_renders() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let running = start(RecordingModulePort::new(clickable(), SUBS.to_vec())).await;
         running.take();
         let press = PointerEvent::ButtonPress {

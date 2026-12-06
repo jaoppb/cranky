@@ -60,7 +60,7 @@ fn expect(keys: &[&str], active: Option<&str>) -> (Vec<String>, Option<PlayerNam
 
 #[test]
 fn test_a_failed_name_listing_fails_before_watching_names() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let (bus, _events) = bus_listing(&[]);
         let bus = FakeBus { names: None, ..bus };
         let (bus, _hub, result) = started(bus).await;
@@ -75,7 +75,7 @@ fn test_a_failed_name_listing_fails_before_watching_names() {
 
 #[test]
 fn test_only_mpris_names_already_on_the_bus_are_loaded() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let names = ["org.freedesktop.Notifications", &mpris_name("vlc")];
         let (bus, _events) = bus_listing(&names);
         let (bus, hub, result) = started(bus).await;
@@ -92,7 +92,7 @@ fn test_only_mpris_names_already_on_the_bus_are_loaded() {
 
 #[test]
 fn test_a_failed_name_subscription_fails_after_loading_the_players() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let (bus, _events) = bus_listing(&[&mpris_name("vlc")]);
         let bus = FakeBus {
             name_changes: std::sync::Mutex::new(None),
@@ -113,7 +113,7 @@ fn test_a_failed_name_subscription_fails_after_loading_the_players() {
 
 #[test]
 fn test_new_mpris_names_are_added_and_other_names_ignored() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let (bus, events) = bus_listing(&[]);
         let (bus, hub, _result) = started(bus).await;
         let mut rx = hub.mpris_rx();
@@ -132,7 +132,7 @@ fn test_new_mpris_names_are_added_and_other_names_ignored() {
 
 #[test]
 fn test_a_gone_active_player_hands_over_to_the_remaining_one() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let (bus, events) = bus_listing(&[&mpris_name("vlc"), &mpris_name("mpv")]);
         let (_bus, hub, _result) = started(bus).await;
         let mut rx = hub.mpris_rx();
@@ -146,7 +146,7 @@ fn test_a_gone_active_player_hands_over_to_the_remaining_one() {
 
 #[test]
 fn test_a_gone_inactive_player_keeps_the_active_one() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let (bus, events) = bus_listing(&[&mpris_name("vlc"), &mpris_name("mpv")]);
         let (_bus, hub, _result) = started(bus).await;
         let elsewhere = Some(PlayerName::new("elsewhere"));
@@ -163,7 +163,7 @@ fn test_a_gone_inactive_player_keeps_the_active_one() {
 
 #[test]
 fn test_the_last_gone_player_leaves_no_active_player() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let (bus, events) = bus_listing(&[&mpris_name("vlc")]);
         let (_bus, hub, _result) = started(bus).await;
         let mut rx = hub.mpris_rx();

@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_utils::TestHome;
+use cranky_test_utils::TestHome;
 use std::fs;
 use std::path::Path;
 

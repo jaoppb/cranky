@@ -81,7 +81,7 @@ fn stem_with(file: &std::ffi::OsStr, extensions: &[&str]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_utils::TestHome;
+    use cranky_test_utils::TestHome;
     use std::path::{Path, PathBuf};
 
     const EXT: [&str; 2] = ["lua", "rhai"];

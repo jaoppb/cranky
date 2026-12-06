@@ -244,7 +244,7 @@ mod tests {
     use super::*;
 
     /// Writes `toml` as the user configuration file of `home`.
-    fn write_config(home: &crate::test_utils::TestHome, toml: &str) {
+    fn write_config(home: &cranky_test_utils::TestHome, toml: &str) {
         let dir = home.config_dir().as_path().clone();
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("config.toml"), toml).unwrap();
@@ -252,7 +252,7 @@ mod tests {
 
     #[test]
     fn test_the_hub_starts_from_the_user_configuration() {
-        let home = crate::test_utils::TestHome::new("bootstrap");
+        let home = cranky_test_utils::TestHome::new("bootstrap");
         write_config(&home, "[metrics]\nupdate_interval_ms = 2500\n");
 
         let (_config_adapter, hub) = load_config(&home.env()).unwrap();
@@ -263,7 +263,7 @@ mod tests {
 
     #[test]
     fn test_an_unreadable_configuration_stops_the_boot() {
-        let home = crate::test_utils::TestHome::new("bootstrap");
+        let home = cranky_test_utils::TestHome::new("bootstrap");
         write_config(&home, "this is = = not toml");
 
         let error = load_config(&home.env()).err().unwrap();
@@ -273,7 +273,7 @@ mod tests {
 
     #[test]
     fn test_a_setup_with_problems_fails_the_check_and_a_valid_one_passes() {
-        let home = crate::test_utils::TestHome::new("bootstrap-check");
+        let home = cranky_test_utils::TestHome::new("bootstrap-check");
         let cli = |args: &[&str]| {
             Cli::try_parse_from(std::iter::once("cranky").chain(args.iter().copied())).unwrap()
         };

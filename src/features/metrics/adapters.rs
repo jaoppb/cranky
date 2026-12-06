@@ -419,7 +419,7 @@ mod tests {
 
     #[test]
     fn test_sysinfo_adapter_start() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let config: MetricsConfig = serde_json::from_value(serde_json::json!({
                 "update_interval_ms": 10
             }))
@@ -441,7 +441,7 @@ mod tests {
     /// as the channel is open.
     #[test]
     fn test_sysinfo_adapter_keeps_sampling_every_interval() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let config: MetricsConfig = serde_json::from_value(serde_json::json!({
                 "update_interval_ms": 10
             }))
@@ -470,7 +470,7 @@ mod tests {
     /// ends on its own.
     #[test]
     fn test_sampler_ends_once_the_hub_and_every_receiver_are_dropped() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let config = config_from(serde_json::json!({ "update_interval_ms": 10 }));
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut rx = hub.metrics_rx();

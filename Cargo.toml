@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/shared/time", "crates/shared/unsafe", "crates/shared/env"]
+members = ["crates/shared/test-utils", "crates/shared/time", "crates/shared/unsafe", "crates/shared/env"]
 
 [workspace.package]
 version = "0.15.0"
@@ -186,6 +186,7 @@ parcel_selectors.workspace = true
 xkbcommon.workspace = true
 
 [dev-dependencies]
+cranky-test-utils = { path = "crates/shared/test-utils" }
 arch-lint = "0.11"
 criterion = { version = "0.8", features = ["async_tokio", "html_reports"] }
 

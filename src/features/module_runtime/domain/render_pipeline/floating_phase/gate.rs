@@ -199,7 +199,7 @@ mod tests {
             ));
         }
         // Never converged: present anyway rather than vanish silently.
-        let logs = crate::test_utils::capture_logs(|| {
+        let logs = cranky_test_utils::capture_logs(|| {
             assert!(!run(
                 popup_of(host(280)),
                 Some(&sizes(Some(240))),

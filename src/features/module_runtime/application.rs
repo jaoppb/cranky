@@ -390,7 +390,7 @@ mod tests {
 
     #[test]
     fn test_module_actor_measure_and_render_all() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let id = ModuleId::new(1);
             let fixture = TestFixtureBuilder::new(id)
                 .with_monitors(&["DP-1"])
@@ -417,7 +417,7 @@ mod tests {
 
     #[test]
     fn test_suspended_monitor_is_excluded_after_its_rect_is_withdrawn() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             // Decision 14: a monitor this *embedded* actor has already rendered
             // on (it's in `render_trees`) must not be rediscovered via the
             // Wayland bootstrap path once its rect disappears — that's what
@@ -488,7 +488,7 @@ mod tests {
 
     #[test]
     fn test_module_actor_lifecycle() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let id = ModuleId::new(2);
             let fixture = TestFixtureBuilder::new(id)
                 .with_monitors(&["DP-1"])
@@ -516,7 +516,7 @@ mod tests {
 
     #[test]
     fn test_module_actor_renders_monitor_unknown_to_hyprland() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             // Wayland is the sole discovery source: a monitor `monitor_scales`
             // knows about renders even before Hyprland has announced it (the
             // capture that motivated this showed monitoraddedv2 arriving after
@@ -547,7 +547,7 @@ mod tests {
 
     #[test]
     fn test_module_actor_does_not_render_monitor_known_only_via_layout() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             // The mirror image of the above: a monitor appearing only in the
             // layout watch (no monitor_scales entry) is not rendered for.
             // Layout is a consequence of Wayland surfaces existing, not a
@@ -565,7 +565,7 @@ mod tests {
 
     #[test]
     fn test_module_actor_skips_pipeline_when_vdom_unchanged() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let node = VNode::new_text(
                 crate::features::render::vdom::domain::TextContent::new("unchanged".to_string()),
                 ElementSelectors::default(),
@@ -643,7 +643,7 @@ mod tests {
 
     #[test]
     fn test_container_module_emits_container_layouts_calculated() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let id = ModuleId::new(0);
             let fixture = TestFixtureBuilder::new(id)
                 .with_monitors(&["DP-1"])

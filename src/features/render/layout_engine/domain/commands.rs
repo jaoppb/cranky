@@ -90,7 +90,7 @@ fn log_std_send_failed(error: &std::sync::mpsc::SendError<DisplayCommand>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_utils::capture_logs;
+    use cranky_test_utils::capture_logs;
 
     const TARGET: &str = "cranky::features::render::layout_engine::domain::commands";
 

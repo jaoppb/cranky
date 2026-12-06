@@ -341,7 +341,7 @@ mod dispatch_registry_tests {
     /// releases the output, forgets its scale and asks for a render.
     #[test]
     fn removed_output_loses_its_bar_and_its_scale() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let fake = Fake::new();
             let (mut state, released) = with_output_bar(&fake);
             let (command_tx, mut command_rx) = tokio::sync::mpsc::channel(1);
@@ -367,7 +367,7 @@ mod dispatch_registry_tests {
     /// an unnamed output leaves the published scales alone.
     #[test]
     fn removed_unknown_or_unnamed_output_keeps_the_scales() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let fake = Fake::new();
             let mut state = fake.state(PopupEmbed::Composite);
             state.outputs.push(fake.output_info(7, ""));
@@ -384,7 +384,7 @@ mod dispatch_registry_tests {
     /// published scales alone.
     #[test]
     fn removed_output_without_a_published_scale_keeps_the_scales() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let fake = Fake::new();
             let mut state = fake.state(PopupEmbed::Composite);
             state.outputs.push(fake.output_info(7, "DP-1"));

@@ -104,7 +104,7 @@ mod tests {
     /// keeps coming from there.
     #[test]
     fn a_fallback_reading_is_logged_once_with_its_source() {
-        let logs = crate::test_utils::capture_logs(|| {
+        let logs = cranky_test_utils::capture_logs(|| {
             let mut previous = None;
             warn_on_zone_change(&mut previous, &LocalTime::utc(0));
             warn_on_zone_change(&mut previous, &LocalTime::utc(1));
@@ -124,7 +124,7 @@ mod tests {
 
     #[test]
     fn the_time_reaches_the_hub() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut time_rx = hub.time_rx();
             let adapter = tokio::spawn(run(hub.clone()));

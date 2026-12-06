@@ -315,9 +315,40 @@ fn member_crate_lints_differ_only_where_unsafe_requires() {
     assert_eq!(lints_table("crates/shared/unsafe/Cargo.toml"), expected);
 }
 
+/// The test-helper crate follows every rule of the workspace except the seven a test may break,
+/// which `clippy.toml` already relaxes inside tests.
+#[test]
+fn test_utils_lints_differ_only_by_test_relaxations() {
+    let mut expected = workspace_lints_table();
+    let clippy = expected
+        .get_mut("clippy")
+        .and_then(toml::Value::as_table_mut)
+        .expect("[lints.clippy]");
+    for lint in [
+        "unwrap_used",
+        "expect_used",
+        "panic",
+        "indexing_slicing",
+        "print_stdout",
+        "print_stderr",
+        "dbg_macro",
+    ] {
+        assert_eq!(
+            clippy.remove(lint),
+            Some(toml::Value::from("forbid")),
+            "the workspace must forbid {lint}"
+        );
+    }
+
+    assert_eq!(lints_table("crates/shared/test-utils/Cargo.toml"), expected);
+}
+
 /// The members whose lint table is their own, each guarded by a test of its own; every other
 /// member inherits the workspace table.
-const DEVIATING_MEMBERS: [&str; 1] = ["crates/shared/unsafe/Cargo.toml"];
+const DEVIATING_MEMBERS: [&str; 2] = [
+    "crates/shared/unsafe/Cargo.toml",
+    "crates/shared/test-utils/Cargo.toml",
+];
 
 /// Every `Cargo.toml` under `dir`, however deep.
 fn manifests_under(dir: &std::path::Path, manifests: &mut Vec<std::path::PathBuf>) {
@@ -351,6 +382,26 @@ fn every_other_member_inherits_the_workspace_lints() {
             lints_table(&path),
             inheriting,
             "{path} must inherit the workspace lints with `[lints] workspace = true`"
+        );
+    }
+}
+
+/// The test helpers relax lints a shipped crate must keep, so no member may depend on them
+/// outside its `[dev-dependencies]`.
+#[test]
+fn test_utils_is_only_a_dev_dependency() {
+    let mut manifests = vec![std::path::PathBuf::from("Cargo.toml")];
+    manifests_under(std::path::Path::new("crates"), &mut manifests);
+    for manifest in manifests {
+        let path = manifest.display().to_string();
+        let table = manifest_table(&path);
+        let listed = table
+            .get("dependencies")
+            .and_then(toml::Value::as_table)
+            .is_some_and(|dependencies| dependencies.contains_key("cranky-test-utils"));
+        assert!(
+            !listed,
+            "{path} lists cranky-test-utils under [dependencies]; it belongs under [dev-dependencies]"
         );
     }
 }

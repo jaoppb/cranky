@@ -19,7 +19,7 @@ use std::sync::atomic::AtomicUsize;
 
 #[test]
 fn test_app_initialization() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let app_result = try_harness(Config::default(), FakeRegistry::default());
 
         assert!(app_result.is_ok());
@@ -30,7 +30,7 @@ fn test_app_initialization() {
 /// returned as a module error.
 #[test]
 fn test_app_creation_fails_with_the_registry_load_error() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let mut registry = FakeRegistry::default();
         registry.load_failure = Some(ModuleName::new("clock"));
 
@@ -45,7 +45,7 @@ fn test_app_creation_fails_with_the_registry_load_error() {
 
 #[test]
 fn test_app_run_exit_on_display_error() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let Harness { mut app, hub, .. } = harness(Config::default(), FakeRegistry::default());
 
         let result = app
@@ -126,7 +126,7 @@ fn display_waking_twice() -> FakeDisplayServer {
 
 #[test]
 fn test_app_run_commands_and_signals() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let mut harness = harness(Config::default(), FakeRegistry::default());
         queue_one_of_each_command(&harness.queues).await;
         change_every_signal(&harness.hub);
@@ -140,7 +140,7 @@ fn test_app_run_commands_and_signals() {
 /// The read model starts from the configuration the app is built with.
 #[test]
 fn test_new_app_reads_the_configuration_it_starts_with() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let (app, _hub) = app_over(config_sampling_every_2500_ms(), FakeRegistry::default());
 
         assert_eq!(

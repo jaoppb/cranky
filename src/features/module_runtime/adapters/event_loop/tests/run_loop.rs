@@ -6,13 +6,13 @@ use crate::features::module_runtime::test_support::{PortLog, RecordingModulePort
 use crate::shared::events::signals::HyprlandState;
 use crate::shared::primitives::geometry::{Position, Rect, Size};
 use crate::shared::primitives::{ChildBounds, ChildSizesMap, ModuleId, MonitorId, SizeConstraint};
-use crate::test_utils::capture_logs;
+use cranky_test_utils::capture_logs;
 use std::collections::{BTreeMap, HashMap, HashSet};
 /// The loop refreshes with every subscription and renders before it polls; the subscriptions'
 /// first values then arrive as one burst, as do signals sent together later.
 #[test]
 fn startup_refreshes_and_renders_then_each_burst_of_signals_refreshes_once() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let running = start(RecordingModulePort::new(clickable(), SUBS.to_vec())).await;
         let started = running.take();
         assert_eq!(started.refreshes.first(), Some(&SUBS.to_vec()));
@@ -36,7 +36,7 @@ fn startup_refreshes_and_renders_then_each_burst_of_signals_refreshes_once() {
 /// An interaction meant for another module wakes the loop with no signal: no refresh, no render.
 #[test]
 fn an_interaction_for_another_module_neither_refreshes_nor_renders() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let running = start(RecordingModulePort::new(clickable(), SUBS.to_vec())).await;
         running.take();
         running.interact(ModuleId::new(7), click());
@@ -48,7 +48,7 @@ fn an_interaction_for_another_module_neither_refreshes_nor_renders() {
 /// New bounds from the parent refresh the script with its subscriptions and render it.
 #[test]
 fn a_layout_change_refreshes_with_the_subscriptions_and_renders() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let running = start(RecordingModulePort::new(clickable(), SUBS.to_vec())).await;
         running.take();
         let bounds = ChildBounds::new(
@@ -70,7 +70,7 @@ fn a_layout_change_refreshes_with_the_subscriptions_and_renders() {
 /// on some monitor used.
 #[test]
 fn child_sizes_render_only_when_they_differ_from_the_last_render() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let running = start(RecordingModulePort::new(clickable(), SUBS.to_vec())).await;
         running.take();
         let sizes =
@@ -89,7 +89,7 @@ fn child_sizes_render_only_when_they_differ_from_the_last_render() {
 /// The loop ends once the watch the parent sends bounds through closes.
 #[test]
 fn the_loop_stops_when_the_layout_watch_closes() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let Running { wiring, task, .. } =
             start(RecordingModulePort::new(clickable(), SUBS.to_vec())).await;
         drop(wiring.layouts);
@@ -109,7 +109,7 @@ fn burst_then_click(running: &Running) {
 #[test]
 fn motion_bursts_neither_drop_clicks_nor_log_lag() {
     let logs = capture_logs(|| {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let running = start(RecordingModulePort::new(clickable(), SUBS.to_vec())).await;
             (0..100).for_each(|_| burst_then_click(&running));
             settle().await;

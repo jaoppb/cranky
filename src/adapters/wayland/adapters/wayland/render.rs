@@ -202,7 +202,7 @@ mod tests {
     /// else flushes the connection before the next event wait.
     #[test]
     fn render_all_flushes_the_bar_resize() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let fake = Fake::new();
             let mut state = fake.state(PopupEmbed::Composite);
             state.bars.push(fake.bar("DP-1", 1));

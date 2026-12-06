@@ -7,7 +7,7 @@ mod tests {
     use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
     use crate::shared::primitives::geometry::{Position, Rect, Size};
     use crate::shared::primitives::{ChildReport, ChildSizesMap, ModuleKey, ModuleName, MonitorId};
-    use crate::test_utils::capture_logs;
+    use cranky_test_utils::capture_logs;
 
     fn rect_port() -> TestModulePort {
         TestModulePort::new(VNode::new_rect(

@@ -244,7 +244,7 @@ mod tests {
     use crate::shared::events::core::{InteractionEvent, PointerEvent, SurfaceKind};
     use crate::shared::primitives::geometry::Position;
     use crate::shared::primitives::{ModuleId, MonitorId};
-    use crate::test_utils::capture_logs;
+    use cranky_test_utils::capture_logs;
 
     const MODULE: ModuleId = ModuleId::new(42);
     const TARGET: &str = "cranky::features::module_runtime::adapters::event_loop::runner";

@@ -14,7 +14,7 @@ use crate::shared::events::core::{
 use crate::shared::events::signals::SignalKind;
 use crate::shared::primitives::geometry::{Position, Rect, Size};
 use crate::shared::primitives::{FunctionName, MonitorId};
-use crate::test_utils::capture_logs;
+use cranky_test_utils::capture_logs;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 

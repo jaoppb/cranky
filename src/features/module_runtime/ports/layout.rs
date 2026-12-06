@@ -72,7 +72,7 @@ pub trait LayoutSender: Send + Sync {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_utils::capture_logs;
+    use cranky_test_utils::capture_logs;
 
     const TARGET: &str = "cranky::features::module_runtime::ports::layout";
 

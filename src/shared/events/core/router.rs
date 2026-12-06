@@ -234,7 +234,7 @@ mod tests {
         let mut old = router.register(ONE);
         let mut new = router.register(ONE);
         assert!(router.send(click(ONE)));
-        assert_eq!(crate::test_utils::block_on(old.recv()), None);
+        assert_eq!(cranky_test_utils::block_on(old.recv()), None);
         assert_eq!(drain(&mut new), vec![click(ONE)]);
     }
 
@@ -307,8 +307,8 @@ mod tests {
         let mut inbox = router.register(ONE);
         router.send(click(ONE));
         drop(router);
-        assert_eq!(crate::test_utils::block_on(inbox.recv()), Some(click(ONE)));
-        assert_eq!(crate::test_utils::block_on(inbox.recv()), None);
+        assert_eq!(cranky_test_utils::block_on(inbox.recv()), Some(click(ONE)));
+        assert_eq!(cranky_test_utils::block_on(inbox.recv()), None);
     }
 
     #[test]

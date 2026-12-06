@@ -250,7 +250,7 @@ mod tests {
 
     #[test]
     fn properties_changed_merges_each_change_under_its_interface() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let (dbus_tx, mut rx) = channel_with_a_kept_property();
             let bus = Arc::new(ReplayBus::default());
             let manager = DbusSubscriptionManager::new(bus.clone(), dbus_tx);
@@ -276,7 +276,7 @@ mod tests {
 
     #[test]
     fn a_generic_signal_is_stored_under_its_path_and_member() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let (dbus_tx, mut rx) = channel_with_a_kept_property();
             let bus = Arc::new(ReplayBus::default());
             let manager = DbusSubscriptionManager::new(bus.clone(), dbus_tx);
@@ -296,7 +296,7 @@ mod tests {
 
     #[test]
     fn properties_changed_without_a_path_is_subscribed_as_a_generic_signal() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let (dbus_tx, _rx) = channel_with_a_kept_property();
             let bus = Arc::new(ReplayBus::default());
             let manager = DbusSubscriptionManager::new(bus.clone(), dbus_tx);
@@ -311,7 +311,7 @@ mod tests {
 
     #[test]
     fn a_subscription_the_bus_refuses_returns_its_error() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let (dbus_tx, _rx) = watch::channel(DBusState::default());
             let manager = DbusSubscriptionManager::new(Arc::new(DisconnectedBus), dbus_tx);
 

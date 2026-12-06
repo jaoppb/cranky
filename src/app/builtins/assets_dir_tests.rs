@@ -4,7 +4,7 @@
 use super::*;
 use crate::shared::config::domain::{EngineId, EngineSelection};
 use crate::shared::primitives::ModuleName;
-use crate::test_utils::TestHome;
+use cranky_test_utils::TestHome;
 use std::fs;
 
 fn write(dir: &Path, file: &str, source: &str) {
