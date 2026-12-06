@@ -9,7 +9,7 @@ use cranky::shared::events::signals::SignalHub;
 use cranky::shared::events::state::systray::{
     SystrayActionCall, SystrayActionName, SystrayId, SystrayState,
 };
-use cranky::shared::primitives::geometry::Position;
+use cranky_primitives::geometry::Position;
 use serde_json::Value;
 use std::sync::Arc;
 use std::time::Duration;

@@ -2,8 +2,8 @@
 use super::support::{class_names, eval_node, eval_node_error, text_of};
 use crate::features::render::styling::domain::{Orientation, ProgressValue};
 use crate::features::render::vdom::domain::{NodeTag, VNodeKind};
-use crate::shared::primitives::geometry::Size;
-use crate::shared::primitives::{DynamicValue, ModuleInstanceId, ModuleName, ModuleOptions};
+use cranky_primitives::geometry::Size;
+use cranky_primitives::{DynamicValue, ModuleInstanceId, ModuleName, ModuleOptions};
 
 #[test]
 fn test_lua_table_flex_and_untyped_table_read_their_children_and_class() {

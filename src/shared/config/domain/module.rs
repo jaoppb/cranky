@@ -2,7 +2,7 @@
 //! options.
 use std::collections::HashMap;
 
-use crate::shared::primitives::{ModuleName, ModuleOptions};
+use cranky_primitives::{ModuleName, ModuleOptions};
 
 use super::types::EngineSelection;
 

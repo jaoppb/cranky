@@ -8,7 +8,7 @@ mod tests {
         AnchorSegment, ElementSelectors, InteractedNodes, InteractionContext, Interactions,
         NodeKey, NodePath, NodeRef, SurfaceSpace, TextContent, VNode,
     };
-    use crate::shared::primitives::MonitorFocus;
+    use cranky_primitives::MonitorFocus;
 
     /// Records the pseudo-classes each element id was resolved with, so a
     /// test can check `:hover`/`:active`/`:focus` landed on the right node

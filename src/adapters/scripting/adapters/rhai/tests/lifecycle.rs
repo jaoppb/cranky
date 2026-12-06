@@ -1,7 +1,7 @@
 use crate::adapters::scripting::adapters::rhai::RhaiModule;
 use crate::features::module_runtime::ports::AnyModulePort;
 use crate::shared::events::signals::{SignalHub, SignalKind};
-use crate::shared::primitives::{FunctionName, MonitorId};
+use cranky_primitives::{FunctionName, MonitorId};
 
 #[test]
 fn test_rhai_module_lifecycle() {
@@ -15,7 +15,7 @@ fn test_rhai_module_lifecycle() {
     let mut module = RhaiModule::new("test_life".into(), source).unwrap();
     let mod_config = crate::shared::config::domain::ModuleConfig::new(
         "test_life".into(),
-        crate::shared::primitives::ModuleOptions::default(),
+        cranky_primitives::ModuleOptions::default(),
     );
     let config = crate::shared::config::domain::Config::default();
     assert!(module.init(&mod_config, &config).is_ok());
@@ -111,7 +111,7 @@ fn test_time_signal_is_whole_second_rfc_3339_with_a_numeric_offset() {
     let mut module = RhaiModule::new("time_text".into(), source).unwrap();
     let mod_config = crate::shared::config::domain::ModuleConfig::new(
         "time_text".into(),
-        crate::shared::primitives::ModuleOptions::default(),
+        cranky_primitives::ModuleOptions::default(),
     );
     let config = crate::shared::config::domain::Config::default();
     assert!(module.init(&mod_config, &config).is_ok());

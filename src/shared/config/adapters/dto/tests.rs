@@ -73,7 +73,7 @@ fn test_partial_margin_dto_fields() {
 
 #[test]
 fn test_json_value_to_dynamic_nested() {
-    use crate::shared::primitives::DynamicValue;
+    use cranky_primitives::DynamicValue;
     use serde_json::json;
 
     let json_value = json!({
@@ -176,7 +176,7 @@ fn modules_dto_maps_enable_to_enablement() {
     let domain = dto.into_domain();
     let enabled = |name: &str| {
         domain
-            .get(&crate::shared::primitives::ModuleName::new(name))
+            .get(&cranky_primitives::ModuleName::new(name))
             .unwrap()
             .is_enabled()
     };

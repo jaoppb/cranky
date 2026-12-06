@@ -1,7 +1,7 @@
 //! Tray icon data and tooltip: theme names, decoded images, the cache key for name lookups, and the
 //! tooltip an item asks to show (an optional icon, a title and a description).
-use crate::shared::primitives::BinaryData;
-use crate::shared::primitives::geometry::Size;
+use cranky_primitives::BinaryData;
+use cranky_primitives::geometry::Size;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]

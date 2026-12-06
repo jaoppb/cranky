@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use serde::Deserialize;
 
 use crate::shared::config::domain;
-use crate::shared::primitives::ModuleName;
+use cranky_primitives::ModuleName;
 
 use super::root::{default_true, json_map_to_options};
 

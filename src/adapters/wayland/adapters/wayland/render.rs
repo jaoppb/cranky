@@ -5,8 +5,8 @@ use crate::adapters::wayland::ports::AppReadModel;
 use crate::features::module_runtime::ports::LayoutSender;
 use crate::shared::config::domain::RootConfig;
 use crate::shared::events::signals::SignalHub;
-use crate::shared::primitives::geometry::{Position, Rect, Size};
-use crate::shared::primitives::{ChildBounds, ModuleId, MonitorId, SizeConstraint};
+use cranky_primitives::geometry::{Position, Rect, Size};
+use cranky_primitives::{ChildBounds, ModuleId, MonitorId, SizeConstraint};
 use std::collections::HashMap;
 use tracing::{debug, info_span};
 
@@ -147,8 +147,8 @@ mod tests {
     };
     use crate::shared::events::signals::HyprlandState;
     use crate::shared::events::state::workspaces::MonitorName;
-    use crate::shared::primitives::geometry::{BarHeight, Position, Rect, Size};
-    use crate::shared::primitives::{ChildBounds, ModuleId, MonitorId, SizeConstraint};
+    use cranky_primitives::geometry::{BarHeight, Position, Rect, Size};
+    use cranky_primitives::{ChildBounds, ModuleId, MonitorId, SizeConstraint};
     use std::collections::BTreeMap;
     use std::collections::HashMap;
     use std::sync::Arc;

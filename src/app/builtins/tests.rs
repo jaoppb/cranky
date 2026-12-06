@@ -5,7 +5,7 @@ use super::*;
 use crate::features::render::vdom::domain::{NodeTag, VNode, VNodeKind};
 use crate::shared::config::domain::{Config, EngineId, EngineSelection, ModuleConfig};
 use crate::shared::events::signals::{SignalHub, SignalKind};
-use crate::shared::primitives::{FunctionName, ModuleOptions, MonitorId};
+use cranky_primitives::{FunctionName, ModuleOptions, MonitorId};
 use cranky_test_utils::TestHome;
 use std::fs;
 
@@ -16,12 +16,8 @@ pub(super) fn get_test_env() -> cranky_test_utils::TestHome {
 /// The built-in `name` that `find_module` finds for the engine `engine`.
 fn find_builtin(env: &TestHome, name: &str, engine: &str) -> Box<dyn AnyModulePort> {
     let selection = EngineSelection::Explicit(EngineId::new(engine));
-    BuiltinModules::find_module(
-        &crate::shared::primitives::ModuleName::new(name),
-        &selection,
-        env,
-    )
-    .unwrap_or_else(|_| panic!("Failed to find {name} for {engine}"))
+    BuiltinModules::find_module(&cranky_primitives::ModuleName::new(name), &selection, env)
+        .unwrap_or_else(|_| panic!("Failed to find {name} for {engine}"))
 }
 
 /// The built-in `name` for the engine `engine`, initialised with `options`, pinned to that
@@ -32,7 +28,7 @@ pub(super) fn init_builtin(
     options: ModuleOptions,
 ) -> Box<dyn AnyModulePort> {
     let mut module = find_builtin(env, name, engine);
-    let config = ModuleConfig::new(crate::shared::primitives::ModuleName::new(name), options)
+    let config = ModuleConfig::new(cranky_primitives::ModuleName::new(name), options)
         .with_engine(EngineSelection::Explicit(EngineId::new(engine)));
     module.init(&config, &Config::default()).unwrap();
     module
@@ -170,7 +166,7 @@ fn test_find_module_clock_rhai_format() {
     let env = get_test_env();
     let options = ModuleOptions::new(std::collections::HashMap::from([(
         "format".to_string(),
-        crate::shared::primitives::DynamicValue::String("%H:%M".to_string()),
+        cranky_primitives::DynamicValue::String("%H:%M".to_string()),
     )]));
     let mut clock_mod = init_builtin(&env, ("clock", "rhai"), options);
     // 2026-07-28T14:30:45Z
@@ -186,7 +182,7 @@ fn test_find_module_clock_rhai_format() {
 
 #[test]
 fn test_find_module_default_prioritizes_lua() {
-    use crate::shared::primitives::ModuleName;
+    use cranky_primitives::ModuleName;
     let env = get_test_env();
     let module =
         BuiltinModules::find_module(&ModuleName::new("clock"), &EngineSelection::Auto, &env);
@@ -195,7 +191,7 @@ fn test_find_module_default_prioritizes_lua() {
 
 #[test]
 fn test_find_module_explicit_rhai() {
-    use crate::shared::primitives::ModuleName;
+    use cranky_primitives::ModuleName;
     let env = get_test_env();
     let selection = EngineSelection::Explicit(EngineId::new("rhai"));
     let module = BuiltinModules::find_module(&ModuleName::new("clock"), &selection, &env);
@@ -204,7 +200,7 @@ fn test_find_module_explicit_rhai() {
 
 #[test]
 fn test_find_module_explicit_lua() {
-    use crate::shared::primitives::ModuleName;
+    use cranky_primitives::ModuleName;
     let env = get_test_env();
     let selection = EngineSelection::Explicit(EngineId::new("lua"));
     let module = BuiltinModules::find_module(&ModuleName::new("clock"), &selection, &env);
@@ -422,7 +418,7 @@ fn test_clock_popup_multi_monitor_isolation() {
 
 #[test]
 fn test_find_module_unsupported_engine() {
-    use crate::shared::primitives::ModuleName;
+    use cranky_primitives::ModuleName;
     let env = get_test_env();
     let selection = EngineSelection::Explicit(EngineId::new("python"));
     let err = BuiltinModules::find_module(&ModuleName::new("clock"), &selection, &env)
@@ -439,7 +435,7 @@ fn test_find_module_unsupported_engine() {
 
 #[test]
 fn test_find_module_not_found() {
-    use crate::shared::primitives::ModuleName;
+    use cranky_primitives::ModuleName;
     let env = get_test_env();
     let err = BuiltinModules::find_module(
         &ModuleName::new("nonexistent_module_test"),
@@ -459,7 +455,7 @@ fn test_find_module_not_found() {
 
 #[test]
 fn test_find_module_not_found_with_engine() {
-    use crate::shared::primitives::ModuleName;
+    use cranky_primitives::ModuleName;
     let env = get_test_env();
     let selection = EngineSelection::Explicit(EngineId::new("rhai"));
     let err = BuiltinModules::find_module(
@@ -480,7 +476,7 @@ fn test_find_module_not_found_with_engine() {
 
 #[test]
 fn test_builtin_error_display() {
-    use crate::shared::primitives::ModuleName;
+    use cranky_primitives::ModuleName;
     assert_eq!(
         ScriptWatchError("denied".into()).to_string(),
         "Failed to create watcher: denied"
@@ -526,19 +522,19 @@ fn found_text(
     name: &str,
     selection: &EngineSelection,
 ) -> String {
-    use crate::shared::primitives::ModuleName;
+    use cranky_primitives::ModuleName;
     let mut module = BuiltinModules::find_module(&ModuleName::new(name), selection, home)
         .unwrap_or_else(|error| panic!("{name}: {error}"));
     module
         .init(
             &crate::shared::config::domain::ModuleConfig::new(
                 ModuleName::new(name),
-                crate::shared::primitives::ModuleOptions::default(),
+                cranky_primitives::ModuleOptions::default(),
             ),
             &crate::shared::config::domain::Config::default(),
         )
         .unwrap();
-    let node = module.render(&crate::shared::primitives::MonitorId::new("DP-1"));
+    let node = module.render(&cranky_primitives::MonitorId::new("DP-1"));
     let crate::features::render::vdom::domain::VNodeKind::Text { text } = node.kind() else {
         panic!("{name}: expected a text node, got {:?}", node.kind());
     };
@@ -684,8 +680,8 @@ impl crate::shared::canvas::ports::text::TextMeasurer for Glyphs {
         &mut self,
         text: &str,
         _font: crate::shared::canvas::ports::text::TextFont<'_>,
-    ) -> crate::shared::primitives::geometry::Size {
-        crate::shared::primitives::geometry::Size::new(
+    ) -> cranky_primitives::geometry::Size {
+        cranky_primitives::geometry::Size::new(
             u32::try_from(text.chars().count())
                 .unwrap_or(0)
                 .saturating_mul(7),
@@ -729,8 +725,8 @@ fn lay_out_calendar(
     use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
     use crate::features::render::layout_engine::domain::LayoutRoot;
     use crate::features::render::layout_engine::ports::LayoutEnginePort;
-    use crate::shared::primitives::SizeConstraint;
-    use crate::shared::primitives::geometry::Position;
+    use cranky_primitives::SizeConstraint;
+    use cranky_primitives::geometry::Position;
 
     let mut cal = init_builtin(env, ("calendar", engine_name), ModuleOptions::default());
     // 2026-10-15T12:00:00Z
@@ -875,10 +871,7 @@ fn render_workspace(engine: &str, state: crate::shared::events::signals::Hyprlan
     let hub = SignalHub::new(Config::default());
     hub.hyprland_tx().send(state).unwrap();
     let mut scales = hub.monitor_scales_rx().borrow().clone();
-    scales.insert(
-        MonitorId::new("DP-1"),
-        crate::shared::primitives::Scale::new(1.0),
-    );
+    scales.insert(MonitorId::new("DP-1"), cranky_primitives::Scale::new(1.0));
     hub.monitor_scales_tx().send(scales).unwrap();
     module.refresh(&hub, &[SignalKind::Hyprland]);
     render_on(module.as_ref(), "DP-1")

@@ -1,8 +1,8 @@
 //! The monitor list handed to scripts, built from Wayland's monitors and Hyprland's workspace data.
 
 use crate::shared::events::state::workspaces::{Monitor, MonitorName, WorkspaceId};
-use crate::shared::primitives::geometry::Size;
-use crate::shared::primitives::{MonitorFocus, ScriptMonitorInfo, ScriptWorkspaceId};
+use cranky_primitives::geometry::Size;
+use cranky_primitives::{MonitorFocus, ScriptMonitorInfo, ScriptWorkspaceId};
 
 use super::hub::SignalHub;
 
@@ -64,7 +64,7 @@ mod tests {
     use super::*;
     use crate::shared::config::domain::Config;
     use crate::shared::events::signals::HyprlandState;
-    use crate::shared::primitives::geometry::Scale;
+    use cranky_primitives::geometry::Scale;
     use std::collections::BTreeMap;
 
     #[test]
@@ -80,10 +80,7 @@ mod tests {
         hub.hyprland_tx().send(h_state).unwrap();
 
         let mut scales = hub.monitor_scales_rx().borrow().clone();
-        scales.insert(
-            crate::shared::primitives::MonitorId::new("DP-1"),
-            Scale::new(2.0),
-        );
+        scales.insert(cranky_primitives::MonitorId::new("DP-1"), Scale::new(2.0));
         hub.monitor_scales_tx().send(scales).unwrap();
 
         let infos = hub.get_monitor_infos();
@@ -102,7 +99,7 @@ mod tests {
         // (monitoraddedv2 lag).
         let mut scales = hub.monitor_scales_rx().borrow().clone();
         scales.insert(
-            crate::shared::primitives::MonitorId::new("HDMI-A-1"),
+            cranky_primitives::MonitorId::new("HDMI-A-1"),
             Scale::new(1.0),
         );
         hub.monitor_scales_tx().send(scales).unwrap();
@@ -148,10 +145,7 @@ mod tests {
         let h_state = HyprlandState::new(BTreeMap::new(), monitors, None);
         hub.hyprland_tx().send(h_state).unwrap();
         let mut scales = hub.monitor_scales_rx().borrow().clone();
-        scales.insert(
-            crate::shared::primitives::MonitorId::new("DP-1"),
-            Scale::new(1.0),
-        );
+        scales.insert(cranky_primitives::MonitorId::new("DP-1"), Scale::new(1.0));
         hub.monitor_scales_tx().send(scales).unwrap();
 
         let infos = hub.get_monitor_infos();
@@ -177,10 +171,7 @@ mod tests {
         let h_state = HyprlandState::new(BTreeMap::new(), monitors, None);
         hub.hyprland_tx().send(h_state).unwrap();
         let mut scales = hub.monitor_scales_rx().borrow().clone();
-        scales.insert(
-            crate::shared::primitives::MonitorId::new("DP-1"),
-            Scale::new(1.0),
-        );
+        scales.insert(cranky_primitives::MonitorId::new("DP-1"), Scale::new(1.0));
         hub.monitor_scales_tx().send(scales).unwrap();
 
         let infos = hub.get_monitor_infos();

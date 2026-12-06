@@ -7,7 +7,7 @@ mod placement;
 mod text;
 
 use crate::shared::canvas::ports::draw::PaintTarget;
-use crate::shared::primitives::geometry::{Scale, Size};
+use cranky_primitives::geometry::{Scale, Size};
 
 /// A target over all of `pixmap`, drawn into at `scale`.
 fn target(pixmap: &mut tiny_skia::Pixmap, scale: f32) -> PaintTarget<'_> {

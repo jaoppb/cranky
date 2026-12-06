@@ -3,8 +3,8 @@ use crate::features::module_runtime::domain::PopupRenderLayout;
 use crate::features::render::layout_engine::domain::{
     DisplayCommand, FloatingKind, PopupTarget, ShowFloating,
 };
-use crate::shared::primitives::geometry::{Position, Rect, Size};
-use crate::shared::primitives::{MonitorId, PopupOffset};
+use cranky_primitives::geometry::{Position, Rect, Size};
+use cranky_primitives::{MonitorId, PopupOffset};
 
 /// Regression test: a popup's content can stay byte-identical across two
 /// render ticks while its anchor moves (a sibling module's width shifting

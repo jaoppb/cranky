@@ -4,9 +4,9 @@
 //! rasterized glyph placed on the canvas, tinted with the text's paint.
 use super::paint::{get_family, get_paint};
 use crate::shared::canvas::ports::text::{Font, TextFont};
-use crate::shared::primitives::color::DrawingColor;
-use crate::shared::primitives::geometry::{LogicalPx, Scale};
 use cosmic_text::{Attrs, Buffer, FontSystem, Metrics, PhysicalGlyph, Shaping, SwashImage};
+use cranky_primitives::color::DrawingColor;
+use cranky_primitives::geometry::{LogicalPx, Scale};
 use tiny_skia::{Paint, Pixmap, PixmapMut, PixmapPaint, Rect, Transform};
 
 /// A glyph's coverage image and the canvas pixel its top-left corner lands on.

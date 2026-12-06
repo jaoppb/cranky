@@ -9,7 +9,7 @@ use crate::features::render::layout_engine::domain::BoxMargin;
 use crate::features::render::styling::domain::{ComputedStyle, CssLength};
 use crate::shared::config::domain::AxisMargins;
 use crate::shared::config::domain::{BorderRadius, BorderSize};
-use crate::shared::primitives::color::DrawingColor;
+use cranky_primitives::color::DrawingColor;
 use lightningcss::properties::Property;
 use lightningcss::properties::border::Border;
 use lightningcss::stylesheet::PrinterOptions;

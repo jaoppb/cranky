@@ -2,8 +2,8 @@ use super::applied;
 use crate::features::render::styling::adapters::lightningcss::properties::color_font::apply_color_and_font;
 use crate::features::render::styling::domain::Opacity;
 use crate::shared::config::domain::{FontFamily, FontSize};
-use crate::shared::primitives::TextAlign;
-use crate::shared::primitives::color::{Color, DrawingColor};
+use cranky_primitives::TextAlign;
+use cranky_primitives::color::{Color, DrawingColor};
 
 fn solid(red: u8, green: u8, blue: u8) -> DrawingColor {
     DrawingColor::Solid(Color::rgb(red, green, blue))

@@ -8,8 +8,8 @@ use crate::shared::canvas::ports::canvas::Canvas;
 use crate::shared::canvas::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
 use crate::shared::canvas::ports::text::Font;
 use crate::shared::config::domain::{FontFamily, FontSize};
-use crate::shared::primitives::color::{Color, DrawingColor};
-use crate::shared::primitives::geometry::{LogicalPx, Position, Rect, Size};
+use cranky_primitives::color::{Color, DrawingColor};
+use cranky_primitives::geometry::{LogicalPx, Position, Rect, Size};
 use tiny_skia::Pixmap;
 
 /// A 64x48 pixmap after `draw` ran on a canvas over it at scale 1.5.

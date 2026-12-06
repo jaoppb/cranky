@@ -6,7 +6,7 @@ use crate::features::render::vdom::domain::{
     InteractedNodes, InteractionContext, NodePath, NodeRef, NodeTag, SurfaceSpace, TextContent,
     VNode,
 };
-use crate::shared::primitives::MonitorFocus;
+use cranky_primitives::MonitorFocus;
 
 struct MockResolver;
 impl StyleResolverPort for MockResolver {

@@ -15,8 +15,8 @@ use crate::features::render::vdom::domain::UiCommand;
 use crate::shared::canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::SignalHub;
-use crate::shared::primitives::geometry::{Position, Rect, Size};
-use crate::shared::primitives::{
+use cranky_primitives::geometry::{Position, Rect, Size};
+use cranky_primitives::{
     ChildBounds, ChildModuleLayout, LayoutSurface, ModuleId, ModuleKey, ModuleName, MonitorId,
     SizeConstraint,
 };
@@ -139,7 +139,7 @@ pub(super) fn show_tooltip() -> DisplayCommand {
         kind: FloatingKind::Tooltip,
         monitor_id: None,
         anchor_rect: None,
-        buffer: crate::shared::primitives::render::RenderBuffer::new(vec![0u8; 4], Size::new(1, 1)),
+        buffer: cranky_primitives::render::RenderBuffer::new(vec![0u8; 4], Size::new(1, 1)),
         logical_size: Size::new(1, 1),
         offset: None,
         parent: None,

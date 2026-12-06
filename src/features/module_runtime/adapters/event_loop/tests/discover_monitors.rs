@@ -6,8 +6,8 @@ use crate::features::module_runtime::test_support::TestModulePort;
 use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::SignalHub;
-use crate::shared::primitives::geometry::Scale;
-use crate::shared::primitives::{ChildBounds, ChildSizesMap, MonitorId};
+use cranky_primitives::geometry::Scale;
+use cranky_primitives::{ChildBounds, ChildSizesMap, MonitorId};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -58,7 +58,7 @@ fn test_discover_monitors_suspends_seen_monitor_with_no_live_layout() {
     scales.insert(MonitorId::new("DP-1"), Scale::new(1.0));
     let _ = hub.monitor_scales_tx().send(scales);
 
-    let layouts: HashMap<MonitorId, crate::shared::primitives::ChildBounds> = HashMap::new();
+    let layouts: HashMap<MonitorId, cranky_primitives::ChildBounds> = HashMap::new();
     let mut seen = std::collections::HashSet::new();
     seen.insert(MonitorId::new("DP-1"));
 
@@ -76,7 +76,7 @@ fn test_discover_monitors_bootstraps_unseen_monitor_with_no_live_layout() {
     scales.insert(MonitorId::new("DP-1"), Scale::new(1.0));
     let _ = hub.monitor_scales_tx().send(scales);
 
-    let layouts: HashMap<MonitorId, crate::shared::primitives::ChildBounds> = HashMap::new();
+    let layouts: HashMap<MonitorId, cranky_primitives::ChildBounds> = HashMap::new();
     let seen = std::collections::HashSet::new();
 
     let discovered = discover_monitors(&hub, &layouts, Embedding::Embedded { seen: &seen });
@@ -94,7 +94,7 @@ fn test_discover_monitors_top_level_covers_every_wayland_monitor() {
     scales.insert(MonitorId::new("HDMI-A-1"), Scale::new(1.0));
     let _ = hub.monitor_scales_tx().send(scales);
 
-    let layouts: HashMap<MonitorId, crate::shared::primitives::ChildBounds> = HashMap::new();
+    let layouts: HashMap<MonitorId, cranky_primitives::ChildBounds> = HashMap::new();
 
     let mut discovered = discover_monitors(&hub, &layouts, Embedding::TopLevel);
     discovered.sort_by(|left, right| left.as_str().cmp(right.as_str()));

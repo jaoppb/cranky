@@ -1,6 +1,6 @@
 //! The values a canvas draws from: the buffer it paints into, shapes, strokes and images.
-use crate::shared::primitives::color::DrawingColor;
-use crate::shared::primitives::geometry::{LogicalPx, Rect, Scale, Size};
+use cranky_primitives::color::DrawingColor;
+use cranky_primitives::geometry::{LogicalPx, Rect, Scale, Size};
 
 /// The pixel buffer a canvas paints into: RGBA bytes laid out in rows of `size` physical pixels,
 /// and the scale from the logical pixels draw requests use to those physical pixels.

@@ -9,8 +9,8 @@ use crate::features::module_runtime::domain::{
 };
 use crate::features::module_runtime::ports::LayoutEvent;
 use crate::features::render::layout_engine::domain::{DisplayCommand, ShowFloating};
-use crate::shared::primitives::geometry::{Position, Rect, Scale, Size};
-use crate::shared::primitives::{
+use cranky_primitives::geometry::{Position, Rect, Scale, Size};
+use cranky_primitives::{
     ChildBounds, ChildModuleLayout, LayoutSurface, ModuleKey, ModuleName, MonitorId, SizeConstraint,
 };
 

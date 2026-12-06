@@ -9,7 +9,7 @@ use crate::shared::events::signals::{SignalHub, SignalKind};
 use crate::shared::events::state::metrics::{
     DiskMetric, DiskName, DiskSpace, MemoryBytes, MetricsState, MountPoint, NetworkSpeed,
 };
-use crate::shared::primitives::ModuleOptions;
+use cranky_primitives::ModuleOptions;
 
 /// What one item of the widget shows after its label.
 #[derive(Debug, PartialEq)]

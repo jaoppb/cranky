@@ -1,6 +1,6 @@
 //! What a node does when clicked or hovered, and the UI commands those actions send to the app.
 use crate::shared::events::core::PointerButton;
-use crate::shared::primitives::geometry::Position;
+use cranky_primitives::geometry::Position;
 use serde::Deserialize;
 use std::collections::HashMap;
 
@@ -20,7 +20,7 @@ pub enum UiAction {
         pos: Option<Position>,
     },
     /// Calls the named function in the module's own script, with the monitor name as its argument.
-    ScriptCall(crate::shared::primitives::FunctionName),
+    ScriptCall(cranky_primitives::FunctionName),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

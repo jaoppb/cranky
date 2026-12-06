@@ -3,8 +3,8 @@
 use super::glyph::ShapingFont;
 use crate::shared::canvas::ports::text::Font;
 use crate::shared::canvas::ports::text::TextFont;
-use crate::shared::primitives::geometry::{PhysicalPx, Scale, Size};
 use cosmic_text::FontSystem;
+use cranky_primitives::geometry::{PhysicalPx, Scale, Size};
 
 pub(crate) struct CosmicTextMeasurer<'a> {
     font_system: &'a mut FontSystem,
@@ -27,7 +27,7 @@ impl<'a> CosmicTextMeasurer<'a> {
     }
 }
 
-use crate::shared::primitives::numeric::f32_to_u32;
+use cranky_primitives::numeric::f32_to_u32;
 
 impl crate::shared::canvas::ports::text::TextMeasurer for CosmicTextMeasurer<'_> {
     fn measure(&mut self, text: &str, font: TextFont<'_>) -> Size {

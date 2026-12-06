@@ -31,7 +31,7 @@ impl ChildModuleLayout {
     /// Lays out the module `key` at `bounds` in the tree of `surface`, with no options until
     /// `with_options` passes the embedding call's.
     #[must_use]
-    pub(crate) fn new(key: ModuleKey, bounds: ChildBounds, surface: LayoutSurface) -> Self {
+    pub fn new(key: ModuleKey, bounds: ChildBounds, surface: LayoutSurface) -> Self {
         Self {
             key,
             bounds,
@@ -42,30 +42,33 @@ impl ChildModuleLayout {
 
     /// This layout with the options the embedding `ui.module(name, { ... })` call passed.
     #[must_use]
-    pub(crate) fn with_options(mut self, options: ModuleOptions) -> Self {
+    pub fn with_options(mut self, options: ModuleOptions) -> Self {
         self.options = options;
         self
     }
 
+    /// The key that tells this child from the other modules embedded in the same tree.
     #[must_use]
-    pub(crate) const fn key(&self) -> &ModuleKey {
+    pub const fn key(&self) -> &ModuleKey {
         &self.key
     }
 
     /// The rect this child occupies in its parent's tree and the size constraint the parent's
     /// CSS placed on it.
     #[must_use]
-    pub(crate) const fn bounds(&self) -> ChildBounds {
+    pub const fn bounds(&self) -> ChildBounds {
         self.bounds
     }
 
+    /// The options the embedding `ui.module` call passed.
     #[must_use]
-    pub(crate) const fn options(&self) -> &ModuleOptions {
+    pub const fn options(&self) -> &ModuleOptions {
         &self.options
     }
 
+    /// The render tree this child was embedded in.
     #[must_use]
-    pub(crate) const fn surface(&self) -> LayoutSurface {
+    pub const fn surface(&self) -> LayoutSurface {
         self.surface
     }
 }
@@ -77,27 +80,30 @@ impl ChildModuleLayout {
 /// out at once a parent pinned one. The parent measures with `size` and gates a floating surface on
 /// `settled_width`, so the child's pixels are never shown at a stale width.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct ChildReport {
+pub struct ChildReport {
     size: Size,
     settled_width: Option<u32>,
 }
 
 impl ChildReport {
+    /// Pairs the size a child reported with the width it settled on, when it settled one.
     #[must_use]
-    pub(crate) const fn new(size: Size, settled_width: Option<u32>) -> Self {
+    pub const fn new(size: Size, settled_width: Option<u32>) -> Self {
         Self {
             size,
             settled_width,
         }
     }
 
+    /// The size the child reported.
     #[must_use]
-    pub(crate) const fn size(&self) -> &Size {
+    pub const fn size(&self) -> &Size {
         &self.size
     }
 
+    /// The width the child settled on, or `None` when it has not settled one.
     #[must_use]
-    pub(crate) const fn settled_width(&self) -> Option<u32> {
+    pub const fn settled_width(&self) -> Option<u32> {
         self.settled_width
     }
 }
@@ -107,18 +113,19 @@ impl ChildReport {
 pub struct ChildSizesMap(HashMap<ModuleKey, ChildReport>);
 
 impl ChildSizesMap {
-    #[cfg(test)]
+    /// An empty map: no child has reported a size yet.
     #[must_use]
-    pub(crate) fn new() -> Self {
+    pub fn new() -> Self {
         Self(HashMap::new())
     }
 
-    #[cfg(test)]
-    pub(crate) fn insert(&mut self, key: ModuleKey, size: Size) {
+    /// Records \`size\` as the report of \`key\`, with no settled width.
+    pub fn insert(&mut self, key: ModuleKey, size: Size) {
         self.insert_report(key, ChildReport::new(size, None));
     }
 
-    pub(crate) fn insert_report(&mut self, key: ModuleKey, report: ChildReport) {
+    /// Records the report a child sent for `key`, replacing the previous one.
+    pub fn insert_report(&mut self, key: ModuleKey, report: ChildReport) {
         self.0.insert(key, report);
     }
 
@@ -128,8 +135,9 @@ impl ChildSizesMap {
         self.0.get(key).map(ChildReport::size)
     }
 
+    /// The size `name` last reported, falling back to the report of its instance-less key.
     #[must_use]
-    pub(crate) fn get_by_name_or_key(
+    pub fn get_by_name_or_key(
         &self,
         name: &ModuleName,
         instance_id: Option<&ModuleInstanceId>,
@@ -138,8 +146,9 @@ impl ChildSizesMap {
             .map(ChildReport::size)
     }
 
+    /// The full report `name` last sent, falling back to the report of its instance-less key.
     #[must_use]
-    pub(crate) fn report_by_name_or_key(
+    pub fn report_by_name_or_key(
         &self,
         name: &ModuleName,
         instance_id: Option<&ModuleInstanceId>,
@@ -159,27 +168,30 @@ pub struct ModuleKey {
 }
 
 impl ModuleKey {
+    /// Names a module, and optionally the instance of it that is embedded.
     #[must_use]
-    pub(crate) const fn new(name: ModuleName, instance_id: Option<ModuleInstanceId>) -> Self {
+    pub const fn new(name: ModuleName, instance_id: Option<ModuleInstanceId>) -> Self {
         Self { name, instance_id }
     }
 
-    #[cfg(test)]
+    /// The key of a module's only instance, named `name`.
     #[must_use]
-    pub(crate) fn from_name(name: impl Into<ModuleName>) -> Self {
+    pub fn from_name(name: impl Into<ModuleName>) -> Self {
         Self {
             name: name.into(),
             instance_id: None,
         }
     }
 
+    /// The name of the module's script.
     #[must_use]
-    pub(crate) const fn name(&self) -> &ModuleName {
+    pub const fn name(&self) -> &ModuleName {
         &self.name
     }
 
+    /// Which instance of the module this is, or `None` for the only one.
     #[must_use]
-    pub(crate) const fn instance_id(&self) -> Option<&ModuleInstanceId> {
+    pub const fn instance_id(&self) -> Option<&ModuleInstanceId> {
         self.instance_id.as_ref()
     }
 }
@@ -201,24 +213,27 @@ impl fmt::Display for ModuleKey {
 /// — and, once minted, two different `ModuleId`s — even though their
 /// `ModuleKey` is identical.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub(crate) struct ModuleSite {
+pub struct ModuleSite {
     parent: Option<ModuleId>,
     key: ModuleKey,
 }
 
 impl ModuleSite {
+    /// Tells a module site: the module that embeds the child, and the child's key.
     #[must_use]
-    pub(crate) const fn new(parent: Option<ModuleId>, key: ModuleKey) -> Self {
+    pub const fn new(parent: Option<ModuleId>, key: ModuleKey) -> Self {
         Self { parent, key }
     }
 
+    /// The module that embeds the child, or `None` for the bar itself.
     #[must_use]
-    pub(crate) const fn parent(&self) -> Option<ModuleId> {
+    pub const fn parent(&self) -> Option<ModuleId> {
         self.parent
     }
 
+    /// The key of the child embedded at this site.
     #[must_use]
-    pub(crate) const fn key(&self) -> &ModuleKey {
+    pub const fn key(&self) -> &ModuleKey {
         &self.key
     }
 }
@@ -248,18 +263,21 @@ impl SizeConstraint {
         }
     }
 
+    /// Constrains the width and height of a child, each when it has a limit.
     #[must_use]
-    pub(crate) const fn new(width: Option<u32>, height: Option<u32>) -> Self {
+    pub const fn new(width: Option<u32>, height: Option<u32>) -> Self {
         Self { width, height }
     }
 
+    /// The width the CSS limits the child to, or `None` when it does not.
     #[must_use]
-    pub(crate) const fn width(&self) -> Option<u32> {
+    pub const fn width(&self) -> Option<u32> {
         self.width
     }
 
+    /// The height the CSS limits the child to, or `None` when it does not.
     #[must_use]
-    pub(crate) const fn height(&self) -> Option<u32> {
+    pub const fn height(&self) -> Option<u32> {
         self.height
     }
 }
@@ -273,18 +291,21 @@ pub struct ChildBounds {
 }
 
 impl ChildBounds {
+    /// Places a child at `rect` with the constraint its parent's CSS put on it.
     #[must_use]
-    pub(crate) const fn new(rect: Rect, constraint: SizeConstraint) -> Self {
+    pub const fn new(rect: Rect, constraint: SizeConstraint) -> Self {
         Self { rect, constraint }
     }
 
+    /// The rect the child occupies in its parent's tree.
     #[must_use]
-    pub(crate) const fn rect(&self) -> Rect {
+    pub const fn rect(&self) -> Rect {
         self.rect
     }
 
+    /// The size constraint the parent's CSS placed on the child.
     #[must_use]
-    pub(crate) const fn constraint(&self) -> SizeConstraint {
+    pub const fn constraint(&self) -> SizeConstraint {
         self.constraint
     }
 }
@@ -298,11 +319,15 @@ impl ChildBounds {
 /// child's `LayoutSurface` decides which physical Wayland surface its own
 /// subsurface is parented to (`adapters::wayland::SurfaceParent`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub(crate) enum LayoutSurface {
+pub enum LayoutSurface {
+    /// The bar's own render tree.
     #[default]
     Bar,
+    /// A popup's render tree.
     Popup,
+    /// A panel's render tree.
     Panel,
+    /// A tooltip's render tree.
     Tooltip,
 }
 

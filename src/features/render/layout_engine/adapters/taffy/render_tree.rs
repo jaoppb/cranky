@@ -5,8 +5,8 @@ use crate::features::render::layout_engine::domain::{
     LayoutError, RenderNode, StyledNode, StyledPanel, StyledPopup,
 };
 use crate::features::render::vdom::domain::{NodeKey, NodePath};
-use crate::shared::primitives::geometry::{Position, Rect, Size};
-use crate::shared::primitives::numeric::{f32_to_i32, f32_to_u32};
+use cranky_primitives::geometry::{Position, Rect, Size};
+use cranky_primitives::numeric::{f32_to_i32, f32_to_u32};
 use taffy::TaffyTree;
 use taffy::tree::NodeId;
 

@@ -4,8 +4,8 @@ use super::fixture::MODULE;
 use super::run_harness::{Running, SUBS, click, clickable, kinds, motion, settle, start};
 use crate::features::module_runtime::test_support::{PortLog, RecordingModulePort};
 use crate::shared::events::signals::HyprlandState;
-use crate::shared::primitives::geometry::{Position, Rect, Size};
-use crate::shared::primitives::{ChildBounds, ChildSizesMap, ModuleId, MonitorId, SizeConstraint};
+use cranky_primitives::geometry::{Position, Rect, Size};
+use cranky_primitives::{ChildBounds, ChildSizesMap, ModuleId, MonitorId, SizeConstraint};
 use cranky_test_utils::capture_logs;
 use std::collections::{BTreeMap, HashMap, HashSet};
 /// The loop refreshes with every subscription and renders before it polls; the subscriptions'

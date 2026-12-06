@@ -27,32 +27,37 @@ pub struct ScriptMonitorInfo {
 }
 
 impl ScriptMonitorInfo {
+    /// This info with its name replaced.
     #[must_use]
-    pub(crate) fn with_name(mut self, name: String) -> Self {
+    pub fn with_name(mut self, name: String) -> Self {
         self.name = name;
         self
     }
 
+    /// This info with its size replaced.
     #[must_use]
-    pub(crate) const fn with_size(mut self, size: Size) -> Self {
+    pub const fn with_size(mut self, size: Size) -> Self {
         self.size = size;
         self
     }
 
+    /// This info with its scale replaced.
     #[must_use]
-    pub(crate) const fn with_scale(mut self, scale: geometry::Scale) -> Self {
+    pub const fn with_scale(mut self, scale: geometry::Scale) -> Self {
         self.scale = scale;
         self
     }
 
+    /// This info with its focus replaced.
     #[must_use]
-    pub(crate) const fn with_focused(mut self, focus: MonitorFocus) -> Self {
+    pub const fn with_focused(mut self, focus: MonitorFocus) -> Self {
         self.focus = focus;
         self
     }
 
+    /// This info with its active and special workspaces replaced.
     #[must_use]
-    pub(crate) fn with_workspaces(
+    pub fn with_workspaces(
         mut self,
         active: Option<i32>,
         special: Option<ScriptWorkspaceId>,
@@ -62,8 +67,9 @@ impl ScriptMonitorInfo {
         self
     }
 
+    /// Info for the monitor `id` that knows nothing else: no size, scale 1, unfocused, no workspaces.
     #[must_use]
-    pub(crate) fn from_id(id: &MonitorId) -> Self {
+    pub fn from_id(id: &MonitorId) -> Self {
         let name = id.as_str().to_string();
         Self {
             id: id.clone(),
@@ -76,20 +82,22 @@ impl ScriptMonitorInfo {
         }
     }
 
+    /// The id the compositor knows the monitor by.
     #[must_use]
-    pub(crate) const fn id(&self) -> &MonitorId {
+    pub const fn id(&self) -> &MonitorId {
         &self.id
     }
 
+    /// The monitor's name, empty when it has none.
     #[must_use]
-    pub(crate) fn name(&self) -> &str {
+    pub fn name(&self) -> &str {
         &self.name
     }
 
     /// The name scripts see, in Lua and Rhai alike: the monitor's name, or
     /// its id when it has none.
     #[must_use]
-    pub(crate) fn display_name(&self) -> String {
+    pub fn display_name(&self) -> String {
         if self.name().is_empty() {
             self.id().as_str().to_string()
         } else {
@@ -97,28 +105,33 @@ impl ScriptMonitorInfo {
         }
     }
 
+    /// The monitor's size in logical pixels.
     #[must_use]
-    pub(crate) const fn size(&self) -> Size {
+    pub const fn size(&self) -> Size {
         self.size
     }
 
+    /// The monitor's output scale.
     #[must_use]
-    pub(crate) const fn scale(&self) -> geometry::Scale {
+    pub const fn scale(&self) -> geometry::Scale {
         self.scale
     }
 
+    /// Whether the monitor has the pointer or keyboard focus.
     #[must_use]
-    pub(crate) const fn is_focused(&self) -> bool {
+    pub const fn is_focused(&self) -> bool {
         self.focus.is_focused()
     }
 
+    /// The workspace the monitor shows, when it is known.
     #[must_use]
-    pub(crate) const fn active_workspace_id(&self) -> Option<i32> {
+    pub const fn active_workspace_id(&self) -> Option<i32> {
         self.active_workspace_id
     }
 
+    /// The special workspace the monitor shows, or `None` when it shows none.
     #[must_use]
-    pub(crate) const fn special_workspace_id(&self) -> Option<&ScriptWorkspaceId> {
+    pub const fn special_workspace_id(&self) -> Option<&ScriptWorkspaceId> {
         self.special_workspace_id.as_ref()
     }
 }

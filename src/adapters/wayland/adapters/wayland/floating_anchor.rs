@@ -7,8 +7,8 @@ use super::types::{ModuleSurface, WaylandBar};
 use crate::features::render::layout_engine::domain::{
     FloatingKind, OpeningPopup, PopupExclusivity, PopupTarget, ShowFloating,
 };
-use crate::shared::primitives::geometry::{Rect, Size};
-use crate::shared::primitives::{ModuleId, MonitorId};
+use cranky_primitives::geometry::{Rect, Size};
+use cranky_primitives::{ModuleId, MonitorId};
 use wayland_protocols::xdg::shell::client::xdg_surface::XdgSurface;
 use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::ZwlrLayerSurfaceV1;
 
@@ -254,7 +254,7 @@ impl ModuleAnchorBounds {
 #[cfg(test)]
 mod tests {
     use super::{AnchorExtent, ChildPlacement, compute_module_bounds, to_i32};
-    use crate::shared::primitives::geometry::{Position, Rect, Size};
+    use cranky_primitives::geometry::{Position, Rect, Size};
 
     #[test]
     fn precise_bounds_offset_anchor_rect_by_child_origin() {

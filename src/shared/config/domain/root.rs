@@ -1,7 +1,7 @@
 //! Settings of the root module, the bar itself: its script, height, alignment, margins and options,
 //! and the `[root.unfocused]` overrides that apply on monitors Hyprland does not report as focused.
-use crate::shared::primitives::geometry::BarHeight;
-use crate::shared::primitives::{ModuleName, ModuleOptions};
+use cranky_primitives::geometry::BarHeight;
+use cranky_primitives::{ModuleName, ModuleOptions};
 
 use super::margin::{MarginConfig, PartialMarginConfig};
 use super::types::VerticalAlignment;

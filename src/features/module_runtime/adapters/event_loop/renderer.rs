@@ -6,8 +6,8 @@ use crate::features::render::layout_engine::ports::LayoutEnginePort;
 use crate::features::render::vdom::domain::InteractionContext;
 use crate::features::render::vdom::domain::UiCommandSender;
 use crate::shared::canvas::ports::canvas::CanvasFactory;
-use crate::shared::primitives::geometry::Scale;
-use crate::shared::primitives::{
+use cranky_primitives::geometry::Scale;
+use cranky_primitives::{
     ChildBounds, ModuleId, ModuleKey, MonitorFocus, MonitorId, SizeConstraint,
 };
 use std::collections::{HashMap, HashSet};

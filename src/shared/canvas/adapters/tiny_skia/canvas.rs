@@ -5,9 +5,9 @@ use super::measurer::CosmicTextMeasurer;
 use crate::shared::canvas::ports::canvas::{Canvas, CanvasFactory};
 use crate::shared::canvas::ports::draw::{BorderStroke, PaintTarget, RgbaImage, RoundedRect};
 use crate::shared::canvas::ports::text::{Font, TextPlacement, TextRun};
-use crate::shared::primitives::color::DrawingColor;
-use crate::shared::primitives::geometry::{Rect, Scale};
 use cosmic_text::{FontSystem, SwashCache};
+use cranky_primitives::color::DrawingColor;
+use cranky_primitives::geometry::{Rect, Scale};
 use tiny_skia::PixmapMut;
 
 pub(crate) struct TinySkiaCosmicCanvas<'a> {

@@ -1,7 +1,7 @@
 //! Routes a click or scroll on a tray item to the D-Bus calls it stands for: the action plan, the
 //! calls made on the item with their fallbacks, and the errors reported when every fallback fails.
 use crate::shared::events::state::systray::{ItemIsMenu, SystrayActionCall, SystrayItem};
-use crate::shared::primitives::geometry::Position;
+use cranky_primitives::geometry::Position;
 use std::fmt;
 use tracing::{debug, error, warn};
 use zbus::Proxy;
@@ -323,7 +323,7 @@ mod tests {
         CreateSystrayItemCommand, Destination, ItemIsMenu, ObjectPath, SystrayActionCall,
         SystrayActionName, SystrayAddress, SystrayId, SystrayItem, SystrayItemParams, Title,
     };
-    use crate::shared::primitives::geometry::Position;
+    use cranky_primitives::geometry::Position;
     use cranky_test_utils::capture_logs;
     use std::sync::Mutex;
 

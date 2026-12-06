@@ -11,7 +11,7 @@ use crate::features::module_runtime::ports::{AnyModulePort, ModuleInitError};
 use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
 use crate::shared::config::domain::ModuleConfig;
 use crate::shared::events::signals::{SignalHub, SignalKind};
-use crate::shared::primitives::{MonitorId, ScriptMonitorInfo};
+use cranky_primitives::{MonitorId, ScriptMonitorInfo};
 use rhai::{Dynamic, Engine, EvalAltResult, Scope};
 use std::sync::MutexGuard;
 
@@ -83,7 +83,7 @@ impl AnyModulePort for RhaiModule {
 
     fn call_function_with_args(
         &mut self,
-        name: &crate::shared::primitives::FunctionName,
+        name: &cranky_primitives::FunctionName,
         args: &[&str],
     ) -> Result<(), ModuleInitError> {
         let res = {
@@ -140,7 +140,7 @@ fn call_with_first_argument(
 /// otherwise the error, logged.
 fn ignore_missing_function(
     error: &EvalAltResult,
-    name: &crate::shared::primitives::FunctionName,
+    name: &cranky_primitives::FunctionName,
 ) -> Result<(), ModuleInitError> {
     if let EvalAltResult::ErrorFunctionNotFound(function_name, ..) = error
         && function_name == name.as_str()

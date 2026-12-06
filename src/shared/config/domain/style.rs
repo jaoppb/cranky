@@ -1,6 +1,6 @@
 //! Settings of the `[popup]` and `[tooltip]` tables.
-use crate::shared::primitives::PopupOffset;
-use crate::shared::primitives::color::{Color, DrawingColor};
+use cranky_primitives::PopupOffset;
+use cranky_primitives::color::{Color, DrawingColor};
 use serde::{Deserialize, Serialize};
 
 use super::types::{BorderRadius, BorderSize, FontFamily, FontSize, PaddingOffset};

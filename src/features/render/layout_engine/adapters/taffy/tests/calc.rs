@@ -8,8 +8,8 @@ use crate::features::render::layout_engine::ports::LayoutEnginePort;
 use crate::features::render::styling::domain::{ComputedStyle, CssLength};
 use crate::shared::canvas::ports::text::TextFont;
 use crate::shared::canvas::ports::text::TextMeasurer;
-use crate::shared::primitives::geometry::{Position, Rect, Size};
-use crate::shared::primitives::{ModuleKey, SizeConstraint};
+use cranky_primitives::geometry::{Position, Rect, Size};
+use cranky_primitives::{ModuleKey, SizeConstraint};
 
 struct NoText;
 

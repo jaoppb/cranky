@@ -1,6 +1,6 @@
 //! Pointer input, surface lifecycle and interaction events.
 
-use crate::shared::primitives::geometry::Position;
+use cranky_primitives::geometry::Position;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub(crate) enum PointerButton {

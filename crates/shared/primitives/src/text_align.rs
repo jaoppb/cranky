@@ -19,7 +19,7 @@ impl TextAlign {
     /// Text wider than the box clamps to 0 so an overflowing line keeps its
     /// start visible instead of bleeding out to the left.
     #[must_use]
-    pub(crate) fn offset(self, available_width: f32, text_width: f32) -> f32 {
+    pub fn offset(self, available_width: f32, text_width: f32) -> f32 {
         let free = (available_width - text_width).max(0.0);
         match self {
             Self::Left => 0.0,
@@ -39,21 +39,24 @@ pub struct TextAlignment {
 }
 
 impl TextAlignment {
+    /// Aligns text as `align` says within `available_width` pixels.
     #[must_use]
-    pub(crate) const fn new(align: TextAlign, available_width: u32) -> Self {
+    pub const fn new(align: TextAlign, available_width: u32) -> Self {
         Self {
             align,
             available_width,
         }
     }
 
+    /// How the text is aligned.
     #[must_use]
-    pub(crate) const fn align(self) -> TextAlign {
+    pub const fn align(self) -> TextAlign {
         self.align
     }
 
+    /// The width the text is aligned within, in pixels.
     #[must_use]
-    pub(crate) const fn available_width(self) -> u32 {
+    pub const fn available_width(self) -> u32 {
         self.available_width
     }
 }

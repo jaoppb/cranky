@@ -15,17 +15,16 @@ pub mod render;
 mod tests;
 mod text_align;
 
-pub(crate) use binary::BinaryData;
+pub use binary::BinaryData;
 pub use color::{Color, DrawingColor};
-pub(crate) use dynamic::DynamicValue;
-pub(crate) use focus::MonitorFocus;
+pub use dynamic::DynamicValue;
+pub use focus::MonitorFocus;
 pub use geometry::PopupOffset;
-#[cfg(test)]
-pub(crate) use geometry::Scale;
-pub(crate) use geometry::{Position, Size};
+pub use geometry::Scale;
+pub use geometry::{Position, Size};
 pub use ids::{FunctionName, ModuleId, ModuleInstanceId, ModuleName, MonitorId};
 pub use layout::SizeConstraint;
-pub(crate) use layout::{
+pub use layout::{
     ChildBounds, ChildModuleLayout, ChildReport, ChildSizesMap, LayoutSurface, ModuleKey,
     ModuleSite,
 };

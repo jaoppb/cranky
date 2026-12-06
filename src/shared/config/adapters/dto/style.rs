@@ -3,7 +3,7 @@ use serde::Deserialize;
 use crate::shared::config::domain::{
     self, BorderRadius, BorderSize, FontFamily, FontSize, PaddingOffset,
 };
-use crate::shared::primitives::color::DrawingColor;
+use cranky_primitives::color::DrawingColor;
 
 use super::root::default_timebased_duration_ms;
 
@@ -102,7 +102,7 @@ pub(super) struct PopupConfigDto {
     #[serde(default)]
     behavior: PopupBehaviorDto,
     #[serde(default)]
-    offset: Option<crate::shared::primitives::PopupOffset>,
+    offset: Option<cranky_primitives::PopupOffset>,
     #[serde(default)]
     embed: PopupEmbedDto,
 }
@@ -130,7 +130,7 @@ impl PopupConfigDto {
     pub(crate) const fn into_domain(self) -> domain::PopupConfig {
         let offset = match self.offset {
             Some(off) => off,
-            None => crate::shared::primitives::PopupOffset::new(0, 8),
+            None => cranky_primitives::PopupOffset::new(0, 8),
         };
         domain::PopupConfig::new(
             self.behavior.into_domain(),

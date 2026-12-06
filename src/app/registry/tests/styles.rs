@@ -4,7 +4,7 @@ use super::super::ModuleRegistry;
 use crate::features::render::styling::domain::{
     ElementIdentity, ElementQuery, InheritedStyle, StyleSheetName,
 };
-use crate::shared::primitives::color::{Color, DrawingColor};
+use cranky_primitives::color::{Color, DrawingColor};
 
 const BASE_RED: &str = "probe { background-color: #ff0000; }";
 const PROBE_BLUE: &str = "probe { background-color: #0000ff; }";

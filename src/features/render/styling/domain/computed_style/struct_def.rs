@@ -5,8 +5,8 @@ use crate::features::render::layout_engine::domain::{
     AlignItems, BoxMargin, FlexDirection, Gap, JustifyContent, PositionType,
 };
 use crate::shared::config::domain::{BorderRadius, BorderSize, FontFamily, FontSize};
-use crate::shared::primitives::TextAlign;
-use crate::shared::primitives::color::DrawingColor;
+use cranky_primitives::TextAlign;
+use cranky_primitives::color::DrawingColor;
 
 /// Every property the renderer understands, each `None` unless a rule, inheritance or the
 /// flex/grid defaults set it; the layout and paint phases fall back to their own defaults for

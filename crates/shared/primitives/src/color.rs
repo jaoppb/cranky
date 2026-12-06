@@ -29,28 +29,32 @@ impl Color {
 
     /// This color with its alpha channel replaced: straight (not premultiplied), 255 is opaque.
     #[must_use]
-    pub(crate) const fn with_alpha(mut self, alpha: u8) -> Self {
+    pub const fn with_alpha(mut self, alpha: u8) -> Self {
         self.alpha = alpha;
         self
     }
 
+    /// The red channel, straight (not premultiplied).
     #[must_use]
-    pub(crate) const fn red(self) -> u8 {
+    pub const fn red(self) -> u8 {
         self.red
     }
 
+    /// The green channel, straight (not premultiplied).
     #[must_use]
-    pub(crate) const fn green(self) -> u8 {
+    pub const fn green(self) -> u8 {
         self.green
     }
 
+    /// The blue channel, straight (not premultiplied).
     #[must_use]
-    pub(crate) const fn blue(self) -> u8 {
+    pub const fn blue(self) -> u8 {
         self.blue
     }
 
+    /// The alpha channel, straight (not premultiplied); 255 is opaque.
     #[must_use]
-    pub(crate) const fn alpha(self) -> u8 {
+    pub const fn alpha(self) -> u8 {
         self.alpha
     }
 }
@@ -86,7 +90,7 @@ impl DrawingColor {
     /// # Errors
     ///
     /// Returns `ColorError` if input is empty, no colors found, invalid format, or invalid angle.
-    pub(crate) fn parse(input: &str) -> Result<Self, ColorError> {
+    pub fn parse(input: &str) -> Result<Self, ColorError> {
         let input = input.trim();
         if input.is_empty() {
             return Err(ColorError::Empty);
@@ -134,14 +138,19 @@ fn split_colors_and_angle(tokens: &[String]) -> Result<(Vec<Color>, f32), ColorE
     Ok((colors, angle))
 }
 
+/// Why a CSS color or gradient string could not be parsed.
 #[derive(Error, Debug, PartialEq, Eq)]
-pub(crate) enum ColorError {
+pub enum ColorError {
+    /// The string is empty.
     #[error("Empty color string")]
     Empty,
+    /// The string holds no color at all; carries the input.
     #[error("No colors found in input '{0}'")]
     NoColors(String),
+    /// A token is neither a color nor a trailing angle; carries the token.
     #[error("Invalid color format: '{0}'")]
     InvalidFormat(String),
+    /// The trailing angle is not a number of degrees; carries the token.
     #[error("Invalid angle value: '{0}'")]
     InvalidAngle(String),
 }
@@ -257,10 +266,8 @@ fn parse_css_rgba(input: &str) -> Option<Color> {
         let green = green_str.parse::<u8>().ok()?;
         let blue = blue_str.parse::<u8>().ok()?;
         let alpha_f = alpha_str.parse::<f32>().ok()?;
-        let alpha = u8::try_from(crate::shared::primitives::numeric::f32_to_u32(
-            (alpha_f * 255.0).round(),
-        ))
-        .unwrap_or(255);
+        let alpha =
+            u8::try_from(crate::numeric::f32_to_u32((alpha_f * 255.0).round())).unwrap_or(255);
         return Some(Color::rgb(red, green, blue).with_alpha(alpha));
     }
     None

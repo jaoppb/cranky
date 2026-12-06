@@ -5,7 +5,7 @@ use super::icon::{SystrayIcon, SystrayTooltip};
 use super::identifiers::{
     Destination, ItemId, ItemIsMenu, ObjectPath, SystrayAddress, SystrayId, Title, WindowId,
 };
-use crate::shared::primitives::geometry::Position;
+use cranky_primitives::geometry::Position;
 
 pub(crate) struct CreateSystrayItemCommand {
     pub(crate) id: SystrayId,

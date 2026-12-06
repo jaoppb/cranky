@@ -8,11 +8,11 @@ use crate::shared::canvas::ports::text::Font;
 use crate::shared::canvas::ports::text::TextMeasurer;
 use crate::shared::canvas::ports::text::{TextFont, TextPlacement, TextRun};
 use crate::shared::config::domain::{FontFamily, FontSize};
-use crate::shared::primitives::color::{Color, DrawingColor};
-use crate::shared::primitives::geometry::Rect;
-use crate::shared::primitives::geometry::{Position, Scale, Size};
-use crate::shared::primitives::{TextAlign, TextAlignment};
 use cosmic_text::FontSystem;
+use cranky_primitives::color::{Color, DrawingColor};
+use cranky_primitives::geometry::Rect;
+use cranky_primitives::geometry::{Position, Scale, Size};
+use cranky_primitives::{TextAlign, TextAlignment};
 use tiny_skia::Pixmap;
 
 #[test]

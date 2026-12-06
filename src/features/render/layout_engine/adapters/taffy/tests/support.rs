@@ -8,8 +8,8 @@ use crate::features::render::styling::domain::ComputedStyle;
 use crate::features::render::vdom::domain::NodeKey;
 use crate::shared::canvas::ports::text::TextFont;
 use crate::shared::canvas::ports::text::TextMeasurer;
-use crate::shared::primitives::geometry::{Position, Size};
-use crate::shared::primitives::{ModuleKey, ModuleName, ModuleOptions, SizeConstraint};
+use cranky_primitives::geometry::{Position, Size};
+use cranky_primitives::{ModuleKey, ModuleName, ModuleOptions, SizeConstraint};
 
 /// `node` laid out from the origin with no axis pinned.
 pub(super) fn unpinned(node: StyledNode) -> LayoutRoot {

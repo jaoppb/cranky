@@ -4,9 +4,9 @@ use crate::features::render::styling::domain::{
     ComputedStyle, CssWideKeyword, InheritableKeywords, Opacity,
 };
 use crate::shared::config::domain::{FontFamily, FontSize};
-use crate::shared::primitives::TextAlign;
-use crate::shared::primitives::color::{Color, DrawingColor};
 use core::ops::Deref;
+use cranky_primitives::TextAlign;
+use cranky_primitives::color::{Color, DrawingColor};
 use lightningcss::properties::Property;
 use lightningcss::properties::background::Background;
 use lightningcss::properties::font::{

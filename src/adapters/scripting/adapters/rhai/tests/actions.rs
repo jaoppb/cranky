@@ -5,7 +5,7 @@ use crate::features::module_runtime::ports::AnyModulePort;
 use crate::features::render::vdom::domain::UiAction;
 use crate::shared::events::core::PointerButton;
 use crate::shared::events::state::systray::{SystrayActionName, SystrayId};
-use crate::shared::primitives::FunctionName;
+use cranky_primitives::FunctionName;
 
 fn systray(id: &str, action: &str) -> UiAction {
     UiAction::SystrayAction {

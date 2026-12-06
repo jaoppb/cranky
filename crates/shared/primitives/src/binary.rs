@@ -9,8 +9,9 @@ use std::ops::Deref;
 pub struct BinaryData(#[serde(with = "serde_bytes")] Vec<u8>);
 
 impl BinaryData {
+    /// Wraps the bytes as given.
     #[must_use]
-    pub(crate) fn new(data: impl Into<Vec<u8>>) -> Self {
+    pub fn new(data: impl Into<Vec<u8>>) -> Self {
         Self(data.into())
     }
 
@@ -20,8 +21,9 @@ impl BinaryData {
         self.0
     }
 
+    /// The bytes, borrowed.
     #[must_use]
-    pub(crate) fn as_slice(&self) -> &[u8] {
+    pub fn as_slice(&self) -> &[u8] {
         &self.0
     }
 

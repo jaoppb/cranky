@@ -6,8 +6,8 @@ use super::surface_handler::handle_cmd;
 use crate::adapters::wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
 use crate::features::module_runtime::ports::LayoutSender;
 use crate::features::render::layout_engine::domain::FloatingKind;
-use crate::shared::primitives::ModuleId;
 use async_trait::async_trait;
+use cranky_primitives::ModuleId;
 use std::collections::HashMap;
 use tokio::io::Interest;
 use tokio::net::UnixStream;
@@ -156,8 +156,8 @@ mod tests {
     use crate::adapters::wayland::ports::DisplayServerPort;
     use crate::shared::config::domain::{Config, PopupEmbed, RootConfig};
     use crate::shared::events::core::SurfaceKind;
-    use crate::shared::primitives::geometry::BarHeight;
-    use crate::shared::primitives::{ModuleId, MonitorId};
+    use cranky_primitives::geometry::BarHeight;
+    use cranky_primitives::{ModuleId, MonitorId};
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
 

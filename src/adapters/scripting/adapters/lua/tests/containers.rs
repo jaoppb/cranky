@@ -1,7 +1,7 @@
 //! `ui.flex`, `ui.grid` and `ui.module` in their full, shorthand and fallback forms.
 use super::support::{class_names, eval_node, eval_node_error, text_of};
 use crate::features::render::vdom::domain::{NodeKey, NodeTag, VNodeKind};
-use crate::shared::primitives::{DynamicValue, ModuleInstanceId, ModuleName, ModuleOptions};
+use cranky_primitives::{DynamicValue, ModuleInstanceId, ModuleName, ModuleOptions};
 
 /// Each key that makes a container table a full specification, with a value it accepts.
 const FULL_SPEC_KEYS: [(&str, &str); 10] = [

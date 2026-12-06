@@ -6,9 +6,9 @@ use crate::shared::canvas::ports::canvas::Canvas;
 use crate::shared::canvas::ports::draw::{BorderStroke, PaintTarget, RoundedRect};
 use crate::shared::canvas::ports::text::Font;
 use crate::shared::config::domain::{FontFamily, FontSize};
-use crate::shared::primitives::color::{Color, DrawingColor};
-use crate::shared::primitives::geometry::Rect;
-use crate::shared::primitives::geometry::{LogicalPx, Position, Scale, Size};
+use cranky_primitives::color::{Color, DrawingColor};
+use cranky_primitives::geometry::Rect;
+use cranky_primitives::geometry::{LogicalPx, Position, Scale, Size};
 use tiny_skia::Pixmap;
 
 #[test]

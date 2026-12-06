@@ -3,10 +3,10 @@
 //! A run of text in a font and color and where it goes, the default font text is shaped with,
 //! and the port that measures text.
 use crate::shared::config::domain::{FontFamily, FontSize};
-use crate::shared::primitives::ModuleKey;
-use crate::shared::primitives::TextAlignment;
-use crate::shared::primitives::color::DrawingColor;
-use crate::shared::primitives::geometry::{Position, Size};
+use cranky_primitives::ModuleKey;
+use cranky_primitives::TextAlignment;
+use cranky_primitives::color::DrawingColor;
+use cranky_primitives::geometry::{Position, Size};
 
 /// The font a text's style asks for; a part it leaves `None` falls back to the canvas default.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]

@@ -14,7 +14,7 @@ fn root_with_unfocused(unfocused: PartialRootConfig) -> RootConfig {
 #[test]
 fn test_root_config_as_unfocused_applies_every_override_it_sets() {
     let unfocused = PartialRootConfig::new(CreatePartialRootConfigCommand::new(
-        Some(crate::shared::primitives::geometry::BarHeight::new(24)),
+        Some(cranky_primitives::geometry::BarHeight::new(24)),
         Some(VerticalAlignment::Bottom),
         Some(PartialMarginConfig::new(
             AxisMargins::new(Some(MarginOffset::new(1)), None),

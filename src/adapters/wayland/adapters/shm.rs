@@ -2,7 +2,7 @@
 //!
 //! A two-slot buffer lets one slot be drawn while the compositor still reads the other; each slot
 //! is a `wl_buffer` that carries the busy flag its release event clears.
-use crate::shared::primitives::geometry::Size;
+use cranky_primitives::geometry::Size;
 use cranky_unsafe::SharedMapping;
 use std::io::Result;
 use std::os::fd::AsFd;

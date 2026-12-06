@@ -1,6 +1,6 @@
 //! Converts a `linear-gradient()` `border-image` source into a gradient drawing colour.
 use super::color_font::convert_color;
-use crate::shared::primitives::color::{Color, DrawingColor};
+use cranky_primitives::color::{Color, DrawingColor};
 use lightningcss::values::gradient::{Gradient, GradientItem, LineDirection, LinearGradient};
 use lightningcss::values::image::Image;
 
@@ -149,9 +149,9 @@ mod tests {
             gradient_from_image(&image),
             Some(DrawingColor::Gradient(
                 vec![
-                    crate::shared::primitives::color::Color::rgb(1, 2, 3),
-                    crate::shared::primitives::color::Color::rgb(4, 5, 6),
-                    crate::shared::primitives::color::Color::rgb(7, 8, 9),
+                    cranky_primitives::color::Color::rgb(1, 2, 3),
+                    cranky_primitives::color::Color::rgb(4, 5, 6),
+                    cranky_primitives::color::Color::rgb(7, 8, 9),
                 ],
                 180.0
             ))
@@ -165,9 +165,9 @@ mod tests {
         );
         assert_eq!(
             gradient_from_image(&image),
-            Some(DrawingColor::Solid(
-                crate::shared::primitives::color::Color::rgb(4, 5, 6)
-            ))
+            Some(DrawingColor::Solid(cranky_primitives::color::Color::rgb(
+                4, 5, 6
+            )))
         );
         let image = border_image_source(
             "bar { border-image-source: linear-gradient(10deg, currentColor, currentColor); }",

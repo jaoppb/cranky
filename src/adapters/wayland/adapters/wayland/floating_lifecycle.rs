@@ -292,7 +292,7 @@ mod floating_setup_tests {
     use crate::shared::config::domain::PopupEmbed;
     use crate::shared::events::core::PointerSerial;
     use crate::shared::events::core::SurfaceKind;
-    use crate::shared::primitives::{ModuleId, MonitorId, PopupOffset};
+    use cranky_primitives::{ModuleId, MonitorId, PopupOffset};
 
     /// `xdg_popup.grab`.
     const GRAB: u16 = 1;
@@ -477,8 +477,8 @@ mod floating_teardown_tests {
     use crate::features::render::layout_engine::domain::PopupTarget;
     use crate::shared::config::domain::PopupEmbed;
     use crate::shared::events::core::SurfaceKind;
-    use crate::shared::primitives::render::{ModuleFrame, PlacedBuffer};
-    use crate::shared::primitives::{ModuleId, MonitorId, Position, Size};
+    use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
+    use cranky_primitives::{ModuleId, MonitorId, Position, Size};
 
     fn dismissed() -> Event {
         let event = InteractionEvent::Lifecycle(SurfaceLifecycleEvent::PopupDismissed);
@@ -667,8 +667,8 @@ mod floating_update_tests {
     use crate::features::render::layout_engine::domain::FloatingKind;
     use crate::features::render::layout_engine::domain::PopupTarget;
     use crate::shared::config::domain::PopupEmbed;
-    use crate::shared::primitives::geometry::Size;
-    use crate::shared::primitives::{ModuleId, MonitorId, PopupOffset};
+    use cranky_primitives::geometry::Size;
+    use cranky_primitives::{ModuleId, MonitorId, PopupOffset};
 
     /// Shows a 2×1 frame as `kind` over whatever `state` holds.
     fn update(

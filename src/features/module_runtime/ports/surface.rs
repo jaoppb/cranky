@@ -1,7 +1,7 @@
 //! The port a render pipeline submits its finished buffers through, and the surface they are
 //! parented to.
 use crate::features::render::layout_engine::domain::FloatingKind;
-use crate::shared::primitives::render::ModuleFrame;
+use cranky_primitives::render::ModuleFrame;
 use std::sync::Arc;
 
 /// Where a render pipeline hands its finished buffers, to be shown on the module's surface.

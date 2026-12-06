@@ -8,19 +8,21 @@ use std::collections::HashMap;
 pub struct ModuleOptions(HashMap<String, DynamicValue>);
 
 impl ModuleOptions {
+    /// Wraps the options a module was given.
     #[must_use]
-    pub(crate) const fn new(map: HashMap<String, DynamicValue>) -> Self {
+    pub const fn new(map: HashMap<String, DynamicValue>) -> Self {
         Self(map)
     }
 
-    #[cfg(test)]
+    /// Whether no option was given.
     #[must_use]
-    pub(crate) fn is_empty(&self) -> bool {
+    pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
+    /// The option named `key`, or `None` when none was given.
     #[must_use]
-    pub(crate) fn get(&self, key: &str) -> Option<&DynamicValue> {
+    pub fn get(&self, key: &str) -> Option<&DynamicValue> {
         self.0.get(key)
     }
 }

@@ -6,7 +6,7 @@ use crate::adapters::scripting::adapters::test_support::hub_with_monitors;
 use crate::features::module_runtime::ports::AnyModulePort;
 use crate::features::render::vdom::domain::NodeTag;
 use crate::shared::config::domain::{Config, ModuleConfig};
-use crate::shared::primitives::{DynamicValue, FunctionName, ModuleOptions, MonitorId};
+use cranky_primitives::{DynamicValue, FunctionName, ModuleOptions, MonitorId};
 
 #[test]
 fn test_rhai_render_gets_the_refreshed_monitor_or_one_from_its_id() {
@@ -125,7 +125,7 @@ fn test_rhai_monitor_without_a_name_is_named_after_its_id() {
         r"fn render(monitor) { ui.text(`${monitor.name}|${type_of(monitor.special_workspace_id)}`) }",
     );
     module.cached_monitors = vec![
-        crate::shared::primitives::ScriptMonitorInfo::from_id(&MonitorId::new("DP-3"))
+        cranky_primitives::ScriptMonitorInfo::from_id(&MonitorId::new("DP-3"))
             .with_name(String::new()),
     ];
     assert_eq!(rendered_text(&module, "DP-3"), "DP-3|()");

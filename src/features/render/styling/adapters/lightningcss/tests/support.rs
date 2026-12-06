@@ -7,7 +7,7 @@ use crate::features::render::styling::domain::{
 };
 use crate::features::render::styling::ports::{CssParserPort, ParsedStyleSheetPort};
 use crate::shared::canvas::ports::canvas::{CanvasCall, RecordingCanvas};
-use crate::shared::primitives::TextAlignment;
+use cranky_primitives::TextAlignment;
 
 /// The sheet `css` parses into under the stylesheet name `name`, failing the test on a parse
 /// error.

@@ -4,7 +4,7 @@ use crate::features::systray::adapters::icon_resolver::{
 };
 use crate::features::systray::ports::{CachedIcon, SystrayIconCachePort};
 use crate::shared::events::state::systray::{IconCacheKey, IconImage, IconName, IconThemePath};
-use crate::shared::primitives::geometry::Size;
+use cranky_primitives::geometry::Size;
 
 #[test]
 fn test_in_memory_systray_icon_cache() {
@@ -18,7 +18,7 @@ fn test_in_memory_systray_icon_cache() {
 
     let icon_img = IconImage::new(
         vec![1, 2, 3, 4],
-        crate::shared::primitives::geometry::Size::new(1, 1),
+        cranky_primitives::geometry::Size::new(1, 1),
     );
     cache.insert(key.clone(), CachedIcon::Image(icon_img.clone()));
 

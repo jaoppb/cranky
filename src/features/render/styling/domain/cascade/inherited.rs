@@ -2,8 +2,8 @@
 //! properties and the `rem` base.
 use super::super::computed_style::ComputedStyle;
 use crate::shared::config::domain::FontSize;
-use crate::shared::primitives::TextAlign;
-use crate::shared::primitives::color::DrawingColor;
+use cranky_primitives::TextAlign;
+use cranky_primitives::color::DrawingColor;
 use std::collections::HashMap;
 use std::sync::Arc;
 

@@ -16,13 +16,15 @@ impl Position {
         Self { x, y }
     }
 
+    /// The horizontal coordinate; it grows to the right.
     #[must_use]
-    pub(crate) const fn x(self) -> i32 {
+    pub const fn x(self) -> i32 {
         self.x
     }
 
+    /// The vertical coordinate; it grows downward.
     #[must_use]
-    pub(crate) const fn y(self) -> i32 {
+    pub const fn y(self) -> i32 {
         self.y
     }
 }
@@ -68,34 +70,39 @@ impl Rect {
         Self { position, size }
     }
 
-    #[cfg(test)]
+    /// The top-left corner of the box.
     #[must_use]
-    pub(crate) const fn position(&self) -> &Position {
+    pub const fn position(&self) -> &Position {
         &self.position
     }
 
+    /// The width and height of the box.
     #[must_use]
-    pub(crate) const fn size(&self) -> &Size {
+    pub const fn size(&self) -> &Size {
         &self.size
     }
 
+    /// The horizontal coordinate of the top-left corner.
     #[must_use]
-    pub(crate) const fn x(&self) -> i32 {
+    pub const fn x(&self) -> i32 {
         self.position.x()
     }
 
+    /// The vertical coordinate of the top-left corner.
     #[must_use]
-    pub(crate) const fn y(&self) -> i32 {
+    pub const fn y(&self) -> i32 {
         self.position.y()
     }
 
+    /// The width of the box in pixels.
     #[must_use]
-    pub(crate) const fn width(&self) -> u32 {
+    pub const fn width(&self) -> u32 {
         self.size.width()
     }
 
+    /// The height of the box in pixels.
     #[must_use]
-    pub(crate) const fn height(&self) -> u32 {
+    pub const fn height(&self) -> u32 {
         self.size.height()
     }
 }
@@ -111,33 +118,39 @@ impl LogicalPx {
         Self(value)
     }
 
+    /// The length as a number of logical pixels.
     #[must_use]
-    pub(crate) const fn value(self) -> f32 {
+    pub const fn value(self) -> f32 {
         self.0
     }
 
+    /// The length in physical pixels on a monitor of the given scale.
     #[must_use]
-    pub(crate) fn apply_scale(self, scale: Scale) -> PhysicalPx {
+    pub fn apply_scale(self, scale: Scale) -> PhysicalPx {
         PhysicalPx::new(self.0 * scale.value())
     }
 }
 
+/// A length in physical pixels, after the monitor's scale is applied.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
-pub(crate) struct PhysicalPx(f32);
+pub struct PhysicalPx(f32);
 
 impl PhysicalPx {
+    /// Wraps a length already expressed in physical pixels.
     #[must_use]
-    pub(crate) const fn new(value: f32) -> Self {
+    pub const fn new(value: f32) -> Self {
         Self(value)
     }
 
+    /// The length as a number of physical pixels.
     #[must_use]
-    pub(crate) const fn value(self) -> f32 {
+    pub const fn value(self) -> f32 {
         self.0
     }
 
+    /// The length in logical pixels on a monitor of the given scale, 0 when the scale is 0.
     #[must_use]
-    pub(crate) fn apply_inverse_scale(self, scale: Scale) -> LogicalPx {
+    pub fn apply_inverse_scale(self, scale: Scale) -> LogicalPx {
         if scale.value() == 0.0 {
             LogicalPx::new(0.0)
         } else {
@@ -158,25 +171,27 @@ impl Scale {
         Self(value)
     }
 
+    /// The factor itself: physical pixels per logical pixel.
     #[must_use]
-    pub(crate) const fn value(self) -> f32 {
+    pub const fn value(self) -> f32 {
         self.0
     }
 }
 
-#[cfg(test)]
+/// The width of the bar's layer surface in logical pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub(crate) struct BarWidth(u32);
+pub struct BarWidth(u32);
 
-#[cfg(test)]
 impl BarWidth {
+    /// Wraps a width in logical pixels.
     #[must_use]
-    pub(crate) const fn new(value: u32) -> Self {
+    pub const fn new(value: u32) -> Self {
         Self(value)
     }
 
+    /// The width in logical pixels.
     #[must_use]
-    pub(crate) const fn value(self) -> u32 {
+    pub const fn value(self) -> u32 {
         self.0
     }
 }
@@ -186,8 +201,9 @@ impl BarWidth {
 pub struct BarHeight(u32);
 
 impl BarHeight {
+    /// Wraps a height in logical pixels.
     #[must_use]
-    pub(crate) const fn new(value: u32) -> Self {
+    pub const fn new(value: u32) -> Self {
         Self(value)
     }
 
@@ -236,18 +252,21 @@ impl From<PopupOffsetHelper> for PopupOffset {
 }
 
 impl PopupOffset {
+    /// Builds an offset from its horizontal and vertical shift.
     #[must_use]
-    pub(crate) const fn new(dx: i32, dy: i32) -> Self {
+    pub const fn new(dx: i32, dy: i32) -> Self {
         Self { dx, dy }
     }
 
+    /// How far right of its anchor the popup goes; negative is left.
     #[must_use]
-    pub(crate) const fn dx(self) -> i32 {
+    pub const fn dx(self) -> i32 {
         self.dx
     }
 
+    /// How far below its anchor the popup goes; negative is above.
     #[must_use]
-    pub(crate) const fn dy(self) -> i32 {
+    pub const fn dy(self) -> i32 {
         self.dy
     }
 }

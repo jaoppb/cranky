@@ -5,7 +5,7 @@ use crate::features::render::layout_engine::domain::{
     AlignItems, Gap, NodePath, StyledNode, SurfaceSpace,
 };
 use crate::features::render::styling::domain::{ComputedStyle, FlexGrow, FlexShrink};
-use crate::shared::primitives::{ModuleKey, ModuleName, ModuleOptions};
+use cranky_primitives::{ModuleKey, ModuleName, ModuleOptions};
 use taffy::style::{Dimension, LengthPercentage};
 
 #[test]

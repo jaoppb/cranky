@@ -24,9 +24,9 @@ pub mod test_support {
     use crate::shared::canvas::ports::text::{TextFont, TextPlacement, TextRun};
     use crate::shared::config::domain::{Config, ModuleConfig};
     use crate::shared::events::signals::{SignalHub, SignalKind};
-    use crate::shared::primitives::geometry::{Position, Rect, Scale, Size};
-    use crate::shared::primitives::render::ModuleFrame;
-    use crate::shared::primitives::{FunctionName, MonitorId};
+    use cranky_primitives::geometry::{Position, Rect, Scale, Size};
+    use cranky_primitives::render::ModuleFrame;
+    use cranky_primitives::{FunctionName, MonitorId};
 
     pub(crate) struct MockLayoutSender;
     impl LayoutEventSender for MockLayoutSender {
@@ -132,7 +132,7 @@ pub mod test_support {
         fn draw_rect(
             &mut self,
             _shape: RoundedRect,
-            _color: crate::shared::primitives::color::DrawingColor,
+            _color: cranky_primitives::color::DrawingColor,
         ) {
         }
 
@@ -258,7 +258,7 @@ pub mod test_support {
     pub(crate) struct PipelineFixture<E> {
         resolver: MockStyleResolver,
         factory: MockCanvasFactory,
-        child_errors: std::collections::HashMap<crate::shared::primitives::ModuleKey, String>,
+        child_errors: std::collections::HashMap<cranky_primitives::ModuleKey, String>,
         engine: E,
         popup_engine: E,
         panel_engine: E,
@@ -277,7 +277,7 @@ pub mod test_support {
                 style_resolver: &self.resolver,
                 child_errors: &self.child_errors,
                 current_bounds: None,
-                current_constraint: crate::shared::primitives::SizeConstraint::none(),
+                current_constraint: cranky_primitives::SizeConstraint::none(),
                 current_child_sizes: None,
                 interaction_context: None,
                 canvas_factory: &mut self.factory,
@@ -321,7 +321,7 @@ pub mod test_support {
                         crate::features::render::layout_engine::domain::SurfaceSpace::Bar,
                     ),
                     node_key: None,
-                    rect: crate::shared::primitives::geometry::Rect::new(
+                    rect: cranky_primitives::geometry::Rect::new(
                         Position::new(0, 0),
                         Size::new(10, 10),
                     ),

@@ -11,7 +11,7 @@ use crate::features::render::layout_engine::domain::{DisplayCommand, FloatingKin
 use crate::features::render::vdom::domain::UiCommand;
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::{HyprlandState, SignalHub};
-use crate::shared::primitives::{
+use cranky_primitives::{
     ChildBounds, ChildModuleLayout, ChildReport, ModuleId, ModuleSite, MonitorId,
 };
 use std::collections::HashMap;
@@ -489,13 +489,13 @@ impl<
     /// as a cycle against each other. Mirrors how popup-nesting cycle
     /// detection elsewhere (`popup::chain::ancestors`) compares full target
     /// identity rather than bare name.
-    fn would_cycle(&self, parent: ModuleId, key: &crate::shared::primitives::ModuleKey) -> bool {
+    fn would_cycle(&self, parent: ModuleId, key: &cranky_primitives::ModuleKey) -> bool {
         let module_keys = self.registry.module_keys();
         std::iter::successors(Some(parent), |&id| self.registry.parent_of(id))
             .any(|id| module_keys.get(&id) == Some(key))
     }
 
-    fn record_module_error(&self, site: crate::shared::primitives::ModuleSite, reason: String) {
+    fn record_module_error(&self, site: cranky_primitives::ModuleSite, reason: String) {
         let mut errors = self.hub().module_errors_rx().borrow().clone();
         errors.insert(site, reason);
         let _ = self.hub().module_errors_tx().send(errors);
@@ -629,7 +629,7 @@ impl<
     /// Reloads the module called `name`, and says whether it reloaded; a failure is logged.
     fn reload_or_log(
         &mut self,
-        name: &crate::shared::primitives::ModuleName,
+        name: &cranky_primitives::ModuleName,
         deps: &ModuleRuntimeDependencies<F, LS, DS, US>,
     ) -> bool {
         match self.reload_module(name, deps) {
@@ -645,7 +645,7 @@ impl<
     /// senders of its new actors.
     fn reload_module(
         &mut self,
-        name: &crate::shared::primitives::ModuleName,
+        name: &cranky_primitives::ModuleName,
         deps: &ModuleRuntimeDependencies<F, LS, DS, US>,
     ) -> Result<(), crate::features::module_runtime::ports::RegistryLoadError> {
         let setup = ModuleSetup::new(&self.read_model.config, deps);
@@ -890,7 +890,7 @@ fn log_child_withdrawn(child_id: ModuleId, monitor_id: &MonitorId) {
 /// Logs that the module at `key` was lazily spawned under `parent` as `id`.
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
-fn log_lazily_spawned(key: &crate::shared::primitives::ModuleKey, parent: ModuleId, id: ModuleId) {
+fn log_lazily_spawned(key: &cranky_primitives::ModuleKey, parent: ModuleId, id: ModuleId) {
     tracing::info!(module = %key, parent = %parent, id = %id, "Lazily spawned module");
 }
 
@@ -898,7 +898,7 @@ fn log_lazily_spawned(key: &crate::shared::primitives::ModuleKey, parent: Module
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
 fn log_lazy_spawn_failed(
-    key: &crate::shared::primitives::ModuleKey,
+    key: &cranky_primitives::ModuleKey,
     parent: ModuleId,
     error: &crate::features::module_runtime::ports::RegistryLoadError,
 ) {
@@ -911,7 +911,7 @@ fn log_lazy_spawn_failed(
 fn log_systray_requested(
     id: &crate::shared::events::state::systray::SystrayId,
     action: &crate::shared::events::state::systray::SystrayActionName,
-    pos: Option<crate::shared::primitives::geometry::Position>,
+    pos: Option<cranky_primitives::geometry::Position>,
 ) {
     tracing::debug!(
         ?id,
@@ -961,11 +961,11 @@ fn log_base_sheet_changed() {
 /// Kept out of line to keep its caller under `cognitive_complexity`.
 fn log_reloading_dependents(
     sheet_name: &crate::features::render::styling::domain::StyleSheetName,
-    mods: &[crate::shared::primitives::ModuleName],
+    mods: &[cranky_primitives::ModuleName],
 ) {
     tracing::debug!(
         stylesheet = %sheet_name.as_str(),
-        dependent_modules = ?mods.iter().map(crate::shared::primitives::ModuleName::as_str).collect::<Vec<_>>(),
+        dependent_modules = ?mods.iter().map(cranky_primitives::ModuleName::as_str).collect::<Vec<_>>(),
         "Reloading modules dependent on modified stylesheet"
     );
 }
@@ -973,7 +973,7 @@ fn log_reloading_dependents(
 /// Logs that the module called `name` is about to reload.
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
-fn log_reloading_module(name: &crate::shared::primitives::ModuleName) {
+fn log_reloading_module(name: &cranky_primitives::ModuleName) {
     tracing::info!("Reloading module: {name}");
 }
 
@@ -981,7 +981,7 @@ fn log_reloading_module(name: &crate::shared::primitives::ModuleName) {
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
 fn log_reload_failed(
-    name: &crate::shared::primitives::ModuleName,
+    name: &cranky_primitives::ModuleName,
     error: &crate::features::module_runtime::ports::RegistryLoadError,
 ) {
     tracing::error!("Failed to reload module {name}: {error}");

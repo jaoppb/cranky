@@ -6,7 +6,7 @@ use crate::features::module_runtime::ports::RegistryLoadError;
 use crate::features::render::styling::domain::StyleSheetName;
 use crate::shared::config::domain::ModuleConfig;
 use crate::shared::events::signals::SignalKind;
-use crate::shared::primitives::{LayoutSurface, ModuleId, ModuleKey, ModuleName, ModuleOptions};
+use cranky_primitives::{LayoutSurface, ModuleId, ModuleKey, ModuleName, ModuleOptions};
 
 #[test]
 fn test_module_registry_load() {

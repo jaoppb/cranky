@@ -349,7 +349,7 @@ mod tests {
     #[test]
     fn test_diff_module_node_change() {
         use crate::features::render::vdom::domain::ModuleParams;
-        use crate::shared::primitives::{DynamicValue, ModuleName, ModuleOptions};
+        use cranky_primitives::{DynamicValue, ModuleName, ModuleOptions};
 
         let adapter = DefaultVdomDiffAdapter::new();
         let clock = |options| {

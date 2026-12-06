@@ -4,7 +4,7 @@ use super::*;
 use crate::shared::config::domain::{
     BorderRadius, BorderSize, FontFamily, FontSize, PaddingOffset, TooltipConfig,
 };
-use crate::shared::primitives::color::DrawingColor;
+use cranky_primitives::color::DrawingColor;
 
 #[test]
 fn margin_without_any_field_is_zero_on_every_side() {

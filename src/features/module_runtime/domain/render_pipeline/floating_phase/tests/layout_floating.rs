@@ -10,8 +10,8 @@ use crate::features::render::vdom::domain::{
     AnchorDirection, InteractedNodes, InteractionContext, NodePath, NodeRef, PanelLayer,
     SurfaceSpace,
 };
-use crate::shared::primitives::geometry::{Position, Rect, Scale, Size};
-use crate::shared::primitives::{MonitorFocus, MonitorId, PopupOffset};
+use cranky_primitives::geometry::{Position, Rect, Scale, Size};
+use cranky_primitives::{MonitorFocus, MonitorId, PopupOffset};
 use std::collections::HashMap;
 
 #[derive(Default)]

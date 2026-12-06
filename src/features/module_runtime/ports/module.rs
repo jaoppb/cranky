@@ -2,8 +2,8 @@
 use super::errors::ModuleInitError;
 use crate::shared::config::domain::{Config, ModuleConfig};
 use crate::shared::events::signals::{SignalHub, SignalKind};
-use crate::shared::primitives::MonitorId;
 use async_trait::async_trait;
+use cranky_primitives::MonitorId;
 
 /// The interface the runtime drives every script module through; the Lua and Rhai adapters both
 /// implement it.
@@ -36,7 +36,7 @@ pub trait AnyModulePort: Send + Sync {
     /// Returns `ModuleInitError` if the function execution fails.
     fn call_function(
         &mut self,
-        name: &crate::shared::primitives::FunctionName,
+        name: &cranky_primitives::FunctionName,
     ) -> Result<(), ModuleInitError> {
         self.call_function_with_args(name, &[])
     }
@@ -48,7 +48,7 @@ pub trait AnyModulePort: Send + Sync {
     /// Returns `ModuleInitError` if the function execution fails.
     fn call_function_with_args(
         &mut self,
-        name: &crate::shared::primitives::FunctionName,
+        name: &cranky_primitives::FunctionName,
         args: &[&str],
     ) -> Result<(), ModuleInitError>;
 }

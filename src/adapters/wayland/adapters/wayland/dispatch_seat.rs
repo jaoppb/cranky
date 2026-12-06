@@ -273,7 +273,7 @@ mod dispatch_keyboard_tests {
     use crate::adapters::wayland::adapters::wayland::tests::fixture::{Fake, popup_kind, solid};
     use crate::features::render::layout_engine::domain::PopupTarget;
     use crate::shared::events::core::{InteractionEvent, SurfaceLifecycleEvent};
-    use crate::shared::primitives::{ModuleId, MonitorId, Size};
+    use cranky_primitives::{ModuleId, MonitorId, Size};
 
     const ESC: u32 = 1;
     const OTHER: u32 = 30;

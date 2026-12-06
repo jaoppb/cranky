@@ -6,7 +6,7 @@ use crate::shared::events::state::systray::icon::{
 use crate::shared::events::state::systray::identifiers::{
     Destination, ItemId, ItemIsMenu, ObjectPath, SystrayId, Title, WindowId,
 };
-use crate::shared::primitives::geometry::Size;
+use cranky_primitives::geometry::Size;
 
 #[test]
 fn test_systray_types() {

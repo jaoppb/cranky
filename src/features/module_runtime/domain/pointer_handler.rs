@@ -7,8 +7,8 @@ use crate::features::render::vdom::domain::{
     UiCommand,
 };
 use crate::shared::events::core::{PointerButton, PointerEvent};
-use crate::shared::primitives::geometry::Position;
-use crate::shared::primitives::{FunctionName, MonitorFocus, MonitorId};
+use cranky_primitives::geometry::Position;
+use cranky_primitives::{FunctionName, MonitorFocus, MonitorId};
 use std::collections::{HashMap, HashSet};
 
 /// Where a pointer event landed: the monitor it happened on, which keys the pointer state, and
@@ -355,8 +355,8 @@ mod tests_actions {
         PointerButton, PointerEvent, ScrollAxis, ScrollDelta, SurfaceKind,
     };
     use crate::shared::events::state::systray::{SystrayActionName, SystrayId};
-    use crate::shared::primitives::geometry::{Position, Rect, Size};
-    use crate::shared::primitives::{FunctionName, MonitorId};
+    use cranky_primitives::geometry::{Position, Rect, Size};
+    use cranky_primitives::{FunctionName, MonitorId};
 
     /// A 120x30 node at (5, 2) with the given hover and click actions.
     fn tree(on_hover: Option<UiAction>, on_click: Option<ClickHandlers>) -> RenderNode {
@@ -548,8 +548,8 @@ mod tests_click {
     use crate::features::render::styling::domain::ComputedStyle;
     use crate::features::render::vdom::domain::{ClickHandlers, UiAction, UiCommand};
     use crate::shared::events::core::{PointerButton, PointerEvent, SurfaceKind};
-    use crate::shared::primitives::geometry::{Position, Rect, Size};
-    use crate::shared::primitives::{FunctionName, MonitorId};
+    use cranky_primitives::geometry::{Position, Rect, Size};
+    use cranky_primitives::{FunctionName, MonitorId};
 
     fn make_test_tree(on_click: Option<ClickHandlers>) -> RenderNode {
         RenderNode::Rect {
@@ -652,8 +652,8 @@ mod tests_interaction {
     use crate::features::render::styling::domain::ComputedStyle;
     use crate::features::render::vdom::domain::NodeRef;
     use crate::shared::events::core::{PointerButton, PointerEvent, SurfaceKind};
-    use crate::shared::primitives::geometry::{Position, Rect, Size};
-    use crate::shared::primitives::{FunctionName, MonitorFocus, MonitorId};
+    use cranky_primitives::geometry::{Position, Rect, Size};
+    use cranky_primitives::{FunctionName, MonitorFocus, MonitorId};
 
     fn make_test_tree() -> RenderNode {
         RenderNode::Rect {
@@ -911,8 +911,8 @@ mod tests_nested {
     use crate::features::render::styling::domain::ComputedStyle;
     use crate::features::render::vdom::domain::{ClickHandlers, UiAction, UiCommand};
     use crate::shared::events::core::{PointerButton, PointerEvent, SurfaceKind};
-    use crate::shared::primitives::MonitorId;
-    use crate::shared::primitives::geometry::{Position, Rect, Size};
+    use cranky_primitives::MonitorId;
+    use cranky_primitives::geometry::{Position, Rect, Size};
 
     /// What a node runs when hovered, and when clicked with any button.
     type Actions = (Option<&'static str>, Option<&'static str>);
@@ -1026,7 +1026,7 @@ mod tests_hit_ref {
     use crate::features::render::styling::domain::ComputedStyle;
     use crate::features::render::vdom::domain::NodeKey;
     use crate::features::render::vdom::domain::{AnchorSegment, NodePath, SurfaceSpace};
-    use crate::shared::primitives::geometry::{Position, Rect, Size};
+    use cranky_primitives::geometry::{Position, Rect, Size};
 
     fn node(path: &[usize], key: Option<&str>, children: Vec<RenderNode>) -> RenderNode {
         RenderNode::Flex {

@@ -7,8 +7,8 @@ use crate::features::render::vdom::domain::{
 };
 #[cfg(test)]
 use crate::shared::config::domain::MarginConfig;
-use crate::shared::primitives::geometry::Rect;
-use crate::shared::primitives::{ModuleId, MonitorId};
+use cranky_primitives::geometry::Rect;
+use cranky_primitives::{ModuleId, MonitorId};
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
 use std::collections::HashSet;
@@ -323,7 +323,7 @@ impl<'a> ActivePanel<'a> {
 mod tests {
     use super::*;
     use crate::shared::config::domain::PopupBehavior;
-    use crate::shared::primitives::{ModuleId, MonitorId};
+    use cranky_primitives::{ModuleId, MonitorId};
 
     #[test]
     fn test_popup_target_and_exclusivity() {

@@ -3,8 +3,8 @@ use super::identifier::NodeId;
 use super::tag::TextContent;
 use super::vnode::VNode;
 use crate::features::render::styling::domain::{Orientation, ProgressValue};
-use crate::shared::primitives::geometry::Size;
-use crate::shared::primitives::{BinaryData, ModuleInstanceId, ModuleName, ModuleOptions};
+use cranky_primitives::geometry::Size;
+use cranky_primitives::{BinaryData, ModuleInstanceId, ModuleName, ModuleOptions};
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Patch {

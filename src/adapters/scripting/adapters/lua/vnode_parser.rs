@@ -11,7 +11,7 @@ use crate::features::render::vdom::domain::{
     AnchorDirection, ImageContent, ModuleParams, PopupOffset, PopupSpec, ProgressBar, TextContent,
     VNode,
 };
-use crate::shared::primitives::{ModuleInstanceId, ModuleName};
+use cranky_primitives::{ModuleInstanceId, ModuleName};
 use mlua::{Lua, LuaSerdeExt};
 
 pub(super) fn parse_table_children(lua: &Lua, table: &mlua::Table) -> mlua::Result<Vec<VNode>> {

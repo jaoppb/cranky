@@ -4,8 +4,8 @@ use super::super::TaffyLayoutAdapter;
 use super::support::{lay_out, root_path};
 use crate::features::render::layout_engine::domain::StyledNode;
 use crate::features::render::styling::domain::{ComputedStyle, Orientation, ProgressValue};
-use crate::shared::primitives::BinaryData;
-use crate::shared::primitives::geometry::Size;
+use cranky_primitives::BinaryData;
+use cranky_primitives::geometry::Size;
 
 fn progress(orientation: Orientation) -> StyledNode {
     StyledNode::Progress {

@@ -6,7 +6,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use super::{InteractionEvent, PointerEvent};
-use crate::shared::primitives::{ModuleId, MonitorId};
+use cranky_primitives::{ModuleId, MonitorId};
 
 /// What the router carries: the module it is for, the monitor and the event.
 pub(crate) type PointerMessage = (ModuleId, MonitorId, InteractionEvent);
@@ -141,8 +141,8 @@ mod tests {
     use crate::shared::events::core::{
         InteractionEvent, PointerButton, PointerEvent, SurfaceKind, SurfaceLifecycleEvent,
     };
-    use crate::shared::primitives::geometry::Position;
-    use crate::shared::primitives::{ModuleId, MonitorId};
+    use cranky_primitives::geometry::Position;
+    use cranky_primitives::{ModuleId, MonitorId};
 
     const ONE: ModuleId = ModuleId::new(1);
     const TWO: ModuleId = ModuleId::new(2);

@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::shared::config::domain::{EngineId, EngineSelection};
-use crate::shared::primitives::ModuleName;
+use cranky_primitives::ModuleName;
 use cranky_test_utils::TestHome;
 use std::fs;
 
@@ -37,12 +37,12 @@ fn clock_text(home: &TestHome, selection: &EngineSelection) -> String {
         .init(
             &crate::shared::config::domain::ModuleConfig::new(
                 name,
-                crate::shared::primitives::ModuleOptions::default(),
+                cranky_primitives::ModuleOptions::default(),
             ),
             &crate::shared::config::domain::Config::default(),
         )
         .unwrap();
-    let node = module.render(&crate::shared::primitives::MonitorId::new("DP-1"));
+    let node = module.render(&cranky_primitives::MonitorId::new("DP-1"));
     let crate::features::render::vdom::domain::VNodeKind::Text { text } = node.kind() else {
         panic!("expected a text node, got {:?}", node.kind());
     };
@@ -70,7 +70,7 @@ fn test_a_module_missing_from_the_assets_dir_falls_back_to_the_embedded_one() {
     let from_assets_env =
         BuiltinModules::find_module(&name, &EngineSelection::Auto, home.assets_env().as_ref())
             .unwrap();
-    let monitor = crate::shared::primitives::MonitorId::new("DP-1");
+    let monitor = cranky_primitives::MonitorId::new("DP-1");
 
     assert_eq!(
         from_assets_env.render(&monitor).kind(),
@@ -120,7 +120,7 @@ fn test_a_broken_assets_script_falls_through_to_the_embedded_one() {
 
     let embedded =
         BuiltinModules::find_module(&ModuleName::new("clock"), &rhai, home.env().as_ref()).unwrap();
-    let monitor = crate::shared::primitives::MonitorId::new("DP-1");
+    let monitor = cranky_primitives::MonitorId::new("DP-1");
     assert_eq!(
         module.render(&monitor).kind(),
         embedded.render(&monitor).kind()

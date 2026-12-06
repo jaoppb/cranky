@@ -3,7 +3,7 @@
 use super::support::{class_names, render_body, text_of};
 use crate::features::render::styling::domain::Orientation;
 use crate::features::render::vdom::domain::{AnchorDirection, NodeTag, PanelLayer, VNodeKind};
-use crate::shared::primitives::{DynamicValue, ModuleInstanceId, ModuleName, ModuleOptions};
+use cranky_primitives::{DynamicValue, ModuleInstanceId, ModuleName, ModuleOptions};
 
 #[test]
 fn test_rhai_text_takes_each_scalar_with_or_without_a_class() {

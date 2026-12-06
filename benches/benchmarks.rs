@@ -39,11 +39,9 @@ use cranky::shared::canvas::ports::text::{TextFont, TextPlacement, TextRun};
 use cranky::shared::config::domain::{AxisMargins, Config, FontFamily, FontSize, ModuleConfig};
 use cranky::shared::dbus::domain::DBusSubscription;
 use cranky::shared::events::signals::{SignalHub, SignalKind};
-use cranky::shared::primitives::color::{Color, DrawingColor};
-use cranky::shared::primitives::geometry::{LogicalPx, Position, Rect, Scale, Size};
-use cranky::shared::primitives::{
-    FunctionName, ModuleOptions, MonitorId, SizeConstraint, TextAlignment,
-};
+use cranky_primitives::color::{Color, DrawingColor};
+use cranky_primitives::geometry::{LogicalPx, Position, Rect, Scale, Size};
+use cranky_primitives::{FunctionName, ModuleOptions, MonitorId, SizeConstraint, TextAlignment};
 
 // ----------------------------------------------------------------------------
 // Helpers for Benchmark Fixtures
@@ -705,7 +703,7 @@ macro_rules! layout_context {
             style_resolver: &$fixture.style_resolver,
             child_errors: $child_errors,
             current_bounds: None,
-            current_constraint: cranky::shared::primitives::SizeConstraint::none(),
+            current_constraint: cranky_primitives::SizeConstraint::none(),
             current_child_sizes: None,
             interaction_context: None,
             canvas_factory: $canvas_factory,

@@ -11,7 +11,7 @@ mod tests {
     use crate::features::render::vdom::domain::{
         ElementSelectors, Interactions, PanelSpec, PopupSpec, TextContent, VNode,
     };
-    use crate::shared::primitives::DrawingColor;
+    use cranky_primitives::DrawingColor;
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
 

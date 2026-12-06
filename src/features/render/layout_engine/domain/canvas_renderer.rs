@@ -6,10 +6,10 @@ use crate::shared::canvas::ports::canvas::Canvas;
 use crate::shared::canvas::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
 use crate::shared::canvas::ports::text::{TextFont, TextPlacement, TextRun};
 use crate::shared::config::domain::BorderRadius;
-use crate::shared::primitives::TextAlignment;
-use crate::shared::primitives::color::DrawingColor;
-use crate::shared::primitives::geometry::{LogicalPx, Position, Rect};
-use crate::shared::primitives::numeric::f64_to_i64;
+use cranky_primitives::TextAlignment;
+use cranky_primitives::color::DrawingColor;
+use cranky_primitives::geometry::{LogicalPx, Position, Rect};
+use cranky_primitives::numeric::f64_to_i64;
 
 /// A laid-out box and the computed style it is painted with.
 #[derive(Debug, Clone, Copy)]
@@ -92,7 +92,7 @@ fn render_text(
     draw_bg_and_border(canvas, styled, None);
     let StyledBox { rect, style } = styled;
     let text_color = style.color().cloned().unwrap_or_else(|| {
-        DrawingColor::Solid(crate::shared::primitives::color::Color::rgb(255, 255, 255))
+        DrawingColor::Solid(cranky_primitives::color::Color::rgb(255, 255, 255))
     });
     canvas.draw_text(
         TextRun::new(
@@ -214,11 +214,11 @@ mod tests {
     use crate::shared::config::domain::{
         AxisMargins, BorderRadius, BorderSize, FontFamily, FontSize,
     };
-    use crate::shared::primitives::BinaryData;
-    use crate::shared::primitives::color::{Color, DrawingColor};
-    use crate::shared::primitives::geometry::{Position, Rect, Size};
-    use crate::shared::primitives::{ModuleKey, ModuleName, ModuleOptions};
-    use crate::shared::primitives::{TextAlign, TextAlignment};
+    use cranky_primitives::BinaryData;
+    use cranky_primitives::color::{Color, DrawingColor};
+    use cranky_primitives::geometry::{Position, Rect, Size};
+    use cranky_primitives::{ModuleKey, ModuleName, ModuleOptions};
+    use cranky_primitives::{TextAlign, TextAlignment};
 
     /// What painting `node` on a fresh canvas asked of it.
     fn painted(node: &RenderNode) -> RecordingCanvas {

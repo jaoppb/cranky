@@ -4,7 +4,7 @@
 use super::tests::{collect_texts, get_test_env, init_builtin, render_on};
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::SignalHub;
-use crate::shared::primitives::ModuleOptions;
+use cranky_primitives::ModuleOptions;
 
 /// Every text the built-in `name` of `engine` renders after a refresh with `hub`.
 fn rendered_texts_after(hub: &SignalHub, (name, engine): (&str, &str)) -> Vec<String> {

@@ -12,8 +12,8 @@ use crate::features::module_runtime::ports::LayoutEvent;
 use crate::features::render::layout_engine::domain::DisplayCommand;
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::{HyprlandState, SignalHub};
-use crate::shared::primitives::geometry::{Scale, Size};
-use crate::shared::primitives::{ModuleId, ModuleName, MonitorId};
+use cranky_primitives::geometry::{Scale, Size};
+use cranky_primitives::{ModuleId, ModuleName, MonitorId};
 use std::collections::{BTreeMap, HashMap};
 
 /// Queues a render request, a systray action and a reload of `clock`.

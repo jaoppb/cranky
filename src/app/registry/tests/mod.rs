@@ -18,8 +18,8 @@ use crate::shared::config::adapters::dto::ConfigDto;
 use crate::shared::config::domain::Config;
 use crate::shared::config::ports::FontValidatorPort;
 use crate::shared::events::signals::SignalHub;
-use crate::shared::primitives::{ModuleId, ModuleKey, ModuleName};
 use cranky_env::domain::AppEnvironment;
+use cranky_primitives::{ModuleId, ModuleKey, ModuleName};
 use std::sync::Arc;
 
 /// Accepts every font family, so a configuration parses without a font lookup.

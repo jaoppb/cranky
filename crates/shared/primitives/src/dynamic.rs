@@ -5,18 +5,25 @@ use std::collections::HashMap;
 /// Pure domain dynamic value representation without `serde_json` dependency
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
-pub(crate) enum DynamicValue {
+pub enum DynamicValue {
+    /// The absence of a value.
     Null,
+    /// A boolean.
     Bool(bool),
+    /// A number; scripts do not tell integers from floats.
     Number(f64),
+    /// A string.
     String(String),
+    /// A list of values.
     Array(Vec<Self>),
+    /// A table from string keys to values.
     Map(HashMap<String, Self>),
 }
 
 impl DynamicValue {
+    /// The text of a string value, or `None` for any other kind of value.
     #[must_use]
-    pub(crate) fn as_str(&self) -> Option<&str> {
+    pub fn as_str(&self) -> Option<&str> {
         match self {
             Self::String(text) => Some(text),
             _ => None,
@@ -45,7 +52,7 @@ impl DynamicValue {
     #[must_use]
     pub(crate) fn as_i64(&self) -> Option<i64> {
         match self {
-            Self::Number(number) => Some(crate::shared::primitives::numeric::f64_to_i64(*number)),
+            Self::Number(number) => Some(crate::numeric::f64_to_i64(*number)),
             _ => None,
         }
     }
@@ -86,7 +93,7 @@ impl From<f64> for DynamicValue {
 
 impl From<i64> for DynamicValue {
     fn from(number: i64) -> Self {
-        Self::Number(crate::shared::primitives::numeric::i64_to_f64(number))
+        Self::Number(crate::numeric::i64_to_f64(number))
     }
 }
 

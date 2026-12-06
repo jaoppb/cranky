@@ -3,7 +3,7 @@
 
 use crate::features::render::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode};
 use crate::shared::canvas::ports::text::TextMeasurer;
-use crate::shared::primitives::geometry::Size;
+use cranky_primitives::geometry::Size;
 
 /// Lays out a `StyledNode` tree into a `RenderNode` tree; an engine may keep state between
 /// passes to lay out incrementally.

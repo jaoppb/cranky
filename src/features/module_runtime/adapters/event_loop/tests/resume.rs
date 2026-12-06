@@ -2,8 +2,8 @@ use super::fixture::{ChannelEventLoop, Wiring, embed, hub_with_dp1, wired_event_
 use crate::features::module_runtime::test_support::TestModulePort;
 use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
-use crate::shared::primitives::geometry::{Position, Rect, Size};
-use crate::shared::primitives::{ChildBounds, LayoutSurface, MonitorId, SizeConstraint};
+use cranky_primitives::geometry::{Position, Rect, Size};
+use cranky_primitives::{ChildBounds, LayoutSurface, MonitorId, SizeConstraint};
 use std::collections::HashMap;
 
 type Layouts = HashMap<MonitorId, ChildBounds>;

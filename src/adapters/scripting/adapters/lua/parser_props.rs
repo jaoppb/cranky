@@ -6,8 +6,8 @@ use crate::features::render::vdom::domain::{
     ClickHandlers, ElementSelectors, Interactions, NodeKey, PanelSpec, PopupSpec, UiAction, VNode,
 };
 use crate::shared::events::core::PointerButton;
-use crate::shared::primitives::geometry::Size;
-use crate::shared::primitives::{BinaryData, ModuleOptions};
+use cranky_primitives::geometry::Size;
+use cranky_primitives::{BinaryData, ModuleOptions};
 use mlua::{Lua, LuaSerdeExt};
 
 fn parse_ui_action(lua: &Lua, val: Option<mlua::Value>) -> Option<UiAction> {
@@ -106,9 +106,7 @@ fn pointer_button_of_key(key: &mlua::Value) -> Option<PointerButton> {
 fn pointer_button_of_number(number: f64) -> Option<PointerButton> {
     if number >= 0.0 && number.fract() == 0.0 && number <= f64::from(u32::MAX) {
         Some(PointerButton::from_raw(
-            crate::shared::primitives::numeric::f32_to_u32(
-                crate::shared::primitives::numeric::f64_to_f32(number),
-            ),
+            cranky_primitives::numeric::f32_to_u32(cranky_primitives::numeric::f64_to_f32(number)),
         ))
     } else {
         None

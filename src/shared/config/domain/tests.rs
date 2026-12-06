@@ -1,8 +1,8 @@
 //! Unit tests for the config domain types.
 use std::collections::HashMap;
 
-use crate::shared::primitives::ModuleName;
-use crate::shared::primitives::ModuleOptions;
+use cranky_primitives::ModuleName;
+use cranky_primitives::ModuleOptions;
 
 use super::*;
 
@@ -95,19 +95,16 @@ fn test_modules_config() {
 fn test_popup_config() {
     let popup = PopupConfig::new(
         PopupBehavior::PerMonitor,
-        crate::shared::primitives::PopupOffset::new(0, 8),
+        cranky_primitives::PopupOffset::new(0, 8),
         PopupEmbed::Subsurface,
     );
     assert_eq!(popup.embed(), PopupEmbed::Subsurface);
     assert_eq!(popup.behavior(), PopupBehavior::PerMonitor);
-    assert_eq!(
-        popup.offset(),
-        crate::shared::primitives::PopupOffset::new(0, 8)
-    );
+    assert_eq!(popup.offset(), cranky_primitives::PopupOffset::new(0, 8));
     assert_eq!(PopupBehavior::default(), PopupBehavior::Global);
     assert_eq!(
         PopupConfig::default().offset(),
-        crate::shared::primitives::PopupOffset::new(0, 8)
+        cranky_primitives::PopupOffset::new(0, 8)
     );
 }
 
@@ -140,10 +137,8 @@ fn test_engine_selection_defaults_to_auto() {
     assert_eq!(auto.as_explicit(), None);
 }
 
-fn solid(red: u8, green: u8, blue: u8) -> crate::shared::primitives::DrawingColor {
-    crate::shared::primitives::DrawingColor::Solid(crate::shared::primitives::Color::rgb(
-        red, green, blue,
-    ))
+fn solid(red: u8, green: u8, blue: u8) -> cranky_primitives::DrawingColor {
+    cranky_primitives::DrawingColor::Solid(cranky_primitives::Color::rgb(red, green, blue))
 }
 
 #[test]

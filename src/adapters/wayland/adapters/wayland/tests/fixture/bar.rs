@@ -2,7 +2,7 @@
 
 use super::Fake;
 use crate::adapters::wayland::adapters::wayland::state::WaylandState;
-use crate::shared::primitives::geometry::Size;
+use cranky_primitives::geometry::Size;
 use wayland_client::{Connection, Dispatch};
 use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::{
     Event as LayerSurfaceEvent, ZwlrLayerSurfaceV1,

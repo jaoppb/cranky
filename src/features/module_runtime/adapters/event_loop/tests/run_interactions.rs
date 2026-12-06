@@ -6,7 +6,7 @@ use crate::features::module_runtime::test_support::RecordingModulePort;
 use crate::shared::events::core::{
     InteractionEvent, PointerButton, PointerEvent, SurfaceKind, SurfaceLifecycleEvent,
 };
-use crate::shared::primitives::geometry::Position;
+use cranky_primitives::geometry::Position;
 /// A click calls the script on its monitor, then refreshes with the subscriptions and renders.
 #[test]
 fn a_click_calls_the_script_then_refreshes_and_renders() {

@@ -1,7 +1,7 @@
 //! The tree a layout pass lays out and the box it is laid out in.
 use super::styled_node::StyledNode;
-use crate::shared::primitives::SizeConstraint;
-use crate::shared::primitives::geometry::Position;
+use cranky_primitives::SizeConstraint;
+use cranky_primitives::geometry::Position;
 
 /// A styled tree and the box it goes in: the origin every laid-out rect is offset by, and the
 /// axes the embedder pins (an unpinned axis is measured intrinsically).

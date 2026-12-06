@@ -35,10 +35,7 @@ fn test_lua_dbus_subscription_carries_every_field() {
 /// A Lua module running `source`, initialised with the default configuration.
 fn init_module(name: &str, source: &str) -> LuaModule {
     let mut module = LuaModule::new(name.to_string(), source.to_string());
-    let mod_config = ModuleConfig::new(
-        name.into(),
-        crate::shared::primitives::ModuleOptions::default(),
-    );
+    let mod_config = ModuleConfig::new(name.into(), cranky_primitives::ModuleOptions::default());
     module.init(&mod_config, &Config::default()).unwrap();
     module
 }

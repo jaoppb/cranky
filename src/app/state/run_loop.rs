@@ -10,8 +10,8 @@ use crate::features::render::layout_engine::domain::DisplayCommand;
 use crate::features::render::vdom::domain::UiCommand;
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::{HyprlandState, SignalHub};
-use crate::shared::primitives::MonitorId;
-use crate::shared::primitives::geometry::Scale;
+use cranky_primitives::MonitorId;
+use cranky_primitives::geometry::Scale;
 use std::collections::HashMap;
 use tokio::sync::watch;
 

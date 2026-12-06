@@ -3,8 +3,8 @@
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::{HyprlandState, SignalHub};
 use crate::shared::events::state::workspaces::{Monitor, MonitorName, WorkspaceId};
-use crate::shared::primitives::MonitorId;
-use crate::shared::primitives::geometry::Scale;
+use cranky_primitives::MonitorId;
+use cranky_primitives::geometry::Scale;
 use std::collections::{BTreeMap, HashMap};
 
 /// A hub with DP-1 at scale 2, focused and known to Hyprland on workspace 4, and DP-2 at scale 1.5.

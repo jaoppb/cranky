@@ -2,7 +2,7 @@
 
 use super::Fake;
 use crate::adapters::wayland::adapters::wayland::types::ModuleSurface;
-use crate::shared::primitives::geometry::Size;
+use cranky_primitives::geometry::Size;
 use wayland_client::protocol::wl_surface::WlSurface;
 
 impl Fake {

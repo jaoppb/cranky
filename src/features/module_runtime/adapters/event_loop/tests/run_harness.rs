@@ -7,8 +7,8 @@ use crate::features::render::vdom::domain::{
 };
 use crate::shared::events::core::{InteractionEvent, PointerButton, PointerEvent, SurfaceKind};
 use crate::shared::events::signals::SignalKind;
-use crate::shared::primitives::geometry::Position;
-use crate::shared::primitives::{FunctionName, ModuleId, MonitorId};
+use cranky_primitives::geometry::Position;
+use cranky_primitives::{FunctionName, ModuleId, MonitorId};
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use tokio::task::JoinHandle;

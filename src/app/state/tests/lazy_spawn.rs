@@ -6,7 +6,7 @@ use crate::app::test_fakes::FakeRegistry;
 use crate::features::module_runtime::ports::LazySite;
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::SignalKind;
-use crate::shared::primitives::{
+use cranky_primitives::{
     ChildModuleLayout, DynamicValue, LayoutSurface, ModuleId, ModuleInstanceId, ModuleKey,
     ModuleName, ModuleOptions, ModuleSite, MonitorId,
 };

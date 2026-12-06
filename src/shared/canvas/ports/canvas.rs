@@ -2,14 +2,14 @@
 //! buffer.
 use super::draw::{BorderStroke, PaintTarget, RgbaImage, RoundedRect};
 use super::text::{Font, TextPlacement, TextRun};
-use crate::shared::primitives::color::DrawingColor;
-use crate::shared::primitives::geometry::{Rect, Scale};
 #[cfg(test)]
-use crate::shared::{
-    config::domain::{FontFamily, FontSize},
-    primitives::TextAlignment,
-    primitives::geometry::{Position, Size},
-};
+use crate::shared::config::domain::{FontFamily, FontSize};
+#[cfg(test)]
+use cranky_primitives::TextAlignment;
+use cranky_primitives::color::DrawingColor;
+#[cfg(test)]
+use cranky_primitives::geometry::{Position, Size};
+use cranky_primitives::geometry::{Rect, Scale};
 
 /// Makes the canvas and text measurer a render pipeline needs, from shared font state so text
 /// measures as it draws.

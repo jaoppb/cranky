@@ -11,8 +11,8 @@ use crate::app::registry::WatchLayoutSender;
 use crate::app::test_fakes::FakeRegistry;
 use crate::features::render::styling::domain::StyleSheetName;
 use crate::shared::config::domain::Config;
-use crate::shared::primitives::geometry::Size;
-use crate::shared::primitives::{ModuleId, ModuleKey, ModuleName, MonitorId};
+use cranky_primitives::geometry::Size;
+use cranky_primitives::{ModuleId, ModuleKey, ModuleName, MonitorId};
 use cranky_test_utils::capture_logs;
 use std::collections::{HashMap, HashSet};
 

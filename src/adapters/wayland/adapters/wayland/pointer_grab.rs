@@ -1,6 +1,6 @@
 //! The emulated implicit grab: which buttons are held, and where the target
 //! they froze sits on the pointer surface.
-use crate::shared::primitives::geometry::Position;
+use cranky_primitives::geometry::Position;
 use std::collections::BTreeSet;
 
 /// The held buttons and, while any is, the frozen target's origin on the

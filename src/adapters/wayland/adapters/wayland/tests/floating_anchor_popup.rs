@@ -6,9 +6,9 @@ use crate::adapters::wayland::adapters::wayland::tests::fixture::{
 };
 use crate::features::render::layout_engine::domain::{FloatingKind, PopupTarget};
 use crate::shared::config::domain::PopupEmbed;
-use crate::shared::primitives::geometry::{Position, Rect, Size};
-use crate::shared::primitives::render::{ModuleFrame, PlacedBuffer};
-use crate::shared::primitives::{ModuleId, MonitorId};
+use cranky_primitives::geometry::{Position, Rect, Size};
+use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
+use cranky_primitives::{ModuleId, MonitorId};
 
 /// A 50×20 popup owned by module 1 on DP-1 with module 9 composited as a
 /// 4×4 layer at (30, 10).

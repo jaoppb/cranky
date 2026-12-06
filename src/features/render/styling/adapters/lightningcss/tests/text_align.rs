@@ -10,9 +10,9 @@ use crate::features::render::styling::ports::CssParserPort;
 use crate::features::render::vdom::domain::{ElementSelectors, Interactions, TextContent, VNode};
 use crate::shared::canvas::ports::text::TextFont;
 use crate::shared::canvas::ports::text::TextMeasurer;
-use crate::shared::primitives::SizeConstraint;
-use crate::shared::primitives::geometry::{Position, Size};
-use crate::shared::primitives::{TextAlign, TextAlignment};
+use cranky_primitives::SizeConstraint;
+use cranky_primitives::geometry::{Position, Size};
+use cranky_primitives::{TextAlign, TextAlignment};
 
 fn resolver(css: &str) -> CompositeStyleResolver {
     let sheet = LightningCssAdapter::new()

@@ -10,16 +10,13 @@ use crate::shared::events::signals::HyprlandState;
 use crate::shared::events::signals::{SignalHub, SignalKind};
 use crate::shared::events::state::mpris::{MprisState, PlayerName};
 use crate::shared::events::state::workspaces::MonitorName;
-use crate::shared::primitives::MonitorId;
-use crate::shared::primitives::geometry::Scale;
+use cranky_primitives::MonitorId;
+use cranky_primitives::geometry::Scale;
 use std::collections::{BTreeMap, HashMap};
 
 fn init_module(name: &str, source: &str) -> RhaiModule {
     let mut module = RhaiModule::new(name.into(), source).unwrap();
-    let mod_config = ModuleConfig::new(
-        name.into(),
-        crate::shared::primitives::ModuleOptions::default(),
-    );
+    let mod_config = ModuleConfig::new(name.into(), cranky_primitives::ModuleOptions::default());
     module.init(&mod_config, &Config::default()).unwrap();
     module
 }

@@ -58,7 +58,7 @@ fn module<'config>(
 ) -> Option<&'config crate::shared::config::domain::ModuleConfig> {
     config
         .modules()
-        .get(&crate::shared::primitives::ModuleName::new(name))
+        .get(&cranky_primitives::ModuleName::new(name))
 }
 
 #[test]

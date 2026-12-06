@@ -14,8 +14,8 @@ mod tests {
     use crate::shared::events::signals::hyprland::HyprlandState;
     use crate::shared::events::state::metrics::MetricsState;
     use crate::shared::events::state::systray::SystrayState;
-    use crate::shared::primitives::geometry::Scale;
-    use crate::shared::primitives::{ModuleId, MonitorId};
+    use cranky_primitives::geometry::Scale;
+    use cranky_primitives::{ModuleId, MonitorId};
 
     #[test]
     fn test_signal_hub_config_propagation() {

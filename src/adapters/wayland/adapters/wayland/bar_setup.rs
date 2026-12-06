@@ -5,7 +5,7 @@ use super::types::{ConfigureGate, WaylandBar};
 use crate::adapters::wayland::adapters::shm::ShmSource;
 use crate::adapters::wayland::ports::DisplayServerError;
 use crate::shared::config::domain::MarginConfig;
-use crate::shared::primitives::geometry::Size;
+use cranky_primitives::geometry::Size;
 use std::collections::HashMap;
 use tracing::debug;
 use wayland_client::QueueHandle;

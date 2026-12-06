@@ -12,10 +12,8 @@ mod tests {
         NodeKey, NodePath, PanelLayer, PanelSpec, PopupOffset, PopupSpec, SurfaceSpace,
         TextContent, UiAction, VNode,
     };
-    use crate::shared::primitives::geometry::Size;
-    use crate::shared::primitives::{
-        BinaryData, ModuleInstanceId, ModuleKey, ModuleName, ModuleOptions,
-    };
+    use cranky_primitives::geometry::Size;
+    use cranky_primitives::{BinaryData, ModuleInstanceId, ModuleKey, ModuleName, ModuleOptions};
 
     /// A resolver that matches nothing, so every node keeps its kind's default style.
     struct PlainResolver;

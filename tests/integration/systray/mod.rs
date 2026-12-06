@@ -15,7 +15,7 @@ use crate::support::{Outcome, ensure, ensure_eq, within};
 use cranky::shared::config::domain::Config;
 use cranky::shared::events::signals::SignalHub;
 use cranky::shared::events::state::systray::SystrayActionName;
-use cranky::shared::primitives::geometry::Position;
+use cranky_primitives::geometry::Position;
 use item::{Call, ItemService};
 use serde_json::Value;
 use std::sync::Arc;

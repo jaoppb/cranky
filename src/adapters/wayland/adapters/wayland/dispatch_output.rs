@@ -1,7 +1,7 @@
 use super::state::WaylandState;
 use super::types::WaylandBar;
 use crate::adapters::wayland::adapters::shm::{ShmBuffer, ShmSource};
-use crate::shared::primitives::geometry::Size;
+use cranky_primitives::geometry::Size;
 use tracing::debug;
 use wayland_client::protocol::wl_output::{self, WlOutput};
 use wayland_client::{Connection, Dispatch, QueueHandle};
@@ -133,8 +133,8 @@ mod tests {
     use crate::adapters::wayland::adapters::wayland::types::ConfigureGate;
     use crate::features::render::layout_engine::domain::DisplayCommand;
     use crate::shared::config::domain::PopupEmbed;
-    use crate::shared::primitives::MonitorId;
-    use crate::shared::primitives::geometry::{Scale, Size};
+    use cranky_primitives::MonitorId;
+    use cranky_primitives::geometry::{Scale, Size};
     use wayland_client::protocol::wl_output::{self, WlOutput};
     use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1;
 

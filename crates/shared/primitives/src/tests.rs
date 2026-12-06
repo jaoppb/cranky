@@ -1,6 +1,6 @@
 #[cfg(test)]
-use crate::shared::primitives::geometry::Size;
-use crate::shared::primitives::{
+use crate::geometry::Size;
+use crate::{
     ChildSizesMap, DynamicValue, ModuleInstanceId, ModuleKey, ModuleName, ModuleOptions,
     ScriptWorkspaceId,
 };
@@ -95,18 +95,18 @@ fn test_child_sizes_never_fall_back_from_a_name_only_lookup() {
 
 #[test]
 fn test_script_monitor_info_builder() {
-    let id = crate::shared::primitives::MonitorId::new("DP-2");
-    let info = crate::shared::primitives::ScriptMonitorInfo::from_id(&id)
+    let id = crate::MonitorId::new("DP-2");
+    let info = crate::ScriptMonitorInfo::from_id(&id)
         .with_name("DisplayPort-2".to_string())
         .with_size(Size::new(2560, 1440))
-        .with_scale(crate::shared::primitives::Scale::new(2.0))
-        .with_focused(crate::shared::primitives::MonitorFocus::Focused)
+        .with_scale(crate::Scale::new(2.0))
+        .with_focused(crate::MonitorFocus::Focused)
         .with_workspaces(Some(3), Some(ScriptWorkspaceId::Number(4)));
 
     assert_eq!(info.id(), &id);
     assert_eq!(info.name(), "DisplayPort-2");
     assert_eq!(info.size(), Size::new(2560, 1440));
-    assert_eq!(info.scale(), crate::shared::primitives::Scale::new(2.0));
+    assert_eq!(info.scale(), crate::Scale::new(2.0));
     assert!(info.is_focused());
     assert_eq!(info.active_workspace_id(), Some(3));
     assert_eq!(
@@ -117,22 +117,21 @@ fn test_script_monitor_info_builder() {
 
 #[test]
 fn test_script_monitor_info_serializes_focus_as_a_bool() {
-    let id = crate::shared::primitives::MonitorId::new("DP-2");
-    let info = crate::shared::primitives::ScriptMonitorInfo::from_id(&id)
-        .with_focused(crate::shared::primitives::MonitorFocus::Focused);
+    let id = crate::MonitorId::new("DP-2");
+    let info = crate::ScriptMonitorInfo::from_id(&id).with_focused(crate::MonitorFocus::Focused);
     let value = serde_json::to_value(&info).unwrap();
     assert_eq!(value["is_focused"], serde_json::Value::Bool(true));
-    let back: crate::shared::primitives::ScriptMonitorInfo = serde_json::from_value(value).unwrap();
+    let back: crate::ScriptMonitorInfo = serde_json::from_value(value).unwrap();
     assert_eq!(back, info);
-    let unfocused = crate::shared::primitives::ScriptMonitorInfo::from_id(&id);
+    let unfocused = crate::ScriptMonitorInfo::from_id(&id);
     let value = serde_json::to_value(&unfocused).unwrap();
     assert_eq!(value["is_focused"], serde_json::Value::Bool(false));
 }
 
 #[test]
 fn test_script_monitor_info_display_name_is_its_name_or_else_its_id() {
-    let id = crate::shared::primitives::MonitorId::new("DP-2");
-    let base = crate::shared::primitives::ScriptMonitorInfo::from_id(&id);
+    let id = crate::MonitorId::new("DP-2");
+    let base = crate::ScriptMonitorInfo::from_id(&id);
     let named = base.clone().with_name("DisplayPort-2".to_string());
     assert_eq!(named.display_name(), "DisplayPort-2");
     assert_eq!(base.with_name(String::new()).display_name(), "DP-2");

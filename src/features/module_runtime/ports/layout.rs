@@ -1,7 +1,7 @@
 //! Layout messages between module actors and the app: the size and child-layout events modules send
 //! up, and the per-monitor bounds sent back down.
-use crate::shared::primitives::geometry::Size;
-use crate::shared::primitives::{ChildBounds, ChildModuleLayout, ModuleId, MonitorId};
+use cranky_primitives::geometry::Size;
+use cranky_primitives::{ChildBounds, ChildModuleLayout, ModuleId, MonitorId};
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum LayoutEvent {

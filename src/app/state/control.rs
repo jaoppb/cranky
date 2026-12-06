@@ -5,7 +5,7 @@ use crate::adapters::wayland::ports::DisplayServerPort;
 use crate::app::commands::SystemCommand;
 use crate::features::control::domain::{ControlCommand, ControlRequest, ErrorCode, ErrorReply};
 use crate::features::render::styling::domain::StyleSheetName;
-use crate::shared::primitives::ModuleName;
+use cranky_primitives::ModuleName;
 use std::collections::HashSet;
 use tokio::sync::mpsc;
 

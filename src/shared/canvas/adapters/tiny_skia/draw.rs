@@ -5,9 +5,9 @@ use super::paint::get_paint;
 use super::physical_box::PhysicalBox;
 use crate::shared::canvas::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
 use crate::shared::canvas::ports::text::{TextPlacement, TextRun};
-use crate::shared::primitives::color::DrawingColor;
-use crate::shared::primitives::geometry::{LogicalPx, Rect as LogicalRect, Scale, Size};
 use cosmic_text::{Buffer, PhysicalGlyph, SwashContent};
+use cranky_primitives::color::DrawingColor;
+use cranky_primitives::geometry::{LogicalPx, Rect as LogicalRect, Scale, Size};
 use tiny_skia::{FillRule, LineCap, LineJoin, Rect, Stroke, Transform};
 
 impl TinySkiaCosmicCanvas<'_> {

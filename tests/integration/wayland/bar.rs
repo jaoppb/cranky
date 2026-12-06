@@ -9,12 +9,12 @@ use cranky::features::module_runtime::ports::SurfaceManagerPort;
 use cranky::features::render::layout_engine::domain::DisplayCommand;
 use cranky::shared::config::domain::Config;
 use cranky::shared::events::signals::SignalHub;
-use cranky::shared::primitives::geometry::{Position, Scale, Size};
-use cranky::shared::primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
-use cranky::shared::primitives::{ModuleId, MonitorId};
 use cranky_env::domain::{
     AppEnvironment, BaseDirectories, CrankyConfigDir, RustLog, XdgCacheHome, XdgDirs, XdgRuntimeDir,
 };
+use cranky_primitives::geometry::{Position, Scale, Size};
+use cranky_primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
+use cranky_primitives::{ModuleId, MonitorId};
 use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::sync::mpsc;

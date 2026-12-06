@@ -6,8 +6,8 @@ use crate::features::module_runtime::ports::{
     LayoutSender, LazySite, ModuleRegistryPort, RegistryLoadError,
 };
 use crate::shared::config::domain::ModuleConfig;
-use crate::shared::primitives::geometry::{Position, Rect, Size};
-use crate::shared::primitives::{
+use cranky_primitives::geometry::{Position, Rect, Size};
+use cranky_primitives::{
     ChildBounds, LayoutSurface, ModuleInstanceId, ModuleKey, ModuleName, ModuleOptions, MonitorId,
     SizeConstraint,
 };
@@ -181,7 +181,7 @@ fn test_spawn_module_keeps_the_site_options_key_parent_and_surface() {
         );
         let options = ModuleOptions::new(HashMap::from([(
             "format".to_string(),
-            crate::shared::primitives::DynamicValue::String("%A %d".to_string()),
+            cranky_primitives::DynamicValue::String("%A %d".to_string()),
         )]));
         let site = LazySite::new(bar.root, key.clone())
             .with_options(options.clone())

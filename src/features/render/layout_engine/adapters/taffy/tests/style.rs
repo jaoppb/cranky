@@ -14,8 +14,8 @@ use crate::features::render::styling::domain::{
 };
 use crate::shared::canvas::ports::text::TextFont;
 use crate::shared::canvas::ports::text::TextMeasurer;
-use crate::shared::primitives::ModuleKey;
-use crate::shared::primitives::geometry::Size;
+use cranky_primitives::ModuleKey;
+use cranky_primitives::geometry::Size;
 use taffy::style::{Display, Style};
 
 /// Measures nothing but modules, which all report 150x28.

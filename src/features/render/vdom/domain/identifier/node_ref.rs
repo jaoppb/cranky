@@ -2,7 +2,7 @@
 //! the state survives re-renders.
 use super::node_key::NodeKey;
 use super::node_path::NodePath;
-use crate::shared::primitives::MonitorFocus;
+use cranky_primitives::MonitorFocus;
 
 /// One keyed level of a `NodeRef`'s anchor: the path from the previous
 /// keyed level (or the root) down to this keyed node, plus its key.

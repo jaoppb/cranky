@@ -15,8 +15,8 @@ use crate::features::render::vdom::domain::{
     SurfaceSpace,
 };
 use crate::shared::canvas::ports::text::TextMeasurer;
-use crate::shared::primitives::geometry::{Position, Rect, Scale, Size};
-use crate::shared::primitives::{
+use cranky_primitives::geometry::{Position, Rect, Scale, Size};
+use cranky_primitives::{
     ChildModuleLayout, LayoutSurface, ModuleKey, ModuleName, ModuleOptions, MonitorFocus, MonitorId,
 };
 use std::collections::HashMap;

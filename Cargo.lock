@@ -587,6 +587,7 @@ dependencies = [
  "clap",
  "cosmic-text",
  "cranky-env",
+ "cranky-primitives",
  "cranky-test-utils",
  "cranky-time",
  "cranky-unsafe",
@@ -627,6 +628,18 @@ name = "cranky-env"
 version = "0.15.0"
 dependencies = [
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "cranky-primitives"
+version = "0.15.0"
+dependencies = [
+ "cranky-test-utils",
+ "serde",
+ "serde_bytes",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]

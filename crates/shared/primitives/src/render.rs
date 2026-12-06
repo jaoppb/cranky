@@ -1,8 +1,8 @@
 //! The painted pixel buffer a render pipeline hands to the surface manager, and the frame that
 //! places it on a module's surface.
-use crate::shared::primitives::binary::BinaryData;
-use crate::shared::primitives::geometry::{Position, Size};
-use crate::shared::primitives::{ModuleId, MonitorId};
+use crate::binary::BinaryData;
+use crate::geometry::{Position, Size};
+use crate::{ModuleId, MonitorId};
 
 /// Pixels painted for one module on one monitor, sized in physical pixels, ready to copy into a shm
 /// buffer.
@@ -22,23 +22,27 @@ impl RenderBuffer {
         }
     }
 
+    /// The size of the painted area.
     #[must_use]
-    pub(crate) const fn size(&self) -> &Size {
+    pub const fn size(&self) -> &Size {
         &self.size
     }
 
+    /// The painted bytes.
     #[must_use]
-    pub(crate) fn data(&self) -> &[u8] {
+    pub fn data(&self) -> &[u8] {
         self.data.as_slice()
     }
 
+    /// The width of the painted area in pixels.
     #[must_use]
-    pub(crate) const fn width(&self) -> u32 {
+    pub const fn width(&self) -> u32 {
         self.size.width()
     }
 
+    /// The height of the painted area in pixels.
     #[must_use]
-    pub(crate) const fn height(&self) -> u32 {
+    pub const fn height(&self) -> u32 {
         self.size.height()
     }
 }
@@ -81,25 +85,25 @@ impl ModuleFrame {
 
     /// The module that painted this frame: its frames replace each other under this id.
     #[must_use]
-    pub(crate) const fn module_id(&self) -> ModuleId {
+    pub const fn module_id(&self) -> ModuleId {
         self.module_id
     }
 
     /// The monitor this frame was painted for, whose bar it is shown on.
     #[must_use]
-    pub(crate) const fn monitor_id(&self) -> &MonitorId {
+    pub const fn monitor_id(&self) -> &MonitorId {
         &self.monitor_id
     }
 
     /// Where the frame's top-left corner goes, in logical pixels of its parent surface.
     #[must_use]
-    pub(crate) const fn position(&self) -> Position {
+    pub const fn position(&self) -> Position {
         self.placed.position
     }
 
     /// The pixels the module painted, at their physical (scaled) size.
     #[must_use]
-    pub(crate) const fn buffer(&self) -> &RenderBuffer {
+    pub const fn buffer(&self) -> &RenderBuffer {
         &self.placed.buffer
     }
 }

@@ -7,5 +7,3 @@ pub mod config;
 pub mod dbus;
 pub mod embedded;
 pub mod events;
-
-pub mod primitives;

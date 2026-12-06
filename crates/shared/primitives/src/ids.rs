@@ -13,9 +13,9 @@ impl ModuleId {
         Self(id)
     }
 
-    #[cfg(test)]
+    /// The numeric id.
     #[must_use]
-    pub(crate) const fn value(self) -> u32 {
+    pub const fn value(self) -> u32 {
         self.0
     }
 }
@@ -37,8 +37,9 @@ impl MonitorId {
         Self(id.into())
     }
 
+    /// The output name as given.
     #[must_use]
-    pub(crate) fn as_str(&self) -> &str {
+    pub fn as_str(&self) -> &str {
         &self.0
     }
 }
@@ -54,13 +55,15 @@ impl fmt::Display for MonitorId {
 pub struct ModuleName(String);
 
 impl ModuleName {
+    /// Wraps a script name as given.
     #[must_use]
-    pub(crate) fn new(name: impl Into<String>) -> Self {
+    pub fn new(name: impl Into<String>) -> Self {
         Self(name.into())
     }
 
+    /// The script name as given.
     #[must_use]
-    pub(crate) fn as_str(&self) -> &str {
+    pub fn as_str(&self) -> &str {
         &self.0
     }
 }
@@ -100,14 +103,15 @@ impl fmt::Display for ModuleName {
 pub struct ModuleInstanceId(String);
 
 impl ModuleInstanceId {
+    /// Wraps an instance id as given.
     #[must_use]
-    pub(crate) fn new(id: impl Into<String>) -> Self {
+    pub fn new(id: impl Into<String>) -> Self {
         Self(id.into())
     }
 
-    #[cfg(test)]
+    /// The instance id as given.
     #[must_use]
-    pub(crate) fn as_str(&self) -> &str {
+    pub fn as_str(&self) -> &str {
         &self.0
     }
 }
@@ -136,13 +140,15 @@ impl From<&str> for ModuleInstanceId {
 pub struct FunctionName(String);
 
 impl FunctionName {
+    /// Wraps a function name as given.
     #[must_use]
-    pub(crate) fn new(name: impl Into<String>) -> Self {
+    pub fn new(name: impl Into<String>) -> Self {
         Self(name.into())
     }
 
+    /// The function name as given.
     #[must_use]
-    pub(crate) fn as_str(&self) -> &str {
+    pub fn as_str(&self) -> &str {
         &self.0
     }
 }

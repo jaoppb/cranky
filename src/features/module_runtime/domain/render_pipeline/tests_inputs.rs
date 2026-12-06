@@ -13,8 +13,8 @@ use crate::features::render::vdom::domain::{
     InteractedNodes, InteractionContext, NodePath, NodeRef, SurfaceSpace, VNode,
 };
 use crate::shared::canvas::ports::text::TextMeasurer;
-use crate::shared::primitives::geometry::{Position, Rect, Scale, Size};
-use crate::shared::primitives::{MonitorFocus, MonitorId};
+use cranky_primitives::geometry::{Position, Rect, Scale, Size};
+use cranky_primitives::{MonitorFocus, MonitorId};
 
 fn rect() -> VNode {
     VNode::new_rect(ElementSelectors::default(), Interactions::default())

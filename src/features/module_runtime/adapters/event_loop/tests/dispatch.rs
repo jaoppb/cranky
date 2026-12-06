@@ -7,8 +7,8 @@ use crate::features::module_runtime::ports::LayoutEvent;
 use crate::shared::events::core::{
     PointerButton, PointerEvent, SurfaceKind, SurfaceLifecycleEvent,
 };
-use crate::shared::primitives::MonitorId;
-use crate::shared::primitives::geometry::{Position, Scale, Size};
+use cranky_primitives::MonitorId;
+use cranky_primitives::geometry::{Position, Scale, Size};
 
 #[test]
 fn test_dispatch_render_outcome_emits_layout_events() {

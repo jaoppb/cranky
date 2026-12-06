@@ -10,7 +10,7 @@ use crate::features::module_runtime::ports::{
 use crate::features::render::styling::domain::StyleSheetName;
 use crate::shared::config::domain::{Config, EngineId, EngineSelection, ModuleConfig};
 use crate::shared::events::signals::SignalKind;
-use crate::shared::primitives::{LayoutSurface, ModuleId, ModuleKey, ModuleName, ModuleOptions};
+use cranky_primitives::{LayoutSurface, ModuleId, ModuleKey, ModuleName, ModuleOptions};
 
 /// Bug A regression: `reload_module` used to rebuild a reloaded
 /// module's `ModuleContext` via `.with_parent(parent_id)` alone, never

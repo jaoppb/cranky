@@ -5,7 +5,7 @@ use crate::features::render::styling::domain::{
     PseudoClass, StyleSheetName,
 };
 use crate::features::render::styling::ports::{CssParserPort, StyleResolverPort};
-use crate::shared::primitives::color::{Color, DrawingColor};
+use cranky_primitives::color::{Color, DrawingColor};
 
 fn solid(style: &ComputedStyle) -> Color {
     match style.background() {

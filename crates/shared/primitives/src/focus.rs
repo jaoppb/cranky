@@ -15,7 +15,7 @@ pub enum MonitorFocus {
 impl MonitorFocus {
     /// Whether this is [`MonitorFocus::Focused`].
     #[must_use]
-    pub(crate) const fn is_focused(self) -> bool {
+    pub const fn is_focused(self) -> bool {
         matches!(self, Self::Focused)
     }
 }

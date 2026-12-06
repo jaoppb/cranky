@@ -4,12 +4,10 @@ use crate::shared::config::domain::Config;
 #[cfg(test)]
 use crate::shared::config::domain::RootConfig;
 #[cfg(test)]
-use crate::shared::primitives::DynamicValue;
+use cranky_primitives::DynamicValue;
 #[cfg(test)]
-use crate::shared::primitives::geometry::{BarWidth, Position, Rect};
-use crate::shared::primitives::{
-    ChildBounds, ModuleId, ModuleKey, ModuleName, MonitorId, geometry::Size,
-};
+use cranky_primitives::geometry::{BarWidth, Position, Rect};
+use cranky_primitives::{ChildBounds, ModuleId, ModuleKey, ModuleName, MonitorId, geometry::Size};
 use std::collections::HashMap;
 
 /// A module's id with its laid-out bounds; only tests build it.
@@ -247,8 +245,8 @@ impl SlotRow<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::primitives::geometry::BarHeight;
-    use crate::shared::primitives::{ModuleOptions, SizeConstraint};
+    use cranky_primitives::geometry::BarHeight;
+    use cranky_primitives::{ModuleOptions, SizeConstraint};
 
     const BAR_WIDTH: u32 = 1000;
     const BAR_HEIGHT: u32 = 30;

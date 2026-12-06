@@ -6,8 +6,8 @@ use crate::features::render::styling::domain::{ComputedStyle, Orientation, Progr
 use crate::features::render::vdom::domain::{
     ClickHandlers, KeyedTree, NodeKey, NodePath, TextContent, UiAction,
 };
-use crate::shared::primitives::geometry::{Rect, Size};
-use crate::shared::primitives::{BinaryData, ModuleKey, ModuleOptions};
+use cranky_primitives::geometry::{Rect, Size};
+use cranky_primitives::{BinaryData, ModuleKey, ModuleOptions};
 
 /// A laid-out node: a `StyledNode` with its position and size resolved, ready to paint and
 /// hit-test.
@@ -309,7 +309,7 @@ impl KeyedTree for RenderNode {
 mod tests {
     use super::*;
     use crate::features::render::vdom::domain::SurfaceSpace;
-    use crate::shared::primitives::geometry::Position;
+    use cranky_primitives::geometry::Position;
 
     #[test]
     fn test_render_node_accessors() {

@@ -6,7 +6,7 @@ use crate::adapters::scripting::ports::ScriptEnginePort;
 use crate::features::render::vdom::domain::VNodeKind;
 use crate::shared::config::domain::{Config, ModuleConfig};
 use crate::shared::events::signals::{SignalHub, SignalKind};
-use crate::shared::primitives::{ModuleName, ModuleOptions, MonitorId};
+use cranky_primitives::{ModuleName, ModuleOptions, MonitorId};
 
 /// Renders every field of `signals.time` joined by `|`, with `none` for an absent zone name.
 const LUA_PROBE: &str = r#"

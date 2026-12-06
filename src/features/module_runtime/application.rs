@@ -9,8 +9,8 @@ use crate::features::render::vdom::domain::UiCommandSender;
 use crate::shared::canvas::ports::canvas::CanvasFactory;
 use crate::shared::events::signals::SignalHub;
 #[cfg(test)]
-use crate::shared::primitives::ModuleInstanceId;
-use crate::shared::primitives::{ChildBounds, LayoutSurface, ModuleId, MonitorId};
+use cranky_primitives::ModuleInstanceId;
+use cranky_primitives::{ChildBounds, LayoutSurface, ModuleId, MonitorId};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::watch;
@@ -181,8 +181,8 @@ mod tests {
     use crate::features::render::vdom::domain::{ElementSelectors, Interactions, UiCommand, VNode};
     use crate::shared::config::domain::Config;
     use crate::shared::events::signals::{HyprlandState, SignalKind};
-    use crate::shared::primitives::SizeConstraint;
-    use crate::shared::primitives::geometry::{Position, Rect, Size};
+    use cranky_primitives::SizeConstraint;
+    use cranky_primitives::geometry::{Position, Rect, Size};
 
     /// What a test fixture's event loop sends, kept so the channels stay open.
     struct Receivers {
@@ -246,7 +246,7 @@ mod tests {
         for monitor in monitors {
             scales.insert(
                 MonitorId::new(*monitor),
-                crate::shared::primitives::geometry::Scale::new(1.0),
+                cranky_primitives::geometry::Scale::new(1.0),
             );
         }
         hub.monitor_scales_tx().send(scales).unwrap();
@@ -481,7 +481,7 @@ mod tests {
             crate::shared::events::core::PointerEvent::Click {
                 surface: crate::shared::events::core::SurfaceKind::Bar,
                 button: crate::shared::events::core::PointerButton::Left,
-                pos: crate::shared::primitives::geometry::Position::new(5, 5),
+                pos: cranky_primitives::geometry::Position::new(5, 5),
             },
         )
     }
@@ -527,7 +527,7 @@ mod tests {
             let mut scales = fixture.hub.monitor_scales_rx().borrow().clone();
             scales.insert(
                 MonitorId::new("DP-2"),
-                crate::shared::primitives::geometry::Scale::new(1.0),
+                cranky_primitives::geometry::Scale::new(1.0),
             );
             fixture.hub.monitor_scales_tx().send(scales).unwrap();
             fixture.layout_tx.send(bounds_on("DP-2", 10, 10)).unwrap();
@@ -597,9 +597,9 @@ mod tests {
     fn clock_container() -> VNode {
         let child_node = VNode::new_module(
             crate::features::render::vdom::domain::ModuleParams::new(
-                crate::shared::primitives::ModuleName::new("clock"),
+                cranky_primitives::ModuleName::new("clock"),
                 None,
-                crate::shared::primitives::ModuleOptions::default(),
+                cranky_primitives::ModuleOptions::default(),
             ),
             ElementSelectors::default(),
             Interactions::default(),
@@ -612,12 +612,10 @@ mod tests {
     }
 
     /// Child sizes in which `clock` reported 80x24 on DP-1.
-    fn clock_sizes() -> HashMap<MonitorId, crate::shared::primitives::ChildSizesMap> {
-        let mut mon_map = crate::shared::primitives::ChildSizesMap::new();
+    fn clock_sizes() -> HashMap<MonitorId, cranky_primitives::ChildSizesMap> {
+        let mut mon_map = cranky_primitives::ChildSizesMap::new();
         mon_map.insert(
-            crate::shared::primitives::ModuleKey::from_name(
-                crate::shared::primitives::ModuleName::new("clock"),
-            ),
+            cranky_primitives::ModuleKey::from_name(cranky_primitives::ModuleName::new("clock")),
             Size::new(80, 24),
         );
         HashMap::from([(MonitorId::new("DP-1"), mon_map)])
@@ -629,7 +627,7 @@ mod tests {
     ) -> Option<(
         ModuleId,
         MonitorId,
-        Vec<crate::shared::primitives::ChildModuleLayout>,
+        Vec<cranky_primitives::ChildModuleLayout>,
     )> {
         sent.try_iter().find_map(|event| match event {
             LayoutEvent::ContainerLayoutsCalculated {

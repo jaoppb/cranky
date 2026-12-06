@@ -3,7 +3,7 @@ use super::floating_anchor::{AnchorInfo, FloatingParentRole};
 use super::state::WaylandState;
 use super::types::{FloatingSurface, WaylandBar};
 use crate::features::render::layout_engine::domain::FloatingKind;
-use crate::shared::primitives::MonitorId;
+use cranky_primitives::MonitorId;
 use wayland_client::protocol::wl_surface::WlSurface;
 
 /// Finds the bar or floating surface that owns the hovered element and
@@ -32,8 +32,7 @@ pub(super) fn resolve_tooltip_anchor(state: &WaylandState) -> Option<AnchorInfo>
     Some(AnchorInfo {
         bar_scale: parent.bar_scale,
         parent_role: parent.role,
-        anchor_x: i32::try_from(crate::shared::primitives::numeric::f64_to_i64(pointer_x))
-            .unwrap_or(0),
+        anchor_x: i32::try_from(cranky_primitives::numeric::f64_to_i64(pointer_x)).unwrap_or(0),
         anchor_y: to_i32(parent.bar_height),
         anchor_w: 1,
         anchor_h: 1,
@@ -130,8 +129,8 @@ mod tests {
     use crate::adapters::wayland::adapters::wayland::tests::fixture::{Fake, solid};
     use crate::features::render::layout_engine::domain::FloatingKind;
     use crate::shared::config::domain::PopupEmbed;
-    use crate::shared::primitives::geometry::Size;
-    use crate::shared::primitives::{ModuleId, MonitorId};
+    use cranky_primitives::geometry::Size;
+    use cranky_primitives::{ModuleId, MonitorId};
 
     /// A state with a bar 24 high at scale 2 on DP-1 and the pointer at x 12.
     fn with_bar(fake: &Fake) -> WaylandState {

@@ -1,5 +1,5 @@
-use crate::shared::primitives::color::{Color as DomainColor, DrawingColor};
 use cosmic_text::Family;
+use cranky_primitives::color::{Color as DomainColor, DrawingColor};
 use tiny_skia::{
     Color as SkiaColor, GradientStop, LinearGradient, Paint, Point, Rect, SpreadMode, Transform,
 };

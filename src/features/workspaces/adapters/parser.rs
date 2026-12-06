@@ -4,7 +4,7 @@ use crate::shared::events::core::{WindowAddress, WindowManagerEvent, WindowTitle
 use crate::shared::events::state::workspaces::{
     Monitor, MonitorName, Workspace, WorkspaceId, WorkspaceName,
 };
-use crate::shared::primitives::MonitorFocus;
+use cranky_primitives::MonitorFocus;
 use serde::Deserialize;
 
 #[derive(Deserialize)]

@@ -10,11 +10,11 @@ pub(super) enum BuiltinError {
     #[error("Unsupported engine '{engine}' for module '{module_name}' (expected 'rhai' or 'lua')")]
     UnsupportedEngine {
         engine: String,
-        module_name: crate::shared::primitives::ModuleName,
+        module_name: cranky_primitives::ModuleName,
     },
     #[error("Module '{module_name}' not found{engine_suffix}")]
     ModuleNotFound {
-        module_name: crate::shared::primitives::ModuleName,
+        module_name: cranky_primitives::ModuleName,
         engine_suffix: String,
     },
 }
@@ -51,7 +51,7 @@ impl BuiltinModules {
     /// [`BuiltinError::ModuleNotFound`] if no script matching the name and engine could be found
     /// or loaded.
     pub(crate) fn find_module(
-        name: &crate::shared::primitives::ModuleName,
+        name: &cranky_primitives::ModuleName,
         selection: &crate::shared::config::domain::EngineSelection,
         app_env: &cranky_env::domain::AppEnvironment,
     ) -> Result<Box<dyn AnyModulePort>, BuiltinError> {
@@ -94,7 +94,7 @@ impl BuiltinModules {
 fn select_engines<'engines>(
     engines: &'engines [Box<dyn crate::adapters::scripting::ports::ScriptEnginePort>],
     selection: &crate::shared::config::domain::EngineSelection,
-    name: &crate::shared::primitives::ModuleName,
+    name: &cranky_primitives::ModuleName,
 ) -> Result<Vec<&'engines dyn crate::adapters::scripting::ports::ScriptEnginePort>, BuiltinError> {
     let registered = engines.iter().map(AsRef::as_ref);
     match selection {
@@ -118,7 +118,7 @@ fn select_engines<'engines>(
 fn load_first_found(
     env: &cranky_env::domain::AppEnvironment,
     engines: &[&dyn crate::adapters::scripting::ports::ScriptEnginePort],
-    name: &crate::shared::primitives::ModuleName,
+    name: &cranky_primitives::ModuleName,
 ) -> Option<Box<dyn AnyModulePort>> {
     let extensions = trial::extensions_of(engines);
     let extensions: Vec<&str> = extensions
@@ -131,7 +131,7 @@ fn load_first_found(
 /// The error for a module `name` that no allowed engine found, naming the engine when
 /// `selection` pins one.
 fn not_found(
-    name: &crate::shared::primitives::ModuleName,
+    name: &cranky_primitives::ModuleName,
     selection: &crate::shared::config::domain::EngineSelection,
 ) -> BuiltinError {
     let engine_suffix = selection
@@ -164,7 +164,7 @@ fn reload_script(path: &Path, command_tx: &dyn crate::app::commands::SystemComma
     if let Some(stem) = path.file_stem().and_then(|file_stem| file_stem.to_str()) {
         log_script_modified(path);
         command_tx.send_system_command(crate::app::commands::SystemCommand::ReloadModule(
-            crate::shared::primitives::ModuleName::new(stem),
+            cranky_primitives::ModuleName::new(stem),
         ));
     }
 }

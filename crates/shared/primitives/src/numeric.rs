@@ -1,7 +1,8 @@
 //! Saturating numeric conversions between the integer and float widths the renderer mixes.
 
+/// Converts to `u32`, saturating at the bounds and mapping negatives, NaN and infinities to 0.
 #[must_use]
-pub(crate) fn f32_to_u32(val: f32) -> u32 {
+pub fn f32_to_u32(val: f32) -> u32 {
     if !val.is_finite() || val <= 0.0 {
         return 0;
     }
@@ -23,8 +24,9 @@ pub(crate) fn f32_to_u32(val: f32) -> u32 {
     }
 }
 
+/// Converts to `i32`, saturating at the bounds and mapping NaN and infinities to 0.
 #[must_use]
-pub(crate) fn f32_to_i32(val: f32) -> i32 {
+pub fn f32_to_i32(val: f32) -> i32 {
     if !val.is_finite() {
         return 0;
     }
@@ -38,6 +40,7 @@ pub(crate) fn f32_to_i32(val: f32) -> i32 {
     }
 }
 
+/// Converts to `u64`, saturating at the bounds and mapping negatives, NaN and infinities to 0.
 #[must_use]
 pub(crate) fn f64_to_u64(val: f64) -> u64 {
     if !val.is_finite() || val <= 0.0 {
@@ -61,8 +64,9 @@ pub(crate) fn f64_to_u64(val: f64) -> u64 {
     }
 }
 
+/// Converts to `i64`, saturating at the bounds and mapping NaN and infinities to 0.
 #[must_use]
-pub(crate) fn f64_to_i64(val: f64) -> i64 {
+pub fn f64_to_i64(val: f64) -> i64 {
     if !val.is_finite() {
         return 0;
     }
@@ -88,8 +92,9 @@ pub(crate) fn i64_to_f64(val: i64) -> f64 {
     )
 }
 
+/// Narrows to `f32`: infinity past its range, zero below its normal range, the mantissa truncated.
 #[must_use]
-pub(crate) fn f64_to_f32(val: f64) -> f32 {
+pub fn f64_to_f32(val: f64) -> f32 {
     if val.is_nan() {
         f32::NAN
     } else if val.is_infinite() {

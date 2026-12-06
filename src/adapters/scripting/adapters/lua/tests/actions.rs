@@ -3,7 +3,7 @@ use super::support::{api_state, eval_node};
 use crate::features::render::vdom::domain::{ClickHandlers, UiAction};
 use crate::shared::events::core::PointerButton;
 use crate::shared::events::state::systray::{SystrayActionName, SystrayId};
-use crate::shared::primitives::FunctionName;
+use cranky_primitives::FunctionName;
 
 /// The click handlers of a text node whose `on_click` is the Lua table `on_click`.
 fn handlers_of(on_click: &str) -> Option<ClickHandlers> {

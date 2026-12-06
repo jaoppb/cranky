@@ -3,7 +3,7 @@ use crate::adapters::scripting::adapters::rhai::RhaiModule;
 use crate::features::module_runtime::ports::{AnyModulePort, ModuleInitError};
 use crate::features::render::vdom::domain::{VNode, VNodeKind};
 use crate::shared::config::domain::{Config, ModuleConfig};
-use crate::shared::primitives::{FunctionName, ModuleOptions, MonitorId};
+use cranky_primitives::{FunctionName, ModuleOptions, MonitorId};
 
 /// A Rhai module compiled from `source` and initialised with the default configuration.
 pub(super) fn init_module(name: &str, source: &str) -> RhaiModule {

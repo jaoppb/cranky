@@ -1,9 +1,9 @@
 //! Commands that modules and the Wayland adapter send to the app loop to render or to show and
 //! hide floating surfaces.
 use super::popup::FloatingKind;
-use crate::shared::primitives::MonitorId;
-use crate::shared::primitives::geometry::{Rect, Size};
-use crate::shared::primitives::render::RenderBuffer;
+use cranky_primitives::MonitorId;
+use cranky_primitives::geometry::{Rect, Size};
+use cranky_primitives::render::RenderBuffer;
 
 /// Everything needed to show or update one floating surface.
 ///
@@ -19,7 +19,7 @@ pub struct ShowFloating {
     pub(crate) anchor_rect: Option<Rect>,
     pub(crate) buffer: RenderBuffer,
     pub(crate) logical_size: Size,
-    pub(crate) offset: Option<crate::shared::primitives::PopupOffset>,
+    pub(crate) offset: Option<cranky_primitives::PopupOffset>,
     /// The floating surface this one nests inside (decision 7), if any —
     /// the `FloatingKind` whose surface contains the subsurface of the
     /// module that owns this popup/panel. `None` for one owned by a module

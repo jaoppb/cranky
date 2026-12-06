@@ -4,8 +4,8 @@ use crate::shared::canvas::ports::text::Font;
 use crate::shared::canvas::ports::text::TextFont;
 use crate::shared::canvas::ports::text::TextMeasurer;
 use crate::shared::config::domain::{FontFamily, FontSize};
-use crate::shared::primitives::geometry::{Scale, Size};
 use cosmic_text::FontSystem;
+use cranky_primitives::geometry::{Scale, Size};
 
 fn measure(font_system: &mut FontSystem, scale: f32, text: &str) -> Size {
     let font = Font::new(

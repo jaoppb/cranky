@@ -15,8 +15,8 @@ use crate::shared::events::core::PointerRouter;
 use crate::shared::events::state::metrics::MetricsState;
 use crate::shared::events::state::mpris::MprisState;
 use crate::shared::events::state::systray::SystrayState;
-use crate::shared::primitives::geometry::Scale;
-use crate::shared::primitives::{ChildSizesMap, ModuleSite, MonitorId};
+use cranky_primitives::geometry::Scale;
+use cranky_primitives::{ChildSizesMap, ModuleSite, MonitorId};
 
 use super::hyprland::HyprlandState;
 

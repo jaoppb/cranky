@@ -14,8 +14,8 @@ use crate::features::render::layout_engine::ports::LayoutEnginePort;
 use crate::features::render::vdom::domain::VNode;
 use crate::shared::canvas::ports::canvas::CanvasFactory;
 use crate::shared::canvas::ports::text::Font;
-use crate::shared::primitives::geometry::{Position, Size};
-use crate::shared::primitives::{ChildModuleLayout, ChildReport, MonitorId};
+use cranky_primitives::geometry::{Position, Size};
+use cranky_primitives::{ChildModuleLayout, ChildReport, MonitorId};
 
 /// Records what this layout reports to its embedder and returns the change,
 /// if any: the unpinned size, not the pinned one (the embedder sizes the host
