@@ -35,13 +35,19 @@ offset = { x = 0, y = 8 }
 embed = "composite"
 
 [metrics]
+# How often the sampler reads the system, in milliseconds.
 update_interval_ms = 1000
-cpu_mode = "gauge"
-memory_mode = "gauge"
-disks_mode = "gauge"
-network_mode = "text"
-temperature_mode = "text"
-temp_fahrenheit = false
+# "percentage_0_100" (default), "percentage_nproc" (up to 100 per core) or "disabled"
+cpu = "percentage_0_100"
+# Memory and swap: "percentual" (default), "absolute" or "disabled"
+memory = "percentual"
+swap = "percentual"
+# Disk: "percentual", "absolute" or "disabled"; off unless set
+disk = "percentual"
+# Network: "tx_rx" or "disabled"; off unless set
+# network = "tx_rx"
+# Temperature: "celsius", "fahrenheit" or "disabled"; off unless set
+# temperature = "celsius"
 
 [modules.workspace]
 border_radius = 4.0
