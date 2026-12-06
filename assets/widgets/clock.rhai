@@ -66,62 +66,42 @@ fn on_popup_dismiss() {
     popup_monitors = #{};
 }
 
-fn parse_dec(s) {
-    let val = 0;
-    let i = 0;
-    while i < s.len() {
-        let ch = s.sub_string(i, 1);
-        if ch == "0" { val = val * 10 + 0; }
-        else if ch == "1" { val = val * 10 + 1; }
-        else if ch == "2" { val = val * 10 + 2; }
-        else if ch == "3" { val = val * 10 + 3; }
-        else if ch == "4" { val = val * 10 + 4; }
-        else if ch == "5" { val = val * 10 + 5; }
-        else if ch == "6" { val = val * 10 + 6; }
-        else if ch == "7" { val = val * 10 + 7; }
-        else if ch == "8" { val = val * 10 + 8; }
-        else if ch == "9" { val = val * 10 + 9; }
-        i = i + 1;
-    }
-    val
+fn pad(value, width) {
+    let text = value.to_string();
+    while text.len() < width { text = "0" + text; }
+    text
 }
 
 fn refresh() {
-    if "time" in signals && signals.time != () {
-        let t = signals.time.to_string();
-        if t.len() >= 19 {
-            let yr = t.sub_string(0, 4);
-            let mo = t.sub_string(5, 2);
-            let da = t.sub_string(8, 2);
-            let h_24 = t.sub_string(11, 2);
-            let m = t.sub_string(14, 2);
-            let s = t.sub_string(17, 2);
+    if "time" in signals && type_of(signals.time) == "map" {
+        let time = signals.time;
+        let yr = pad(time.year, 4);
+        let mo = pad(time.month, 2);
+        let da = pad(time.day, 2);
+        let h_24 = pad(time.hour, 2);
+        let m = pad(time.minute, 2);
+        let s = pad(time.second, 2);
 
-            let h_val = parse_dec(h_24);
-            let p = "AM";
-            let h_12 = h_val;
-            if h_val >= 12 { p = "PM"; }
-            if h_12 > 12 { h_12 = h_12 - 12; }
-            if h_12 == 0 { h_12 = 12; }
-            let h_12_str = h_12.to_string();
-            if h_12_str.len() == 1 { h_12_str = "0" + h_12_str; }
+        let p = "AM";
+        let h_12 = time.hour;
+        if time.hour >= 12 { p = "PM"; }
+        if h_12 > 12 { h_12 = h_12 - 12; }
+        if h_12 == 0 { h_12 = 12; }
+        let h_12_str = pad(h_12, 2);
 
-            let result = format_str;
-            result.replace("%Y", yr);
-            result.replace("%m", mo);
-            result.replace("%d", da);
-            result.replace("%H", h_24);
-            result.replace("%M", m);
-            result.replace("%S", s);
-            result.replace("%I", h_12_str);
-            result.replace("%p", p);
-            result.replace("%R", `${h_24}:${m}`);
-            result.replace("%T", `${h_24}:${m}:${s}`);
+        let result = format_str;
+        result.replace("%Y", yr);
+        result.replace("%m", mo);
+        result.replace("%d", da);
+        result.replace("%H", h_24);
+        result.replace("%M", m);
+        result.replace("%S", s);
+        result.replace("%I", h_12_str);
+        result.replace("%p", p);
+        result.replace("%R", `${h_24}:${m}`);
+        result.replace("%T", `${h_24}:${m}:${s}`);
 
-            time_str = result;
-        } else {
-            time_str = t;
-        }
+        time_str = result;
     }
 }
 

@@ -5,6 +5,7 @@ pub mod rhai;
 mod subscriptions;
 #[cfg(test)]
 mod test_support;
+mod time_table;
 
 use crate::features::module_runtime::ports::AnyModulePort;
 use crate::shared::scripting::ports::{ModuleError, ScriptEnginePort};

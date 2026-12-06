@@ -78,15 +78,12 @@ function reset_today()
 end
 
 function refresh()
-	if signals.time then
-		local y, m, d = signals.time:match("^(%d+)%-(%d+)%-(%d+)")
-		if y then
-			local ny, nm, nd = tonumber(y), tonumber(m), tonumber(d)
-			today_year, today_month, today_day = ny, nm, nd
-			if view_year == 0 then
-				view_year = ny
-				view_month = nm
-			end
+	local time = signals.time
+	if type(time) == "table" then
+		today_year, today_month, today_day = time.year, time.month, time.day
+		if view_year == 0 then
+			view_year = time.year
+			view_month = time.month
 		end
 	end
 end

@@ -190,3 +190,5 @@ mod absent_value_tests;
 mod assets_dir_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod time_table_tests;
