@@ -2,10 +2,12 @@
 # Prove locally what release-check.yml proves, with its jobs side by side, as
 # `just release-check` does (requires docker):
 #
-#   tarball     the release tarball, the binary started outside Nix, then
-#               cranky-bin, which repackages that tarball;
-#   cranky      the source package;
-#   cranky-git  the package built from git.
+#   tarball           the release tarball, the binary started outside Nix,
+#                     then cranky-bin, which repackages that tarball;
+#   cranky            the source package, built without its check();
+#   cranky-git        the package built from git, without its check();
+#   check-cranky      the check() of cranky, under makepkg;
+#   check-cranky-git  the check() of cranky-git, under makepkg.
 #
 # Every line a job writes is shown with its name in front, and kept in
 # target/release-check/logs/<job>.log. A failed job lets the others finish;
@@ -15,7 +17,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-names=(tarball cranky cranky-git)
+names=(tarball cranky cranky-git check-cranky check-cranky-git)
 logs=target/release-check/logs
 
 # One job's steps, with its output prefixed and logged.
@@ -23,7 +25,8 @@ run_job() {
 	local name=$1
 	case "${name}" in
 	tarball) scripts/release/build.sh && scripts/release/smoke.sh && scripts/release/aur.sh local cranky-bin ;;
-	*) scripts/release/aur.sh local "${name}" ;;
+	check-*) scripts/release/aur.sh check "${name#check-}" ;;
+	*) scripts/release/aur.sh local --nocheck "${name}" ;;
 	esac 2>&1 | tee "${logs}/${name}.log" | sed -u "s/^/[${name}] /"
 }
 

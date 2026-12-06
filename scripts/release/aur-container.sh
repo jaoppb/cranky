@@ -12,11 +12,16 @@
 #            /prepared/<package>. It builds nothing.
 #   build    reads /prepared, read-only here like every other mount. As root,
 #            it installs the dependencies every .SRCINFO there names; then it
-#            builds each package, installs it, starts the installed binary
-#            and removes it.
+#            builds each package with makepkg's --check or --nocheck, its
+#            second argument (without checkdepends for --nocheck), installs
+#            it, starts the installed binary and removes it.
+#   check    reads /prepared the same way and runs each package's prepare()
+#            and check() alone: build() and package() become no-ops, and
+#            nothing is archived or installed.
 set -euo pipefail
 
 phase=$1
+check_flag=${2:---check}
 
 # git: makepkg clones cranky-git's source to fill in its checksums, and in
 # git mode to resolve its pkgver.
@@ -80,9 +85,33 @@ prepare() {
 	chown -R --reference=/prepared "/prepared/${name}"
 }
 
-# Every dependency a .SRCINFO names, architecture-specific ones included.
+# Every dependency a .SRCINFO names, architecture-specific ones included;
+# checkdepends only when check() runs.
 dependencies_of() {
-	sed -n 's/^\t\(make\|check\)\{0,1\}depends\(_x86_64\)\{0,1\} = //p' "$1"
+	local kinds='make\|check'
+	if [[ "${check_flag}" == --nocheck ]]; then
+		kinds='make'
+	fi
+	sed -n "s/^\t\(${kinds}\)\{0,1\}depends\(_x86_64\)\{0,1\} = //p" "$1"
+}
+
+# The packages the prepare phase left, read from the read-only mount before
+# any build runs, with every dependency they name installed as root.
+prepared_packages() {
+	packages=()
+	for name in cranky cranky-bin cranky-git; do
+		if [[ -d "/prepared/${name}" ]]; then
+			packages+=("${name}")
+		fi
+	done
+	mapfile -t deps < <(
+		for name in "${packages[@]}"; do
+			dependencies_of "/prepared/${name}/.SRCINFO"
+		done
+	)
+	if ((${#deps[@]} > 0)); then
+		pacman -S --needed --noconfirm -- "${deps[@]}"
+	fi
 }
 
 # Build a package, install it, start the installed binary, then remove it:
@@ -92,13 +121,26 @@ install_and_start() {
 	stage "${name}" "/prepared/${name}/PKGBUILD"
 	(
 		cd "${work}/${name}"
-		sudo -u builder makepkg --noconfirm
+		sudo -u builder makepkg --noconfirm "${check_flag}"
 		# Not the -debug package makepkg may split off: those of cranky and
 		# cranky-git hold the same file.
 		pacman -U --noconfirm "./${name}"-[0-9]*.pkg.tar.zst
 	)
 	sudo -u builder /workspace/scripts/release/start.sh /usr/bin/cranky
 	pacman -R --noconfirm "${name}"
+}
+
+# Run a package's prepare() and check() under makepkg, exactly as a build
+# does: the functions defined last win when makepkg sources the PKGBUILD, so
+# build() and package() do nothing, and --noarchive writes no package.
+check_only() {
+	local name=$1
+	stage "${name}" "/prepared/${name}/PKGBUILD"
+	printf '\nbuild() { :; }\npackage() { :; }\n' >>"${work}/${name}/PKGBUILD"
+	(
+		cd "${work}/${name}"
+		sudo -u builder makepkg --noconfirm --check --noarchive
+	)
 }
 
 case "${phase}" in
@@ -117,28 +159,20 @@ prepare)
 	done
 	;;
 build)
-	# The packages the prepare phase left, read from the read-only mount
-	# before any build runs.
-	packages=()
-	for name in cranky cranky-bin cranky-git; do
-		if [[ -d "/prepared/${name}" ]]; then
-			packages+=("${name}")
-		fi
-	done
-	mapfile -t deps < <(
-		for name in "${packages[@]}"; do
-			dependencies_of "/prepared/${name}/.SRCINFO"
-		done
-	)
-	if ((${#deps[@]} > 0)); then
-		pacman -S --needed --noconfirm -- "${deps[@]}"
-	fi
+	prepared_packages
 	for name in "${packages[@]}"; do
 		install_and_start "${name}"
 	done
 	;;
+check)
+	check_flag=--check
+	prepared_packages
+	for name in "${packages[@]}"; do
+		check_only "${name}"
+	done
+	;;
 *)
-	echo "usage: $0 prepare|build" >&2
+	echo "usage: $0 prepare | build [--check|--nocheck] | check" >&2
 	exit 2
 	;;
 esac
