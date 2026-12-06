@@ -167,7 +167,7 @@ flake-update *inputs:
 bump-version version:
     ./scripts/bump-version.sh {{version}}
 
-# Build the release tarball outside Nix, start it on Arch and Debian, and build, install and start the three AUR packages, in parallel jobs as release-check.yml does (requires docker; logs in target/release-check/logs)
+# Build the release tarball outside Nix, start it on Arch and Debian, build, install and start the three AUR packages, and run the source packages' check(), in parallel jobs as release-check.yml does (requires docker; logs in target/release-check/logs)
 [group('release')]
 release-check:
     ./scripts/release/check.sh

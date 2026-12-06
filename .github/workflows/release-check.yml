@@ -27,7 +27,9 @@ concurrency:
 
 # The tarball and each source package build in jobs of their own, side by
 # side: the two source packages compile the project twice each (build() and
-# check()), so in sequence they made most of the wall-clock time (#175).
+# check()), so in sequence they made most of the wall-clock time (#175). Each
+# check() runs apart from its build() too, in the same clean Arch container
+# and under makepkg, so neither waits on the other (#210).
 jobs:
   tarball:
     runs-on: ubuntu-latest
@@ -65,4 +67,23 @@ jobs:
       - name: Build, install and start ${{ matrix.package }}
         env:
           PACKAGE: ${{ matrix.package }}
-        run: scripts/release/aur.sh local "${PACKAGE}"
+        run: scripts/release/aur.sh local --nocheck "${PACKAGE}"
+
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [cranky, cranky-git]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # cranky-git's pkgver() describes the commit from the tags.
+          fetch-depth: 0
+
+      - name: Run the unit tests of ${{ matrix.package }}'s check()
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: scripts/release/aur.sh check "${PACKAGE}"
