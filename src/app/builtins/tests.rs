@@ -675,11 +675,11 @@ fn test_watching_starts_even_when_no_module_directory_exists() {
 /// A text measurer that gives every character 7px and every line 16px.
 struct Glyphs;
 
-impl crate::shared::canvas::ports::text::TextMeasurer for Glyphs {
+impl cranky_canvas::ports::text::TextMeasurer for Glyphs {
     fn measure(
         &mut self,
         text: &str,
-        _font: crate::shared::canvas::ports::text::TextFont<'_>,
+        _font: cranky_canvas::ports::text::TextFont<'_>,
     ) -> cranky_primitives::geometry::Size {
         cranky_primitives::geometry::Size::new(
             u32::try_from(text.chars().count())

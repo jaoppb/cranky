@@ -12,7 +12,7 @@ mod report;
 mod styles;
 
 use super::{Cli, CliError};
-use crate::shared::canvas::adapters::font::CosmicFontValidatorAdapter;
+use cranky_canvas::adapters::font::CosmicFontValidatorAdapter;
 use cranky_config::adapters::ConfigAdapter;
 use cranky_config::domain::Config;
 use cranky_env::domain::AppEnvironment;

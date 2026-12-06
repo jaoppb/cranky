@@ -64,13 +64,13 @@ impl RoundedRect {
 
     /// The part of this rectangle that keeps its left edge and is `width` wide.
     #[must_use]
-    pub(crate) const fn with_width(self, width: LogicalPx) -> Self {
+    pub const fn with_width(self, width: LogicalPx) -> Self {
         Self { width, ..self }
     }
 
     /// The part of this rectangle that keeps its bottom edge and is `height` tall.
     #[must_use]
-    pub(crate) fn with_bottom_height(self, height: LogicalPx) -> Self {
+    pub fn with_bottom_height(self, height: LogicalPx) -> Self {
         Self {
             y: LogicalPx::new(self.y.value() + (self.height.value() - height.value())),
             height,
@@ -88,13 +88,15 @@ impl RoundedRect {
         self.y
     }
 
+    /// The width of the shape in logical pixels.
     #[must_use]
-    pub(crate) const fn width(&self) -> LogicalPx {
+    pub const fn width(&self) -> LogicalPx {
         self.width
     }
 
+    /// The height of the shape in logical pixels.
     #[must_use]
-    pub(crate) const fn height(&self) -> LogicalPx {
+    pub const fn height(&self) -> LogicalPx {
         self.height
     }
 
@@ -139,7 +141,7 @@ pub struct RgbaImage<'a> {
 impl<'a> RgbaImage<'a> {
     /// The image whose `size` pixels are `data`.
     #[must_use]
-    pub(crate) const fn new(data: &'a [u8], size: Size) -> Self {
+    pub const fn new(data: &'a [u8], size: Size) -> Self {
         Self { data, size }
     }
 

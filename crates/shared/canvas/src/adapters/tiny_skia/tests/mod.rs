@@ -6,7 +6,7 @@ mod pixels;
 mod placement;
 mod text;
 
-use crate::shared::canvas::ports::draw::PaintTarget;
+use crate::ports::draw::PaintTarget;
 use cranky_primitives::geometry::{Scale, Size};
 
 /// A target over all of `pixmap`, drawn into at `scale`.
@@ -21,7 +21,7 @@ fn sans_canvas<'a>(
     fonts: &'a mut super::canvas::FontCache,
 ) -> super::canvas::TinySkiaCosmicCanvas<'a> {
     use cranky_config::domain::{FontFamily, FontSize};
-    let font = crate::shared::canvas::ports::text::Font::new(
+    let font = crate::ports::text::Font::new(
         FontFamily::new("sans-serif".to_string()),
         FontSize::new(14.0),
     );

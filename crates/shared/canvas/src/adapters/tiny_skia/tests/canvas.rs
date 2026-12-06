@@ -1,10 +1,10 @@
 use super::{sans_canvas, target};
-use crate::shared::canvas::adapters::tiny_skia::canvas::FontCache;
-use crate::shared::canvas::adapters::tiny_skia::canvas::TinySkiaCanvasFactory;
-use crate::shared::canvas::adapters::tiny_skia::canvas::TinySkiaCosmicCanvas;
-use crate::shared::canvas::ports::canvas::Canvas;
-use crate::shared::canvas::ports::draw::{BorderStroke, PaintTarget, RoundedRect};
-use crate::shared::canvas::ports::text::Font;
+use crate::adapters::tiny_skia::canvas::FontCache;
+use crate::adapters::tiny_skia::canvas::TinySkiaCanvasFactory;
+use crate::adapters::tiny_skia::canvas::TinySkiaCosmicCanvas;
+use crate::ports::canvas::Canvas;
+use crate::ports::draw::{BorderStroke, PaintTarget, RoundedRect};
+use crate::ports::text::Font;
 use cranky_config::domain::{FontFamily, FontSize};
 use cranky_primitives::color::{Color, DrawingColor};
 use cranky_primitives::geometry::Rect;
@@ -44,7 +44,7 @@ fn test_canvas_draw_rect() {
 
 #[test]
 fn test_canvas_factory() {
-    use crate::shared::canvas::ports::canvas::CanvasFactory;
+    use crate::ports::canvas::CanvasFactory;
     let mut factory = TinySkiaCanvasFactory::new();
     let mut data = vec![0; 100 * 100 * 4];
     {

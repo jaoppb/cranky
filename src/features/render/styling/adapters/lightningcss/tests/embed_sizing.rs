@@ -5,8 +5,8 @@ use crate::features::render::styling::adapters::lightningcss::LightningCssAdapte
 use crate::features::render::styling::domain::{ClassNameList, CssLength, StyleSheetName};
 use crate::features::render::styling::ports::CssParserPort;
 use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
-use crate::shared::canvas::ports::text::TextFont;
-use crate::shared::canvas::ports::text::TextMeasurer;
+use cranky_canvas::ports::text::TextFont;
+use cranky_canvas::ports::text::TextMeasurer;
 use cranky_primitives::SizeConstraint;
 use cranky_primitives::geometry::{Position, Size};
 

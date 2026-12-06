@@ -3,8 +3,8 @@ use super::canvas::{FontCache, TinySkiaCosmicCanvas};
 use super::glyph::{PlacedGlyph, ShapingFont};
 use super::paint::get_paint;
 use super::physical_box::PhysicalBox;
-use crate::shared::canvas::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
-use crate::shared::canvas::ports::text::{TextPlacement, TextRun};
+use crate::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
+use crate::ports::text::{TextPlacement, TextRun};
 use cosmic_text::{Buffer, PhysicalGlyph, SwashContent};
 use cranky_primitives::color::DrawingColor;
 use cranky_primitives::geometry::{LogicalPx, Rect as LogicalRect, Scale, Size};
@@ -216,8 +216,8 @@ fn image_transform(area: LogicalRect, size: Size, scale: Scale) -> Transform {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::canvas::ports::text::Font;
-    use crate::shared::canvas::ports::text::TextFont;
+    use crate::ports::text::Font;
+    use crate::ports::text::TextFont;
     use cosmic_text::{CacheKey, CacheKeyFlags, Weight, fontdb};
     use cranky_config::domain::{FontFamily, FontSize};
 

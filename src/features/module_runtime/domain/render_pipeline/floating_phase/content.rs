@@ -9,8 +9,8 @@ use crate::features::render::layout_engine::ports::LayoutEnginePort;
 use crate::features::render::vdom::domain::{
     InteractionContext, NodePath, NodeRef, SurfaceSpace, resolve_segment,
 };
-use crate::shared::canvas::ports::canvas::CanvasFactory;
-use crate::shared::canvas::ports::text::Font;
+use cranky_canvas::ports::canvas::CanvasFactory;
+use cranky_canvas::ports::text::Font;
 use cranky_primitives::geometry::{Position, Rect, Scale};
 use cranky_primitives::{ChildSizesMap, MonitorId, PopupOffset, SizeConstraint};
 use std::collections::HashMap;
@@ -235,7 +235,7 @@ mod tests {
     use crate::features::module_runtime::test_support::MockCanvasFactory;
     use crate::features::render::layout_engine::domain::{NodePath, SurfaceSpace};
     use crate::features::render::styling::domain::ComputedStyle;
-    use crate::shared::canvas::ports::text::TextMeasurer;
+    use cranky_canvas::ports::text::TextMeasurer;
     use cranky_primitives::geometry::{Rect, Size};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};

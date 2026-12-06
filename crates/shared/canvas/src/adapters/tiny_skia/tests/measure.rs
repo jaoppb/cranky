@@ -1,8 +1,8 @@
 //! How the measurer turns shaped lines into a logical size.
-use crate::shared::canvas::adapters::tiny_skia::measurer::CosmicTextMeasurer;
-use crate::shared::canvas::ports::text::Font;
-use crate::shared::canvas::ports::text::TextFont;
-use crate::shared::canvas::ports::text::TextMeasurer;
+use crate::adapters::tiny_skia::measurer::CosmicTextMeasurer;
+use crate::ports::text::Font;
+use crate::ports::text::TextFont;
+use crate::ports::text::TextMeasurer;
 use cosmic_text::FontSystem;
 use cranky_config::domain::{FontFamily, FontSize};
 use cranky_primitives::geometry::{Scale, Size};

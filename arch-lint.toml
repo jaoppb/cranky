@@ -44,9 +44,6 @@ paths = ["src/adapters/**"]
 
 
 
-[[scopes]]
-name = "unit-canvas"
-paths = ["src/shared/canvas/**"]
 
 [[scopes]]
 name = "unit-events"
@@ -134,9 +131,6 @@ message = "The adapters layer must not depend on app (composition layer)."
 
 
 
-[[allow-dep]]
-from = "unit-canvas"
-to = ["shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-events"
@@ -144,7 +138,7 @@ to = ["shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-render"
-to = ["unit-canvas", "unit-events", "features", "shared", "domain", "ports", "adapters"]
+to = ["unit-events", "features", "shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-control"
@@ -168,7 +162,7 @@ to = ["unit-events", "features", "shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-module-runtime"
-to = ["unit-render", "unit-canvas", "unit-events", "features", "shared", "domain", "ports", "adapters"]
+to = ["unit-render", "unit-events", "features", "shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-scripting"
@@ -179,4 +173,4 @@ from = "unit-wayland"
 to = ["unit-module-runtime", "unit-render", "unit-events", "adapters-layer", "features", "shared", "domain", "ports", "adapters"]
 
 [[acyclic]]
-scopes = ["unit-canvas", "unit-events", "unit-render", "unit-control", "unit-metrics", "unit-mpris", "unit-systray", "unit-workspaces", "unit-module-runtime", "unit-scripting", "unit-wayland"]
+scopes = ["unit-events", "unit-render", "unit-control", "unit-metrics", "unit-mpris", "unit-systray", "unit-workspaces", "unit-module-runtime", "unit-scripting", "unit-wayland"]

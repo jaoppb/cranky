@@ -2,11 +2,11 @@
 //! to the drawing code that moves a single pixel fails here. A digest only changes with an
 //! intended change to how shapes are painted.
 use super::target;
-use crate::shared::canvas::adapters::tiny_skia::canvas::FontCache;
-use crate::shared::canvas::adapters::tiny_skia::canvas::TinySkiaCosmicCanvas;
-use crate::shared::canvas::ports::canvas::Canvas;
-use crate::shared::canvas::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
-use crate::shared::canvas::ports::text::Font;
+use crate::adapters::tiny_skia::canvas::FontCache;
+use crate::adapters::tiny_skia::canvas::TinySkiaCosmicCanvas;
+use crate::ports::canvas::Canvas;
+use crate::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
+use crate::ports::text::Font;
 use cranky_config::domain::{FontFamily, FontSize};
 use cranky_primitives::color::{Color, DrawingColor};
 use cranky_primitives::geometry::{LogicalPx, Position, Rect, Size};

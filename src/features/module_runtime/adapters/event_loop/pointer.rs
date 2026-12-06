@@ -4,10 +4,10 @@ use crate::features::module_runtime::domain::{PointerAction, PointerHandler};
 use crate::features::module_runtime::ports::{LayoutEventSender, ModuleInitError};
 use crate::features::render::layout_engine::domain::DisplayCommandSender;
 use crate::features::render::vdom::domain::UiCommandSender;
-use crate::shared::canvas::ports::canvas::CanvasFactory;
 use crate::shared::events::core::{
     InteractionEvent, PointerEvent, SurfaceKind, SurfaceLifecycleEvent,
 };
+use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_primitives::{FunctionName, ModuleId, MonitorId};
 
 impl<

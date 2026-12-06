@@ -5,7 +5,7 @@ use crate::features::render::layout_engine::domain::DisplayCommandSender;
 use crate::features::render::layout_engine::ports::LayoutEnginePort;
 use crate::features::render::vdom::domain::InteractionContext;
 use crate::features::render::vdom::domain::UiCommandSender;
-use crate::shared::canvas::ports::canvas::CanvasFactory;
+use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_primitives::geometry::Scale;
 use cranky_primitives::{
     ChildBounds, ModuleId, ModuleKey, MonitorFocus, MonitorId, SizeConstraint,

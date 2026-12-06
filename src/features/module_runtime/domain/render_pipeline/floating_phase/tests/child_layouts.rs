@@ -14,7 +14,7 @@ use crate::features::render::vdom::domain::{
     AnchorDirection, InteractedNodes, InteractionContext, NodePath, NodeRef, PanelLayer,
     SurfaceSpace,
 };
-use crate::shared::canvas::ports::text::TextMeasurer;
+use cranky_canvas::ports::text::TextMeasurer;
 use cranky_primitives::geometry::{Position, Rect, Scale, Size};
 use cranky_primitives::{
     ChildModuleLayout, LayoutSurface, ModuleKey, ModuleName, ModuleOptions, MonitorFocus, MonitorId,

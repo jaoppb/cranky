@@ -1,10 +1,10 @@
 //! Where the tiny-skia canvas puts each shape: position, size, radius and scale.
 use super::target;
-use crate::shared::canvas::adapters::tiny_skia::canvas::FontCache;
-use crate::shared::canvas::adapters::tiny_skia::canvas::TinySkiaCosmicCanvas;
-use crate::shared::canvas::ports::canvas::Canvas;
-use crate::shared::canvas::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
-use crate::shared::canvas::ports::text::Font;
+use crate::adapters::tiny_skia::canvas::FontCache;
+use crate::adapters::tiny_skia::canvas::TinySkiaCosmicCanvas;
+use crate::ports::canvas::Canvas;
+use crate::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
+use crate::ports::text::Font;
 use cranky_config::domain::{FontFamily, FontSize};
 use cranky_primitives::color::{Color, DrawingColor};
 use cranky_primitives::geometry::Rect;

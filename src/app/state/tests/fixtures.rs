@@ -12,8 +12,8 @@ use crate::features::module_runtime::ports::{
 use crate::features::module_runtime::test_support::MockSurfaceManager;
 use crate::features::render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
 use crate::features::render::vdom::domain::UiCommand;
-use crate::shared::canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use crate::shared::events::signals::SignalHub;
+use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use cranky_config::domain::Config;
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::{

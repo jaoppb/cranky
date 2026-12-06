@@ -3,8 +3,8 @@
 
 use crate::features::render::layout_engine::domain::{LayoutError, StyledNode};
 use crate::features::render::styling::domain::{ComputedStyle, Orientation};
-use crate::shared::canvas::ports::text::TextFont;
-use crate::shared::canvas::ports::text::TextMeasurer;
+use cranky_canvas::ports::text::TextFont;
+use cranky_canvas::ports::text::TextMeasurer;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::numeric::f64_to_f32;
 use taffy::TaffyTree;

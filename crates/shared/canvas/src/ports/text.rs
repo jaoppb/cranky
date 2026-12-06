@@ -22,13 +22,15 @@ impl<'a> TextFont<'a> {
         Self { family, size }
     }
 
+    /// The family the text asks for, or \`None\` for the canvas default.
     #[must_use]
-    pub(crate) const fn family(&self) -> Option<&'a FontFamily> {
+    pub const fn family(&self) -> Option<&'a FontFamily> {
         self.family
     }
 
+    /// The size the text asks for, or \`None\` for the canvas default.
     #[must_use]
-    pub(crate) const fn size(&self) -> Option<FontSize> {
+    pub const fn size(&self) -> Option<FontSize> {
         self.size
     }
 }
@@ -111,7 +113,7 @@ impl Font {
     /// default family at 14 logical pixels, shared so layout, painting and floating content
     /// always measure the same text the same way.
     #[must_use]
-    pub(crate) const fn fallback() -> Self {
+    pub const fn fallback() -> Self {
         Self::new(
             cranky_config::domain::FontFamily::new(String::new()),
             cranky_config::domain::FontSize::new(14.0),

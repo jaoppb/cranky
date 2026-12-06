@@ -2,13 +2,16 @@
 use cosmic_text::FontSystem;
 use cranky_config::ports::FontValidatorPort;
 
-pub(crate) struct CosmicFontValidatorAdapter {
+#[derive(Debug)]
+/// Checks font family names against the fonts cosmic-text finds on the system.
+pub struct CosmicFontValidatorAdapter {
     font_system: FontSystem,
 }
 
 impl CosmicFontValidatorAdapter {
+    /// A validator over the fonts the system provides.
     #[must_use]
-    pub(crate) fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             font_system: FontSystem::new(),
         }

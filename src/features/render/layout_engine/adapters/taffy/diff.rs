@@ -6,7 +6,7 @@ use super::style::node_to_style;
 use crate::features::render::layout_engine::domain::StyledNode;
 use crate::features::render::styling::domain::{Orientation, ProgressValue};
 use crate::features::render::vdom::domain::{NodeKey, TextContent};
-use crate::shared::canvas::ports::text::TextMeasurer;
+use cranky_canvas::ports::text::TextMeasurer;
 use cranky_primitives::geometry::Size;
 use std::collections::{HashMap, HashSet};
 use taffy::style::Style;
@@ -289,8 +289,8 @@ mod tests {
         ComputedStyle, CssLength, Orientation, ProgressValue,
     };
     use crate::features::render::vdom::domain::TextContent;
-    use crate::shared::canvas::ports::text::TextFont;
-    use crate::shared::canvas::ports::text::TextMeasurer;
+    use cranky_canvas::ports::text::TextFont;
+    use cranky_canvas::ports::text::TextMeasurer;
     use cranky_primitives::BinaryData;
     use cranky_primitives::geometry::Size;
     use taffy::tree::NodeId;

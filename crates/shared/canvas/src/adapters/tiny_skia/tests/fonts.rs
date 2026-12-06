@@ -1,14 +1,14 @@
 //! How the canvas, the measurer and the factory use their target, scale and default font.
 use super::target;
-use crate::shared::canvas::adapters::tiny_skia::canvas::FontCache;
-use crate::shared::canvas::adapters::tiny_skia::canvas::TinySkiaCanvasFactory;
-use crate::shared::canvas::adapters::tiny_skia::canvas::TinySkiaCosmicCanvas;
-use crate::shared::canvas::adapters::tiny_skia::measurer::CosmicTextMeasurer;
-use crate::shared::canvas::ports::canvas::{Canvas, CanvasFactory};
-use crate::shared::canvas::ports::draw::{BorderStroke, PaintTarget, RgbaImage, RoundedRect};
-use crate::shared::canvas::ports::text::Font;
-use crate::shared::canvas::ports::text::TextMeasurer;
-use crate::shared::canvas::ports::text::{TextFont, TextPlacement, TextRun};
+use crate::adapters::tiny_skia::canvas::FontCache;
+use crate::adapters::tiny_skia::canvas::TinySkiaCanvasFactory;
+use crate::adapters::tiny_skia::canvas::TinySkiaCosmicCanvas;
+use crate::adapters::tiny_skia::measurer::CosmicTextMeasurer;
+use crate::ports::canvas::{Canvas, CanvasFactory};
+use crate::ports::draw::{BorderStroke, PaintTarget, RgbaImage, RoundedRect};
+use crate::ports::text::Font;
+use crate::ports::text::TextMeasurer;
+use crate::ports::text::{TextFont, TextPlacement, TextRun};
 use cosmic_text::FontSystem;
 use cranky_config::domain::{FontFamily, FontSize};
 use cranky_primitives::TextAlignment;

@@ -1,8 +1,8 @@
 //! Text measurement with cosmic-text, so layout sizes text with the same fonts the canvas draws it
 //! with.
 use super::glyph::ShapingFont;
-use crate::shared::canvas::ports::text::Font;
-use crate::shared::canvas::ports::text::TextFont;
+use crate::ports::text::Font;
+use crate::ports::text::TextFont;
 use cosmic_text::FontSystem;
 use cranky_primitives::geometry::{PhysicalPx, Scale, Size};
 
@@ -29,7 +29,7 @@ impl<'a> CosmicTextMeasurer<'a> {
 
 use cranky_primitives::numeric::f32_to_u32;
 
-impl crate::shared::canvas::ports::text::TextMeasurer for CosmicTextMeasurer<'_> {
+impl crate::ports::text::TextMeasurer for CosmicTextMeasurer<'_> {
     fn measure(&mut self, text: &str, font: TextFont<'_>) -> Size {
         let buffer = ShapingFont::resolve(font, &self.default_font, self.scale)
             .shape(self.font_system, text);

@@ -6,8 +6,8 @@ use crate::features::render::layout_engine::domain::{
 };
 use crate::features::render::layout_engine::ports::LayoutEnginePort;
 use crate::features::render::styling::domain::{ComputedStyle, CssLength};
-use crate::shared::canvas::ports::text::TextFont;
-use crate::shared::canvas::ports::text::TextMeasurer;
+use cranky_canvas::ports::text::TextFont;
+use cranky_canvas::ports::text::TextMeasurer;
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::{ModuleKey, SizeConstraint};
 

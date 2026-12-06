@@ -1,0 +1,25 @@
+[package]
+name = "cranky-canvas"
+version.workspace = true
+description = "The canvas ports and the tiny-skia and cosmic-text adapters that paint and measure what a module renders"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cranky-config = { path = "../config" }
+cranky-primitives = { path = "../primitives" }
+tiny-skia.workspace = true
+cosmic-text.workspace = true
+
+[dev-dependencies]
+cranky-test-utils = { path = "../test-utils" }

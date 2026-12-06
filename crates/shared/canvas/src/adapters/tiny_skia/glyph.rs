@@ -3,7 +3,7 @@
 //! The font a run of text is shaped in, as both the canvas and the measurer shape it, and a
 //! rasterized glyph placed on the canvas, tinted with the text's paint.
 use super::paint::{get_family, get_paint};
-use crate::shared::canvas::ports::text::{Font, TextFont};
+use crate::ports::text::{Font, TextFont};
 use cosmic_text::{Attrs, Buffer, FontSystem, Metrics, PhysicalGlyph, Shaping, SwashImage};
 use cranky_primitives::color::DrawingColor;
 use cranky_primitives::geometry::{LogicalPx, Scale};

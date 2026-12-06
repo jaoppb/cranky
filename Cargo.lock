@@ -587,6 +587,7 @@ dependencies = [
  "clap",
  "cosmic-text",
  "cranky-assets",
+ "cranky-canvas",
  "cranky-config",
  "cranky-dbus",
  "cranky-embedded",
@@ -634,6 +635,17 @@ dependencies = [
  "cranky-embedded",
  "cranky-env",
  "cranky-test-utils",
+]
+
+[[package]]
+name = "cranky-canvas"
+version = "0.15.0"
+dependencies = [
+ "cosmic-text",
+ "cranky-config",
+ "cranky-primitives",
+ "cranky-test-utils",
+ "tiny-skia",
 ]
 
 [[package]]

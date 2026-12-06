@@ -15,7 +15,7 @@ use crate::features::module_runtime::ports::AnyModulePort;
 use crate::features::render::layout_engine::domain::RenderNode;
 use crate::features::render::layout_engine::ports::LayoutEnginePort;
 use crate::features::render::vdom::domain::{InteractionContext, VNode};
-use crate::shared::canvas::ports::canvas::CanvasFactory;
+use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::{ChildSizesMap, MonitorId};

@@ -2,9 +2,9 @@
 //!
 //! With the font cache it paints with, and the factory that builds a canvas over it.
 use super::measurer::CosmicTextMeasurer;
-use crate::shared::canvas::ports::canvas::{Canvas, CanvasFactory};
-use crate::shared::canvas::ports::draw::{BorderStroke, PaintTarget, RgbaImage, RoundedRect};
-use crate::shared::canvas::ports::text::{Font, TextPlacement, TextRun};
+use crate::ports::canvas::{Canvas, CanvasFactory};
+use crate::ports::draw::{BorderStroke, PaintTarget, RgbaImage, RoundedRect};
+use crate::ports::text::{Font, TextPlacement, TextRun};
 use cosmic_text::{FontSystem, SwashCache};
 use cranky_primitives::color::DrawingColor;
 use cranky_primitives::geometry::{Rect, Scale};
@@ -115,7 +115,7 @@ impl CanvasFactory for TinySkiaCanvasFactory {
         &mut self,
         scale: Scale,
         font: Font,
-    ) -> impl crate::shared::canvas::ports::text::TextMeasurer + '_ {
+    ) -> impl crate::ports::text::TextMeasurer + '_ {
         CosmicTextMeasurer::new(&mut self.fonts.font_system, scale, font)
     }
 }

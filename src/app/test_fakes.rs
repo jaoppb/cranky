@@ -10,10 +10,10 @@ use crate::features::render::layout_engine::domain::{DisplayCommand, FloatingKin
 use crate::features::render::styling::domain::StyleSheetName;
 use crate::features::render::vdom::domain::UiCommand;
 use crate::features::systray::ports::{SniPort, SniPortError};
-use crate::shared::canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use crate::shared::events::signals::SignalKind;
 use crate::shared::events::state::systray::{SystrayActionCall, SystrayId};
 use async_trait::async_trait;
+use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use cranky_config::domain::Config;
 use cranky_dbus::subscription_manager::DbusSubscriptionManager;
 use cranky_primitives::{ModuleId, ModuleKey, ModuleName};

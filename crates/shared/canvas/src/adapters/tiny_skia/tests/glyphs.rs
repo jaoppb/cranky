@@ -1,8 +1,8 @@
 //! Pins how glyphs are composited: gradient text, and the alpha of fully covered pixels.
 use super::sans_canvas;
-use crate::shared::canvas::adapters::tiny_skia::canvas::FontCache;
-use crate::shared::canvas::ports::canvas::Canvas;
-use crate::shared::canvas::ports::text::{TextFont, TextPlacement, TextRun};
+use crate::adapters::tiny_skia::canvas::FontCache;
+use crate::ports::canvas::Canvas;
+use crate::ports::text::{TextFont, TextPlacement, TextRun};
 use cranky_primitives::TextAlignment;
 use cranky_primitives::color::{Color, DrawingColor};
 use cranky_primitives::geometry::Position;

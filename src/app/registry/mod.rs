@@ -296,7 +296,7 @@ impl ModuleRegistry {
     /// lazy spawn happens mid-session, in the middle of some other module's
     /// render, and must not bring the bar down.
     fn spawn_module_lazy<
-        Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
+        Fact: cranky_canvas::ports::canvas::CanvasFactory + 'static,
         LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
         DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
         US: crate::features::render::vdom::domain::UiCommandSender + 'static,
@@ -335,7 +335,7 @@ impl ModuleRegistry {
     /// built from the sheets the module declares. Returns the sender its
     /// layout goes through and the actor's task.
     fn spawn_site_actor<
-        Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
+        Fact: cranky_canvas::ports::canvas::CanvasFactory + 'static,
         LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
         DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
         US: crate::features::render::vdom::domain::UiCommandSender + 'static,
@@ -377,7 +377,7 @@ impl ModuleRegistry {
     /// The context reads its layout from a new channel, whose sender comes
     /// back with it for whoever lays the module out.
     fn build_site_context<
-        Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
+        Fact: cranky_canvas::ports::canvas::CanvasFactory + 'static,
         LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
         DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
         US: crate::features::render::vdom::domain::UiCommandSender + 'static,
@@ -577,7 +577,7 @@ impl crate::features::module_runtime::ports::LayoutSender for WatchLayoutSender 
 
 #[async_trait::async_trait]
 impl<
-    Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
+    Fact: cranky_canvas::ports::canvas::CanvasFactory + 'static,
     LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
     DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
     US: crate::features::render::vdom::domain::UiCommandSender + 'static,

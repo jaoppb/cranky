@@ -17,9 +17,9 @@ use crate::features::module_runtime::ports::LayoutEvent;
 use crate::features::render::layout_engine::domain::DisplayCommand;
 use crate::features::render::styling::domain::StylingError;
 use crate::features::render::vdom::domain::UiCommand;
-use crate::shared::canvas::adapters::font::CosmicFontValidatorAdapter;
 use crate::shared::events::signals::SignalHub;
 use channels::BootChannels;
+use cranky_canvas::adapters::font::CosmicFontValidatorAdapter;
 use cranky_config::adapters::ConfigAdapter;
 use cranky_env::domain::AppEnvironment;
 use cranky_env::ports::EnvironmentPort;
@@ -36,7 +36,7 @@ use watchers::start_file_watchers;
 /// senders of the boot channels.
 type BarApp = CrankyApp<
     crate::app::registry::ModuleRegistry,
-    crate::shared::canvas::adapters::tiny_skia::TinySkiaCanvasFactory,
+    cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory,
     mpsc::Sender<LayoutEvent>,
     mpsc::Sender<DisplayCommand>,
     mpsc::Sender<UiCommand>,

@@ -8,7 +8,7 @@ use super::tree_builder::size_to_dimension;
 use crate::features::render::layout_engine::domain::{
     LayoutError, LayoutRoot, RenderNode, StyledNode,
 };
-use crate::shared::canvas::ports::text::TextMeasurer;
+use cranky_canvas::ports::text::TextMeasurer;
 use cranky_primitives::SizeConstraint;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::numeric::f32_to_u32;

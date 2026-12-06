@@ -12,8 +12,8 @@ use crate::features::render::styling::domain::{
     ComputedStyle, CssLength, DisplayMode, GridAutoFlow, GridLinePlacement, GridPlacement,
     GridTrack,
 };
-use crate::shared::canvas::ports::text::TextFont;
-use crate::shared::canvas::ports::text::TextMeasurer;
+use cranky_canvas::ports::text::TextFont;
+use cranky_canvas::ports::text::TextMeasurer;
 use cranky_primitives::ModuleKey;
 use cranky_primitives::geometry::Size;
 use taffy::style::{Display, Style};

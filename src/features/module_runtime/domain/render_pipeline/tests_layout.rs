@@ -8,7 +8,7 @@ use crate::features::module_runtime::test_support::{
 use crate::features::render::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode};
 use crate::features::render::layout_engine::ports::LayoutEnginePort;
 use crate::features::render::vdom::domain::{ElementSelectors, Interactions, TextContent, VNode};
-use crate::shared::canvas::ports::text::TextMeasurer;
+use cranky_canvas::ports::text::TextMeasurer;
 use cranky_primitives::MonitorId;
 use cranky_test_utils::capture_logs;
 

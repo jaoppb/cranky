@@ -12,7 +12,7 @@ use crate::features::render::vdom::domain::{ElementSelectors, Interactions};
 use crate::features::render::vdom::domain::{
     InteractedNodes, InteractionContext, NodePath, NodeRef, SurfaceSpace, VNode,
 };
-use crate::shared::canvas::ports::text::TextMeasurer;
+use cranky_canvas::ports::text::TextMeasurer;
 use cranky_primitives::geometry::{Position, Rect, Scale, Size};
 use cranky_primitives::{MonitorFocus, MonitorId};
 
