@@ -70,7 +70,7 @@ pub fn run() -> Result<(), BootError> {
 /// Returns a [`BootError`] when the environment cannot be read, no bar listens on the instance's
 /// socket, or the bar refuses the command.
 fn send_control_command(cli: &Cli, command: &ControlCommand) -> Result<(), BootError> {
-    let env_adapter = crate::shared::env::adapters::system::OsEnvironmentAdapter;
+    let env_adapter = crate::shared::env::adapters::OsEnvironmentAdapter;
     let app_env = cli.apply(env_adapter.read_environment()?)?;
     control::send_command(&app_env, command)
 }
@@ -82,7 +82,7 @@ fn send_control_command(cli: &Cli, command: &ControlCommand) -> Result<(), BootE
 /// Returns a [`BootError`] on the failures [`run`] lists.
 fn run_bar(cli: &Cli) -> Result<(), BootError> {
     build_runtime()?.block_on(async {
-        let env_adapter = crate::shared::env::adapters::system::OsEnvironmentAdapter;
+        let env_adapter = crate::shared::env::adapters::OsEnvironmentAdapter;
         let app_env = Arc::new(cli.apply(env_adapter.read_environment()?)?);
 
         let _guard = init_tracing(&app_env);
@@ -129,7 +129,7 @@ fn run_bar(cli: &Cli) -> Result<(), BootError> {
 /// Returns a [`BootError`] when the environment or the command line cannot be read or stdout
 /// cannot be written; a closed pipe, as in `cranky module list | head`, is not an error.
 fn run_inspect(cli: &Cli, inspect: Inspect) -> Result<(), BootError> {
-    let env_adapter = crate::shared::env::adapters::system::OsEnvironmentAdapter;
+    let env_adapter = crate::shared::env::adapters::OsEnvironmentAdapter;
     let output = cli.inspect(env_adapter.read_environment()?, inspect)?;
     print_output(&output)
 }
@@ -142,7 +142,7 @@ fn run_inspect(cli: &Cli, inspect: Inspect) -> Result<(), BootError> {
 /// Returns a [`BootError`] when the environment cannot be read, a name is unknown, a file exists
 /// without `--force`, or a file cannot be written.
 fn run_eject(cli: &Cli, eject: &Eject) -> Result<(), BootError> {
-    let env_adapter = crate::shared::env::adapters::system::OsEnvironmentAdapter;
+    let env_adapter = crate::shared::env::adapters::OsEnvironmentAdapter;
     let output = cli.eject(env_adapter.read_environment()?, eject)?;
     print_output(&output)
 }
@@ -154,7 +154,7 @@ fn run_eject(cli: &Cli, eject: &Eject) -> Result<(), BootError> {
 /// Returns a [`BootError`] when the environment or the command line cannot be read, stdout cannot
 /// be written, or [`BootError::Check`] when the setup has problems.
 fn run_check(cli: &Cli, format: Format) -> Result<(), BootError> {
-    let env_adapter = crate::shared::env::adapters::system::OsEnvironmentAdapter;
+    let env_adapter = crate::shared::env::adapters::OsEnvironmentAdapter;
     let report = cli.check(env_adapter.read_environment()?)?;
     print_output(&report.render(format))?;
     check_result(&report)

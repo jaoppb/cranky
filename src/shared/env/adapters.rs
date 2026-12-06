@@ -1,6 +1,8 @@
-//! Reads `HOME`, `XDG_CACHE_HOME`, `XDG_CONFIG_HOME`, `XDG_RUNTIME_DIR`, `RUST_LOG` and
-//! `HYPRLAND_INSTANCE_SIGNATURE` and `WAYLAND_DISPLAY` from the process environment, with fallbacks for the optional
-//! ones.
+//! Implementations of the environment port.
+//!
+//! Reads `HOME`, `XDG_CACHE_HOME`, `XDG_CONFIG_HOME`, `XDG_RUNTIME_DIR`, `RUST_LOG`,
+//! `HYPRLAND_INSTANCE_SIGNATURE` and `WAYLAND_DISPLAY` from the process environment, with
+//! fallbacks for the optional ones.
 use crate::shared::env::domain::{
     AppEnvironment, BaseDirectories, CrankyConfigDir, HomeDir, HyprlandInstanceSignature, RustLog,
     XdgCacheHome, XdgDirs, XdgRuntimeDir,
