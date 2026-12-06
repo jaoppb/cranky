@@ -4,9 +4,9 @@
 # release and git modes, read-only at /sources. makepkg refuses to run as
 # root, so it runs as an unprivileged user with no sudo.
 #
-#   prepare  copies each PKGBUILD of the mode (cranky and cranky-bin in
-#            release mode, cranky-git alone in git mode, all three in local
-#            mode), points it at the local sources in local mode, resolves
+#   prepare  copies the PKGBUILD of each package PACKAGE_NAMES lists (aur.sh
+#            picks them from the mode and, in local mode, its arguments),
+#            points it at the local sources in local mode, resolves
 #            cranky-git's pkgver in git mode, fills in its checksums and
 #            writes its .SRCINFO, and leaves the two files in
 #            /prepared/<package>. It builds nothing.
@@ -103,13 +103,18 @@ install_and_start() {
 
 case "${phase}" in
 prepare)
-	if [[ "${MODE}" != git ]]; then
-		prepare cranky PKGBUILD
-		prepare cranky-bin PKGBUILD-bin
-	fi
-	if [[ "${MODE}" != release ]]; then
-		prepare cranky-git PKGBUILD-git
-	fi
+	read -ra names <<<"${PACKAGE_NAMES}"
+	for name in "${names[@]}"; do
+		case "${name}" in
+		cranky) prepare cranky PKGBUILD ;;
+		cranky-bin) prepare cranky-bin PKGBUILD-bin ;;
+		cranky-git) prepare cranky-git PKGBUILD-git ;;
+		*)
+			echo "error: unknown package ${name}" >&2
+			exit 2
+			;;
+		esac
+	done
 	;;
 build)
 	# The packages the prepare phase left, read from the read-only mount
