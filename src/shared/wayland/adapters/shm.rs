@@ -1,13 +1,14 @@
-//! A two-slot shared-memory buffer, so one slot can be drawn while the compositor still reads the
-//! other.
-use super::slot::{BufferSlot, BufferUserData};
+//! Double-buffered `wl_shm` pixel buffers that bar, module and popup surfaces attach.
+//!
+//! A two-slot buffer lets one slot be drawn while the compositor still reads the other; each slot
+//! is a `wl_buffer` that carries the busy flag its release event clears.
 use crate::shared::primitives::geometry::Size;
 use cranky_unsafe::SharedMapping;
 use std::io::Result;
 use std::os::fd::AsFd;
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use wayland_client::QueueHandle;
 use wayland_client::protocol::wl_shm::WlShm;
 use wayland_client::protocol::wl_shm_pool::WlShmPool;
@@ -197,4 +198,146 @@ where
         BufferUserData::new(busy.clone()),
     );
     BufferSlot::new(buffer, busy)
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct BufferUserData {
+    busy: Arc<AtomicBool>,
+}
+
+impl BufferUserData {
+    #[must_use]
+    pub(crate) const fn new(busy: Arc<AtomicBool>) -> Self {
+        Self { busy }
+    }
+
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn is_busy(&self) -> bool {
+        self.busy.load(Ordering::Acquire)
+    }
+
+    /// Frees the buffer for drawing again: the compositor released it.
+    pub(crate) fn mark_released(&self) {
+        self.busy.store(false, Ordering::Release);
+    }
+}
+
+pub(in crate::shared::wayland::adapters) struct BufferSlot {
+    buffer: wayland_client::protocol::wl_buffer::WlBuffer,
+    busy: Arc<AtomicBool>,
+}
+
+impl BufferSlot {
+    #[must_use]
+    pub(crate) const fn new(
+        buffer: wayland_client::protocol::wl_buffer::WlBuffer,
+        busy: Arc<AtomicBool>,
+    ) -> Self {
+        Self { buffer, busy }
+    }
+
+    #[must_use]
+    pub(crate) const fn buffer(&self) -> &wayland_client::protocol::wl_buffer::WlBuffer {
+        &self.buffer
+    }
+
+    #[must_use]
+    pub(crate) fn is_busy(&self) -> bool {
+        self.busy.load(Ordering::Acquire)
+    }
+
+    /// Holds the buffer until the compositor releases it: it was just handed over for display.
+    pub(crate) fn mark_busy(&self) {
+        self.busy.store(true, Ordering::Release);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BufferSlot, BufferUserData};
+    use cranky_unsafe::SharedMapping;
+    use std::path::Path;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    #[test]
+    fn test_buffer_user_data_and_busy_state() {
+        let busy = Arc::new(AtomicBool::new(false));
+        let user_data = BufferUserData::new(busy.clone());
+        let slot = slot_sharing(busy.clone());
+
+        assert!(!user_data.is_busy());
+        assert!(!busy.load(Ordering::SeqCst));
+
+        slot.mark_busy();
+        assert!(user_data.is_busy());
+        assert!(busy.load(Ordering::SeqCst));
+
+        let cloned_data = user_data.clone();
+        assert!(cloned_data.is_busy());
+
+        user_data.mark_released();
+        assert!(!user_data.is_busy());
+        assert!(!cloned_data.is_busy());
+    }
+
+    /// A slot over an inert `wl_buffer`, sharing the busy flag `busy`.
+    fn slot_sharing(busy: Arc<AtomicBool>) -> BufferSlot {
+        let (client, _server) = std::os::unix::net::UnixStream::pair().unwrap();
+        let backend = wayland_client::backend::Backend::connect(client).unwrap();
+        let buffer =
+            <wayland_client::protocol::wl_buffer::WlBuffer as wayland_client::Proxy>::inert(
+                backend.downgrade(),
+            );
+        BufferSlot::new(buffer, busy)
+    }
+
+    /// The slot marks its buffer busy on hand-over; the release event, through the user data sharing
+    /// the flag, frees it again.
+    #[test]
+    fn test_slot_busy_until_release() {
+        let busy = Arc::new(AtomicBool::new(false));
+        let slot = slot_sharing(busy.clone());
+        let user_data = BufferUserData::new(busy);
+        assert!(!slot.is_busy());
+        slot.mark_busy();
+        assert!(slot.is_busy());
+        assert!(user_data.is_busy());
+        user_data.mark_released();
+        assert!(!slot.is_busy());
+    }
+
+    #[test]
+    fn test_double_buffering_memory_slicing_simulation() {
+        let tmp = Path::new("/tmp");
+        let width = 10u32;
+        let height = 10u32;
+        let frame_size = usize::try_from(width.saturating_mul(height).saturating_mul(4)).unwrap();
+        let total_size = frame_size.saturating_mul(2);
+
+        let (mut shm, _file) = SharedMapping::create(total_size, tmp).unwrap();
+        assert_eq!(shm.bytes_mut().len(), total_size);
+
+        // Slot 0 write
+        let back_index_0 = 0;
+        let offset_0 = back_index_0 * frame_size;
+        let slot_0 = &mut shm.bytes_mut()[offset_0..offset_0 + frame_size];
+        slot_0.fill(0xAA);
+
+        // Slot 1 write
+        let back_index_1 = 1;
+        let offset_1 = back_index_1 * frame_size;
+        let slot_1 = &mut shm.bytes_mut()[offset_1..offset_1 + frame_size];
+        slot_1.fill(0xBB);
+
+        // Verify slot 0 and slot 1 do not overlap or overwrite each other
+        let full = shm.bytes_mut();
+        assert!(full[..frame_size].iter().all(|&byte| byte == 0xAA));
+        assert!(
+            full[frame_size..total_size]
+                .iter()
+                .all(|&byte| byte == 0xBB)
+        );
+    }
 }

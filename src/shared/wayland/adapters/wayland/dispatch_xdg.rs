@@ -67,7 +67,7 @@ fn mark_configured_and_repaint(floating: &mut FloatingSurface) {
     tracing::debug!("Repainting floating surface on configure");
     floating.configure.mark_configured();
     let scale = floating.scale;
-    super::floating_composite::repaint(floating, scale);
+    super::floating_surface::repaint(floating, scale);
 }
 
 impl Dispatch<XdgPopup, ()> for WaylandState {
@@ -106,10 +106,10 @@ fn on_popup_done(state: &mut WaylandState, xdg_popup: &XdgPopup) {
     else {
         return;
     };
-    super::floating_teardown::teardown_floating(
+    super::floating_lifecycle::teardown_floating(
         state,
         &kind,
-        super::floating_teardown::TeardownCause::External,
+        super::floating_lifecycle::TeardownCause::External,
     );
 }
 
@@ -141,9 +141,9 @@ mod tests {
     use crate::shared::wayland::adapters::wayland::floating_anchor::{
         AnchorInfo, FloatingParentRole,
     };
-    use crate::shared::wayland::adapters::wayland::floating_composite::repaint;
-    use crate::shared::wayland::adapters::wayland::floating_setup::{
-        FloatingFrame, FloatingPlacement, update_existing_floating,
+    use crate::shared::wayland::adapters::wayland::floating_lifecycle::update_existing_floating;
+    use crate::shared::wayland::adapters::wayland::floating_surface::{
+        FloatingFrame, FloatingPlacement, repaint,
     };
     use crate::shared::wayland::adapters::wayland::state::WaylandState;
     use crate::shared::wayland::adapters::wayland::tests::fixture::wire::id;

@@ -1,3 +1,6 @@
+//! The bar's pure model: its laid-out module bounds and slot packing, and which surface a module's
+//! own subsurface is parented to.
+use crate::features::layout_engine::domain::FloatingKind;
 use crate::shared::config::domain::Config;
 #[cfg(test)]
 use crate::shared::config::domain::RootConfig;
@@ -240,6 +243,23 @@ impl SlotRow<'_> {
         let center_width = widths.saturating_add(gap_count.saturating_mul(Self::GAP));
         self.pack_from(ids, (self.width.saturating_sub(center_width)) / 2)
     }
+}
+
+/// Which physical Wayland surface a module's own subsurface is parented to.
+///
+/// Replaces the old `parent_id: Option<ModuleId>` on `SurfaceCommand`, which
+/// only distinguished "has a parent" from "is the root" and always parented
+/// a child to `bar.surface` regardless of where it was actually embedded
+/// (gap 4). `None` on `SurfaceCommand` still means "no parent at all" — the
+/// root module painting its own layer-surface buffer directly.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum SurfaceParent {
+    /// A child embedded in the bar's own tree — parented to `bar.surface`,
+    /// exactly as every module-in-a-bar has always worked.
+    Bar,
+    /// A child embedded inside a popup, panel or tooltip — parented to that
+    /// floating surface instead.
+    Floating(FloatingKind),
 }
 
 #[cfg(test)]

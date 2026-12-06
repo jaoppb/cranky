@@ -10,7 +10,7 @@ use crate::shared::primitives::geometry::{Scale, Size};
 use crate::shared::primitives::{ModuleId, MonitorId};
 use crate::shared::wayland::adapters::shm::{ShmBuffer, ShmSource};
 use crate::shared::wayland::composite::CompositeLayers;
-use crate::shared::wayland::composite::route::PointerTarget;
+use crate::shared::wayland::composite::PointerTarget;
 use crate::shared::wayland::ports::DisplayServerError;
 use std::collections::HashMap;
 use std::sync::Arc;

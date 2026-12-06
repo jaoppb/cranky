@@ -1,25 +1,27 @@
-//! One module frame on its own subsurface: what showing it takes, and the
-//! creating, resizing, moving and committing of that subsurface.
-mod parent;
-
+//! One module frame on its own subsurface: what showing it takes, the creating, resizing, moving
+//! and committing of that subsurface, and where it goes: its parent surface and that parent's
+//! module surfaces.
 use super::super::command::SurfaceCommand;
 use super::super::input_region::{is_click_through, set_empty_input_region};
 use super::super::state::{WaylandState, allocate_buffer};
 use super::super::types::ModuleSurface;
 use super::{attach_and_commit, bar_index, copy_surface_data};
+use crate::features::layout_engine::domain::FloatingKind;
 use crate::shared::events::core::SurfaceKind;
+use crate::shared::primitives::ModuleId;
 use crate::shared::primitives::geometry::Size;
 use crate::shared::wayland::adapters::shm::{ShmBuffer, ShmSource};
-use crate::shared::wayland::composite::route::PointerTarget;
+use crate::shared::wayland::composite::PointerTarget;
+use crate::shared::wayland::domain::SurfaceParent;
 use crate::shared::wayland::ports::DisplayServerError;
-use crate::shared::wayland::surface_parent::SurfaceParent;
+use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::path::PathBuf;
 use wayland_client::QueueHandle;
-use wayland_client::protocol::{
-    wl_compositor::WlCompositor, wl_shm::WlShm, wl_subcompositor::WlSubcompositor,
-    wl_surface::WlSurface,
-};
+use wayland_client::protocol::wl_compositor::WlCompositor;
+use wayland_client::protocol::wl_shm::WlShm;
+use wayland_client::protocol::wl_subcompositor::WlSubcompositor;
+use wayland_client::protocol::wl_surface::WlSurface;
 
 /// One module frame for a subsurface, with what showing it takes: its
 /// parent, its bar and that bar's scale, the globals and the queue.
@@ -158,4 +160,58 @@ fn owned_global<T: Clone>(global: Option<&T>, name: &str) -> Result<T, DisplaySe
     global
         .cloned()
         .ok_or_else(|| DisplayServerError::Internal(format!("{name} not bound")))
+}
+
+impl SubsurfaceFrame<'_> {
+    /// The module surfaces of the frame's parent: its bar's, or the floating
+    /// surface's it is embedded in; `None` while that surface does not exist.
+    pub(super) fn module_surfaces_mut<'s>(
+        &self,
+        state: &'s mut WaylandState,
+    ) -> Option<&'s mut HashMap<ModuleId, ModuleSurface>> {
+        match self.parent {
+            SurfaceParent::Bar => state
+                .bars
+                .get_mut(self.bar_index)
+                .map(|bar| &mut bar.module_surfaces),
+            SurfaceParent::Floating(kind) => state
+                .floating_surfaces
+                .get_mut(kind)
+                .map(|floating| &mut floating.module_surfaces),
+        }
+    }
+
+    /// The surface the frame's subsurface should be parented to, plus the
+    /// `SurfaceKind` to record for it in `surface_to_id` — `None` for a
+    /// tooltip child, which (like the tooltip's own surface in
+    /// `setup_new_floating`) gets no pointer routing today. `None` overall
+    /// means the parent isn't ready yet (a popup not yet shown, or already
+    /// torn down).
+    ///
+    /// The kind is always `SurfaceKind::Bar` when present: it names which of
+    /// the *child's* trees to hit-test, and a child's own subsurface always
+    /// shows its main tree, whatever it happens to be parented to. Recording
+    /// the parent's kind instead would hit-test the child's own (empty) popup
+    /// tree, so clicks inside an embedded module would never land.
+    pub(super) fn parent_surface(
+        &self,
+        state: &WaylandState,
+    ) -> Option<(WlSurface, Option<SurfaceKind>)> {
+        match self.parent {
+            SurfaceParent::Bar => state
+                .bars
+                .get(self.bar_index)
+                .map(|bar| (bar.surface.clone(), Some(SurfaceKind::Bar))),
+            SurfaceParent::Floating(kind) => {
+                let surface_kind = match kind {
+                    FloatingKind::Popup(_) | FloatingKind::Panel(_) => Some(SurfaceKind::Bar),
+                    FloatingKind::Tooltip => None,
+                };
+                state
+                    .floating_surfaces
+                    .get(kind)
+                    .map(|floating| (floating.surface.clone(), surface_kind))
+            }
+        }
+    }
 }

@@ -3,8 +3,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use crate::shared::primitives::{ModuleId, MonitorId};
+use crate::shared::wayland::adapters::wayland::adapter::WaylandSurfaceManager;
 use crate::shared::wayland::adapters::wayland::command::SurfaceCommand;
-use crate::shared::wayland::adapters::wayland::surface_manager::WaylandSurfaceManager;
 use crate::shared::wayland::ports::SurfaceManagerPort;
 use tokio::sync::mpsc::Receiver;
 

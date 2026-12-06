@@ -13,8 +13,8 @@ use crate::shared::wayland::adapters::wayland::tests::fixture::wire::{Request, d
 use crate::shared::wayland::adapters::wayland::tests::fixture::{
     Fake, lose_runtime_dir, popup_kind, solid,
 };
+use crate::shared::wayland::domain::SurfaceParent;
 use crate::shared::wayland::ports::DisplayServerError;
-use crate::shared::wayland::surface_parent::SurfaceParent;
 
 /// `wl_subsurface.set_position`.
 const SET_POSITION: u16 = 1;

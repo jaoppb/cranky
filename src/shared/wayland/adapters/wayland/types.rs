@@ -1,5 +1,5 @@
 //! The surfaces the Wayland state keeps per output: bars, module subsurfaces and floating popups.
-use super::floating_bounds::ChildPlacement;
+use super::floating_anchor::ChildPlacement;
 use crate::shared::config::domain::MarginConfig;
 use crate::shared::primitives::ModuleId;
 use crate::shared::primitives::geometry::{Position, Size};
