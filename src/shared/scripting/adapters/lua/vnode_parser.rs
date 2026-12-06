@@ -1,8 +1,17 @@
 //! Turns the tables a Lua `render()` returns into a `VNode` tree.
-use super::parser_kinds::{parse_module_params, parse_progress_bar};
-use super::parser_props::{parse_common_props, parse_image_data_and_size, parse_text_content};
-use super::userdata::LuaVNode;
-use crate::features::vdom::domain::{ImageContent, TextContent, VNode};
+//!
+//! It reads the node kinds, the fields particular to a progress bar or an embedded module, and the
+//! popup a table describes.
+use super::convert::{LuaPopup, LuaVNode};
+use super::parser_props::{
+    parse_common_props, parse_image_data_and_size, parse_module_options, parse_text_content,
+};
+use crate::features::styling::domain::{Orientation, ProgressValue};
+use crate::features::vdom::domain::{
+    AnchorDirection, ImageContent, ModuleParams, PopupOffset, PopupSpec, ProgressBar, TextContent,
+    VNode,
+};
+use crate::shared::primitives::{ModuleInstanceId, ModuleName};
 use mlua::{Lua, LuaSerdeExt};
 
 pub(super) fn parse_table_children(lua: &Lua, table: &mlua::Table) -> mlua::Result<Vec<VNode>> {
@@ -60,5 +69,110 @@ pub(crate) fn value_to_vnode(lua: &Lua, val: mlua::Value) -> mlua::Result<VNode>
         }
         mlua::Value::Table(table) => table_to_vnode(lua, table),
         other => lua.from_value::<VNode>(other),
+    }
+}
+
+/// The progress bar `table` describes: its `value`, empty when unset, along its `orientation`.
+pub(super) fn parse_progress_bar(table: &mlua::Table) -> mlua::Result<ProgressBar> {
+    let value_num = table.get::<Option<f32>>("value")?.unwrap_or(0.0);
+    let orientation_str = table
+        .get::<Option<String>>("orientation")?
+        .unwrap_or_default();
+    Ok(ProgressBar::new(
+        ProgressValue::new(value_num).unwrap_or_default(),
+        orientation_named(&orientation_str),
+    ))
+}
+
+/// The orientation `name` names in any case: vertical for `"vertical"`, horizontal otherwise.
+pub(super) fn orientation_named(name: &str) -> Orientation {
+    match name.to_lowercase().as_str() {
+        "vertical" => Orientation::Vertical,
+        _ => Orientation::Horizontal,
+    }
+}
+
+/// The module `table` embeds: its `name`, which it must have, its `instance_id` and `options`.
+pub(super) fn parse_module_params(lua: &Lua, table: &mlua::Table) -> mlua::Result<ModuleParams> {
+    let name_str = table.get::<String>("name")?;
+    let instance_id_str = table.get::<Option<String>>("instance_id")?;
+    let options = parse_module_options(lua, table)?;
+    Ok(ModuleParams::new(
+        ModuleName::new(name_str),
+        instance_id_str.map(ModuleInstanceId::new),
+        options,
+    ))
+}
+
+fn parse_offset(table: &mlua::Table) -> Option<PopupOffset> {
+    table.get::<mlua::Table>("offset").ok().map(|offset_table| {
+        let dx = offset_table
+            .get::<Option<i32>>("x")
+            .ok()
+            .flatten()
+            .or_else(|| offset_table.get::<Option<i32>>("dx").ok().flatten())
+            .unwrap_or(0);
+        let dy = offset_table
+            .get::<Option<i32>>("y")
+            .ok()
+            .flatten()
+            .or_else(|| offset_table.get::<Option<i32>>("dy").ok().flatten())
+            .unwrap_or(0);
+        PopupOffset::new(dx, dy)
+    })
+}
+
+pub(super) fn parse_popup_spec(
+    lua: &Lua,
+    val: Option<mlua::Value>,
+) -> mlua::Result<Option<PopupSpec>> {
+    let Some(val) = val else {
+        return Ok(None);
+    };
+    match val {
+        mlua::Value::UserData(user_data) => Ok(popup_from_userdata(&user_data)),
+        mlua::Value::Table(table) => parse_popup_table(lua, table).map(Some),
+        _ => Ok(None),
+    }
+}
+
+/// The popup a `ui.popup` value stands for, or a popup showing a node built with `ui.*`; none
+/// for other userdata.
+fn popup_from_userdata(user_data: &mlua::AnyUserData) -> Option<PopupSpec> {
+    if let Ok(popup_ud) = user_data.borrow::<LuaPopup>() {
+        return Some(popup_ud.0.clone());
+    }
+    let vnode_ud = user_data.borrow::<LuaVNode>().ok()?;
+    Some(PopupSpec::new(Box::new(vnode_ud.0.clone())))
+}
+
+/// The popup `table` describes: its `content`, with its `anchor` and `offset`. A missing
+/// `content` reads as nil, which is no node and so an error; `node` is read instead only when
+/// reading `content` itself errors, and when that errors too the table itself is the content.
+fn parse_popup_table(lua: &Lua, table: mlua::Table) -> mlua::Result<PopupSpec> {
+    let Ok(content_val) = table
+        .get::<mlua::Value>("content")
+        .or_else(|_| table.get::<mlua::Value>("node"))
+    else {
+        let node = value_to_vnode(lua, mlua::Value::Table(table))?;
+        return Ok(PopupSpec::new(Box::new(node)));
+    };
+    let content = Box::new(value_to_vnode(lua, content_val)?);
+    let anchor_str: Option<String> = table.get("anchor").ok();
+    let anchor = anchor_direction_named(anchor_str.as_deref());
+    let offset = parse_offset(&table);
+    Ok(PopupSpec::new(content)
+        .with_anchor(anchor)
+        .with_offset(offset))
+}
+
+/// The side `name` names, case-sensitively; `Auto` for any other name or none.
+fn anchor_direction_named(name: Option<&str>) -> AnchorDirection {
+    match name {
+        Some("top") => AnchorDirection::Top,
+        Some("bottom") => AnchorDirection::Bottom,
+        Some("left") => AnchorDirection::Left,
+        Some("right") => AnchorDirection::Right,
+        _ => AnchorDirection::Auto,
     }
 }

@@ -1,8 +1,8 @@
 //! Copies the signals the hub reports as changed into a Lua state's `signals` global.
+use super::convert::LuaMonitor;
 use super::convert::to_lua;
-use super::userdata::LuaMonitor;
 use crate::shared::events::signals::{SignalHub, SignalKind};
-use crate::shared::scripting::adapters::time_table::TimeTable;
+use crate::shared::scripting::adapters::subscriptions::TimeTable;
 use mlua::{Function, Lua};
 use std::time::Instant;
 use tokio::sync::watch;

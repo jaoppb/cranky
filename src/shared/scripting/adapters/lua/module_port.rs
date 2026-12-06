@@ -1,16 +1,19 @@
-mod render;
-
+//! The `AnyModulePort` implementation of a Lua module.
+//!
+//! It also holds the steps of its render: calling the script with its monitor, and the empty node
+//! when that fails.
+use super::convert::LuaMonitor;
 use super::metadata::{evaluate_metadata, setup_config_tables};
-use super::module_impl::LuaModule;
+use super::module::LuaModule;
 use super::sync::LuaStateSynchronizer;
+use super::vnode_parser::value_to_vnode;
 use crate::features::module_runtime::ports::{AnyModulePort, ModuleInitError};
-use crate::features::vdom::domain::VNode;
+use crate::features::vdom::domain::{ElementSelectors, Interactions, VNode};
 use crate::shared::config::domain::ModuleConfig;
 use crate::shared::dbus::domain::DBusSubscription;
 use crate::shared::events::signals::{SignalHub, SignalKind};
-use crate::shared::primitives::MonitorId;
+use crate::shared::primitives::{MonitorId, ScriptMonitorInfo};
 use mlua::Lua;
-use render::{call_render, empty_flex};
 use std::sync::MutexGuard;
 use std::time::Instant;
 
@@ -195,4 +198,47 @@ fn log_render_failed(name: &str, monitor: &MonitorId, error: &mlua::Error) {
         err = ?error,
         "Lua render_fn execution failed"
     );
+}
+
+/// Calls the script's `render` with the monitor whose id is `monitor` and converts what it
+/// returns: the outer error is a missing `render`, the middle one a failed call and the inner one
+/// a value that is no node.
+fn call_render(lua: &Lua, monitor: &MonitorId) -> mlua::Result<mlua::Result<mlua::Result<VNode>>> {
+    let globals = lua.globals();
+    let lua_monitor = monitor_for_render(&globals, monitor);
+    globals.get::<mlua::Function>("render").map(|render_fn| {
+        render_fn
+            .call::<mlua::Value>(lua_monitor)
+            .map(|val| value_to_vnode(lua, val))
+    })
+}
+
+/// The monitor the last refresh listed with the id `monitor`, or one built from the id when it
+/// listed none.
+fn monitor_for_render(globals: &mlua::Table, monitor: &MonitorId) -> LuaMonitor {
+    let refreshed = globals
+        .get::<Option<mlua::Table>>("_raw_monitors")
+        .ok()
+        .flatten()
+        .and_then(|raw_monitors| find_raw_monitor(&raw_monitors, monitor));
+    LuaMonitor(refreshed.unwrap_or_else(|| ScriptMonitorInfo::from_id(monitor)))
+}
+
+/// The first monitor of `raw_monitors` whose id is `monitor`, skipping entries that are no
+/// monitor.
+fn find_raw_monitor(raw_monitors: &mlua::Table, monitor: &MonitorId) -> Option<ScriptMonitorInfo> {
+    raw_monitors
+        .sequence_values::<mlua::Value>()
+        .find_map(|pair| {
+            let Ok(mlua::Value::UserData(user_data)) = pair else {
+                return None;
+            };
+            let mon = user_data.borrow::<LuaMonitor>().ok()?;
+            (mon.0.id() == monitor).then(|| mon.0.clone())
+        })
+}
+
+/// The node a module renders when its script produced none: an empty flex.
+fn empty_flex() -> VNode {
+    VNode::new_flex(vec![], ElementSelectors::default(), Interactions::default())
 }

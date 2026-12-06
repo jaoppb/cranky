@@ -1,6 +1,6 @@
 //! Reads the panel a Lua element opens: its content, layer, anchor edges, margin, exclusive
 //! zone and keyboard mode.
-use super::userdata::LuaPanel;
+use super::convert::LuaPanel;
 use super::vnode_parser::value_to_vnode;
 use crate::features::vdom::domain::{
     ExclusiveZone, HorizontalAnchor, KeyboardInteractivity, PanelAnchor, PanelLayer, PanelSpec,

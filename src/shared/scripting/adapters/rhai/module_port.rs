@@ -1,16 +1,17 @@
-mod render;
-
+//! The `AnyModulePort` implementation of a Rhai module.
+//!
+//! It also holds the steps of its render: the monitor it gets, and the node its output becomes, or
+//! the empty node when that fails.
+use super::api::RhaiScript;
 use super::helpers::monitor_info_to_rhai_map;
 use super::metadata::{evaluate_metadata, setup_config_maps};
-use super::module_impl::RhaiModule;
-use super::script::RhaiScript;
+use super::module::RhaiModule;
 use super::sync::RhaiStateSynchronizer;
 use crate::features::module_runtime::ports::{AnyModulePort, ModuleInitError};
-use crate::features::vdom::domain::VNode;
+use crate::features::vdom::domain::{ElementSelectors, Interactions, VNode};
 use crate::shared::config::domain::ModuleConfig;
 use crate::shared::events::signals::{SignalHub, SignalKind};
-use crate::shared::primitives::MonitorId;
-use render::node_from_render_output;
+use crate::shared::primitives::{MonitorId, ScriptMonitorInfo};
 use rhai::{Dynamic, Engine, EvalAltResult, Scope};
 use std::sync::MutexGuard;
 
@@ -162,4 +163,36 @@ fn log_render_output_rejected(error: &EvalAltResult) {
 /// Kept out of line to keep its caller under `cognitive_complexity`.
 fn log_render_failed(error: &EvalAltResult) {
     tracing::error!("Module render error in rhai: {error:?}");
+}
+
+impl RhaiModule {
+    /// The monitor the last refresh listed with the id `monitor`, or one built from the id when it
+    /// listed none.
+    fn monitor_for_render(&self, monitor: &MonitorId) -> ScriptMonitorInfo {
+        self.cached_monitors
+            .iter()
+            .find(|monitor_info| monitor_info.id() == monitor)
+            .cloned()
+            .unwrap_or_else(|| ScriptMonitorInfo::from_id(monitor))
+    }
+}
+
+/// The node the script's `render` returned, or an empty flex, logged, when the call failed or
+/// returned something that is no node.
+fn node_from_render_output(output: Result<Dynamic, Box<EvalAltResult>>) -> VNode {
+    match output {
+        Ok(result) => rhai::serde::from_dynamic::<VNode>(&result).unwrap_or_else(|error| {
+            log_render_output_rejected(&error);
+            empty_flex()
+        }),
+        Err(error) => {
+            log_render_failed(&error);
+            empty_flex()
+        }
+    }
+}
+
+/// The node a module renders when its script produced none: an empty flex.
+fn empty_flex() -> VNode {
+    VNode::new_flex(vec![], ElementSelectors::default(), Interactions::default())
 }

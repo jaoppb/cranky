@@ -1,4 +1,4 @@
-use super::script::RhaiScript;
+use super::api::RhaiScript;
 use crate::features::module_runtime::ports::ModuleInitError;
 use crate::features::styling::domain::StyleSheetName;
 use crate::shared::config::domain::{ModuleConfig, RootConfig};

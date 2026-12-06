@@ -1,8 +1,8 @@
+use super::api::RhaiScript;
 use super::helpers::monitor_info_to_rhai_map;
-use super::script::RhaiScript;
 use crate::shared::events::signals::{SignalHub, SignalKind};
 use crate::shared::primitives::ScriptMonitorInfo;
-use crate::shared::scripting::adapters::time_table::TimeTable;
+use crate::shared::scripting::adapters::subscriptions::TimeTable;
 use rhai::{Dynamic, Engine};
 use tokio::sync::watch;
 
