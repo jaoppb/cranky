@@ -45,6 +45,15 @@ fn format_bytes(bytes) {
     rounded.to_string() + " " + units[i]
 }
 
+fn find_disk(disks, mount) {
+    for disk in disks {
+        if disk.mount_point == mount {
+            return disk;
+        }
+    }
+    ()
+}
+
 fn get_progress_class(percent) {
     if percent < 50.0 {
         return "progress";
@@ -86,8 +95,9 @@ fn get_widgets(s, cfg) {
         }
     }
 
-    if "disk" in s.config && is_enabled("disk", s.config.disk, cfg) && s.disks.len() > 0 {
-        let d = s.disks[0];
+    let mount = if "disk_mount" in s.config { s.config.disk_mount } else { "/" };
+    let d = find_disk(s.disks, mount);
+    if "disk" in s.config && is_enabled("disk", s.config.disk, cfg) && d != () {
         if s.config.disk == "absolute" {
             widgets.push(#{ type: "text", label: "DSK", text: format_bytes(d.used_bytes) });
         } else {

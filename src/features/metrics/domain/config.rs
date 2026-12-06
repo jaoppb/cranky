@@ -69,7 +69,8 @@ impl UpdateInterval {
 /// and disk modes; the swap mode reaches scripts but none reads it) and the sampling interval in
 /// milliseconds (1000 by default). Network, temperature and disk are off unless set. The
 /// temperature is the sensor labelled `temperature_sensor`, or the CPU package sensor when unset;
-/// the network rates count the `network_interfaces`, or every physical interface when unset.
+/// the network rates count the `network_interfaces`, or every physical interface when unset;
+/// the widgets show the disk mounted on `disk_mount` (`/` by default).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct MetricsConfig {
     #[serde(default)]
@@ -85,12 +86,18 @@ pub struct MetricsConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     temperature_sensor: Option<String>,
     disk: Option<DiskMode>,
+    #[serde(default = "default_disk_mount")]
+    disk_mount: String,
     #[serde(default = "default_update_interval")]
     update_interval_ms: UpdateInterval,
 }
 
 const fn default_update_interval() -> UpdateInterval {
     UpdateInterval(1000)
+}
+
+fn default_disk_mount() -> String {
+    "/".to_string()
 }
 
 impl Default for MetricsConfig {
@@ -104,6 +111,7 @@ impl Default for MetricsConfig {
             temperature: None,
             temperature_sensor: None,
             disk: None,
+            disk_mount: default_disk_mount(),
             update_interval_ms: default_update_interval(),
         }
     }

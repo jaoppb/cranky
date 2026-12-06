@@ -42,6 +42,15 @@ local function format_bytes(bytes)
 	return string.format("%.1f %s", amount, units[i])
 end
 
+local function find_disk(disks, mount)
+	for _, disk in ipairs(disks) do
+		if disk.mount_point == mount then
+			return disk
+		end
+	end
+	return nil
+end
+
 local function get_progress_class(percent)
 	if percent < 50 then
 		return "progress"
@@ -85,8 +94,8 @@ local function get_widgets()
 		end
 	end
 
-	if state.config.disk and is_enabled("disk", state.config.disk) and #state.disks > 0 then
-		local d = state.disks[1]
+	local d = find_disk(state.disks, state.config.disk_mount or "/")
+	if state.config.disk and is_enabled("disk", state.config.disk) and d then
 		if state.config.disk == "absolute" then
 			table.insert(widgets, { type = "text", label = "DSK", text = format_bytes(d.used_bytes) })
 		else

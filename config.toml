@@ -44,6 +44,8 @@ memory = "percentual"
 swap = "percentual"
 # Disk: "percentual", "absolute" or "disabled"; off unless set
 disk = "percentual"
+# The mount point whose disk the widget shows
+disk_mount = "/"
 # Network: "tx_rx" or "disabled"; off unless set
 # network = "tx_rx"
 # The interfaces whose bytes per second to show; every physical interface when unset
