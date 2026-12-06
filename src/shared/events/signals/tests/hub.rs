@@ -12,8 +12,8 @@ mod tests {
     use crate::shared::dbus::domain::DBusState;
     use crate::shared::events::core::{PointerEvent, SurfaceKind};
     use crate::shared::events::signals::hub::SignalHub;
+    use crate::shared::events::signals::hub::SignalKind;
     use crate::shared::events::signals::hyprland::HyprlandState;
-    use crate::shared::events::signals::kind::SignalKind;
     use crate::shared::primitives::geometry::Scale;
     use crate::shared::primitives::{ModuleId, MonitorId};
 
