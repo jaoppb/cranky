@@ -197,3 +197,23 @@ fn test_cpu_bar_spans_every_core_in_percentage_nproc_lua_and_rhai() {
         assert_eq!(cpu_shown(engine, 50.0, "disabled"), None, "{engine}");
     }
 }
+
+#[test]
+fn test_numbers_round_to_one_decimal_lua_and_rhai() {
+    use crate::features::metrics::domain::Temperature;
+    for engine in ["lua", "rhai"] {
+        let state = MetricsState {
+            memory_used: MemoryBytes::new(1600),
+            temperature: Some(Temperature::new(45.06)),
+            config: config(serde_json::json!({
+                "cpu": "disabled",
+                "memory": "absolute",
+                "temperature": "celsius",
+            })),
+            ..MetricsState::default()
+        };
+        let items = items_for(engine, state);
+        assert_eq!(shown(&items, "RAM"), Some(&text("1.6 KB")), "{engine}");
+        assert_eq!(shown(&items, "TMP"), Some(&text("45.1°C")), "{engine}");
+    }
+}

@@ -47,7 +47,7 @@ fn format_bytes(bytes) {
         amount = amount / 1024.0;
         i += 1;
     }
-    let rounded = (amount * 10.0).to_int().to_float() / 10.0;
+    let rounded = (amount * 10.0).round() / 10.0;
     rounded.to_string() + " " + units[i]
 }
 
@@ -125,7 +125,7 @@ fn get_widgets(s, cfg) {
 
     if "temperature" in s.config && is_enabled("temperature", s.config.temperature, cfg) {
         let unit = if s.config.temperature == "celsius" { "°C" } else { "°F" };
-        let value = if s.temp == () { "--" } else { ((s.temp * 10.0).to_int().to_float() / 10.0).to_string() };
+        let value = if s.temp == () { "--" } else { ((s.temp * 10.0).round() / 10.0).to_string() };
         let text_val = value + unit;
         widgets.push(#{ type: "text", label: "TMP", text: text_val });
     }
