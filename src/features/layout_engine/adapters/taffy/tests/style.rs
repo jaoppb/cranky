@@ -4,7 +4,7 @@ use super::super::grid_converter::{
     grid_auto_flow_to_taffy, grid_line_placement_to_taffy, grid_track_to_template_component,
     grid_track_to_track_sizing_function,
 };
-use super::super::style_builder::node_to_style;
+use super::super::style::node_to_style;
 use crate::features::layout_engine::domain::{
     AlignItems, JustifyContent, NodePath, StyledNode, SurfaceSpace, TextMeasurer,
 };

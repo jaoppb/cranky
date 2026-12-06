@@ -1,5 +1,5 @@
-//! The port that turns a styled node tree into positioned render nodes, implemented by the
-//! taffy adapter.
+//! The port through which the render pipeline calls a layout engine: it turns a styled node tree
+//! into positioned render nodes, and is implemented by the taffy adapter.
 
 use crate::features::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode, TextMeasurer};
 use crate::shared::primitives::geometry::Size;

@@ -76,8 +76,8 @@ fn test_layout_keyed_children_reorder() {
 }
 
 /// The warning a container whose children mix keyed and unkeyed ones, or repeat a key, logs.
-const MIXED_KEYS_WARNING: &str = "WARN cranky::features::layout_engine::adapters::taffy::diff::\
-                                  children: container has a mix of keyed and unkeyed children, \
+const MIXED_KEYS_WARNING: &str = "WARN cranky::features::layout_engine::adapters::taffy::diff: \
+                                  container has a mix of keyed and unkeyed children, \
                                   or a duplicate key; falling back to positional layout \
                                   reconciliation for this render \
                                   path=NodePath { surface: Bar, indices: [] }";

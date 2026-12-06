@@ -1,14 +1,11 @@
 //! The laid-out node tree that painting and pointer hit-testing work on.
 
-mod identity;
-mod interaction;
-#[cfg(test)]
-mod tests;
-
 use super::popup::{StyledPanel, StyledPopup};
 use super::styled_node::StyledNode;
 use crate::features::styling::domain::{ComputedStyle, Orientation, ProgressValue};
-use crate::features::vdom::domain::{ClickHandlers, NodeKey, NodePath, TextContent, UiAction};
+use crate::features::vdom::domain::{
+    ClickHandlers, KeyedTree, NodeKey, NodePath, TextContent, UiAction,
+};
 use crate::shared::primitives::geometry::{Rect, Size};
 use crate::shared::primitives::{BinaryData, ModuleKey, ModuleOptions};
 
@@ -175,4 +172,163 @@ pub enum RenderNode {
         /// Layer-shell panel shown while present, its content not yet laid out.
         panel: Option<StyledPanel>,
     },
+}
+
+impl RenderNode {
+    #[must_use]
+    pub(crate) const fn path(&self) -> &NodePath {
+        match self {
+            Self::Flex { path, .. }
+            | Self::Grid { path, .. }
+            | Self::Text { path, .. }
+            | Self::Progress { path, .. }
+            | Self::Rect { path, .. }
+            | Self::Image { path, .. }
+            | Self::Module { path, .. } => path,
+        }
+    }
+
+    /// The reconciliation identity carried over from the `StyledNode` this
+    /// was built from — see `StyledNode::node_key`. Pointer hit-testing uses
+    /// this to remember hover/active/focus by identity rather than by
+    /// position.
+    #[must_use]
+    pub(crate) const fn node_key(&self) -> Option<&NodeKey> {
+        match self {
+            Self::Flex { node_key, .. }
+            | Self::Grid { node_key, .. }
+            | Self::Text { node_key, .. }
+            | Self::Progress { node_key, .. }
+            | Self::Rect { node_key, .. }
+            | Self::Image { node_key, .. }
+            | Self::Module { node_key, .. } => node_key.as_ref(),
+        }
+    }
+
+    #[must_use]
+    pub(crate) const fn rect(&self) -> Rect {
+        match self {
+            Self::Flex { rect, .. }
+            | Self::Grid { rect, .. }
+            | Self::Text { rect, .. }
+            | Self::Progress { rect, .. }
+            | Self::Rect { rect, .. }
+            | Self::Image { rect, .. }
+            | Self::Module { rect, .. } => *rect,
+        }
+    }
+}
+
+impl RenderNode {
+    /// This node's children, in order, or an empty slice for a leaf variant.
+    #[must_use]
+    pub(crate) fn children(&self) -> &[Self] {
+        match self {
+            Self::Flex { children, .. } | Self::Grid { children, .. } => children,
+            _ => &[],
+        }
+    }
+
+    #[must_use]
+    pub(crate) const fn on_click(&self) -> Option<&ClickHandlers> {
+        match self {
+            Self::Text { on_click, .. }
+            | Self::Flex { on_click, .. }
+            | Self::Grid { on_click, .. }
+            | Self::Progress { on_click, .. }
+            | Self::Rect { on_click, .. }
+            | Self::Module { on_click, .. } => on_click.as_ref(),
+            Self::Image { .. } => None,
+        }
+    }
+
+    #[must_use]
+    pub(crate) const fn on_hover(&self) -> Option<&UiAction> {
+        match self {
+            Self::Text { on_hover, .. }
+            | Self::Flex { on_hover, .. }
+            | Self::Grid { on_hover, .. }
+            | Self::Progress { on_hover, .. }
+            | Self::Rect { on_hover, .. }
+            | Self::Module { on_hover, .. } => on_hover.as_ref(),
+            Self::Image { .. } => None,
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn tooltip(&self) -> Option<&StyledNode> {
+        match self {
+            Self::Flex { tooltip, .. }
+            | Self::Grid { tooltip, .. }
+            | Self::Text { tooltip, .. }
+            | Self::Progress { tooltip, .. }
+            | Self::Rect { tooltip, .. }
+            | Self::Image { tooltip, .. }
+            | Self::Module { tooltip, .. } => tooltip.as_deref(),
+        }
+    }
+
+    #[must_use]
+    pub(crate) const fn popup(&self) -> Option<&StyledPopup> {
+        match self {
+            Self::Flex { popup, .. }
+            | Self::Grid { popup, .. }
+            | Self::Text { popup, .. }
+            | Self::Progress { popup, .. }
+            | Self::Rect { popup, .. }
+            | Self::Image { popup, .. }
+            | Self::Module { popup, .. } => popup.as_ref(),
+        }
+    }
+
+    #[must_use]
+    pub(crate) const fn panel(&self) -> Option<&StyledPanel> {
+        match self {
+            Self::Flex { panel, .. }
+            | Self::Grid { panel, .. }
+            | Self::Text { panel, .. }
+            | Self::Progress { panel, .. }
+            | Self::Rect { panel, .. }
+            | Self::Image { panel, .. }
+            | Self::Module { panel, .. } => panel.as_ref(),
+        }
+    }
+}
+
+impl KeyedTree for RenderNode {
+    fn children(&self) -> &[Self] {
+        Self::children(self)
+    }
+
+    fn node_key(&self) -> Option<&NodeKey> {
+        Self::node_key(self)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::features::vdom::domain::SurfaceSpace;
+    use crate::shared::primitives::geometry::Position;
+
+    #[test]
+    fn test_render_node_accessors() {
+        let rect = Rect::new(Position::new(0, 0), Size::new(10, 10));
+        let node = RenderNode::Rect {
+            path: NodePath::root_in(SurfaceSpace::Bar),
+            node_key: None,
+            rect,
+            style: ComputedStyle::default(),
+            on_click: None,
+            on_hover: None,
+            tooltip: None,
+            popup: None,
+            panel: None,
+        };
+        assert_eq!(node.rect(), rect);
+        assert_eq!(node.on_click(), None);
+        assert_eq!(node.on_hover(), None);
+        assert_eq!(node.popup(), None);
+        assert_eq!(node.panel(), None);
+    }
 }
