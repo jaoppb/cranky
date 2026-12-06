@@ -2,7 +2,7 @@
 //! drive it through the hub.
 use super::fixture::{Wiring, hub_with_dp1, wired_event_loop};
 use crate::features::module_runtime::test_support::{PortLog, RecordingModulePort};
-use crate::features::vdom::domain::{
+use crate::features::render::vdom::domain::{
     ClickHandlers, ElementSelectors, Interactions, TextContent, UiAction, VNode,
 };
 use crate::shared::events::core::{InteractionEvent, PointerButton, PointerEvent, SurfaceKind};

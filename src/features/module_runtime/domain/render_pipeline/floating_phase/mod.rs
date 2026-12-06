@@ -9,10 +9,10 @@ pub(crate) use content::{FloatingCache, FloatingEngine, FloatingPass, PopupRende
 use content::{HoverTrees, layout_panel, layout_popup, layout_tooltip};
 pub(super) use gate::apply_gate;
 
-use crate::features::layout_engine::domain::RenderNode;
-use crate::features::layout_engine::ports::LayoutEnginePort;
+use crate::features::render::layout_engine::domain::RenderNode;
+use crate::features::render::layout_engine::ports::LayoutEnginePort;
+use crate::shared::canvas::ports::canvas::CanvasFactory;
 use crate::shared::primitives::ChildModuleLayout;
-use crate::shared::rendering::ports::canvas::CanvasFactory;
 
 /// The three floating kinds' per-monitor content caches.
 ///

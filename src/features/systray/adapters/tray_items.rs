@@ -1,7 +1,7 @@
 //! The tray's tracked items, shared by every task that follows an item, and the hub their state
 //! is published on.
-use crate::features::systray::domain::{SystrayId, SystrayItem, SystrayState};
 use crate::shared::events::signals::SignalHub;
+use crate::shared::events::state::systray::{SystrayId, SystrayItem, SystrayState};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use tokio::sync::RwLock;

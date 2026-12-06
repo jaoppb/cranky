@@ -1,6 +1,6 @@
 //! Routes a click or scroll on a tray item to the D-Bus calls it stands for: the action plan, the
 //! calls made on the item with their fallbacks, and the errors reported when every fallback fails.
-use crate::features::systray::domain::{ItemIsMenu, SystrayActionCall, SystrayItem};
+use crate::shared::events::state::systray::{ItemIsMenu, SystrayActionCall, SystrayItem};
 use crate::shared::primitives::geometry::Position;
 use std::fmt;
 use tracing::{debug, error, warn};
@@ -319,12 +319,12 @@ impl fmt::Display for ContextMenuFailures {
 #[cfg(test)]
 mod tests {
     use super::{ItemCall, ItemMethods, invoke_action};
-    use crate::features::module_runtime::test_support::capture_logs;
-    use crate::features::systray::domain::{
+    use crate::shared::events::state::systray::{
         CreateSystrayItemCommand, Destination, ItemIsMenu, ObjectPath, SystrayActionCall,
         SystrayActionName, SystrayAddress, SystrayId, SystrayItem, SystrayItemParams, Title,
     };
     use crate::shared::primitives::geometry::Position;
+    use crate::test_utils::capture_logs;
     use std::sync::Mutex;
 
     /// The target every line of the invoker is logged under.

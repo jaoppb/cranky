@@ -6,7 +6,7 @@
 //! tracked stay tracked.
 use super::tray_items::TrayItems;
 use super::watcher::Watcher;
-use crate::features::systray::domain::{Destination, ObjectPath, SystrayAddress};
+use crate::shared::events::state::systray::{Destination, ObjectPath, SystrayAddress};
 use tokio::task::JoinHandle;
 use tokio_stream::StreamExt;
 use tracing::{error, info};

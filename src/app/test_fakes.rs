@@ -1,21 +1,21 @@
 //! Hand-written stand-ins for the ports `CrankyApp` is driven through in tests.
 
+use crate::adapters::wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
 use crate::app::registry::WatchLayoutSender;
-use crate::features::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
 use crate::features::module_runtime::ports::{
     LayoutEvent, LayoutSender, LazySite, ModuleRegistryPort, ModuleRuntimeDependencies,
     ModuleSetup, RegistryLoadError, SpawnedModule,
 };
-use crate::features::styling::domain::StyleSheetName;
-use crate::features::systray::domain::{SystrayActionCall, SystrayId};
+use crate::features::render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
+use crate::features::render::styling::domain::StyleSheetName;
+use crate::features::render::vdom::domain::UiCommand;
 use crate::features::systray::ports::{SniPort, SniPortError};
-use crate::features::vdom::domain::UiCommand;
+use crate::shared::canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use crate::shared::config::domain::Config;
 use crate::shared::dbus::subscription_manager::DbusSubscriptionManager;
 use crate::shared::events::signals::SignalKind;
+use crate::shared::events::state::systray::{SystrayActionCall, SystrayId};
 use crate::shared::primitives::{ModuleId, ModuleKey, ModuleName};
-use crate::shared::rendering::adapters::tiny_skia::TinySkiaCanvasFactory;
-use crate::shared::wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
 use async_trait::async_trait;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;

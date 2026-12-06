@@ -1,9 +1,9 @@
 use super::super::content::{HoverTrees, layout_tooltip};
 use super::super::{FloatingEngine, FloatingPass};
 use super::{RecordingEngine, Spec, tooltip_content};
-use crate::features::layout_engine::domain::{RenderNode, StyledNode};
 use crate::features::module_runtime::test_support::MockCanvasFactory;
-use crate::features::vdom::domain::{
+use crate::features::render::layout_engine::domain::{RenderNode, StyledNode};
+use crate::features::render::vdom::domain::{
     AnchorSegment, InteractedNodes, InteractionContext, NodeKey, NodePath, NodeRef, SurfaceSpace,
 };
 use crate::shared::primitives::geometry::Scale;

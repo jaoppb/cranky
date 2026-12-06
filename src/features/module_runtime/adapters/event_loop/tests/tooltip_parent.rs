@@ -1,11 +1,11 @@
 use super::fixture::{PARENT, embed};
 use super::lifecycle::make_test_rect_node;
 use super::outcome::plain_event_loop;
-use crate::features::layout_engine::domain::{
-    DisplayCommand, FloatingKind, PopupTarget, ShowFloating,
-};
 use crate::features::module_runtime::domain::render_pipeline::{EmbedReport, PipelineLayout};
 use crate::features::module_runtime::domain::{FloatingLayouts, RenderOutcome};
+use crate::features::render::layout_engine::domain::{
+    DisplayCommand, FloatingKind, PopupTarget, ShowFloating,
+};
 use crate::shared::primitives::geometry::Scale;
 use crate::shared::primitives::{LayoutSurface, MonitorId};
 

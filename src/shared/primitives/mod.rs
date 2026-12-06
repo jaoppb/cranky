@@ -8,6 +8,7 @@ pub mod geometry;
 mod ids;
 pub mod layout;
 mod monitor;
+pub mod numeric;
 mod options;
 pub mod render;
 #[cfg(test)]

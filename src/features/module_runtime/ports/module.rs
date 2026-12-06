@@ -22,11 +22,11 @@ pub trait AnyModulePort: Send + Sync {
         &[]
     }
     /// Stylesheets this module's tree is styled with, as declared in its `metadata().styles`.
-    fn styles(&self) -> &[crate::features::styling::domain::StyleSheetName];
+    fn styles(&self) -> &[crate::features::render::styling::domain::StyleSheetName];
     /// Lets the script update its state from the hub after `changed_signals` fired.
     fn refresh(&mut self, hub: &SignalHub, changed_signals: &[SignalKind]);
     /// Builds the module's `VNode` tree for one monitor, from the state the last `refresh` left.
-    fn render(&self, monitor: &MonitorId) -> crate::features::vdom::domain::VNode;
+    fn render(&self, monitor: &MonitorId) -> crate::features::render::vdom::domain::VNode;
 
     /// Invoke a named function on the script. Used by `ScriptCall` click actions.
     /// Returns `Ok(())` if the function exists and ran successfully.

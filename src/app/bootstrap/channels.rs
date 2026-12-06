@@ -1,14 +1,14 @@
 //! The four channels the bar's actors talk over, and how they are handed out at boot.
 
 use crate::app::commands::SystemCommand;
-use crate::features::layout_engine::domain::DisplayCommand;
+use crate::features::module_runtime::ports::DynSurfaceManager;
 use crate::features::module_runtime::ports::{
     LayoutEvent, ModuleHandles, ModuleRuntimeDependencies, ModuleSenders,
 };
-use crate::features::vdom::domain::UiCommand;
+use crate::features::render::layout_engine::domain::DisplayCommand;
+use crate::features::render::vdom::domain::UiCommand;
+use crate::shared::canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use crate::shared::events::signals::SignalHub;
-use crate::shared::rendering::adapters::tiny_skia::TinySkiaCanvasFactory;
-use crate::shared::wayland::ports::DynSurfaceManager;
 use std::sync::Arc;
 use tokio::sync::mpsc;
 

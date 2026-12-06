@@ -43,7 +43,7 @@ fn clock_text(home: &TestHome, selection: &EngineSelection) -> String {
         )
         .unwrap();
     let node = module.render(&crate::shared::primitives::MonitorId::new("DP-1"));
-    let crate::features::vdom::domain::VNodeKind::Text { text } = node.kind() else {
+    let crate::features::render::vdom::domain::VNodeKind::Text { text } = node.kind() else {
         panic!("expected a text node, got {:?}", node.kind());
     };
     text.as_str().to_owned()

@@ -1,4 +1,4 @@
-//! The Wayland adapter (`src/shared/wayland/adapters/wayland/`) against a
+//! The Wayland adapter (`src/adapters/wayland/adapters/wayland/`) against a
 //! headless sway: connect, bind, configure, submit, and the wait on the
 //! display socket that #30 rewrites.
 

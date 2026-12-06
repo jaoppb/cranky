@@ -3,7 +3,7 @@ use crate::features::module_runtime::adapters::event_loop::dispatch::{
     Embedding, discover_monitors,
 };
 use crate::features::module_runtime::test_support::TestModulePort;
-use crate::features::vdom::domain::{ElementSelectors, Interactions, VNode};
+use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::SignalHub;
 use crate::shared::primitives::geometry::Scale;

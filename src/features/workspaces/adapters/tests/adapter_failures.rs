@@ -18,7 +18,7 @@ fn failed_state(provider: FakeHyprland) -> (String, (usize, usize, usize), Strin
     let provider = Arc::new(provider);
     let adapter = HyprlandAdapter::with_provider(provider.clone());
     let mut result = None;
-    let logs = crate::features::module_runtime::test_support::capture_logs(|| {
+    let logs = crate::test_utils::capture_logs(|| {
         result = Some(adapter.get_state());
     });
     let Some(Err(error)) = result else {
@@ -97,7 +97,7 @@ fn test_hyprland_adapter_get_state_takes_the_last_focused_monitor() {
         .unwrap();
     assert_eq!(
         focused,
-        Some(crate::features::workspaces::domain::MonitorName::new(
+        Some(crate::shared::events::state::workspaces::MonitorName::new(
             "DP-1"
         ))
     );

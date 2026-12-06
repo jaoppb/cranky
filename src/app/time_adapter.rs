@@ -104,7 +104,7 @@ mod tests {
     /// keeps coming from there.
     #[test]
     fn a_fallback_reading_is_logged_once_with_its_source() {
-        let logs = crate::features::module_runtime::test_support::capture_logs(|| {
+        let logs = crate::test_utils::capture_logs(|| {
             let mut previous = None;
             warn_on_zone_change(&mut previous, &LocalTime::utc(0));
             warn_on_zone_change(&mut previous, &LocalTime::utc(1));

@@ -1,12 +1,12 @@
 use crate::features::systray::adapters::tests::fixtures::item;
 use crate::features::systray::adapters::tray_items::TrayItems;
 use crate::features::systray::adapters::watcher::Watcher;
-use crate::features::systray::domain::{
+use crate::shared::config::domain::Config;
+use crate::shared::events::signals::SignalHub;
+use crate::shared::events::state::systray::{
     CreateSystrayItemCommand, Destination, ItemIsMenu, ObjectPath, SystrayAddress, SystrayCategory,
     SystrayId, SystrayItem, SystrayItemParams, SystrayStatus, Title,
 };
-use crate::shared::config::domain::Config;
-use crate::shared::events::signals::SignalHub;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use tokio::sync::RwLock;

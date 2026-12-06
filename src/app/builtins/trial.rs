@@ -2,12 +2,12 @@
 //! bar would skip.
 
 use super::{BuiltinError, BuiltinModules, select_engines};
+use crate::adapters::scripting::ports::{ModuleError, ScriptEnginePort};
 use crate::features::module_runtime::ports::AnyModulePort;
 use crate::shared::assets::{self, AssetOrigin};
 use crate::shared::config::domain::{EngineSelection, FileExtension};
 use crate::shared::env::domain::AppEnvironment;
 use crate::shared::primitives::ModuleName;
-use crate::shared::scripting::ports::{ModuleError, ScriptEnginePort};
 
 /// One script of a module and what loading it gave.
 pub(in crate::app) struct Trial {

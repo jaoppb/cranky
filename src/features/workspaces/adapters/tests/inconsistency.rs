@@ -2,7 +2,7 @@ use super::fixtures::{monitor, state, workspace};
 use crate::features::workspaces::adapters::inconsistency::{
     StateInconsistency, find_state_inconsistencies,
 };
-use crate::features::workspaces::domain::{MonitorName, WorkspaceId, WorkspaceName};
+use crate::shared::events::state::workspaces::{MonitorName, WorkspaceId, WorkspaceName};
 
 /// Checks that `inconsistency` reads as `expected`.
 fn assert_displays(inconsistency: &StateInconsistency, expected: &str) {

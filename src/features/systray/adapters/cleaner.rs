@@ -1,5 +1,5 @@
 use super::icon_resolver::resolve_pixmap_data;
-use crate::features::systray::domain::{
+use crate::shared::events::state::systray::{
     IconName, SystrayIcon, SystrayTooltip, SystrayTooltipDescription, SystrayTooltipTitle,
 };
 

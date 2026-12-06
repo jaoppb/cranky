@@ -150,10 +150,10 @@ mod tests {
     use super::resync::{Resyncer, fetch_initial_state};
     use super::*;
     use crate::features::workspaces::adapters::tests::fixtures::{self, monitor, workspace};
-    use crate::features::workspaces::domain::{
+    use crate::features::workspaces::ports::{WindowManagerError, WindowManagerState};
+    use crate::shared::events::state::workspaces::{
         Monitor, MonitorName, Workspace, WorkspaceId, WorkspaceName,
     };
-    use crate::features::workspaces::ports::{WindowManagerError, WindowManagerState};
     use std::collections::BTreeMap;
     use std::io::{Cursor, ErrorKind};
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -292,7 +292,7 @@ mod tests {
         let mut workspaces = BTreeMap::new();
         workspaces.insert(
             WorkspaceId::new(4),
-            crate::features::workspaces::domain::Workspace::new(
+            crate::shared::events::state::workspaces::Workspace::new(
                 WorkspaceId::new(4),
                 WorkspaceName::new("4"),
                 Some(MonitorName::new("HDMI-A-1")),
@@ -341,7 +341,7 @@ mod tests {
         let mut workspaces = BTreeMap::new();
         workspaces.insert(
             WorkspaceId::new(1),
-            crate::features::workspaces::domain::Workspace::new(
+            crate::shared::events::state::workspaces::Workspace::new(
                 WorkspaceId::new(1),
                 WorkspaceName::new("1"),
                 Some(MonitorName::new("DP-1")),
@@ -417,7 +417,7 @@ mod tests {
         let (mut workspaces, monitors, active) = one_monitor(name);
         workspaces.insert(
             WorkspaceId::new(1),
-            crate::features::workspaces::domain::Workspace::new(
+            crate::shared::events::state::workspaces::Workspace::new(
                 WorkspaceId::new(1),
                 WorkspaceName::new("1"),
                 Some(MonitorName::new(name)),
@@ -499,7 +499,7 @@ mod tests {
         state: &mut HyprlandState,
         batches: usize,
     ) -> String {
-        crate::features::module_runtime::test_support::capture_logs(|| {
+        crate::test_utils::capture_logs(|| {
             feed(resyncer, state, batches);
         })
     }
@@ -645,7 +645,7 @@ mod tests {
 
     #[test]
     fn test_drain_batch_traces_every_non_blank_line() {
-        let logs = crate::features::module_runtime::test_support::capture_logs(|| {
+        let logs = crate::test_utils::capture_logs(|| {
             drain_scripted(vec![Ok(b"\ninvalid>>data\n")]);
         });
         assert_eq!(
@@ -665,7 +665,7 @@ mod tests {
         reported: Option<WindowManagerState>,
     ) -> String {
         let fake = FakeWindowManager::new(reported);
-        crate::features::module_runtime::test_support::capture_logs(|| {
+        crate::test_utils::capture_logs(|| {
             Resyncer::new(&fake).check(&mut state, batch);
         })
     }
@@ -725,7 +725,7 @@ mod tests {
         let (hypr_tx, mut hypr_rx) = tokio::sync::watch::channel(inconsistent_state());
         hypr_rx.borrow_and_update();
         let mut state = inconsistent_state();
-        let logs = crate::features::module_runtime::test_support::capture_logs(|| {
+        let logs = crate::test_utils::capture_logs(|| {
             state = fetch_initial_state(&FakeWindowManager::new(None), &hypr_tx);
         });
         assert_eq!(state, empty);
@@ -779,7 +779,7 @@ mod tests {
 
     #[test]
     fn test_process_event_stream_logs_a_closed_socket() {
-        let logs = crate::features::module_runtime::test_support::capture_logs(|| {
+        let logs = crate::test_utils::capture_logs(|| {
             stream(b"", one_monitor("DP-1"));
         });
         assert_eq!(
@@ -827,7 +827,7 @@ mod tests {
         let fake = FakeWindowManager::new(Some(one_monitor("DP-1")));
         let (hypr_tx, _hypr_rx) =
             tokio::sync::watch::channel(HyprlandState::new(BTreeMap::new(), BTreeMap::new(), None));
-        let logs = crate::features::module_runtime::test_support::capture_logs(|| {
+        let logs = crate::test_utils::capture_logs(|| {
             follow_event_socket(&provider, &fake, &hypr_tx);
         });
         let queries_after_refusal = fake.queries();
@@ -848,7 +848,7 @@ mod tests {
     #[test]
     fn test_process_event_stream_stops_at_a_read_error() {
         let mut queries = 0;
-        let logs = crate::features::module_runtime::test_support::capture_logs(|| {
+        let logs = crate::test_utils::capture_logs(|| {
             (queries, _) = stream(b"\xff\nworkspacev2>>1,a\n", one_monitor("DP-1"));
         });
         assert_eq!(queries, 1);

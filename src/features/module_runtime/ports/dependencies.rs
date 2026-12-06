@@ -1,11 +1,11 @@
 //! The shared handles every module actor is built from: the signal hub, the surface manager, the
 //! three outbound channels and the canvas factory, and the configuration modules are built with.
 use super::layout::LayoutEventSender;
-use crate::features::layout_engine::domain::DisplayCommandSender;
-use crate::features::vdom::domain::UiCommandSender;
+use crate::features::module_runtime::ports::DynSurfaceManager;
+use crate::features::render::layout_engine::domain::DisplayCommandSender;
+use crate::features::render::vdom::domain::UiCommandSender;
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::SignalHub;
-use crate::shared::wayland::ports::DynSurfaceManager;
 use std::sync::Arc;
 
 /// The three channels a module actor sends through: layout events and UI commands to the app,
@@ -107,7 +107,7 @@ impl<LS, DS, US> Clone for ModuleHandles<LS, DS, US> {
 }
 
 pub(crate) struct ModuleRuntimeDependencies<
-    Fact: crate::shared::rendering::ports::canvas::CanvasFactory + 'static,
+    Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
     LS: LayoutEventSender + 'static,
     DS: DisplayCommandSender + 'static,
     US: UiCommandSender + 'static,
@@ -117,7 +117,7 @@ pub(crate) struct ModuleRuntimeDependencies<
 }
 
 impl<
-    Fact: crate::shared::rendering::ports::canvas::CanvasFactory + 'static,
+    Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
     LS: LayoutEventSender + 'static,
     DS: DisplayCommandSender + 'static,
     US: UiCommandSender + 'static,
@@ -134,7 +134,7 @@ impl<
 
 // By hand: a derive would ask the three sender types to be `Clone`, which the handles do not need.
 impl<
-    Fact: crate::shared::rendering::ports::canvas::CanvasFactory + 'static,
+    Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
     LS: LayoutEventSender + 'static,
     DS: DisplayCommandSender + 'static,
     US: UiCommandSender + 'static,
@@ -152,7 +152,7 @@ impl<
 /// reads, and the runtime dependencies each actor is spawned with.
 pub(crate) struct ModuleSetup<
     'a,
-    Fact: crate::shared::rendering::ports::canvas::CanvasFactory + 'static,
+    Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
     LS: LayoutEventSender + 'static,
     DS: DisplayCommandSender + 'static,
     US: UiCommandSender + 'static,
@@ -163,7 +163,7 @@ pub(crate) struct ModuleSetup<
 
 impl<
     'a,
-    Fact: crate::shared::rendering::ports::canvas::CanvasFactory + 'static,
+    Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
     LS: LayoutEventSender + 'static,
     DS: DisplayCommandSender + 'static,
     US: UiCommandSender + 'static,

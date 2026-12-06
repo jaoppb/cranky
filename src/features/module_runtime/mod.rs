@@ -12,24 +12,21 @@ pub mod ports;
 /// style resolver, module port), shared by unit tests across the crate.
 #[cfg(test)]
 pub mod test_support {
-    use crate::features::layout_engine::domain::{
-        DisplayCommand, DisplayCommandSender, TextMeasurer,
-    };
     use crate::features::module_runtime::ports::{
         AnyModulePort, LayoutEvent, LayoutEventSender, ModuleInitError,
     };
-    use crate::features::vdom::domain::{UiCommand, UiCommandSender, VNode};
+    use crate::features::render::layout_engine::domain::{DisplayCommand, DisplayCommandSender};
+    use crate::features::render::vdom::domain::{UiCommand, UiCommandSender, VNode};
+    use crate::shared::canvas::ports::canvas::{Canvas, CanvasFactory};
+    use crate::shared::canvas::ports::draw::{BorderStroke, PaintTarget, RgbaImage, RoundedRect};
+    use crate::shared::canvas::ports::text::Font;
+    use crate::shared::canvas::ports::text::TextMeasurer;
+    use crate::shared::canvas::ports::text::{TextFont, TextPlacement, TextRun};
     use crate::shared::config::domain::{Config, ModuleConfig};
     use crate::shared::events::signals::{SignalHub, SignalKind};
     use crate::shared::primitives::geometry::{Position, Rect, Scale, Size};
     use crate::shared::primitives::render::ModuleFrame;
     use crate::shared::primitives::{FunctionName, MonitorId};
-    use crate::shared::rendering::ports::canvas::{Canvas, CanvasFactory};
-    use crate::shared::rendering::ports::draw::{
-        BorderStroke, PaintTarget, RgbaImage, RoundedRect,
-    };
-    use crate::shared::rendering::ports::text::Font;
-    use crate::shared::rendering::ports::text::{TextFont, TextPlacement, TextRun};
 
     pub(crate) struct MockLayoutSender;
     impl LayoutEventSender for MockLayoutSender {
@@ -87,7 +84,7 @@ pub mod test_support {
 
     pub(crate) struct MockSurfaceManager;
 
-    impl crate::shared::wayland::ports::SurfaceManagerPort for MockSurfaceManager {
+    impl crate::features::module_runtime::ports::SurfaceManagerPort for MockSurfaceManager {
         fn submit_buffer(&self, _frame: ModuleFrame) {}
     }
 
@@ -97,12 +94,12 @@ pub mod test_support {
         pub(crate) frames: std::sync::Mutex<
             Vec<(
                 ModuleFrame,
-                Option<crate::shared::wayland::ports::SurfaceParent>,
+                Option<crate::features::module_runtime::ports::SurfaceParent>,
             )>,
         >,
     }
 
-    impl crate::shared::wayland::ports::SurfaceManagerPort for RecordingSurfaceManager {
+    impl crate::features::module_runtime::ports::SurfaceManagerPort for RecordingSurfaceManager {
         fn submit_buffer(&self, frame: ModuleFrame) {
             self.frames.lock().unwrap().push((frame, None));
         }
@@ -110,7 +107,7 @@ pub mod test_support {
         fn submit_child_buffer(
             &self,
             frame: ModuleFrame,
-            parent: Option<crate::shared::wayland::ports::SurfaceParent>,
+            parent: Option<crate::features::module_runtime::ports::SurfaceParent>,
         ) {
             self.frames.lock().unwrap().push((frame, parent));
         }
@@ -187,7 +184,7 @@ pub mod test_support {
             &self.subs
         }
 
-        fn styles(&self) -> &[crate::features::styling::domain::StyleSheetName] {
+        fn styles(&self) -> &[crate::features::render::styling::domain::StyleSheetName] {
             &[]
         }
 
@@ -209,12 +206,12 @@ pub mod test_support {
     #[derive(Debug, Default, Clone)]
     pub(crate) struct MockVdomDiff;
 
-    impl crate::features::vdom::ports::VdomDiffPort for MockVdomDiff {
+    impl crate::features::render::vdom::ports::VdomDiffPort for MockVdomDiff {
         fn diff<'a>(
             &self,
             old_tree: Option<&'a VNode>,
             new_tree: &'a VNode,
-        ) -> crate::features::vdom::domain::DiffResult {
+        ) -> crate::features::render::vdom::domain::DiffResult {
             replace_unless_equal(old_tree, new_tree)
         }
     }
@@ -223,13 +220,13 @@ pub mod test_support {
     fn replace_unless_equal(
         old_tree: Option<&VNode>,
         new_tree: &VNode,
-    ) -> crate::features::vdom::domain::DiffResult {
+    ) -> crate::features::render::vdom::domain::DiffResult {
         if old_tree.is_some_and(|old| old == new_tree) {
-            crate::features::vdom::domain::DiffResult::unchanged()
+            crate::features::render::vdom::domain::DiffResult::unchanged()
         } else {
-            crate::features::vdom::domain::DiffResult::new(
-                crate::features::vdom::domain::Patch::Replace {
-                    old_node_id: crate::features::vdom::domain::NodeId::new(),
+            crate::features::render::vdom::domain::DiffResult::new(
+                crate::features::render::vdom::domain::Patch::Replace {
+                    old_node_id: crate::features::render::vdom::domain::NodeId::new(),
                     new_node: Box::new(new_tree.clone()),
                 },
             )
@@ -239,18 +236,18 @@ pub mod test_support {
     #[derive(Debug, Default, Clone)]
     pub(crate) struct MockStyleResolver;
 
-    impl crate::features::styling::ports::StyleResolverPort for MockStyleResolver {
+    impl crate::features::render::styling::ports::StyleResolverPort for MockStyleResolver {
         fn resolve_style(
             &self,
-            _query: &crate::features::styling::domain::ElementQuery<'_>,
-            _inherited: &crate::features::styling::domain::InheritedStyle,
+            _query: &crate::features::render::styling::domain::ElementQuery<'_>,
+            _inherited: &crate::features::render::styling::domain::InheritedStyle,
         ) -> (
-            crate::features::styling::domain::ComputedStyle,
-            crate::features::styling::domain::InheritedStyle,
+            crate::features::render::styling::domain::ComputedStyle,
+            crate::features::render::styling::domain::InheritedStyle,
         ) {
             (
-                crate::features::styling::domain::ComputedStyle::default(),
-                crate::features::styling::domain::InheritedStyle::default(),
+                crate::features::render::styling::domain::ComputedStyle::default(),
+                crate::features::render::styling::domain::InheritedStyle::default(),
             )
         }
     }
@@ -268,7 +265,7 @@ pub mod test_support {
         tooltip_engine: E,
     }
 
-    impl<E: crate::features::layout_engine::ports::LayoutEnginePort> PipelineFixture<E> {
+    impl<E: crate::features::render::layout_engine::ports::LayoutEnginePort> PipelineFixture<E> {
         pub(crate) fn ctx<'a>(
             &'a mut self,
             monitor_id: &'a MonitorId,
@@ -300,7 +297,7 @@ pub mod test_support {
         ctx: crate::features::module_runtime::domain::LayoutContext<'_, F, E>,
     ) -> Option<crate::features::module_runtime::domain::RenderOutcome>
     where
-        E: crate::features::layout_engine::ports::LayoutEnginePort,
+        E: crate::features::render::layout_engine::ports::LayoutEnginePort,
     {
         let diff = pipeline.diff(port, ctx.diff_input(&MockVdomDiff))?;
         pipeline.layout_and_paint(diff, ctx)
@@ -309,31 +306,33 @@ pub mod test_support {
     #[derive(Debug, Default, Clone)]
     pub(crate) struct MockLayoutEngine;
 
-    impl crate::features::layout_engine::ports::LayoutEnginePort for MockLayoutEngine {
+    impl crate::features::render::layout_engine::ports::LayoutEnginePort for MockLayoutEngine {
         fn calculate_layout(
             &mut self,
-            _root: crate::features::layout_engine::domain::LayoutRoot,
+            _root: crate::features::render::layout_engine::domain::LayoutRoot,
             _measurer: &mut dyn TextMeasurer,
         ) -> Result<
-            crate::features::layout_engine::domain::RenderNode,
-            crate::features::layout_engine::domain::LayoutError,
+            crate::features::render::layout_engine::domain::RenderNode,
+            crate::features::render::layout_engine::domain::LayoutError,
         > {
-            Ok(crate::features::layout_engine::domain::RenderNode::Rect {
-                path: crate::features::layout_engine::domain::NodePath::root_in(
-                    crate::features::layout_engine::domain::SurfaceSpace::Bar,
-                ),
-                node_key: None,
-                rect: crate::shared::primitives::geometry::Rect::new(
-                    Position::new(0, 0),
-                    Size::new(10, 10),
-                ),
-                style: crate::features::styling::domain::ComputedStyle::default(),
-                on_click: None,
-                on_hover: None,
-                tooltip: None,
-                popup: None,
-                panel: None,
-            })
+            Ok(
+                crate::features::render::layout_engine::domain::RenderNode::Rect {
+                    path: crate::features::render::layout_engine::domain::NodePath::root_in(
+                        crate::features::render::layout_engine::domain::SurfaceSpace::Bar,
+                    ),
+                    node_key: None,
+                    rect: crate::shared::primitives::geometry::Rect::new(
+                        Position::new(0, 0),
+                        Size::new(10, 10),
+                    ),
+                    style: crate::features::render::styling::domain::ComputedStyle::default(),
+                    on_click: None,
+                    on_hover: None,
+                    tooltip: None,
+                    popup: None,
+                    panel: None,
+                },
+            )
         }
     }
 
@@ -392,7 +391,7 @@ pub mod test_support {
             &self.subs
         }
 
-        fn styles(&self) -> &[crate::features::styling::domain::StyleSheetName] {
+        fn styles(&self) -> &[crate::features::render::styling::domain::StyleSheetName] {
             &[]
         }
 
@@ -424,77 +423,6 @@ pub mod test_support {
         let args = args.iter().map(ToString::to_string).collect();
         if let Ok(mut log) = log.lock() {
             log.calls.push((name.as_str().to_string(), args));
-        }
-    }
-
-    /// Runs `action` with every `tracing` event it logs on this thread, at any level, written
-    /// without time or colour to the returned text, one line each as
-    /// `LEVEL target: message field=value`.
-    ///
-    /// One process-wide subscriber is installed on first use and kept: a scoped
-    /// `tracing::subscriber::with_default` races, because a callsite first hit by a thread with
-    /// no subscriber while exactly one scoped dispatcher is live caches `Interest::never` for
-    /// every thread, and a concurrent capture then loses that line. The subscriber enables an
-    /// event only on a thread that is capturing, decided per event (a dynamic filter, so every
-    /// callsite's interest stays "sometimes" and none is cached as never or always): the other
-    /// threads still see logging disabled, which `BinaryData`'s `Debug` relies on.
-    pub(crate) fn capture_logs(action: impl FnOnce()) -> String {
-        GLOBAL_LOG_SUBSCRIBER.get_or_init(|| {
-            use tracing_subscriber::layer::SubscriberExt;
-            let capturing =
-                tracing_subscriber::filter::dynamic_filter_fn(|_, _| this_thread_captures());
-            let subscriber = tracing_subscriber::fmt()
-                .with_max_level(tracing::Level::TRACE)
-                .without_time()
-                .with_ansi(false)
-                .with_writer(|| ThreadCapture)
-                .finish()
-                .with(capturing);
-            tracing::subscriber::set_global_default(subscriber).unwrap();
-        });
-        CAPTURED_LOGS.with_borrow_mut(|captured| *captured = Some(Vec::new()));
-        // A thread that registered a callsite before the global was installed may store `never`
-        // for it after any rebuild that ran during the install; rebuilding on every capture,
-        // after the global is stored, repairs such a stale `never` before this action logs.
-        tracing::callsite::rebuild_interest_cache();
-        action();
-        let bytes = CAPTURED_LOGS.with_borrow_mut(Option::take).unwrap();
-        String::from_utf8(bytes).unwrap()
-    }
-
-    /// Whether the current thread is running `capture_logs`.
-    fn this_thread_captures() -> bool {
-        CAPTURED_LOGS.with_borrow(Option::is_some)
-    }
-
-    /// Set once the process-wide subscriber `capture_logs` relies on is installed.
-    static GLOBAL_LOG_SUBSCRIBER: std::sync::OnceLock<()> = std::sync::OnceLock::new();
-
-    thread_local! {
-        /// The text this thread's events go to while it runs `capture_logs`, `None` otherwise.
-        static CAPTURED_LOGS: std::cell::RefCell<Option<Vec<u8>>> =
-            const { std::cell::RefCell::new(None) };
-    }
-
-    /// Appends what the subscriber writes to the current thread's capture (the filter lets
-    /// nothing through on a thread that is not capturing).
-    struct ThreadCapture;
-
-    impl std::io::Write for ThreadCapture {
-        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-            CAPTURED_LOGS.with_borrow_mut(|captured| append_to_capture(captured, bytes));
-            Ok(bytes.len())
-        }
-
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-
-    /// Appends `bytes` to a thread's `captured` text, if that thread is capturing.
-    fn append_to_capture(captured: &mut Option<Vec<u8>>, bytes: &[u8]) {
-        if let Some(buffer) = captured {
-            buffer.extend_from_slice(bytes);
         }
     }
 }

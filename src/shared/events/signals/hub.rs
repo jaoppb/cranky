@@ -9,12 +9,12 @@ use futures_util::stream::{BoxStream, SelectAll};
 use tokio::sync::watch;
 use tokio_stream::wrappers::WatchStream;
 
-use crate::features::metrics::domain::MetricsState;
-use crate::features::mpris::domain::MprisState;
-use crate::features::systray::domain::SystrayState;
 use crate::shared::config::domain::Config;
 use crate::shared::dbus::domain::DBusState;
 use crate::shared::events::core::PointerRouter;
+use crate::shared::events::state::metrics::MetricsState;
+use crate::shared::events::state::mpris::MprisState;
+use crate::shared::events::state::systray::SystrayState;
 use crate::shared::primitives::geometry::Scale;
 use crate::shared::primitives::{ChildSizesMap, ModuleSite, MonitorId};
 

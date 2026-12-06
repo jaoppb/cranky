@@ -1,19 +1,19 @@
 //! The application actor: `CrankyApp` owns the module registry and the read model, and routes
 //! display, layout, UI and system commands between the modules and the Wayland adapter.
 
+use crate::adapters::wayland::ports::{DisplayServerError, DisplayServerPort};
 use crate::app::commands::SystemCommand;
 use crate::features::control::domain::ControlRequest;
-use crate::features::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
 use crate::features::module_runtime::ports::{
     LayoutEvent, LazySite, ModuleRuntimeDependencies, ModuleSetup, SpawnedModule,
 };
-use crate::features::vdom::domain::UiCommand;
+use crate::features::render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
+use crate::features::render::vdom::domain::UiCommand;
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::{HyprlandState, SignalHub};
 use crate::shared::primitives::{
     ChildBounds, ChildModuleLayout, ChildReport, ModuleId, ModuleSite, MonitorId,
 };
-use crate::shared::wayland::ports::{DisplayServerError, DisplayServerPort};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::mpsc;
@@ -37,7 +37,7 @@ pub enum AppError {
     },
 }
 
-pub use crate::shared::wayland::domain::AppReadModel;
+pub use crate::adapters::wayland::domain::AppReadModel;
 
 /// The module and monitor a layout event is about: the module that reported a size or laid out
 /// its children, and the monitor it did so on.
@@ -55,10 +55,10 @@ impl<'a> ModuleOnMonitor<'a> {
 
 pub(super) struct CrankyApp<
     R: crate::features::module_runtime::ports::ModuleRegistryPort<F, LS, DS, US, Snd> + 'static,
-    F: crate::shared::rendering::ports::canvas::CanvasFactory + 'static,
+    F: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
     LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
-    DS: crate::features::layout_engine::domain::DisplayCommandSender + 'static,
-    US: crate::features::vdom::domain::UiCommandSender + 'static,
+    DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
+    US: crate::features::render::vdom::domain::UiCommandSender + 'static,
     Snd: crate::features::module_runtime::ports::LayoutSender + 'static,
 > {
     /// The hub, the surface manager, the outbound channels and the canvas
@@ -145,10 +145,10 @@ impl StateChannels {
 
 impl<
     R: crate::features::module_runtime::ports::ModuleRegistryPort<F, LS, DS, US, Snd> + 'static,
-    F: crate::shared::rendering::ports::canvas::CanvasFactory + 'static,
+    F: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
     LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
-    DS: crate::features::layout_engine::domain::DisplayCommandSender + 'static,
-    US: crate::features::vdom::domain::UiCommandSender + 'static,
+    DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
+    US: crate::features::render::vdom::domain::UiCommandSender + 'static,
     Snd: crate::features::module_runtime::ports::LayoutSender + 'static,
 > CrankyApp<R, F, LS, DS, US, Snd>
 {
@@ -557,7 +557,8 @@ impl<
             UiCommand::Exec(cmd_str) => Self::exec_in_shell(cmd_str),
             UiCommand::SystrayAction { id, action, pos } => {
                 log_systray_requested(&id, &action, pos);
-                let call = crate::features::systray::domain::SystrayActionCall::new(action, pos);
+                let call =
+                    crate::shared::events::state::systray::SystrayActionCall::new(action, pos);
                 Self::trigger_systray_action(sni, &id, &call).await;
             }
         }
@@ -575,8 +576,8 @@ impl<
     /// Asks the systray host to make `call` on the item `id`, logging the outcome.
     async fn trigger_systray_action(
         sni: &impl crate::features::systray::ports::SniPort,
-        id: &crate::features::systray::domain::SystrayId,
-        call: &crate::features::systray::domain::SystrayActionCall,
+        id: &crate::shared::events::state::systray::SystrayId,
+        call: &crate::shared::events::state::systray::SystrayActionCall,
     ) {
         match sni.trigger_action(id, call).await {
             Ok(()) => log_systray_succeeded(id, call.name()),
@@ -588,7 +589,7 @@ impl<
     /// says whether a render is due.
     fn handle_reload_style(
         &mut self,
-        sheet_name: &crate::features::styling::domain::StyleSheetName,
+        sheet_name: &crate::features::render::styling::domain::StyleSheetName,
         deps: &ModuleRuntimeDependencies<F, LS, DS, US>,
     ) -> bool {
         log_reloading_style(sheet_name);
@@ -613,7 +614,7 @@ impl<
     /// Reloads the modules that use `sheet_name`, and says whether any of them reloaded.
     fn reload_modules_using(
         &mut self,
-        sheet_name: &crate::features::styling::domain::StyleSheetName,
+        sheet_name: &crate::features::render::styling::domain::StyleSheetName,
         deps: &ModuleRuntimeDependencies<F, LS, DS, US>,
     ) -> bool {
         let mods = self.registry.modules_using_style(sheet_name);
@@ -908,8 +909,8 @@ fn log_lazy_spawn_failed(
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
 fn log_systray_requested(
-    id: &crate::features::systray::domain::SystrayId,
-    action: &crate::features::systray::domain::SystrayActionName,
+    id: &crate::shared::events::state::systray::SystrayId,
+    action: &crate::shared::events::state::systray::SystrayActionName,
     pos: Option<crate::shared::primitives::geometry::Position>,
 ) {
     tracing::debug!(
@@ -924,8 +925,8 @@ fn log_systray_requested(
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
 fn log_systray_succeeded(
-    id: &crate::features::systray::domain::SystrayId,
-    action: &crate::features::systray::domain::SystrayActionName,
+    id: &crate::shared::events::state::systray::SystrayId,
+    action: &crate::shared::events::state::systray::SystrayActionName,
 ) {
     tracing::debug!(?id, ?action, "SNI trigger_action succeeded");
 }
@@ -934,8 +935,8 @@ fn log_systray_succeeded(
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
 fn log_systray_failed(
-    id: &crate::features::systray::domain::SystrayId,
-    action: &crate::features::systray::domain::SystrayActionName,
+    id: &crate::shared::events::state::systray::SystrayId,
+    action: &crate::shared::events::state::systray::SystrayActionName,
     error: &crate::features::systray::ports::SniPortError,
 ) {
     tracing::error!(?id, ?action, err = ?error, "SNI trigger_action failed");
@@ -944,7 +945,7 @@ fn log_systray_failed(
 /// Logs that the stylesheet `sheet_name` changed and its modules are about to reload.
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
-fn log_reloading_style(sheet_name: &crate::features::styling::domain::StyleSheetName) {
+fn log_reloading_style(sheet_name: &crate::features::render::styling::domain::StyleSheetName) {
     tracing::info!("Reloading style: {sheet_name}");
 }
 
@@ -959,7 +960,7 @@ fn log_base_sheet_changed() {
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
 fn log_reloading_dependents(
-    sheet_name: &crate::features::styling::domain::StyleSheetName,
+    sheet_name: &crate::features::render::styling::domain::StyleSheetName,
     mods: &[crate::shared::primitives::ModuleName],
 ) {
     tracing::debug!(

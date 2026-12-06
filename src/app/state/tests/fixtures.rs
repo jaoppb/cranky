@@ -6,12 +6,13 @@ use crate::app::state::{
     AppError, BusAdapters, CrankyApp, ModuleOnMonitor, ModuleReceivers, StateChannels,
 };
 use crate::app::test_fakes::FakeRegistry;
-use crate::features::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
 use crate::features::module_runtime::ports::{
     LayoutEvent, ModuleHandles, ModuleRuntimeDependencies, ModuleSenders,
 };
 use crate::features::module_runtime::test_support::MockSurfaceManager;
-use crate::features::vdom::domain::UiCommand;
+use crate::features::render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
+use crate::features::render::vdom::domain::UiCommand;
+use crate::shared::canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::SignalHub;
 use crate::shared::primitives::geometry::{Position, Rect, Size};
@@ -19,7 +20,6 @@ use crate::shared::primitives::{
     ChildBounds, ChildModuleLayout, LayoutSurface, ModuleId, ModuleKey, ModuleName, MonitorId,
     SizeConstraint,
 };
-use crate::shared::rendering::adapters::tiny_skia::TinySkiaCanvasFactory;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{mpsc, watch};
@@ -96,7 +96,7 @@ pub(super) fn app_over(config: Config, registry: FakeRegistry) -> (TestApp, Arc<
 
 /// A configuration whose `[metrics]` table samples every 2.5 s instead of every second.
 pub(super) fn config_sampling_every_2500_ms() -> Config {
-    let metrics: crate::features::metrics::domain::MetricsConfig =
+    let metrics: crate::shared::config::domain::MetricsConfig =
         toml::from_str("update_interval_ms = 2500").unwrap();
     Config::default().with_metrics(metrics)
 }
@@ -106,7 +106,7 @@ pub(super) fn config_sampling_every_2500_ms() -> Config {
 pub(super) fn bus_with<S>(hub: &Arc<SignalHub>, systray: S) -> BusAdapters<S> {
     let subscriptions = crate::shared::dbus::subscription_manager::DbusSubscriptionManager::new(
         Arc::new(crate::shared::dbus::ports::DisconnectedBus),
-        hub,
+        hub.dbus_tx(),
     );
     BusAdapters::new(subscriptions, systray)
 }

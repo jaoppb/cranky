@@ -8,20 +8,20 @@ mod secondary;
 mod tracing_setup;
 mod watchers;
 
+use crate::adapters::wayland::adapters::wayland::WaylandAdapter;
 use crate::app::cli::{Cli, Command, Eject, Format, Inspect, Report};
 use crate::app::commands::SystemCommand;
 use crate::app::state::CrankyApp;
 use crate::features::control::domain::ControlCommand;
-use crate::features::layout_engine::domain::DisplayCommand;
 use crate::features::module_runtime::ports::LayoutEvent;
-use crate::features::styling::domain::StylingError;
-use crate::features::vdom::domain::UiCommand;
+use crate::features::render::layout_engine::domain::DisplayCommand;
+use crate::features::render::styling::domain::StylingError;
+use crate::features::render::vdom::domain::UiCommand;
+use crate::shared::canvas::adapters::font::CosmicFontValidatorAdapter;
 use crate::shared::config::adapters::ConfigAdapter;
 use crate::shared::env::domain::AppEnvironment;
 use crate::shared::env::ports::EnvironmentPort;
 use crate::shared::events::signals::SignalHub;
-use crate::shared::rendering::adapters::font::CosmicFontValidatorAdapter;
-use crate::shared::wayland::adapters::wayland::WaylandAdapter;
 use channels::BootChannels;
 pub use error::BootError;
 use secondary::init_secondary_adapters;
@@ -36,7 +36,7 @@ use watchers::start_file_watchers;
 /// senders of the boot channels.
 type BarApp = CrankyApp<
     crate::app::registry::ModuleRegistry,
-    crate::shared::rendering::adapters::tiny_skia::TinySkiaCanvasFactory,
+    crate::shared::canvas::adapters::tiny_skia::TinySkiaCanvasFactory,
     mpsc::Sender<LayoutEvent>,
     mpsc::Sender<DisplayCommand>,
     mpsc::Sender<UiCommand>,
@@ -111,7 +111,7 @@ fn run_bar(cli: &Cli) -> Result<(), BootError> {
         app.set_adapter_supervisor(adapter_supervisor);
         app.set_control_requests(control::serve(control_endpoint));
 
-        let _config_watcher = config_adapter.watch(&hub)?;
+        let _config_watcher = config_adapter.watch(hub.config_tx())?;
         let _file_watchers = start_file_watchers(&app_env, system_tx)?;
 
         // 5. Start the Core App Orchestrator

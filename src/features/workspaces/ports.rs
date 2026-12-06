@@ -8,14 +8,14 @@ pub(super) enum WindowManagerError {
 
 pub(super) type WindowManagerState = (
     std::collections::BTreeMap<
-        crate::features::workspaces::domain::WorkspaceId,
-        crate::features::workspaces::domain::Workspace,
+        crate::shared::events::state::workspaces::WorkspaceId,
+        crate::shared::events::state::workspaces::Workspace,
     >,
     std::collections::BTreeMap<
-        crate::features::workspaces::domain::MonitorName,
-        crate::features::workspaces::domain::Monitor,
+        crate::shared::events::state::workspaces::MonitorName,
+        crate::shared::events::state::workspaces::Monitor,
     >,
-    Option<crate::features::workspaces::domain::MonitorName>,
+    Option<crate::shared::events::state::workspaces::MonitorName>,
 );
 
 pub(super) trait WindowManagerPort: Send + Sync {

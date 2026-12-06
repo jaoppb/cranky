@@ -4,7 +4,7 @@ use super::report::{Kind, Problem};
 use crate::app::builtins::{BuiltinModules, Trial};
 use crate::app::registry::bar_modules;
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::features::styling::domain::StyleSheetName;
+use crate::features::render::styling::domain::StyleSheetName;
 use crate::shared::assets::AssetOrigin;
 use crate::shared::config::domain::{Config, ModuleConfig};
 use crate::shared::env::domain::AppEnvironment;

@@ -1,9 +1,9 @@
-use crate::features::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use crate::features::module_runtime::domain::RenderPipeline;
 use crate::features::module_runtime::test_support::{
     PipelineFixture, TestModulePort, process_monitor,
 };
-use crate::features::vdom::domain::{ElementSelectors, Interactions, VNode};
+use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
 use crate::shared::primitives::geometry::Size;
 use crate::shared::primitives::{MonitorId, SizeConstraint};
 

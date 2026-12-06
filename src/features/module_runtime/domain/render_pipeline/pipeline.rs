@@ -1,8 +1,6 @@
 //! The state a module keeps across renders, per monitor, and the phase methods that run against it.
 use super::context::EmbedState;
 use super::floating_phase::{FloatingCache, FloatingContentCaches};
-use crate::features::layout_engine::domain::RenderNode;
-use crate::features::layout_engine::ports::LayoutEnginePort;
 use crate::features::module_runtime::domain::render_pipeline::context::{
     DiffInput, LayoutContext, PipelineDiff,
 };
@@ -14,11 +12,13 @@ use crate::features::module_runtime::domain::render_pipeline::phases::{
     ScaledCanvasFactory, diff_pipeline, paint_pipeline,
 };
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::features::vdom::domain::{InteractionContext, VNode};
+use crate::features::render::layout_engine::domain::RenderNode;
+use crate::features::render::layout_engine::ports::LayoutEnginePort;
+use crate::features::render::vdom::domain::{InteractionContext, VNode};
+use crate::shared::canvas::ports::canvas::CanvasFactory;
 use crate::shared::primitives::geometry::{Position, Rect, Size};
 use crate::shared::primitives::render::RenderBuffer;
 use crate::shared::primitives::{ChildSizesMap, MonitorId};
-use crate::shared::rendering::ports::canvas::CanvasFactory;
 use std::collections::{HashMap, HashSet};
 
 /// Per-monitor state one module keeps between renders (its last VDOM and render trees, reported

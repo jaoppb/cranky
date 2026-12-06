@@ -1,16 +1,16 @@
 //! The module actor and the context it owns: its identity, the signal hub, its surface manager
 //! and the channels it sends layout, display and UI commands through.
-use crate::features::layout_engine::domain::DisplayCommandSender;
 use crate::features::module_runtime::adapters::EventLoop;
 use crate::features::module_runtime::domain::{ModuleIdentity, RenderServices};
+use crate::features::module_runtime::ports::DynSurfaceManager;
 use crate::features::module_runtime::ports::{AnyModulePort, LayoutEventSender, ModuleHandles};
-use crate::features::vdom::domain::UiCommandSender;
+use crate::features::render::layout_engine::domain::DisplayCommandSender;
+use crate::features::render::vdom::domain::UiCommandSender;
+use crate::shared::canvas::ports::canvas::CanvasFactory;
 use crate::shared::events::signals::SignalHub;
 #[cfg(test)]
 use crate::shared::primitives::ModuleInstanceId;
 use crate::shared::primitives::{ChildBounds, LayoutSurface, ModuleId, MonitorId};
-use crate::shared::rendering::ports::canvas::CanvasFactory;
-use crate::shared::wayland::ports::DynSurfaceManager;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::watch;
@@ -168,17 +168,17 @@ impl<
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::features::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-    use crate::features::layout_engine::domain::DisplayCommand;
     use crate::features::module_runtime::ports::LayoutEvent;
     use crate::features::module_runtime::ports::ModuleSenders;
     use crate::features::module_runtime::test_support::{
         ChannelDisplaySender, ChannelLayoutSender, ChannelUiSender, MockCanvasFactory,
         MockDisplaySender, MockLayoutSender, MockSurfaceManager, MockUiSender, TestModulePort,
     };
-    use crate::features::styling::adapters::fs_loader::CompositeStyleResolver;
-    use crate::features::vdom::adapters::DefaultVdomDiffAdapter;
-    use crate::features::vdom::domain::{ElementSelectors, Interactions, UiCommand, VNode};
+    use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+    use crate::features::render::layout_engine::domain::DisplayCommand;
+    use crate::features::render::styling::adapters::fs_loader::CompositeStyleResolver;
+    use crate::features::render::vdom::adapters::DefaultVdomDiffAdapter;
+    use crate::features::render::vdom::domain::{ElementSelectors, Interactions, UiCommand, VNode};
     use crate::shared::config::domain::Config;
     use crate::shared::events::signals::{HyprlandState, SignalKind};
     use crate::shared::primitives::SizeConstraint;
@@ -215,19 +215,19 @@ mod tests {
     fn hyprland_with(monitors: &[&'static str]) -> HyprlandState {
         let mut monitors_map = std::collections::BTreeMap::new();
         for monitor in monitors {
-            let name = crate::features::workspaces::domain::MonitorName::new(*monitor);
+            let name = crate::shared::events::state::workspaces::MonitorName::new(*monitor);
             monitors_map.insert(
                 name.clone(),
-                crate::features::workspaces::domain::Monitor::new(
+                crate::shared::events::state::workspaces::Monitor::new(
                     name,
-                    crate::features::workspaces::domain::WorkspaceId::new(1),
+                    crate::shared::events::state::workspaces::WorkspaceId::new(1),
                     None,
                 ),
             );
         }
         let focused = monitors
             .first()
-            .map(|monitor| crate::features::workspaces::domain::MonitorName::new(*monitor));
+            .map(|monitor| crate::shared::events::state::workspaces::MonitorName::new(*monitor));
         HyprlandState::new(std::collections::BTreeMap::new(), monitors_map, focused)
     }
 
@@ -464,9 +464,11 @@ mod tests {
 
     /// A rect clicking which runs `render` and hovering which runs `hover`.
     fn click_node() -> VNode {
-        let exec =
-            |command: &str| crate::features::vdom::domain::UiAction::Exec(command.to_string());
-        let click = crate::features::vdom::domain::ClickHandlers::from_single(exec("render"));
+        let exec = |command: &str| {
+            crate::features::render::vdom::domain::UiAction::Exec(command.to_string())
+        };
+        let click =
+            crate::features::render::vdom::domain::ClickHandlers::from_single(exec("render"));
         VNode::new_rect(
             ElementSelectors::default(),
             Interactions::new(Some(click), Some(exec("hover")), None),
@@ -499,7 +501,7 @@ mod tests {
 
             let hub = &fixture.hub;
             hub.time_tx().send(cranky_time::LocalTime::utc(0)).unwrap();
-            let systray = crate::features::systray::domain::SystrayState::default();
+            let systray = crate::shared::events::state::systray::SystrayState::default();
             hub.systray_tx().send(systray).unwrap();
             let _ = hub
                 .pointer_router()
@@ -565,7 +567,7 @@ mod tests {
     fn test_module_actor_skips_pipeline_when_vdom_unchanged() {
         crate::test_utils::block_on(async {
             let node = VNode::new_text(
-                crate::features::vdom::domain::TextContent::new("unchanged".to_string()),
+                crate::features::render::vdom::domain::TextContent::new("unchanged".to_string()),
                 ElementSelectors::default(),
                 Interactions::default(),
             );
@@ -594,7 +596,7 @@ mod tests {
     /// A flex embedding the `clock` module.
     fn clock_container() -> VNode {
         let child_node = VNode::new_module(
-            crate::features::vdom::domain::ModuleParams::new(
+            crate::features::render::vdom::domain::ModuleParams::new(
                 crate::shared::primitives::ModuleName::new("clock"),
                 None,
                 crate::shared::primitives::ModuleOptions::default(),

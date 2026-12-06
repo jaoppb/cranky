@@ -1,5 +1,5 @@
 use super::{FloatingHold, FloatingLayouts, PopupRenderLayout};
-use crate::features::layout_engine::domain::RenderNode;
+use crate::features::render::layout_engine::domain::RenderNode;
 use crate::shared::primitives::{ChildSizesMap, MonitorId};
 use std::collections::hash_map::Entry;
 
@@ -83,9 +83,9 @@ fn log_presented_unsettled(monitor_id: &MonitorId) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::features::layout_engine::domain::{NodePath, SurfaceSpace};
     use crate::features::module_runtime::domain::PopupRenderLayout;
-    use crate::features::styling::domain::ComputedStyle;
+    use crate::features::render::layout_engine::domain::{NodePath, SurfaceSpace};
+    use crate::features::render::styling::domain::ComputedStyle;
     use crate::shared::primitives::geometry::{Position, Rect, Size};
     use crate::shared::primitives::{ChildReport, ModuleKey, ModuleName, ModuleOptions};
     use std::collections::HashMap;
@@ -199,7 +199,7 @@ mod tests {
             ));
         }
         // Never converged: present anyway rather than vanish silently.
-        let logs = crate::features::module_runtime::test_support::capture_logs(|| {
+        let logs = crate::test_utils::capture_logs(|| {
             assert!(!run(
                 popup_of(host(280)),
                 Some(&sizes(Some(240))),

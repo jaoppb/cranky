@@ -1,6 +1,6 @@
 use crate::features::metrics::adapters::SysinfoAdapter;
-use crate::features::metrics::domain::MetricsConfig;
 use crate::features::workspaces::adapters::hyprland::HyprlandAdapter;
+use crate::shared::config::domain::MetricsConfig;
 use crate::shared::dbus::ports::DbusConnectionPort;
 use crate::shared::env::domain::AppEnvironment;
 use crate::shared::events::signals::{SignalHub, SignalKind};
@@ -335,7 +335,7 @@ mod tests {
     /// it is not retried.
     #[test]
     fn test_ensure_mpris_logs_a_watcher_that_cannot_start() {
-        let logs = crate::features::module_runtime::test_support::capture_logs(|| {
+        let logs = crate::test_utils::capture_logs(|| {
             crate::test_utils::block_on(ensure_mpris_and_check_it_counts_as_started());
         });
         assert!(

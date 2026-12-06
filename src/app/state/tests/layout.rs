@@ -8,7 +8,6 @@ use super::fixtures::{
 };
 use crate::app::test_fakes::{FakeDisplayServer, FakeRegistry, FakeSni};
 use crate::features::module_runtime::ports::LayoutEvent;
-use crate::features::module_runtime::test_support::capture_logs;
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::SignalHub;
 use crate::shared::primitives::geometry::{Scale, Size};
@@ -16,6 +15,7 @@ use crate::shared::primitives::layout::ChildSizesMap;
 use crate::shared::primitives::{
     ChildReport, LayoutSurface, ModuleId, ModuleKey, ModuleName, MonitorId,
 };
+use crate::test_utils::capture_logs;
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 
@@ -298,7 +298,9 @@ fn test_handle_hyprland_changed_renders_only_when_the_focus_moves() {
             crate::shared::events::signals::HyprlandState::new(
                 std::collections::BTreeMap::new(),
                 std::collections::BTreeMap::new(),
-                Some(crate::features::workspaces::domain::MonitorName::new(name)),
+                Some(crate::shared::events::state::workspaces::MonitorName::new(
+                    name,
+                )),
             )
         };
         app.handle_hyprland_changed(&focused_on("DP-1"), &mut display);

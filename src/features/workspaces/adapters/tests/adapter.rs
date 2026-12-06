@@ -111,7 +111,7 @@ fn test_hyprland_adapter_get_state_valid() {
         assert_eq!(res.1.len(), 1); // monitors
         assert_eq!(
             res.2,
-            Some(crate::features::workspaces::domain::MonitorName::new(
+            Some(crate::shared::events::state::workspaces::MonitorName::new(
                 "DP-1"
             ))
         ); // focused
@@ -122,7 +122,7 @@ fn test_hyprland_adapter_get_state_valid() {
 /// whatever its place in the reply.
 #[test]
 fn test_hyprland_adapter_get_state_picks_the_focused_monitor() {
-    use crate::features::workspaces::domain::MonitorName;
+    use crate::shared::events::state::workspaces::MonitorName;
 
     let provider = Arc::new(FakeHyprland::new(
         "[]",
@@ -139,7 +139,9 @@ fn test_hyprland_adapter_get_state_picks_the_focused_monitor() {
     let hdmi = &monitors[&MonitorName::new("HDMI-A-1")];
     assert_eq!(
         hdmi.special_workspace_id(),
-        Some(&crate::features::workspaces::domain::WorkspaceId::new(-98))
+        Some(&crate::shared::events::state::workspaces::WorkspaceId::new(
+            -98
+        ))
     );
 }
 
@@ -147,7 +149,7 @@ fn test_hyprland_adapter_get_state_picks_the_focused_monitor() {
 /// state still parses, with the special workspace keyed by its name.
 #[test]
 fn test_hyprland_adapter_get_state_keys_an_id_less_special_workspace_by_name() {
-    use crate::features::workspaces::domain::{MonitorName, WorkspaceId};
+    use crate::shared::events::state::workspaces::{MonitorName, WorkspaceId};
 
     let provider = Arc::new(FakeHyprland::new(
         r#"[{"id": 7, "name": "7", "monitor": "eDP-1", "windows": 0},

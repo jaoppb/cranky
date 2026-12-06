@@ -20,7 +20,7 @@ fn rendered_texts_after(hub: &SignalHub, (name, engine): (&str, &str)) -> Vec<St
 /// A hub whose one MPRIS player has a track name and artist only where `track` and `artist` are
 /// set.
 fn hub_with_player(track: Option<&str>, artist: Option<&str>) -> SignalHub {
-    use crate::features::mpris::domain::{
+    use crate::shared::events::state::mpris::{
         MprisState, PlayerName, PlayerState, TrackArtist, TrackName,
     };
     let mut player = PlayerState::new(PlayerName::new("player"));
@@ -53,7 +53,7 @@ fn test_mpris_widget_renders_without_a_track_name_or_artist() {
 
 /// A hub with one tray item titled `title` and without an item id, or with `item_id` when set.
 fn hub_with_tray_item(title: &str, item_id: Option<&str>) -> SignalHub {
-    use crate::features::systray::domain::{
+    use crate::shared::events::state::systray::{
         CreateSystrayItemCommand, Destination, ItemId, ObjectPath, SystrayAddress, SystrayItem,
         SystrayItemParams, SystrayState, Title,
     };

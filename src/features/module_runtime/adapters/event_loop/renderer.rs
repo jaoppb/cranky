@@ -1,15 +1,15 @@
 use super::runner::EventLoop;
-use crate::features::layout_engine::domain::DisplayCommandSender;
-use crate::features::layout_engine::ports::LayoutEnginePort;
 use crate::features::module_runtime::domain::{LayoutContext, RenderOutcome};
 use crate::features::module_runtime::ports::LayoutEventSender;
-use crate::features::vdom::domain::InteractionContext;
-use crate::features::vdom::domain::UiCommandSender;
+use crate::features::render::layout_engine::domain::DisplayCommandSender;
+use crate::features::render::layout_engine::ports::LayoutEnginePort;
+use crate::features::render::vdom::domain::InteractionContext;
+use crate::features::render::vdom::domain::UiCommandSender;
+use crate::shared::canvas::ports::canvas::CanvasFactory;
 use crate::shared::primitives::geometry::Scale;
 use crate::shared::primitives::{
     ChildBounds, ModuleId, ModuleKey, MonitorFocus, MonitorId, SizeConstraint,
 };
-use crate::shared::rendering::ports::canvas::CanvasFactory;
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 

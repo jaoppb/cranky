@@ -1,4 +1,4 @@
-//! Turns script `DBus` subscriptions into streams that update the hub's `DBus` state.
+//! Turns script `DBus` subscriptions into streams that update the `DBus` state of a channel.
 
 use std::sync::Arc;
 use tokio::sync::watch;
@@ -9,7 +9,6 @@ use crate::shared::dbus::domain::{
     BusObject, DBusState, DBusSubscription, Path, PropertyChangedStream, SignalStream,
 };
 use crate::shared::dbus::ports::{DbusConnectionError, DbusConnectionPort};
-use crate::shared::events::signals::SignalHub;
 
 pub(crate) struct DbusSubscriptionManager {
     conn: Arc<dyn DbusConnectionPort>,
@@ -18,11 +17,11 @@ pub(crate) struct DbusSubscriptionManager {
 
 impl DbusSubscriptionManager {
     #[must_use]
-    pub(crate) fn new(conn: Arc<dyn DbusConnectionPort>, hub: &SignalHub) -> Self {
-        Self {
-            conn,
-            dbus_tx: hub.dbus_tx(),
-        }
+    pub(crate) const fn new(
+        conn: Arc<dyn DbusConnectionPort>,
+        dbus_tx: watch::Sender<DBusState>,
+    ) -> Self {
+        Self { conn, dbus_tx }
     }
 
     /// Subscribes to `DBus` signals based on the provided subscription specification.
@@ -128,14 +127,12 @@ mod tests {
     use tokio::sync::watch;
 
     use super::DbusSubscriptionManager;
-    use crate::shared::config::domain::Config;
     use crate::shared::dbus::domain::{
         BusObject, BusType, DBusState, DBusSubscription, DBusValue, Destination, Interface, Member,
         NameChangedStream, Path, PropertiesMap, PropertyChangedStream, PropertyName,
         QualifiedMember, SignalStream,
     };
     use crate::shared::dbus::ports::{DbusConnectionError, DbusConnectionPort, DisconnectedBus};
-    use crate::shared::events::signals::SignalHub;
 
     /// A bus that replays canned signals and records what it was asked to subscribe to.
     #[derive(Default)]
@@ -222,15 +219,14 @@ mod tests {
             .with_member(Some(Member::new(member)))
     }
 
-    /// A hub whose `DBus` state already holds `keep`, which every update must carry over.
-    fn hub_with_a_kept_property() -> SignalHub {
-        let hub = SignalHub::new(Config::default());
+    /// A `DBus` state channel whose state already holds `keep`, which every update must carry
+    /// over.
+    fn channel_with_a_kept_property() -> (watch::Sender<DBusState>, watch::Receiver<DBusState>) {
         let kept = HashMap::from([("keep".to_string(), DBusValue::Bool(true))]);
-        hub.dbus_tx().send(DBusState::new(kept)).unwrap();
-        hub
+        watch::channel(DBusState::new(kept))
     }
 
-    /// Waits up to five seconds for the hub's `DBus` properties to equal `expected`.
+    /// Waits up to five seconds for the channel's `DBus` properties to equal `expected`.
     async fn reaches(rx: &mut watch::Receiver<DBusState>, expected: &[(&str, DBusValue)]) -> bool {
         let expected: HashMap<String, DBusValue> = expected
             .iter()
@@ -242,7 +238,7 @@ mod tests {
             .is_ok()
     }
 
-    /// Waits, without a limit, until the hub's `DBus` properties equal `expected`.
+    /// Waits, without a limit, until the channel's `DBus` properties equal `expected`.
     async fn until_properties_equal(
         rx: &mut watch::Receiver<DBusState>,
         expected: &HashMap<String, DBusValue>,
@@ -255,14 +251,13 @@ mod tests {
     #[test]
     fn properties_changed_merges_each_change_under_its_interface() {
         crate::test_utils::block_on(async {
-            let hub = hub_with_a_kept_property();
+            let (dbus_tx, mut rx) = channel_with_a_kept_property();
             let bus = Arc::new(ReplayBus::default());
-            let manager = DbusSubscriptionManager::new(bus.clone(), &hub);
+            let manager = DbusSubscriptionManager::new(bus.clone(), dbus_tx);
 
             let sub = subscription("PropertiesChanged", Some("/org/probe"));
             manager.subscribe(sub).await.unwrap();
 
-            let mut rx = hub.dbus_rx();
             let expected = [
                 ("keep", DBusValue::Bool(true)),
                 ("org.Player.Volume", DBusValue::Int(4)),
@@ -282,14 +277,13 @@ mod tests {
     #[test]
     fn a_generic_signal_is_stored_under_its_path_and_member() {
         crate::test_utils::block_on(async {
-            let hub = hub_with_a_kept_property();
+            let (dbus_tx, mut rx) = channel_with_a_kept_property();
             let bus = Arc::new(ReplayBus::default());
-            let manager = DbusSubscriptionManager::new(bus.clone(), &hub);
+            let manager = DbusSubscriptionManager::new(bus.clone(), dbus_tx);
 
             let sub = subscription("Pinged", Some("/org/probe"));
             manager.subscribe(sub.clone()).await.unwrap();
 
-            let mut rx = hub.dbus_rx();
             let expected = [
                 ("keep", DBusValue::Bool(true)),
                 ("/org/probe.Pinged", DBusValue::Int(2)),
@@ -303,9 +297,9 @@ mod tests {
     #[test]
     fn properties_changed_without_a_path_is_subscribed_as_a_generic_signal() {
         crate::test_utils::block_on(async {
-            let hub = hub_with_a_kept_property();
+            let (dbus_tx, _rx) = channel_with_a_kept_property();
             let bus = Arc::new(ReplayBus::default());
-            let manager = DbusSubscriptionManager::new(bus.clone(), &hub);
+            let manager = DbusSubscriptionManager::new(bus.clone(), dbus_tx);
 
             let sub = subscription("PropertiesChanged", None);
             manager.subscribe(sub.clone()).await.unwrap();
@@ -318,8 +312,8 @@ mod tests {
     #[test]
     fn a_subscription_the_bus_refuses_returns_its_error() {
         crate::test_utils::block_on(async {
-            let hub = SignalHub::new(Config::default());
-            let manager = DbusSubscriptionManager::new(Arc::new(DisconnectedBus), &hub);
+            let (dbus_tx, _rx) = watch::channel(DBusState::default());
+            let manager = DbusSubscriptionManager::new(Arc::new(DisconnectedBus), dbus_tx);
 
             let properties = manager
                 .subscribe(subscription("PropertiesChanged", Some("/org/probe")))

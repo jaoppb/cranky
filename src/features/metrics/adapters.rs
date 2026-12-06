@@ -1,12 +1,14 @@
 //! The `sysinfo`-backed sampler that gathers a `MetricsState` every update interval and
 //! sends it on the hub's metrics channel.
-use crate::features::metrics::domain::{
-    CpuMetrics, CpuMode, CpuSample, CreateMetricsCommand, DeviceMetrics, DiskMetric, DiskMode,
-    DiskName, DiskSpace, InterfaceTraffic, Link, MemoryBytes, MemoryMetrics, MemoryUsage,
-    MetricsConfig, MetricsState, MountPoint, NetworkMetrics, NetworkMode, NetworkSpeed, RawSensor,
-    SystemMetrics, TemperatureMode, ThermalReadings, network_rates,
+use crate::shared::config::domain::{
+    CpuMode, DiskMode, MetricsConfig, NetworkMode, TemperatureMode,
 };
 use crate::shared::events::signals::SignalHub;
+use crate::shared::events::state::metrics::{
+    CpuMetrics, CpuSample, CreateMetricsCommand, DeviceMetrics, DiskMetric, DiskName, DiskSpace,
+    InterfaceTraffic, Link, MemoryBytes, MemoryMetrics, MemoryUsage, MetricsState, MountPoint,
+    NetworkMetrics, NetworkSpeed, RawSensor, SystemMetrics, ThermalReadings, network_rates,
+};
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -273,8 +275,8 @@ fn thermal_readings(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::features::metrics::domain::TemperatureMode;
     use crate::shared::config::domain::Config;
+    use crate::shared::config::domain::TemperatureMode;
 
     #[test]
     fn test_sysinfo_adapter_gather_metrics_all_enabled() {
@@ -317,7 +319,7 @@ mod tests {
     }
 
     /// The `(total, available, used)` bytes of `disk`, as scripts see them.
-    fn space_of(disk: &crate::features::metrics::domain::DiskMetric) -> (u64, u64, u64) {
+    fn space_of(disk: &crate::shared::events::state::metrics::DiskMetric) -> (u64, u64, u64) {
         let json = serde_json::to_value(disk).unwrap();
         let bytes = |key: &str| json[key].as_u64().unwrap();
         (
@@ -358,7 +360,7 @@ mod tests {
         let state = sources.gather(&config);
         let cores = sources.sys.cpus().len();
 
-        let expected = vec![crate::features::metrics::domain::CpuUsage::new(0.0); cores];
+        let expected = vec![crate::shared::events::state::metrics::CpuUsage::new(0.0); cores];
         assert!(cores > 0);
         assert_eq!(state.per_core, expected);
         assert_eq!(state.cpu_usage.value().to_bits(), 0.0_f32.to_bits());
@@ -530,7 +532,7 @@ mod tests_network {
 #[cfg(test)]
 mod tests_readings {
     use super::*;
-    use crate::features::metrics::domain::{CpuUsage, Link, Temperature};
+    use crate::shared::events::state::metrics::{CpuUsage, Link, Temperature};
 
     /// A config with only `key` set to `mode`, every other setting at its default.
     fn config_with(key: &str, mode: &str) -> MetricsConfig {

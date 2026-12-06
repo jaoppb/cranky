@@ -2,9 +2,11 @@ use super::super::{
     FloatingEngine, FloatingEngines, FloatingLayouts, FloatingPass, layout_floating,
 };
 use super::{RecordingEngine, Spec, content, panel_on_every_edge, tooltip_content};
-use crate::features::layout_engine::domain::{RenderNode, StyledNode, StyledPanel, StyledPopup};
 use crate::features::module_runtime::test_support::MockCanvasFactory;
-use crate::features::vdom::domain::{
+use crate::features::render::layout_engine::domain::{
+    RenderNode, StyledNode, StyledPanel, StyledPopup,
+};
+use crate::features::render::vdom::domain::{
     AnchorDirection, InteractedNodes, InteractionContext, NodePath, NodeRef, PanelLayer,
     SurfaceSpace,
 };

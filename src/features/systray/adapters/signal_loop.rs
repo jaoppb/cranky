@@ -5,7 +5,7 @@ use super::sni_proxy::{
     StatusNotifierItemProxy,
 };
 use super::tray_items::TrayItems;
-use crate::features::systray::domain::SystrayId;
+use crate::shared::events::state::systray::SystrayId;
 use std::ops::ControlFlow;
 use tokio_stream::{Stream, StreamExt};
 

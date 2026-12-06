@@ -2,10 +2,10 @@
 //!
 //! It flags references that do not resolve (such as a monitor whose active workspace is missing),
 //! a workspace with no monitor, and monitor and workspace records that disagree.
-use crate::features::workspaces::domain::{
+use crate::shared::events::signals::HyprlandState;
+use crate::shared::events::state::workspaces::{
     Monitor, MonitorName, Workspace, WorkspaceId, WorkspaceName,
 };
-use crate::shared::events::signals::HyprlandState;
 use serde::Serialize;
 
 /// Represents a specific consistency failure in the internal Hyprland state.

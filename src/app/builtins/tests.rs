@@ -2,7 +2,7 @@
 //! against both the Lua and the Rhai builtins.
 
 use super::*;
-use crate::features::vdom::domain::{NodeTag, VNode, VNodeKind};
+use crate::features::render::vdom::domain::{NodeTag, VNode, VNodeKind};
 use crate::shared::config::domain::{Config, EngineId, EngineSelection, ModuleConfig};
 use crate::shared::events::signals::{SignalHub, SignalKind};
 use crate::shared::primitives::{FunctionName, ModuleOptions, MonitorId};
@@ -67,11 +67,12 @@ fn test_every_builtin_module_loads_from_an_empty_home_without_writing_to_it() {
 }
 
 /// Metrics at 50% CPU, 1 KiB of 2 KiB of memory used, no swap, disk or traffic, and 45 °C.
-fn sample_metrics_state() -> crate::features::metrics::domain::MetricsState {
-    use crate::features::metrics::domain::{
+fn sample_metrics_state() -> crate::shared::events::state::metrics::MetricsState {
+    use crate::shared::config::domain::{MetricsConfig, TemperatureMode};
+    use crate::shared::events::state::metrics::{
         CpuMetrics, CpuUsage, CreateMetricsCommand, DeviceMetrics, MemoryBytes, MemoryMetrics,
-        MemoryUsage, MetricsConfig, MetricsState, NetworkMetrics, NetworkSpeed, RawSensor,
-        SystemMetrics, TemperatureMode, ThermalReadings,
+        MemoryUsage, MetricsState, NetworkMetrics, NetworkSpeed, RawSensor, SystemMetrics,
+        ThermalReadings,
     };
     let memory = MemoryMetrics::new(
         MemoryUsage::new(MemoryBytes::new(1024), MemoryBytes::new(2048)),
@@ -103,8 +104,11 @@ fn test_find_module_systray_and_metrics_rhai() {
     assert_eq!(metrics_node.tag(), NodeTag::Flex);
 }
 
-pub(super) fn collect_texts(node: &crate::features::vdom::domain::VNode, texts: &mut Vec<String>) {
-    if let crate::features::vdom::domain::VNodeKind::Text { text } = node.kind() {
+pub(super) fn collect_texts(
+    node: &crate::features::render::vdom::domain::VNode,
+    texts: &mut Vec<String>,
+) {
+    if let crate::features::render::vdom::domain::VNodeKind::Text { text } = node.kind() {
         texts.push(text.as_str().to_string());
     }
     for child in node.children() {
@@ -116,9 +120,10 @@ pub(super) fn collect_texts(node: &crate::features::vdom::domain::VNode, texts: 
 /// `temperature` as the sampled value, and returns every text it shows.
 fn render_metrics_texts(
     engine: &str,
-    temperature: Option<crate::features::metrics::domain::Temperature>,
+    temperature: Option<crate::shared::events::state::metrics::Temperature>,
 ) -> Vec<String> {
-    use crate::features::metrics::domain::{MetricsConfig, MetricsState};
+    use crate::shared::config::domain::MetricsConfig;
+    use crate::shared::events::state::metrics::MetricsState;
     let env = get_test_env();
     let mut metrics_mod = init_builtin(&env, ("metrics", engine), ModuleOptions::default());
     let hub = SignalHub::new(Config::default());
@@ -142,7 +147,9 @@ fn test_metrics_widget_shows_the_temperature_lua_and_rhai() {
     for engine in ["lua", "rhai"] {
         let texts = render_metrics_texts(
             engine,
-            Some(crate::features::metrics::domain::Temperature::new(45.0)),
+            Some(crate::shared::events::state::metrics::Temperature::new(
+                45.0,
+            )),
         );
         assert!(texts.contains(&"TMP".to_string()), "{engine}: {texts:?}");
         assert!(texts.contains(&"45.0°C".to_string()), "{engine}: {texts:?}");
@@ -532,7 +539,7 @@ fn found_text(
         )
         .unwrap();
     let node = module.render(&crate::shared::primitives::MonitorId::new("DP-1"));
-    let crate::features::vdom::domain::VNodeKind::Text { text } = node.kind() else {
+    let crate::features::render::vdom::domain::VNodeKind::Text { text } = node.kind() else {
         panic!("{name}: expected a text node, got {:?}", node.kind());
     };
     text.as_str().to_string()
@@ -648,7 +655,7 @@ fn test_a_modified_script_is_logged_under_the_builtins_target() {
         let _ = tx.send(command);
     };
 
-    let logs = crate::features::module_runtime::test_support::capture_logs(|| {
+    let logs = crate::test_utils::capture_logs(|| {
         reload_script(Path::new("/modules/clock.lua"), &sender);
     });
 
@@ -672,11 +679,11 @@ fn test_watching_starts_even_when_no_module_directory_exists() {
 /// A text measurer that gives every character 7px and every line 16px.
 struct Glyphs;
 
-impl crate::features::layout_engine::domain::TextMeasurer for Glyphs {
+impl crate::shared::canvas::ports::text::TextMeasurer for Glyphs {
     fn measure(
         &mut self,
         text: &str,
-        _font: crate::shared::rendering::ports::text::TextFont<'_>,
+        _font: crate::shared::canvas::ports::text::TextFont<'_>,
     ) -> crate::shared::primitives::geometry::Size {
         crate::shared::primitives::geometry::Size::new(
             u32::try_from(text.chars().count())
@@ -688,11 +695,11 @@ impl crate::features::layout_engine::domain::TextMeasurer for Glyphs {
 }
 
 /// Resolves styles from the shipped base and calendar sheets.
-fn calendar_style_resolver() -> crate::features::styling::adapters::fs_loader::CompositeStyleResolver
-{
-    use crate::features::styling::adapters::lightningcss::LightningCssAdapter;
-    use crate::features::styling::domain::StyleSheetName;
-    use crate::features::styling::ports::CssParserPort;
+fn calendar_style_resolver()
+-> crate::features::render::styling::adapters::fs_loader::CompositeStyleResolver {
+    use crate::features::render::styling::adapters::lightningcss::LightningCssAdapter;
+    use crate::features::render::styling::domain::StyleSheetName;
+    use crate::features::render::styling::ports::CssParserPort;
 
     let parser = LightningCssAdapter::new();
     let sheets = [
@@ -709,7 +716,7 @@ fn calendar_style_resolver() -> crate::features::styling::adapters::fs_loader::C
             .unwrap()
     })
     .collect();
-    crate::features::styling::adapters::fs_loader::CompositeStyleResolver::new(sheets)
+    crate::features::render::styling::adapters::fs_loader::CompositeStyleResolver::new(sheets)
 }
 
 /// The built-in calendar of `engine_name`, refreshed to 2026-10-15T12:00:00Z, styled by
@@ -717,11 +724,11 @@ fn calendar_style_resolver() -> crate::features::styling::adapters::fs_loader::C
 fn lay_out_calendar(
     env: &TestHome,
     engine_name: &str,
-    resolver: &crate::features::styling::adapters::fs_loader::CompositeStyleResolver,
-) -> crate::features::layout_engine::domain::RenderNode {
-    use crate::features::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-    use crate::features::layout_engine::domain::LayoutRoot;
-    use crate::features::layout_engine::ports::LayoutEnginePort;
+    resolver: &crate::features::render::styling::adapters::fs_loader::CompositeStyleResolver,
+) -> crate::features::render::layout_engine::domain::RenderNode {
+    use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+    use crate::features::render::layout_engine::domain::LayoutRoot;
+    use crate::features::render::layout_engine::ports::LayoutEnginePort;
     use crate::shared::primitives::SizeConstraint;
     use crate::shared::primitives::geometry::Position;
 
@@ -745,10 +752,10 @@ fn lay_out_calendar(
 
 /// The x of the first seven day cells, one week, of the laid-out calendar `tree`.
 fn first_week_columns(
-    tree: &crate::features::layout_engine::domain::RenderNode,
+    tree: &crate::features::render::layout_engine::domain::RenderNode,
     engine_name: &str,
 ) -> Vec<i32> {
-    use crate::features::layout_engine::domain::RenderNode;
+    use crate::features::render::layout_engine::domain::RenderNode;
     let RenderNode::Flex { children, .. } = tree else {
         panic!("{engine_name}: flex root")
     };
@@ -836,9 +843,9 @@ fn test_the_automatic_extensions_are_lua_then_rhai() {
 /// Workspace 7 shown on `DP-1`, the special workspace `special:old` numbered -98, and the
 /// special workspace `special:magic` with no number; `open` is the one open on the monitor.
 fn state_with_special_workspaces(
-    open: Option<crate::features::workspaces::domain::WorkspaceId>,
+    open: Option<crate::shared::events::state::workspaces::WorkspaceId>,
 ) -> crate::shared::events::signals::HyprlandState {
-    use crate::features::workspaces::domain::{
+    use crate::shared::events::state::workspaces::{
         Monitor, MonitorName, Workspace, WorkspaceId, WorkspaceName,
     };
     let dp1 = MonitorName::new("DP-1");
@@ -899,7 +906,7 @@ fn workspace_items(bar: &VNode) -> Vec<(String, String, String, String)> {
 /// open special is the active item, its id has no colon, and its click toggles it by name.
 #[test]
 fn test_workspace_widget_orders_and_marks_special_workspaces_lua_and_rhai() {
-    use crate::features::workspaces::domain::WorkspaceId;
+    use crate::shared::events::state::workspaces::WorkspaceId;
     for engine in ["lua", "rhai"] {
         let open = Some(WorkspaceId::special("special:magic"));
         let items = workspace_items(&render_workspace(

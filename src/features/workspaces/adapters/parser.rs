@@ -1,9 +1,9 @@
 //! Hyprland's wire formats: the JSON replies to `j/monitors` and `j/workspaces` with their mapping
 //! into domain types, and the event lines of the event socket parsed into window manager events.
-use crate::features::workspaces::domain::{
+use crate::shared::events::core::{WindowAddress, WindowManagerEvent, WindowTitle};
+use crate::shared::events::state::workspaces::{
     Monitor, MonitorName, Workspace, WorkspaceId, WorkspaceName,
 };
-use crate::shared::events::core::{WindowAddress, WindowManagerEvent, WindowTitle};
 use crate::shared::primitives::MonitorFocus;
 use serde::Deserialize;
 

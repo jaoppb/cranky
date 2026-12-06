@@ -296,7 +296,7 @@ impl ChildBounds {
 /// `vdom::domain::SurfaceSpace` directly, so this crate-wide vocabulary type
 /// doesn't pull a `features::*` dependency into `shared::primitives`. A
 /// child's `LayoutSurface` decides which physical Wayland surface its own
-/// subsurface is parented to (`shared::wayland::SurfaceParent`).
+/// subsurface is parented to (`adapters::wayland::SurfaceParent`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub(crate) enum LayoutSurface {
     #[default]

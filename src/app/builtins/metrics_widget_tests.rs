@@ -2,13 +2,13 @@
 //! so the two stay mirrored.
 
 use super::tests::{get_test_env, init_builtin, render_on};
-use crate::features::metrics::domain::{
-    DiskMetric, DiskName, DiskSpace, MemoryBytes, MetricsConfig, MetricsState, MountPoint,
-    NetworkSpeed,
-};
-use crate::features::vdom::domain::{VNode, VNodeKind};
+use crate::features::render::vdom::domain::{VNode, VNodeKind};
 use crate::shared::config::domain::Config;
+use crate::shared::config::domain::MetricsConfig;
 use crate::shared::events::signals::{SignalHub, SignalKind};
+use crate::shared::events::state::metrics::{
+    DiskMetric, DiskName, DiskSpace, MemoryBytes, MetricsState, MountPoint, NetworkSpeed,
+};
 use crate::shared::primitives::ModuleOptions;
 
 /// What one item of the widget shows after its label.
@@ -171,7 +171,7 @@ fn test_swap_is_hidden_without_swap_or_when_disabled_lua_and_rhai() {
 
 /// The CPU item of `engine` at `usage` over four cores, with the CPU mode set to `mode`.
 fn cpu_shown(engine: &str, usage: f32, mode: &str) -> Option<Shown> {
-    use crate::features::metrics::domain::CpuUsage;
+    use crate::shared::events::state::metrics::CpuUsage;
     let state = MetricsState {
         cpu_usage: CpuUsage::new(usage),
         per_core: vec![CpuUsage::new(0.0); 4],
@@ -200,7 +200,7 @@ fn test_cpu_bar_spans_every_core_in_percentage_nproc_lua_and_rhai() {
 
 #[test]
 fn test_numbers_round_to_one_decimal_lua_and_rhai() {
-    use crate::features::metrics::domain::Temperature;
+    use crate::shared::events::state::metrics::Temperature;
     for engine in ["lua", "rhai"] {
         let state = MetricsState {
             memory_used: MemoryBytes::new(1600),

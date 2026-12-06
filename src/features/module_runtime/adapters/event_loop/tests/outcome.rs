@@ -2,15 +2,15 @@
 //! module's embedding site.
 use super::fixture::{ChannelEventLoop, PARENT, Wiring, embed, empty_hub, wired_event_loop};
 use super::lifecycle::make_test_rect_node;
-use crate::features::layout_engine::domain::{FloatingKind, PopupTarget};
 use crate::features::module_runtime::domain::render_pipeline::{EmbedReport, PipelineLayout};
 use crate::features::module_runtime::domain::{FloatingLayouts, RenderOutcome};
+use crate::features::module_runtime::ports::SurfaceParent;
 use crate::features::module_runtime::test_support::TestModulePort;
-use crate::features::vdom::domain::{ElementSelectors, Interactions, VNode};
+use crate::features::render::layout_engine::domain::{FloatingKind, PopupTarget};
+use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
 use crate::shared::primitives::geometry::{Position, Scale, Size};
 use crate::shared::primitives::render::RenderBuffer;
 use crate::shared::primitives::{LayoutSurface, ModuleId, MonitorId};
-use crate::shared::wayland::ports::SurfaceParent;
 
 /// An event loop for module 42 rendering a plain rect, on a hub with no monitor.
 pub(super) fn plain_event_loop() -> (ChannelEventLoop, Wiring) {

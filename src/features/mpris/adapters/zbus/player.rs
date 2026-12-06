@@ -3,13 +3,13 @@ use tokio::sync::watch;
 use tokio_stream::StreamExt;
 use tracing::warn;
 
-use crate::features::mpris::domain::{
-    AlbumArtUrl, MprisState, PlaybackStatus, PlayerName, PlayerState, TrackArtist, TrackName,
-};
 use crate::shared::dbus::domain::{
     BusObject, BusType, DBusValue, Destination, Interface, Path, PropertiesMap, PropertyName,
 };
 use crate::shared::dbus::ports::{DbusConnectionError, DbusConnectionPort};
+use crate::shared::events::state::mpris::{
+    AlbumArtUrl, MprisState, PlaybackStatus, PlayerName, PlayerState, TrackArtist, TrackName,
+};
 
 pub(super) async fn add_player(
     conn: &Arc<dyn DbusConnectionPort>,

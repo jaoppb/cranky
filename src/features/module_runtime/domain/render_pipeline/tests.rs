@@ -1,10 +1,10 @@
 use super::outcome::SizeChange;
 use super::pipeline::RenderPipeline;
-use crate::features::layout_engine::domain::RenderNode;
 use crate::features::module_runtime::test_support::{
     MockLayoutEngine, MockVdomDiff, PipelineFixture, TestModulePort, process_monitor,
 };
-use crate::features::vdom::domain::{ElementSelectors, Interactions, VNode};
+use crate::features::render::layout_engine::domain::RenderNode;
+use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
 use crate::shared::primitives::MonitorId;
 use crate::shared::primitives::geometry::{Position, Rect, Scale, Size};
 
@@ -71,12 +71,12 @@ fn test_render_pipeline_hidpi_paint_allocates_scaled_buffer() {
     let mut pipeline = RenderPipeline::new();
     let mon = MonitorId::new("DP-1");
     let node = RenderNode::Rect {
-        path: crate::features::vdom::domain::NodePath::root_in(
-            crate::features::vdom::domain::SurfaceSpace::Bar,
+        path: crate::features::render::vdom::domain::NodePath::root_in(
+            crate::features::render::vdom::domain::SurfaceSpace::Bar,
         ),
         node_key: None,
         rect: Rect::new(Position::new(10, 20), Size::new(100, 30)),
-        style: crate::features::styling::domain::ComputedStyle::default(),
+        style: crate::features::render::styling::domain::ComputedStyle::default(),
         on_click: None,
         on_hover: None,
         tooltip: None,

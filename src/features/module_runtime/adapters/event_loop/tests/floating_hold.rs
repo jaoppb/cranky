@@ -1,12 +1,12 @@
 use super::lifecycle::create_test_event_loop_and_channel;
-use crate::features::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-use crate::features::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
 use crate::features::module_runtime::domain::{RenderOutcome, RenderPipeline};
 use crate::features::module_runtime::test_support::{
     PipelineFixture, TestModulePort, process_monitor,
 };
-use crate::features::vdom::domain::{ElementSelectors, Interactions};
-use crate::features::vdom::domain::{
+use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+use crate::features::render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
+use crate::features::render::vdom::domain::{ElementSelectors, Interactions};
+use crate::features::render::vdom::domain::{
     InteractedNodes, InteractionContext, ModuleParams, NodePath, NodeRef, PanelSpec, PopupSpec,
     SurfaceSpace, VNode,
 };
@@ -86,7 +86,7 @@ fn assert_held_then_shown(render_kind: fn(VNode) -> RenderOutcome, kind: &Floati
 /// while the same popup with plain content is shown at once.
 #[test]
 fn test_event_loop_does_not_show_a_held_popup() {
-    let target = crate::features::layout_engine::domain::PopupTarget::new(
+    let target = crate::features::render::layout_engine::domain::PopupTarget::new(
         crate::shared::primitives::ModuleId::new(42),
         MonitorId::new("DP-1"),
     );
@@ -96,7 +96,7 @@ fn test_event_loop_does_not_show_a_held_popup() {
 /// The panel reads its own hold, not the popup's or the tooltip's.
 #[test]
 fn test_event_loop_does_not_show_a_held_panel() {
-    let target = crate::features::layout_engine::domain::PopupTarget::new(
+    let target = crate::features::render::layout_engine::domain::PopupTarget::new(
         crate::shared::primitives::ModuleId::new(42),
         MonitorId::new("DP-1"),
     );

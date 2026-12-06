@@ -3,12 +3,12 @@
 use super::item::{Call, ItemService};
 use crate::support::{Context, Outcome, ensure, ensure_eq, within};
 use cranky::features::systray::adapters::SniAdapter;
-use cranky::features::systray::domain::{
-    SystrayActionCall, SystrayActionName, SystrayId, SystrayState,
-};
 use cranky::features::systray::ports::SniPort;
 use cranky::shared::config::domain::Config;
 use cranky::shared::events::signals::SignalHub;
+use cranky::shared::events::state::systray::{
+    SystrayActionCall, SystrayActionName, SystrayId, SystrayState,
+};
 use cranky::shared::primitives::geometry::Position;
 use serde_json::Value;
 use std::sync::Arc;

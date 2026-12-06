@@ -1,6 +1,6 @@
 use crate::features::systray::adapters::cleaner::{RawTooltip, clean_sni_text, parse_raw_tooltip};
 use crate::features::systray::adapters::sni_event::SniEvent;
-use crate::features::systray::domain::{IconImage, IconName};
+use crate::shared::events::state::systray::{IconImage, IconName};
 use zbus::Variant;
 
 #[test]

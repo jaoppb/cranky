@@ -45,7 +45,7 @@ impl DynamicValue {
     #[must_use]
     pub(crate) fn as_i64(&self) -> Option<i64> {
         match self {
-            Self::Number(number) => Some(crate::utils::f64_to_i64(*number)),
+            Self::Number(number) => Some(crate::shared::primitives::numeric::f64_to_i64(*number)),
             _ => None,
         }
     }
@@ -86,7 +86,7 @@ impl From<f64> for DynamicValue {
 
 impl From<i64> for DynamicValue {
     fn from(number: i64) -> Self {
-        Self::Number(crate::utils::i64_to_f64(number))
+        Self::Number(crate::shared::primitives::numeric::i64_to_f64(number))
     }
 }
 

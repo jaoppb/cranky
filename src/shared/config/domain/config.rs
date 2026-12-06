@@ -11,7 +11,7 @@ pub struct Config {
     root: RootConfig,
     modules: ModulesConfig,
     rendering: RenderingMode,
-    metrics: crate::features::metrics::domain::MetricsConfig,
+    metrics: crate::shared::config::domain::MetricsConfig,
     tooltip: TooltipConfig,
     popup: PopupConfig,
 }
@@ -43,7 +43,7 @@ impl Config {
     #[must_use]
     pub(crate) fn with_metrics(
         mut self,
-        metrics: crate::features::metrics::domain::MetricsConfig,
+        metrics: crate::shared::config::domain::MetricsConfig,
     ) -> Self {
         self.metrics = metrics;
         self
@@ -77,7 +77,7 @@ impl Config {
 
     /// Settings of the system metrics sampler, from the `[metrics]` table.
     #[must_use]
-    pub const fn metrics(&self) -> &crate::features::metrics::domain::MetricsConfig {
+    pub const fn metrics(&self) -> &crate::shared::config::domain::MetricsConfig {
         &self.metrics
     }
 

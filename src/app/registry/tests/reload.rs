@@ -7,7 +7,7 @@ use super::{
 use crate::features::module_runtime::ports::{
     LazySite, ModuleRegistryPort, ModuleSetup, RegistryLoadError,
 };
-use crate::features::styling::domain::StyleSheetName;
+use crate::features::render::styling::domain::StyleSheetName;
 use crate::shared::config::domain::{Config, EngineId, EngineSelection, ModuleConfig};
 use crate::shared::events::signals::SignalKind;
 use crate::shared::primitives::{LayoutSurface, ModuleId, ModuleKey, ModuleName, ModuleOptions};

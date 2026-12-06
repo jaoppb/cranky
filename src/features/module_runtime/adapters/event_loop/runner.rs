@@ -1,17 +1,17 @@
 //! The per-module actor: the event loop that waits on signal, layout and pointer events, and
 //! the events that wake it, merged from those channels.
 use super::dispatch::{Embedding, discover_monitors};
-use crate::features::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-use crate::features::layout_engine::domain::{DisplayCommandSender, RenderNode};
 use crate::features::module_runtime::application::ModuleContext;
 use crate::features::module_runtime::domain::{PointerHandler, RenderPipeline, RenderServices};
 use crate::features::module_runtime::ports::{AnyModulePort, LayoutEventSender};
-use crate::features::vdom::domain::UiCommandSender;
+use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+use crate::features::render::layout_engine::domain::{DisplayCommandSender, RenderNode};
+use crate::features::render::vdom::domain::UiCommandSender;
+use crate::shared::canvas::ports::canvas::CanvasFactory;
 use crate::shared::events::core::PointerMessage;
 use crate::shared::events::signals::SignalKind;
 use crate::shared::primitives::geometry::Rect;
 use crate::shared::primitives::{ModuleId, MonitorId};
-use crate::shared::rendering::ports::canvas::CanvasFactory;
 use futures_util::StreamExt;
 use futures_util::stream::{BoxStream, SelectAll};
 use std::collections::{HashMap, HashSet};
@@ -241,10 +241,10 @@ fn log_input_closed(ctx_id: ModuleId) {
 #[cfg(test)]
 mod tests {
     use super::{EventLoopEvent, input_event};
-    use crate::features::module_runtime::test_support::capture_logs;
     use crate::shared::events::core::{InteractionEvent, PointerEvent, SurfaceKind};
     use crate::shared::primitives::geometry::Position;
     use crate::shared::primitives::{ModuleId, MonitorId};
+    use crate::test_utils::capture_logs;
 
     const MODULE: ModuleId = ModuleId::new(42);
     const TARGET: &str = "cranky::features::module_runtime::adapters::event_loop::runner";

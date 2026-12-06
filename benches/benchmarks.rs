@@ -6,25 +6,36 @@ use criterion::{BenchmarkGroup, Criterion, criterion_group, criterion_main};
 use std::fmt::Write;
 use std::hint::black_box;
 
-use cranky::features::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-use cranky::features::layout_engine::domain::{
-    AlignItems, BoxMargin, FlexDirection, JustifyContent, LayoutRoot, NodePath, StyledNode,
-    SurfaceSpace,
-};
-use cranky::features::layout_engine::ports::LayoutEnginePort;
+use cranky::adapters::scripting::adapters::lua::LuaModule;
+use cranky::adapters::scripting::adapters::rhai::RhaiModule;
 use cranky::features::module_runtime::domain::render_pipeline::{
     DiffInput, LayoutContext, RenderPipeline,
 };
 use cranky::features::module_runtime::ports::{AnyModulePort, ModuleInitError};
-use cranky::features::styling::adapters::lightningcss::LightningCssAdapter;
-use cranky::features::styling::domain::{
+use cranky::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+use cranky::features::render::layout_engine::domain::{
+    AlignItems, BoxMargin, FlexDirection, JustifyContent, LayoutRoot, NodePath, StyledNode,
+    SurfaceSpace,
+};
+use cranky::features::render::layout_engine::ports::LayoutEnginePort;
+use cranky::features::render::styling::adapters::lightningcss::LightningCssAdapter;
+use cranky::features::render::styling::domain::{
     ClassName, ClassNameList, ComputedStyle, ElementIdentity, ElementQuery, InheritedStyle,
     PseudoClass, StyleSheetName,
 };
-use cranky::features::styling::ports::{CssParserPort, ParsedStyleSheetPort, StyleResolverPort};
-use cranky::features::vdom::adapters::DefaultVdomDiffAdapter;
-use cranky::features::vdom::domain::{ElementSelectors, Interactions, NodeKey, TextContent, VNode};
-use cranky::features::vdom::ports::VdomDiffPort;
+use cranky::features::render::styling::ports::{
+    CssParserPort, ParsedStyleSheetPort, StyleResolverPort,
+};
+use cranky::features::render::vdom::adapters::DefaultVdomDiffAdapter;
+use cranky::features::render::vdom::domain::{
+    ElementSelectors, Interactions, NodeKey, TextContent, VNode,
+};
+use cranky::features::render::vdom::ports::VdomDiffPort;
+use cranky::shared::canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
+use cranky::shared::canvas::ports::canvas::{Canvas, CanvasFactory};
+use cranky::shared::canvas::ports::draw::{BorderStroke, PaintTarget, RoundedRect};
+use cranky::shared::canvas::ports::text::Font;
+use cranky::shared::canvas::ports::text::{TextFont, TextPlacement, TextRun};
 use cranky::shared::config::domain::{AxisMargins, Config, FontFamily, FontSize, ModuleConfig};
 use cranky::shared::dbus::domain::DBusSubscription;
 use cranky::shared::events::signals::{SignalHub, SignalKind};
@@ -33,13 +44,6 @@ use cranky::shared::primitives::geometry::{LogicalPx, Position, Rect, Scale, Siz
 use cranky::shared::primitives::{
     FunctionName, ModuleOptions, MonitorId, SizeConstraint, TextAlignment,
 };
-use cranky::shared::rendering::adapters::tiny_skia::TinySkiaCanvasFactory;
-use cranky::shared::rendering::ports::canvas::{Canvas, CanvasFactory};
-use cranky::shared::rendering::ports::draw::{BorderStroke, PaintTarget, RoundedRect};
-use cranky::shared::rendering::ports::text::Font;
-use cranky::shared::rendering::ports::text::{TextFont, TextPlacement, TextRun};
-use cranky::shared::scripting::adapters::lua::LuaModule;
-use cranky::shared::scripting::adapters::rhai::RhaiModule;
 
 // ----------------------------------------------------------------------------
 // Helpers for Benchmark Fixtures

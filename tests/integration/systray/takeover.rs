@@ -6,9 +6,9 @@ use super::item::ItemService;
 use super::tray;
 use crate::cases::{Case, case};
 use crate::support::{Context, Outcome, ensure_eq, within};
-use cranky::features::systray::domain::SystrayId;
 use cranky::shared::config::domain::Config;
 use cranky::shared::events::signals::SignalHub;
+use cranky::shared::events::state::systray::SystrayId;
 use std::sync::Arc;
 use std::time::Duration;
 

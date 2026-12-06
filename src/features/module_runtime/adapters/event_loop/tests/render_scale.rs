@@ -1,13 +1,13 @@
 //! A render at a monitor's scale: the module's own buffer and the floating content the event loop
 //! paints for it.
 use super::outcome::plain_event_loop;
-use crate::features::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-use crate::features::layout_engine::domain::{DisplayCommand, ShowFloating};
 use crate::features::module_runtime::domain::{RenderOutcome, RenderPipeline};
 use crate::features::module_runtime::test_support::{
     PipelineFixture, TestModulePort, process_monitor,
 };
-use crate::features::vdom::domain::{
+use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+use crate::features::render::layout_engine::domain::{DisplayCommand, ShowFloating};
+use crate::features::render::vdom::domain::{
     ElementSelectors, Interactions, PopupSpec, TextContent, VNode,
 };
 use crate::shared::primitives::MonitorId;

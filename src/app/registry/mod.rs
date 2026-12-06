@@ -8,11 +8,15 @@ use std::sync::Arc;
 
 use crate::app::builtins;
 
-use crate::features::styling::adapters::fs_loader::{CompositeStyleResolver, FsStyleLoader};
-use crate::features::styling::adapters::lightningcss::LightningCssAdapter;
-use crate::features::styling::domain::StyleSheetName;
-use crate::features::styling::ports::CssParserPort;
-use crate::features::styling::ports::{ParsedStyleSheetPort, StyleLoaderPort, StyleResolverPort};
+use crate::features::render::styling::adapters::fs_loader::{
+    CompositeStyleResolver, FsStyleLoader,
+};
+use crate::features::render::styling::adapters::lightningcss::LightningCssAdapter;
+use crate::features::render::styling::domain::StyleSheetName;
+use crate::features::render::styling::ports::CssParserPort;
+use crate::features::render::styling::ports::{
+    ParsedStyleSheetPort, StyleLoaderPort, StyleResolverPort,
+};
 use std::collections::HashSet;
 
 /// One module site's durable facts: its full key (name + instance), the
@@ -165,7 +169,7 @@ impl ModuleRegistry {
         let parser = LightningCssAdapter::new();
         let mut parsed_sheets: Vec<Box<dyn ParsedStyleSheetPort>> = Vec::new();
 
-        tracing::debug!(requested_styles = ?styles.iter().map(super::super::features::styling::domain::StyleSheetName::as_str).collect::<Vec<_>>(), "Creating composite style resolver for module");
+        tracing::debug!(requested_styles = ?styles.iter().map(super::super::features::render::styling::domain::StyleSheetName::as_str).collect::<Vec<_>>(), "Creating composite style resolver for module");
 
         // 1. Always load base.css first if available
         parsed_sheets.extend(
@@ -295,10 +299,10 @@ impl ModuleRegistry {
     /// lazy spawn happens mid-session, in the middle of some other module's
     /// render, and must not bring the bar down.
     fn spawn_module_lazy<
-        Fact: crate::shared::rendering::ports::canvas::CanvasFactory + 'static,
+        Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
         LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
-        DS: crate::features::layout_engine::domain::DisplayCommandSender + 'static,
-        US: crate::features::vdom::domain::UiCommandSender + 'static,
+        DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
+        US: crate::features::render::vdom::domain::UiCommandSender + 'static,
     >(
         &mut self,
         site: crate::features::module_runtime::ports::LazySite,
@@ -334,10 +338,10 @@ impl ModuleRegistry {
     /// built from the sheets the module declares. Returns the sender its
     /// layout goes through and the actor's task.
     fn spawn_site_actor<
-        Fact: crate::shared::rendering::ports::canvas::CanvasFactory + 'static,
+        Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
         LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
-        DS: crate::features::layout_engine::domain::DisplayCommandSender + 'static,
-        US: crate::features::vdom::domain::UiCommandSender + 'static,
+        DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
+        US: crate::features::render::vdom::domain::UiCommandSender + 'static,
     >(
         &self,
         LoadedModule { id, module }: LoadedModule,
@@ -346,7 +350,8 @@ impl ModuleRegistry {
         let (ctx, sender) = self.build_site_context(id, deps);
 
         let style_resolver = self.create_style_resolver_for_module(module.styles());
-        let vdom_diff = Arc::new(crate::features::vdom::adapters::DefaultVdomDiffAdapter::new());
+        let vdom_diff =
+            Arc::new(crate::features::render::vdom::adapters::DefaultVdomDiffAdapter::new());
 
         let handle = crate::features::module_runtime::application::ModuleActor::new(
             module,
@@ -375,10 +380,10 @@ impl ModuleRegistry {
     /// The context reads its layout from a new channel, whose sender comes
     /// back with it for whoever lays the module out.
     fn build_site_context<
-        Fact: crate::shared::rendering::ports::canvas::CanvasFactory + 'static,
+        Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
         LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
-        DS: crate::features::layout_engine::domain::DisplayCommandSender + 'static,
-        US: crate::features::vdom::domain::UiCommandSender + 'static,
+        DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
+        US: crate::features::render::vdom::domain::UiCommandSender + 'static,
     >(
         &self,
         id: ModuleId,
@@ -492,7 +497,7 @@ fn log_style_dependencies(config: &ModuleConfig, id: ModuleId, mod_styles: &[Sty
     tracing::debug!(
         module = %config.name().as_str(),
         id = %id,
-        styles = ?mod_styles.iter().map(super::super::features::styling::domain::StyleSheetName::as_str).collect::<Vec<_>>(),
+        styles = ?mod_styles.iter().map(super::super::features::render::styling::domain::StyleSheetName::as_str).collect::<Vec<_>>(),
         "Registered module style dependencies"
     );
 }
@@ -587,10 +592,10 @@ impl crate::features::module_runtime::ports::LayoutSender for WatchLayoutSender 
 
 #[async_trait::async_trait]
 impl<
-    Fact: crate::shared::rendering::ports::canvas::CanvasFactory + 'static,
+    Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
     LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
-    DS: crate::features::layout_engine::domain::DisplayCommandSender + 'static,
-    US: crate::features::vdom::domain::UiCommandSender + 'static,
+    DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
+    US: crate::features::render::vdom::domain::UiCommandSender + 'static,
 > ModuleRegistryPort<Fact, LS, DS, US, WatchLayoutSender> for ModuleRegistry
 {
     fn root_module(&self) -> Option<ModuleId> {

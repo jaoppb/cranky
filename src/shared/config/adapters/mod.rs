@@ -1,10 +1,9 @@
 //! Loads `config.toml` in the cranky config directory (or the bundled default when it is missing) and
-//! watches its directory, pushing every edit that parses into the signal hub.
+//! watches its directory, pushing every edit that parses into a config channel.
 pub mod dto;
 
 use crate::shared::config::domain::Config;
 use crate::shared::env::domain::ConfigFile;
-use crate::shared::events::signals::SignalHub;
 use thiserror::Error;
 
 /// Why the configuration could not be loaded or watched.
@@ -31,7 +30,7 @@ pub enum ConfigAdapterError {
 }
 
 use crate::shared::config::adapters::dto::ConfigDto;
-use crate::shared::rendering::ports::text::FontValidatorPort;
+use crate::shared::config::ports::FontValidatorPort;
 use notify::{Event, RecursiveMode, Watcher};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -110,16 +109,19 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
         Ok(dto.into_domain(self.validator.as_ref()))
     }
 
-    /// Watches the configuration directory for updates and broadcasts them via the signal hub.
+    /// Watches the configuration directory for updates and broadcasts them through the given sender.
     ///
     /// # Errors
     ///
     /// Returns `ConfigAdapterError` if creating or starting the filesystem watcher fails.
-    pub(crate) fn watch(&self, hub: &SignalHub) -> Result<Box<dyn Watcher>, ConfigAdapterError> {
+    pub(crate) fn watch(
+        &self,
+        config_tx: tokio::sync::watch::Sender<Config>,
+    ) -> Result<Box<dyn Watcher>, ConfigAdapterError> {
         let reloader = ConfigReloader {
             path: self.config_file.path().to_path_buf(),
             validator: self.validator.clone(),
-            config_tx: hub.config_tx(),
+            config_tx,
         };
 
         let mut watcher =
@@ -147,7 +149,7 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
     }
 }
 
-/// What the config watcher needs to turn a file event into a new config on the hub.
+/// What the config watcher needs to turn a file event into a new config on a channel.
 struct ConfigReloader<V: FontValidatorPort> {
     path: PathBuf,
     validator: Arc<V>,
@@ -166,7 +168,7 @@ impl<V: FontValidatorPort> ConfigReloader<V> {
         }
     }
 
-    /// Publishes the edited file on the hub when it reads and parses.
+    /// Publishes the edited file on the channel when it reads and parses.
     fn reload(&self) {
         log_reloading();
         if let Some(new_config) = read_updated_config(&self.path, self.validator.as_ref()) {
@@ -291,8 +293,8 @@ mod tests {
             PathBuf::from("/definitely/not/a/real/path/cranky.toml"),
             MockValidator,
         );
-        let hub = Arc::new(SignalHub::new(Config::default()));
-        let res = adapter.watch(&hub);
+        let (config_tx, _rx) = tokio::sync::watch::channel(Config::default());
+        let res = adapter.watch(config_tx);
         assert!(res.is_ok());
     }
 
@@ -311,10 +313,9 @@ mod tests {
             std::fs::write(&file_path, "root = { height = 50 }").unwrap();
 
             let adapter = ConfigAdapter::with_path(file_path.clone(), MockValidator);
-            let hub = Arc::new(SignalHub::new(Config::default()));
-            let mut rx = hub.config_rx().clone();
+            let (config_tx, mut rx) = tokio::sync::watch::channel(Config::default());
 
-            let _watcher = adapter.watch(&hub).unwrap();
+            let _watcher = adapter.watch(config_tx).unwrap();
 
             // Wait a bit for watcher to initialize
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
@@ -346,7 +347,7 @@ mod tests {
         dir.join("config.toml")
     }
 
-    /// Waits up to five seconds for the hub's config to reach `height`.
+    /// Waits up to five seconds for the channel's config to reach `height`.
     async fn reaches_height(rx: &mut tokio::sync::watch::Receiver<Config>, height: u32) -> bool {
         tokio::time::timeout(
             std::time::Duration::from_secs(5),
@@ -356,7 +357,7 @@ mod tests {
         .is_ok()
     }
 
-    /// Waits, for as long as it takes, for the hub's config to reach `height`.
+    /// Waits, for as long as it takes, for the channel's config to reach `height`.
     async fn wait_for_height(rx: &mut tokio::sync::watch::Receiver<Config>, height: u32) {
         while rx.borrow_and_update().root().height().value() != height {
             rx.changed().await.unwrap();
@@ -381,10 +382,9 @@ mod tests {
         crate::test_utils::block_on(async {
             let path = fresh_config_path("reload");
             std::fs::write(&path, "root = { height = 50 }").unwrap();
-            let hub = SignalHub::new(Config::default());
-            let mut rx = hub.config_rx();
+            let (config_tx, mut rx) = tokio::sync::watch::channel(Config::default());
             let watcher = ConfigAdapter::with_path(path.clone(), MockValidator)
-                .watch(&hub)
+                .watch(config_tx)
                 .unwrap();
 
             std::fs::write(&path, "root = { height = 60 }").unwrap();
@@ -426,11 +426,10 @@ mod tests {
         crate::test_utils::block_on(async {
             let path = fresh_config_path("explicit_watch");
             std::fs::write(&path, "root = { height = 50 }").unwrap();
-            let hub = SignalHub::new(Config::default());
-            let mut rx = hub.config_rx();
+            let (config_tx, mut rx) = tokio::sync::watch::channel(Config::default());
             let adapter =
                 ConfigAdapter::with_file(ConfigFile::Explicit(path.clone()), MockValidator);
-            let watcher = adapter.watch(&hub).unwrap();
+            let watcher = adapter.watch(config_tx).unwrap();
 
             std::fs::write(&path, "root = { height = 61 }").unwrap();
 
@@ -440,12 +439,16 @@ mod tests {
         });
     }
 
-    /// A reloader for the file at `path` that publishes on `hub`.
-    fn reloader(path: PathBuf, hub: &SignalHub) -> ConfigReloader<MockValidator> {
+    /// A reloader for the file at `path` that publishes on `config_tx`, which the caller keeps
+    /// so the channel outlives the reloader.
+    fn reloader(
+        path: PathBuf,
+        config_tx: &tokio::sync::watch::Sender<Config>,
+    ) -> ConfigReloader<MockValidator> {
         ConfigReloader {
             path,
             validator: Arc::new(MockValidator),
-            config_tx: hub.config_tx(),
+            config_tx: config_tx.clone(),
         }
     }
 
@@ -465,10 +468,9 @@ mod tests {
     fn test_config_reloader_publishes_a_modified_file_that_parses() {
         let path = fresh_config_path("reloader_valid");
         std::fs::write(&path, "root = { height = 60 }").unwrap();
-        let hub = SignalHub::new(Config::default());
-        let mut rx = hub.config_rx();
+        let (config_tx, mut rx) = tokio::sync::watch::channel(Config::default());
 
-        reloader(path.clone(), &hub).handle(Ok(file_event(modified(), &path)));
+        reloader(path.clone(), &config_tx).handle(Ok(file_event(modified(), &path)));
 
         assert!(rx.has_changed().unwrap());
         assert_eq!(rx.borrow_and_update().root().height().value(), 60);
@@ -479,10 +481,9 @@ mod tests {
     fn test_config_reloader_ignores_a_modified_file_that_does_not_parse() {
         let path = fresh_config_path("reloader_invalid");
         std::fs::write(&path, "root = { height = ").unwrap();
-        let hub = SignalHub::new(Config::default());
-        let rx = hub.config_rx();
+        let (config_tx, rx) = tokio::sync::watch::channel(Config::default());
 
-        reloader(path.clone(), &hub).handle(Ok(file_event(modified(), &path)));
+        reloader(path.clone(), &config_tx).handle(Ok(file_event(modified(), &path)));
 
         assert!(
             !rx.has_changed().unwrap(),
@@ -495,9 +496,8 @@ mod tests {
     fn test_config_reloader_reloads_only_on_a_modify_event() {
         let path = fresh_config_path("reloader_kinds");
         std::fs::write(&path, "root = { height = 60 }").unwrap();
-        let hub = SignalHub::new(Config::default());
-        let rx = hub.config_rx();
-        let reloader = reloader(path.clone(), &hub);
+        let (config_tx, rx) = tokio::sync::watch::channel(Config::default());
+        let reloader = reloader(path.clone(), &config_tx);
 
         let create = notify::EventKind::Create(notify::event::CreateKind::File);
         let access = notify::EventKind::Access(notify::event::AccessKind::Read);
@@ -529,11 +529,10 @@ mod tests {
             let path = home.config_dir().as_path().join("config.toml");
             std::fs::create_dir_all(home.config_dir().as_path()).unwrap();
             std::fs::write(&path, "root = { height = 50 }").unwrap();
-            let hub = SignalHub::new(Config::default());
-            let mut rx = hub.config_rx();
+            let (config_tx, mut rx) = tokio::sync::watch::channel(Config::default());
             let adapter = ConfigAdapter::new(MockValidator, &home.env());
             assert_eq!(adapter.load_initial().unwrap().root().height().value(), 50);
-            let _watcher = adapter.watch(&hub).unwrap();
+            let _watcher = adapter.watch(config_tx).unwrap();
 
             std::fs::write(&path, "root = { height = 60 }").unwrap();
 

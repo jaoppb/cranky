@@ -1,8 +1,8 @@
 use super::lifecycle::{create_test_event_loop_and_channel, outcome_with, popup_text};
-use crate::features::layout_engine::domain::{
+use crate::features::module_runtime::domain::PopupRenderLayout;
+use crate::features::render::layout_engine::domain::{
     DisplayCommand, FloatingKind, PopupTarget, ShowFloating,
 };
-use crate::features::module_runtime::domain::PopupRenderLayout;
 use crate::shared::primitives::geometry::{Position, Rect, Size};
 use crate::shared::primitives::{MonitorId, PopupOffset};
 

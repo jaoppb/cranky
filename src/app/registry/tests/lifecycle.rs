@@ -21,7 +21,7 @@ const BAR_WITH_CLOCK: &str = r#"
 
 #[test]
 fn test_module_error_display() {
-    let err2 = crate::shared::scripting::ports::ModuleError::Internal {
+    let err2 = crate::adapters::scripting::ports::ModuleError::Internal {
         message: "error".into(),
     };
     assert_eq!(err2.to_string(), "Internal module error: error");
@@ -66,7 +66,7 @@ fn test_module_registry_register_dbus() {
         let mut dbus_manager =
             crate::shared::dbus::subscription_manager::DbusSubscriptionManager::new(
                 std::sync::Arc::new(crate::shared::dbus::ports::DisconnectedBus),
-                &hub,
+                hub.dbus_tx(),
             );
         TestRegistryPort::register_dbus_subscriptions(&registry, &mut dbus_manager).await;
     });

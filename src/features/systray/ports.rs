@@ -11,7 +11,7 @@ pub enum SniPortError {
     /// No D-Bus proxy could be built for the item an action targets.
     #[error("Failed to trigger action on {id}: {error}")]
     ActionFailed {
-        /// The [`SystrayId`](crate::features::systray::domain::SystrayId) of the targeted item.
+        /// The [`SystrayId`](crate::shared::events::state::systray::SystrayId) of the targeted item.
         id: String,
         /// The D-Bus error that prevented the proxy.
         error: String,
@@ -28,8 +28,8 @@ pub trait SniPort: Send + Sync {
     /// Trigger an action on a systray item (e.g. `Activate`, `SecondaryActivate`, `ContextMenu`)
     async fn trigger_action(
         &self,
-        id: &crate::features::systray::domain::SystrayId,
-        call: &crate::features::systray::domain::SystrayActionCall,
+        id: &crate::shared::events::state::systray::SystrayId,
+        call: &crate::shared::events::state::systray::SystrayActionCall,
     ) -> Result<(), SniPortError>;
 }
 
@@ -38,12 +38,12 @@ pub trait SniPort: Send + Sync {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum CachedIcon {
     Unresolved,
-    Image(crate::features::systray::domain::IconImage),
+    Image(crate::shared::events::state::systray::IconImage),
 }
 
 impl CachedIcon {
     #[must_use]
-    pub(crate) fn into_image(self) -> Option<crate::features::systray::domain::IconImage> {
+    pub(crate) fn into_image(self) -> Option<crate::shared::events::state::systray::IconImage> {
         match self {
             Self::Unresolved => None,
             Self::Image(image) => Some(image),
@@ -51,13 +51,13 @@ impl CachedIcon {
     }
 }
 
-impl From<Option<crate::features::systray::domain::IconImage>> for CachedIcon {
-    fn from(image: Option<crate::features::systray::domain::IconImage>) -> Self {
+impl From<Option<crate::shared::events::state::systray::IconImage>> for CachedIcon {
+    fn from(image: Option<crate::shared::events::state::systray::IconImage>) -> Self {
         image.map_or(Self::Unresolved, Self::Image)
     }
 }
 
 pub(crate) trait SystrayIconCachePort: Send + Sync {
-    fn get(&self, key: &crate::features::systray::domain::IconCacheKey) -> Option<CachedIcon>;
-    fn insert(&self, key: crate::features::systray::domain::IconCacheKey, icon: CachedIcon);
+    fn get(&self, key: &crate::shared::events::state::systray::IconCacheKey) -> Option<CachedIcon>;
+    fn insert(&self, key: crate::shared::events::state::systray::IconCacheKey, icon: CachedIcon);
 }

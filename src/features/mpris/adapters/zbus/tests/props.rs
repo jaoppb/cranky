@@ -1,10 +1,10 @@
 //! How `update_state_from_props` folds a `GetAll` or `PropertiesChanged` map into a player.
 use super::fake_bus::{metadata, props, text};
 use crate::features::mpris::adapters::zbus::player::update_state_from_props;
-use crate::features::mpris::domain::{
+use crate::shared::dbus::domain::{DBusValue, PropertiesMap};
+use crate::shared::events::state::mpris::{
     AlbumArtUrl, PlaybackStatus, PlayerName, PlayerState, TrackArtist, TrackName,
 };
-use crate::shared::dbus::domain::{DBusValue, PropertiesMap};
 
 /// A player named `vlc` playing `Song` by `Artist`, with cover art `cover.png`.
 fn full_player() -> PlayerState {

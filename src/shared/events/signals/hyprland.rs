@@ -3,10 +3,10 @@
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 
-use crate::features::workspaces::domain::{
+use crate::shared::events::core::WindowManagerEvent as Event;
+use crate::shared::events::state::workspaces::{
     Monitor, MonitorName, Workspace, WorkspaceId, WorkspaceName,
 };
-use crate::shared::events::core::WindowManagerEvent as Event;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct HyprlandState {

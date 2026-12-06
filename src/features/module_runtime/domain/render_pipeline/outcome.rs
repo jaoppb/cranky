@@ -1,7 +1,7 @@
 //! What one pipeline run produces: the laid-out tree, the painted buffer, child layouts, floating
 //! layouts and any size change.
 use super::floating_phase::{FloatingHold, FloatingLayouts, PopupRenderLayout};
-use crate::features::layout_engine::domain::RenderNode;
+use crate::features::render::layout_engine::domain::RenderNode;
 use crate::shared::primitives::ChildModuleLayout;
 use crate::shared::primitives::geometry::{Position, Scale, Size};
 use crate::shared::primitives::render::RenderBuffer;

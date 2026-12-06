@@ -1,12 +1,12 @@
 use super::fixture::{ChannelEventLoop, MODULE, empty_hub, wired_event_loop};
-use crate::features::layout_engine::domain::{
-    DisplayCommand, FloatingKind, NodePath, PopupTarget, RenderNode, SurfaceSpace,
-};
 use crate::features::module_runtime::domain::render_pipeline::{EmbedReport, PipelineLayout};
 use crate::features::module_runtime::domain::{FloatingLayouts, PopupRenderLayout, RenderOutcome};
 use crate::features::module_runtime::test_support::TestModulePort;
-use crate::features::styling::domain::ComputedStyle;
-use crate::features::vdom::domain::{ElementSelectors, Interactions, TextContent, VNode};
+use crate::features::render::layout_engine::domain::{
+    DisplayCommand, FloatingKind, NodePath, PopupTarget, RenderNode, SurfaceSpace,
+};
+use crate::features::render::styling::domain::ComputedStyle;
+use crate::features::render::vdom::domain::{ElementSelectors, Interactions, TextContent, VNode};
 use crate::shared::primitives::geometry::{Position, Rect, Scale, Size};
 use crate::shared::primitives::{ModuleId, MonitorId};
 use std::sync::mpsc::Receiver;

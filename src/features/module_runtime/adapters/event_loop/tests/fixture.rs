@@ -1,6 +1,5 @@
 //! An event loop for module 42 wired to channels and recorders, for the tests that drive it and
 //! read everything it sends.
-use crate::features::layout_engine::domain::DisplayCommand;
 use crate::features::module_runtime::adapters::event_loop::runner::EventLoop;
 use crate::features::module_runtime::application::ModuleContext;
 use crate::features::module_runtime::domain::RenderServices;
@@ -11,9 +10,10 @@ use crate::features::module_runtime::test_support::{
     ChannelDisplaySender, ChannelLayoutSender, ChannelUiSender, MockCanvasFactory,
     RecordingSurfaceManager,
 };
-use crate::features::styling::adapters::fs_loader::CompositeStyleResolver;
-use crate::features::vdom::adapters::DefaultVdomDiffAdapter;
-use crate::features::vdom::domain::UiCommand;
+use crate::features::render::layout_engine::domain::DisplayCommand;
+use crate::features::render::styling::adapters::fs_loader::CompositeStyleResolver;
+use crate::features::render::vdom::adapters::DefaultVdomDiffAdapter;
+use crate::features::render::vdom::domain::UiCommand;
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::SignalHub;
 use crate::shared::primitives::geometry::Scale;
