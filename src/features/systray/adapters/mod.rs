@@ -4,6 +4,7 @@ mod action_invoker;
 mod cleaner;
 mod fetcher;
 mod host;
+mod icon_file;
 pub mod icon_resolver;
 mod signal_loop;
 mod sni_adapter;

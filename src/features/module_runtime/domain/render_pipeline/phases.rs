@@ -10,13 +10,13 @@ use crate::features::module_runtime::domain::Change;
 use crate::features::module_runtime::ports::AnyModulePort;
 use crate::features::vdom::domain::VNode;
 use crate::shared::primitives::geometry::{Position, Rect, Scale, Size};
+use crate::shared::primitives::numeric::{f32_to_u32, f64_to_f32};
 use crate::shared::primitives::render::RenderBuffer;
 use crate::shared::primitives::{ChildSizesMap, ModuleKey, MonitorId};
 use crate::shared::rendering::ports::canvas::CanvasFactory;
 use crate::shared::rendering::ports::draw::PaintTarget;
 use crate::shared::rendering::ports::text::Font;
 use crate::shared::rendering::ports::text::TextFont;
-use crate::utils::{f32_to_u32, f64_to_f32};
 
 #[must_use]
 pub(crate) fn diff_pipeline(
@@ -173,7 +173,9 @@ mod tests {
             let width = family.saturating_mul(100).saturating_add(text.len());
             Size::new(
                 u32::try_from(width).unwrap(),
-                crate::utils::f32_to_u32(font.size().map_or(0.0, FontSize::value)),
+                crate::shared::primitives::numeric::f32_to_u32(
+                    font.size().map_or(0.0, FontSize::value),
+                ),
             )
         }
     }

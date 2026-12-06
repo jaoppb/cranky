@@ -10,7 +10,7 @@ use crate::features::layout_engine::domain::{
 };
 use crate::shared::primitives::SizeConstraint;
 use crate::shared::primitives::geometry::Size;
-use crate::utils::f32_to_u32;
+use crate::shared::primitives::numeric::f32_to_u32;
 use taffy::style::Style;
 use taffy::tree::NodeId;
 

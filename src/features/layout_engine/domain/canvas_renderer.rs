@@ -6,10 +6,10 @@ use crate::shared::config::domain::BorderRadius;
 use crate::shared::primitives::TextAlignment;
 use crate::shared::primitives::color::DrawingColor;
 use crate::shared::primitives::geometry::{LogicalPx, Position, Rect};
+use crate::shared::primitives::numeric::f64_to_i64;
 use crate::shared::rendering::ports::canvas::Canvas;
 use crate::shared::rendering::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
 use crate::shared::rendering::ports::text::{TextFont, TextPlacement, TextRun};
-use crate::utils::f64_to_i64;
 
 /// A laid-out box and the computed style it is painted with.
 #[derive(Debug, Clone, Copy)]

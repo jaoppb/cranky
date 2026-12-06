@@ -11,7 +11,7 @@ use crate::features::layout_engine::domain::{
     TextMeasurer,
 };
 use crate::features::styling::domain::{ComputedStyle, CssLength, DisplayMode};
-use crate::utils::f64_to_f32;
+use crate::shared::primitives::numeric::f64_to_f32;
 use taffy::geometry::Size as TaffySize;
 use taffy::style::{
     AlignItems as TaffyAlignItems, FlexDirection as TaffyFlexDirection,

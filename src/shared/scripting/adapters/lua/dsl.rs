@@ -10,8 +10,8 @@ use crate::features::styling::domain::{ClassNameList, Orientation, ProgressValue
 use crate::features::vdom::domain::{
     ElementSelectors, Interactions, ModuleParams, ProgressBar, TextContent, VNode,
 };
+use crate::shared::primitives::numeric::f64_to_f32;
 use crate::shared::primitives::{ModuleName, ModuleOptions};
-use crate::utils::f64_to_f32;
 use mlua::Lua;
 
 /// The keys that make a container table a full element specification, whose children are under

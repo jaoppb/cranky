@@ -32,7 +32,8 @@ pub(super) fn resolve_tooltip_anchor(state: &WaylandState) -> Option<AnchorInfo>
     Some(AnchorInfo {
         bar_scale: parent.bar_scale,
         parent_role: parent.role,
-        anchor_x: i32::try_from(crate::utils::f64_to_i64(pointer_x)).unwrap_or(0),
+        anchor_x: i32::try_from(crate::shared::primitives::numeric::f64_to_i64(pointer_x))
+            .unwrap_or(0),
         anchor_y: to_i32(parent.bar_height),
         anchor_w: 1,
         anchor_h: 1,

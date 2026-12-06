@@ -27,7 +27,7 @@ impl<'a> CosmicTextMeasurer<'a> {
     }
 }
 
-use crate::utils::f32_to_u32;
+use crate::shared::primitives::numeric::f32_to_u32;
 
 impl crate::features::layout_engine::domain::TextMeasurer for CosmicTextMeasurer<'_> {
     fn measure(&mut self, text: &str, font: TextFont<'_>) -> Size {

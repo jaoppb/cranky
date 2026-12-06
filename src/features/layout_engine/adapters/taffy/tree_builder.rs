@@ -4,8 +4,8 @@
 use crate::features::layout_engine::domain::{LayoutError, StyledNode, TextMeasurer};
 use crate::features::styling::domain::{ComputedStyle, Orientation};
 use crate::shared::primitives::geometry::Size;
+use crate::shared::primitives::numeric::f64_to_f32;
 use crate::shared::rendering::ports::text::TextFont;
-use crate::utils::f64_to_f32;
 use taffy::TaffyTree;
 use taffy::style::{Dimension, Style};
 use taffy::tree::NodeId;

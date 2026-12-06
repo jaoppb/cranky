@@ -21,7 +21,7 @@ use wayland_client::protocol::wl_pointer;
 use wayland_client::protocol::wl_surface::WlSurface;
 
 fn f64_to_i32(val: f64) -> i32 {
-    i32::try_from(crate::utils::f64_to_i64(val)).unwrap_or(0)
+    i32::try_from(crate::shared::primitives::numeric::f64_to_i64(val)).unwrap_or(0)
 }
 
 /// The scale of the bar on `kind`'s target monitor, 1 when there is none.

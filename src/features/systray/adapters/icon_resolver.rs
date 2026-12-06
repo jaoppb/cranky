@@ -52,7 +52,8 @@ pub(super) fn resolve_pixmap_data(
     pixmaps: &[(i32, i32, Vec<u8>)],
     max_scale: f32,
 ) -> Option<IconImage> {
-    let target_size = crate::utils::f32_to_i32((f32::from(ICON_SIZE) * max_scale).round());
+    let target_size =
+        crate::shared::primitives::numeric::f32_to_i32((f32::from(ICON_SIZE) * max_scale).round());
     closest_pixmap(pixmaps, target_size).and_then(argb_to_rgba)
 }
 
@@ -121,7 +122,8 @@ fn find_icon_path(name: &str, theme_path: Option<&str>) -> Option<PathBuf> {
 /// Finds and decodes icon `name`; blocking, as it reads the disk.
 fn load_disk_icon(name: &str, theme_path: Option<&str>) -> Option<IconImage> {
     let icon_path = find_icon_path(name, theme_path)?;
-    let (width, height, bytes) = crate::utils::load_icon_rgba(&icon_path, ICON_SIZE, MAX_SCALE)?;
+    let (width, height, bytes) =
+        super::icon_file::load_icon_rgba(&icon_path, ICON_SIZE, MAX_SCALE)?;
     Some(IconImage::new(
         bytes,
         crate::shared::primitives::geometry::Size::new(width, height),

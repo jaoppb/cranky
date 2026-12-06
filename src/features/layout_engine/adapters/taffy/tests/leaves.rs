@@ -46,7 +46,7 @@ impl TextMeasurer for FontMeasurer {
         let height = font.size().map_or(0.0, FontSize::value);
         Size::new(
             u32::try_from(width).unwrap(),
-            crate::utils::f32_to_u32(height),
+            crate::shared::primitives::numeric::f32_to_u32(height),
         )
     }
 }

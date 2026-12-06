@@ -105,9 +105,11 @@ fn pointer_button_of_key(key: &mlua::Value) -> Option<PointerButton> {
 /// The button a whole, non-negative `number` within `u32` names.
 fn pointer_button_of_number(number: f64) -> Option<PointerButton> {
     if number >= 0.0 && number.fract() == 0.0 && number <= f64::from(u32::MAX) {
-        Some(PointerButton::from_raw(crate::utils::f32_to_u32(
-            crate::utils::f64_to_f32(number),
-        )))
+        Some(PointerButton::from_raw(
+            crate::shared::primitives::numeric::f32_to_u32(
+                crate::shared::primitives::numeric::f64_to_f32(number),
+            ),
+        ))
     } else {
         None
     }

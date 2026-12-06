@@ -6,7 +6,7 @@ use crate::features::layout_engine::domain::{
 };
 use crate::features::vdom::domain::{NodeKey, NodePath};
 use crate::shared::primitives::geometry::{Position, Rect, Size};
-use crate::utils::{f32_to_i32, f32_to_u32};
+use crate::shared::primitives::numeric::{f32_to_i32, f32_to_u32};
 use taffy::TaffyTree;
 use taffy::tree::NodeId;
 
