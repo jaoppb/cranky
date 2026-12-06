@@ -1,11 +1,161 @@
-//! Protocol version 1: one JSON object per line.
+//! The commands a client can send, the replies it gets back, and their wire encoding.
 //!
-//! A request is `{"v":1,"cmd":"module.reload","args":{"name":"clock"}}`, the reply is
-//! `{"ok":true}` or `{"ok":false,"error":{"code":"...","message":"..."}}`.
-
-use super::{ControlCommand, ErrorCode, ErrorReply, Reply};
+//! The wire encoding is protocol version 1: one JSON object per line. A request is
+//! `{"v":1,"cmd":"module.reload","args":{"name":"clock"}}`, the reply is `{"ok":true}` or
+//! `{"ok":false,"error":{"code":"...","message":"..."}}`.
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::fmt;
+use tokio::sync::oneshot;
+
+/// A command for the running bar; each is a command line verb of `cranky`.
+///
+/// A name that is `None` means everything.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ControlCommand {
+    /// `cranky module reload [<name>]`.
+    ModuleReload(Option<String>),
+    /// `cranky style reload [<name>]`.
+    StyleReload(Option<String>),
+}
+
+impl ControlCommand {
+    /// The `cmd` of the wire request: `<noun>.<verb>`, as the command line spells it.
+    #[must_use]
+    pub const fn wire_name(&self) -> &'static str {
+        match self {
+            Self::ModuleReload(_) => "module.reload",
+            Self::StyleReload(_) => "style.reload",
+        }
+    }
+
+    /// The command that goes by the wire name `cmd`, with the target `name` from the request's
+    /// arguments; `None` when `cmd` is not a command this version knows.
+    #[must_use]
+    pub fn from_wire(cmd: &str, name: Option<String>) -> Option<Self> {
+        match cmd {
+            "module.reload" => Some(Self::ModuleReload(name)),
+            "style.reload" => Some(Self::StyleReload(name)),
+            _ => None,
+        }
+    }
+
+    /// The target the command names, if it names one.
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        match self {
+            Self::ModuleReload(name) | Self::StyleReload(name) => name.as_deref(),
+        }
+    }
+}
+
+/// A command received on the socket, with where the bar answers it.
+///
+/// The bar validates the command against what it has loaded, answers through `reply`, and only
+/// then carries it out, so a client is never kept waiting for the work itself.
+#[derive(Debug)]
+pub struct ControlRequest {
+    command: ControlCommand,
+    reply: oneshot::Sender<Reply>,
+}
+
+impl ControlRequest {
+    /// A request for `command`, answered through `reply`.
+    #[must_use]
+    pub const fn new(command: ControlCommand, reply: oneshot::Sender<Reply>) -> Self {
+        Self { command, reply }
+    }
+
+    /// Splits the request into the command and the sender of its answer.
+    #[must_use]
+    pub fn into_parts(self) -> (ControlCommand, oneshot::Sender<Reply>) {
+        (self.command, self.reply)
+    }
+}
+
+/// What the bar answers a command: `Ok` once it validated and queued the command, or the error.
+pub type Reply = Result<(), ErrorReply>;
+
+/// The stable, machine-readable reason of an error reply.
+///
+/// New codes do not change the protocol version: a client treats a code it does not know as a
+/// plain failure and shows the message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ErrorCode {
+    /// The line was not valid JSON or did not match the request schema.
+    BadRequest,
+    /// The bar does not speak the requested protocol version.
+    UnsupportedVersion,
+    /// The bar does not recognise the command.
+    UnknownCommand,
+    /// The named module is not loaded.
+    UnknownModule,
+    /// The named style sheet is not used by any loaded module.
+    UnknownStyle,
+    /// The system command queue is full, or the bar is shutting down.
+    Busy,
+}
+
+impl ErrorCode {
+    /// The code as it appears on the wire.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::BadRequest => "bad_request",
+            Self::UnsupportedVersion => "unsupported_version",
+            Self::UnknownCommand => "unknown_command",
+            Self::UnknownModule => "unknown_module",
+            Self::UnknownStyle => "unknown_style",
+            Self::Busy => "busy",
+        }
+    }
+}
+
+/// An error answer: a stable code and a message meant for people, which can change.
+///
+/// The code is kept as text, so a client can carry a code a newer bar sends.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ErrorReply {
+    code: String,
+    message: String,
+}
+
+impl ErrorReply {
+    /// An error with a code this version defines.
+    #[must_use]
+    pub fn new(code: ErrorCode, message: impl Into<String>) -> Self {
+        Self::from_wire(code.as_str(), message)
+    }
+
+    /// An error as read off the wire, with any code.
+    #[must_use]
+    pub fn from_wire(code: impl Into<String>, message: impl Into<String>) -> Self {
+        Self {
+            code: code.into(),
+            message: message.into(),
+        }
+    }
+
+    /// The stable code.
+    #[must_use]
+    pub fn code(&self) -> &str {
+        &self.code
+    }
+
+    /// The message for people.
+    #[must_use]
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+}
+
+impl fmt::Display for ErrorReply {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{} ({})", self.message, self.code)
+    }
+}
+
+impl std::error::Error for ErrorReply {}
 
 /// The protocol version this build speaks.
 const VERSION: u64 = 1;
@@ -95,7 +245,37 @@ pub fn decode_reply(line: &[u8]) -> Option<Reply> {
 }
 
 #[cfg(test)]
-mod tests {
+mod command_tests {
+    use super::*;
+
+    #[test]
+    fn test_a_wire_name_maps_back_to_its_command() {
+        let command = ControlCommand::StyleReload(Some("bar".to_string()));
+        let parsed = ControlCommand::from_wire(command.wire_name(), Some("bar".to_string()));
+        assert_eq!(parsed, Some(command));
+        assert_eq!(
+            ControlCommand::from_wire("module.reload", None),
+            Some(ControlCommand::ModuleReload(None))
+        );
+    }
+
+    #[test]
+    fn test_an_unknown_wire_name_is_no_command() {
+        assert_eq!(ControlCommand::from_wire("bar.hide", None), None);
+    }
+
+    #[test]
+    fn test_name_is_the_target_of_either_command() {
+        assert_eq!(ControlCommand::ModuleReload(None).name(), None);
+        assert_eq!(
+            ControlCommand::StyleReload(Some("bar".to_string())).name(),
+            Some("bar")
+        );
+    }
+}
+
+#[cfg(test)]
+mod wire_tests {
     use super::*;
 
     fn code_of(line: &str) -> String {
