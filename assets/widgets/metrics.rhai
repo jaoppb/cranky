@@ -2,6 +2,8 @@ let state = #{
     cpu: 0.0,
     ram_used: 0,
     ram_total: 0,
+    swap_used: 0,
+    swap_total: 0,
     net_tx: 0,
     net_rx: 0,
     temp: 0.0,
@@ -25,6 +27,8 @@ fn refresh() {
         state.cpu = m.cpu_usage;
         state.ram_used = m.memory_used;
         state.ram_total = m.memory_total;
+        state.swap_used = m.swap_used;
+        state.swap_total = m.swap_total;
         state.net_tx = m.network_tx;
         state.net_rx = m.network_rx;
         state.temp = if "temperature" in m { m.temperature } else { () };
@@ -75,6 +79,17 @@ fn is_enabled(metric_name, global_mode, cfg) {
     true
 }
 
+fn usage_widget(label, mode, used, total) {
+    if mode == "absolute" {
+        return #{ type: "text", label: label, text: format_bytes(used) };
+    }
+    let percent = 0.0;
+    if total > 0 {
+        percent = (used.to_float() / total.to_float()) * 100.0;
+    }
+    #{ type: "bar", label: label, value: percent, max: 100.0 }
+}
+
 fn get_widgets(s, cfg) {
     let widgets = [];
     if s.config == () { return widgets; }
@@ -84,29 +99,17 @@ fn get_widgets(s, cfg) {
     }
 
     if "memory" in s.config && is_enabled("memory", s.config.memory, cfg) {
-        if s.config.memory == "absolute" {
-            widgets.push(#{ type: "text", label: "RAM", text: format_bytes(s.ram_used) });
-        } else {
-            let percent = 0.0;
-            if s.ram_total > 0 {
-                percent = (s.ram_used.to_float() / s.ram_total.to_float()) * 100.0;
-            }
-            widgets.push(#{ type: "bar", label: "RAM", value: percent, max: 100.0 });
-        }
+        widgets.push(usage_widget("RAM", s.config.memory, s.ram_used, s.ram_total));
+    }
+
+    if "swap" in s.config && is_enabled("swap", s.config.swap, cfg) && s.swap_total > 0 {
+        widgets.push(usage_widget("SWP", s.config.swap, s.swap_used, s.swap_total));
     }
 
     let mount = if "disk_mount" in s.config { s.config.disk_mount } else { "/" };
     let d = find_disk(s.disks, mount);
     if "disk" in s.config && is_enabled("disk", s.config.disk, cfg) && d != () {
-        if s.config.disk == "absolute" {
-            widgets.push(#{ type: "text", label: "DSK", text: format_bytes(d.used_bytes) });
-        } else {
-            let percent = 0.0;
-            if d.total_bytes > 0 {
-                percent = (d.used_bytes.to_float() / d.total_bytes.to_float()) * 100.0;
-            }
-            widgets.push(#{ type: "bar", label: "DSK", value: percent, max: 100.0 });
-        }
+        widgets.push(usage_widget("DSK", s.config.disk, d.used_bytes, d.total_bytes));
     }
 
     if "network" in s.config && is_enabled("network", s.config.network, cfg) {

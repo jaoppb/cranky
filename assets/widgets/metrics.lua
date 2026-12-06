@@ -2,6 +2,8 @@ local state = {
 	cpu = 0.0,
 	ram_used = 0,
 	ram_total = 0,
+	swap_used = 0,
+	swap_total = 0,
 	net_tx = 0,
 	net_rx = 0,
 	temp = 0,
@@ -23,6 +25,8 @@ function refresh()
 		state.cpu = signals.metrics.cpu_usage
 		state.ram_used = signals.metrics.memory_used
 		state.ram_total = signals.metrics.memory_total
+		state.swap_used = signals.metrics.swap_used
+		state.swap_total = signals.metrics.swap_total
 		state.net_tx = signals.metrics.network_tx
 		state.net_rx = signals.metrics.network_rx
 		state.temp = signals.metrics.temperature
@@ -72,6 +76,17 @@ local function is_enabled(metric_name, global_mode)
 	return true
 end
 
+local function usage_widget(label, mode, used, total)
+	if mode == "absolute" then
+		return { type = "text", label = label, text = format_bytes(used) }
+	end
+	local percent = 0
+	if total > 0 then
+		percent = (used / total) * 100
+	end
+	return { type = "bar", label = label, value = percent, max = 100 }
+end
+
 local function get_widgets()
 	local widgets = {}
 	if not state.config then
@@ -83,28 +98,16 @@ local function get_widgets()
 	end
 
 	if is_enabled("memory", state.config.memory) then
-		if state.config.memory == "absolute" then
-			table.insert(widgets, { type = "text", label = "RAM", text = format_bytes(state.ram_used) })
-		else
-			local percent = 0
-			if state.ram_total > 0 then
-				percent = (state.ram_used / state.ram_total) * 100
-			end
-			table.insert(widgets, { type = "bar", label = "RAM", value = percent, max = 100 })
-		end
+		table.insert(widgets, usage_widget("RAM", state.config.memory, state.ram_used, state.ram_total))
+	end
+
+	if is_enabled("swap", state.config.swap) and state.swap_total > 0 then
+		table.insert(widgets, usage_widget("SWP", state.config.swap, state.swap_used, state.swap_total))
 	end
 
 	local d = find_disk(state.disks, state.config.disk_mount or "/")
 	if state.config.disk and is_enabled("disk", state.config.disk) and d then
-		if state.config.disk == "absolute" then
-			table.insert(widgets, { type = "text", label = "DSK", text = format_bytes(d.used_bytes) })
-		else
-			local percent = 0
-			if d.total_bytes > 0 then
-				percent = (d.used_bytes / d.total_bytes) * 100
-			end
-			table.insert(widgets, { type = "bar", label = "DSK", value = percent, max = 100 })
-		end
+		table.insert(widgets, usage_widget("DSK", state.config.disk, d.used_bytes, d.total_bytes))
 	end
 
 	if state.config.network and is_enabled("network", state.config.network) then

@@ -66,7 +66,7 @@ impl UpdateInterval {
 /// The `[metrics]` table: which readings the sampler takes and how often.
 ///
 /// It also holds the unit each reading is shown in (the bundled widget scripts apply the memory
-/// and disk modes; the swap mode reaches scripts but none reads it) and the sampling interval in
+/// swap and disk modes) and the sampling interval in
 /// milliseconds (1000 by default). Network, temperature and disk are off unless set. The
 /// temperature is the sensor labelled `temperature_sensor`, or the CPU package sensor when unset;
 /// the network rates count the `network_interfaces`, or every physical interface when unset;
