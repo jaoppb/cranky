@@ -41,7 +41,7 @@ impl Config {
 
     /// This configuration with its `[metrics]` table replaced.
     #[must_use]
-    pub(crate) const fn with_metrics(
+    pub(crate) fn with_metrics(
         mut self,
         metrics: crate::features::metrics::domain::MetricsConfig,
     ) -> Self {

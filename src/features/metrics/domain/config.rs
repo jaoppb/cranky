@@ -67,7 +67,8 @@ impl UpdateInterval {
 ///
 /// It also holds the unit each reading is shown in (the bundled widget scripts apply the memory
 /// and disk modes; the swap mode reaches scripts but none reads it) and the sampling interval in
-/// milliseconds (1000 by default). Network, temperature and disk are off unless set.
+/// milliseconds (1000 by default). Network, temperature and disk are off unless set. The
+/// temperature is the sensor labelled `temperature_sensor`, or the CPU package sensor when unset.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct MetricsConfig {
     #[serde(default)]
@@ -78,6 +79,8 @@ pub struct MetricsConfig {
     swap: MemoryMode,
     network: Option<NetworkMode>,
     temperature: Option<TemperatureMode>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    temperature_sensor: Option<String>,
     disk: Option<DiskMode>,
     #[serde(default = "default_update_interval")]
     update_interval_ms: UpdateInterval,
@@ -95,6 +98,7 @@ impl Default for MetricsConfig {
             swap: MemoryMode::default(),
             network: None,
             temperature: None,
+            temperature_sensor: None,
             disk: None,
             update_interval_ms: default_update_interval(),
         }
@@ -113,6 +117,11 @@ impl MetricsConfig {
     #[must_use]
     pub(crate) const fn temperature(&self) -> Option<&TemperatureMode> {
         self.temperature.as_ref()
+    }
+    /// The label of the sensor the temperature reads, when the user picked one.
+    #[must_use]
+    pub(crate) fn temperature_sensor(&self) -> Option<&str> {
+        self.temperature_sensor.as_deref()
     }
     #[must_use]
     pub(crate) const fn disk(&self) -> Option<&DiskMode> {

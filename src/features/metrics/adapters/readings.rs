@@ -3,7 +3,7 @@
 //! apart from the reading itself so each one can be checked with injected values.
 use crate::features::metrics::domain::{
     CpuMetrics, CpuMode, CpuSample, DiskMode, MetricsConfig, NetworkMetrics, NetworkMode,
-    NetworkSpeed, Temperature, TemperatureMode,
+    NetworkSpeed, RawSensor, TemperatureMode, ThermalReadings,
 };
 
 /// Whether `config` sets a network mode other than `disabled`.
@@ -54,21 +54,23 @@ pub(super) fn network_metrics(
     NetworkMetrics::new(NetworkSpeed::new(tx), NetworkSpeed::new(rx))
 }
 
-/// The average of the sensor `readings` (degrees Celsius) in the scale `config` sets, absent
-/// when temperature is not configured, is `disabled`, or no reading is usable.
-pub(super) fn average_temperature(
+/// The temperature readings of `sensors` for the sensor and scale `config` sets, with
+/// nothing selected or listed when temperature is not configured or is `disabled`.
+pub(super) fn thermal_readings(
     config: &MetricsConfig,
-    readings: impl IntoIterator<Item = Option<f32>>,
-) -> Option<Temperature> {
+    sensors: impl IntoIterator<Item = RawSensor>,
+) -> ThermalReadings {
     config
         .temperature()
-        .and_then(|mode| Temperature::from_readings(readings, mode))
+        .map_or_else(ThermalReadings::default, |mode| {
+            ThermalReadings::from_sensors(sensors, config.temperature_sensor(), mode)
+        })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::features::metrics::domain::CpuUsage;
+    use crate::features::metrics::domain::{CpuUsage, Temperature};
 
     /// A config with only `key` set to `mode`, every other setting at its default.
     fn config_with(key: &str, mode: &str) -> MetricsConfig {
@@ -141,28 +143,39 @@ mod tests {
         assert_eq!(totals(&config_with("network", "disabled"), &pairs), (0, 0));
     }
 
-    /// The `temperature` of `readings` under `config`.
-    fn degrees(config: &MetricsConfig, readings: &[Option<f32>]) -> Option<Temperature> {
-        average_temperature(config, readings.iter().copied())
+    /// The selected temperature of `sensors` under `config`.
+    fn degrees(config: &MetricsConfig, sensors: &[(&str, f32)]) -> Option<Temperature> {
+        let raw = sensors
+            .iter()
+            .map(|&(label, celsius)| RawSensor::new(label, Some(celsius)));
+        thermal_readings(config, raw).into_parts().0
     }
 
     #[test]
-    fn test_temperature_averages_the_readings_in_the_configured_scale() {
-        let readings = [Some(30.0), None, Some(50.0)];
+    fn test_temperature_reads_the_configured_sensor_in_the_configured_scale() {
+        let sensors = [("nvme Composite", 30.0), ("k10temp Tctl", 50.0)];
         let celsius = config_with("temperature", "celsius");
-        assert_eq!(degrees(&celsius, &readings), Some(Temperature::new(40.0)));
+        assert_eq!(degrees(&celsius, &sensors), Some(Temperature::new(50.0)));
         let fahrenheit = config_with("temperature", "fahrenheit");
         assert_eq!(
-            degrees(&fahrenheit, &readings),
-            Some(Temperature::new(104.0))
+            degrees(&fahrenheit, &sensors),
+            Some(Temperature::new(122.0))
         );
+        let picked: MetricsConfig = serde_json::from_value(serde_json::json!({
+            "temperature": "celsius",
+            "temperature_sensor": "NVME composite",
+        }))
+        .unwrap();
+        assert_eq!(degrees(&picked, &sensors), Some(Temperature::new(30.0)));
     }
 
     #[test]
     fn test_temperature_is_absent_when_temperature_is_off() {
-        let readings = [Some(30.0), Some(50.0)];
-        assert_eq!(degrees(&MetricsConfig::default(), &readings), None);
+        let sensors = [("k10temp Tctl", 50.0)];
+        assert_eq!(degrees(&MetricsConfig::default(), &sensors), None);
         let disabled = config_with("temperature", "disabled");
-        assert_eq!(degrees(&disabled, &readings), None);
+        assert_eq!(degrees(&disabled, &sensors), None);
+        let raw = [RawSensor::new("k10temp Tctl", Some(50.0))];
+        assert_eq!(thermal_readings(&disabled, raw), ThermalReadings::default());
     }
 }

@@ -70,8 +70,8 @@ fn test_every_builtin_module_loads_from_an_empty_home_without_writing_to_it() {
 fn sample_metrics_state() -> crate::features::metrics::domain::MetricsState {
     use crate::features::metrics::domain::{
         CpuMetrics, CpuUsage, CreateMetricsCommand, DeviceMetrics, MemoryBytes, MemoryMetrics,
-        MemoryUsage, MetricsConfig, MetricsState, NetworkMetrics, NetworkSpeed, SystemMetrics,
-        Temperature,
+        MemoryUsage, MetricsConfig, MetricsState, NetworkMetrics, NetworkSpeed, RawSensor,
+        SystemMetrics, TemperatureMode, ThermalReadings,
     };
     let memory = MemoryMetrics::new(
         MemoryUsage::new(MemoryBytes::new(1024), MemoryBytes::new(2048)),
@@ -79,7 +79,9 @@ fn sample_metrics_state() -> crate::features::metrics::domain::MetricsState {
     );
     let system = SystemMetrics::new(CpuMetrics::new(CpuUsage::new(50.0), vec![]), memory);
     let network = NetworkMetrics::new(NetworkSpeed::new(0), NetworkSpeed::new(0));
-    let devices = DeviceMetrics::new(vec![], network, Some(Temperature::new(45.0)));
+    let sensors = [RawSensor::new("k10temp Tctl", Some(45.0))];
+    let thermal = ThermalReadings::from_sensors(sensors, None, &TemperatureMode::Celsius);
+    let devices = DeviceMetrics::new(vec![], network, thermal);
     MetricsState::new(CreateMetricsCommand::new(
         system,
         devices,

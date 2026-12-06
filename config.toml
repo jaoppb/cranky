@@ -48,6 +48,9 @@ disk = "percentual"
 # network = "tx_rx"
 # Temperature: "celsius", "fahrenheit" or "disabled"; off unless set
 # temperature = "celsius"
+# The sensor to read, by its label (k10temp Tctl, coretemp Package id 0, ...); the CPU
+# package sensor when unset
+# temperature_sensor = "k10temp Tctl"
 
 [modules.workspace]
 border_radius = 4.0
