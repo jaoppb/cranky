@@ -1,14 +1,14 @@
-use crate::features::systray::domain::command::{CreateSystrayItemCommand, SystrayItemParams};
-use crate::features::systray::domain::enums::{SystrayCategory, SystrayStatus};
-use crate::features::systray::domain::icon::{IconName, SystrayIcon};
-use crate::features::systray::domain::icon::{
+use crate::shared::events::state::systray::command::{CreateSystrayItemCommand, SystrayItemParams};
+use crate::shared::events::state::systray::enums::{SystrayCategory, SystrayStatus};
+use crate::shared::events::state::systray::icon::{IconName, SystrayIcon};
+use crate::shared::events::state::systray::icon::{
     SystrayTooltip, SystrayTooltipDescription, SystrayTooltipTitle,
 };
-use crate::features::systray::domain::identifiers::{
+use crate::shared::events::state::systray::identifiers::{
     Destination, ItemId, ItemIsMenu, ObjectPath, SystrayAddress, SystrayId, Title, WindowId,
 };
-use crate::features::systray::domain::item::SystrayItem;
-use crate::features::systray::domain::state::SystrayState;
+use crate::shared::events::state::systray::item::SystrayItem;
+use crate::shared::events::state::systray::state::SystrayState;
 
 /// The icons and tooltip the item of `test_systray_item` carries.
 struct Decorations {

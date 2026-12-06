@@ -1,8 +1,8 @@
 //! The click handlers of a Lua element and the actions `ui.action` builds.
 use super::support::{api_state, eval_node};
-use crate::features::systray::domain::{SystrayActionName, SystrayId};
 use crate::features::vdom::domain::{ClickHandlers, UiAction};
 use crate::shared::events::core::PointerButton;
+use crate::shared::events::state::systray::{SystrayActionName, SystrayId};
 use crate::shared::primitives::FunctionName;
 
 /// The click handlers of a text node whose `on_click` is the Lua table `on_click`.

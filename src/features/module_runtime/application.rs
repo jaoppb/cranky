@@ -215,19 +215,19 @@ mod tests {
     fn hyprland_with(monitors: &[&'static str]) -> HyprlandState {
         let mut monitors_map = std::collections::BTreeMap::new();
         for monitor in monitors {
-            let name = crate::features::workspaces::domain::MonitorName::new(*monitor);
+            let name = crate::shared::events::state::workspaces::MonitorName::new(*monitor);
             monitors_map.insert(
                 name.clone(),
-                crate::features::workspaces::domain::Monitor::new(
+                crate::shared::events::state::workspaces::Monitor::new(
                     name,
-                    crate::features::workspaces::domain::WorkspaceId::new(1),
+                    crate::shared::events::state::workspaces::WorkspaceId::new(1),
                     None,
                 ),
             );
         }
         let focused = monitors
             .first()
-            .map(|monitor| crate::features::workspaces::domain::MonitorName::new(*monitor));
+            .map(|monitor| crate::shared::events::state::workspaces::MonitorName::new(*monitor));
         HyprlandState::new(std::collections::BTreeMap::new(), monitors_map, focused)
     }
 
@@ -499,7 +499,7 @@ mod tests {
 
             let hub = &fixture.hub;
             hub.time_tx().send(cranky_time::LocalTime::utc(0)).unwrap();
-            let systray = crate::features::systray::domain::SystrayState::default();
+            let systray = crate::shared::events::state::systray::SystrayState::default();
             hub.systray_tx().send(systray).unwrap();
             let _ = hub
                 .pointer_router()

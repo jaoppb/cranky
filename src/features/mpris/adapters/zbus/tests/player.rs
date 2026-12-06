@@ -8,11 +8,11 @@ use super::fake_bus::{
     FakeBus, let_tasks_run, metadata, mpris_name, player_read, player_watch, props, reaches, text,
 };
 use crate::features::mpris::adapters::zbus::player::add_player;
-use crate::features::mpris::domain::{
-    MprisState, PlaybackStatus, PlayerName, PlayerState, TrackName,
-};
 use crate::shared::dbus::domain::{Destination, Interface, PropertiesMap};
 use crate::shared::dbus::ports::DbusConnectionPort;
+use crate::shared::events::state::mpris::{
+    MprisState, PlaybackStatus, PlayerName, PlayerState, TrackName,
+};
 
 /// The `GetAll` answer of a player playing `title`.
 fn playing(title: &str) -> PropertiesMap {

@@ -1,6 +1,6 @@
 use super::cleaner::parse_raw_tooltip;
 use super::icon_resolver::resolve_icon;
-use crate::features::systray::domain::{
+use crate::shared::events::state::systray::{
     CreateSystrayItemCommand, IconName, ItemId, ItemIsMenu, ObjectPath, SystrayAddress,
     SystrayCategory, SystrayIcon, SystrayId, SystrayItem, SystrayItemParams, SystrayStatus,
     SystrayTooltip, Title, WindowId,
@@ -202,7 +202,7 @@ mod tests {
         ItemProps, default_item, parse_menu_path, parse_status, parse_window_id, resolve_all_icons,
     };
     use crate::features::systray::adapters::tests::fixtures::{TempIconDir, first_pixel};
-    use crate::features::systray::domain::{
+    use crate::shared::events::state::systray::{
         CreateSystrayItemCommand, Destination, IconImage, IconName, ItemId, ItemIsMenu, ObjectPath,
         SystrayAddress, SystrayCategory, SystrayIcon, SystrayId, SystrayItem, SystrayItemParams,
         SystrayStatus, SystrayTooltip, SystrayTooltipDescription, SystrayTooltipTitle, Title,

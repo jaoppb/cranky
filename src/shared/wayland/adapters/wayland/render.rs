@@ -134,12 +134,12 @@ fn send_layouts<Snd: LayoutSender>(
 mod tests {
     use super::render_outputs;
     use crate::features::module_runtime::ports::LayoutSender;
-    use crate::features::workspaces::domain::MonitorName;
     use crate::shared::config::domain::{
         AxisMargins, Config, CreatePartialRootConfigCommand, MarginConfig, MarginOffset,
         PartialRootConfig, PopupEmbed, RootConfig,
     };
     use crate::shared::events::signals::HyprlandState;
+    use crate::shared::events::state::workspaces::MonitorName;
     use crate::shared::primitives::geometry::{BarHeight, Position, Rect, Size};
     use crate::shared::primitives::{ChildBounds, ModuleId, MonitorId, SizeConstraint};
     use crate::shared::wayland::adapters::wayland::adapter::{WaylandAdapter, readiness_socket};

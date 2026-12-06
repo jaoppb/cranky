@@ -6,8 +6,8 @@ use crate::features::styling::domain::{ComputedStyle, ElementQuery, InheritedSty
 use crate::features::styling::ports::StyleResolverPort;
 use crate::features::vdom::adapters::DefaultVdomDiffAdapter;
 use crate::features::vdom::domain::{ElementSelectors, Interactions, VNode};
-use crate::features::workspaces::domain::MonitorName;
 use crate::shared::events::signals::HyprlandState;
+use crate::shared::events::state::workspaces::MonitorName;
 use crate::shared::primitives::MonitorId;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;

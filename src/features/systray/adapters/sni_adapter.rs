@@ -4,9 +4,9 @@ use super::action_invoker::invoke_action;
 use super::host::HostMode;
 use super::tray_items::TrayItems;
 use super::watcher::Watcher;
-use crate::features::systray::domain::{SystrayActionCall, SystrayId, SystrayItem};
 use crate::features::systray::ports::{SniPort, SniPortError};
 use crate::shared::events::signals::SignalHub;
+use crate::shared::events::state::systray::{SystrayActionCall, SystrayId, SystrayItem};
 use async_trait::async_trait;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -368,10 +368,10 @@ fn log_unserve_failed(error: &zbus::Error) {
 mod tests {
     use super::SniAdapter;
     use crate::features::systray::adapters::tests::fixtures::item;
-    use crate::features::systray::domain::{SystrayActionCall, SystrayActionName, SystrayId};
     use crate::features::systray::ports::SniPort;
     use crate::shared::config::domain::Config;
     use crate::shared::events::signals::SignalHub;
+    use crate::shared::events::state::systray::{SystrayActionCall, SystrayActionName, SystrayId};
     use crate::test_utils::capture_logs;
     use std::sync::Arc;
 

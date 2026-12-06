@@ -97,7 +97,9 @@ fn change_every_signal(hub: &SignalHub) {
         .send(HyprlandState::new(
             std::collections::BTreeMap::new(),
             std::collections::BTreeMap::new(),
-            Some(crate::features::workspaces::domain::MonitorName::new("1")),
+            Some(crate::shared::events::state::workspaces::MonitorName::new(
+                "1",
+            )),
         ))
         .unwrap();
     let mut scales = hub.monitor_scales_rx().borrow().clone();

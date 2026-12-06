@@ -1,13 +1,13 @@
 //! What a Rhai module sees after `init` and `refresh`: its `DBus` subscriptions, styles, signals
 //! and monitors.
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::features::mpris::domain::{MprisState, PlayerName};
-use crate::features::workspaces::domain::MonitorName;
 use crate::shared::config::domain::{Config, ModuleConfig};
 use crate::shared::dbus::domain::BusType;
 use crate::shared::dbus::domain::{DBusState, DBusValue};
 use crate::shared::events::signals::HyprlandState;
 use crate::shared::events::signals::{SignalHub, SignalKind};
+use crate::shared::events::state::mpris::{MprisState, PlayerName};
+use crate::shared::events::state::workspaces::MonitorName;
 use crate::shared::primitives::MonitorId;
 use crate::shared::primitives::geometry::Scale;
 use crate::shared::scripting::adapters::rhai::RhaiModule;

@@ -1,6 +1,6 @@
 use crate::features::workspaces::adapters::parser::parse_event;
-use crate::features::workspaces::domain::{MonitorName, WorkspaceId, WorkspaceName};
 use crate::shared::events::core::{WindowAddress, WindowManagerEvent, WindowTitle};
+use crate::shared::events::state::workspaces::{MonitorName, WorkspaceId, WorkspaceName};
 
 /// Checks that `line` parses into `expected`.
 pub(super) fn assert_parses(line: &str, expected: WindowManagerEvent) {

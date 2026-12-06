@@ -1,8 +1,8 @@
 //! Helpers the Lua and Rhai adapter tests share: a signal hub with known monitors and a marker
 //! file a spawned shell command writes.
-use crate::features::workspaces::domain::{Monitor, MonitorName, WorkspaceId};
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::{HyprlandState, SignalHub};
+use crate::shared::events::state::workspaces::{Monitor, MonitorName, WorkspaceId};
 use crate::shared::primitives::MonitorId;
 use crate::shared::primitives::geometry::Scale;
 use std::collections::{BTreeMap, HashMap};

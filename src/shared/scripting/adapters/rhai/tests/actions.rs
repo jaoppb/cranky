@@ -1,9 +1,9 @@
 //! The actions, `sys` functions and script helpers a Rhai script calls.
 use super::support::{call_error, init_module, render_body, text_of};
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::features::systray::domain::{SystrayActionName, SystrayId};
 use crate::features::vdom::domain::UiAction;
 use crate::shared::events::core::PointerButton;
+use crate::shared::events::state::systray::{SystrayActionName, SystrayId};
 use crate::shared::primitives::FunctionName;
 use crate::shared::scripting::adapters::test_support::{file_appears, marker_path};
 

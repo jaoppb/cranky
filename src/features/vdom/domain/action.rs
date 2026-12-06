@@ -12,9 +12,9 @@ pub enum UiAction {
     /// Asks a tray item to perform an action.
     SystrayAction {
         /// The tray item to act on.
-        id: crate::features::systray::domain::SystrayId,
+        id: crate::shared::events::state::systray::SystrayId,
         /// Which `StatusNotifierItem` method, or fallback chain, to invoke on it.
-        action: crate::features::systray::domain::SystrayActionName,
+        action: crate::shared::events::state::systray::SystrayActionName,
         /// Ignored when dispatched: the pointer position of the event is sent instead.
         #[serde(default)]
         pos: Option<Position>,
@@ -27,8 +27,8 @@ pub enum UiAction {
 pub(crate) enum UiCommand {
     Exec(String),
     SystrayAction {
-        id: crate::features::systray::domain::SystrayId,
-        action: crate::features::systray::domain::SystrayActionName,
+        id: crate::shared::events::state::systray::SystrayId,
+        action: crate::shared::events::state::systray::SystrayActionName,
         pos: Option<Position>,
     },
 }

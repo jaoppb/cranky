@@ -350,11 +350,11 @@ mod tests_actions {
     use crate::features::module_runtime::domain::pointer_handler::PointerHandler;
     use crate::features::module_runtime::domain::pointer_handler::PointerTarget;
     use crate::features::styling::domain::ComputedStyle;
-    use crate::features::systray::domain::{SystrayActionName, SystrayId};
     use crate::features::vdom::domain::{ClickHandlers, NodeRef, UiAction, UiCommand};
     use crate::shared::events::core::{
         PointerButton, PointerEvent, ScrollAxis, ScrollDelta, SurfaceKind,
     };
+    use crate::shared::events::state::systray::{SystrayActionName, SystrayId};
     use crate::shared::primitives::geometry::{Position, Rect, Size};
     use crate::shared::primitives::{FunctionName, MonitorId};
 

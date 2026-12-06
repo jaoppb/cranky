@@ -1,7 +1,7 @@
 use super::cleaner::parse_raw_tooltip;
 use super::fetcher::{parse_status, resolve_systray_icon};
 use super::sni_proxy::StatusNotifierItemProxy;
-use crate::features::systray::domain::{ItemIsMenu, ObjectPath, SystrayItem, SystrayStatus};
+use crate::shared::events::state::systray::{ItemIsMenu, ObjectPath, SystrayItem, SystrayStatus};
 
 #[derive(Debug)]
 pub(super) enum SniEvent {

@@ -7,13 +7,13 @@ use crate::features::module_runtime::ports::{
     ModuleSetup, RegistryLoadError, SpawnedModule,
 };
 use crate::features::styling::domain::StyleSheetName;
-use crate::features::systray::domain::{SystrayActionCall, SystrayId};
 use crate::features::systray::ports::{SniPort, SniPortError};
 use crate::features::vdom::domain::UiCommand;
 use crate::shared::canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use crate::shared::config::domain::Config;
 use crate::shared::dbus::subscription_manager::DbusSubscriptionManager;
 use crate::shared::events::signals::SignalKind;
+use crate::shared::events::state::systray::{SystrayActionCall, SystrayId};
 use crate::shared::primitives::{ModuleId, ModuleKey, ModuleName};
 use crate::shared::wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
 use async_trait::async_trait;

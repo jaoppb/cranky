@@ -1,6 +1,6 @@
 //! Window-manager events (workspaces, monitors, windows) and their identifier types.
 
-use crate::features::workspaces::domain::{MonitorName, WorkspaceId, WorkspaceName};
+use crate::shared::events::state::workspaces::{MonitorName, WorkspaceId, WorkspaceName};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) struct WindowAddress(String);

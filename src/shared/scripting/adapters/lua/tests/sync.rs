@@ -3,6 +3,8 @@
 use super::support::api_state;
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::{SignalHub, SignalKind};
+use crate::shared::events::state::mpris::{MprisState, PlayerName};
+use crate::shared::events::state::workspaces::MonitorName;
 use crate::shared::scripting::adapters::lua::sync::LuaStateSynchronizer;
 use crate::shared::scripting::adapters::test_support::hub_with_monitors;
 use mlua::Lua;
@@ -14,14 +16,12 @@ fn hub_with_signals() -> SignalHub {
         .send(crate::shared::events::signals::HyprlandState::new(
             std::collections::BTreeMap::new(),
             std::collections::BTreeMap::new(),
-            Some(crate::features::workspaces::domain::MonitorName::new(
-                "DP-7",
-            )),
+            Some(MonitorName::new("DP-7")),
         ))
         .unwrap();
     hub.mpris_tx()
-        .send(crate::features::mpris::domain::MprisState {
-            active_player: Some(crate::features::mpris::domain::PlayerName::new("spotify")),
+        .send(MprisState {
+            active_player: Some(PlayerName::new("spotify")),
             players: std::collections::HashMap::new(),
         })
         .unwrap();

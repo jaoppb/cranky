@@ -1,8 +1,8 @@
 //! Builders for the workspaces, monitors and states the adapter tests check.
-use crate::features::workspaces::domain::{
+use crate::shared::events::signals::HyprlandState;
+use crate::shared::events::state::workspaces::{
     Monitor, MonitorName, Workspace, WorkspaceId, WorkspaceName,
 };
-use crate::shared::events::signals::HyprlandState;
 
 /// Workspace `id`, named `name`, on `monitor` if it has one.
 pub(in crate::features::workspaces::adapters) fn workspace(

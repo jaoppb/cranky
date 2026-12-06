@@ -150,10 +150,10 @@ mod tests {
     use super::resync::{Resyncer, fetch_initial_state};
     use super::*;
     use crate::features::workspaces::adapters::tests::fixtures::{self, monitor, workspace};
-    use crate::features::workspaces::domain::{
+    use crate::features::workspaces::ports::{WindowManagerError, WindowManagerState};
+    use crate::shared::events::state::workspaces::{
         Monitor, MonitorName, Workspace, WorkspaceId, WorkspaceName,
     };
-    use crate::features::workspaces::ports::{WindowManagerError, WindowManagerState};
     use std::collections::BTreeMap;
     use std::io::{Cursor, ErrorKind};
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -292,7 +292,7 @@ mod tests {
         let mut workspaces = BTreeMap::new();
         workspaces.insert(
             WorkspaceId::new(4),
-            crate::features::workspaces::domain::Workspace::new(
+            crate::shared::events::state::workspaces::Workspace::new(
                 WorkspaceId::new(4),
                 WorkspaceName::new("4"),
                 Some(MonitorName::new("HDMI-A-1")),
@@ -341,7 +341,7 @@ mod tests {
         let mut workspaces = BTreeMap::new();
         workspaces.insert(
             WorkspaceId::new(1),
-            crate::features::workspaces::domain::Workspace::new(
+            crate::shared::events::state::workspaces::Workspace::new(
                 WorkspaceId::new(1),
                 WorkspaceName::new("1"),
                 Some(MonitorName::new("DP-1")),
@@ -417,7 +417,7 @@ mod tests {
         let (mut workspaces, monitors, active) = one_monitor(name);
         workspaces.insert(
             WorkspaceId::new(1),
-            crate::features::workspaces::domain::Workspace::new(
+            crate::shared::events::state::workspaces::Workspace::new(
                 WorkspaceId::new(1),
                 WorkspaceName::new("1"),
                 Some(MonitorName::new(name)),

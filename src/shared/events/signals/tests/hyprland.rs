@@ -5,11 +5,11 @@ mod tests {
     use std::collections::BTreeMap;
 
     use crate::features::workspaces::adapters::hyprland::HyprlandAdapter;
-    use crate::features::workspaces::domain::{
-        Monitor, MonitorName, Workspace, WorkspaceId, WorkspaceName,
-    };
     use crate::shared::events::core::WindowManagerEvent;
     use crate::shared::events::signals::hyprland::HyprlandState;
+    use crate::shared::events::state::workspaces::{
+        Monitor, MonitorName, Workspace, WorkspaceId, WorkspaceName,
+    };
 
     /// The monitor workspace `id` is on, or `None` when it is unknown or on no monitor.
     fn monitor_of(state: &HyprlandState, id: i32) -> Option<&MonitorName> {

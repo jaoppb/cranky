@@ -1,6 +1,6 @@
 //! The monitor list handed to scripts, built from Wayland's monitors and Hyprland's workspace data.
 
-use crate::features::workspaces::domain::{Monitor, MonitorName, WorkspaceId};
+use crate::shared::events::state::workspaces::{Monitor, MonitorName, WorkspaceId};
 use crate::shared::primitives::geometry::Size;
 use crate::shared::primitives::{MonitorFocus, ScriptMonitorInfo, ScriptWorkspaceId};
 

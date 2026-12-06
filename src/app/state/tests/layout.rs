@@ -298,7 +298,9 @@ fn test_handle_hyprland_changed_renders_only_when_the_focus_moves() {
             crate::shared::events::signals::HyprlandState::new(
                 std::collections::BTreeMap::new(),
                 std::collections::BTreeMap::new(),
-                Some(crate::features::workspaces::domain::MonitorName::new(name)),
+                Some(crate::shared::events::state::workspaces::MonitorName::new(
+                    name,
+                )),
             )
         };
         app.handle_hyprland_changed(&focused_on("DP-1"), &mut display);

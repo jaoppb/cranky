@@ -7,7 +7,7 @@ use crate::shared::scripting::adapters::lua::sync::LuaStateSynchronizer;
 
 /// A hub whose one MPRIS player has no track name, artist or album art.
 fn hub_with_a_bare_player() -> SignalHub {
-    use crate::features::mpris::domain::{MprisState, PlayerName, PlayerState};
+    use crate::shared::events::state::mpris::{MprisState, PlayerName, PlayerState};
     let hub = SignalHub::new(Config::default());
     let player = PlayerState::new(PlayerName::new("bare"));
     hub.mpris_tx()

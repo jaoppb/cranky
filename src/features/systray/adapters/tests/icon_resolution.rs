@@ -2,8 +2,8 @@ use super::fixtures::{TempIconDir, first_pixel};
 use crate::features::systray::adapters::icon_resolver::{
     ICON_CACHE, InMemorySystrayIconCache, resolve_icon, resolve_pixmap_data,
 };
-use crate::features::systray::domain::{IconCacheKey, IconImage, IconName, IconThemePath};
 use crate::features::systray::ports::{CachedIcon, SystrayIconCachePort};
+use crate::shared::events::state::systray::{IconCacheKey, IconImage, IconName, IconThemePath};
 use crate::shared::primitives::geometry::Size;
 
 #[test]

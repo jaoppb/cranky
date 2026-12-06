@@ -6,11 +6,11 @@ use tokio::sync::mpsc;
 
 use super::fake_bus::{FakeBus, mpris_name, player_read, props, reaches, text};
 use crate::features::mpris::adapters::zbus::ZbusMprisAdapter;
-use crate::features::mpris::domain::{MprisState, PlayerName};
 use crate::shared::config::domain::Config;
 use crate::shared::dbus::domain::{BusType, Destination, NameOwnerChanged};
 use crate::shared::dbus::ports::{DbusConnectionError, DbusConnectionPort};
 use crate::shared::events::signals::SignalHub;
+use crate::shared::events::state::mpris::{MprisState, PlayerName};
 
 /// A bus where `vlc` and `mpv` answer `GetAll`, listing `names`, with its name stream open.
 fn bus_listing(names: &[&str]) -> (FakeBus, mpsc::UnboundedSender<NameOwnerChanged>) {

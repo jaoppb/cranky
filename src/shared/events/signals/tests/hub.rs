@@ -6,14 +6,14 @@ mod tests {
 
     use futures_util::{FutureExt, StreamExt};
 
-    use crate::features::metrics::domain::MetricsState;
-    use crate::features::systray::domain::SystrayState;
     use crate::shared::config::domain::Config;
     use crate::shared::dbus::domain::DBusState;
     use crate::shared::events::core::{PointerEvent, SurfaceKind};
     use crate::shared::events::signals::hub::SignalHub;
     use crate::shared::events::signals::hub::SignalKind;
     use crate::shared::events::signals::hyprland::HyprlandState;
+    use crate::shared::events::state::metrics::MetricsState;
+    use crate::shared::events::state::systray::SystrayState;
     use crate::shared::primitives::geometry::Scale;
     use crate::shared::primitives::{ModuleId, MonitorId};
 

@@ -4,10 +4,10 @@ use std::sync::Arc;
 use tokio::sync::watch;
 use tokio_stream::StreamExt;
 
-use crate::features::mpris::domain::{MprisState, PlayerName};
 use crate::shared::dbus::domain::{BusType, NameChangedStream, NameOwnerChanged};
 use crate::shared::dbus::ports::{DbusConnectionError, DbusConnectionPort};
 use crate::shared::events::signals::SignalHub;
+use crate::shared::events::state::mpris::{MprisState, PlayerName};
 
 use super::player::add_player;
 

@@ -1,9 +1,9 @@
-use crate::features::systray::domain::enums::{SystrayActionName, SystrayCategory};
-use crate::features::systray::domain::icon::{IconImage, IconName, SystrayIcon};
-use crate::features::systray::domain::icon::{
+use crate::shared::events::state::systray::enums::{SystrayActionName, SystrayCategory};
+use crate::shared::events::state::systray::icon::{IconImage, IconName, SystrayIcon};
+use crate::shared::events::state::systray::icon::{
     SystrayTooltip, SystrayTooltipDescription, SystrayTooltipTitle,
 };
-use crate::features::systray::domain::identifiers::{
+use crate::shared::events::state::systray::identifiers::{
     Destination, ItemId, ItemIsMenu, ObjectPath, SystrayId, Title, WindowId,
 };
 use crate::shared::primitives::geometry::Size;

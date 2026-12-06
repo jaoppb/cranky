@@ -55,7 +55,7 @@ fn test_rhai_refresh_sees_the_signals_and_sys_mirrored_into_cranky() {
 
 #[test]
 fn test_rhai_refresh_publishes_none_as_unit_so_fallbacks_apply() {
-    use crate::features::mpris::domain::{MprisState, PlayerName, PlayerState};
+    use crate::shared::events::state::mpris::{MprisState, PlayerName, PlayerState};
     let mut module = init_module(
         "bare",
         r#"fn render(monitor) {

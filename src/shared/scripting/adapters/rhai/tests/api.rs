@@ -3,6 +3,7 @@ mod tests {
     use crate::features::module_runtime::ports::AnyModulePort;
     use crate::features::vdom::domain::UiAction;
     use crate::shared::events::core::PointerButton;
+    use crate::shared::events::state::systray::{SystrayActionName, SystrayId};
     use crate::shared::primitives::{MonitorId, ScriptMonitorInfo};
     use crate::shared::scripting::adapters::rhai::RhaiModule;
 
@@ -85,8 +86,8 @@ mod tests {
         assert_eq!(
             click3.get(PointerButton::Left),
             Some(&UiAction::SystrayAction {
-                id: crate::features::systray::domain::SystrayId::new("42"),
-                action: crate::features::systray::domain::SystrayActionName::parse_str("Activate"),
+                id: SystrayId::new("42"),
+                action: SystrayActionName::parse_str("Activate"),
                 pos: None
             })
         );

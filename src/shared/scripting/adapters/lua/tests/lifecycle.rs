@@ -1,9 +1,9 @@
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::features::systray::domain::{
-    Destination, ObjectPath, SystrayId, SystrayItem, SystrayState, SystrayStatus, Title,
-};
 use crate::shared::config::domain::ModuleConfig;
 use crate::shared::events::signals::SignalHub;
+use crate::shared::events::state::systray::{
+    Destination, ObjectPath, SystrayId, SystrayItem, SystrayState, SystrayStatus, Title,
+};
 use crate::shared::primitives::MonitorId;
 use crate::shared::scripting::adapters::lua::LuaModule;
 
@@ -27,10 +27,10 @@ fn init_built_in(name: &str, options: crate::shared::primitives::ModuleOptions) 
 }
 
 /// An active tray item, with `icon` when given.
-fn systray_item(icon: Option<crate::features::systray::domain::SystrayIcon>) -> SystrayItem {
-    let params = crate::features::systray::domain::SystrayItemParams::new(
+fn systray_item(icon: Option<crate::shared::events::state::systray::SystrayIcon>) -> SystrayItem {
+    let params = crate::shared::events::state::systray::SystrayItemParams::new(
         SystrayId::new("test_systray"),
-        crate::features::systray::domain::SystrayAddress::new(
+        crate::shared::events::state::systray::SystrayAddress::new(
             Destination::new("dest"),
             ObjectPath::new("/path"),
         ),
@@ -42,10 +42,12 @@ fn systray_item(icon: Option<crate::features::systray::domain::SystrayIcon>) -> 
         None => params,
     };
     SystrayItem::new(
-        crate::features::systray::domain::CreateSystrayItemCommand::new(
+        crate::shared::events::state::systray::CreateSystrayItemCommand::new(
             params
-                .with_category(crate::features::systray::domain::SystrayCategory::ApplicationStatus)
-                .with_item_is_menu(crate::features::systray::domain::ItemIsMenu::Activatable),
+                .with_category(
+                    crate::shared::events::state::systray::SystrayCategory::ApplicationStatus,
+                )
+                .with_item_is_menu(crate::shared::events::state::systray::ItemIsMenu::Activatable),
         ),
     )
 }
@@ -91,12 +93,14 @@ fn test_systray_missing_icon_regression() {
 #[test]
 fn test_systray_with_icon_renders_image() {
     use crate::features::vdom::domain::NodeTag;
-    let icon_img = crate::features::systray::domain::IconImage::new(
+    let icon_img = crate::shared::events::state::systray::IconImage::new(
         vec![255; 16 * 16 * 4],
         crate::shared::primitives::geometry::Size::new(16, 16),
     );
-    let icon = crate::features::systray::domain::SystrayIcon::new(
-        Some(crate::features::systray::domain::IconName::new("test-icon")),
+    let icon = crate::shared::events::state::systray::SystrayIcon::new(
+        Some(crate::shared::events::state::systray::IconName::new(
+            "test-icon",
+        )),
         Some(icon_img),
     );
     assert_eq!(

@@ -4,7 +4,7 @@ use super::fetcher::fetch_systray_item;
 use super::signal_loop::run_signal_loop;
 use super::sni_proxy::StatusNotifierItemProxy;
 use super::tray_items::TrayItems;
-use crate::features::systray::domain::{Destination, ObjectPath, SystrayAddress, SystrayId};
+use crate::shared::events::state::systray::{Destination, ObjectPath, SystrayAddress, SystrayId};
 use tracing::{Instrument, debug, error};
 use zbus::object_server::SignalEmitter;
 use zbus::{Connection, interface};

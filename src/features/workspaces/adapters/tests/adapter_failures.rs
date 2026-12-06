@@ -97,7 +97,7 @@ fn test_hyprland_adapter_get_state_takes_the_last_focused_monitor() {
         .unwrap();
     assert_eq!(
         focused,
-        Some(crate::features::workspaces::domain::MonitorName::new(
+        Some(crate::shared::events::state::workspaces::MonitorName::new(
             "DP-1"
         ))
     );
