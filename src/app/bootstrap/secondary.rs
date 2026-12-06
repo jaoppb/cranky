@@ -37,8 +37,10 @@ pub(super) async fn init_secondary_adapters(
 > {
     let conn = connect_bus().await?;
 
-    let dbus_manager =
-        crate::shared::dbus::subscription_manager::DbusSubscriptionManager::new(conn.clone(), hub);
+    let dbus_manager = crate::shared::dbus::subscription_manager::DbusSubscriptionManager::new(
+        conn.clone(),
+        hub.dbus_tx(),
+    );
 
     let mut supervisor = AdapterSupervisor::new(hub.clone(), app_env.clone(), conn.clone());
     start_supervised_adapters(&mut supervisor, active_signals).await;

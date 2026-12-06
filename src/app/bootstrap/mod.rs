@@ -111,7 +111,7 @@ fn run_bar(cli: &Cli) -> Result<(), BootError> {
         app.set_adapter_supervisor(adapter_supervisor);
         app.set_control_requests(control::serve(control_endpoint));
 
-        let _config_watcher = config_adapter.watch(&hub)?;
+        let _config_watcher = config_adapter.watch(hub.config_tx())?;
         let _file_watchers = start_file_watchers(&app_env, system_tx)?;
 
         // 5. Start the Core App Orchestrator

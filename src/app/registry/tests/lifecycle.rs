@@ -66,7 +66,7 @@ fn test_module_registry_register_dbus() {
         let mut dbus_manager =
             crate::shared::dbus::subscription_manager::DbusSubscriptionManager::new(
                 std::sync::Arc::new(crate::shared::dbus::ports::DisconnectedBus),
-                &hub,
+                hub.dbus_tx(),
             );
         TestRegistryPort::register_dbus_subscriptions(&registry, &mut dbus_manager).await;
     });

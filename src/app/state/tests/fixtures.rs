@@ -106,7 +106,7 @@ pub(super) fn config_sampling_every_2500_ms() -> Config {
 pub(super) fn bus_with<S>(hub: &Arc<SignalHub>, systray: S) -> BusAdapters<S> {
     let subscriptions = crate::shared::dbus::subscription_manager::DbusSubscriptionManager::new(
         Arc::new(crate::shared::dbus::ports::DisconnectedBus),
-        hub,
+        hub.dbus_tx(),
     );
     BusAdapters::new(subscriptions, systray)
 }
