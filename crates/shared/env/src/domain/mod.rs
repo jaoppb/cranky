@@ -37,8 +37,9 @@ impl XdgCacheHome {
         Self(path)
     }
 
+    /// The directory the cache and the log files live under.
     #[must_use]
-    pub(crate) const fn as_path(&self) -> &PathBuf {
+    pub const fn as_path(&self) -> &PathBuf {
         &self.0
     }
 }
@@ -54,8 +55,9 @@ impl XdgRuntimeDir {
         Self(path)
     }
 
+    /// The directory the shared-memory buffers and the IPC sockets are created in.
     #[must_use]
-    pub(crate) const fn as_path(&self) -> &PathBuf {
+    pub const fn as_path(&self) -> &PathBuf {
         &self.0
     }
 }
@@ -70,8 +72,9 @@ impl RustLog {
         Self(log)
     }
 
+    /// The filter directive as read, for tracing setup to parse.
     #[must_use]
-    pub(crate) fn as_str(&self) -> &str {
+    pub fn as_str(&self) -> &str {
         &self.0
     }
 }
@@ -80,13 +83,15 @@ impl RustLog {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HyprlandInstanceSignature(String);
 impl HyprlandInstanceSignature {
+    /// Wraps the signature as read; it is not checked against a running Hyprland.
     #[must_use]
-    pub(crate) const fn new(sig: String) -> Self {
+    pub const fn new(sig: String) -> Self {
         Self(sig)
     }
 
+    /// The signature, which names the directory of Hyprland's IPC sockets.
     #[must_use]
-    pub(crate) fn as_str(&self) -> &str {
+    pub fn as_str(&self) -> &str {
         &self.0
     }
 }

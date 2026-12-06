@@ -17,9 +17,9 @@ use crate::shared::canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use crate::shared::config::adapters::dto::ConfigDto;
 use crate::shared::config::domain::Config;
 use crate::shared::config::ports::FontValidatorPort;
-use crate::shared::env::domain::AppEnvironment;
 use crate::shared::events::signals::SignalHub;
 use crate::shared::primitives::{ModuleId, ModuleKey, ModuleName};
+use cranky_env::domain::AppEnvironment;
 use std::sync::Arc;
 
 /// Accepts every font family, so a configuration parses without a font lookup.
@@ -57,12 +57,12 @@ pub(super) fn config_from(toml: &str) -> Config {
 /// An environment whose home, cache and runtime directories are all `home`.
 pub(super) fn env_at(home: &std::path::Path) -> Arc<AppEnvironment> {
     Arc::new(AppEnvironment::new(
-        crate::shared::env::domain::BaseDirectories::new(crate::shared::env::domain::XdgDirs::new(
-            crate::shared::env::domain::XdgCacheHome::new(home.to_path_buf()),
-            crate::shared::env::domain::CrankyConfigDir::new(home.join(".config/cranky")),
-            crate::shared::env::domain::XdgRuntimeDir::new(home.to_path_buf()),
+        cranky_env::domain::BaseDirectories::new(cranky_env::domain::XdgDirs::new(
+            cranky_env::domain::XdgCacheHome::new(home.to_path_buf()),
+            cranky_env::domain::CrankyConfigDir::new(home.join(".config/cranky")),
+            cranky_env::domain::XdgRuntimeDir::new(home.to_path_buf()),
         )),
-        crate::shared::env::domain::RustLog::new(String::new()),
+        cranky_env::domain::RustLog::new(String::new()),
         None,
     ))
 }

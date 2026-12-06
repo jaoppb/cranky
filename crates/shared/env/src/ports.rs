@@ -10,7 +10,8 @@ pub enum EnvironmentError {
     MissingVariable(String),
 }
 
-pub(crate) trait EnvironmentPort: Send + Sync {
+/// Reads the application environment from wherever the process runs.
+pub trait EnvironmentPort: Send + Sync {
     /// Reads the current application environment.
     ///
     /// # Errors

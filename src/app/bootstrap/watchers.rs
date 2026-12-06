@@ -6,7 +6,7 @@ use crate::app::commands::{ChannelSystemSender, SystemCommand};
 use crate::features::render::styling::adapters::fs_loader::FsStyleLoader;
 use crate::features::render::styling::domain::StyleSheetName;
 use crate::features::render::styling::ports::{StyleLoaderPort, StyleReloadSender};
-use crate::shared::env::domain::AppEnvironment;
+use cranky_env::domain::AppEnvironment;
 use std::sync::Arc;
 use tokio::sync::mpsc;
 

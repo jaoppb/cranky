@@ -16,10 +16,9 @@ pub enum AssetsDirError {
 pub struct AssetsDir(PathBuf);
 
 impl AssetsDir {
-    /// Wraps the path as given, unchecked, for tests that name a directory they never read.
-    #[cfg(test)]
+    /// Wraps the path as given, unchecked, for callers that name a directory they never read.
     #[must_use]
-    pub(crate) const fn new(path: PathBuf) -> Self {
+    pub const fn new(path: PathBuf) -> Self {
         Self(path)
     }
 
@@ -69,16 +68,18 @@ mod tests {
 
     #[test]
     fn test_open_accepts_a_directory_and_rejects_a_file_or_nothing() {
-        let home = crate::test_utils::TestHome::new("assets-dir");
-        let file = home.path().join("file");
+        let home = std::env::temp_dir().join(format!("cranky-assets-dir-{}", std::process::id()));
+        std::fs::create_dir_all(&home).unwrap();
+        let file = home.join("file");
         std::fs::write(&file, "").unwrap();
 
-        assert!(AssetsDir::open(home.path().to_path_buf()).is_ok());
-        for path in [file, home.path().join("missing")] {
+        assert!(AssetsDir::open(home.clone()).is_ok());
+        for path in [file, home.join("missing")] {
             assert_eq!(
                 AssetsDir::open(path.clone()),
                 Err(AssetsDirError::NotADirectory(path))
             );
         }
+        std::fs::remove_dir_all(&home).unwrap();
     }
 }

@@ -11,10 +11,10 @@ mod error;
 mod plan;
 
 use super::Cli;
-use crate::shared::env::domain::AppEnvironment;
 pub(super) use args::{
     config_command, module_command, parse_config, parse_module, parse_style, style_command,
 };
+use cranky_env::domain::AppEnvironment;
 pub(in crate::app) use error::EjectError;
 use plan::File;
 

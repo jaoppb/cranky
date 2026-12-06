@@ -20,7 +20,7 @@ fn assets(home: &TestHome, kind: &str) -> std::path::PathBuf {
 /// The sources of the scripts of `clock` that exist for `extensions`, best first, with where
 /// each came from.
 fn scripts(
-    env: &crate::shared::env::domain::AppEnvironment,
+    env: &cranky_env::domain::AppEnvironment,
     extensions: &[&str],
 ) -> Vec<(String, &'static str, String)> {
     module_scripts(env, "clock", extensions)

@@ -3,7 +3,7 @@
 use super::{Eject, EjectError, Engine, Overwrite, Selection, Styles};
 use crate::shared::assets;
 use crate::shared::embedded::config;
-use crate::shared::env::domain::AppEnvironment;
+use cranky_env::domain::AppEnvironment;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 

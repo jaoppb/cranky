@@ -3,19 +3,22 @@
 //! Reads `HOME`, `XDG_CACHE_HOME`, `XDG_CONFIG_HOME`, `XDG_RUNTIME_DIR`, `RUST_LOG`,
 //! `HYPRLAND_INSTANCE_SIGNATURE` and `WAYLAND_DISPLAY` from the process environment, with
 //! fallbacks for the optional ones.
-use crate::shared::env::domain::{
+use crate::domain::{
     AppEnvironment, BaseDirectories, CrankyConfigDir, HomeDir, HyprlandInstanceSignature, RustLog,
     XdgCacheHome, XdgDirs, XdgRuntimeDir,
 };
-use crate::shared::env::ports::{EnvironmentError, EnvironmentPort};
+use crate::ports::{EnvironmentError, EnvironmentPort};
 use std::env;
 use std::path::PathBuf;
 
-pub(crate) struct OsEnvironmentAdapter;
+/// Reads the environment from the running process, through `std::env`.
+#[derive(Debug)]
+pub struct OsEnvironmentAdapter;
 
 impl OsEnvironmentAdapter {
+    /// An adapter over the current process's environment variables.
     #[must_use]
-    pub(crate) const fn new() -> Self {
+    pub const fn new() -> Self {
         Self
     }
 }

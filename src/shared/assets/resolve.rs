@@ -2,7 +2,7 @@
 
 use super::{Asset, AssetOrigin};
 use crate::shared::embedded::{modules, styles};
-use crate::shared::env::domain::AppEnvironment;
+use cranky_env::domain::AppEnvironment;
 use std::path::{Path, PathBuf};
 
 /// One of the three places an asset can come from, highest priority first.

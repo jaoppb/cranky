@@ -1,6 +1,6 @@
 //! Where an instance keeps its control socket, and the private directory that holds it.
 use super::error::EndpointError;
-use crate::shared::env::domain::{InstanceName, XdgRuntimeDir};
+use cranky_env::domain::{InstanceName, XdgRuntimeDir};
 use std::fs::{self, DirBuilder, Permissions};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};

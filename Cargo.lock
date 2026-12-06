@@ -586,6 +586,7 @@ dependencies = [
  "async-trait",
  "clap",
  "cosmic-text",
+ "cranky-env",
  "cranky-time",
  "cranky-unsafe",
  "criterion",
@@ -618,6 +619,13 @@ dependencies = [
  "wayland-protocols-wlr",
  "xkbcommon",
  "zbus",
+]
+
+[[package]]
+name = "cranky-env"
+version = "0.15.0"
+dependencies = [
+ "thiserror 2.0.21",
 ]
 
 [[package]]

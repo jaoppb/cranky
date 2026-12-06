@@ -15,7 +15,7 @@ use super::{Cli, CliError};
 use crate::shared::canvas::adapters::font::CosmicFontValidatorAdapter;
 use crate::shared::config::adapters::ConfigAdapter;
 use crate::shared::config::domain::Config;
-use crate::shared::env::domain::AppEnvironment;
+use cranky_env::domain::AppEnvironment;
 pub(in crate::app) use report::Report;
 use report::{Kind, Problem};
 

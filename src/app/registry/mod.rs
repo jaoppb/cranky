@@ -102,12 +102,12 @@ pub(super) struct ModuleRegistry {
     signal_subscriptions: HashMap<ModuleId, Vec<crate::shared::events::signals::SignalKind>>,
     /// Every signal some loaded module subscribes to, recomputed from `signal_subscriptions`.
     active_signals: HashSet<crate::shared::events::signals::SignalKind>,
-    app_env: std::sync::Arc<crate::shared::env::domain::AppEnvironment>,
+    app_env: std::sync::Arc<cranky_env::domain::AppEnvironment>,
 }
 
 impl ModuleRegistry {
     #[must_use]
-    pub(crate) fn new(app_env: std::sync::Arc<crate::shared::env::domain::AppEnvironment>) -> Self {
+    pub(crate) fn new(app_env: std::sync::Arc<cranky_env::domain::AppEnvironment>) -> Self {
         Self {
             modules: HashMap::new(),
             module_configs: HashMap::new(),

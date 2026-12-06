@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/shared/time", "crates/shared/unsafe"]
+members = ["crates/shared/time", "crates/shared/unsafe", "crates/shared/env"]
 
 [workspace.package]
 version = "0.15.0"
@@ -149,6 +149,7 @@ cognitive_complexity = "forbid"
 excessive_nesting = "forbid"
 
 [dependencies]
+cranky-env = { path = "crates/shared/env" }
 tokio.workspace = true
 wayland-client.workspace = true
 wayland-protocols.workspace = true

@@ -2,8 +2,8 @@ use crate::features::metrics::adapters::SysinfoAdapter;
 use crate::features::workspaces::adapters::hyprland::HyprlandAdapter;
 use crate::shared::config::domain::MetricsConfig;
 use crate::shared::dbus::ports::DbusConnectionPort;
-use crate::shared::env::domain::AppEnvironment;
 use crate::shared::events::signals::{SignalHub, SignalKind};
+use cranky_env::domain::AppEnvironment;
 use std::collections::HashSet;
 use std::sync::Arc;
 use tracing::Instrument;
@@ -157,18 +157,14 @@ mod tests {
 
     fn test_env() -> Arc<AppEnvironment> {
         Arc::new(AppEnvironment::new(
-            crate::shared::env::domain::BaseDirectories::new(
-                crate::shared::env::domain::XdgDirs::new(
-                    crate::shared::env::domain::XdgCacheHome::new(std::path::PathBuf::from("/tmp")),
-                    crate::shared::env::domain::CrankyConfigDir::new(std::path::PathBuf::from(
-                        "/tmp/.config/cranky",
-                    )),
-                    crate::shared::env::domain::XdgRuntimeDir::new(std::path::PathBuf::from(
-                        "/tmp",
-                    )),
-                ),
-            ),
-            crate::shared::env::domain::RustLog::new(String::new()),
+            cranky_env::domain::BaseDirectories::new(cranky_env::domain::XdgDirs::new(
+                cranky_env::domain::XdgCacheHome::new(std::path::PathBuf::from("/tmp")),
+                cranky_env::domain::CrankyConfigDir::new(std::path::PathBuf::from(
+                    "/tmp/.config/cranky",
+                )),
+                cranky_env::domain::XdgRuntimeDir::new(std::path::PathBuf::from("/tmp")),
+            )),
+            cranky_env::domain::RustLog::new(String::new()),
             None,
         ))
     }

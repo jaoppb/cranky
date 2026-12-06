@@ -14,7 +14,7 @@ use crate::features::render::styling::ports::{
     ParsedStyleSheetPort, StyleLoaderPort, StyleReloadSender, StyleResolverPort,
 };
 use crate::shared::assets::AssetOrigin;
-use crate::shared::env::domain::{AppEnvironment, AssetsDir};
+use cranky_env::domain::{AppEnvironment, AssetsDir};
 use notify::{Event, RecursiveMode, Watcher};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

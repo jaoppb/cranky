@@ -213,18 +213,16 @@ fn test_paths_report_a_flag_for_the_file_and_the_assets_dir_and_whether_they_exi
 #[test]
 fn test_paths_name_the_xdg_origin_of_a_config_dir_taken_from_the_variable() {
     let env = || {
-        crate::shared::env::domain::AppEnvironment::new(
-            crate::shared::env::domain::BaseDirectories::new(
-                crate::shared::env::domain::XdgDirs::new(
-                    crate::shared::env::domain::XdgCacheHome::new("/cache".into()),
-                    crate::shared::env::domain::CrankyConfigDir::resolve(
-                        Some("/etc/xdg"),
-                        &crate::shared::env::domain::HomeDir::new("/home/x".into()),
-                    ),
-                    crate::shared::env::domain::XdgRuntimeDir::new("/run".into()),
+        cranky_env::domain::AppEnvironment::new(
+            cranky_env::domain::BaseDirectories::new(cranky_env::domain::XdgDirs::new(
+                cranky_env::domain::XdgCacheHome::new("/cache".into()),
+                cranky_env::domain::CrankyConfigDir::resolve(
+                    Some("/etc/xdg"),
+                    &cranky_env::domain::HomeDir::new("/home/x".into()),
                 ),
-            ),
-            crate::shared::env::domain::RustLog::new(String::new()),
+                cranky_env::domain::XdgRuntimeDir::new("/run".into()),
+            )),
+            cranky_env::domain::RustLog::new(String::new()),
             None,
         )
     };

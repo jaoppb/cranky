@@ -6,7 +6,6 @@ pub mod canvas;
 pub mod config;
 pub mod dbus;
 pub mod embedded;
-pub mod env;
 pub mod events;
 
 pub mod primitives;

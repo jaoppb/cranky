@@ -3,10 +3,10 @@
 use super::Fake;
 use crate::adapters::wayland::adapters::wayland::state::WaylandState;
 use crate::shared::config::domain::{Config, PopupConfig, PopupEmbed};
-use crate::shared::env::domain::{
+use crate::shared::events::signals::SignalHub;
+use cranky_env::domain::{
     AppEnvironment, BaseDirectories, CrankyConfigDir, RustLog, XdgCacheHome, XdgDirs, XdgRuntimeDir,
 };
-use crate::shared::events::signals::SignalHub;
 use std::path::PathBuf;
 use std::sync::Arc;
 

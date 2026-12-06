@@ -3,7 +3,7 @@
 pub mod dto;
 
 use crate::shared::config::domain::Config;
-use crate::shared::env::domain::ConfigFile;
+use cranky_env::domain::ConfigFile;
 use thiserror::Error;
 
 /// Why the configuration could not be loaded or watched.
@@ -43,7 +43,7 @@ pub(crate) struct ConfigAdapter<V: FontValidatorPort + Send + Sync + 'static> {
 
 impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
     #[must_use]
-    pub(crate) fn new(validator: V, app_env: &crate::shared::env::domain::AppEnvironment) -> Self {
+    pub(crate) fn new(validator: V, app_env: &cranky_env::domain::AppEnvironment) -> Self {
         Self {
             config_file: app_env.config_file(),
             validator: Arc::new(validator),
@@ -236,19 +236,15 @@ mod tests {
 
     #[test]
     fn test_config_adapter_new() {
-        let app_env = std::sync::Arc::new(crate::shared::env::domain::AppEnvironment::new(
-            crate::shared::env::domain::BaseDirectories::new(
-                crate::shared::env::domain::XdgDirs::new(
-                    crate::shared::env::domain::XdgCacheHome::new(std::path::PathBuf::from("/tmp")),
-                    crate::shared::env::domain::CrankyConfigDir::new(std::path::PathBuf::from(
-                        "/tmp/elsewhere/cranky",
-                    )),
-                    crate::shared::env::domain::XdgRuntimeDir::new(std::path::PathBuf::from(
-                        "/tmp",
-                    )),
-                ),
-            ),
-            crate::shared::env::domain::RustLog::new(String::new()),
+        let app_env = std::sync::Arc::new(cranky_env::domain::AppEnvironment::new(
+            cranky_env::domain::BaseDirectories::new(cranky_env::domain::XdgDirs::new(
+                cranky_env::domain::XdgCacheHome::new(std::path::PathBuf::from("/tmp")),
+                cranky_env::domain::CrankyConfigDir::new(std::path::PathBuf::from(
+                    "/tmp/elsewhere/cranky",
+                )),
+                cranky_env::domain::XdgRuntimeDir::new(std::path::PathBuf::from("/tmp")),
+            )),
+            cranky_env::domain::RustLog::new(String::new()),
             None,
         ));
         let adapter = ConfigAdapter::new(MockValidator, &app_env);

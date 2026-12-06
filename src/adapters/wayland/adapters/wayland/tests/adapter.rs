@@ -1,8 +1,8 @@
 use crate::adapters::wayland::adapters::wayland::tests::fixture::environment_with_runtime_dir;
-use crate::shared::env::domain::AppEnvironment;
 use crate::shared::primitives::geometry::{Position, Size};
 use crate::shared::primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
 use crate::shared::primitives::{ModuleId, MonitorId};
+use cranky_env::domain::AppEnvironment;
 use std::collections::HashMap;
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;

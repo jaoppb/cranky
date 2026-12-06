@@ -6,8 +6,8 @@ use crate::adapters::scripting::ports::{ModuleError, ScriptEnginePort};
 use crate::features::module_runtime::ports::AnyModulePort;
 use crate::shared::assets::{self, AssetOrigin};
 use crate::shared::config::domain::{EngineSelection, FileExtension};
-use crate::shared::env::domain::AppEnvironment;
 use crate::shared::primitives::ModuleName;
+use cranky_env::domain::AppEnvironment;
 
 /// One script of a module and what loading it gave.
 pub(in crate::app) struct Trial {

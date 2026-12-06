@@ -53,7 +53,7 @@ impl BuiltinModules {
     pub(crate) fn find_module(
         name: &crate::shared::primitives::ModuleName,
         selection: &crate::shared::config::domain::EngineSelection,
-        app_env: &crate::shared::env::domain::AppEnvironment,
+        app_env: &cranky_env::domain::AppEnvironment,
     ) -> Result<Box<dyn AnyModulePort>, BuiltinError> {
         let engines = Self::registered_engines();
         let target_engines = select_engines(&engines, selection, name)?;
@@ -69,7 +69,7 @@ impl BuiltinModules {
     /// Returns [`ScriptWatchError`] if creating the file watcher fails.
     pub(crate) fn watch_scripts(
         command_tx: std::sync::Arc<dyn crate::app::commands::SystemCommandSender>,
-        app_env: &crate::shared::env::domain::AppEnvironment,
+        app_env: &cranky_env::domain::AppEnvironment,
     ) -> Result<Box<dyn notify::Watcher>, ScriptWatchError> {
         let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
             reload_modified_scripts(res, command_tx.as_ref());
@@ -116,7 +116,7 @@ fn select_engines<'engines>(
 /// order of [`crate::shared::assets::module_scripts`], each place trying every one of `engines`
 /// in order; a script that fails to load is skipped.
 fn load_first_found(
-    env: &crate::shared::env::domain::AppEnvironment,
+    env: &cranky_env::domain::AppEnvironment,
     engines: &[&dyn crate::adapters::scripting::ports::ScriptEnginePort],
     name: &crate::shared::primitives::ModuleName,
 ) -> Option<Box<dyn AnyModulePort>> {

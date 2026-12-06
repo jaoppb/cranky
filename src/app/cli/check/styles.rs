@@ -5,7 +5,7 @@ use crate::features::render::styling::adapters::lightningcss::LightningCssAdapte
 use crate::features::render::styling::domain::StyleSheetName;
 use crate::features::render::styling::ports::CssParserPort;
 use crate::shared::assets;
-use crate::shared::env::domain::AppEnvironment;
+use cranky_env::domain::AppEnvironment;
 use std::collections::BTreeMap;
 use std::path::Path;
 

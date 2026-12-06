@@ -3,7 +3,7 @@
 use super::Format;
 use crate::app::builtins::BuiltinModules;
 use crate::shared::assets::{self, Asset, AssetOrigin};
-use crate::shared::env::domain::AppEnvironment;
+use cranky_env::domain::AppEnvironment;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 

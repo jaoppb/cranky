@@ -106,7 +106,7 @@ impl AppEnvironment {
     /// The configuration file to load: the explicit one when given, else `config.toml` in the
     /// config directory.
     #[must_use]
-    pub(crate) fn config_file(&self) -> ConfigFile {
+    pub fn config_file(&self) -> ConfigFile {
         self.config_file.clone().map_or_else(
             || ConfigFile::Default(self.config_dir().as_path().join("config.toml")),
             ConfigFile::Explicit,
@@ -134,29 +134,33 @@ impl AppEnvironment {
         InstanceName::parse(display.ok_or(InstanceNameError::Unset)?)
     }
 
+    /// Where the cache and the log files are kept.
     #[must_use]
-    pub(crate) const fn xdg_cache_home(&self) -> &XdgCacheHome {
+    pub const fn xdg_cache_home(&self) -> &XdgCacheHome {
         &self.directories.xdg.cache
     }
 
     /// The resolved directory of the user's configuration, modules and styles.
     #[must_use]
-    pub(crate) const fn config_dir(&self) -> &CrankyConfigDir {
+    pub const fn config_dir(&self) -> &CrankyConfigDir {
         &self.directories.xdg.config
     }
 
+    /// Where the shared-memory buffer files and the IPC sockets are created.
     #[must_use]
-    pub(crate) const fn xdg_runtime_dir(&self) -> &XdgRuntimeDir {
+    pub const fn xdg_runtime_dir(&self) -> &XdgRuntimeDir {
         &self.directories.xdg.runtime
     }
 
+    /// The tracing filter directive, `cranky=info` when `$RUST_LOG` is unset.
     #[must_use]
-    pub(crate) const fn rust_log(&self) -> &RustLog {
+    pub const fn rust_log(&self) -> &RustLog {
         &self.rust_log
     }
 
+    /// The running Hyprland's instance signature, `None` outside a Hyprland session.
     #[must_use]
-    pub(crate) const fn hyprland_instance_signature(&self) -> Option<&HyprlandInstanceSignature> {
+    pub const fn hyprland_instance_signature(&self) -> Option<&HyprlandInstanceSignature> {
         self.hyprland_instance_signature.as_ref()
     }
 }

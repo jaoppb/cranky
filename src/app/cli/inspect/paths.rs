@@ -1,7 +1,7 @@
 //! `config paths`.
 
 use super::{Format, Origin};
-use crate::shared::env::domain::{AppEnvironment, ConfigDirOrigin};
+use cranky_env::domain::{AppEnvironment, ConfigDirOrigin};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 

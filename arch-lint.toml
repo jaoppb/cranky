@@ -37,9 +37,6 @@ paths = ["src/adapters/**"]
 name = "unit-primitives"
 paths = ["src/shared/primitives/**"]
 
-[[scopes]]
-name = "unit-env"
-paths = ["src/shared/env/**"]
 
 [[scopes]]
 name = "unit-embedded"
@@ -145,9 +142,6 @@ message = "The adapters layer must not depend on app (composition layer)."
 from = "unit-primitives"
 to = ["shared", "domain", "ports", "adapters"]
 
-[[allow-dep]]
-from = "unit-env"
-to = ["shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-embedded"
@@ -155,7 +149,7 @@ to = ["shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-assets"
-to = ["unit-embedded", "unit-env", "shared", "domain", "ports", "adapters"]
+to = ["unit-embedded", "shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-dbus"
@@ -163,7 +157,7 @@ to = ["shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-config"
-to = ["unit-env", "unit-primitives", "unit-embedded", "shared", "domain", "ports", "adapters"]
+to = ["unit-primitives", "unit-embedded", "shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-canvas"
@@ -175,11 +169,11 @@ to = ["unit-primitives", "unit-config", "unit-dbus", "shared", "domain", "ports"
 
 [[allow-dep]]
 from = "unit-render"
-to = ["unit-primitives", "unit-config", "unit-canvas", "unit-events", "unit-assets", "unit-env", "unit-embedded", "features", "shared", "domain", "ports", "adapters"]
+to = ["unit-primitives", "unit-config", "unit-canvas", "unit-events", "unit-assets", "unit-embedded", "features", "shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-control"
-to = ["unit-env", "features", "shared", "domain", "ports", "adapters"]
+to = ["features", "shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-metrics"
@@ -195,7 +189,7 @@ to = ["unit-events", "unit-primitives", "unit-config", "features", "shared", "do
 
 [[allow-dep]]
 from = "unit-workspaces"
-to = ["unit-events", "unit-primitives", "unit-config", "unit-env", "features", "shared", "domain", "ports", "adapters"]
+to = ["unit-events", "unit-primitives", "unit-config", "features", "shared", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-module-runtime"
@@ -207,7 +201,7 @@ to = ["unit-module-runtime", "unit-render", "unit-config", "unit-dbus", "unit-ev
 
 [[allow-dep]]
 from = "unit-wayland"
-to = ["unit-module-runtime", "unit-render", "unit-config", "unit-env", "unit-events", "unit-primitives", "adapters-layer", "features", "shared", "domain", "ports", "adapters"]
+to = ["unit-module-runtime", "unit-render", "unit-config", "unit-events", "unit-primitives", "adapters-layer", "features", "shared", "domain", "ports", "adapters"]
 
 [[acyclic]]
-scopes = ["unit-primitives", "unit-env", "unit-embedded", "unit-assets", "unit-dbus", "unit-config", "unit-canvas", "unit-events", "unit-render", "unit-control", "unit-metrics", "unit-mpris", "unit-systray", "unit-workspaces", "unit-module-runtime", "unit-scripting", "unit-wayland"]
+scopes = ["unit-primitives", "unit-embedded", "unit-assets", "unit-dbus", "unit-config", "unit-canvas", "unit-events", "unit-render", "unit-control", "unit-metrics", "unit-mpris", "unit-systray", "unit-workspaces", "unit-module-runtime", "unit-scripting", "unit-wayland"]

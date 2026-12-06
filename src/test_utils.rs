@@ -79,7 +79,7 @@ pub(crate) fn block_on<F: Future>(future: F) -> F::Output {
 #[cfg(test)]
 pub(crate) struct TestHome {
     dir: std::path::PathBuf,
-    env: std::sync::Arc<crate::shared::env::domain::AppEnvironment>,
+    env: std::sync::Arc<cranky_env::domain::AppEnvironment>,
 }
 
 #[cfg(test)]
@@ -116,7 +116,7 @@ impl TestHome {
     /// A new environment with the same directories, for a test that changes it with the
     /// `with_*` methods, which take it by value.
     #[must_use]
-    pub(crate) fn fresh_env(&self) -> crate::shared::env::domain::AppEnvironment {
+    pub(crate) fn fresh_env(&self) -> cranky_env::domain::AppEnvironment {
         build_env(&self.dir, self.env.config_dir().as_path())
     }
 
@@ -130,10 +130,11 @@ impl TestHome {
     /// An environment with the same directories that also reads builtins from
     /// [`Self::assets_path`], as `--assets-dir` does.
     #[must_use]
-    pub(crate) fn assets_env(&self) -> std::sync::Arc<crate::shared::env::domain::AppEnvironment> {
-        std::sync::Arc::new(self.fresh_env().with_assets_dir(
-            crate::shared::env::domain::AssetsDir::new(self.assets_path()),
-        ))
+    pub(crate) fn assets_env(&self) -> std::sync::Arc<cranky_env::domain::AppEnvironment> {
+        std::sync::Arc::new(
+            self.fresh_env()
+                .with_assets_dir(cranky_env::domain::AssetsDir::new(self.assets_path())),
+        )
     }
 
     /// The home directory itself.
@@ -149,7 +150,7 @@ impl TestHome {
     }
 
     #[must_use]
-    pub(crate) fn env(&self) -> std::sync::Arc<crate::shared::env::domain::AppEnvironment> {
+    pub(crate) fn env(&self) -> std::sync::Arc<cranky_env::domain::AppEnvironment> {
         self.env.clone()
     }
 }
@@ -159,21 +160,21 @@ impl TestHome {
 fn build_env(
     home: &std::path::Path,
     config: &std::path::Path,
-) -> crate::shared::env::domain::AppEnvironment {
-    crate::shared::env::domain::AppEnvironment::new(
-        crate::shared::env::domain::BaseDirectories::new(crate::shared::env::domain::XdgDirs::new(
-            crate::shared::env::domain::XdgCacheHome::new(home.join("cache")),
-            crate::shared::env::domain::CrankyConfigDir::new(config.to_path_buf()),
-            crate::shared::env::domain::XdgRuntimeDir::new(home.join("runtime")),
+) -> cranky_env::domain::AppEnvironment {
+    cranky_env::domain::AppEnvironment::new(
+        cranky_env::domain::BaseDirectories::new(cranky_env::domain::XdgDirs::new(
+            cranky_env::domain::XdgCacheHome::new(home.join("cache")),
+            cranky_env::domain::CrankyConfigDir::new(config.to_path_buf()),
+            cranky_env::domain::XdgRuntimeDir::new(home.join("runtime")),
         )),
-        crate::shared::env::domain::RustLog::new(String::new()),
+        cranky_env::domain::RustLog::new(String::new()),
         None,
     )
 }
 
 #[cfg(test)]
 impl std::ops::Deref for TestHome {
-    type Target = crate::shared::env::domain::AppEnvironment;
+    type Target = cranky_env::domain::AppEnvironment;
 
     fn deref(&self) -> &Self::Target {
         &self.env
