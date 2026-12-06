@@ -1,5 +1,6 @@
 let state = #{
     cpu: 0.0,
+    cores: 0,
     ram_used: 0,
     ram_total: 0,
     swap_used: 0,
@@ -25,6 +26,7 @@ fn refresh() {
     if "metrics" in signals && signals.metrics != () {
         let m = signals.metrics;
         state.cpu = m.cpu_usage;
+        state.cores = m.per_core.len();
         state.ram_used = m.memory_used;
         state.ram_total = m.memory_total;
         state.swap_used = m.swap_used;
@@ -95,7 +97,11 @@ fn get_widgets(s, cfg) {
     if s.config == () { return widgets; }
 
     if "cpu" in s.config && is_enabled("cpu", s.config.cpu, cfg) {
-        widgets.push(#{ type: "bar", label: "CPU", value: s.cpu, max: 100.0 });
+        let max = 100.0;
+        if s.config.cpu == "percentage_nproc" {
+            max = 100.0 * (if s.cores > 1 { s.cores } else { 1 }).to_float();
+        }
+        widgets.push(#{ type: "bar", label: "CPU", value: s.cpu, max: max });
     }
 
     if "memory" in s.config && is_enabled("memory", s.config.memory, cfg) {
@@ -147,7 +153,7 @@ fn render(monitor) {
         }));
 
         if w.type == "bar" {
-            let percent = w.value;
+            let percent = w.value / w.max * 100.0;
             if percent > 100.0 { percent = 100.0; }
             if percent < 0.0 { percent = 0.0; }
             widget_children.push(ui.progress(#{

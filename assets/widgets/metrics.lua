@@ -1,5 +1,6 @@
 local state = {
 	cpu = 0.0,
+	cores = 0,
 	ram_used = 0,
 	ram_total = 0,
 	swap_used = 0,
@@ -23,6 +24,7 @@ end
 function refresh()
 	if signals.metrics then
 		state.cpu = signals.metrics.cpu_usage
+		state.cores = #signals.metrics.per_core
 		state.ram_used = signals.metrics.memory_used
 		state.ram_total = signals.metrics.memory_total
 		state.swap_used = signals.metrics.swap_used
@@ -94,7 +96,11 @@ local function get_widgets()
 	end
 
 	if is_enabled("cpu", state.config.cpu) then
-		table.insert(widgets, { type = "bar", label = "CPU", value = state.cpu, max = 100 })
+		local max = 100
+		if state.config.cpu == "percentage_nproc" then
+			max = 100 * math.max(1, state.cores)
+		end
+		table.insert(widgets, { type = "bar", label = "CPU", value = state.cpu, max = max })
 	end
 
 	if is_enabled("memory", state.config.memory) then
@@ -154,7 +160,7 @@ function render(monitor)
 		)
 
 		if w.type == "bar" then
-			local percent = math.min(100, math.max(0, w.value))
+			local percent = math.min(100, math.max(0, w.value / w.max * 100))
 			table.insert(
 				widget_children,
 				ui.progress({

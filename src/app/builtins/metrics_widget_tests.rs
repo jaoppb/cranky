@@ -168,3 +168,32 @@ fn test_swap_is_hidden_without_swap_or_when_disabled_lua_and_rhai() {
         assert!(shown(&disabled, "RAM").is_some(), "{engine}");
     }
 }
+
+/// The CPU item of `engine` at `usage` over four cores, with the CPU mode set to `mode`.
+fn cpu_shown(engine: &str, usage: f32, mode: &str) -> Option<Shown> {
+    use crate::features::metrics::domain::CpuUsage;
+    let state = MetricsState {
+        cpu_usage: CpuUsage::new(usage),
+        per_core: vec![CpuUsage::new(0.0); 4],
+        config: config(serde_json::json!({ "cpu": mode })),
+        ..MetricsState::default()
+    };
+    let items = items_for(engine, state);
+    items
+        .into_iter()
+        .find(|(label, _)| label == "CPU")
+        .map(|(_, value)| value)
+}
+
+#[test]
+fn test_cpu_bar_spans_every_core_in_percentage_nproc_lua_and_rhai() {
+    for engine in ["lua", "rhai"] {
+        let nproc = cpu_shown(engine, 200.0, "percentage_nproc");
+        assert_eq!(nproc, Some(Shown::Bar(0.5)), "{engine}");
+        let full = cpu_shown(engine, 400.0, "percentage_nproc");
+        assert_eq!(full, Some(Shown::Bar(1.0)), "{engine}");
+        let single = cpu_shown(engine, 50.0, "percentage_0_100");
+        assert_eq!(single, Some(Shown::Bar(0.5)), "{engine}");
+        assert_eq!(cpu_shown(engine, 50.0, "disabled"), None, "{engine}");
+    }
+}
