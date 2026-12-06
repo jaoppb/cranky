@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/shared/test-utils", "crates/shared/time", "crates/shared/unsafe", "crates/shared/env", "crates/shared/primitives"]
+members = ["crates/shared/test-utils", "crates/shared/time", "crates/shared/unsafe", "crates/shared/env", "crates/shared/primitives", "crates/shared/embedded"]
 
 [workspace.package]
 version = "0.15.0"
@@ -149,6 +149,7 @@ cognitive_complexity = "forbid"
 excessive_nesting = "forbid"
 
 [dependencies]
+cranky-embedded = { path = "crates/shared/embedded" }
 cranky-primitives = { path = "crates/shared/primitives" }
 cranky-env = { path = "crates/shared/env" }
 tokio.workspace = true

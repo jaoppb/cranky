@@ -28,11 +28,17 @@ fn shipped_clock_resolver() -> CompositeStyleResolver {
     let sheets = [
         (
             "base",
-            include_str!("../../../../../../../assets/styles/base.css"),
+            include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/assets/styles/base.css"
+            )),
         ),
         (
             "clock",
-            include_str!("../../../../../../../assets/styles/clock.css"),
+            include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/assets/styles/clock.css"
+            )),
         ),
     ]
     .into_iter()

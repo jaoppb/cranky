@@ -56,31 +56,52 @@ fn test_rhai_call_function_optional_not_found() {
 const BUILTINS: [(&str, &str); 7] = [
     (
         "clock",
-        include_str!("../../../../../../assets/widgets/clock.rhai"),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/assets/widgets/clock.rhai"
+        )),
     ),
     (
         "calendar",
-        include_str!("../../../../../../assets/widgets/calendar.rhai"),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/assets/widgets/calendar.rhai"
+        )),
     ),
     (
         "workspace",
-        include_str!("../../../../../../assets/widgets/workspace.rhai"),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/assets/widgets/workspace.rhai"
+        )),
     ),
     (
         "systray",
-        include_str!("../../../../../../assets/widgets/systray.rhai"),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/assets/widgets/systray.rhai"
+        )),
     ),
     (
         "metrics",
-        include_str!("../../../../../../assets/widgets/metrics.rhai"),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/assets/widgets/metrics.rhai"
+        )),
     ),
     (
         "mpris",
-        include_str!("../../../../../../assets/widgets/mpris.rhai"),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/assets/widgets/mpris.rhai"
+        )),
     ),
     (
         "bar",
-        include_str!("../../../../../../assets/widgets/bar.rhai"),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/assets/widgets/bar.rhai"
+        )),
     ),
 ];
 

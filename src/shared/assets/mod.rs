@@ -2,7 +2,7 @@
 //!
 //! Each is looked up in three places, the first one that has it winning: the user's own copy in
 //! the config directory, then the assets directory (`--assets-dir`), then the copy in the binary
-//! ([`crate::shared::embedded`]). The loaders, and the commands that list or eject assets, all
+//! ([`cranky_embedded`]). The loaders, and the commands that list or eject assets, all
 //! resolve through [`module_scripts`] and [`stylesheet`], so they agree on which copy is in use.
 
 mod listing;

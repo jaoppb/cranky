@@ -145,9 +145,10 @@ fn calendar_tree() -> VNode {
 /// Lays out a calendar-shaped tree under the shipped `calendar.css` and
 /// returns every `draw_text` call as `(text, alignment)` in paint order.
 fn paint_calendar() -> Vec<(String, TextAlignment)> {
-    let resolver = resolver(include_str!(
-        "../../../../../../../assets/styles/calendar.css"
-    ));
+    let resolver = resolver(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/assets/styles/calendar.css"
+    )));
     let styled = calendar_tree().resolve_styles(&resolver, None);
     let laid_out = TaffyLayoutAdapter::new()
         .calculate_layout(

@@ -3,7 +3,7 @@
 /// The text of the default `config.toml`, the repository's example configuration.
 #[must_use]
 pub const fn source() -> &'static str {
-    include_str!("../../../config.toml")
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../config.toml"))
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 use super::*;
 use crate::app::cli::Command;
-use crate::shared::embedded::{config, modules, styles};
+use cranky_embedded::{config, modules, styles};
 use cranky_test_utils::TestHome;
 use std::path::{Path, PathBuf};
 

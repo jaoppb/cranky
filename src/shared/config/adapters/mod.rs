@@ -89,7 +89,10 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
             "Config not found at {:?}, using default placeholder config",
             self.config_file.path()
         );
-        self.load_from_str(include_str!("../../../../config.toml"))
+        self.load_from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/config.toml"
+        )))
     }
 
     fn load_from_path(&self, path: &Path) -> Result<Config, ConfigAdapterError> {

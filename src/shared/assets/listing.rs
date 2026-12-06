@@ -1,6 +1,6 @@
 //! Which modules and style sheets exist, and which copy of one wins.
 
-use crate::shared::embedded::{modules, styles};
+use cranky_embedded::{modules, styles};
 use cranky_env::domain::AppEnvironment;
 use std::collections::BTreeSet;
 use std::ffi::OsString;

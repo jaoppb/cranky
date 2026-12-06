@@ -1,0 +1,18 @@
+[package]
+name = "cranky-embedded"
+version.workspace = true
+description = "The builtin widgets, style sheets and default config embedded in the binary"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

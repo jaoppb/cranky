@@ -5,5 +5,4 @@ pub mod assets;
 pub mod canvas;
 pub mod config;
 pub mod dbus;
-pub mod embedded;
 pub mod events;

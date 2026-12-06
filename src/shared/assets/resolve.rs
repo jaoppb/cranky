@@ -1,7 +1,7 @@
 //! The lookup order itself: user directory, assets directory, then the binary.
 
 use super::{Asset, AssetOrigin};
-use crate::shared::embedded::{modules, styles};
+use cranky_embedded::{modules, styles};
 use cranky_env::domain::AppEnvironment;
 use std::path::{Path, PathBuf};
 

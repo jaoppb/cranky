@@ -586,6 +586,7 @@ dependencies = [
  "async-trait",
  "clap",
  "cosmic-text",
+ "cranky-embedded",
  "cranky-env",
  "cranky-primitives",
  "cranky-test-utils",
@@ -622,6 +623,10 @@ dependencies = [
  "xkbcommon",
  "zbus",
 ]
+
+[[package]]
+name = "cranky-embedded"
+version = "0.15.0"
 
 [[package]]
 name = "cranky-env"

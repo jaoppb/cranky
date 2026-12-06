@@ -53,7 +53,7 @@ pub(super) fn render_on(module: &dyn AnyModulePort, monitor: &str) -> VNode {
 #[test]
 fn test_every_builtin_module_loads_from_an_empty_home_without_writing_to_it() {
     let home = get_test_env();
-    for file_name in crate::shared::embedded::modules::file_names() {
+    for file_name in cranky_embedded::modules::file_names() {
         let (name, engine) = file_name
             .split_once('.')
             .expect("a file name with an extension");
@@ -698,12 +698,18 @@ fn calendar_style_resolver()
     use crate::features::render::styling::ports::CssParserPort;
 
     let parser = LightningCssAdapter::new();
+    macro_rules! sheet {
+        ($file:literal) => {
+            include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/assets/styles/",
+                $file
+            ))
+        };
+    }
     let sheets = [
-        ("base", include_str!("../../../assets/styles/base.css")),
-        (
-            "calendar",
-            include_str!("../../../assets/styles/calendar.css"),
-        ),
+        ("base", sheet!("base.css")),
+        ("calendar", sheet!("calendar.css")),
     ]
     .into_iter()
     .map(|(sheet_name, css)| {

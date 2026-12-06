@@ -5,7 +5,7 @@ use super::metrics::{DiskMode, MetricsConfig};
 /// the example never sets a key the sampler silently ignores.
 #[test]
 fn test_the_bundled_config_sets_only_metrics_keys_the_sampler_reads() {
-    let source = crate::shared::embedded::config::source();
+    let source = cranky_embedded::config::source();
     let table: toml::Table = toml::from_str(source).unwrap();
     let metrics = table["metrics"].as_table().unwrap();
     let known = serde_json::to_value(MetricsConfig::default()).unwrap();

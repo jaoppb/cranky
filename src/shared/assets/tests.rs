@@ -38,7 +38,7 @@ fn scripts(
 fn test_a_stylesheet_comes_from_the_user_then_the_assets_dir_then_the_binary() {
     let home = TestHome::new("assets-style");
     let env = home.assets_env();
-    let embedded = crate::shared::embedded::styles::source("clock").unwrap();
+    let embedded = cranky_embedded::styles::source("clock").unwrap();
     let found = stylesheet(&env, "clock").unwrap();
     assert_eq!(found.origin(), &AssetOrigin::Embedded);
     assert_eq!(found.source(), embedded);
@@ -125,7 +125,7 @@ fn test_module_scripts_carry_the_source_of_their_place() {
     assert_eq!(found[0].2, "-- assets lua");
     assert_eq!(
         found[1].2,
-        crate::shared::embedded::modules::source("clock", "lua").unwrap()
+        cranky_embedded::modules::source("clock", "lua").unwrap()
     );
 }
 
