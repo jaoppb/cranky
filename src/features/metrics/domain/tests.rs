@@ -2,12 +2,12 @@ use super::command::{
     CpuMetrics, CreateMetricsCommand, DeviceMetrics, MemoryMetrics, MemoryUsage, NetworkMetrics,
     SystemMetrics,
 };
-use super::config::{CpuMode, MetricsConfig, TemperatureMode};
 use super::readings::ThermalReadings;
 use super::readings::{
     CpuUsage, DiskMetric, DiskName, DiskSpace, MemoryBytes, MountPoint, NetworkSpeed, Temperature,
 };
 use super::state::{CpuSample, MetricsState};
+use crate::shared::config::domain::{CpuMode, MetricsConfig, TemperatureMode};
 
 #[test]
 fn test_normalize_cpu_usage_0to100() {

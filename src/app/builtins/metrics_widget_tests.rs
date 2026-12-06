@@ -3,11 +3,11 @@
 
 use super::tests::{get_test_env, init_builtin, render_on};
 use crate::features::metrics::domain::{
-    DiskMetric, DiskName, DiskSpace, MemoryBytes, MetricsConfig, MetricsState, MountPoint,
-    NetworkSpeed,
+    DiskMetric, DiskName, DiskSpace, MemoryBytes, MetricsState, MountPoint, NetworkSpeed,
 };
 use crate::features::vdom::domain::{VNode, VNodeKind};
 use crate::shared::config::domain::Config;
+use crate::shared::config::domain::MetricsConfig;
 use crate::shared::events::signals::{SignalHub, SignalKind};
 use crate::shared::primitives::ModuleOptions;
 

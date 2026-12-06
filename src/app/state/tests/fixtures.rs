@@ -96,7 +96,7 @@ pub(super) fn app_over(config: Config, registry: FakeRegistry) -> (TestApp, Arc<
 
 /// A configuration whose `[metrics]` table samples every 2.5 s instead of every second.
 pub(super) fn config_sampling_every_2500_ms() -> Config {
-    let metrics: crate::features::metrics::domain::MetricsConfig =
+    let metrics: crate::shared::config::domain::MetricsConfig =
         toml::from_str("update_interval_ms = 2500").unwrap();
     Config::default().with_metrics(metrics)
 }

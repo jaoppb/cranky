@@ -1,5 +1,5 @@
 //! Tests of the `[metrics]` table: the keys `MetricsConfig` reads and their defaults.
-use super::config::{DiskMode, MetricsConfig};
+use super::metrics::{DiskMode, MetricsConfig};
 
 /// Every key of the bundled `config.toml`'s `[metrics]` table is one `MetricsConfig` reads, so
 /// the example never sets a key the sampler silently ignores.

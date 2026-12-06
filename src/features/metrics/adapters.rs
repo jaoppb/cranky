@@ -1,10 +1,12 @@
 //! The `sysinfo`-backed sampler that gathers a `MetricsState` every update interval and
 //! sends it on the hub's metrics channel.
 use crate::features::metrics::domain::{
-    CpuMetrics, CpuMode, CpuSample, CreateMetricsCommand, DeviceMetrics, DiskMetric, DiskMode,
-    DiskName, DiskSpace, InterfaceTraffic, Link, MemoryBytes, MemoryMetrics, MemoryUsage,
-    MetricsConfig, MetricsState, MountPoint, NetworkMetrics, NetworkMode, NetworkSpeed, RawSensor,
-    SystemMetrics, TemperatureMode, ThermalReadings, network_rates,
+    CpuMetrics, CpuSample, CreateMetricsCommand, DeviceMetrics, DiskMetric, DiskName, DiskSpace,
+    InterfaceTraffic, Link, MemoryBytes, MemoryMetrics, MemoryUsage, MetricsState, MountPoint,
+    NetworkMetrics, NetworkSpeed, RawSensor, SystemMetrics, ThermalReadings, network_rates,
+};
+use crate::shared::config::domain::{
+    CpuMode, DiskMode, MetricsConfig, NetworkMode, TemperatureMode,
 };
 use crate::shared::events::signals::SignalHub;
 use std::path::Path;
@@ -273,8 +275,8 @@ fn thermal_readings(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::features::metrics::domain::TemperatureMode;
     use crate::shared::config::domain::Config;
+    use crate::shared::config::domain::TemperatureMode;
 
     #[test]
     fn test_sysinfo_adapter_gather_metrics_all_enabled() {

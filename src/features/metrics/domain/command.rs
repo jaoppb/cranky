@@ -1,7 +1,7 @@
 //! The raw readings of one sampling pass, grouped before they become a `MetricsState`.
-use super::config::MetricsConfig;
 use super::readings::ThermalReadings;
 use super::readings::{CpuUsage, DiskMetric, MemoryBytes, NetworkSpeed};
+use crate::shared::config::domain::MetricsConfig;
 
 /// How much of one kind of memory is in use: used bytes out of the total.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

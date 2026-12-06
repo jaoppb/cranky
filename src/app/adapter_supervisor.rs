@@ -1,6 +1,6 @@
 use crate::features::metrics::adapters::SysinfoAdapter;
-use crate::features::metrics::domain::MetricsConfig;
 use crate::features::workspaces::adapters::hyprland::HyprlandAdapter;
+use crate::shared::config::domain::MetricsConfig;
 use crate::shared::dbus::ports::DbusConnectionPort;
 use crate::shared::env::domain::AppEnvironment;
 use crate::shared::events::signals::{SignalHub, SignalKind};

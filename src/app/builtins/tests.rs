@@ -70,9 +70,10 @@ fn test_every_builtin_module_loads_from_an_empty_home_without_writing_to_it() {
 fn sample_metrics_state() -> crate::features::metrics::domain::MetricsState {
     use crate::features::metrics::domain::{
         CpuMetrics, CpuUsage, CreateMetricsCommand, DeviceMetrics, MemoryBytes, MemoryMetrics,
-        MemoryUsage, MetricsConfig, MetricsState, NetworkMetrics, NetworkSpeed, RawSensor,
-        SystemMetrics, TemperatureMode, ThermalReadings,
+        MemoryUsage, MetricsState, NetworkMetrics, NetworkSpeed, RawSensor, SystemMetrics,
+        ThermalReadings,
     };
+    use crate::shared::config::domain::{MetricsConfig, TemperatureMode};
     let memory = MemoryMetrics::new(
         MemoryUsage::new(MemoryBytes::new(1024), MemoryBytes::new(2048)),
         MemoryUsage::new(MemoryBytes::new(0), MemoryBytes::new(0)),
@@ -118,7 +119,8 @@ fn render_metrics_texts(
     engine: &str,
     temperature: Option<crate::features::metrics::domain::Temperature>,
 ) -> Vec<String> {
-    use crate::features::metrics::domain::{MetricsConfig, MetricsState};
+    use crate::features::metrics::domain::MetricsState;
+    use crate::shared::config::domain::MetricsConfig;
     let env = get_test_env();
     let mut metrics_mod = init_builtin(&env, ("metrics", engine), ModuleOptions::default());
     let hub = SignalHub::new(Config::default());

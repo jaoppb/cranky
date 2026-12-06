@@ -1,8 +1,8 @@
 //! The metrics snapshot published to modules, with CPU usage scaled per the configured mode.
 use super::command::{CpuMetrics, CreateMetricsCommand};
-use super::config::{CpuMode, MetricsConfig};
 use super::readings::SensorReading;
 use super::readings::{CpuUsage, DiskMetric, MemoryBytes, NetworkSpeed, Temperature};
+use crate::shared::config::domain::{CpuMode, MetricsConfig};
 use serde::{Deserialize, Serialize};
 
 #[derive(Default, Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -132,8 +132,9 @@ mod tests {
     use super::*;
     use crate::features::metrics::domain::{
         DeviceMetrics, DiskName, DiskSpace, MemoryMetrics, MemoryUsage, MountPoint, NetworkMetrics,
-        RawSensor, SystemMetrics, TemperatureMode, ThermalReadings,
+        RawSensor, SystemMetrics, ThermalReadings,
     };
+    use crate::shared::config::domain::TemperatureMode;
 
     /// A disk `sda` mounted on `/home`: 500 bytes, 120 available, 380 used.
     fn home_disk() -> DiskMetric {

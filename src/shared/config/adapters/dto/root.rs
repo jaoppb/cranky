@@ -22,7 +22,7 @@ pub(crate) struct ConfigDto {
     #[serde(default)]
     rendering: RenderingModeDto,
     #[serde(default)]
-    metrics: crate::features::metrics::domain::MetricsConfig,
+    metrics: crate::shared::config::domain::MetricsConfig,
     #[serde(default)]
     tooltip: TooltipConfigDto,
     #[serde(default)]
