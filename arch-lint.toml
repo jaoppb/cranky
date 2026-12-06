@@ -24,10 +24,6 @@ name = "features"
 paths = ["src/features/**"]
 
 [[scopes]]
-name = "shared"
-paths = ["src/shared/**"]
-
-[[scopes]]
 name = "app"
 paths = ["src/app/**", "src/main.rs"]
 
@@ -35,17 +31,9 @@ paths = ["src/app/**", "src/main.rs"]
 name = "adapters-layer"
 paths = ["src/adapters/**"]
 
-# One scope per unit (a unit becomes a crate in a later pull request). The dependency table
-# below is the whole allowed graph between them, dev-dependencies included.
-
-
-
-
-
-
-
-
-
+# One scope per unit still under `src/` (a unit becomes a crate in a later pull request). The
+# dependency table below is the whole allowed graph between them, dev-dependencies included.
+# Cargo enforces the direction for the units that are crates already.
 [[scopes]]
 name = "unit-render"
 paths = ["src/features/render/**"]
@@ -100,16 +88,6 @@ to = ["app"]
 message = "Features must not depend on app (composition layer)."
 
 [[deny-scope-dep]]
-from = "shared"
-to = ["app"]
-message = "Shared infrastructure must not depend on app."
-
-[[deny-scope-dep]]
-from = "shared"
-to = ["features", "adapters-layer"]
-message = "Shared infrastructure must not depend on features or adapters."
-
-[[deny-scope-dep]]
 from = "features"
 to = ["adapters-layer"]
 message = "Features must not depend on the adapters layer."
@@ -122,49 +100,41 @@ message = "The adapters layer must not depend on app (composition layer)."
 # The unit graph: each unit may depend only on the units listed, plus the layer scopes those
 # units also belong to (a file sits in its unit's scope and in its layer's scopes).
 
-
-
-
-
-
-
-
-
 [[allow-dep]]
 from = "unit-render"
-to = ["features", "shared", "domain", "ports", "adapters"]
+to = ["features", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-control"
-to = ["features", "shared", "domain", "ports", "adapters"]
+to = ["features", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-metrics"
-to = ["features", "shared", "domain", "ports", "adapters"]
+to = ["features", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-mpris"
-to = ["features", "shared", "domain", "ports", "adapters"]
+to = ["features", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-systray"
-to = ["features", "shared", "domain", "ports", "adapters"]
+to = ["features", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-workspaces"
-to = ["features", "shared", "domain", "ports", "adapters"]
+to = ["features", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-module-runtime"
-to = ["unit-render", "features", "shared", "domain", "ports", "adapters"]
+to = ["unit-render", "features", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-scripting"
-to = ["unit-module-runtime", "unit-render", "adapters-layer", "features", "shared", "domain", "ports", "adapters"]
+to = ["unit-module-runtime", "unit-render", "adapters-layer", "features", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-wayland"
-to = ["unit-module-runtime", "unit-render", "adapters-layer", "features", "shared", "domain", "ports", "adapters"]
+to = ["unit-module-runtime", "unit-render", "adapters-layer", "features", "domain", "ports", "adapters"]
 
 [[acyclic]]
 scopes = ["unit-render", "unit-control", "unit-metrics", "unit-mpris", "unit-systray", "unit-workspaces", "unit-module-runtime", "unit-scripting", "unit-wayland"]

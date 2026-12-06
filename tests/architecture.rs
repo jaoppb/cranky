@@ -82,7 +82,6 @@ fn collect_rs_files(dir: &std::path::Path, files: &mut Vec<std::path::PathBuf>) 
 fn verify_file_loc_limits() {
     let mut files = Vec::new();
     collect_rs_files(std::path::Path::new("src/features"), &mut files);
-    collect_rs_files(std::path::Path::new("src/shared"), &mut files);
     collect_rs_files(std::path::Path::new("src/adapters"), &mut files);
     collect_rs_files(std::path::Path::new("crates/shared"), &mut files);
 
