@@ -61,8 +61,8 @@ Every recipe runs only inside the flake devShell (`nix develop`, or direnv with 
 - **No macro that emits an `allow`** for a forbidden lint, because `forbid` turns it into a hard error (`E0453`). That rules out `#[tokio::test]` and `#[tokio::main]` (tests use `crate::test_utils::block_on`), `mockall` (ports get hand-written fakes), `#[tracing::instrument]` (use an explicit span) and clap's derive macros (the parser in `src/app/cli` uses clap's builder API).
 - **`unsafe_code` is forbidden** in the `cranky` crate. The only unsafe code lives in the member crate `crates/cranky-unsafe` (the shm memory mapping, the private keymap file read and the `Send` taffy tree), whose lint table is the main one without that rule and with `clippy::non_send_fields_in_send_ty` off; `member_crate_lints_differ_only_where_unsafe_requires` keeps the two in step. `crates/cranky-time` (the local time and the system time zone, in safe Rust with no dependencies) carries the main lint table unchanged, checked by `time_crate_lints_equal_the_main_crate`.
 - **`cargo` group**: a crate that appears twice in `Cargo.lock` must be listed in `allowed-duplicate-crates` (`clippy.toml`) and in the `skip` entries of `deny.toml`, which records why.
-- **400 production LOC per file** under `src/features/` and `src/shared/` (`#[cfg(test)]` blocks excluded, and test-only files too: anything inside a `tests/` directory or named `tests.rs`/`tests_*.rs`). Enforced by `verify_file_loc_limits` in `tests/architecture.rs` and `scripts/lint-loc.sh`. 400 fits the cohesive units this codebase has (most run 250–400 lines): keep one concept in one file, and when a file outgrows the limit, split it along a real seam, don't allowlist it.
-- **Layer dependency rules** (`arch-lint.toml`, checked by `arch_lint::check!()` in `tests/architecture.rs`): `domain` and `ports` must not import `adapters` or `app`; `features` and `shared` must not import `app`.
+- **400 production LOC per file** under `src/features/`, `src/adapters/` and `src/shared/` (`#[cfg(test)]` blocks excluded, and test-only files too: anything inside a `tests/` directory or named `tests.rs`/`tests_*.rs`). Enforced by `verify_file_loc_limits` in `tests/architecture.rs` and `scripts/lint-loc.sh`. 400 fits the cohesive units this codebase has (most run 250–400 lines): keep one concept in one file, and when a file outgrows the limit, split it along a real seam, don't allowlist it.
+- **Layer dependency rules** (`arch-lint.toml`, checked by `arch_lint::check!()` in `tests/architecture.rs`): `domain` and `ports` must not import `adapters` or `app`; `features` and `shared` must not import `app`; `shared` must not import `features` or the `adapters` layer; `features` must not import the `adapters` layer; the `adapters` layer must not import `app`. The same file lists one scope per unit (`unit-<name>`) with the units it may import, dev-dependencies included, and an acyclic rule over them, so a unit never imports upward or sideways, in test code either; the only feature that imports another is `module_runtime`, which imports `render`.
 
 ## Architecture
 
@@ -70,9 +70,11 @@ Hexagonal (ports & adapters) inside Feature-Sliced Design, driven by a reactive 
 
 ```
 src/app/       composition root: registry, builtins, global state, system commands
-src/features/  vertical slices, each with domain/ ports/ adapters/
-src/shared/    cross-cutting infra: config, dbus, embedded, env, events, primitives,
-               rendering, scripting, wayland
+src/adapters/  the display server and the scripting engines: scripting, wayland
+src/features/  vertical slices, each with domain/ ports/ adapters/ (render is the virtual
+               DOM, its styling and its layout, one unit)
+src/shared/    cross-cutting infra: assets, canvas, config, dbus, embedded, env, events,
+               primitives
 ```
 
 Each feature and shared unit repeats the same shape: `domain/` (pure logic and value types), `ports/` (traits), `adapters/` (concrete impls wrapping a crate — taffy, lightningcss, tiny-skia, zbus, mlua, rhai, wayland-client).
@@ -89,7 +91,7 @@ Each feature and shared unit repeats the same shape: `domain/` (pure logic and v
 
 Every visual element — including the bar itself (`bar.lua`) — is a Lua or Rhai script in `assets/widgets/`, embedded in the binary via `include_str!` (`src/shared/embedded/`, which also embeds the style sheets of `assets/styles/`) and never written to disk. User overrides live in `modules/` of the cranky config directory (`$XDG_CONFIG_HOME/cranky`, else `~/.config/cranky`, resolved once in `AppEnvironment::config_dir`) and take precedence over the embedded copy. `EngineSelection::Auto` tries Lua then Rhai; `EngineSelection::Explicit` pins one.
 
-The Rust side sees a module only through `AnyModulePort` (`src/features/module_runtime/ports/module.rs`): `init`, `subscriptions`, `dbus_subscriptions`, `styles`, `refresh`, `render(monitor) -> VNode`, `call_function`, `call_function_with_args`. The Lua and Rhai adapters (`src/shared/scripting/adapters/`) both implement it — **any change to the scripting API must be mirrored in both, and both are covered by the same tests in `src/app/builtins/tests.rs`.**
+The Rust side sees a module only through `AnyModulePort` (`src/features/module_runtime/ports/module.rs`): `init`, `subscriptions`, `dbus_subscriptions`, `styles`, `refresh`, `render(monitor) -> VNode`, `call_function`, `call_function_with_args`. The Lua and Rhai adapters (`src/adapters/scripting/adapters/`) both implement it — **any change to the scripting API must be mirrored in both, and both are covered by the same tests in `src/app/builtins/tests.rs`.**
 
 Script-side contract: define `init()`, `metadata()` (returns `subscriptions` + `styles`), `refresh()`, `render(monitor)`. Globals injected: `ui` (element constructors `flex`/`grid`/`text`/`progress`/`rect`/`image`/`module`/`popup`/`panel`, plus `ui.action.exec|call|systray`), `signals`, `config`, `sys`. `ui.module(name)` embeds a child module — that's how `bar.lua` composes the left/center/right slots.
 
@@ -97,7 +99,7 @@ Script-side contract: define `init()`, `metadata()` (returns `subscriptions` + `
 
 ### Render pipeline (per module, per monitor)
 
-`src/features/module_runtime/domain/render_pipeline/`: script `render()` produces a `VNode` tree → **diff** against the previous tree (`features/vdom/adapters/differ.rs`) → **layout** via taffy (`features/layout_engine/adapters/taffy/`), with CSS resolved by lightningcss (`features/styling/`) → **paint** into a tiny-skia canvas → `SurfaceManagerPort::submit_buffer` writes into a shared-memory buffer (`shared/wayland/adapters/shm/`).
+`src/features/module_runtime/domain/render_pipeline/`: script `render()` produces a `VNode` tree → **diff** against the previous tree (`features/render/vdom/adapters/differ.rs`) → **layout** via taffy (`features/render/layout_engine/adapters/taffy/`), with CSS resolved by lightningcss (`features/render/styling/`) → **paint** into a tiny-skia canvas → `SurfaceManagerPort::submit_buffer` writes into a shared-memory buffer (`adapters/wayland/adapters/shm/`).
 
 State kept per `MonitorId`, so multi-monitor is a first-class dimension throughout — module state, popups, sizes, and interactions are all keyed by monitor.
 
