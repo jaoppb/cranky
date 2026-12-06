@@ -143,7 +143,7 @@ impl<'de> Deserialize<'de> for ClickHandlers {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::features::module_runtime::test_support::capture_logs;
+    use crate::test_utils::capture_logs;
 
     /// The `Exec` action running `command`.
     fn exec_action(command: &str) -> UiAction {

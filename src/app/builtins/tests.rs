@@ -648,7 +648,7 @@ fn test_a_modified_script_is_logged_under_the_builtins_target() {
         let _ = tx.send(command);
     };
 
-    let logs = crate::features::module_runtime::test_support::capture_logs(|| {
+    let logs = crate::test_utils::capture_logs(|| {
         reload_script(Path::new("/modules/clock.lua"), &sender);
     });
 

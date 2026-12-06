@@ -241,10 +241,10 @@ fn log_input_closed(ctx_id: ModuleId) {
 #[cfg(test)]
 mod tests {
     use super::{EventLoopEvent, input_event};
-    use crate::features::module_runtime::test_support::capture_logs;
     use crate::shared::events::core::{InteractionEvent, PointerEvent, SurfaceKind};
     use crate::shared::primitives::geometry::Position;
     use crate::shared::primitives::{ModuleId, MonitorId};
+    use crate::test_utils::capture_logs;
 
     const MODULE: ModuleId = ModuleId::new(42);
     const TARGET: &str = "cranky::features::module_runtime::adapters::event_loop::runner";

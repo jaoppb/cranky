@@ -403,7 +403,7 @@ mod tests {
         let mut canvas_factory = MockCanvasFactory;
         let mut cache = HashMap::new();
         let monitor_id = MonitorId::new("DP-1");
-        let logs = crate::features::module_runtime::test_support::capture_logs(|| {
+        let logs = crate::test_utils::capture_logs(|| {
             let engine = FloatingEngine {
                 engine: &mut FailingEngine,
                 cache: &mut cache,

@@ -2,12 +2,12 @@
 mod tests {
     use crate::features::module_runtime::domain::render_pipeline::pipeline::RenderPipeline;
     use crate::features::module_runtime::test_support::{
-        MockLayoutEngine, MockVdomDiff, PipelineFixture, TestModulePort, capture_logs,
-        process_monitor,
+        MockLayoutEngine, MockVdomDiff, PipelineFixture, TestModulePort, process_monitor,
     };
     use crate::features::vdom::domain::{ElementSelectors, Interactions, VNode};
     use crate::shared::primitives::geometry::{Position, Rect, Size};
     use crate::shared::primitives::{ChildReport, ChildSizesMap, ModuleKey, ModuleName, MonitorId};
+    use crate::test_utils::capture_logs;
 
     fn rect_port() -> TestModulePort {
         TestModulePort::new(VNode::new_rect(

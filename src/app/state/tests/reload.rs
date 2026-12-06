@@ -9,11 +9,11 @@ use super::fixtures::{
 use crate::app::commands::SystemCommand;
 use crate::app::registry::WatchLayoutSender;
 use crate::app::test_fakes::FakeRegistry;
-use crate::features::module_runtime::test_support::capture_logs;
 use crate::features::styling::domain::StyleSheetName;
 use crate::shared::config::domain::Config;
 use crate::shared::primitives::geometry::Size;
 use crate::shared::primitives::{ModuleId, ModuleKey, ModuleName, MonitorId};
+use crate::test_utils::capture_logs;
 use std::collections::{HashMap, HashSet};
 
 /// A registry of a `bar` (id 0) and a `clock` (id 1), whose stylesheet `clock-theme` the clock

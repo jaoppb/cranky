@@ -8,7 +8,6 @@ use super::fixtures::{
 };
 use crate::app::test_fakes::{FakeDisplayServer, FakeRegistry, FakeSni};
 use crate::features::module_runtime::ports::LayoutEvent;
-use crate::features::module_runtime::test_support::capture_logs;
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::SignalHub;
 use crate::shared::primitives::geometry::{Scale, Size};
@@ -16,6 +15,7 @@ use crate::shared::primitives::layout::ChildSizesMap;
 use crate::shared::primitives::{
     ChildReport, LayoutSurface, ModuleId, ModuleKey, ModuleName, MonitorId,
 };
+use crate::test_utils::capture_logs;
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 

@@ -2,7 +2,7 @@
 use super::support::{container, flex_children, keyed_text_child, lay_out, text_child, text_of};
 use crate::features::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use crate::features::layout_engine::domain::{RenderNode, StyledNode};
-use crate::features::module_runtime::test_support::capture_logs;
+use crate::test_utils::capture_logs;
 use taffy::tree::NodeId;
 
 /// The taffy node of each child of the root `adapter` laid out last, in order.

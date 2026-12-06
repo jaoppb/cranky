@@ -18,7 +18,7 @@ fn failed_state(provider: FakeHyprland) -> (String, (usize, usize, usize), Strin
     let provider = Arc::new(provider);
     let adapter = HyprlandAdapter::with_provider(provider.clone());
     let mut result = None;
-    let logs = crate::features::module_runtime::test_support::capture_logs(|| {
+    let logs = crate::test_utils::capture_logs(|| {
         result = Some(adapter.get_state());
     });
     let Some(Err(error)) = result else {

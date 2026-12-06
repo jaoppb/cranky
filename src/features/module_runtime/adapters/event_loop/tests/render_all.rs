@@ -4,7 +4,7 @@ use super::fixture::{ChannelEventLoop, hub_with_dp1, wired_event_loop};
 use super::lifecycle::make_test_rect_node;
 use crate::features::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use crate::features::module_runtime::ports::LayoutEvent;
-use crate::features::module_runtime::test_support::{RecordingModulePort, capture_logs};
+use crate::features::module_runtime::test_support::RecordingModulePort;
 use crate::features::vdom::domain::{
     ElementSelectors, Interactions, ModuleParams, NodePath, NodeRef, SurfaceSpace, TextContent,
     VNode,
@@ -14,6 +14,7 @@ use crate::shared::primitives::{
     ChildBounds, ModuleId, ModuleKey, ModuleName, ModuleOptions, ModuleSite, MonitorId,
     SizeConstraint,
 };
+use crate::test_utils::capture_logs;
 use std::collections::HashMap;
 use std::sync::mpsc::Receiver;
 

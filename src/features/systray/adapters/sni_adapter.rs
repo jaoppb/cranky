@@ -367,12 +367,12 @@ fn log_unserve_failed(error: &zbus::Error) {
 #[cfg(test)]
 mod tests {
     use super::SniAdapter;
-    use crate::features::module_runtime::test_support::capture_logs;
     use crate::features::systray::adapters::tests::fixtures::item;
     use crate::features::systray::domain::{SystrayActionCall, SystrayActionName, SystrayId};
     use crate::features::systray::ports::SniPort;
     use crate::shared::config::domain::Config;
     use crate::shared::events::signals::SignalHub;
+    use crate::test_utils::capture_logs;
     use std::sync::Arc;
 
     #[test]

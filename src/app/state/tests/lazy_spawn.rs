@@ -4,13 +4,13 @@ use super::fixtures::{TestApp, app_over, key, laid_out, module_on};
 use crate::app::adapter_supervisor::AdapterSupervisor;
 use crate::app::test_fakes::FakeRegistry;
 use crate::features::module_runtime::ports::LazySite;
-use crate::features::module_runtime::test_support::capture_logs;
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::SignalKind;
 use crate::shared::primitives::{
     ChildModuleLayout, DynamicValue, LayoutSurface, ModuleId, ModuleInstanceId, ModuleKey,
     ModuleName, ModuleOptions, ModuleSite, MonitorId,
 };
+use crate::test_utils::capture_logs;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;

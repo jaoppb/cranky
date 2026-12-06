@@ -84,7 +84,7 @@ impl fmt::Debug for BinaryData {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::features::module_runtime::test_support::capture_logs;
+    use crate::test_utils::capture_logs;
 
     #[test]
     fn test_binary_data_basic_operations() {

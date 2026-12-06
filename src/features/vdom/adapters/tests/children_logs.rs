@@ -1,8 +1,8 @@
 //! Child reconciliation details the other tests leave open: the order of a moved and changed
 //! keyed child's patches, and the warning and trace the reconciliation logs.
 use super::{diff, flex, keyed, text};
-use crate::features::module_runtime::test_support::capture_logs;
 use crate::features::vdom::domain::{ChildPatchOp, Patch};
+use crate::test_utils::capture_logs;
 
 #[test]
 fn a_moved_and_changed_keyed_child_is_moved_before_it_is_updated() {

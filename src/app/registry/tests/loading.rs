@@ -276,7 +276,7 @@ fn loading_a_module_logs_the_sheets_it_depends_on() {
     let home = crate::test_utils::TestHome::new("registry");
     let mut registry = ModuleRegistry::new(home.env());
     let config = config_from("[root]\nname = \"bar\"\nleft = [\"clock\"]");
-    let logs = crate::features::module_runtime::test_support::capture_logs(|| {
+    let logs = crate::test_utils::capture_logs(|| {
         TestRegistryPort::load(&mut registry, &config).unwrap();
     });
     let clock = registry.name_to_ids[&ModuleName::new("clock")][0];
