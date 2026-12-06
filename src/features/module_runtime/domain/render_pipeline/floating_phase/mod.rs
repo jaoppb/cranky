@@ -2,23 +2,17 @@
 //! after the bar tree's own layout.
 pub mod content;
 mod gate;
-mod panel;
-pub mod popup;
 #[cfg(test)]
 mod tests;
-mod tooltip;
 
-pub(crate) use content::{FloatingCache, FloatingEngine, FloatingPass};
+pub(crate) use content::{FloatingCache, FloatingEngine, FloatingPass, PopupRenderLayout};
+use content::{HoverTrees, layout_panel, layout_popup, layout_tooltip};
 pub(super) use gate::apply_gate;
-use panel::layout_panel;
-pub(crate) use popup::PopupRenderLayout;
-use popup::layout_popup;
 
 use crate::features::layout_engine::domain::RenderNode;
 use crate::features::layout_engine::ports::LayoutEnginePort;
 use crate::shared::primitives::ChildModuleLayout;
 use crate::shared::rendering::ports::canvas::CanvasFactory;
-use tooltip::{HoverTrees, layout_tooltip};
 
 /// The three floating kinds' per-monitor content caches.
 ///

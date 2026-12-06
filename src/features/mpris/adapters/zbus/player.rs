@@ -3,13 +3,13 @@ use tokio::sync::watch;
 use tokio_stream::StreamExt;
 use tracing::warn;
 
-use crate::features::mpris::domain::{MprisState, PlayerName, PlayerState};
+use crate::features::mpris::domain::{
+    AlbumArtUrl, MprisState, PlaybackStatus, PlayerName, PlayerState, TrackArtist, TrackName,
+};
 use crate::shared::dbus::domain::{
-    BusObject, BusType, Destination, Interface, Path, PropertiesMap,
+    BusObject, BusType, DBusValue, Destination, Interface, Path, PropertiesMap, PropertyName,
 };
 use crate::shared::dbus::ports::{DbusConnectionError, DbusConnectionPort};
-
-use super::props::update_state_from_props;
 
 pub(super) async fn add_player(
     conn: &Arc<dyn DbusConnectionPort>,
@@ -117,4 +117,29 @@ fn apply_player_change(
     update_state_from_props(&mut player, changed_props);
     mpris_state.players.insert(p_name.to_string(), player);
     let _ = tx.send(mpris_state);
+}
+
+pub(super) fn update_state_from_props(state: &mut PlayerState, props: &PropertiesMap) {
+    if let Some(DBusValue::String(status)) = props.get(&PropertyName::new("PlaybackStatus")) {
+        state.set_status(match status.as_str() {
+            "Playing" => PlaybackStatus::Playing,
+            "Paused" => PlaybackStatus::Paused,
+            "Stopped" => PlaybackStatus::Stopped,
+            _ => PlaybackStatus::Unknown,
+        });
+    }
+
+    if let Some(DBusValue::Dict(meta)) = props.get(&PropertyName::new("Metadata")) {
+        if let Some(DBusValue::String(title)) = meta.get("xesam:title") {
+            state.set_track_name(Some(TrackName::new(title)));
+        }
+        if let Some(DBusValue::Array(artists)) = meta.get("xesam:artist")
+            && let Some(DBusValue::String(artist)) = artists.first()
+        {
+            state.set_artist(Some(TrackArtist::new(artist)));
+        }
+        if let Some(DBusValue::String(url)) = meta.get("mpris:artUrl") {
+            state.set_album_art(Some(AlbumArtUrl::new(url)));
+        }
+    }
 }

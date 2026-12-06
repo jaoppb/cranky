@@ -128,7 +128,7 @@
       "",
       "### Boundary rules",
       "1. [`arch-lint.toml` scopes or rules to add or confirm]",
-      "2. [Files that must split to stay within 200 production LOC]"
+      "2. [Files that must split to stay within 400 production LOC]"
     ],
     "OPERATION_ORDER": "shared value types → slice domain → ports → adapters → script API (Lua and Rhai together) → `src/app/` wiring → widgets and styles → boundaries → docs → verify",
     "OPERATIONS_EXAMPLE": [
@@ -173,7 +173,7 @@
       "5. Errors: [exact error enum variants and Display messages]",
       "6. Script API: [Lua and Rhai behave the same; the same tests in `src/app/builtins/tests.rs`]",
       "7. Performance: [no blocking inside an `EventLoop`; render and refresh cost; `just bench-check`]",
-      "8. Size: [every touched file under `src/features/` or `src/shared/` within 200 production LOC]",
+      "8. Size: [every touched file under `src/features/` or `src/shared/` within 400 production LOC]",
       "9. Tests: [required unit and integration tests; line coverage stays at 80% or more]"
     ],
     "CODING_NORMS": [
@@ -184,7 +184,7 @@
       "- Each item only as visible as its uses (`pub(super)`, `pub(in crate::…)`, `pub(crate)` only inside a `pub` module chain); every exported item has a doc that states its intent, and every exported type a `Debug` impl",
       "- No `#[tokio::test]`, `#[tokio::main]`, `#[tracing::instrument]` or `mockall`: tests use `crate::test_utils::block_on`, ports get hand-written fakes, spans are explicit",
       "- `#[must_use]` on constructors and getters, `const fn` where Clippy asks for it",
-      "- At most 200 production LOC per file under `src/features/` and `src/shared/`: split into submodules, never allowlist",
+      "- At most 400 production LOC per file under `src/features/` and `src/shared/` (test-only files exempt): split along a real seam, never allowlist",
       "- CSS classes are not prefixed with the module name (`.container`, `.item`)",
       "- A scripting API change goes into both the Lua and the Rhai adapter"
     ],

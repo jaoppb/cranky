@@ -1,12 +1,14 @@
+//! The wayland-client display server and its surface manager: the adapter that owns the connection
+//! and event queue, and the cloneable handle render pipelines submit buffers through.
 use super::command::SurfaceCommand;
 use super::state::WaylandState;
-use super::surface_manager::WaylandSurfaceManager;
 use crate::features::layout_engine::domain::DisplayCommand;
 use crate::shared::config::domain::Config;
 use crate::shared::env::domain::AppEnvironment;
 use crate::shared::events::signals::SignalHub;
+use crate::shared::primitives::render::ModuleFrame;
 use crate::shared::primitives::{ModuleId, MonitorId};
-use crate::shared::wayland::ports::DisplayServerError;
+use crate::shared::wayland::ports::{DisplayServerError, SurfaceManagerPort, SurfaceParent};
 use std::collections::HashMap;
 use std::os::unix::io::AsFd;
 use std::os::unix::net::UnixStream as StdUnixStream;
@@ -96,4 +98,42 @@ pub(super) fn readiness_socket(connection: &Connection) -> std::io::Result<UnixS
     let socket = StdUnixStream::from(connection.as_fd().try_clone_to_owned()?);
     socket.set_nonblocking(true)?;
     UnixStream::from_std(socket)
+}
+
+/// The cloneable handle render pipelines submit buffers through.
+///
+/// It keeps only the latest buffer per module and monitor, and wakes the Wayland loop after each
+/// submission.
+#[derive(Clone)]
+pub struct WaylandSurfaceManager {
+    pub(crate) pending_surfaces: Arc<Mutex<HashMap<(ModuleId, MonitorId), SurfaceCommand>>>,
+    pub(crate) notify_tx: tokio::sync::mpsc::Sender<()>,
+}
+
+impl std::fmt::Debug for WaylandSurfaceManager {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("WaylandSurfaceManager")
+            .finish_non_exhaustive()
+    }
+}
+
+impl SurfaceManagerPort for WaylandSurfaceManager {
+    fn submit_buffer(&self, frame: ModuleFrame) {
+        self.submit_child_buffer(frame, None);
+    }
+
+    fn submit_child_buffer(&self, frame: ModuleFrame, parent: Option<SurfaceParent>) {
+        {
+            let mut map = self
+                .pending_surfaces
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            map.insert(
+                (frame.module_id(), frame.monitor_id().clone()),
+                SurfaceCommand::new(frame, parent),
+            );
+        }
+        let _ = self.notify_tx.try_send(());
+    }
 }

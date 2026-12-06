@@ -5,7 +5,7 @@ use crate::shared::config::domain::{
 };
 use crate::shared::primitives::color::DrawingColor;
 
-use super::helpers::default_timebased_duration_ms;
+use super::root::default_timebased_duration_ms;
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "mode", rename_all = "lowercase")]

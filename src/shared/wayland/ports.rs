@@ -1,9 +1,9 @@
 //! The ports the app and the render pipelines drive the display server through, and its error.
 use crate::shared::primitives::render::ModuleFrame;
 pub use crate::shared::wayland::domain::AppReadModel;
+pub(crate) use crate::shared::wayland::domain::SurfaceParent;
 #[cfg(test)]
 pub use crate::shared::wayland::domain::{ModuleLayout, MonitorBar};
-pub(crate) use crate::shared::wayland::surface_parent::SurfaceParent;
 use async_trait::async_trait;
 use std::sync::Arc;
 

@@ -1,14 +1,14 @@
 use crate::features::systray::domain::command::{CreateSystrayItemCommand, SystrayItemParams};
 use crate::features::systray::domain::enums::{SystrayCategory, SystrayStatus};
 use crate::features::systray::domain::icon::{IconName, SystrayIcon};
+use crate::features::systray::domain::icon::{
+    SystrayTooltip, SystrayTooltipDescription, SystrayTooltipTitle,
+};
 use crate::features::systray::domain::identifiers::{
     Destination, ItemId, ItemIsMenu, ObjectPath, SystrayAddress, SystrayId, Title, WindowId,
 };
 use crate::features::systray::domain::item::SystrayItem;
 use crate::features::systray::domain::state::SystrayState;
-use crate::features::systray::domain::tooltip::{
-    SystrayTooltip, SystrayTooltipDescription, SystrayTooltipTitle,
-};
 
 /// The icons and tooltip the item of `test_systray_item` carries.
 struct Decorations {

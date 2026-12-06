@@ -1,7 +1,7 @@
 //! Detects `em`/`rem` (and `calc()`) values on length properties, so the cascade can resolve
 //! them against the right font size instead of the 16px guess.
+
 use super::calc::{calc_from_length_percentage_or_auto, calc_from_max_size, calc_from_size};
-use super::relative_spacing::apply_spacing;
 use crate::features::styling::domain::{DeclaredLength, DeclaredLengths};
 use lightningcss::properties::Property;
 use lightningcss::properties::font::FontSize as LightningFontSize;
@@ -60,7 +60,7 @@ pub(crate) fn detect_relative_lengths(props: &[Property<'_>]) -> DeclaredLengths
 /// The declared length, if `value`'s serialized form used `em`/`rem` — a
 /// `Pixels`/`Percent`/`Auto` result means the ordinary pipeline already got it
 /// right, so there's nothing for this pass to do.
-pub(super) fn relative(value: &impl ToCss) -> Option<DeclaredLength> {
+fn relative(value: &impl ToCss) -> Option<DeclaredLength> {
     let css_text = value.to_css_string(PrinterOptions::default()).ok()?;
     match DeclaredLength::parse(&css_text)? {
         len @ (DeclaredLength::Ems(_) | DeclaredLength::Rem(_)) => Some(len),
@@ -168,6 +168,67 @@ fn apply_gap_longhand(lengths: &mut DeclaredLengths, prop: &Property<'_>) {
     match name {
         "column-gap" => lengths.set_column_gap(declared),
         "row-gap" => lengths.set_row_gap(declared),
+        _ => {}
+    }
+}
+
+/// `em`/`rem` detection for `padding`/`margin`.
+/// No `calc()` support here (unlike width/height/flex-basis): these
+/// properties have no percentage-mixing use case this renderer resolves
+/// (they never carried `Percent` at all before `calc()` existed), so a
+/// `calc()` value here still falls through to the ordinary pipeline's
+/// pixel guess, same as before this stage.
+fn apply_spacing(lengths: &mut DeclaredLengths, prop: &Property<'_>) {
+    apply_padding(lengths, prop);
+    apply_margin(lengths, prop);
+}
+
+/// `em`/`rem` detection for `padding` and its per-side longhands.
+fn apply_padding(lengths: &mut DeclaredLengths, prop: &Property<'_>) {
+    match prop {
+        Property::Padding(padding) => {
+            relative(&padding.top).inspect(|&declared| lengths.set_padding_top(declared));
+            relative(&padding.right).inspect(|&declared| lengths.set_padding_right(declared));
+            relative(&padding.bottom).inspect(|&declared| lengths.set_padding_bottom(declared));
+            relative(&padding.left).inspect(|&declared| lengths.set_padding_left(declared));
+        }
+        Property::PaddingTop(value) => {
+            relative(value).inspect(|&declared| lengths.set_padding_top(declared));
+        }
+        Property::PaddingRight(value) => {
+            relative(value).inspect(|&declared| lengths.set_padding_right(declared));
+        }
+        Property::PaddingBottom(value) => {
+            relative(value).inspect(|&declared| lengths.set_padding_bottom(declared));
+        }
+        Property::PaddingLeft(value) => {
+            relative(value).inspect(|&declared| lengths.set_padding_left(declared));
+        }
+        _ => {}
+    }
+}
+
+/// `em`/`rem` detection for `margin` and its per-side longhands.
+fn apply_margin(lengths: &mut DeclaredLengths, prop: &Property<'_>) {
+    match prop {
+        Property::Margin(margin) => {
+            relative(&margin.top).inspect(|&declared| lengths.set_margin_top(declared));
+            relative(&margin.right).inspect(|&declared| lengths.set_margin_right(declared));
+            relative(&margin.bottom).inspect(|&declared| lengths.set_margin_bottom(declared));
+            relative(&margin.left).inspect(|&declared| lengths.set_margin_left(declared));
+        }
+        Property::MarginTop(value) => {
+            relative(value).inspect(|&declared| lengths.set_margin_top(declared));
+        }
+        Property::MarginRight(value) => {
+            relative(value).inspect(|&declared| lengths.set_margin_right(declared));
+        }
+        Property::MarginBottom(value) => {
+            relative(value).inspect(|&declared| lengths.set_margin_bottom(declared));
+        }
+        Property::MarginLeft(value) => {
+            relative(value).inspect(|&declared| lengths.set_margin_left(declared));
+        }
         _ => {}
     }
 }

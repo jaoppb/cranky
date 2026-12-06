@@ -4,13 +4,11 @@ use std::path::PathBuf;
 mod app_environment;
 mod assets_dir;
 mod config_dir;
-mod config_file;
 mod instance;
 
 pub use app_environment::{AppEnvironment, BaseDirectories, XdgDirs};
 pub use assets_dir::{AssetsDir, AssetsDirError};
-pub use config_dir::{ConfigDirOrigin, CrankyConfigDir};
-pub use config_file::ConfigFile;
+pub use config_dir::{ConfigDirOrigin, ConfigFile, CrankyConfigDir};
 pub use instance::{InstanceName, InstanceNameError};
 
 /// The user's `$HOME`, root of the `~/.config` fallback.

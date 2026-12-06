@@ -63,7 +63,7 @@ Generate implementation code from a structured SPDD prompt (a REASONS Canvas). F
    - Each item only as visible as its uses (`pub(super)`, `pub(in crate::…)`, `pub(crate)` only inside a `pub` module chain); every exported item has a doc that states its intent, and every exported type a `Debug` impl
    - No `#[tokio::test]`, `#[tokio::main]`, `#[tracing::instrument]` or `mockall`: tests use `crate::test_utils::block_on`, ports get hand-written fakes, spans are explicit
    - `#[must_use]` on constructors and getters, `const fn` where Clippy asks for it
-   - At most 200 production LOC per file under `src/features/` and `src/shared/`: split into submodules, never allowlist
+   - At most 400 production LOC per file under `src/features/` and `src/shared/` (test-only files exempt): split along a real seam, never allowlist
    - CSS classes are not prefixed with the module name (`.container`, `.item`)
    - A scripting API change goes into both the Lua and the Rhai adapter
 

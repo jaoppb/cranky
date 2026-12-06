@@ -1,8 +1,8 @@
 //! The metrics snapshot published to modules, with CPU usage scaled per the configured mode.
 use super::command::{CpuMetrics, CreateMetricsCommand};
 use super::config::{CpuMode, MetricsConfig};
-use super::sensors::SensorReading;
-use super::types::{CpuUsage, DiskMetric, MemoryBytes, NetworkSpeed, Temperature};
+use super::readings::SensorReading;
+use super::readings::{CpuUsage, DiskMetric, MemoryBytes, NetworkSpeed, Temperature};
 use serde::{Deserialize, Serialize};
 
 #[derive(Default, Debug, Clone, Serialize, Deserialize, PartialEq)]

@@ -1,4 +1,4 @@
-use crate::features::styling::adapters::lightningcss::properties::grid::tracks::{
+use crate::features::styling::adapters::lightningcss::properties::grid::{
     parse_single_track, parse_track_list,
 };
 use crate::features::styling::domain::GridTrack;

@@ -1,5 +1,8 @@
-//! The inputs of one pipeline run: the layout context the event loop hands in, the view of it the
-//! diff phase compares, and the diff result the diff phase passes to the layout phase.
+//! The inputs and services of one pipeline run.
+//!
+//! The layout context the event loop hands in, the view of it the diff phase compares, the diff
+//! result the diff phase passes to the layout phase,
+//! the adapters injected when the actor is built, and the embedded-child settle state.
 use crate::features::layout_engine::ports::LayoutEnginePort;
 use crate::features::module_runtime::domain::Change;
 use crate::features::styling::ports::StyleResolverPort;
@@ -8,7 +11,8 @@ use crate::features::vdom::ports::VdomDiffPort;
 use crate::shared::primitives::geometry::{Rect, Scale};
 use crate::shared::primitives::{ChildSizesMap, ModuleKey, MonitorId, SizeConstraint};
 use crate::shared::rendering::ports::canvas::CanvasFactory;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 /// Everything one module's layout and paint phases need on one monitor.
 ///
@@ -146,5 +150,55 @@ impl PipelineDiff {
     #[must_use]
     pub(crate) const fn child_sizes_changed(&self) -> bool {
         self.child_sizes.is_changed()
+    }
+}
+
+/// The adapters one module's render pipeline works with: the vdom differ of its diff phase, the
+/// style resolver of its layout phase, and the canvas factory it measures text and paints with.
+pub(crate) struct RenderServices<F: CanvasFactory> {
+    pub(crate) canvas_factory: F,
+    pub(crate) style_resolver: Arc<dyn StyleResolverPort>,
+    pub(crate) vdom_diff: Arc<dyn VdomDiffPort>,
+}
+
+impl<F: CanvasFactory> RenderServices<F> {
+    #[must_use]
+    pub(crate) fn new(
+        canvas_factory: F,
+        style_resolver: Arc<dyn StyleResolverPort>,
+        vdom_diff: Arc<dyn VdomDiffPort>,
+    ) -> Self {
+        Self {
+            canvas_factory,
+            style_resolver,
+            vdom_diff,
+        }
+    }
+}
+
+/// Per-monitor bookkeeping for a module embedded in someone else's tree.
+#[derive(Debug, Default)]
+pub(super) struct EmbedState {
+    /// Width the layout was last pinned to (`None`: unpinned).
+    settled_widths: HashMap<MonitorId, Option<u32>>,
+    /// Consecutive evaluations a floating surface was held back waiting for
+    /// an embedded child to settle (see `floating_phase::gate`).
+    gate_rounds: HashMap<MonitorId, u8>,
+}
+
+impl EmbedState {
+    /// Records the width this monitor was laid out at; true when it differs
+    /// from the last one recorded (or nothing was recorded yet).
+    pub(crate) fn settle(&mut self, monitor_id: &MonitorId, width: Option<u32>) -> bool {
+        self.settled_widths.insert(monitor_id.clone(), width) != Some(width)
+    }
+
+    pub(crate) const fn gate_rounds_mut(&mut self) -> &mut HashMap<MonitorId, u8> {
+        &mut self.gate_rounds
+    }
+
+    pub(crate) fn retain_monitors(&mut self, live: &HashSet<MonitorId>) {
+        self.settled_widths.retain(|id, _| live.contains(id));
+        self.gate_rounds.retain(|id, _| live.contains(id));
     }
 }

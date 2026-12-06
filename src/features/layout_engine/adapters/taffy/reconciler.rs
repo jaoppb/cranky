@@ -1,4 +1,4 @@
-use super::style_builder::node_to_style;
+use super::style::node_to_style;
 use super::tree_builder::TaffyTreeBuilder;
 use crate::features::layout_engine::domain::{LayoutError, StyledNode, TextMeasurer};
 use taffy::style::Style;

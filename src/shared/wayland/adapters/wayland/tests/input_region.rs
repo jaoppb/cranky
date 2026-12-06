@@ -7,8 +7,9 @@ use crate::shared::primitives::render::{ModuleFrame, PlacedBuffer};
 use crate::shared::primitives::{ModuleId, MonitorId, PopupOffset};
 use crate::shared::wayland::adapters::wayland::command::SurfaceCommand;
 use crate::shared::wayland::adapters::wayland::floating_anchor::{AnchorInfo, FloatingParentRole};
-use crate::shared::wayland::adapters::wayland::floating_setup::{
-    FloatingFrame, FloatingPlacement, create_new_floating,
+use crate::shared::wayland::adapters::wayland::floating_lifecycle::create_new_floating;
+use crate::shared::wayland::adapters::wayland::floating_surface::{
+    FloatingFrame, FloatingPlacement,
 };
 use crate::shared::wayland::adapters::wayland::state::WaylandState;
 use crate::shared::wayland::adapters::wayland::surface_handler::handle_cmd;
@@ -16,7 +17,7 @@ use crate::shared::wayland::adapters::wayland::tests::fixture::wire::{
     CREATE_REGION, REGION_ADD, REGION_DESTROY, Request, SET_INPUT_REGION, id,
 };
 use crate::shared::wayland::adapters::wayland::tests::fixture::{Fake, popup_kind, solid};
-use crate::shared::wayland::surface_parent::SurfaceParent;
+use crate::shared::wayland::domain::SurfaceParent;
 
 fn panel_kind() -> FloatingKind {
     FloatingKind::Panel(PopupTarget::new(ModuleId::new(1), MonitorId::new("DP-1")))

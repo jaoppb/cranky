@@ -1,9 +1,11 @@
-use super::dsl_container::{parse_flex_node, parse_grid_node, parse_module_node, parse_rect_node};
-use super::dsl_leaf::{parse_progress_table, parse_text_node, progress_from_value};
+use super::convert::{LuaPanel, LuaPopup, LuaVNode};
+use super::dsl::{
+    parse_flex_node, parse_grid_node, parse_module_node, parse_progress_table, parse_rect_node,
+    parse_text_node, progress_from_value,
+};
 use super::parser_props::{
     parse_common_props, parse_image_data_and_size, parse_panel_spec, parse_popup_spec,
 };
-use super::userdata::{LuaPanel, LuaPopup, LuaVNode};
 use crate::features::vdom::domain::{ImageContent, VNode};
 use mlua::Lua;
 

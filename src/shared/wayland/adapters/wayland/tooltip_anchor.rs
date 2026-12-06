@@ -1,5 +1,5 @@
+use super::floating_anchor::to_i32;
 use super::floating_anchor::{AnchorInfo, FloatingParentRole};
-use super::floating_bounds::to_i32;
 use super::state::WaylandState;
 use super::types::{FloatingSurface, WaylandBar};
 use crate::features::layout_engine::domain::FloatingKind;

@@ -1,5 +1,5 @@
 //! Font family validation against the fonts cosmic-text finds on the system.
-use crate::shared::rendering::ports::font::FontValidatorPort;
+use crate::shared::rendering::ports::text::FontValidatorPort;
 use cosmic_text::FontSystem;
 
 pub(crate) struct CosmicFontValidatorAdapter {

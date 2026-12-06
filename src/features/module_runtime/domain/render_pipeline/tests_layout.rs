@@ -109,7 +109,7 @@ fn a_layout_traces_its_steps_and_an_unchanged_render_its_skip() {
         "TRACE {T}::layout_phase: Resolving styles for module VNode monitor=DP-1",
         "TRACE {T}::layout_phase: Module size changed monitor=DP-1 size=Size { width: 10, height: \
          10 } old_size=Size { width: 0, height: 0 } settled_width=None",
-        "TRACE {T}::diff_phase: VDOM, bounds, child sizes, and interaction unchanged; skipping \
+        "TRACE {T}::phases: VDOM, bounds, child sizes, and interaction unchanged; skipping \
          style resolution, layout, and canvas render monitor=DP-1",
     ]
     .map(|line| line.replace("{T}", TARGET));

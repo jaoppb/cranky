@@ -19,7 +19,7 @@ use crate::shared::env::domain::AppEnvironment;
 use crate::shared::events::signals::SignalHub;
 use crate::shared::primitives::{ModuleId, ModuleKey, ModuleName};
 use crate::shared::rendering::adapters::tiny_skia::TinySkiaCanvasFactory;
-use crate::shared::rendering::ports::font::FontValidatorPort;
+use crate::shared::rendering::ports::text::FontValidatorPort;
 use std::sync::Arc;
 
 /// Accepts every font family, so a configuration parses without a font lookup.

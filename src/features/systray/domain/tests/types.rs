@@ -1,10 +1,10 @@
 use crate::features::systray::domain::enums::{SystrayActionName, SystrayCategory};
 use crate::features::systray::domain::icon::{IconImage, IconName, SystrayIcon};
+use crate::features::systray::domain::icon::{
+    SystrayTooltip, SystrayTooltipDescription, SystrayTooltipTitle,
+};
 use crate::features::systray::domain::identifiers::{
     Destination, ItemId, ItemIsMenu, ObjectPath, SystrayId, Title, WindowId,
-};
-use crate::features::systray::domain::tooltip::{
-    SystrayTooltip, SystrayTooltipDescription, SystrayTooltipTitle,
 };
 use crate::shared::primitives::geometry::Size;
 

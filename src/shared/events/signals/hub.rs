@@ -1,9 +1,13 @@
-//! The `SignalHub` and the map types it broadcasts.
+//! The `SignalHub`, the map types it broadcasts, the kinds of signal a module can subscribe to, and
+//! the streams that turn those kinds into something a module actor can await.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use cranky_time::{Clock, LocalTime};
+use futures_util::StreamExt;
+use futures_util::stream::{BoxStream, SelectAll};
 use tokio::sync::watch;
+use tokio_stream::wrappers::WatchStream;
 
 use crate::features::metrics::domain::MetricsState;
 use crate::features::mpris::domain::MprisState;
@@ -182,5 +186,59 @@ impl SignalHub {
     #[must_use]
     pub(crate) const fn pointer_router(&self) -> &PointerRouter {
         &self.pointer
+    }
+}
+
+/// A state source a module can subscribe to in its `metadata()`; the module re-renders only when
+/// one of its sources changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SignalKind {
+    /// The local clock.
+    Time,
+    /// Hyprland workspaces, monitors and focus.
+    Hyprland,
+    /// Properties and signals from the `DBus` subscriptions scripts declare.
+    DBus,
+    /// Status notifier (tray) items.
+    Systray,
+    /// System metrics such as CPU, memory and disks.
+    Metrics,
+    /// Media players over MPRIS.
+    Mpris,
+}
+
+impl SignalHub {
+    pub(crate) fn signal_to_stream(&self, kind: SignalKind) -> BoxStream<'static, SignalKind> {
+        match kind {
+            SignalKind::Time => WatchStream::new(self.time_rx())
+                .map(|_| SignalKind::Time)
+                .boxed(),
+            SignalKind::Hyprland => WatchStream::new(self.hyprland_rx())
+                .map(|_| SignalKind::Hyprland)
+                .boxed(),
+            SignalKind::Systray => WatchStream::new(self.systray_rx())
+                .map(|_| SignalKind::Systray)
+                .boxed(),
+            SignalKind::Metrics => WatchStream::new(self.metrics_rx())
+                .map(|_| SignalKind::Metrics)
+                .boxed(),
+            SignalKind::Mpris => WatchStream::new(self.mpris_rx())
+                .map(|_| SignalKind::Mpris)
+                .boxed(),
+            SignalKind::DBus => WatchStream::new(self.dbus_rx())
+                .map(|_| SignalKind::DBus)
+                .boxed(),
+        }
+    }
+
+    pub(crate) fn subscribe_streams(
+        &self,
+        subs: &[SignalKind],
+    ) -> SelectAll<BoxStream<'static, SignalKind>> {
+        let mut seen = HashSet::new();
+        subs.iter()
+            .filter(|kind| seen.insert(**kind))
+            .map(|kind| self.signal_to_stream(*kind))
+            .collect()
     }
 }

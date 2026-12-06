@@ -1,13 +1,52 @@
+//! Serde shape of the top level of `config.toml` and of its `[root]` table, converting into the
+//! domain `Config` and `RootConfig`, plus the defaults and JSON helpers the other DTOs share.
 use std::collections::HashMap;
 
 use serde::Deserialize;
 
 use crate::shared::config::domain::{self, CreatePartialRootConfigCommand};
-use crate::shared::primitives::ModuleName;
 use crate::shared::primitives::geometry::BarHeight;
+use crate::shared::primitives::{DynamicValue, ModuleName, ModuleOptions};
+use crate::shared::rendering::ports::text::FontValidatorPort;
 
-use super::helpers::{default_height, default_root_name, json_map_to_options};
 use super::margin::{MarginConfigDto, PartialMarginConfigDto};
+use super::module::ModulesConfigDto;
+use super::style::{PopupConfigDto, RenderingModeDto, TooltipConfigDto};
+
+#[derive(Debug, Deserialize, Default)]
+pub(crate) struct ConfigDto {
+    #[serde(default)]
+    root: RootConfigDto,
+    #[serde(default)]
+    modules: ModulesConfigDto,
+    #[serde(default)]
+    rendering: RenderingModeDto,
+    #[serde(default)]
+    metrics: crate::features::metrics::domain::MetricsConfig,
+    #[serde(default)]
+    tooltip: TooltipConfigDto,
+    #[serde(default)]
+    popup: PopupConfigDto,
+}
+
+impl ConfigDto {
+    #[must_use]
+    pub(crate) fn into_domain<V: FontValidatorPort>(self, _validator: &V) -> domain::Config {
+        let root = self.root.into_domain();
+        let modules = self.modules.into_domain();
+        let rendering = self.rendering.into_domain();
+        let tooltip = self.tooltip.into_domain();
+        let popup = self.popup.into_domain();
+
+        domain::Config::default()
+            .with_root(root)
+            .with_modules(modules)
+            .with_rendering(rendering)
+            .with_metrics(self.metrics)
+            .with_tooltip(tooltip)
+            .with_popup(popup)
+    }
+}
 
 #[derive(Debug, Deserialize)]
 pub(super) struct RootConfigDto {
@@ -91,4 +130,45 @@ impl PartialRootConfigDto {
             self.margin.map(PartialMarginConfigDto::into_domain),
         ))
     }
+}
+
+pub(super) fn default_root_name() -> String {
+    "bar".to_string()
+}
+
+pub(super) const fn default_height() -> u32 {
+    30
+}
+
+pub(super) const fn default_true() -> bool {
+    true
+}
+
+pub(super) const fn default_timebased_duration_ms() -> u64 {
+    100
+}
+
+pub(super) fn json_value_to_dynamic(json_value: serde_json::Value) -> DynamicValue {
+    match json_value {
+        serde_json::Value::Null => DynamicValue::Null,
+        serde_json::Value::Bool(boolean) => DynamicValue::Bool(boolean),
+        serde_json::Value::Number(number) => DynamicValue::Number(number.as_f64().unwrap_or(0.0)),
+        serde_json::Value::String(text) => DynamicValue::String(text),
+        serde_json::Value::Array(arr) => {
+            DynamicValue::Array(arr.into_iter().map(json_value_to_dynamic).collect())
+        }
+        serde_json::Value::Object(map) => DynamicValue::Map(
+            map.into_iter()
+                .map(|(key, value)| (key, json_value_to_dynamic(value)))
+                .collect(),
+        ),
+    }
+}
+
+pub(super) fn json_map_to_options(map: HashMap<String, serde_json::Value>) -> ModuleOptions {
+    ModuleOptions::new(
+        map.into_iter()
+            .map(|(key, value)| (key, json_value_to_dynamic(value)))
+            .collect(),
+    )
 }

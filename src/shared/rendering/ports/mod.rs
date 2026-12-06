@@ -2,5 +2,4 @@
 //! values they draw from.
 pub mod canvas;
 pub mod draw;
-pub mod font;
 pub mod text;

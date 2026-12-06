@@ -1,14 +1,16 @@
-//! The layout pass and per-monitor cache shared by all three floating kinds.
-use super::super::measurer::ModuleSizeMeasurer;
-use crate::features::layout_engine::domain::{LayoutError, LayoutRoot};
-use crate::features::layout_engine::domain::{RenderNode, StyledNode};
+//! Layout of the floating content (popup, panel, tooltip) open in a module's tree: the layout pass
+//! and per-monitor cache all three kinds share, then each kind's own content and its anchor.
+use super::super::phases::ModuleSizeMeasurer;
+use crate::features::layout_engine::domain::popup::{ActivePanel, AnchoredPopup};
+use crate::features::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode, StyledNode};
 use crate::features::layout_engine::ports::LayoutEnginePort;
-use crate::features::vdom::domain::InteractionContext;
-use crate::shared::primitives::SizeConstraint;
-use crate::shared::primitives::geometry::{Position, Scale};
-use crate::shared::primitives::{ChildSizesMap, MonitorId};
+use crate::features::vdom::domain::{
+    InteractionContext, NodePath, NodeRef, SurfaceSpace, resolve_segment,
+};
+use crate::shared::primitives::geometry::{Position, Rect, Scale};
+use crate::shared::primitives::{ChildSizesMap, MonitorId, PopupOffset, SizeConstraint};
 use crate::shared::rendering::ports::canvas::CanvasFactory;
-use crate::shared::rendering::ports::font::Font;
+use crate::shared::rendering::ports::text::Font;
 use std::collections::HashMap;
 
 /// Last laid-out floating content per monitor, with its child-size snapshot.
@@ -103,6 +105,126 @@ pub(super) fn layout_floating_content_cached<F: CanvasFactory, E: LayoutEnginePo
         ),
     );
     Some(node)
+}
+
+/// The pipeline's layout of an open popup: its anchor (on the parent's own
+/// tree), the laid-out content, and the offset the script requested.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct PopupRenderLayout {
+    anchor_rect: Rect,
+    node: RenderNode,
+    offset: Option<PopupOffset>,
+}
+
+impl PopupRenderLayout {
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) const fn new(
+        anchor_rect: Rect,
+        node: RenderNode,
+        offset: Option<PopupOffset>,
+    ) -> Self {
+        Self {
+            anchor_rect,
+            node,
+            offset,
+        }
+    }
+
+    #[must_use]
+    pub(crate) const fn anchor_rect(&self) -> Rect {
+        self.anchor_rect
+    }
+
+    #[must_use]
+    pub(crate) const fn node(&self) -> &RenderNode {
+        &self.node
+    }
+
+    #[must_use]
+    pub(crate) const fn offset(&self) -> Option<PopupOffset> {
+        self.offset
+    }
+}
+
+/// Lays out an anchored popup's content with the pipeline's own measurer,
+/// scale and font fallback — the single layout pass that both hit-testing
+/// and painting now read from.
+pub(super) fn layout_popup<F: CanvasFactory, E: LayoutEnginePort>(
+    anchored: &AnchoredPopup<'_>,
+    engine: FloatingEngine<'_, E>,
+    pass: &mut FloatingPass<'_, F>,
+) -> Option<PopupRenderLayout> {
+    let node = layout_floating_content_cached(engine, pass, anchored.layout())?;
+    Some(PopupRenderLayout {
+        anchor_rect: *anchored.anchor_rect(),
+        node,
+        offset: anchored.popup().offset(),
+    })
+}
+
+/// Lays out an active panel's content the same way `layout_popup` does.
+pub(super) fn layout_panel<F: CanvasFactory, E: LayoutEnginePort>(
+    active: &ActivePanel<'_>,
+    engine: FloatingEngine<'_, E>,
+    pass: &mut FloatingPass<'_, F>,
+) -> Option<RenderNode> {
+    layout_floating_content_cached(engine, pass, active.layout())
+}
+
+/// The laid-out trees a hover can land on.
+#[derive(Clone, Copy)]
+pub(super) struct HoverTrees<'a> {
+    pub(super) bar: &'a RenderNode,
+    pub(super) popup: Option<&'a RenderNode>,
+    pub(super) panel: Option<&'a RenderNode>,
+}
+
+impl<'a> HoverTrees<'a> {
+    /// Picks the render tree that owns the hover, so the tooltip lookup walks
+    /// the same surface the hover actually happened on.
+    const fn hovered(self, surface: SurfaceSpace) -> Option<&'a RenderNode> {
+        match surface {
+            SurfaceSpace::Bar => Some(self.bar),
+            SurfaceSpace::Popup => self.popup,
+            SurfaceSpace::Panel => self.panel,
+            // A tooltip cannot itself own the hover that opens a tooltip —
+            // tooltip content isn't hit-tested (it receives no pointer events).
+            SurfaceSpace::Tooltip => None,
+        }
+    }
+}
+
+/// Turns a captured `NodeRef` into a concrete `NodePath` in `root`, or
+/// `None` if one of its keyed levels can no longer be found there. This is
+/// `styling_bridge::anchor`'s resolver, restated over an already-laid-out
+/// `RenderNode` tree instead of a `VNode` one, since that's what the
+/// pipeline has in hand by the time it lays out the tooltip.
+fn resolve_node_ref(root: &RenderNode, node_ref: &NodeRef) -> Option<NodePath> {
+    let mut node = root;
+    let mut path = NodePath::root_in(node_ref.relative_path().surface());
+    for segment in node_ref.anchor() {
+        (node, path) = resolve_segment(node, path, segment)?;
+    }
+    Some(path.extend(node_ref.relative_path()))
+}
+
+/// Resolves whichever tooltip is active for the current hover, and lays it
+/// out. Mirrors `PointerHandler`'s old `hit.iter().rev().find_map(|n|
+/// n.tooltip())` — the deepest node on the hovered path that carries a
+/// tooltip wins — but works from the hovered `NodeRef` against the
+/// already-laid-out trees instead of a hit-test result, since the pipeline
+/// never hit-tests.
+pub(super) fn layout_tooltip<F: CanvasFactory, E: LayoutEnginePort>(
+    trees: HoverTrees<'_>,
+    engine: FloatingEngine<'_, E>,
+    pass: &mut FloatingPass<'_, F>,
+) -> Option<RenderNode> {
+    let hovered_ref = pass.interaction?.hovered()?;
+    let tree = trees.hovered(hovered_ref.relative_path().surface())?;
+    let hovered_path = resolve_node_ref(tree, hovered_ref)?;
+    let tooltip = tree.find_tooltip_along(&hovered_path)?;
+    layout_floating_content_cached(engine, pass, tooltip)
 }
 
 #[cfg(test)]

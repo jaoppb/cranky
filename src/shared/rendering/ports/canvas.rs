@@ -1,8 +1,7 @@
 //! The drawing surface a render pipeline paints into, and the factory that makes one for each
 //! buffer.
 use super::draw::{BorderStroke, PaintTarget, RgbaImage, RoundedRect};
-use super::font::Font;
-use super::text::{TextPlacement, TextRun};
+use super::text::{Font, TextPlacement, TextRun};
 use crate::shared::primitives::color::DrawingColor;
 use crate::shared::primitives::geometry::{Rect, Scale};
 #[cfg(test)]

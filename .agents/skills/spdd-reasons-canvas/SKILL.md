@@ -171,7 +171,7 @@ WindowManagerPort ..> WindowManagerError : fails with
 
 ### Boundary rules
 1. [`arch-lint.toml` scopes or rules to add or confirm]
-2. [Files that must split to stay within 200 production LOC]
+2. [Files that must split to stay within 400 production LOC]
 ```
 
 - `domain` and `ports` never import `adapters` or `app`; `features` and `shared` never import `app` (`arch-lint.toml`, checked by `arch_lint::check!()` in `tests/architecture.rs`)
@@ -243,7 +243,7 @@ WindowManagerPort ..> WindowManagerError : fails with
 5. Errors: [exact error enum variants and Display messages]
 6. Script API: [Lua and Rhai behave the same; the same tests in `src/app/builtins/tests.rs`]
 7. Performance: [no blocking inside an `EventLoop`; render and refresh cost; `just bench-check`]
-8. Size: [every touched file under `src/features/` or `src/shared/` within 200 production LOC]
+8. Size: [every touched file under `src/features/` or `src/shared/` within 400 production LOC]
 9. Tests: [required unit and integration tests; line coverage stays at 80% or more]
 ```
 

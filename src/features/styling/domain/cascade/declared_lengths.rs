@@ -1,6 +1,6 @@
 //! The cascaded, still unresolved lengths of the twenty length-bearing properties.
 use super::declared_length::DeclaredLength;
-use super::value::Cascade;
+use super::declared_parts::Cascade;
 
 /// The twenty length-bearing properties that can carry `em`/`rem`.
 ///
@@ -12,8 +12,7 @@ use super::value::Cascade;
 /// has been folded for this element.
 ///
 /// `apply` — turning these into concrete pixels on a `ComputedStyle` — lives
-/// in `declared_lengths_apply.rs`, kept separate to stay under the 200 LOC
-/// production file limit.
+/// in `declared_lengths_apply.rs`.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct DeclaredLengths {
     pub(super) width: Cascade<DeclaredLength>,

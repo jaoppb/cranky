@@ -69,7 +69,7 @@ lint-fix:
 arch-check:
     cargo test --test architecture
 
-# Check the 200 production LOC per file limit
+# Check the 400 production LOC per file limit
 [group('quality')]
 loc-check:
     ./scripts/lint-loc.sh

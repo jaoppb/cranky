@@ -8,7 +8,6 @@ pub mod flex;
 pub mod gradient;
 pub mod grid;
 pub mod relative_lengths;
-pub mod relative_spacing;
 
 use box_model::{
     apply_border_properties, apply_margin_properties, apply_padding_properties,

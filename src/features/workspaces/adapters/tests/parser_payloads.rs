@@ -1,6 +1,6 @@
 //! How the event parser splits and rejects payloads.
 use super::parser::assert_parses;
-use crate::features::workspaces::adapters::event_parser::parse_event;
+use crate::features::workspaces::adapters::parser::parse_event;
 use crate::features::workspaces::domain::{MonitorName, WorkspaceId, WorkspaceName};
 use crate::shared::events::core::{WindowAddress, WindowManagerEvent, WindowTitle};
 

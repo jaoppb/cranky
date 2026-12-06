@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-MAX_LOC=200
+MAX_LOC=400
 FAILED=0
 
 ALLOWLIST=()
@@ -45,9 +45,22 @@ print(prod_lines)
 " "$file"
 }
 
+# A test-only file (inside a tests/ directory, or named tests.rs or tests_*.rs)
+# sits wholly behind the #[cfg(test)] on its mod line, so it is exempt like an
+# inline #[cfg(test)] block.
+is_test_only() {
+    local file="$1"
+    local stem
+    stem=$(basename "$file" .rs)
+    [[ "$(dirname "$file")/" == */tests/* ]] || [[ "$stem" == "tests" ]] || [[ "$stem" == tests_* ]]
+}
+
 echo "=== Checking Production File LOC Limits (Max ${MAX_LOC} LOC) ==="
 
 while IFS= read -r file; do
+    if is_test_only "$file"; then
+        continue
+    fi
     prod_loc=$(count_prod_loc "$file")
     if (( prod_loc > MAX_LOC )); then
         if is_allowlisted "$file"; then

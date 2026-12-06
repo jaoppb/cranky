@@ -5,7 +5,7 @@ use serde::Deserialize;
 use crate::shared::config::domain;
 use crate::shared::primitives::ModuleName;
 
-use super::helpers::{default_true, json_map_to_options};
+use super::root::{default_true, json_map_to_options};
 
 #[derive(Debug, Deserialize, Default)]
 pub(super) struct ModulesConfigDto {

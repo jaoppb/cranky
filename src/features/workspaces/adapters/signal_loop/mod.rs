@@ -8,7 +8,7 @@ mod batch;
 mod resync;
 mod stream;
 
-use super::hyprland_provider::{HyprError, HyprlandProvider};
+use super::hyprland::{HyprError, HyprlandProvider};
 use super::inconsistency::StateInconsistency;
 use crate::features::workspaces::ports::{WindowManagerError, WindowManagerPort};
 use crate::shared::events::signals::{HyprlandState, SignalHub};

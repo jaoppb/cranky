@@ -1,7 +1,94 @@
 //! The screen edges a panel is anchored to, as vertical and horizontal anchors packed into one
 //! value.
-use super::edge::{BOTTOM_FLAG, HorizontalAnchor, LEFT_FLAG, RIGHT_FLAG, TOP_FLAG, VerticalAnchor};
+//!
+//! Also the bit each edge takes, and the layer-shell option types a panel spec carries: its layer,
+//! exclusive zone and keyboard interactivity.
 use serde::{Deserialize, Serialize};
+
+const TOP_FLAG: u8 = 1 << 0;
+const BOTTOM_FLAG: u8 = 1 << 1;
+const LEFT_FLAG: u8 = 1 << 2;
+const RIGHT_FLAG: u8 = 1 << 3;
+
+/// Vertical edge anchor for floating panels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum VerticalAnchor {
+    #[default]
+    None,
+    Top,
+    Bottom,
+    Both,
+}
+
+impl VerticalAnchor {
+    /// Anchors the top edge as well, keeping the bottom one if it was anchored.
+    #[must_use]
+    pub(crate) const fn with_top(self) -> Self {
+        match self {
+            Self::None | Self::Top => Self::Top,
+            Self::Bottom | Self::Both => Self::Both,
+        }
+    }
+
+    /// Anchors the bottom edge as well, keeping the top one if it was anchored.
+    #[must_use]
+    pub(crate) const fn with_bottom(self) -> Self {
+        match self {
+            Self::None | Self::Bottom => Self::Bottom,
+            Self::Top | Self::Both => Self::Both,
+        }
+    }
+
+    #[must_use]
+    pub(crate) const fn to_flags(self) -> u8 {
+        match self {
+            Self::None => 0,
+            Self::Top => TOP_FLAG,
+            Self::Bottom => BOTTOM_FLAG,
+            Self::Both => TOP_FLAG | BOTTOM_FLAG,
+        }
+    }
+}
+
+/// Horizontal edge anchor for floating panels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum HorizontalAnchor {
+    #[default]
+    None,
+    Left,
+    Right,
+    Both,
+}
+
+impl HorizontalAnchor {
+    /// Anchors the left edge as well, keeping the right one if it was anchored.
+    #[must_use]
+    pub(crate) const fn with_left(self) -> Self {
+        match self {
+            Self::None | Self::Left => Self::Left,
+            Self::Right | Self::Both => Self::Both,
+        }
+    }
+
+    /// Anchors the right edge as well, keeping the left one if it was anchored.
+    #[must_use]
+    pub(crate) const fn with_right(self) -> Self {
+        match self {
+            Self::None | Self::Right => Self::Right,
+            Self::Left | Self::Both => Self::Both,
+        }
+    }
+
+    #[must_use]
+    pub(crate) const fn to_flags(self) -> u8 {
+        match self {
+            Self::None => 0,
+            Self::Left => LEFT_FLAG,
+            Self::Right => RIGHT_FLAG,
+            Self::Both => LEFT_FLAG | RIGHT_FLAG,
+        }
+    }
+}
 
 /// Wayland Layer-Shell anchor configuration for floating panels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
@@ -130,4 +217,63 @@ impl PanelAnchor {
     pub(crate) const fn right(self) -> bool {
         (self.flags & RIGHT_FLAG) != 0
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum PanelLayer {
+    Background,
+    Bottom,
+    #[default]
+    Top,
+    Overlay,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(from = "ExclusiveZoneHelper")]
+pub(crate) struct ExclusiveZone(i32);
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ExclusiveZoneHelper {
+    Number(i32),
+    Named(String),
+}
+
+impl From<ExclusiveZoneHelper> for ExclusiveZone {
+    fn from(helper: ExclusiveZoneHelper) -> Self {
+        match helper {
+            ExclusiveZoneHelper::Number(value) => Self::new(value),
+            ExclusiveZoneHelper::Named(name) => match name.to_lowercase().as_str() {
+                "auto" => Self::auto(),
+                _ => Self::none(),
+            },
+        }
+    }
+}
+
+impl ExclusiveZone {
+    #[must_use]
+    pub(crate) const fn new(value: i32) -> Self {
+        Self(value)
+    }
+
+    #[must_use]
+    pub(crate) const fn auto() -> Self {
+        Self(-1)
+    }
+
+    #[must_use]
+    pub(crate) const fn none() -> Self {
+        Self(0)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum KeyboardInteractivity {
+    #[default]
+    None,
+    Exclusive,
+    OnDemand,
 }

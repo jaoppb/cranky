@@ -1,4 +1,5 @@
-//! Tray icon data: theme names, decoded images, and the cache key for name lookups.
+//! Tray icon data and tooltip: theme names, decoded images, the cache key for name lookups, and the
+//! tooltip an item asks to show (an optional icon, a title and a description).
 use crate::shared::primitives::BinaryData;
 use crate::shared::primitives::geometry::Size;
 use serde::{Deserialize, Serialize};
@@ -101,5 +102,75 @@ impl SystrayIcon {
             Self::Both { image, .. } | Self::ImageOnly { image } => Some(image),
             Self::NameOnly { .. } => None,
         }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(transparent)]
+pub(crate) struct SystrayTooltipTitle(String);
+
+impl SystrayTooltipTitle {
+    pub(crate) fn new(title: impl Into<String>) -> Self {
+        Self(title.into())
+    }
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(transparent)]
+pub(crate) struct SystrayTooltipDescription(String);
+
+impl SystrayTooltipDescription {
+    pub(crate) fn new(desc: impl Into<String>) -> Self {
+        Self(desc.into())
+    }
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub(crate) struct SystrayTooltip {
+    icon: Option<SystrayIcon>,
+    title: SystrayTooltipTitle,
+    description: SystrayTooltipDescription,
+}
+
+impl SystrayTooltip {
+    #[must_use]
+    pub(crate) const fn new(
+        icon: Option<SystrayIcon>,
+        title: SystrayTooltipTitle,
+        description: SystrayTooltipDescription,
+    ) -> Self {
+        Self {
+            icon,
+            title,
+            description,
+        }
+    }
+
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) const fn icon(&self) -> Option<&SystrayIcon> {
+        self.icon.as_ref()
+    }
+
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) const fn title(&self) -> &SystrayTooltipTitle {
+        &self.title
+    }
+
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) const fn description(&self) -> &SystrayTooltipDescription {
+        &self.description
     }
 }

@@ -36,7 +36,7 @@ use cranky::shared::primitives::{
 use cranky::shared::rendering::adapters::tiny_skia::TinySkiaCanvasFactory;
 use cranky::shared::rendering::ports::canvas::{Canvas, CanvasFactory};
 use cranky::shared::rendering::ports::draw::{BorderStroke, PaintTarget, RoundedRect};
-use cranky::shared::rendering::ports::font::Font;
+use cranky::shared::rendering::ports::text::Font;
 use cranky::shared::rendering::ports::text::{TextFont, TextPlacement, TextRun};
 use cranky::shared::scripting::adapters::lua::LuaModule;
 use cranky::shared::scripting::adapters::rhai::RhaiModule;
