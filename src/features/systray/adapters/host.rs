@@ -4,16 +4,9 @@
 //! announces and withdraws. The entry point is [`HostMode::start`]; dropping the handle stops
 //! it (clones of the adapter share one handle, so the last drop does), so a caller that wins the watcher name takes over by dropping it. The items already
 //! tracked stay tracked.
-mod entry;
-mod proxy;
-
 use super::tray_items::TrayItems;
 use super::watcher::Watcher;
-use entry::entry_address;
-use proxy::{
-    StatusNotifierItemRegisteredStream, StatusNotifierItemUnregisteredStream,
-    StatusNotifierWatcherProxy,
-};
+use crate::features::systray::domain::{Destination, ObjectPath, SystrayAddress};
 use tokio::task::JoinHandle;
 use tokio_stream::StreamExt;
 use tracing::{error, info};
@@ -157,4 +150,74 @@ fn log_bad_entry(entry: &str) {
 /// Logs an item that could not be tracked, out of line to keep its caller under `cognitive_complexity`.
 fn log_track_failed(entry: &str, error: &zbus::Error) {
     error!("Failed to track SNI item {entry}: {error}");
+}
+
+/// Where the item a watcher lists as `entry` lives: `<bus name>/<object path>`, or a bare bus
+/// name for an item at `/StatusNotifierItem`. `None` when the entry names no bus name.
+fn entry_address(entry: &str) -> Option<SystrayAddress> {
+    let (destination, path) = entry.split_once('/').map_or_else(
+        || (entry, "/StatusNotifierItem".to_string()),
+        |(name, rest)| (name, format!("/{rest}")),
+    );
+    if destination.is_empty() {
+        return None;
+    }
+    Some(SystrayAddress::new(
+        Destination::new(destination),
+        ObjectPath::new(path),
+    ))
+}
+
+#[zbus::proxy(
+    interface = "org.kde.StatusNotifierWatcher",
+    default_service = "org.kde.StatusNotifierWatcher",
+    default_path = "/StatusNotifierWatcher"
+)]
+trait StatusNotifierWatcher {
+    fn register_status_notifier_host(&self, service: &str) -> zbus::Result<()>;
+
+    #[zbus(property(emits_changed_signal = "false"))]
+    fn registered_status_notifier_items(&self) -> zbus::Result<Vec<String>>;
+
+    #[zbus(signal)]
+    fn status_notifier_item_registered(&self, service: String) -> zbus::Result<()>;
+
+    #[zbus(signal)]
+    fn status_notifier_item_unregistered(&self, service: String) -> zbus::Result<()>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::entry_address;
+
+    /// The destination and object path `entry` stands for.
+    fn parts(entry: &str) -> Option<(String, String)> {
+        entry_address(entry).map(|address| {
+            (
+                address.destination().as_str().to_string(),
+                address.path().as_str().to_string(),
+            )
+        })
+    }
+
+    #[test]
+    fn test_entry_with_a_path_splits_at_the_first_slash() {
+        let expected = Some((":1.7".to_string(), "/org/ayatana/item".to_string()));
+        assert_eq!(parts(":1.7/org/ayatana/item"), expected);
+    }
+
+    #[test]
+    fn test_entry_of_a_bare_bus_name_is_at_the_default_path() {
+        let expected = Some((
+            "org.kde.item-1".to_string(),
+            "/StatusNotifierItem".to_string(),
+        ));
+        assert_eq!(parts("org.kde.item-1"), expected);
+    }
+
+    #[test]
+    fn test_entry_without_a_bus_name_is_rejected() {
+        assert_eq!(parts("/StatusNotifierItem"), None);
+        assert_eq!(parts(""), None);
+    }
 }

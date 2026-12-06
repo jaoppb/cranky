@@ -1,13 +1,10 @@
-mod failures;
-mod item_call;
-mod plan;
-
+//! Routes a click or scroll on a tray item to the D-Bus calls it stands for: the action plan, the
+//! calls made on the item with their fallbacks, and the errors reported when every fallback fails.
 use crate::features::systray::domain::{ItemIsMenu, SystrayActionCall, SystrayItem};
 use crate::shared::primitives::geometry::Position;
-use failures::{ContextMenuFailures, EarlierFailures};
-use item_call::{ItemCall, ItemMethods};
-use plan::{ActionPlan, plan};
+use std::fmt;
 use tracing::{debug, error, warn};
+use zbus::Proxy;
 
 /// Logs the item call about to be made, out of line to keep its caller under `cognitive_complexity`.
 fn log_calling(call: ItemCall) {
@@ -160,6 +157,162 @@ pub(super) async fn invoke_action(
         ActionPlan::ContextMenu => invoke_context_menu(proxy, position).await,
         ActionPlan::Single(item_call) => call_reported(proxy, item_call).await,
         ActionPlan::Unrecognized(other) => log_unrecognized(other),
+    }
+}
+
+/// What an action name asks of the item.
+enum ActionPlan<'name> {
+    /// A primary click, which depends on `ItemIsMenu`.
+    Primary,
+    /// `ContextMenu` with its two fallbacks.
+    ContextMenu,
+    /// One call with no fallback.
+    Single(ItemCall),
+    /// A name the tray does not know.
+    Unrecognized(&'name str),
+}
+
+/// The plan for the action `name`, at `position`.
+fn plan(name: &str, position: Position) -> ActionPlan<'_> {
+    match name {
+        "Primary" => ActionPlan::Primary,
+        "Activate" => ActionPlan::Single(ItemCall::Activate(position)),
+        "SecondaryActivate" => ActionPlan::Single(ItemCall::SecondaryActivate(position)),
+        "ContextMenu" => ActionPlan::ContextMenu,
+        "ScrollUp" => ActionPlan::Single(ItemCall::Scroll(-1, "vertical")),
+        "ScrollDown" => ActionPlan::Single(ItemCall::Scroll(1, "vertical")),
+        "ScrollLeft" => ActionPlan::Single(ItemCall::Scroll(-1, "horizontal")),
+        "ScrollRight" => ActionPlan::Single(ItemCall::Scroll(1, "horizontal")),
+        other => ActionPlan::Unrecognized(other),
+    }
+}
+
+/// One method call on an item's `org.kde.StatusNotifierItem` interface, with its arguments.
+/// Displays as the logs name it: `Activate(3, 4)`, `Scroll(-1, 'vertical')`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::features::systray::adapters) enum ItemCall {
+    /// `Activate(x, y)`.
+    Activate(Position),
+    /// `SecondaryActivate(x, y)`.
+    SecondaryActivate(Position),
+    /// `ContextMenu(x, y)`.
+    ContextMenu(Position),
+    /// `Scroll(delta, orientation)`.
+    Scroll(i32, &'static str),
+}
+
+impl fmt::Display for ItemCall {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Activate(position)
+            | Self::SecondaryActivate(position)
+            | Self::ContextMenu(position) => {
+                write!(
+                    formatter,
+                    "{}({}, {})",
+                    self.method(),
+                    position.x(),
+                    position.y()
+                )
+            }
+            Self::Scroll(delta, orientation) => {
+                write!(formatter, "Scroll({delta}, '{orientation}')")
+            }
+        }
+    }
+}
+
+impl ItemCall {
+    /// The D-Bus method name.
+    const fn method(&self) -> &'static str {
+        match self {
+            Self::Activate(_) => "Activate",
+            Self::SecondaryActivate(_) => "SecondaryActivate",
+            Self::ContextMenu(_) => "ContextMenu",
+            Self::Scroll(..) => "Scroll",
+        }
+    }
+}
+
+/// The item side of an action: sends one [`ItemCall`] and reports whether the item accepted it.
+/// The D-Bus proxy implements it; the tests use a fake item that records the calls.
+pub(in crate::features::systray::adapters) trait ItemMethods:
+    Sync
+{
+    /// Sends `call` to the item.
+    fn call(&self, call: ItemCall) -> impl Future<Output = zbus::Result<()>> + Send;
+}
+
+impl ItemMethods for Proxy<'_> {
+    async fn call(&self, call: ItemCall) -> zbus::Result<()> {
+        match call {
+            ItemCall::Activate(position)
+            | ItemCall::SecondaryActivate(position)
+            | ItemCall::ContextMenu(position) => {
+                self.call_method(call.method(), &(position.x(), position.y()))
+                    .await
+            }
+            ItemCall::Scroll(delta, orientation) => {
+                self.call_method(call.method(), &(delta, orientation)).await
+            }
+        }
+        .map(|_| ())
+    }
+}
+
+/// The errors of a `ContextMenu` and of its `SecondaryActivate` fallback, before the last
+/// fallback, `Activate`, is tried.
+struct EarlierFailures {
+    /// What `ContextMenu` failed with.
+    context_menu: zbus::Error,
+    /// What the `SecondaryActivate` fallback failed with.
+    secondary: zbus::Error,
+}
+
+impl EarlierFailures {
+    /// The failures of `context_menu` and of its `secondary` fallback.
+    const fn new(context_menu: zbus::Error, secondary: zbus::Error) -> Self {
+        Self {
+            context_menu,
+            secondary,
+        }
+    }
+
+    /// Every failure of the chain, once `Activate` failed with `activate` too.
+    fn and_activate(self, activate: zbus::Error) -> ContextMenuFailures {
+        let Self {
+            context_menu,
+            secondary,
+        } = self;
+        ContextMenuFailures {
+            context_menu,
+            secondary,
+            activate,
+        }
+    }
+}
+
+/// The three errors of a `ContextMenu` whose two fallbacks failed too.
+struct ContextMenuFailures {
+    /// What `ContextMenu` failed with.
+    context_menu: zbus::Error,
+    /// What the `SecondaryActivate` fallback failed with.
+    secondary: zbus::Error,
+    /// What the last `Activate` fallback failed with.
+    activate: zbus::Error,
+}
+
+impl fmt::Display for ContextMenuFailures {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self {
+            context_menu,
+            secondary,
+            activate,
+        } = self;
+        write!(
+            formatter,
+            "{context_menu} (fallback SecondaryActivate: {secondary}, Activate: {activate})"
+        )
     }
 }
 

@@ -1,10 +1,11 @@
-//! Builders that gather every property of a tray item before a [`super::SystrayItem`] is made.
-use super::enums::{SystrayCategory, SystrayStatus};
-use super::icon::SystrayIcon;
+//! Builders that gather every property of a tray item before a [`super::SystrayItem`] is made, and
+//! the action an item is asked to perform, with the pointer position it was triggered at.
+use super::enums::{SystrayActionName, SystrayCategory, SystrayStatus};
+use super::icon::{SystrayIcon, SystrayTooltip};
 use super::identifiers::{
     Destination, ItemId, ItemIsMenu, ObjectPath, SystrayAddress, SystrayId, Title, WindowId,
 };
-use super::tooltip::SystrayTooltip;
+use crate::shared::primitives::geometry::Position;
 
 pub(crate) struct CreateSystrayItemCommand {
     pub(crate) id: SystrayId,
@@ -223,5 +224,32 @@ impl CreateSystrayItemCommand {
     #[must_use]
     pub(crate) const fn tooltip(&self) -> Option<&SystrayTooltip> {
         self.tooltip.as_ref()
+    }
+}
+
+/// One call of an SNI action on a tray item: which action, and the pointer position its D-Bus
+/// method receives, or none when the trigger had no position.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SystrayActionCall {
+    name: SystrayActionName,
+    position: Option<Position>,
+}
+
+impl SystrayActionCall {
+    /// `name` triggered at `position`, when the trigger had one.
+    #[must_use]
+    pub const fn new(name: SystrayActionName, position: Option<Position>) -> Self {
+        Self { name, position }
+    }
+
+    #[must_use]
+    pub(crate) const fn name(&self) -> &SystrayActionName {
+        &self.name
+    }
+
+    /// The pointer position the action's D-Bus method receives; `None` is sent as (0, 0).
+    #[must_use]
+    pub(crate) const fn position(&self) -> Option<Position> {
+        self.position
     }
 }
