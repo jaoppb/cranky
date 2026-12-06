@@ -1,5 +1,5 @@
 //! Infrastructure every feature relies on: configuration, `DBus`, the environment, the signal
-//! hub, canvas, scripting and Wayland.
+//! hub and the canvas.
 
 pub mod assets;
 pub mod canvas;
@@ -8,7 +8,5 @@ pub mod dbus;
 pub mod embedded;
 pub mod env;
 pub mod events;
-pub mod scripting;
-pub mod wayland;
 
 pub mod primitives;

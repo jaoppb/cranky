@@ -1,6 +1,7 @@
 //! The application actor: `CrankyApp` owns the module registry and the read model, and routes
 //! display, layout, UI and system commands between the modules and the Wayland adapter.
 
+use crate::adapters::wayland::ports::{DisplayServerError, DisplayServerPort};
 use crate::app::commands::SystemCommand;
 use crate::features::control::domain::ControlRequest;
 use crate::features::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
@@ -13,7 +14,6 @@ use crate::shared::events::signals::{HyprlandState, SignalHub};
 use crate::shared::primitives::{
     ChildBounds, ChildModuleLayout, ChildReport, ModuleId, ModuleSite, MonitorId,
 };
-use crate::shared::wayland::ports::{DisplayServerError, DisplayServerPort};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::mpsc;
@@ -37,7 +37,7 @@ pub enum AppError {
     },
 }
 
-pub use crate::shared::wayland::domain::AppReadModel;
+pub use crate::adapters::wayland::domain::AppReadModel;
 
 /// The module and monitor a layout event is about: the module that reported a size or laid out
 /// its children, and the monitor it did so on.

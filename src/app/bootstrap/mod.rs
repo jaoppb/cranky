@@ -8,6 +8,7 @@ mod secondary;
 mod tracing_setup;
 mod watchers;
 
+use crate::adapters::wayland::adapters::wayland::WaylandAdapter;
 use crate::app::cli::{Cli, Command, Eject, Format, Inspect, Report};
 use crate::app::commands::SystemCommand;
 use crate::app::state::CrankyApp;
@@ -21,7 +22,6 @@ use crate::shared::config::adapters::ConfigAdapter;
 use crate::shared::env::domain::AppEnvironment;
 use crate::shared::env::ports::EnvironmentPort;
 use crate::shared::events::signals::SignalHub;
-use crate::shared::wayland::adapters::wayland::WaylandAdapter;
 use channels::BootChannels;
 pub use error::BootError;
 use secondary::init_secondary_adapters;

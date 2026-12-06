@@ -2,6 +2,7 @@
 //! handler each wakeup goes to.
 
 use super::{AppError, CrankyApp};
+use crate::adapters::wayland::ports::{DisplayServerError, DisplayServerPort};
 use crate::app::commands::SystemCommand;
 use crate::features::control::domain::ControlRequest;
 use crate::features::layout_engine::domain::DisplayCommand;
@@ -11,7 +12,6 @@ use crate::shared::config::domain::Config;
 use crate::shared::events::signals::{HyprlandState, SignalHub};
 use crate::shared::primitives::MonitorId;
 use crate::shared::primitives::geometry::Scale;
-use crate::shared::wayland::ports::{DisplayServerError, DisplayServerPort};
 use std::collections::HashMap;
 use tokio::sync::watch;
 

@@ -1,3 +1,4 @@
+use crate::adapters::wayland::ports::DisplayServerError;
 use crate::app::builtins::ScriptWatchError;
 use crate::app::cli::{CliError, EjectError};
 use crate::app::state::AppError;
@@ -6,7 +7,6 @@ use crate::shared::config::adapters::ConfigAdapterError;
 use crate::shared::dbus::ports::DbusConnectionError;
 use crate::shared::env::domain::InstanceNameError;
 use crate::shared::env::ports::EnvironmentError;
-use crate::shared::wayland::ports::DisplayServerError;
 use std::process::ExitCode;
 use thiserror::Error;
 

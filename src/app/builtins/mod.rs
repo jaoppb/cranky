@@ -27,10 +27,10 @@ pub struct ScriptWatchError(String);
 pub(super) struct BuiltinModules;
 
 impl BuiltinModules {
-    fn registered_engines() -> Vec<Box<dyn crate::shared::scripting::ports::ScriptEnginePort>> {
+    fn registered_engines() -> Vec<Box<dyn crate::adapters::scripting::ports::ScriptEnginePort>> {
         vec![
-            Box::new(crate::shared::scripting::adapters::LuaEngineAdapter),
-            Box::new(crate::shared::scripting::adapters::RhaiEngineAdapter),
+            Box::new(crate::adapters::scripting::adapters::LuaEngineAdapter),
+            Box::new(crate::adapters::scripting::adapters::RhaiEngineAdapter),
         ]
     }
 
@@ -92,10 +92,10 @@ impl BuiltinModules {
 /// Returns [`BuiltinError::UnsupportedEngine`] if `selection` names an engine that is not
 /// registered.
 fn select_engines<'engines>(
-    engines: &'engines [Box<dyn crate::shared::scripting::ports::ScriptEnginePort>],
+    engines: &'engines [Box<dyn crate::adapters::scripting::ports::ScriptEnginePort>],
     selection: &crate::shared::config::domain::EngineSelection,
     name: &crate::shared::primitives::ModuleName,
-) -> Result<Vec<&'engines dyn crate::shared::scripting::ports::ScriptEnginePort>, BuiltinError> {
+) -> Result<Vec<&'engines dyn crate::adapters::scripting::ports::ScriptEnginePort>, BuiltinError> {
     let registered = engines.iter().map(AsRef::as_ref);
     match selection {
         crate::shared::config::domain::EngineSelection::Auto => Ok(registered.collect()),
@@ -117,7 +117,7 @@ fn select_engines<'engines>(
 /// in order; a script that fails to load is skipped.
 fn load_first_found(
     env: &crate::shared::env::domain::AppEnvironment,
-    engines: &[&dyn crate::shared::scripting::ports::ScriptEnginePort],
+    engines: &[&dyn crate::adapters::scripting::ports::ScriptEnginePort],
     name: &crate::shared::primitives::ModuleName,
 ) -> Option<Box<dyn AnyModulePort>> {
     let extensions = trial::extensions_of(engines);

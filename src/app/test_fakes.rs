@@ -1,5 +1,6 @@
 //! Hand-written stand-ins for the ports `CrankyApp` is driven through in tests.
 
+use crate::adapters::wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
 use crate::app::registry::WatchLayoutSender;
 use crate::features::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
 use crate::features::module_runtime::ports::{
@@ -15,7 +16,6 @@ use crate::shared::dbus::subscription_manager::DbusSubscriptionManager;
 use crate::shared::events::signals::SignalKind;
 use crate::shared::events::state::systray::{SystrayActionCall, SystrayId};
 use crate::shared::primitives::{ModuleId, ModuleKey, ModuleName};
-use crate::shared::wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
 use async_trait::async_trait;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;

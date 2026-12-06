@@ -1,12 +1,12 @@
 //! Tests of `signals.time`: Lua and Rhai scripts receive the same table, with the zone name
 //! present when it is known and an absent value when it is not.
 
+use crate::adapters::scripting::adapters::{LuaEngineAdapter, RhaiEngineAdapter};
+use crate::adapters::scripting::ports::ScriptEnginePort;
 use crate::features::vdom::domain::VNodeKind;
 use crate::shared::config::domain::{Config, ModuleConfig};
 use crate::shared::events::signals::{SignalHub, SignalKind};
 use crate::shared::primitives::{ModuleName, ModuleOptions, MonitorId};
-use crate::shared::scripting::adapters::{LuaEngineAdapter, RhaiEngineAdapter};
-use crate::shared::scripting::ports::ScriptEnginePort;
 
 /// Renders every field of `signals.time` joined by `|`, with `none` for an absent zone name.
 const LUA_PROBE: &str = r#"

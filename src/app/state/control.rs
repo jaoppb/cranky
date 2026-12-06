@@ -1,11 +1,11 @@
 //! What the application does with a command a client sent over the control socket.
 
 use super::CrankyApp;
+use crate::adapters::wayland::ports::DisplayServerPort;
 use crate::app::commands::SystemCommand;
 use crate::features::control::domain::{ControlCommand, ControlRequest, ErrorCode, ErrorReply};
 use crate::features::styling::domain::StyleSheetName;
 use crate::shared::primitives::ModuleName;
-use crate::shared::wayland::ports::DisplayServerPort;
 use std::collections::HashSet;
 use tokio::sync::mpsc;
 

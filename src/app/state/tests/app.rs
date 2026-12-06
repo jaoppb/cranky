@@ -5,6 +5,7 @@ use super::fixtures::{
     Harness, Queues, app_over, bus_with, config_sampling_every_2500_ms, harness, hide_tooltip,
     send_all, show_tooltip, systray_action, try_harness,
 };
+use crate::adapters::wayland::ports::DisplayServerError;
 use crate::app::state::AppError;
 use crate::app::test_fakes::{FakeDisplayServer, FakeRegistry, FakeSni};
 use crate::features::layout_engine::domain::DisplayCommand;
@@ -13,7 +14,6 @@ use crate::shared::config::domain::Config;
 use crate::shared::events::signals::{HyprlandState, SignalHub};
 use crate::shared::primitives::geometry::{Scale, Size};
 use crate::shared::primitives::{ModuleId, ModuleName, MonitorId};
-use crate::shared::wayland::ports::DisplayServerError;
 use std::sync::Arc;
 use std::sync::atomic::AtomicUsize;
 

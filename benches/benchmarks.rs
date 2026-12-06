@@ -6,6 +6,8 @@ use criterion::{BenchmarkGroup, Criterion, criterion_group, criterion_main};
 use std::fmt::Write;
 use std::hint::black_box;
 
+use cranky::adapters::scripting::adapters::lua::LuaModule;
+use cranky::adapters::scripting::adapters::rhai::RhaiModule;
 use cranky::features::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use cranky::features::layout_engine::domain::{
     AlignItems, BoxMargin, FlexDirection, JustifyContent, LayoutRoot, NodePath, StyledNode,
@@ -38,8 +40,6 @@ use cranky::shared::primitives::geometry::{LogicalPx, Position, Rect, Scale, Siz
 use cranky::shared::primitives::{
     FunctionName, ModuleOptions, MonitorId, SizeConstraint, TextAlignment,
 };
-use cranky::shared::scripting::adapters::lua::LuaModule;
-use cranky::shared::scripting::adapters::rhai::RhaiModule;
 
 // ----------------------------------------------------------------------------
 // Helpers for Benchmark Fixtures
