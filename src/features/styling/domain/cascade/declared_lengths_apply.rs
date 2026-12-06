@@ -4,7 +4,7 @@ use super::super::CssLength;
 use super::super::computed_style::ComputedStyle;
 use super::declared_length::DeclaredLength;
 use super::declared_lengths::DeclaredLengths;
-use super::value::Cascade;
+use super::declared_parts::Cascade;
 use crate::features::layout_engine::domain::{BoxMargin, Gap};
 use crate::shared::config::domain::{AxisMargins, BorderRadius, BorderSize, FontSize};
 

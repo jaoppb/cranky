@@ -1,7 +1,7 @@
-//! Sorts an element's matched rules into cascade order and merges them into one declared
-//! style.
+//! Matched rules and their fold into one declared style, highest priority last.
+
 use super::declared_style::DeclaredStyle;
-use super::priority::RulePriority;
+use super::priority::{CascadeOrigin, RulePriority, RuleRank};
 
 /// One declaration set that matched an element, tagged with its full cascade
 /// priority. `fold_matches` sorts these into cascade order and applies them.
@@ -35,6 +35,32 @@ pub(crate) fn fold_matches(mut matches: Vec<MatchedRule>) -> DeclaredStyle {
     result
 }
 
+/// One rule's match against an element, before cross-sheet layer and sheet
+/// position are known.
+///
+/// Produced by `ParsedStyleSheetPort::matching_rules`, which only knows
+/// about its own sheet's rules and their source order.
+#[derive(Debug, Clone)]
+pub struct RuleMatch {
+    rank: RuleRank,
+    style: DeclaredStyle,
+}
+
+impl RuleMatch {
+    #[must_use]
+    pub(crate) const fn new(rank: RuleRank, style: DeclaredStyle) -> Self {
+        Self { rank, style }
+    }
+
+    /// Attaches this match's position in the cascade — its layer, and which
+    /// sheet (among however many are composed together) it came from —
+    /// producing a fully-ordered `MatchedRule` ready to fold.
+    #[must_use]
+    pub(crate) fn into_matched(self, origin: CascadeOrigin) -> MatchedRule {
+        MatchedRule::new(RulePriority::new(self.rank, origin), self.style)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -43,10 +69,10 @@ mod tests {
     };
     use crate::features::styling::domain::cascade::declared_style::InheritableKeywords;
     use crate::features::styling::domain::cascade::inherited::InheritedStyle;
+    use crate::features::styling::domain::cascade::priority::Specificity;
     use crate::features::styling::domain::cascade::priority::{
         CascadeOrigin, Importance, Layer, RuleRank,
     };
-    use crate::features::styling::domain::cascade::specificity::Specificity;
     use crate::features::styling::domain::computed_style::ComputedStyle;
     use crate::features::styling::ports::PropertyReparser;
     use crate::shared::primitives::color::DrawingColor;

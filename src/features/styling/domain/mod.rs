@@ -15,5 +15,5 @@ pub use errors::*;
 pub use grid_types::*;
 pub use identifiers::*;
 pub use query::*;
-pub use selector::*;
+pub(crate) use selector::*;
 pub use values::*;

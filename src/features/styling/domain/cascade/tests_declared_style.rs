@@ -4,10 +4,10 @@
 mod tests {
     use super::super::declared_length::DeclaredLength;
     use super::super::declared_lengths::DeclaredLengths;
+    use super::super::declared_parts::CssWideKeyword;
     use super::super::declared_parts::{DeclaredValues, FontRelativeLengths, VarDeclarations};
     use super::super::declared_style::{DeclaredStyle, InheritableKeywords};
     use super::super::inherited::InheritedStyle;
-    use super::super::value::CssWideKeyword;
     use crate::features::styling::domain::{ComputedStyle, CssLength};
     use crate::features::styling::ports::PropertyReparser;
     use crate::shared::config::domain::{FontFamily, FontSize};
