@@ -14,6 +14,7 @@ use readings::{
 };
 use std::sync::Arc;
 use sysinfo::{Components, Disks, Networks, System};
+use tokio::sync::watch;
 
 pub(crate) struct SysinfoAdapter {
     config: MetricsConfig,
@@ -26,21 +27,22 @@ impl SysinfoAdapter {
         Self { config, hub }
     }
 
-    pub(crate) fn start(&self) {
+    /// Spawns the sampler and hands back its task, so the caller can stop it once no module
+    /// subscribes to metrics any more.
+    pub(crate) fn start(&self) -> tokio::task::JoinHandle<()> {
         let config = self.config.clone();
-        let hub = self.hub.clone();
+        let metrics_tx = self.hub.metrics_tx();
 
-        tokio::spawn(sample_until_closed(config, hub));
+        tokio::spawn(sample_until_closed(config, metrics_tx))
     }
 }
 
-/// Sends a fresh sample on the hub's metrics channel every update interval, until a send fails
-/// because every receiver is gone.
-async fn sample_until_closed(config: MetricsConfig, hub: Arc<SignalHub>) {
+/// Sends a fresh sample on the metrics channel every update interval, until a send fails
+/// because every receiver is gone. The task holds only the sender, never the hub, so the hub's
+/// own receiver goes with the hub and the task ends once the hub and every subscriber are dropped.
+async fn sample_until_closed(config: MetricsConfig, metrics_tx: watch::Sender<MetricsState>) {
     let mut sources = SysinfoSources::new();
-    // Known bug: the send never fails, so this loop never ends: `hub` keeps a receiver of its
-    // own, and this task holds `hub`.
-    while hub.metrics_tx().send(sources.gather(&config)).is_ok() {
+    while metrics_tx.send(sources.gather(&config)).is_ok() {
         tokio::time::sleep(std::time::Duration::from_millis(
             config.update_interval_ms().value(),
         ))
@@ -349,6 +351,25 @@ mod tests {
                     .flatten()
                     .all(|state| state.memory_total().value() > 0)
             );
+        });
+    }
+
+    /// Once the hub and every receiver are gone, the sampler's next send fails and its task
+    /// ends on its own.
+    #[test]
+    fn test_sampler_ends_once_the_hub_and_every_receiver_are_dropped() {
+        crate::test_utils::block_on(async {
+            let config = config_from(serde_json::json!({ "update_interval_ms": 10 }));
+            let hub = Arc::new(SignalHub::new(Config::default()));
+            let mut rx = hub.metrics_rx();
+            let task = SysinfoAdapter::new(config, hub.clone()).start();
+            assert!(next_sample(&mut rx).await.is_some());
+
+            drop((hub, rx));
+
+            let wait = std::time::Duration::from_secs(5);
+            let ended = tokio::time::timeout(wait, task).await;
+            assert!(matches!(ended, Ok(Ok(()))), "{ended:?}");
         });
     }
 
