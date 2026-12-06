@@ -1,6 +1,7 @@
 //! `handle_cmd` on the bar and on modules' own subsurfaces: missing globals,
 //! missing parents, and a module resubmitting at a new size and position.
 
+use crate::features::module_runtime::ports::SurfaceParent;
 use crate::shared::config::domain::PopupEmbed;
 use crate::shared::primitives::geometry::{Position, Size};
 use crate::shared::primitives::render::RenderBuffer;
@@ -13,7 +14,6 @@ use crate::shared::wayland::adapters::wayland::tests::fixture::wire::{Request, d
 use crate::shared::wayland::adapters::wayland::tests::fixture::{
     Fake, lose_runtime_dir, popup_kind, solid,
 };
-use crate::shared::wayland::domain::SurfaceParent;
 use crate::shared::wayland::ports::DisplayServerError;
 
 /// `wl_subsurface.set_position`.

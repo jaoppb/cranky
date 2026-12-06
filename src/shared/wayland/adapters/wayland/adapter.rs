@@ -3,12 +3,13 @@
 use super::command::SurfaceCommand;
 use super::state::WaylandState;
 use crate::features::layout_engine::domain::DisplayCommand;
+use crate::features::module_runtime::ports::{SurfaceManagerPort, SurfaceParent};
 use crate::shared::config::domain::Config;
 use crate::shared::env::domain::AppEnvironment;
 use crate::shared::events::signals::SignalHub;
 use crate::shared::primitives::render::ModuleFrame;
 use crate::shared::primitives::{ModuleId, MonitorId};
-use crate::shared::wayland::ports::{DisplayServerError, SurfaceManagerPort, SurfaceParent};
+use crate::shared::wayland::ports::DisplayServerError;
 use std::collections::HashMap;
 use std::os::unix::io::AsFd;
 use std::os::unix::net::UnixStream as StdUnixStream;

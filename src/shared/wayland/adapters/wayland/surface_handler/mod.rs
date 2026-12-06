@@ -6,10 +6,10 @@ use super::floating_anchor::to_i32;
 use super::floating_surface::repaint;
 use super::state::{WaylandState, allocate_buffer};
 use crate::features::layout_engine::domain::FloatingKind;
+use crate::features::module_runtime::ports::SurfaceParent;
 use crate::shared::config::domain::PopupEmbed;
 use crate::shared::events::core::SurfaceKind;
 use crate::shared::wayland::adapters::shm::{ShmBuffer, ShmSource};
-use crate::shared::wayland::domain::SurfaceParent;
 use crate::shared::wayland::ports::DisplayServerError;
 use subsurface::SubsurfaceFrame;
 use wayland_client::QueueHandle;
@@ -163,6 +163,7 @@ fn handle_composite_child(state: &mut WaylandState, kind: &FloatingKind, cmd: &S
 #[cfg(test)]
 mod module_tests {
     use super::handle_module_surface;
+    use crate::features::module_runtime::ports::SurfaceParent;
     use crate::shared::config::domain::PopupEmbed;
     use crate::shared::primitives::geometry::{Position, Size};
     use crate::shared::primitives::render::{ModuleFrame, PlacedBuffer};
@@ -171,7 +172,6 @@ mod module_tests {
     use crate::shared::wayland::adapters::wayland::tests::fixture::{
         Fake, lose_runtime_dir, solid,
     };
-    use crate::shared::wayland::domain::SurfaceParent;
     use crate::shared::wayland::ports::DisplayServerError;
 
     fn frame(size: Size) -> SurfaceCommand {
@@ -208,6 +208,7 @@ mod module_tests {
 #[cfg(test)]
 mod composite_tests {
     use super::*;
+    use crate::features::module_runtime::ports::SurfaceParent;
     use crate::shared::config::domain::PopupEmbed;
     use crate::shared::primitives::render::{ModuleFrame, PlacedBuffer};
     use crate::shared::primitives::{ModuleId, MonitorId, Position, Size};
@@ -215,7 +216,6 @@ mod composite_tests {
     use crate::shared::wayland::adapters::wayland::tests::fixture::{
         Fake, committed_bytes, popup_kind, solid,
     };
-    use crate::shared::wayland::domain::SurfaceParent;
 
     fn child_cmd(kind: &FloatingKind, origin: Position) -> SurfaceCommand {
         SurfaceCommand::new(

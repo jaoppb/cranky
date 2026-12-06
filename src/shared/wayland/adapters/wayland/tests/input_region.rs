@@ -1,6 +1,7 @@
 //! Click-through surfaces, asserted on the requests that hit the wire.
 
 use crate::features::layout_engine::domain::{FloatingKind, PopupTarget};
+use crate::features::module_runtime::ports::SurfaceParent;
 use crate::shared::config::domain::PopupEmbed;
 use crate::shared::primitives::geometry::Position;
 use crate::shared::primitives::render::{ModuleFrame, PlacedBuffer};
@@ -17,7 +18,6 @@ use crate::shared::wayland::adapters::wayland::tests::fixture::wire::{
     CREATE_REGION, REGION_ADD, REGION_DESTROY, Request, SET_INPUT_REGION, id,
 };
 use crate::shared::wayland::adapters::wayland::tests::fixture::{Fake, popup_kind, solid};
-use crate::shared::wayland::domain::SurfaceParent;
 
 fn panel_kind() -> FloatingKind {
     FloatingKind::Panel(PopupTarget::new(ModuleId::new(1), MonitorId::new("DP-1")))

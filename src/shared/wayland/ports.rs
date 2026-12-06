@@ -1,28 +1,8 @@
 //! The ports the app and the render pipelines drive the display server through, and its error.
-use crate::shared::primitives::render::ModuleFrame;
 pub use crate::shared::wayland::domain::AppReadModel;
-pub(crate) use crate::shared::wayland::domain::SurfaceParent;
 #[cfg(test)]
 pub use crate::shared::wayland::domain::{ModuleLayout, MonitorBar};
 use async_trait::async_trait;
-use std::sync::Arc;
-
-/// Where a render pipeline hands its finished buffers, to be shown on the module's surface.
-pub trait SurfaceManagerPort: Send + Sync {
-    /// Submit a module's rendered frame for one monitor.
-    fn submit_buffer(&self, frame: ModuleFrame);
-
-    /// Submit a module's rendered frame with a parent surface to
-    /// subsurface against — `None` for the root painting its own
-    /// layer-surface buffer directly, `Some` for anything embedded via
-    /// `ui.module(name)`, wherever it was embedded.
-    fn submit_child_buffer(&self, frame: ModuleFrame, parent: Option<SurfaceParent>) {
-        let _ = parent;
-        self.submit_buffer(frame);
-    }
-}
-
-pub(crate) type DynSurfaceManager = Arc<dyn SurfaceManagerPort>;
 
 use thiserror::Error;
 

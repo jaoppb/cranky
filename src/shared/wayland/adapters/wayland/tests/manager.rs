@@ -2,10 +2,10 @@ use crate::shared::primitives::render::{ModuleFrame, PlacedBuffer};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use crate::features::module_runtime::ports::SurfaceManagerPort;
 use crate::shared::primitives::{ModuleId, MonitorId};
 use crate::shared::wayland::adapters::wayland::adapter::WaylandSurfaceManager;
 use crate::shared::wayland::adapters::wayland::command::SurfaceCommand;
-use crate::shared::wayland::ports::SurfaceManagerPort;
 use tokio::sync::mpsc::Receiver;
 
 /// The commands waiting for the adapter, per module and monitor.

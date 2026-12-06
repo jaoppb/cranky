@@ -84,7 +84,7 @@ pub mod test_support {
 
     pub(crate) struct MockSurfaceManager;
 
-    impl crate::shared::wayland::ports::SurfaceManagerPort for MockSurfaceManager {
+    impl crate::features::module_runtime::ports::SurfaceManagerPort for MockSurfaceManager {
         fn submit_buffer(&self, _frame: ModuleFrame) {}
     }
 
@@ -94,12 +94,12 @@ pub mod test_support {
         pub(crate) frames: std::sync::Mutex<
             Vec<(
                 ModuleFrame,
-                Option<crate::shared::wayland::ports::SurfaceParent>,
+                Option<crate::features::module_runtime::ports::SurfaceParent>,
             )>,
         >,
     }
 
-    impl crate::shared::wayland::ports::SurfaceManagerPort for RecordingSurfaceManager {
+    impl crate::features::module_runtime::ports::SurfaceManagerPort for RecordingSurfaceManager {
         fn submit_buffer(&self, frame: ModuleFrame) {
             self.frames.lock().unwrap().push((frame, None));
         }
@@ -107,7 +107,7 @@ pub mod test_support {
         fn submit_child_buffer(
             &self,
             frame: ModuleFrame,
-            parent: Option<crate::shared::wayland::ports::SurfaceParent>,
+            parent: Option<crate::features::module_runtime::ports::SurfaceParent>,
         ) {
             self.frames.lock().unwrap().push((frame, parent));
         }
