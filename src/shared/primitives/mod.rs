@@ -8,7 +8,6 @@ pub mod geometry;
 mod ids;
 pub mod layout;
 mod monitor;
-mod offset;
 mod options;
 pub mod render;
 #[cfg(test)]
@@ -19,6 +18,7 @@ pub(crate) use binary::BinaryData;
 pub use color::{Color, DrawingColor};
 pub(crate) use dynamic::DynamicValue;
 pub(crate) use focus::MonitorFocus;
+pub use geometry::PopupOffset;
 #[cfg(test)]
 pub(crate) use geometry::Scale;
 pub(crate) use geometry::{Position, Size};
@@ -29,6 +29,5 @@ pub(crate) use layout::{
     ModuleSite,
 };
 pub use monitor::{ScriptMonitorInfo, ScriptWorkspaceId};
-pub use offset::PopupOffset;
 pub use options::ModuleOptions;
 pub use text_align::{TextAlign, TextAlignment};
