@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/cranky-time", "crates/cranky-unsafe"]
+members = ["crates/shared/time", "crates/shared/unsafe"]
 
 [workspace.package]
 version = "0.15.0"
@@ -52,7 +52,7 @@ unsafe_code = "forbid"
 all = "deny"
 
 # Groups are denied; every single lint below is forbidden, so no attribute in
-# the code can lower it. `crates/cranky-unsafe/Cargo.toml` repeats this table
+# the code can lower it. `crates/shared/unsafe/Cargo.toml` repeats this table
 # without `unsafe_code`, and `tests/architecture.rs` checks the two agree; every
 # other member inherits it with `[lints] workspace = true`, which the same file checks.
 [workspace.lints.clippy]
@@ -116,13 +116,13 @@ toml = "1.0"
 # Rendering
 tiny-skia = "0.12"
 cosmic-text = "0.19"
-cranky-unsafe = { path = "crates/cranky-unsafe" }
+cranky-unsafe = { path = "crates/shared/unsafe" }
 
 # System Integration
 zbus = { version = "6.3", features = ["tokio"] }
 sysinfo = "0.39"
 serde_json = "1.0"
-cranky-time = { path = "crates/cranky-time" }
+cranky-time = { path = "crates/shared/time" }
 uuid = { workspace = true, features = ["serde"] }
 notify = "8.2"
 freedesktop-icons = "0.4"

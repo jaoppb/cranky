@@ -59,7 +59,7 @@ fn both_probes(time: &cranky_time::LocalTime) -> [String; 2] {
 /// 2026-11-18T11:06:40Z in `America/Sao_Paulo`, read from the zone fixtures of `cranky-time`.
 fn sao_paulo_time() -> cranky_time::LocalTime {
     let database = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("crates/cranky-time/fixtures/zoneinfo");
+        .join("crates/shared/time/fixtures/zoneinfo");
     let environment =
         cranky_time::Environment::new(Some("America/Sao_Paulo"), "/nonexistent", vec![database]);
     let instant = std::time::UNIX_EPOCH

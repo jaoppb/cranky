@@ -84,6 +84,7 @@ fn verify_file_loc_limits() {
     collect_rs_files(std::path::Path::new("src/features"), &mut files);
     collect_rs_files(std::path::Path::new("src/shared"), &mut files);
     collect_rs_files(std::path::Path::new("src/adapters"), &mut files);
+    collect_rs_files(std::path::Path::new("crates/shared"), &mut files);
 
     let mut violations = Vec::new();
 
@@ -311,12 +312,12 @@ fn member_crate_lints_differ_only_where_unsafe_requires() {
             toml::Value::from("allow"),
         );
 
-    assert_eq!(lints_table("crates/cranky-unsafe/Cargo.toml"), expected);
+    assert_eq!(lints_table("crates/shared/unsafe/Cargo.toml"), expected);
 }
 
 /// The members whose lint table is their own, each guarded by a test of its own; every other
 /// member inherits the workspace table.
-const DEVIATING_MEMBERS: [&str; 1] = ["crates/cranky-unsafe/Cargo.toml"];
+const DEVIATING_MEMBERS: [&str; 1] = ["crates/shared/unsafe/Cargo.toml"];
 
 /// Every `Cargo.toml` under `dir`, however deep.
 fn manifests_under(dir: &std::path::Path, manifests: &mut Vec<std::path::PathBuf>) {

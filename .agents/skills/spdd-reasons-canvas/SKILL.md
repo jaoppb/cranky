@@ -176,7 +176,7 @@ WindowManagerPort ..> WindowManagerError : fails with
 
 - `domain` and `ports` never import `adapters` or `app`; `features` and `shared` never import `app` (`arch-lint.toml`, checked by `arch_lint::check!()` in `tests/architecture.rs`)
 - `src/app/` is the composition root: it builds the adapters, wires them to the ports and starts them; nothing depends on it
-- `unsafe` code lives only in `crates/cranky-unsafe`; the `cranky` crate forbids `unsafe_code`
+- `unsafe` code lives only in `crates/shared/unsafe`; the `cranky` crate forbids `unsafe_code`
 - A change to the scripting API is made in both the Lua and the Rhai adapters (`src/shared/scripting/adapters/`) and covered by the same tests in `src/app/builtins/tests.rs`
 - Visibility follows `AGENTS.md` "Public surface": an item is only as visible as its uses
 - A crate that appears twice in `Cargo.lock` is listed in `allowed-duplicate-crates` (`clippy.toml`) and in the `skip` entries of `deny.toml` with its reason, and `just deps-check` passes; justify each new dependency in the Approach

@@ -70,7 +70,7 @@ while IFS= read -r file; do
             FAILED=1
         fi
     fi
-done < <(find src/features src/shared src/adapters -type f -name "*.rs" | sort)
+done < <(find src/features src/shared src/adapters crates/shared -type f -name "*.rs" | sort)
 
 if (( FAILED != 0 )); then
     echo ""
