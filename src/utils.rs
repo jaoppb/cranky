@@ -316,6 +316,37 @@ mod tests {
         assert_eq!(data.len(), 32 * 32 * 4);
     }
 
+    #[test]
+    fn test_load_icon_rgba_jpeg_success() {
+        let path = temp_svg_path().with_extension("jpg");
+        image::RgbImage::from_pixel(8, 8, image::Rgb([200, 40, 10]))
+            .save(&path)
+            .unwrap();
+
+        let loaded = load_icon_rgba(&path, 16, 1.0);
+        let _ = fs::remove_file(&path);
+        let (width, height, data) = loaded.unwrap();
+        assert_eq!((width, height), (16, 16));
+        assert_eq!(data.len(), 16 * 16 * 4);
+    }
+
+    /// Only the decoders `Cargo.toml` keeps load (#81): a valid image in a dropped format, here
+    /// a 1x1 QOI, is refused like an unreadable file rather than decoded.
+    #[test]
+    fn test_load_icon_rgba_dropped_format_is_none() {
+        let path = temp_svg_path().with_extension("qoi");
+        let mut qoi = b"qoif".to_vec();
+        qoi.extend_from_slice(&1_u32.to_be_bytes());
+        qoi.extend_from_slice(&1_u32.to_be_bytes());
+        qoi.extend_from_slice(&[4, 0, 0xFF, 10, 20, 30, 255]);
+        qoi.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 1]);
+        fs::write(&path, &qoi).unwrap();
+
+        let loaded = load_icon_rgba(&path, 16, 1.0);
+        let _ = fs::remove_file(&path);
+        assert!(loaded.is_none());
+    }
+
     /// Writes `svg` to a fresh temporary `.svg` file and loads it as a 16px icon at scale 1.
     fn load_svg_icon(svg: &str) -> (u32, u32, Vec<u8>) {
         let path = temp_svg_path();
