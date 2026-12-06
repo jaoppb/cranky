@@ -26,7 +26,83 @@ paths = ["src/shared/**"]
 name = "app"
 paths = ["src/app/**", "src/main.rs"]
 
+[[scopes]]
+name = "adapters-layer"
+paths = ["src/adapters/**"]
+
+# One scope per unit (a unit becomes a crate in a later pull request). The dependency table
+# below is the whole allowed graph between them, dev-dependencies included.
+
+[[scopes]]
+name = "unit-primitives"
+paths = ["src/shared/primitives/**"]
+
+[[scopes]]
+name = "unit-env"
+paths = ["src/shared/env/**"]
+
+[[scopes]]
+name = "unit-embedded"
+paths = ["src/shared/embedded/**"]
+
+[[scopes]]
+name = "unit-assets"
+paths = ["src/shared/assets/**"]
+
+[[scopes]]
+name = "unit-dbus"
+paths = ["src/shared/dbus/**"]
+
+[[scopes]]
+name = "unit-config"
+paths = ["src/shared/config/**"]
+
+[[scopes]]
+name = "unit-canvas"
+paths = ["src/shared/canvas/**"]
+
+[[scopes]]
+name = "unit-events"
+paths = ["src/shared/events/**"]
+
+[[scopes]]
+name = "unit-render"
+paths = ["src/features/render/**"]
+
+[[scopes]]
+name = "unit-control"
+paths = ["src/features/control/**"]
+
+[[scopes]]
+name = "unit-metrics"
+paths = ["src/features/metrics/**"]
+
+[[scopes]]
+name = "unit-mpris"
+paths = ["src/features/mpris/**"]
+
+[[scopes]]
+name = "unit-systray"
+paths = ["src/features/systray/**"]
+
+[[scopes]]
+name = "unit-workspaces"
+paths = ["src/features/workspaces/**"]
+
+[[scopes]]
+name = "unit-module-runtime"
+paths = ["src/features/module_runtime/**"]
+
+[[scopes]]
+name = "unit-scripting"
+paths = ["src/adapters/scripting/**"]
+
+[[scopes]]
+name = "unit-wayland"
+paths = ["src/adapters/wayland/**"]
+
 # Dependency Restrictions
+
 [[deny-scope-dep]]
 from = "domain"
 to = ["adapters", "app"]
@@ -46,3 +122,92 @@ message = "Features must not depend on app (composition layer)."
 from = "shared"
 to = ["app"]
 message = "Shared infrastructure must not depend on app."
+
+[[deny-scope-dep]]
+from = "shared"
+to = ["features", "adapters-layer"]
+message = "Shared infrastructure must not depend on features or adapters."
+
+[[deny-scope-dep]]
+from = "features"
+to = ["adapters-layer"]
+message = "Features must not depend on the adapters layer."
+
+[[deny-scope-dep]]
+from = "adapters-layer"
+to = ["app"]
+message = "The adapters layer must not depend on app (composition layer)."
+
+# The unit graph: each unit may depend only on the units listed, plus the layer scopes those
+# units also belong to (a file sits in its unit's scope and in its layer's scopes).
+
+[[allow-dep]]
+from = "unit-primitives"
+to = ["shared", "domain", "ports", "adapters"]
+
+[[allow-dep]]
+from = "unit-env"
+to = ["shared", "domain", "ports", "adapters"]
+
+[[allow-dep]]
+from = "unit-embedded"
+to = ["shared", "domain", "ports", "adapters"]
+
+[[allow-dep]]
+from = "unit-assets"
+to = ["unit-embedded", "unit-env", "shared", "domain", "ports", "adapters"]
+
+[[allow-dep]]
+from = "unit-dbus"
+to = ["shared", "domain", "ports", "adapters"]
+
+[[allow-dep]]
+from = "unit-config"
+to = ["unit-env", "unit-primitives", "unit-embedded", "shared", "domain", "ports", "adapters"]
+
+[[allow-dep]]
+from = "unit-canvas"
+to = ["unit-config", "unit-primitives", "shared", "domain", "ports", "adapters"]
+
+[[allow-dep]]
+from = "unit-events"
+to = ["unit-primitives", "unit-config", "unit-dbus", "shared", "domain", "ports", "adapters"]
+
+[[allow-dep]]
+from = "unit-render"
+to = ["unit-primitives", "unit-config", "unit-canvas", "unit-events", "unit-assets", "unit-env", "unit-embedded", "features", "shared", "domain", "ports", "adapters"]
+
+[[allow-dep]]
+from = "unit-control"
+to = ["unit-env", "features", "shared", "domain", "ports", "adapters"]
+
+[[allow-dep]]
+from = "unit-metrics"
+to = ["unit-events", "unit-config", "features", "shared", "domain", "ports", "adapters"]
+
+[[allow-dep]]
+from = "unit-mpris"
+to = ["unit-dbus", "unit-events", "unit-config", "features", "shared", "domain", "ports", "adapters"]
+
+[[allow-dep]]
+from = "unit-systray"
+to = ["unit-events", "unit-primitives", "unit-config", "features", "shared", "domain", "ports", "adapters"]
+
+[[allow-dep]]
+from = "unit-workspaces"
+to = ["unit-events", "unit-primitives", "unit-config", "unit-env", "features", "shared", "domain", "ports", "adapters"]
+
+[[allow-dep]]
+from = "unit-module-runtime"
+to = ["unit-render", "unit-canvas", "unit-config", "unit-dbus", "unit-events", "unit-primitives", "features", "shared", "domain", "ports", "adapters"]
+
+[[allow-dep]]
+from = "unit-scripting"
+to = ["unit-module-runtime", "unit-render", "unit-config", "unit-dbus", "unit-events", "unit-primitives", "adapters-layer", "features", "shared", "domain", "ports", "adapters"]
+
+[[allow-dep]]
+from = "unit-wayland"
+to = ["unit-module-runtime", "unit-render", "unit-config", "unit-env", "unit-events", "unit-primitives", "adapters-layer", "features", "shared", "domain", "ports", "adapters"]
+
+[[acyclic]]
+scopes = ["unit-primitives", "unit-env", "unit-embedded", "unit-assets", "unit-dbus", "unit-config", "unit-canvas", "unit-events", "unit-render", "unit-control", "unit-metrics", "unit-mpris", "unit-systray", "unit-workspaces", "unit-module-runtime", "unit-scripting", "unit-wayland"]
