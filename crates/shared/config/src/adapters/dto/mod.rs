@@ -12,6 +12,6 @@ mod tests_defaults;
 
 #[cfg(test)]
 use margin::*;
-pub(crate) use root::ConfigDto;
+pub use root::ConfigDto;
 #[cfg(test)]
 use style::*;

@@ -2,7 +2,7 @@
 use super::command::{CpuMetrics, CreateMetricsCommand};
 use super::readings::SensorReading;
 use super::readings::{CpuUsage, DiskMetric, MemoryBytes, NetworkSpeed, Temperature};
-use crate::shared::config::domain::{CpuMode, MetricsConfig};
+use cranky_config::domain::{CpuMode, MetricsConfig};
 use serde::{Deserialize, Serialize};
 
 #[derive(Default, Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -130,11 +130,11 @@ impl MetricsState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::config::domain::TemperatureMode;
     use crate::shared::events::state::metrics::{
         DeviceMetrics, DiskName, DiskSpace, MemoryMetrics, MemoryUsage, MountPoint, NetworkMetrics,
         RawSensor, SystemMetrics, ThermalReadings,
     };
+    use cranky_config::domain::TemperatureMode;
 
     /// A disk `sda` mounted on `/home`: 500 bytes, 120 available, 380 used.
     fn home_disk() -> DiskMetric {

@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use crate::shared::config::domain::{self, AxisMargins, MarginOffset};
+use crate::domain::{self, AxisMargins, MarginOffset};
 
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]

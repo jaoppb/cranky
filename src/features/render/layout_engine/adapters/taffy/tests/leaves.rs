@@ -6,7 +6,7 @@ use crate::features::render::layout_engine::ports::LayoutEnginePort;
 use crate::features::render::styling::domain::ComputedStyle;
 use crate::shared::canvas::ports::text::TextFont;
 use crate::shared::canvas::ports::text::TextMeasurer;
-use crate::shared::config::domain::{AxisMargins, FontFamily, FontSize};
+use cranky_config::domain::{AxisMargins, FontFamily, FontSize};
 use cranky_primitives::SizeConstraint;
 use cranky_primitives::geometry::{Position, Size};
 

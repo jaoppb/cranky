@@ -154,8 +154,8 @@ mod tests {
     use crate::adapters::wayland::adapters::wayland::state::WaylandState;
     use crate::adapters::wayland::adapters::wayland::tests::fixture::Fake;
     use crate::adapters::wayland::ports::DisplayServerPort;
-    use crate::shared::config::domain::{Config, PopupEmbed, RootConfig};
     use crate::shared::events::core::SurfaceKind;
+    use cranky_config::domain::{Config, PopupEmbed, RootConfig};
     use cranky_primitives::geometry::BarHeight;
     use cranky_primitives::{ModuleId, MonitorId};
     use std::collections::HashMap;

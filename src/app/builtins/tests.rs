@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::features::render::vdom::domain::{NodeTag, VNode, VNodeKind};
-use crate::shared::config::domain::{Config, EngineId, EngineSelection, ModuleConfig};
 use crate::shared::events::signals::{SignalHub, SignalKind};
+use cranky_config::domain::{Config, EngineId, EngineSelection, ModuleConfig};
 use cranky_primitives::{FunctionName, ModuleOptions, MonitorId};
 use cranky_test_utils::TestHome;
 use std::fs;
@@ -64,12 +64,12 @@ fn test_every_builtin_module_loads_from_an_empty_home_without_writing_to_it() {
 
 /// Metrics at 50% CPU, 1 KiB of 2 KiB of memory used, no swap, disk or traffic, and 45 °C.
 fn sample_metrics_state() -> crate::shared::events::state::metrics::MetricsState {
-    use crate::shared::config::domain::{MetricsConfig, TemperatureMode};
     use crate::shared::events::state::metrics::{
         CpuMetrics, CpuUsage, CreateMetricsCommand, DeviceMetrics, MemoryBytes, MemoryMetrics,
         MemoryUsage, MetricsState, NetworkMetrics, NetworkSpeed, RawSensor, SystemMetrics,
         ThermalReadings,
     };
+    use cranky_config::domain::{MetricsConfig, TemperatureMode};
     let memory = MemoryMetrics::new(
         MemoryUsage::new(MemoryBytes::new(1024), MemoryBytes::new(2048)),
         MemoryUsage::new(MemoryBytes::new(0), MemoryBytes::new(0)),
@@ -118,8 +118,8 @@ fn render_metrics_texts(
     engine: &str,
     temperature: Option<crate::shared::events::state::metrics::Temperature>,
 ) -> Vec<String> {
-    use crate::shared::config::domain::MetricsConfig;
     use crate::shared::events::state::metrics::MetricsState;
+    use cranky_config::domain::MetricsConfig;
     let env = get_test_env();
     let mut metrics_mod = init_builtin(&env, ("metrics", engine), ModuleOptions::default());
     let hub = SignalHub::new(Config::default());
@@ -527,11 +527,11 @@ fn found_text(
         .unwrap_or_else(|error| panic!("{name}: {error}"));
     module
         .init(
-            &crate::shared::config::domain::ModuleConfig::new(
+            &cranky_config::domain::ModuleConfig::new(
                 ModuleName::new(name),
                 cranky_primitives::ModuleOptions::default(),
             ),
-            &crate::shared::config::domain::Config::default(),
+            &cranky_config::domain::Config::default(),
         )
         .unwrap();
     let node = module.render(&cranky_primitives::MonitorId::new("DP-1"));

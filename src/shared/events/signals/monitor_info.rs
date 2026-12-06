@@ -62,8 +62,8 @@ fn workspace_ids(monitor: &Monitor) -> (Option<i32>, Option<ScriptWorkspaceId>) 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::config::domain::Config;
     use crate::shared::events::signals::HyprlandState;
+    use cranky_config::domain::Config;
     use cranky_primitives::geometry::Scale;
     use std::collections::BTreeMap;
 

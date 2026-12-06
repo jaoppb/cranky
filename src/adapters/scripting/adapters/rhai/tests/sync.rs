@@ -2,8 +2,8 @@
 //! and `cranky` maps it updates without dropping what the script added.
 use super::support::{init_module, rendered_text};
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::shared::config::domain::Config;
 use crate::shared::events::signals::{SignalHub, SignalKind};
+use cranky_config::domain::Config;
 
 #[test]
 fn test_rhai_refresh_publishes_time_and_metrics_only_when_changed() {

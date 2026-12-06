@@ -11,7 +11,7 @@ pub struct Config {
     root: RootConfig,
     modules: ModulesConfig,
     rendering: RenderingMode,
-    metrics: crate::shared::config::domain::MetricsConfig,
+    metrics: crate::domain::MetricsConfig,
     tooltip: TooltipConfig,
     popup: PopupConfig,
 }
@@ -20,7 +20,7 @@ impl Config {
     /// This configuration with its `[root]` table replaced; every table of `config.toml` is
     /// optional and defaults on its own, so each one is set on its own.
     #[must_use]
-    pub(crate) fn with_root(mut self, root: RootConfig) -> Self {
+    pub fn with_root(mut self, root: RootConfig) -> Self {
         self.root = root;
         self
     }
@@ -41,10 +41,7 @@ impl Config {
 
     /// This configuration with its `[metrics]` table replaced.
     #[must_use]
-    pub(crate) fn with_metrics(
-        mut self,
-        metrics: crate::shared::config::domain::MetricsConfig,
-    ) -> Self {
+    pub fn with_metrics(mut self, metrics: crate::domain::MetricsConfig) -> Self {
         self.metrics = metrics;
         self
     }
@@ -58,7 +55,7 @@ impl Config {
 
     /// This configuration with its `[popup]` table replaced.
     #[must_use]
-    pub(crate) const fn with_popup(mut self, popup: PopupConfig) -> Self {
+    pub const fn with_popup(mut self, popup: PopupConfig) -> Self {
         self.popup = popup;
         self
     }
@@ -77,7 +74,7 @@ impl Config {
 
     /// Settings of the system metrics sampler, from the `[metrics]` table.
     #[must_use]
-    pub const fn metrics(&self) -> &crate::shared::config::domain::MetricsConfig {
+    pub const fn metrics(&self) -> &crate::domain::MetricsConfig {
         &self.metrics
     }
 

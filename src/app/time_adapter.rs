@@ -67,7 +67,7 @@ pub(super) async fn run(hub: Arc<SignalHub>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::config::domain::Config;
+    use cranky_config::domain::Config;
 
     #[test]
     fn only_a_fallback_zone_is_warned_about() {

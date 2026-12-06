@@ -1,8 +1,8 @@
 //! `AnyModulePort`, the one interface the runtime sees for a script module, whatever its engine.
 use super::errors::ModuleInitError;
-use crate::shared::config::domain::{Config, ModuleConfig};
 use crate::shared::events::signals::{SignalHub, SignalKind};
 use async_trait::async_trait;
+use cranky_config::domain::{Config, ModuleConfig};
 use cranky_primitives::MonitorId;
 
 /// The interface the runtime drives every script module through; the Lua and Rhai adapters both

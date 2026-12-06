@@ -136,9 +136,7 @@ fn end_on_a_retry(attempt: usize) {
 fn test_hyprland_adapter_run_retries_a_refused_event_socket() {
     let provider = Arc::new(RefusingHyprland::default());
     let adapter = HyprlandAdapter::with_provider(provider.clone());
-    let hub = Arc::new(SignalHub::new(
-        crate::shared::config::domain::Config::default(),
-    ));
+    let hub = Arc::new(SignalHub::new(cranky_config::domain::Config::default()));
     let started = std::time::Instant::now();
     // The runtime waits for the reconnect thread, which ends on the retry.
     cranky_test_utils::block_on(adapter.run(hub));

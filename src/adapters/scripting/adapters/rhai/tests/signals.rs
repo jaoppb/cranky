@@ -3,11 +3,11 @@
 use crate::adapters::scripting::adapters::rhai::RhaiModule;
 use crate::adapters::scripting::adapters::test_support::{FULL_DBUS_FIELDS, dbus_fields};
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::shared::config::domain::{Config, ModuleConfig};
 use crate::shared::events::signals::HyprlandState;
 use crate::shared::events::signals::{SignalHub, SignalKind};
 use crate::shared::events::state::mpris::{MprisState, PlayerName};
 use crate::shared::events::state::workspaces::MonitorName;
+use cranky_config::domain::{Config, ModuleConfig};
 use cranky_dbus::domain::BusType;
 use cranky_dbus::domain::{DBusState, DBusValue};
 use cranky_primitives::MonitorId;

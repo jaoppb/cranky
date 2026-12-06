@@ -243,7 +243,7 @@ mod dispatch_registry_tests {
     use crate::adapters::wayland::adapters::wayland::tests::fixture::Fake;
     use crate::adapters::wayland::adapters::wayland::tests::fixture::wire::id;
     use crate::features::render::layout_engine::domain::DisplayCommand;
-    use crate::shared::config::domain::PopupEmbed;
+    use cranky_config::domain::PopupEmbed;
     use cranky_primitives::geometry::Scale;
     use cranky_primitives::{ModuleId, MonitorId};
     use wayland_client::Proxy;
@@ -401,7 +401,7 @@ mod dispatch_objects_tests {
     use crate::adapters::wayland::adapters::shm::BufferUserData;
     use crate::adapters::wayland::adapters::wayland::state::WaylandState;
     use crate::adapters::wayland::adapters::wayland::tests::fixture::Fake;
-    use crate::shared::config::domain::PopupEmbed;
+    use cranky_config::domain::PopupEmbed;
     use cranky_primitives::geometry::Size;
     use wayland_client::protocol::wl_buffer::{self, WlBuffer};
     use wayland_client::{Dispatch, Proxy};

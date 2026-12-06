@@ -5,7 +5,7 @@ use crate::adapters::scripting::adapters::rhai::RhaiModule;
 use crate::adapters::scripting::adapters::test_support::hub_with_monitors;
 use crate::features::module_runtime::ports::AnyModulePort;
 use crate::features::render::vdom::domain::NodeTag;
-use crate::shared::config::domain::{Config, ModuleConfig};
+use cranky_config::domain::{Config, ModuleConfig};
 use cranky_primitives::{DynamicValue, FunctionName, ModuleOptions, MonitorId};
 
 #[test]

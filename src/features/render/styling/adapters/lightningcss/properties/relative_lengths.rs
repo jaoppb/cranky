@@ -240,7 +240,7 @@ mod tests {
     use crate::features::render::styling::domain::cascade::declared_lengths_apply::FontSizeBases;
     use crate::features::render::styling::domain::{ComputedStyle, CssLength, StyleSheetName};
     use crate::features::render::styling::ports::CssParserPort;
-    use crate::shared::config::domain::FontSize;
+    use cranky_config::domain::FontSize;
     use lightningcss::rules::CssRule;
     use lightningcss::stylesheet::{ParserOptions, StyleSheet};
 

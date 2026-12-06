@@ -3,7 +3,7 @@
 use super::draw::{BorderStroke, PaintTarget, RgbaImage, RoundedRect};
 use super::text::{Font, TextPlacement, TextRun};
 #[cfg(test)]
-use crate::shared::config::domain::{FontFamily, FontSize};
+use cranky_config::domain::{FontFamily, FontSize};
 #[cfg(test)]
 use cranky_primitives::TextAlignment;
 use cranky_primitives::color::DrawingColor;

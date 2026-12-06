@@ -22,8 +22,8 @@ pub mod test_support {
     use crate::shared::canvas::ports::text::Font;
     use crate::shared::canvas::ports::text::TextMeasurer;
     use crate::shared::canvas::ports::text::{TextFont, TextPlacement, TextRun};
-    use crate::shared::config::domain::{Config, ModuleConfig};
     use crate::shared::events::signals::{SignalHub, SignalKind};
+    use cranky_config::domain::{Config, ModuleConfig};
     use cranky_primitives::geometry::{Position, Rect, Scale, Size};
     use cranky_primitives::render::ModuleFrame;
     use cranky_primitives::{FunctionName, MonitorId};

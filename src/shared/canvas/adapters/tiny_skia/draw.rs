@@ -218,8 +218,8 @@ mod tests {
     use super::*;
     use crate::shared::canvas::ports::text::Font;
     use crate::shared::canvas::ports::text::TextFont;
-    use crate::shared::config::domain::{FontFamily, FontSize};
     use cosmic_text::{CacheKey, CacheKeyFlags, Weight, fontdb};
+    use cranky_config::domain::{FontFamily, FontSize};
 
     /// How many of `glyphs` `for_each_mask_glyph` hands on to be drawn.
     fn drawn_count(fonts: &mut FontCache, glyphs: Vec<PhysicalGlyph>) -> usize {

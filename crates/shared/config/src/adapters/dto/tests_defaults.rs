@@ -1,9 +1,7 @@
 //! Tests that the margin and tooltip DTOs fall back the way `config.toml` documents when a field
 //! is left out or does not parse.
 use super::*;
-use crate::shared::config::domain::{
-    BorderRadius, BorderSize, FontFamily, FontSize, PaddingOffset, TooltipConfig,
-};
+use crate::domain::{BorderRadius, BorderSize, FontFamily, FontSize, PaddingOffset, TooltipConfig};
 use cranky_primitives::color::DrawingColor;
 
 #[test]
@@ -11,7 +9,7 @@ fn margin_without_any_field_is_zero_on_every_side() {
     let domain = toml::from_str::<MarginConfigDto>("").unwrap().into_domain();
     assert_eq!(
         [domain.top(), domain.bottom(), domain.left(), domain.right()]
-            .map(crate::shared::config::domain::MarginOffset::value),
+            .map(crate::domain::MarginOffset::value),
         [0, 0, 0, 0]
     );
 }
@@ -23,7 +21,7 @@ fn margin_sides_fall_back_to_their_axis_then_to_zero() {
         .into_domain();
     assert_eq!(
         [domain.top(), domain.bottom(), domain.left(), domain.right()]
-            .map(crate::shared::config::domain::MarginOffset::value),
+            .map(crate::domain::MarginOffset::value),
         [3, 3, 0, 4]
     );
 }
@@ -46,7 +44,7 @@ fn partial_margin_sides_fall_back_to_their_axis_then_stay_unset() {
         .into_domain();
     assert_eq!(
         [domain.top(), domain.bottom(), domain.left(), domain.right()]
-            .map(|side| side.map(crate::shared::config::domain::MarginOffset::value)),
+            .map(|side| side.map(crate::domain::MarginOffset::value)),
         [Some(3), Some(3), None, Some(4)]
     );
 }

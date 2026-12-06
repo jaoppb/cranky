@@ -4,8 +4,8 @@ use std::collections::HashMap;
 
 use serde::Deserialize;
 
-use crate::shared::config::domain::{self, CreatePartialRootConfigCommand};
-use crate::shared::config::ports::FontValidatorPort;
+use crate::domain::{self, CreatePartialRootConfigCommand};
+use crate::ports::FontValidatorPort;
 use cranky_primitives::geometry::BarHeight;
 use cranky_primitives::{DynamicValue, ModuleName, ModuleOptions};
 
@@ -13,8 +13,9 @@ use super::margin::{MarginConfigDto, PartialMarginConfigDto};
 use super::module::ModulesConfigDto;
 use super::style::{PopupConfigDto, RenderingModeDto, TooltipConfigDto};
 
+/// The `config.toml` document as it is read, before it becomes a `Config`.
 #[derive(Debug, Deserialize, Default)]
-pub(crate) struct ConfigDto {
+pub struct ConfigDto {
     #[serde(default)]
     root: RootConfigDto,
     #[serde(default)]
@@ -22,7 +23,7 @@ pub(crate) struct ConfigDto {
     #[serde(default)]
     rendering: RenderingModeDto,
     #[serde(default)]
-    metrics: crate::shared::config::domain::MetricsConfig,
+    metrics: crate::domain::MetricsConfig,
     #[serde(default)]
     tooltip: TooltipConfigDto,
     #[serde(default)]
@@ -30,8 +31,9 @@ pub(crate) struct ConfigDto {
 }
 
 impl ConfigDto {
+    /// The configuration this document describes, with every missing table at its default.
     #[must_use]
-    pub(crate) fn into_domain<V: FontValidatorPort>(self, _validator: &V) -> domain::Config {
+    pub fn into_domain<V: FontValidatorPort>(self, _validator: &V) -> domain::Config {
         let root = self.root.into_domain();
         let modules = self.modules.into_domain();
         let rendering = self.rendering.into_domain();

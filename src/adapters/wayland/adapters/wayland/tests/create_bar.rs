@@ -6,7 +6,7 @@ use crate::adapters::wayland::adapters::wayland::tests::fixture::wire::id;
 use crate::adapters::wayland::adapters::wayland::tests::fixture::{Fake, lose_runtime_dir};
 use crate::adapters::wayland::adapters::wayland::types::ConfigureGate;
 use crate::adapters::wayland::ports::DisplayServerError;
-use crate::shared::config::domain::PopupEmbed;
+use cranky_config::domain::PopupEmbed;
 use cranky_primitives::MonitorId;
 use cranky_primitives::geometry::Scale;
 use wayland_client::protocol::wl_output::WlOutput;

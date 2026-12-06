@@ -8,8 +8,8 @@ use super::fixtures::{
 };
 use crate::app::test_fakes::{FakeDisplayServer, FakeRegistry, FakeSni};
 use crate::features::module_runtime::ports::LayoutEvent;
-use crate::shared::config::domain::Config;
 use crate::shared::events::signals::SignalHub;
+use cranky_config::domain::Config;
 use cranky_primitives::geometry::{Scale, Size};
 use cranky_primitives::layout::ChildSizesMap;
 use cranky_primitives::{ChildReport, LayoutSurface, ModuleId, ModuleKey, ModuleName, MonitorId};

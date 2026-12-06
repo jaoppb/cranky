@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use serde::Deserialize;
 
-use crate::shared::config::domain;
+use crate::domain;
 use cranky_primitives::ModuleName;
 
 use super::root::{default_true, json_map_to_options};
@@ -44,7 +44,7 @@ impl ModulesConfigDto {
 
 impl ModuleEntryDto {
     /// The domain config of the module `mod_name` this entry configures.
-    fn into_domain(self, mod_name: ModuleName) -> domain::ModuleConfig {
+    pub(crate) fn into_domain(self, mod_name: ModuleName) -> domain::ModuleConfig {
         match self {
             Self::Detailed {
                 enable,

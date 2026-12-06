@@ -2,13 +2,17 @@
 //! often.
 use serde::{Deserialize, Serialize};
 
+/// How the CPU reading is taken.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
-pub(crate) enum CpuMode {
+pub enum CpuMode {
+    /// The load as a percentage of the whole machine, 0 to 100.
     #[serde(rename = "percentage_0_100")]
     #[default]
     Percentage0to100,
+    /// The load as a percentage of one core, so it can pass 100 on several cores.
     #[serde(rename = "percentage_nproc")]
     PercentageNproc,
+    /// The CPU is not read.
     #[serde(rename = "disabled")]
     Disabled,
 }
@@ -24,41 +28,54 @@ pub(crate) enum MemoryMode {
     Disabled,
 }
 
+/// How the network reading is taken.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub(crate) enum NetworkMode {
+pub enum NetworkMode {
+    /// Both the transmit and the receive speed are read.
     #[serde(rename = "tx_rx")]
     TxRx,
+    /// The network is not read.
     #[serde(rename = "disabled")]
     Disabled,
 }
 
+/// The unit the temperature reading is in.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub(crate) enum TemperatureMode {
+pub enum TemperatureMode {
+    /// Degrees Celsius.
     #[serde(rename = "celsius")]
     Celsius,
+    /// Degrees Fahrenheit.
     #[serde(rename = "fahrenheit")]
     Fahrenheit,
+    /// The temperature is not read.
     #[serde(rename = "disabled")]
     Disabled,
 }
 
+/// How the disk reading is expressed.
 #[derive(Default, Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub(crate) enum DiskMode {
+pub enum DiskMode {
+    /// Bytes used and total.
     #[serde(rename = "absolute")]
     Absolute,
+    /// The share of the disk in use, as a percentage.
     #[serde(rename = "percentual")]
     #[default]
     Percentual,
+    /// The disk is not read.
     #[serde(rename = "disabled")]
     Disabled,
 }
 
+/// How often the metrics are sampled, in milliseconds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct UpdateInterval(u64);
+pub struct UpdateInterval(u64);
 
 impl UpdateInterval {
+    /// The interval in milliseconds.
     #[must_use]
-    pub(crate) const fn value(&self) -> u64 {
+    pub const fn value(&self) -> u64 {
         self.0
     }
 }
@@ -118,34 +135,39 @@ impl Default for MetricsConfig {
 }
 
 impl MetricsConfig {
+    /// How the CPU is read.
     #[must_use]
-    pub(crate) const fn cpu(&self) -> &CpuMode {
+    pub const fn cpu(&self) -> &CpuMode {
         &self.cpu
     }
+    /// How the network is read, or `None` when the table does not say.
     #[must_use]
-    pub(crate) const fn network(&self) -> Option<&NetworkMode> {
+    pub const fn network(&self) -> Option<&NetworkMode> {
         self.network.as_ref()
     }
     /// The interfaces whose traffic the network rates count, when the user listed them.
     #[must_use]
-    pub(crate) fn network_interfaces(&self) -> Option<&[String]> {
+    pub fn network_interfaces(&self) -> Option<&[String]> {
         self.network_interfaces.as_deref()
     }
+    /// The temperature unit, or `None` when the table does not say.
     #[must_use]
-    pub(crate) const fn temperature(&self) -> Option<&TemperatureMode> {
+    pub const fn temperature(&self) -> Option<&TemperatureMode> {
         self.temperature.as_ref()
     }
     /// The label of the sensor the temperature reads, when the user picked one.
     #[must_use]
-    pub(crate) fn temperature_sensor(&self) -> Option<&str> {
+    pub fn temperature_sensor(&self) -> Option<&str> {
         self.temperature_sensor.as_deref()
     }
+    /// How the disk is read, or `None` when the table does not say.
     #[must_use]
-    pub(crate) const fn disk(&self) -> Option<&DiskMode> {
+    pub const fn disk(&self) -> Option<&DiskMode> {
         self.disk.as_ref()
     }
+    /// How often the sampler takes a reading.
     #[must_use]
-    pub(crate) const fn update_interval_ms(&self) -> &UpdateInterval {
+    pub const fn update_interval_ms(&self) -> &UpdateInterval {
         &self.update_interval_ms
     }
 }

@@ -2,7 +2,7 @@
 //!
 //! A run of text in a font and color and where it goes, the default font text is shaped with,
 //! and the port that measures text.
-use crate::shared::config::domain::{FontFamily, FontSize};
+use cranky_config::domain::{FontFamily, FontSize};
 use cranky_primitives::ModuleKey;
 use cranky_primitives::TextAlignment;
 use cranky_primitives::color::DrawingColor;
@@ -93,16 +93,16 @@ impl TextPlacement {
 /// pixels.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Font {
-    family: crate::shared::config::domain::FontFamily,
-    size: crate::shared::config::domain::FontSize,
+    family: cranky_config::domain::FontFamily,
+    size: cranky_config::domain::FontSize,
 }
 
 impl Font {
     /// Pairs a family with a size.
     #[must_use]
     pub const fn new(
-        family: crate::shared::config::domain::FontFamily,
-        size: crate::shared::config::domain::FontSize,
+        family: cranky_config::domain::FontFamily,
+        size: cranky_config::domain::FontSize,
     ) -> Self {
         Self { family, size }
     }
@@ -113,18 +113,18 @@ impl Font {
     #[must_use]
     pub(crate) const fn fallback() -> Self {
         Self::new(
-            crate::shared::config::domain::FontFamily::new(String::new()),
-            crate::shared::config::domain::FontSize::new(14.0),
+            cranky_config::domain::FontFamily::new(String::new()),
+            cranky_config::domain::FontSize::new(14.0),
         )
     }
 
     #[must_use]
-    pub(crate) const fn family(&self) -> &crate::shared::config::domain::FontFamily {
+    pub(crate) const fn family(&self) -> &cranky_config::domain::FontFamily {
         &self.family
     }
 
     #[must_use]
-    pub(crate) const fn size(&self) -> crate::shared::config::domain::FontSize {
+    pub(crate) const fn size(&self) -> cranky_config::domain::FontSize {
         self.size
     }
 }

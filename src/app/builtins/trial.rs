@@ -4,9 +4,9 @@
 use super::{BuiltinError, BuiltinModules, select_engines};
 use crate::adapters::scripting::ports::{ModuleError, ScriptEnginePort};
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::shared::config::domain::{EngineSelection, FileExtension};
 use cranky_assets as assets;
 use cranky_assets::AssetOrigin;
+use cranky_config::domain::{EngineSelection, FileExtension};
 use cranky_env::domain::AppEnvironment;
 use cranky_primitives::ModuleName;
 

@@ -95,7 +95,7 @@ impl DeclaredLengths {
 mod tests {
     use super::super::declared_lengths_apply::FontSizeBases;
     use super::*;
-    use crate::shared::config::domain::FontSize;
+    use cranky_config::domain::FontSize;
 
     #[test]
     fn test_merge_prefers_declared_over_not_declared() {

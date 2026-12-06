@@ -9,11 +9,11 @@ use futures_util::stream::{BoxStream, SelectAll};
 use tokio::sync::watch;
 use tokio_stream::wrappers::WatchStream;
 
-use crate::shared::config::domain::Config;
 use crate::shared::events::core::PointerRouter;
 use crate::shared::events::state::metrics::MetricsState;
 use crate::shared::events::state::mpris::MprisState;
 use crate::shared::events::state::systray::SystrayState;
+use cranky_config::domain::Config;
 use cranky_dbus::domain::DBusState;
 use cranky_primitives::geometry::Scale;
 use cranky_primitives::{ChildSizesMap, ModuleSite, MonitorId};

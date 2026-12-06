@@ -184,7 +184,7 @@ fn test_hyprland_adapter_run() {
         *provider.events.lock().unwrap() = Some(receiver);
         let adapter = HyprlandAdapter::with_provider(provider.clone());
 
-        let config = crate::shared::config::domain::Config::default();
+        let config = cranky_config::domain::Config::default();
         let hub = Arc::new(SignalHub::new(config));
 
         let run_handle = tokio::task::spawn(adapter.run(hub.clone()));

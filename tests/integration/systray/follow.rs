@@ -5,9 +5,9 @@ use super::item::ItemService;
 use super::tray;
 use crate::cases::{Case, case};
 use crate::support::{Context, Failure, Outcome, ensure_eq, within};
-use cranky::shared::config::domain::Config;
 use cranky::shared::events::signals::SignalHub;
 use cranky::shared::events::state::systray::SystrayId;
+use cranky_config::domain::Config;
 use std::sync::Arc;
 use tokio_stream::StreamExt;
 

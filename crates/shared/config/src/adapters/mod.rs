@@ -2,7 +2,7 @@
 //! watches its directory, pushing every edit that parses into a config channel.
 pub mod dto;
 
-use crate::shared::config::domain::Config;
+use crate::domain::Config;
 use cranky_env::domain::ConfigFile;
 use thiserror::Error;
 
@@ -29,21 +29,32 @@ pub enum ConfigAdapterError {
     },
 }
 
-use crate::shared::config::adapters::dto::ConfigDto;
-use crate::shared::config::ports::FontValidatorPort;
+use crate::adapters::dto::ConfigDto;
+use crate::ports::FontValidatorPort;
 use notify::{Event, RecursiveMode, Watcher};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tracing::{error, info, info_span};
 
-pub(crate) struct ConfigAdapter<V: FontValidatorPort + Send + Sync + 'static> {
+/// Loads `config.toml`, falling back to the bundled default, and watches it for edits.
+pub struct ConfigAdapter<V: FontValidatorPort + Send + Sync + 'static> {
     config_file: ConfigFile,
     validator: Arc<V>,
 }
 
+impl<V: FontValidatorPort + Send + Sync + 'static> std::fmt::Debug for ConfigAdapter<V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ConfigAdapter")
+            .field("config_file", &self.config_file)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
+    /// An adapter for the config file `app_env` points at, validated with `validator`.
     #[must_use]
-    pub(crate) fn new(validator: V, app_env: &cranky_env::domain::AppEnvironment) -> Self {
+    pub fn new(validator: V, app_env: &cranky_env::domain::AppEnvironment) -> Self {
         Self {
             config_file: app_env.config_file(),
             validator: Arc::new(validator),
@@ -72,7 +83,7 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
     ///
     /// Returns `ConfigAdapterError` if reading or parsing the configuration fails, or if an
     /// explicitly named file is missing.
-    pub(crate) fn load_initial(&self) -> Result<Config, ConfigAdapterError> {
+    pub fn load_initial(&self) -> Result<Config, ConfigAdapterError> {
         match &self.config_file {
             ConfigFile::Explicit(path) if !path.exists() => Err(ConfigAdapterError::NotFound {
                 path: path.display().to_string(),
@@ -91,7 +102,7 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
         );
         self.load_from_str(include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/config.toml"
+            "/../../../config.toml"
         )))
     }
 
@@ -117,7 +128,7 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
     /// # Errors
     ///
     /// Returns `ConfigAdapterError` if creating or starting the filesystem watcher fails.
-    pub(crate) fn watch(
+    pub fn watch(
         &self,
         config_tx: tokio::sync::watch::Sender<Config>,
     ) -> Result<Box<dyn Watcher>, ConfigAdapterError> {

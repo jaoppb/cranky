@@ -5,12 +5,17 @@ use serde::{Deserialize, Serialize};
 
 use super::types::{BorderRadius, BorderSize, FontFamily, FontSize, PaddingOffset};
 
+/// How popups are grouped across monitors and modules.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub(crate) enum PopupBehavior {
+pub enum PopupBehavior {
+    /// One popup per monitor.
     PerMonitor,
+    /// One popup per module.
     PerModule,
+    /// One popup per module on each monitor.
     PerModuleAndMonitor,
+    /// One popup shared by every module and monitor.
     #[default]
     Global,
 }
@@ -18,9 +23,11 @@ pub(crate) enum PopupBehavior {
 /// How a module embedded in a popup is rendered: painted into the popup's own
 /// buffer (`Composite`) or as a separate Wayland subsurface (`Subsurface`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) enum PopupEmbed {
+pub enum PopupEmbed {
+    /// Painted into the popup's own buffer.
     #[default]
     Composite,
+    /// Shown as a separate Wayland subsurface.
     Subsurface,
 }
 
@@ -44,12 +51,9 @@ impl Default for PopupConfig {
 }
 
 impl PopupConfig {
+    /// Gathers the popup behavior, offset and embedding.
     #[must_use]
-    pub(crate) const fn new(
-        behavior: PopupBehavior,
-        offset: PopupOffset,
-        embed: PopupEmbed,
-    ) -> Self {
+    pub const fn new(behavior: PopupBehavior, offset: PopupOffset, embed: PopupEmbed) -> Self {
         Self {
             behavior,
             offset,
@@ -57,18 +61,21 @@ impl PopupConfig {
         }
     }
 
+    /// How popups are grouped.
     #[must_use]
-    pub(crate) const fn behavior(&self) -> PopupBehavior {
+    pub const fn behavior(&self) -> PopupBehavior {
         self.behavior
     }
 
+    /// How far a popup sits from its anchor.
     #[must_use]
-    pub(crate) const fn offset(&self) -> PopupOffset {
+    pub const fn offset(&self) -> PopupOffset {
         self.offset
     }
 
+    /// How a module embedded in a popup is rendered.
     #[must_use]
-    pub(crate) const fn embed(&self) -> PopupEmbed {
+    pub const fn embed(&self) -> PopupEmbed {
         self.embed
     }
 }

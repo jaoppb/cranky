@@ -13,8 +13,8 @@ use crate::features::module_runtime::test_support::MockSurfaceManager;
 use crate::features::render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
 use crate::features::render::vdom::domain::UiCommand;
 use crate::shared::canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
-use crate::shared::config::domain::Config;
 use crate::shared::events::signals::SignalHub;
+use cranky_config::domain::Config;
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::{
     ChildBounds, ChildModuleLayout, LayoutSurface, ModuleId, ModuleKey, ModuleName, MonitorId,
@@ -96,7 +96,7 @@ pub(super) fn app_over(config: Config, registry: FakeRegistry) -> (TestApp, Arc<
 
 /// A configuration whose `[metrics]` table samples every 2.5 s instead of every second.
 pub(super) fn config_sampling_every_2500_ms() -> Config {
-    let metrics: crate::shared::config::domain::MetricsConfig =
+    let metrics: cranky_config::domain::MetricsConfig =
         toml::from_str("update_interval_ms = 2500").unwrap();
     Config::default().with_metrics(metrics)
 }

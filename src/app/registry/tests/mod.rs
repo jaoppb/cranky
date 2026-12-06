@@ -14,10 +14,10 @@ use crate::features::module_runtime::test_support::{
     MockDisplaySender, MockLayoutSender, MockSurfaceManager, MockUiSender,
 };
 use crate::shared::canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
-use crate::shared::config::adapters::dto::ConfigDto;
-use crate::shared::config::domain::Config;
-use crate::shared::config::ports::FontValidatorPort;
 use crate::shared::events::signals::SignalHub;
+use cranky_config::adapters::dto::ConfigDto;
+use cranky_config::domain::Config;
+use cranky_config::ports::FontValidatorPort;
 use cranky_env::domain::AppEnvironment;
 use cranky_primitives::{ModuleId, ModuleKey, ModuleName};
 use std::sync::Arc;

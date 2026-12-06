@@ -2,7 +2,7 @@
 use super::support::text_of;
 use crate::adapters::scripting::adapters::lua::LuaModule;
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::shared::config::domain::{Config, ModuleConfig};
+use cranky_config::domain::{Config, ModuleConfig};
 use cranky_primitives::{DynamicValue, ModuleOptions, MonitorId};
 
 const CONFIG_SOURCE: &str = r#"

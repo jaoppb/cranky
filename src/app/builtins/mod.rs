@@ -52,7 +52,7 @@ impl BuiltinModules {
     /// or loaded.
     pub(crate) fn find_module(
         name: &cranky_primitives::ModuleName,
-        selection: &crate::shared::config::domain::EngineSelection,
+        selection: &cranky_config::domain::EngineSelection,
         app_env: &cranky_env::domain::AppEnvironment,
     ) -> Result<Box<dyn AnyModulePort>, BuiltinError> {
         let engines = Self::registered_engines();
@@ -93,13 +93,13 @@ impl BuiltinModules {
 /// registered.
 fn select_engines<'engines>(
     engines: &'engines [Box<dyn crate::adapters::scripting::ports::ScriptEnginePort>],
-    selection: &crate::shared::config::domain::EngineSelection,
+    selection: &cranky_config::domain::EngineSelection,
     name: &cranky_primitives::ModuleName,
 ) -> Result<Vec<&'engines dyn crate::adapters::scripting::ports::ScriptEnginePort>, BuiltinError> {
     let registered = engines.iter().map(AsRef::as_ref);
     match selection {
-        crate::shared::config::domain::EngineSelection::Auto => Ok(registered.collect()),
-        crate::shared::config::domain::EngineSelection::Explicit(id) => {
+        cranky_config::domain::EngineSelection::Auto => Ok(registered.collect()),
+        cranky_config::domain::EngineSelection::Explicit(id) => {
             let matching: Vec<_> = registered.filter(|engine| &engine.id() == id).collect();
             if matching.is_empty() {
                 return Err(BuiltinError::UnsupportedEngine {
@@ -123,7 +123,7 @@ fn load_first_found(
     let extensions = trial::extensions_of(engines);
     let extensions: Vec<&str> = extensions
         .iter()
-        .map(crate::shared::config::domain::FileExtension::as_str)
+        .map(cranky_config::domain::FileExtension::as_str)
         .collect();
     trial::candidate_loads((env, name), engines, &extensions).find_map(Trial::into_module)
 }
@@ -132,7 +132,7 @@ fn load_first_found(
 /// `selection` pins one.
 fn not_found(
     name: &cranky_primitives::ModuleName,
-    selection: &crate::shared::config::domain::EngineSelection,
+    selection: &cranky_config::domain::EngineSelection,
 ) -> BuiltinError {
     let engine_suffix = selection
         .as_explicit()

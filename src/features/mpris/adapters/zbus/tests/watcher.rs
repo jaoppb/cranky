@@ -6,9 +6,9 @@ use tokio::sync::mpsc;
 
 use super::fake_bus::{FakeBus, mpris_name, player_read, props, reaches, text};
 use crate::features::mpris::adapters::zbus::ZbusMprisAdapter;
-use crate::shared::config::domain::Config;
 use crate::shared::events::signals::SignalHub;
 use crate::shared::events::state::mpris::{MprisState, PlayerName};
+use cranky_config::domain::Config;
 use cranky_dbus::domain::{BusType, Destination, NameOwnerChanged};
 use cranky_dbus::ports::{DbusConnectionError, DbusConnectionPort};
 

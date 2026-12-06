@@ -116,10 +116,7 @@ fn test_popup_config_dto_offset_map() {
     "#;
     let dto: PopupConfigDto = toml::from_str(toml_str).unwrap();
     let domain = dto.into_domain();
-    assert_eq!(
-        domain.behavior(),
-        crate::shared::config::domain::PopupBehavior::PerMonitor
-    );
+    assert_eq!(domain.behavior(), crate::domain::PopupBehavior::PerMonitor);
     assert_eq!(domain.offset().dx(), 4);
     assert_eq!(domain.offset().dy(), 16);
 }
@@ -141,7 +138,7 @@ fn popup_embed_dto_subsurface() {
     let dto: PopupConfigDto = toml::from_str(r#"embed = "subsurface""#).unwrap();
     assert_eq!(
         dto.into_domain().embed(),
-        crate::shared::config::domain::PopupEmbed::Subsurface
+        crate::domain::PopupEmbed::Subsurface
     );
 }
 
@@ -150,7 +147,7 @@ fn popup_embed_dto_defaults_to_composite() {
     let dto: PopupConfigDto = toml::from_str(r#"behavior = "global""#).unwrap();
     assert_eq!(
         dto.into_domain().embed(),
-        crate::shared::config::domain::PopupEmbed::Composite
+        crate::domain::PopupEmbed::Composite
     );
 }
 

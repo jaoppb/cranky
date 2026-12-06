@@ -22,7 +22,7 @@ use crate::adapters::wayland::adapters::wayland::types::{
 };
 use crate::adapters::wayland::composite::CompositeLayers;
 use crate::features::render::layout_engine::domain::{FloatingKind, PopupTarget};
-use crate::shared::config::domain::MarginConfig;
+use cranky_config::domain::MarginConfig;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::{ModuleId, MonitorId};

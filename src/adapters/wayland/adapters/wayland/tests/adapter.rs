@@ -15,8 +15,8 @@ use crate::adapters::wayland::adapters::wayland::command::SurfaceCommand;
 use crate::adapters::wayland::adapters::wayland::state::WaylandState;
 use crate::adapters::wayland::adapters::wayland::surface_handler::handle_cmd;
 use crate::adapters::wayland::ports::DisplayServerPort;
-use crate::shared::config::domain::Config;
 use crate::shared::events::signals::SignalHub;
+use cranky_config::domain::Config;
 
 /// An environment whose home, cache and runtime directories are `/tmp`.
 fn tmp_environment() -> Arc<AppEnvironment> {

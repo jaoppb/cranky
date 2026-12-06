@@ -5,7 +5,7 @@ use super::fixtures::{drain, harness};
 use super::reload::bar_and_clock;
 use crate::app::state::run_loop::{Queued, SignalReceivers, Wakeup};
 use crate::features::control::domain::{ControlCommand, ControlRequest, Reply};
-use crate::shared::config::domain::Config;
+use cranky_config::domain::Config;
 use tokio::sync::{mpsc, oneshot};
 
 /// What the app did with a command: its answer, the registry calls it made, and the display

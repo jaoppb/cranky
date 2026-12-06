@@ -2,8 +2,8 @@
 //! artist or item id.
 
 use super::tests::{collect_texts, get_test_env, init_builtin, render_on};
-use crate::shared::config::domain::Config;
 use crate::shared::events::signals::SignalHub;
+use cranky_config::domain::Config;
 use cranky_primitives::ModuleOptions;
 
 /// Every text the built-in `name` of `engine` renders after a refresh with `hub`.

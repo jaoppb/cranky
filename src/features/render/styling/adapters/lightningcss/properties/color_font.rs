@@ -3,8 +3,8 @@
 use crate::features::render::styling::domain::{
     ComputedStyle, CssWideKeyword, InheritableKeywords, Opacity,
 };
-use crate::shared::config::domain::{FontFamily, FontSize};
 use core::ops::Deref;
+use cranky_config::domain::{FontFamily, FontSize};
 use cranky_primitives::TextAlign;
 use cranky_primitives::color::{Color, DrawingColor};
 use lightningcss::properties::Property;

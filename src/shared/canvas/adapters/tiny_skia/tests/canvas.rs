@@ -5,7 +5,7 @@ use crate::shared::canvas::adapters::tiny_skia::canvas::TinySkiaCosmicCanvas;
 use crate::shared::canvas::ports::canvas::Canvas;
 use crate::shared::canvas::ports::draw::{BorderStroke, PaintTarget, RoundedRect};
 use crate::shared::canvas::ports::text::Font;
-use crate::shared::config::domain::{FontFamily, FontSize};
+use cranky_config::domain::{FontFamily, FontSize};
 use cranky_primitives::color::{Color, DrawingColor};
 use cranky_primitives::geometry::Rect;
 use cranky_primitives::geometry::{LogicalPx, Position, Scale, Size};

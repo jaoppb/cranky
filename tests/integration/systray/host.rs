@@ -7,9 +7,9 @@ use super::tray;
 use crate::cases::{Case, case};
 use crate::support::{Context, Outcome, ensure, ensure_eq, within};
 use cranky::features::systray::adapters::SniAdapter;
-use cranky::shared::config::domain::Config;
 use cranky::shared::events::signals::SignalHub;
 use cranky::shared::events::state::systray::SystrayId;
+use cranky_config::domain::Config;
 use std::sync::Arc;
 
 pub(super) fn cases() -> Vec<Case> {

@@ -1,6 +1,6 @@
 //! The script engine port the builtins loader loads module sources through, and its error.
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::shared::config::domain::{EngineId, FileExtension};
+use cranky_config::domain::{EngineId, FileExtension};
 use thiserror::Error;
 
 /// Failure to compile or set up a module script.

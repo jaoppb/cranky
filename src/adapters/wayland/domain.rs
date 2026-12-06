@@ -1,8 +1,8 @@
 //! The bar's pure model: its laid-out module bounds and slot packing, and which surface a module's
 //! own subsurface is parented to.
-use crate::shared::config::domain::Config;
+use cranky_config::domain::Config;
 #[cfg(test)]
-use crate::shared::config::domain::RootConfig;
+use cranky_config::domain::RootConfig;
 #[cfg(test)]
 use cranky_primitives::DynamicValue;
 #[cfg(test)]

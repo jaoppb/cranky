@@ -7,7 +7,7 @@ use super::readings::{
     CpuUsage, DiskMetric, DiskName, DiskSpace, MemoryBytes, MountPoint, NetworkSpeed, Temperature,
 };
 use super::state::{CpuSample, MetricsState};
-use crate::shared::config::domain::{CpuMode, MetricsConfig, TemperatureMode};
+use cranky_config::domain::{CpuMode, MetricsConfig, TemperatureMode};
 
 #[test]
 fn test_normalize_cpu_usage_0to100() {

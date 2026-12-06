@@ -3,8 +3,8 @@
 
 use super::{Fake, popup_kind, solid};
 use crate::adapters::wayland::adapters::wayland::state::WaylandState;
-use crate::shared::config::domain::PopupEmbed;
 use crate::shared::events::core::{InteractionEvent, PointerButton, PointerEvent, SurfaceKind};
+use cranky_config::domain::PopupEmbed;
 use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
 use cranky_primitives::{ModuleId, MonitorId, Position, Size};
 use tokio::sync::mpsc::UnboundedReceiver as Receiver;

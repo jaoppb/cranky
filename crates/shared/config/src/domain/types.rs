@@ -13,8 +13,9 @@ impl FontFamily {
         Self(family)
     }
 
+    /// The family name as written.
     #[must_use]
-    pub(crate) fn as_str(&self) -> &str {
+    pub fn as_str(&self) -> &str {
         &self.0
     }
 }
@@ -31,53 +32,63 @@ impl FontSize {
         Self(size)
     }
 
+    /// The size in logical pixels.
     #[must_use]
-    pub(crate) const fn value(self) -> f32 {
+    pub const fn value(self) -> f32 {
         self.0
     }
 }
 
+/// The width of a border in logical pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct BorderSize(f32);
+pub struct BorderSize(f32);
 
 impl BorderSize {
+    /// Wraps a border width in logical pixels.
     #[must_use]
-    pub(crate) const fn new(size: f32) -> Self {
+    pub const fn new(size: f32) -> Self {
         Self(size)
     }
 
+    /// The width in logical pixels.
     #[must_use]
-    pub(crate) const fn value(self) -> f32 {
+    pub const fn value(self) -> f32 {
         self.0
     }
 }
 
+/// The corner radius of a border in logical pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
-pub(crate) struct BorderRadius(f32);
+pub struct BorderRadius(f32);
 
 impl BorderRadius {
+    /// Wraps a corner radius in logical pixels.
     #[must_use]
-    pub(crate) const fn new(radius: f32) -> Self {
+    pub const fn new(radius: f32) -> Self {
         Self(radius)
     }
 
+    /// The radius in logical pixels.
     #[must_use]
-    pub(crate) const fn value(self) -> f32 {
+    pub const fn value(self) -> f32 {
         self.0
     }
 }
 
+/// A margin on one side of the bar in logical pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
-pub(crate) struct MarginOffset(i32);
+pub struct MarginOffset(i32);
 
 impl MarginOffset {
+    /// Wraps a margin in logical pixels.
     #[must_use]
-    pub(crate) const fn new(offset: i32) -> Self {
+    pub const fn new(offset: i32) -> Self {
         Self(offset)
     }
 
+    /// The margin in logical pixels.
     #[must_use]
-    pub(crate) const fn value(self) -> i32 {
+    pub const fn value(self) -> i32 {
         self.0
     }
 }
@@ -134,13 +145,15 @@ impl RenderingMode {
 pub struct EngineId(String);
 
 impl EngineId {
+    /// Wraps an engine name as written.
     #[must_use]
-    pub(crate) fn new(id: impl Into<String>) -> Self {
+    pub fn new(id: impl Into<String>) -> Self {
         Self(id.into())
     }
 
+    /// The engine name as written.
     #[must_use]
-    pub(crate) fn as_str(&self) -> &str {
+    pub fn as_str(&self) -> &str {
         &self.0
     }
 }
@@ -151,17 +164,20 @@ impl std::fmt::Display for EngineId {
     }
 }
 
+/// A script file extension, such as `lua` or `rhai`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub(crate) struct FileExtension(String);
+pub struct FileExtension(String);
 
 impl FileExtension {
+    /// Wraps an extension as given.
     #[must_use]
-    pub(crate) fn new(ext: impl Into<String>) -> Self {
+    pub fn new(ext: impl Into<String>) -> Self {
         Self(ext.into())
     }
 
+    /// The extension as given.
     #[must_use]
-    pub(crate) fn as_str(&self) -> &str {
+    pub fn as_str(&self) -> &str {
         &self.0
     }
 }
@@ -190,8 +206,9 @@ impl EngineSelection {
         matches!(self, Self::Auto)
     }
 
+    /// The pinned engine, or `None` when the engine is chosen automatically.
     #[must_use]
-    pub(crate) const fn as_explicit(&self) -> Option<&EngineId> {
+    pub const fn as_explicit(&self) -> Option<&EngineId> {
         match self {
             Self::Explicit(id) => Some(id),
             Self::Auto => None,

@@ -9,7 +9,7 @@ use crate::features::render::styling::domain::{
 };
 use crate::features::render::styling::ports::{CssParserPort, ParsedStyleSheetPort};
 use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
-use crate::shared::config::domain::BorderRadius;
+use cranky_config::domain::BorderRadius;
 use cranky_primitives::color::{Color, DrawingColor};
 
 /// The sheet the structural pseudo-class tests read: one `.item` rule per pseudo-class.

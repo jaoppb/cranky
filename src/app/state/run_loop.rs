@@ -8,8 +8,8 @@ use crate::features::control::domain::ControlRequest;
 use crate::features::module_runtime::ports::LayoutEvent;
 use crate::features::render::layout_engine::domain::DisplayCommand;
 use crate::features::render::vdom::domain::UiCommand;
-use crate::shared::config::domain::Config;
 use crate::shared::events::signals::{HyprlandState, SignalHub};
+use cranky_config::domain::Config;
 use cranky_primitives::MonitorId;
 use cranky_primitives::geometry::Scale;
 use std::collections::HashMap;
@@ -217,8 +217,8 @@ impl<
 #[cfg(test)]
 mod tests {
     use super::SignalReceivers;
-    use crate::shared::config::domain::Config;
     use crate::shared::events::signals::SignalHub;
+    use cranky_config::domain::Config;
 
     /// With every signal sender gone, waiting for a signal change never resolves (rather than
     /// panicking on a `select!` with every branch disabled), so the run loop keeps waiting on

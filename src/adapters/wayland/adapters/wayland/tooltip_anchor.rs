@@ -128,7 +128,7 @@ mod tests {
     use crate::adapters::wayland::adapters::wayland::state::WaylandState;
     use crate::adapters::wayland::adapters::wayland::tests::fixture::{Fake, solid};
     use crate::features::render::layout_engine::domain::FloatingKind;
-    use crate::shared::config::domain::PopupEmbed;
+    use cranky_config::domain::PopupEmbed;
     use cranky_primitives::geometry::Size;
     use cranky_primitives::{ModuleId, MonitorId};
 

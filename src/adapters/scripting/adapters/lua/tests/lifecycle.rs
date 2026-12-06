@@ -1,17 +1,17 @@
 use crate::adapters::scripting::adapters::lua::LuaModule;
 use crate::features::module_runtime::ports::AnyModulePort;
 use crate::features::render::vdom::domain::{NodeTag, VNode, VNodeKind};
-use crate::shared::config::domain::ModuleConfig;
 use crate::shared::events::signals::SignalHub;
 use crate::shared::events::state::systray::{
     Destination, ObjectPath, SystrayId, SystrayItem, SystrayState, SystrayStatus, Title,
 };
+use cranky_config::domain::ModuleConfig;
 use cranky_primitives::MonitorId;
 
 /// `module` initialised with `options` and the default configuration.
 fn initialised(mut module: LuaModule, options: cranky_primitives::ModuleOptions) -> LuaModule {
     let module_config = ModuleConfig::new(module.name.as_str().into(), options);
-    let config = crate::shared::config::domain::Config::default();
+    let config = cranky_config::domain::Config::default();
     module.init(&module_config, &config).expect("Init failed");
     module
 }
@@ -54,7 +54,7 @@ fn systray_item(icon: Option<crate::shared::events::state::systray::SystrayIcon>
 /// after checking the layout holds one flex item.
 fn rendered_systray_item_tags(item: SystrayItem) -> Vec<NodeTag> {
     let mut module = init_built_in("systray", cranky_primitives::ModuleOptions::default());
-    let hub = SignalHub::new(crate::shared::config::domain::Config::default());
+    let hub = SignalHub::new(cranky_config::domain::Config::default());
     let mut map = std::collections::BTreeMap::new();
     map.insert(item.id().clone(), item);
     hub.systray_tx().send(SystrayState::new(map)).unwrap();
@@ -106,7 +106,7 @@ fn test_calendar_lua_config_monday() {
     );
     let mut module = init_built_in("calendar", cranky_primitives::ModuleOptions::new(opts));
 
-    let hub = SignalHub::new(crate::shared::config::domain::Config::default());
+    let hub = SignalHub::new(cranky_config::domain::Config::default());
     // 2026-09-01T12:00:00Z
     let test_time = cranky_time::LocalTime::utc(1_788_264_000);
     hub.time_tx().send(test_time).unwrap();
@@ -140,7 +140,7 @@ fn test_time_signal_is_whole_second_rfc_3339_with_a_numeric_offset() {
         cranky_primitives::ModuleOptions::default(),
     );
 
-    let hub = SignalHub::new(crate::shared::config::domain::Config::default());
+    let hub = SignalHub::new(cranky_config::domain::Config::default());
     // 2026-11-18T11:06:40Z, three hours west of UTC.
     let instant = std::time::UNIX_EPOCH
         .checked_add(std::time::Duration::from_secs(1_795_000_000))

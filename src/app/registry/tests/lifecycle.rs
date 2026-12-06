@@ -5,7 +5,7 @@ use super::{LoadedBar, TestRegistryPort, loaded, test_deps};
 use crate::features::module_runtime::ports::{
     LayoutSender, LazySite, ModuleRegistryPort, RegistryLoadError,
 };
-use crate::shared::config::domain::ModuleConfig;
+use cranky_config::domain::ModuleConfig;
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::{
     ChildBounds, LayoutSurface, ModuleInstanceId, ModuleKey, ModuleName, ModuleOptions, MonitorId,

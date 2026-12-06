@@ -97,7 +97,7 @@ impl BootChannels {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::config::domain::Config;
+    use cranky_config::domain::Config;
 
     #[test]
     fn test_every_channel_holds_a_hundred_messages() {

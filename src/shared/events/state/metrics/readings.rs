@@ -1,7 +1,7 @@
 //! Metric value types, the sensors a temperature is picked from, and the per-interface network
 //! rates.
 use super::command::NetworkMetrics;
-use crate::shared::config::domain::TemperatureMode;
+use cranky_config::domain::TemperatureMode;
 use serde::{Deserialize, Serialize};
 use std::ops::RangeInclusive;
 use std::time::Duration;

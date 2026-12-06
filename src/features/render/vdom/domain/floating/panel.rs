@@ -2,7 +2,7 @@
 //! zone, keyboard interactivity).
 use super::anchor::{ExclusiveZone, KeyboardInteractivity, PanelAnchor, PanelLayer};
 use crate::features::render::vdom::domain::VNode;
-use crate::shared::config::domain::MarginConfig;
+use cranky_config::domain::MarginConfig;
 use serde::Deserialize;
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]

@@ -2,7 +2,7 @@
 
 use crate::adapters::wayland::domain::AppReadModel;
 use crate::adapters::wayland::ports::MonitorBar;
-use crate::shared::config::domain::{
+use cranky_config::domain::{
     Config, CreatePartialRootConfigCommand, PartialRootConfig, RootConfig,
 };
 use cranky_primitives::geometry::{BarHeight, BarWidth, Size};

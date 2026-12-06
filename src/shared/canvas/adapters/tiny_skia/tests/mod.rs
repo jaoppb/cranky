@@ -20,7 +20,7 @@ fn sans_canvas<'a>(
     pixmap: &'a mut tiny_skia::Pixmap,
     fonts: &'a mut super::canvas::FontCache,
 ) -> super::canvas::TinySkiaCosmicCanvas<'a> {
-    use crate::shared::config::domain::{FontFamily, FontSize};
+    use cranky_config::domain::{FontFamily, FontSize};
     let font = crate::shared::canvas::ports::text::Font::new(
         FontFamily::new("sans-serif".to_string()),
         FontSize::new(14.0),

@@ -4,7 +4,7 @@ use crate::features::render::vdom::domain::{
     AnchorDirection, ExclusiveZone, KeyboardInteractivity, PanelLayer, PanelSpec, PopupOffset,
     PopupSpec, VNode,
 };
-use crate::shared::config::domain::{AxisMargins, MarginConfig, MarginOffset};
+use cranky_config::domain::{AxisMargins, MarginConfig, MarginOffset};
 
 /// The node `ui.text` returns with the extra props `props`.
 fn text_with(props: &str) -> VNode {

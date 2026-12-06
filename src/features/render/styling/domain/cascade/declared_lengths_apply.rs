@@ -6,7 +6,7 @@ use super::declared_length::DeclaredLength;
 use super::declared_lengths::DeclaredLengths;
 use super::declared_parts::Cascade;
 use crate::features::render::layout_engine::domain::{BoxMargin, Gap};
-use crate::shared::config::domain::{AxisMargins, BorderRadius, BorderSize, FontSize};
+use cranky_config::domain::{AxisMargins, BorderRadius, BorderSize, FontSize};
 
 /// The two font sizes a font-relative length resolves against: the element's own (the `em`
 /// base) and the root element's (the `rem` base).

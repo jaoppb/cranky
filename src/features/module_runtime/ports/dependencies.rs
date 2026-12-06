@@ -4,8 +4,8 @@ use super::layout::LayoutEventSender;
 use crate::features::module_runtime::ports::DynSurfaceManager;
 use crate::features::render::layout_engine::domain::DisplayCommandSender;
 use crate::features::render::vdom::domain::UiCommandSender;
-use crate::shared::config::domain::Config;
 use crate::shared::events::signals::SignalHub;
+use cranky_config::domain::Config;
 use std::sync::Arc;
 
 /// The three channels a module actor sends through: layout events and UI commands to the app,

@@ -252,7 +252,7 @@ mod floating_composite_tests {
         Fake, committed_bytes, popup_kind, solid,
     };
     use crate::adapters::wayland::composite::CompositeLayers;
-    use crate::shared::config::domain::PopupEmbed;
+    use cranky_config::domain::PopupEmbed;
     use cranky_primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
     use cranky_primitives::{ModuleId, MonitorId, PopupOffset, Position, Size};
 
@@ -482,7 +482,7 @@ mod floating_render_tests {
         AnchorInfo, FloatingParentRole,
     };
     use crate::adapters::wayland::adapters::wayland::tests::fixture::Fake;
-    use crate::shared::config::domain::PopupEmbed;
+    use cranky_config::domain::PopupEmbed;
     use cranky_primitives::{MonitorId, PopupOffset};
     use wayland_client::Proxy;
 

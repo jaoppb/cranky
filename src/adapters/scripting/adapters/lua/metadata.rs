@@ -4,15 +4,15 @@ use crate::adapters::scripting::adapters::subscriptions::{
 };
 use crate::features::module_runtime::ports::ModuleInitError;
 use crate::features::render::styling::domain::StyleSheetName;
-use crate::shared::config::domain::{ModuleConfig, RootConfig};
 use crate::shared::events::signals::SignalKind;
+use cranky_config::domain::{ModuleConfig, RootConfig};
 use cranky_dbus::domain::{DBusSubscription, Destination, Interface, Member, Path};
 use mlua::{Function, Lua};
 
 pub(super) fn setup_config_tables(
     lua: &Lua,
     config: &ModuleConfig,
-    full_config: &crate::shared::config::domain::Config,
+    full_config: &cranky_config::domain::Config,
 ) -> Result<(), ModuleInitError> {
     let globals = lua.globals();
     let config_table = config_table(lua, &globals).map_err(|error| script_error(&error))?;

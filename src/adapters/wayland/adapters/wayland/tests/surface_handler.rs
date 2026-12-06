@@ -10,7 +10,7 @@ use crate::adapters::wayland::adapters::wayland::tests::fixture::{
 };
 use crate::adapters::wayland::ports::DisplayServerError;
 use crate::features::module_runtime::ports::SurfaceParent;
-use crate::shared::config::domain::PopupEmbed;
+use cranky_config::domain::PopupEmbed;
 use cranky_primitives::geometry::{Position, Size};
 use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::render::{ModuleFrame, PlacedBuffer};

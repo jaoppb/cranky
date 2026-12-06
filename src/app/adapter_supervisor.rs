@@ -1,7 +1,7 @@
 use crate::features::metrics::adapters::SysinfoAdapter;
 use crate::features::workspaces::adapters::hyprland::HyprlandAdapter;
-use crate::shared::config::domain::MetricsConfig;
 use crate::shared::events::signals::{SignalHub, SignalKind};
+use cranky_config::domain::MetricsConfig;
 use cranky_dbus::ports::DbusConnectionPort;
 use cranky_env::domain::AppEnvironment;
 use std::collections::HashSet;
@@ -152,7 +152,7 @@ fn log_mpris_start_failed(error: &cranky_dbus::ports::DbusConnectionError) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::config::domain::Config;
+    use cranky_config::domain::Config;
     use cranky_dbus::ports::DisconnectedBus;
 
     fn test_env() -> Arc<AppEnvironment> {

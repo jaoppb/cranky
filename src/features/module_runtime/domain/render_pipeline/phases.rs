@@ -164,7 +164,7 @@ impl<M: TextMeasurer> TextMeasurer for ModuleSizeMeasurer<'_, M> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::config::domain::{FontFamily, FontSize};
+    use cranky_config::domain::{FontFamily, FontSize};
 
     /// Reports the font it was asked for: the family name's length wide and the size tall.
     struct FontEcho;

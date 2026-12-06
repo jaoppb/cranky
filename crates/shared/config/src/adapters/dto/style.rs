@@ -1,8 +1,6 @@
 use serde::Deserialize;
 
-use crate::shared::config::domain::{
-    self, BorderRadius, BorderSize, FontFamily, FontSize, PaddingOffset,
-};
+use crate::domain::{self, BorderRadius, BorderSize, FontFamily, FontSize, PaddingOffset};
 use cranky_primitives::color::DrawingColor;
 
 use super::root::default_timebased_duration_ms;

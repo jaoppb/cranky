@@ -145,9 +145,9 @@ mod dispatch_seat_tests {
     use crate::adapters::wayland::adapters::wayland::tests::fixture::pointer::{
         LEFT, PRESSED, RELEASED, child, clicks, drain, enter, leave, motion, popup,
     };
-    use crate::shared::config::domain::PopupEmbed;
     use crate::shared::events::core::PointerEvent;
     use crate::shared::events::core::{PointerSerial, ScrollAxis, ScrollDelta, SurfaceKind};
+    use cranky_config::domain::PopupEmbed;
     use wayland_client::WEnum;
     use wayland_client::protocol::wl_pointer::{self, Axis};
     use wayland_client::protocol::wl_seat::Capability;

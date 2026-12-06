@@ -13,18 +13,21 @@ pub struct ModulesConfig {
 }
 
 impl ModulesConfig {
+    /// Wraps the module tables as given.
     #[must_use]
-    pub(crate) const fn new(modules: HashMap<ModuleName, ModuleConfig>) -> Self {
+    pub const fn new(modules: HashMap<ModuleName, ModuleConfig>) -> Self {
         Self { modules }
     }
 
+    /// The configuration of the module named `name`, if the config has one.
     #[must_use]
-    pub(crate) fn get(&self, name: &ModuleName) -> Option<&ModuleConfig> {
+    pub fn get(&self, name: &ModuleName) -> Option<&ModuleConfig> {
         self.modules.get(name)
     }
 
+    /// Every configured module by name.
     #[must_use]
-    pub(crate) const fn modules(&self) -> &HashMap<ModuleName, ModuleConfig> {
+    pub const fn modules(&self) -> &HashMap<ModuleName, ModuleConfig> {
         &self.modules
     }
 }
@@ -80,28 +83,32 @@ impl ModuleConfig {
 
     /// This entry with its `engine` key applied.
     #[must_use]
-    pub(crate) fn with_engine(mut self, engine: EngineSelection) -> Self {
+    pub fn with_engine(mut self, engine: EngineSelection) -> Self {
         self.engine = engine;
         self
     }
 
+    /// The module's name.
     #[must_use]
-    pub(crate) const fn name(&self) -> &ModuleName {
+    pub const fn name(&self) -> &ModuleName {
         &self.name
     }
 
+    /// Whether the module is switched on.
     #[must_use]
-    pub(crate) const fn is_enabled(&self) -> bool {
+    pub const fn is_enabled(&self) -> bool {
         matches!(self.enablement, Enablement::Enabled)
     }
 
+    /// Which scripting engine runs the module.
     #[must_use]
-    pub(crate) const fn engine(&self) -> &EngineSelection {
+    pub const fn engine(&self) -> &EngineSelection {
         &self.engine
     }
 
+    /// The options the module was configured with.
     #[must_use]
-    pub(crate) const fn options(&self) -> &ModuleOptions {
+    pub const fn options(&self) -> &ModuleOptions {
         &self.options
     }
 }

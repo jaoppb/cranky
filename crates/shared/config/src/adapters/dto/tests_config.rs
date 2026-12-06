@@ -34,28 +34,28 @@ const FULL_CONFIG: &str = r#"
 
 struct AnyFamily;
 
-impl crate::shared::config::ports::FontValidatorPort for AnyFamily {
+impl crate::ports::FontValidatorPort for AnyFamily {
     fn is_valid_family(&self, _family: &str) -> bool {
         true
     }
 }
 
-fn parse_config(toml_str: &str) -> Result<crate::shared::config::domain::Config, toml::de::Error> {
+fn parse_config(toml_str: &str) -> Result<crate::domain::Config, toml::de::Error> {
     let dto: ConfigDto = toml::from_str(toml_str)?;
     Ok(dto.into_domain(&AnyFamily))
 }
 
 /// The `[top, bottom, left, right]` offsets of `margin`.
-fn sides(margin: &crate::shared::config::domain::MarginConfig) -> [i32; 4] {
+fn sides(margin: &crate::domain::MarginConfig) -> [i32; 4] {
     [margin.top(), margin.bottom(), margin.left(), margin.right()]
-        .map(crate::shared::config::domain::MarginOffset::value)
+        .map(crate::domain::MarginOffset::value)
 }
 
 /// The module `name` of `config`, if it has one.
 fn module<'config>(
-    config: &'config crate::shared::config::domain::Config,
+    config: &'config crate::domain::Config,
     name: &str,
-) -> Option<&'config crate::shared::config::domain::ModuleConfig> {
+) -> Option<&'config crate::domain::ModuleConfig> {
     config
         .modules()
         .get(&cranky_primitives::ModuleName::new(name))
@@ -70,7 +70,7 @@ fn config_dto_carries_every_table_into_the_domain() {
     assert_eq!(root.height().value(), 42);
     assert_eq!(
         root.vertical_alignment(),
-        crate::shared::config::domain::VerticalAlignment::Bottom
+        crate::domain::VerticalAlignment::Bottom
     );
     assert_eq!(sides(root.margin()), [1, 2, 3, 4]);
     assert!(root.options().get("left").is_some());
@@ -95,7 +95,7 @@ fn config_dto_carries_the_module_tables_into_the_domain() {
         clock
             .engine()
             .as_explicit()
-            .map(crate::shared::config::domain::EngineId::as_str),
+            .map(crate::domain::EngineId::as_str),
         Some("rhai")
     );
     assert!(clock.options().get("format").is_some());
@@ -108,11 +108,11 @@ fn config_dto_carries_the_metrics_tooltip_and_popup_tables_into_the_domain() {
     assert_eq!(config.metrics().update_interval_ms().value(), 2500);
     assert_eq!(
         config.tooltip().padding(),
-        crate::shared::config::domain::PaddingOffset::new(9)
+        crate::domain::PaddingOffset::new(9)
     );
     assert_eq!(
         config.popup().behavior(),
-        crate::shared::config::domain::PopupBehavior::PerMonitor
+        crate::domain::PopupBehavior::PerMonitor
     );
 }
 
@@ -148,7 +148,7 @@ fn config_dto_enables_modules_on_the_auto_engine_unless_told_otherwise() {
         assert!(module.is_enabled(), "{name} should be enabled");
         assert_eq!(
             module.engine(),
-            &crate::shared::config::domain::EngineSelection::Auto,
+            &crate::domain::EngineSelection::Auto,
             "{name} should pick its engine automatically"
         );
         assert!(

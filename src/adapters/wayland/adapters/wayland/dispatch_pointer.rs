@@ -328,7 +328,7 @@ mod dispatch_pointer_tests {
         motion, owner, popup,
     };
     use crate::adapters::wayland::adapters::wayland::tests::fixture::{Fake, popup_kind};
-    use crate::shared::config::domain::PopupEmbed;
+    use cranky_config::domain::PopupEmbed;
     use cranky_primitives::{ModuleId, MonitorId};
 
     #[test]
@@ -493,10 +493,10 @@ mod dispatch_pointer_button_tests {
         leave, motion, owner, popup, press, release,
     };
     use crate::adapters::wayland::adapters::wayland::tests::fixture::{Fake, popup_kind, solid};
-    use crate::shared::config::domain::PopupEmbed;
     use crate::shared::events::core::{
         PointerEvent, PointerSerial, ScrollAxis, ScrollDelta, SurfaceKind,
     };
+    use cranky_config::domain::PopupEmbed;
     use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
     use cranky_primitives::{ModuleId, MonitorId, Position};
     use wayland_client::WEnum;

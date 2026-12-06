@@ -10,7 +10,7 @@ use crate::adapters::wayland::adapters::wayland::tests::fixture::{
     Fake, popup_kind, show_request as request, solid,
 };
 use crate::features::render::layout_engine::domain::{FloatingKind, PopupTarget, ShowFloating};
-use crate::shared::config::domain::PopupEmbed;
+use cranky_config::domain::PopupEmbed;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::{ModuleId, MonitorId, PopupOffset};
 

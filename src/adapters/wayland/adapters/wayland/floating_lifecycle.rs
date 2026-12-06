@@ -289,9 +289,9 @@ mod floating_setup_tests {
         Fake, lose_runtime_dir, popup_kind, solid,
     };
     use crate::features::render::layout_engine::domain::PopupTarget;
-    use crate::shared::config::domain::PopupEmbed;
     use crate::shared::events::core::PointerSerial;
     use crate::shared::events::core::SurfaceKind;
+    use cranky_config::domain::PopupEmbed;
     use cranky_primitives::{ModuleId, MonitorId, PopupOffset};
 
     /// `xdg_popup.grab`.
@@ -475,8 +475,8 @@ mod floating_teardown_tests {
     use crate::adapters::wayland::adapters::wayland::tests::fixture::{Fake, popup_kind, solid};
     use crate::adapters::wayland::composite::CompositeLayers;
     use crate::features::render::layout_engine::domain::PopupTarget;
-    use crate::shared::config::domain::PopupEmbed;
     use crate::shared::events::core::SurfaceKind;
+    use cranky_config::domain::PopupEmbed;
     use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
     use cranky_primitives::{ModuleId, MonitorId, Position, Size};
 
@@ -666,7 +666,7 @@ mod floating_update_tests {
     };
     use crate::features::render::layout_engine::domain::FloatingKind;
     use crate::features::render::layout_engine::domain::PopupTarget;
-    use crate::shared::config::domain::PopupEmbed;
+    use cranky_config::domain::PopupEmbed;
     use cranky_primitives::geometry::Size;
     use cranky_primitives::{ModuleId, MonitorId, PopupOffset};
 

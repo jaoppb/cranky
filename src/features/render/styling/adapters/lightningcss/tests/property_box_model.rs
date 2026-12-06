@@ -1,7 +1,7 @@
 use super::declared;
 use crate::features::render::layout_engine::domain::BoxMargin;
 use crate::features::render::styling::domain::{ComputedStyle, CssLength};
-use crate::shared::config::domain::AxisMargins;
+use cranky_config::domain::AxisMargins;
 
 type Sides = fn(&ComputedStyle) -> Option<&BoxMargin>;
 

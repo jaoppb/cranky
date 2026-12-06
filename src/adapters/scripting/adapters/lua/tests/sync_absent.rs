@@ -2,8 +2,8 @@
 //! `value or fallback` applies.
 use super::support::api_state;
 use crate::adapters::scripting::adapters::lua::sync::LuaStateSynchronizer;
-use crate::shared::config::domain::Config;
 use crate::shared::events::signals::{SignalHub, SignalKind};
+use cranky_config::domain::Config;
 
 /// A hub whose one MPRIS player has no track name, artist or album art.
 fn hub_with_a_bare_player() -> SignalHub {

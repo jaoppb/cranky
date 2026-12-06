@@ -115,7 +115,7 @@ fn claim_systray(supervisor: &mut AdapterSupervisor, active_signals: &HashSet<Si
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::config::domain::Config;
+    use cranky_config::domain::Config;
     use cranky_dbus::ports::DisconnectedBus;
 
     /// A supervisor over a fresh hub and a bus that refuses every call.

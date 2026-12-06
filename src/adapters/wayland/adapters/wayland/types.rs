@@ -2,7 +2,7 @@
 use super::floating_anchor::ChildPlacement;
 use crate::adapters::wayland::adapters::shm::ShmBuffer;
 use crate::adapters::wayland::composite::CompositeLayers;
-use crate::shared::config::domain::MarginConfig;
+use cranky_config::domain::MarginConfig;
 use cranky_primitives::ModuleId;
 use cranky_primitives::geometry::{Position, Size};
 use cranky_primitives::render::RenderBuffer;

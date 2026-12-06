@@ -1,7 +1,7 @@
 use super::applied;
 use crate::features::render::styling::adapters::lightningcss::properties::color_font::apply_color_and_font;
 use crate::features::render::styling::domain::Opacity;
-use crate::shared::config::domain::{FontFamily, FontSize};
+use cranky_config::domain::{FontFamily, FontSize};
 use cranky_primitives::TextAlign;
 use cranky_primitives::color::{Color, DrawingColor};
 

@@ -43,7 +43,7 @@ impl RootConfig {
 
     /// These settings with the bar height replaced.
     #[must_use]
-    pub(crate) const fn with_height(mut self, height: BarHeight) -> Self {
+    pub const fn with_height(mut self, height: BarHeight) -> Self {
         self.height = height;
         self
     }
@@ -67,20 +67,21 @@ impl RootConfig {
 
     /// These settings with the `[root.unfocused]` overrides replaced.
     #[must_use]
-    pub(crate) const fn with_unfocused(mut self, unfocused: Option<PartialRootConfig>) -> Self {
+    pub const fn with_unfocused(mut self, unfocused: Option<PartialRootConfig>) -> Self {
         self.unfocused = unfocused;
         self
     }
 
     /// These settings with the remaining `[root]` keys replaced.
     #[must_use]
-    pub(crate) fn with_options(mut self, options: ModuleOptions) -> Self {
+    pub fn with_options(mut self, options: ModuleOptions) -> Self {
         self.options = options;
         self
     }
 
+    /// The module name of the root, `bar` by default.
     #[must_use]
-    pub(crate) const fn name(&self) -> &ModuleName {
+    pub const fn name(&self) -> &ModuleName {
         &self.name
     }
 
@@ -111,8 +112,9 @@ impl RootConfig {
         &self.options
     }
 
+    /// This root with the `[root.unfocused]` overrides applied, as shown on a monitor without focus.
     #[must_use]
-    pub(crate) fn as_unfocused(&self) -> Self {
+    pub fn as_unfocused(&self) -> Self {
         let mut base = self.clone();
         let Some(unfocused) = &self.unfocused else {
             return base;
@@ -130,22 +132,26 @@ impl RootConfig {
     }
 }
 
+/// The root settings an `[root.unfocused]` table overrides, each `None` when it leaves it alone.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct PartialRootConfig {
+pub struct PartialRootConfig {
     height: Option<BarHeight>,
     vertical_alignment: Option<VerticalAlignment>,
     margin: Option<PartialMarginConfig>,
 }
 
-pub(crate) struct CreatePartialRootConfigCommand {
+#[derive(Debug)]
+/// The settings a `PartialRootConfig` is built from.
+pub struct CreatePartialRootConfigCommand {
     height: Option<BarHeight>,
     vertical_alignment: Option<VerticalAlignment>,
     margin: Option<PartialMarginConfig>,
 }
 
 impl CreatePartialRootConfigCommand {
+    /// Gathers the overrides of the bar's height, vertical alignment and margin.
     #[must_use]
-    pub(crate) const fn new(
+    pub const fn new(
         height: Option<BarHeight>,
         vertical_alignment: Option<VerticalAlignment>,
         margin: Option<PartialMarginConfig>,
@@ -159,8 +165,9 @@ impl CreatePartialRootConfigCommand {
 }
 
 impl PartialRootConfig {
+    /// Builds the overrides from `cmd`.
     #[must_use]
-    pub(crate) const fn new(cmd: CreatePartialRootConfigCommand) -> Self {
+    pub const fn new(cmd: CreatePartialRootConfigCommand) -> Self {
         Self {
             height: cmd.height,
             vertical_alignment: cmd.vertical_alignment,
@@ -168,16 +175,19 @@ impl PartialRootConfig {
         }
     }
 
+    /// The overriding height, if any.
     #[must_use]
-    pub(crate) const fn height(&self) -> Option<BarHeight> {
+    pub const fn height(&self) -> Option<BarHeight> {
         self.height
     }
+    /// The overriding vertical alignment, if any.
     #[must_use]
-    pub(crate) const fn vertical_alignment(&self) -> Option<VerticalAlignment> {
+    pub const fn vertical_alignment(&self) -> Option<VerticalAlignment> {
         self.vertical_alignment
     }
+    /// The overriding margin, if any.
     #[must_use]
-    pub(crate) const fn margin(&self) -> Option<&PartialMarginConfig> {
+    pub const fn margin(&self) -> Option<&PartialMarginConfig> {
         self.margin.as_ref()
     }
 }

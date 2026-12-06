@@ -2,8 +2,8 @@
 use crate::adapters::scripting::adapters::lua::LuaModule;
 use crate::adapters::scripting::adapters::test_support::{FULL_DBUS_FIELDS, dbus_fields};
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::shared::config::domain::{Config, ModuleConfig};
 use crate::shared::events::signals::SignalKind;
+use cranky_config::domain::{Config, ModuleConfig};
 use cranky_dbus::domain::BusType;
 
 const DBUS_SOURCE: &str = r#"

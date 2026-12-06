@@ -16,7 +16,7 @@ use crate::adapters::wayland::adapters::wayland::tests::fixture::wire::{
 use crate::adapters::wayland::adapters::wayland::tests::fixture::{Fake, popup_kind, solid};
 use crate::features::module_runtime::ports::SurfaceParent;
 use crate::features::render::layout_engine::domain::{FloatingKind, PopupTarget};
-use crate::shared::config::domain::PopupEmbed;
+use cranky_config::domain::PopupEmbed;
 use cranky_primitives::geometry::Position;
 use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
 use cranky_primitives::{ModuleId, MonitorId, PopupOffset};

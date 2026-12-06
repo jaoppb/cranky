@@ -4,7 +4,7 @@ use super::state::{WaylandState, allocate_buffer, bound_global};
 use super::types::{ConfigureGate, WaylandBar};
 use crate::adapters::wayland::adapters::shm::ShmSource;
 use crate::adapters::wayland::ports::DisplayServerError;
-use crate::shared::config::domain::MarginConfig;
+use cranky_config::domain::MarginConfig;
 use cranky_primitives::geometry::Size;
 use std::collections::HashMap;
 use tracing::debug;

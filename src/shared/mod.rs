@@ -2,5 +2,4 @@
 //! hub and the canvas.
 
 pub mod canvas;
-pub mod config;
 pub mod events;

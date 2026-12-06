@@ -179,8 +179,8 @@ mod tests {
     use crate::features::render::styling::adapters::fs_loader::CompositeStyleResolver;
     use crate::features::render::vdom::adapters::DefaultVdomDiffAdapter;
     use crate::features::render::vdom::domain::{ElementSelectors, Interactions, UiCommand, VNode};
-    use crate::shared::config::domain::Config;
     use crate::shared::events::signals::{HyprlandState, SignalKind};
+    use cranky_config::domain::Config;
     use cranky_primitives::SizeConstraint;
     use cranky_primitives::geometry::{Position, Rect, Size};
 

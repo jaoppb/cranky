@@ -3,10 +3,10 @@
 use super::support::api_state;
 use crate::adapters::scripting::adapters::lua::sync::LuaStateSynchronizer;
 use crate::adapters::scripting::adapters::test_support::hub_with_monitors;
-use crate::shared::config::domain::Config;
 use crate::shared::events::signals::{SignalHub, SignalKind};
 use crate::shared::events::state::mpris::{MprisState, PlayerName};
 use crate::shared::events::state::workspaces::MonitorName;
+use cranky_config::domain::Config;
 use mlua::Lua;
 
 /// A hub whose Hyprland focus, MPRIS player and `DBus` properties are set.

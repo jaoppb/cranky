@@ -5,7 +5,7 @@ use crate::features::render::styling::domain::{ComputedStyle, Orientation};
 use crate::shared::canvas::ports::canvas::Canvas;
 use crate::shared::canvas::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
 use crate::shared::canvas::ports::text::{TextFont, TextPlacement, TextRun};
-use crate::shared::config::domain::BorderRadius;
+use cranky_config::domain::BorderRadius;
 use cranky_primitives::TextAlignment;
 use cranky_primitives::color::DrawingColor;
 use cranky_primitives::geometry::{LogicalPx, Position, Rect};
@@ -211,9 +211,7 @@ mod tests {
     use crate::features::render::styling::domain::{ComputedStyle, Orientation, ProgressValue};
     use crate::features::render::vdom::domain::{NodePath, SurfaceSpace, TextContent};
     use crate::shared::canvas::ports::canvas::{CanvasCall, RecordingCanvas};
-    use crate::shared::config::domain::{
-        AxisMargins, BorderRadius, BorderSize, FontFamily, FontSize,
-    };
+    use cranky_config::domain::{AxisMargins, BorderRadius, BorderSize, FontFamily, FontSize};
     use cranky_primitives::BinaryData;
     use cranky_primitives::color::{Color, DrawingColor};
     use cranky_primitives::geometry::{Position, Rect, Size};

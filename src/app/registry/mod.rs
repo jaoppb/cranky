@@ -1,4 +1,4 @@
-use crate::shared::config::domain::ModuleConfig;
+use cranky_config::domain::ModuleConfig;
 
 use crate::features::module_runtime::ports::{AnyModulePort, ModuleRegistryPort};
 
@@ -192,7 +192,7 @@ impl ModuleRegistry {
     fn load_single_module(
         &mut self,
         config: &ModuleConfig,
-        full_config: &crate::shared::config::domain::Config,
+        full_config: &cranky_config::domain::Config,
     ) -> Result<LoadedModule, crate::features::module_runtime::ports::RegistryLoadError> {
         let id = self.mint_module_id();
         let module = self.instantiate_module(config, full_config)?;
@@ -226,7 +226,7 @@ impl ModuleRegistry {
     fn instantiate_module(
         &self,
         config: &ModuleConfig,
-        full_config: &crate::shared::config::domain::Config,
+        full_config: &cranky_config::domain::Config,
     ) -> Result<Box<dyn AnyModulePort>, crate::features::module_runtime::ports::RegistryLoadError>
     {
         let mut module =
@@ -410,7 +410,7 @@ impl ModuleRegistry {
     fn load_root(
         &mut self,
         root_cfg: &ModuleConfig,
-        config: &crate::shared::config::domain::Config,
+        config: &cranky_config::domain::Config,
     ) -> Result<(), crate::features::module_runtime::ports::RegistryLoadError> {
         let LoadedModule {
             id: root_id,
@@ -430,7 +430,7 @@ impl ModuleRegistry {
     fn load_child(
         &mut self,
         cfg: &ModuleConfig,
-        config: &crate::shared::config::domain::Config,
+        config: &cranky_config::domain::Config,
     ) -> Result<(), crate::features::module_runtime::ports::RegistryLoadError> {
         let LoadedModule { id, module } = self.load_single_module(cfg, config)?;
         self.record_site(
@@ -501,7 +501,7 @@ fn log_style_dependencies(config: &ModuleConfig, id: ModuleId, mod_styles: &[Sty
 /// modules the root's `left`, `center` and `right` name that are not loaded yet, with default
 /// options. `config check` validates this same set.
 pub(in crate::app) fn bar_modules(
-    config: &crate::shared::config::domain::Config,
+    config: &cranky_config::domain::Config,
 ) -> (ModuleConfig, Vec<ModuleConfig>) {
     let root_name = config.root().name();
     let root =
@@ -532,7 +532,7 @@ pub(in crate::app) fn bar_modules(
 /// `right` sections, skipping a section that is not a list and an item
 /// that is not a string.
 fn root_section_module_names(
-    config: &crate::shared::config::domain::Config,
+    config: &cranky_config::domain::Config,
 ) -> impl Iterator<Item = cranky_primitives::ModuleName> + '_ {
     let check_sections = ["left", "center", "right"];
     check_sections
@@ -636,7 +636,7 @@ impl<
 
     fn load(
         &mut self,
-        config: &crate::shared::config::domain::Config,
+        config: &cranky_config::domain::Config,
     ) -> Result<(), crate::features::module_runtime::ports::RegistryLoadError> {
         self.clear();
 

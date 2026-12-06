@@ -10,7 +10,7 @@ mod tests {
     use super::super::inherited::InheritedStyle;
     use crate::features::render::styling::domain::{ComputedStyle, CssLength};
     use crate::features::render::styling::ports::PropertyReparser;
-    use crate::shared::config::domain::{FontFamily, FontSize};
+    use cranky_config::domain::{FontFamily, FontSize};
     use cranky_primitives::TextAlign;
     use cranky_primitives::color::DrawingColor;
     use std::collections::HashMap;

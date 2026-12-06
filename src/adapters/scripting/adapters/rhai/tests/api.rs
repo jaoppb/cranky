@@ -33,11 +33,11 @@ mod tests {
     #[test]
     fn test_rhai_cranky_namespaces_and_aliases() {
         let mut module = RhaiModule::new("test_ns".into(), NAMESPACES_SOURCE).unwrap();
-        let mod_config = crate::shared::config::domain::ModuleConfig::new(
+        let mod_config = cranky_config::domain::ModuleConfig::new(
             "test_ns".into(),
             cranky_primitives::ModuleOptions::default(),
         );
-        let config = crate::shared::config::domain::Config::default();
+        let config = cranky_config::domain::Config::default();
         assert!(module.init(&mod_config, &config).is_ok());
         let node = module.render(&MonitorId::new("DP-1"));
         assert_eq!(

@@ -2,7 +2,7 @@
 //! then the binary.
 
 use super::*;
-use crate::shared::config::domain::{EngineId, EngineSelection};
+use cranky_config::domain::{EngineId, EngineSelection};
 use cranky_primitives::ModuleName;
 use cranky_test_utils::TestHome;
 use std::fs;
@@ -35,11 +35,11 @@ fn clock_text(home: &TestHome, selection: &EngineSelection) -> String {
         BuiltinModules::find_module(&name, selection, home.assets_env().as_ref()).unwrap();
     module
         .init(
-            &crate::shared::config::domain::ModuleConfig::new(
+            &cranky_config::domain::ModuleConfig::new(
                 name,
                 cranky_primitives::ModuleOptions::default(),
             ),
-            &crate::shared::config::domain::Config::default(),
+            &cranky_config::domain::Config::default(),
         )
         .unwrap();
     let node = module.render(&cranky_primitives::MonitorId::new("DP-1"));

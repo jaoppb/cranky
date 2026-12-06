@@ -6,13 +6,13 @@ mod tests {
 
     use futures_util::{FutureExt, StreamExt};
 
-    use crate::shared::config::domain::Config;
     use crate::shared::events::core::{PointerEvent, SurfaceKind};
     use crate::shared::events::signals::hub::SignalHub;
     use crate::shared::events::signals::hub::SignalKind;
     use crate::shared::events::signals::hyprland::HyprlandState;
     use crate::shared::events::state::metrics::MetricsState;
     use crate::shared::events::state::systray::SystrayState;
+    use cranky_config::domain::Config;
     use cranky_dbus::domain::DBusState;
     use cranky_primitives::geometry::Scale;
     use cranky_primitives::{ModuleId, MonitorId};

@@ -34,24 +34,27 @@ impl<T> AxisMargins<T> {
 impl<T: Copy> AxisMargins<T> {
     /// The same margin at both ends.
     #[must_use]
-    pub(crate) const fn both(margin: T) -> Self {
+    pub const fn both(margin: T) -> Self {
         Self::new(margin, margin)
     }
 
+    /// The margin at the start of the axis: top or left.
     #[must_use]
-    pub(crate) const fn start(&self) -> T {
+    pub const fn start(&self) -> T {
         self.start
     }
 
+    /// The margin at the end of the axis: bottom or right.
     #[must_use]
-    pub(crate) const fn end(&self) -> T {
+    pub const fn end(&self) -> T {
         self.end
     }
 }
 
 impl MarginConfig {
+    /// The margins of the bar's four sides from its vertical and horizontal axes.
     #[must_use]
-    pub(crate) const fn new(
+    pub const fn new(
         vertical: AxisMargins<MarginOffset>,
         horizontal: AxisMargins<MarginOffset>,
     ) -> Self {
@@ -63,23 +66,27 @@ impl MarginConfig {
         }
     }
 
+    /// The margin above the bar.
     #[must_use]
-    pub(crate) const fn top(&self) -> MarginOffset {
+    pub const fn top(&self) -> MarginOffset {
         self.top
     }
 
+    /// The margin below the bar.
     #[must_use]
-    pub(crate) const fn bottom(&self) -> MarginOffset {
+    pub const fn bottom(&self) -> MarginOffset {
         self.bottom
     }
 
+    /// The margin left of the bar.
     #[must_use]
-    pub(crate) const fn left(&self) -> MarginOffset {
+    pub const fn left(&self) -> MarginOffset {
         self.left
     }
 
+    /// The margin right of the bar.
     #[must_use]
-    pub(crate) const fn right(&self) -> MarginOffset {
+    pub const fn right(&self) -> MarginOffset {
         self.right
     }
 
@@ -110,8 +117,9 @@ impl MarginConfig {
     }
 }
 
+/// The margins a table overrides, each side `None` when it leaves it alone.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct PartialMarginConfig {
+pub struct PartialMarginConfig {
     top: Option<MarginOffset>,
     bottom: Option<MarginOffset>,
     left: Option<MarginOffset>,

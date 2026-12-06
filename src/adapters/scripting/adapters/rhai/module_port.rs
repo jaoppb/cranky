@@ -9,8 +9,8 @@ use super::module::RhaiModule;
 use super::sync::RhaiStateSynchronizer;
 use crate::features::module_runtime::ports::{AnyModulePort, ModuleInitError};
 use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
-use crate::shared::config::domain::ModuleConfig;
 use crate::shared::events::signals::{SignalHub, SignalKind};
+use cranky_config::domain::ModuleConfig;
 use cranky_primitives::{MonitorId, ScriptMonitorInfo};
 use rhai::{Dynamic, Engine, EvalAltResult, Scope};
 use std::sync::MutexGuard;
@@ -19,7 +19,7 @@ impl AnyModulePort for RhaiModule {
     fn init(
         &mut self,
         config: &ModuleConfig,
-        full_config: &crate::shared::config::domain::Config,
+        full_config: &cranky_config::domain::Config,
     ) -> Result<(), ModuleInitError> {
         let (subs, dbus_subs, styles) = {
             let (mut scope, engine) = self.locked_state();
