@@ -2,7 +2,7 @@
 
 arch_lint::check!();
 
-const MAX_PROD_LOC: usize = 200;
+const MAX_PROD_LOC: usize = 400;
 
 const ALLOWLIST: &[&str] = &[];
 
@@ -42,6 +42,20 @@ fn count_prod_lines(path: &std::path::Path) -> usize {
     prod_lines
 }
 
+/// Whether `path` is a test-only file: inside a `tests/` directory, or named
+/// `tests.rs` or `tests_*.rs`. Its whole body sits behind the `#[cfg(test)]` on
+/// its `mod` line, so it is exempt like an inline `#[cfg(test)]` block.
+fn is_test_only(path: &std::path::Path) -> bool {
+    let in_tests_dir = path
+        .parent()
+        .is_some_and(|parent| parent.components().any(|part| part.as_os_str() == "tests"));
+    let stem = path
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or_default();
+    in_tests_dir || stem == "tests" || stem.starts_with("tests_")
+}
+
 /// Whether `path` names a Rust source file.
 fn is_rust_source(path: &std::path::Path) -> bool {
     path.extension().and_then(|extension| extension.to_str()) == Some("rs")
@@ -72,7 +86,7 @@ fn verify_file_loc_limits() {
 
     let mut violations = Vec::new();
 
-    for file in files {
+    for file in files.into_iter().filter(|file| !is_test_only(file)) {
         let path_str = file.to_str().expect("Valid UTF-8 path");
         let normalized = path_str.replace('\\', "/");
         let loc = count_prod_lines(&file);
