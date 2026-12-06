@@ -3,7 +3,7 @@ use super::sans_canvas;
 use crate::shared::primitives::TextAlignment;
 use crate::shared::primitives::color::{Color, DrawingColor};
 use crate::shared::primitives::geometry::Position;
-use crate::shared::rendering::adapters::tiny_skia::factory::FontCache;
+use crate::shared::rendering::adapters::tiny_skia::canvas::FontCache;
 use crate::shared::rendering::ports::canvas::Canvas;
 use crate::shared::rendering::ports::text::{TextFont, TextPlacement, TextRun};
 use tiny_skia::Pixmap;

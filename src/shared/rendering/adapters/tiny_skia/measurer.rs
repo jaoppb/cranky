@@ -1,8 +1,8 @@
 //! Text measurement with cosmic-text, so layout sizes text with the same fonts the canvas draws it
 //! with.
-use super::shaping::ShapingFont;
+use super::glyph::ShapingFont;
 use crate::shared::primitives::geometry::{PhysicalPx, Scale, Size};
-use crate::shared::rendering::ports::font::Font;
+use crate::shared::rendering::ports::text::Font;
 use crate::shared::rendering::ports::text::TextFont;
 use cosmic_text::FontSystem;
 

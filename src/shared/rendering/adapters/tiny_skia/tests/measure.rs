@@ -3,7 +3,7 @@ use crate::features::layout_engine::domain::TextMeasurer;
 use crate::shared::config::domain::{FontFamily, FontSize};
 use crate::shared::primitives::geometry::{Scale, Size};
 use crate::shared::rendering::adapters::tiny_skia::measurer::CosmicTextMeasurer;
-use crate::shared::rendering::ports::font::Font;
+use crate::shared::rendering::ports::text::Font;
 use crate::shared::rendering::ports::text::TextFont;
 use cosmic_text::FontSystem;
 

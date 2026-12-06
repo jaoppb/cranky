@@ -28,7 +28,7 @@ pub mod test_support {
     use crate::shared::rendering::ports::draw::{
         BorderStroke, PaintTarget, RgbaImage, RoundedRect,
     };
-    use crate::shared::rendering::ports::font::Font;
+    use crate::shared::rendering::ports::text::Font;
     use crate::shared::rendering::ports::text::{TextFont, TextPlacement, TextRun};
 
     pub(crate) struct MockLayoutSender;

@@ -4,11 +4,11 @@ use crate::shared::config::domain::{FontFamily, FontSize};
 use crate::shared::primitives::color::{Color, DrawingColor};
 use crate::shared::primitives::geometry::Rect;
 use crate::shared::primitives::geometry::{LogicalPx, Position, Size};
+use crate::shared::rendering::adapters::tiny_skia::canvas::FontCache;
 use crate::shared::rendering::adapters::tiny_skia::canvas::TinySkiaCosmicCanvas;
-use crate::shared::rendering::adapters::tiny_skia::factory::FontCache;
 use crate::shared::rendering::ports::canvas::Canvas;
 use crate::shared::rendering::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
-use crate::shared::rendering::ports::font::Font;
+use crate::shared::rendering::ports::text::Font;
 use tiny_skia::Pixmap;
 
 fn red() -> DrawingColor {

@@ -14,7 +14,7 @@ use crate::features::vdom::domain::VNode;
 use crate::shared::primitives::geometry::{Position, Size};
 use crate::shared::primitives::{ChildModuleLayout, ChildReport, MonitorId};
 use crate::shared::rendering::ports::canvas::CanvasFactory;
-use crate::shared::rendering::ports::font::Font;
+use crate::shared::rendering::ports::text::Font;
 use floating::floating_layouts;
 
 /// Records what this layout reports to its embedder and returns the change,

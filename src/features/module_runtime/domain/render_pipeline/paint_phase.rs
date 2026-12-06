@@ -5,7 +5,7 @@ use crate::shared::primitives::geometry::{Position, Rect, Scale, Size};
 use crate::shared::primitives::render::RenderBuffer;
 use crate::shared::rendering::ports::canvas::CanvasFactory;
 use crate::shared::rendering::ports::draw::PaintTarget;
-use crate::shared::rendering::ports::font::Font;
+use crate::shared::rendering::ports::text::Font;
 use crate::utils::{f32_to_u32, f64_to_f32};
 
 /// A canvas factory together with the output scale of the monitor its canvases paint for.

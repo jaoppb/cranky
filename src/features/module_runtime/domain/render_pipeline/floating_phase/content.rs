@@ -8,7 +8,7 @@ use crate::shared::primitives::SizeConstraint;
 use crate::shared::primitives::geometry::{Position, Scale};
 use crate::shared::primitives::{ChildSizesMap, MonitorId};
 use crate::shared::rendering::ports::canvas::CanvasFactory;
-use crate::shared::rendering::ports::font::Font;
+use crate::shared::rendering::ports::text::Font;
 use std::collections::HashMap;
 
 /// Last laid-out floating content per monitor, with its child-size snapshot.

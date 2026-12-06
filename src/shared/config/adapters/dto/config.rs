@@ -2,7 +2,7 @@
 use serde::Deserialize;
 
 use crate::shared::config::domain;
-use crate::shared::rendering::ports::font::FontValidatorPort;
+use crate::shared::rendering::ports::text::FontValidatorPort;
 
 use super::module::ModulesConfigDto;
 use super::root::RootConfigDto;
