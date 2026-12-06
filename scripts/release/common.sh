@@ -8,8 +8,16 @@ build_image() {
 	echo "debian:bookworm@sha256:268fb24c39bca92d326dd83ea3abebe4a3f7751c804ffef23bb6d857dd343ff8"
 }
 
-# Everything the scripts write lives here, under the ignored target directory.
+# Everything the scripts write lives here, under the ignored target directory,
+# apart from the local checks, which write to target/release-check.
 readonly OUT_DIR="target/release-artifact"
+
+# The label of every container the scripts start. scripts/release/check.sh
+# sets RELEASE_CHECK_RUN once per run, so an interrupt kills that run's
+# containers and no others.
+container_label() {
+	echo "cranky.release-check=${RELEASE_CHECK_RUN:-none}"
+}
 
 # The workspace version: the first `version` key in Cargo.toml is the one in
 # [workspace.package].

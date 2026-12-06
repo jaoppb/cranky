@@ -24,7 +24,7 @@ mkdir -p "${OUT_DIR}"
 # gives what it wrote the owner of that directory, which is the caller's user
 # whether docker is rootful (CI) or rootless. The toolchain and crate downloads stay
 # there between local runs.
-docker run --rm \
+docker run --rm --label "$(container_label)" \
 	--volume "${PWD}:/src:ro" \
 	--volume "${PWD}/${OUT_DIR}:/out" \
 	--workdir /src \
