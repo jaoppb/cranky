@@ -169,8 +169,20 @@ name = "benchmarks"
 harness = false
 
 # What users install, so it ships no debug info and no symbol table (#82).
+# Fat LTO with one codegen unit is the smallest build measured in #81 (26.5 MB
+# to 21.7 MB) for a slower release build. `panic` stays `unwind`, so a panic
+# in a dependency ends one module's task instead of the bar.
 [profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
 strip = "symbols"
+
+# Line tables keep file:line in backtraces and drop variable info nobody
+# reads in a debugger: faster clean and incremental builds, and a target
+# directory 40% smaller (#81).
+[profile.dev]
+debug = "line-tables-only"
 
 # `just record-profile` builds this: release code with the debug info samply
 # and scripts/analyze_profile.py need to name inlined frames and their lines.
