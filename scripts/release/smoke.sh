@@ -17,7 +17,7 @@ tar -xzf "${tarball}" -C "${unpacked}"
 run_in() {
 	local image=$1 install=$2
 	echo "== ${image}"
-	docker run --rm \
+	docker run --rm --label "$(container_label)" \
 		--volume "${PWD}/${unpacked}:/release:ro" \
 		--volume "${PWD}/scripts/release:/scripts:ro" \
 		"${image}" \
