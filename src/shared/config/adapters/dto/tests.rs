@@ -81,7 +81,7 @@ fn test_json_value_to_dynamic_nested() {
         "nested": { "inner": "val" }
     });
 
-    let DynamicValue::Map(map) = helpers::json_value_to_dynamic(json_value) else {
+    let DynamicValue::Map(map) = root::json_value_to_dynamic(json_value) else {
         panic!("expected map");
     };
     assert_eq!(map.get("null"), Some(&DynamicValue::Null));
