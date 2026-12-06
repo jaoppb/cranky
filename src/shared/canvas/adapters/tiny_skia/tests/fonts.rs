@@ -1,19 +1,19 @@
 //! How the canvas, the measurer and the factory use their target, scale and default font.
 use super::target;
 use crate::features::layout_engine::domain::TextMeasurer;
+use crate::shared::canvas::adapters::tiny_skia::canvas::FontCache;
+use crate::shared::canvas::adapters::tiny_skia::canvas::TinySkiaCanvasFactory;
+use crate::shared::canvas::adapters::tiny_skia::canvas::TinySkiaCosmicCanvas;
+use crate::shared::canvas::adapters::tiny_skia::measurer::CosmicTextMeasurer;
+use crate::shared::canvas::ports::canvas::{Canvas, CanvasFactory};
+use crate::shared::canvas::ports::draw::{BorderStroke, PaintTarget, RgbaImage, RoundedRect};
+use crate::shared::canvas::ports::text::Font;
+use crate::shared::canvas::ports::text::{TextFont, TextPlacement, TextRun};
 use crate::shared::config::domain::{FontFamily, FontSize};
 use crate::shared::primitives::TextAlignment;
 use crate::shared::primitives::color::{Color, DrawingColor};
 use crate::shared::primitives::geometry::Rect;
 use crate::shared::primitives::geometry::{LogicalPx, Position, Scale, Size};
-use crate::shared::rendering::adapters::tiny_skia::canvas::FontCache;
-use crate::shared::rendering::adapters::tiny_skia::canvas::TinySkiaCanvasFactory;
-use crate::shared::rendering::adapters::tiny_skia::canvas::TinySkiaCosmicCanvas;
-use crate::shared::rendering::adapters::tiny_skia::measurer::CosmicTextMeasurer;
-use crate::shared::rendering::ports::canvas::{Canvas, CanvasFactory};
-use crate::shared::rendering::ports::draw::{BorderStroke, PaintTarget, RgbaImage, RoundedRect};
-use crate::shared::rendering::ports::text::Font;
-use crate::shared::rendering::ports::text::{TextFont, TextPlacement, TextRun};
 use cosmic_text::FontSystem;
 use tiny_skia::{Pixmap, PixmapRef};
 

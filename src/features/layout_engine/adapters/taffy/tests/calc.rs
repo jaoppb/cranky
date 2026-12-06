@@ -6,9 +6,9 @@ use crate::features::layout_engine::domain::{
 };
 use crate::features::layout_engine::ports::LayoutEnginePort;
 use crate::features::styling::domain::{ComputedStyle, CssLength};
+use crate::shared::canvas::ports::text::TextFont;
 use crate::shared::primitives::geometry::{Position, Rect, Size};
 use crate::shared::primitives::{ModuleKey, SizeConstraint};
-use crate::shared::rendering::ports::text::TextFont;
 
 struct NoText;
 

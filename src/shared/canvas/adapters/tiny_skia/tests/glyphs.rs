@@ -1,11 +1,11 @@
 //! Pins how glyphs are composited: gradient text, and the alpha of fully covered pixels.
 use super::sans_canvas;
+use crate::shared::canvas::adapters::tiny_skia::canvas::FontCache;
+use crate::shared::canvas::ports::canvas::Canvas;
+use crate::shared::canvas::ports::text::{TextFont, TextPlacement, TextRun};
 use crate::shared::primitives::TextAlignment;
 use crate::shared::primitives::color::{Color, DrawingColor};
 use crate::shared::primitives::geometry::Position;
-use crate::shared::rendering::adapters::tiny_skia::canvas::FontCache;
-use crate::shared::rendering::ports::canvas::Canvas;
-use crate::shared::rendering::ports::text::{TextFont, TextPlacement, TextRun};
 use tiny_skia::Pixmap;
 
 /// A 100x100 pixmap after drawing "MW" at `origin` in a red-to-green gradient at `angle`.

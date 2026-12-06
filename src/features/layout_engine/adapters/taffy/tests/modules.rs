@@ -7,10 +7,10 @@ use crate::features::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use crate::features::layout_engine::domain::{BoxMargin, LayoutRoot, TextMeasurer};
 use crate::features::layout_engine::ports::LayoutEnginePort;
 use crate::features::styling::domain::{ComputedStyle, CssLength};
+use crate::shared::canvas::ports::text::TextFont;
 use crate::shared::config::domain::AxisMargins;
 use crate::shared::primitives::geometry::{Position, Size};
 use crate::shared::primitives::{ModuleKey, SizeConstraint};
-use crate::shared::rendering::ports::text::TextFont;
 
 #[test]
 fn test_calculate_layout_styled_module_with_custom_size() {

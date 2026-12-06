@@ -1,10 +1,10 @@
 //! How the measurer turns shaped lines into a logical size.
 use crate::features::layout_engine::domain::TextMeasurer;
+use crate::shared::canvas::adapters::tiny_skia::measurer::CosmicTextMeasurer;
+use crate::shared::canvas::ports::text::Font;
+use crate::shared::canvas::ports::text::TextFont;
 use crate::shared::config::domain::{FontFamily, FontSize};
 use crate::shared::primitives::geometry::{Scale, Size};
-use crate::shared::rendering::adapters::tiny_skia::measurer::CosmicTextMeasurer;
-use crate::shared::rendering::ports::text::Font;
-use crate::shared::rendering::ports::text::TextFont;
 use cosmic_text::FontSystem;
 
 fn measure(font_system: &mut FontSystem, scale: f32, text: &str) -> Size {

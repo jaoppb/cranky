@@ -8,10 +8,10 @@ use crate::features::styling::adapters::lightningcss::LightningCssAdapter;
 use crate::features::styling::domain::{ClassNameList, StyleSheetName};
 use crate::features::styling::ports::CssParserPort;
 use crate::features::vdom::domain::{ElementSelectors, Interactions, TextContent, VNode};
+use crate::shared::canvas::ports::text::TextFont;
 use crate::shared::primitives::SizeConstraint;
 use crate::shared::primitives::geometry::{Position, Size};
 use crate::shared::primitives::{TextAlign, TextAlignment};
-use crate::shared::rendering::ports::text::TextFont;
 
 fn resolver(css: &str) -> CompositeStyleResolver {
     let sheet = LightningCssAdapter::new()

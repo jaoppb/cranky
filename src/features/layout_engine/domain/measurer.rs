@@ -1,7 +1,7 @@
 //! The measuring hook a layout pass calls for leaves whose size depends on content.
+use crate::shared::canvas::ports::text::TextFont;
 use crate::shared::primitives::ModuleKey;
 use crate::shared::primitives::geometry::Size;
-use crate::shared::rendering::ports::text::TextFont;
 
 /// Supplies the intrinsic sizes of leaves the layout engine cannot size itself: text runs and
 /// embedded child modules.

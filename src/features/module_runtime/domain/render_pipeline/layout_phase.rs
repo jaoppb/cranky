@@ -10,10 +10,10 @@ use super::pipeline::RenderPipeline;
 use crate::features::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode, StyledNode};
 use crate::features::layout_engine::ports::LayoutEnginePort;
 use crate::features::vdom::domain::VNode;
+use crate::shared::canvas::ports::canvas::CanvasFactory;
+use crate::shared::canvas::ports::text::Font;
 use crate::shared::primitives::geometry::{Position, Size};
 use crate::shared::primitives::{ChildModuleLayout, ChildReport, MonitorId};
-use crate::shared::rendering::ports::canvas::CanvasFactory;
-use crate::shared::rendering::ports::text::Font;
 
 /// Records what this layout reports to its embedder and returns the change,
 /// if any: the unpinned size, not the pinned one (the embedder sizes the host

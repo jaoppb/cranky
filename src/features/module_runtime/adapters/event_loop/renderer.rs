@@ -5,11 +5,11 @@ use crate::features::module_runtime::domain::{LayoutContext, RenderOutcome};
 use crate::features::module_runtime::ports::LayoutEventSender;
 use crate::features::vdom::domain::InteractionContext;
 use crate::features::vdom::domain::UiCommandSender;
+use crate::shared::canvas::ports::canvas::CanvasFactory;
 use crate::shared::primitives::geometry::Scale;
 use crate::shared::primitives::{
     ChildBounds, ModuleId, ModuleKey, MonitorFocus, MonitorId, SizeConstraint,
 };
-use crate::shared::rendering::ports::canvas::CanvasFactory;
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 

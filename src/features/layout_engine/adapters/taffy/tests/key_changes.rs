@@ -7,9 +7,9 @@ use crate::features::layout_engine::domain::{
 use crate::features::layout_engine::ports::LayoutEnginePort;
 use crate::features::styling::domain::ComputedStyle;
 use crate::features::vdom::domain::NodeKey;
+use crate::shared::canvas::ports::text::TextFont;
 use crate::shared::primitives::geometry::{Position, Size};
 use crate::shared::primitives::{ModuleKey, SizeConstraint};
-use crate::shared::rendering::ports::text::TextFont;
 
 /// Measures text at 10 pixels a byte, 20 high.
 struct ByteWidths;

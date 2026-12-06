@@ -676,7 +676,7 @@ impl crate::features::layout_engine::domain::TextMeasurer for Glyphs {
     fn measure(
         &mut self,
         text: &str,
-        _font: crate::shared::rendering::ports::text::TextFont<'_>,
+        _font: crate::shared::canvas::ports::text::TextFont<'_>,
     ) -> crate::shared::primitives::geometry::Size {
         crate::shared::primitives::geometry::Size::new(
             u32::try_from(text.chars().count())

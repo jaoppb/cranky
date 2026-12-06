@@ -97,7 +97,7 @@ impl LazySite {
 
 #[async_trait]
 pub(crate) trait ModuleRegistryPort<
-    Fact: crate::shared::rendering::ports::canvas::CanvasFactory + 'static,
+    Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
     LS: LayoutEventSender + 'static,
     DS: DisplayCommandSender + 'static,
     US: UiCommandSender + 'static,

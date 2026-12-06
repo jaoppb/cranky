@@ -10,11 +10,11 @@ use crate::features::module_runtime::domain::render_pipeline::{
 use crate::features::module_runtime::domain::{PopupRenderLayout, RenderOutcome};
 use crate::features::module_runtime::ports::{LayoutEvent, LayoutEventSender};
 use crate::features::vdom::domain::UiCommandSender;
+use crate::shared::canvas::ports::canvas::CanvasFactory;
 use crate::shared::events::signals::SignalHub;
 use crate::shared::primitives::geometry::{Rect, Scale};
 use crate::shared::primitives::render::{ModuleFrame, PlacedBuffer};
 use crate::shared::primitives::{LayoutSurface, ModuleId, MonitorId, PopupOffset};
-use crate::shared::rendering::ports::canvas::CanvasFactory;
 use crate::shared::wayland::ports::SurfaceParent;
 use std::collections::{HashMap, HashSet};
 

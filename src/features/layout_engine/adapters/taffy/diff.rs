@@ -286,9 +286,9 @@ mod tests {
     };
     use crate::features::styling::domain::{ComputedStyle, CssLength, Orientation, ProgressValue};
     use crate::features::vdom::domain::TextContent;
+    use crate::shared::canvas::ports::text::TextFont;
     use crate::shared::primitives::BinaryData;
     use crate::shared::primitives::geometry::Size;
-    use crate::shared::rendering::ports::text::TextFont;
     use taffy::tree::NodeId;
 
     struct FixedMeasurer;

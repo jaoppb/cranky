@@ -7,10 +7,10 @@ use crate::features::layout_engine::ports::LayoutEnginePort;
 use crate::features::vdom::domain::{
     InteractionContext, NodePath, NodeRef, SurfaceSpace, resolve_segment,
 };
+use crate::shared::canvas::ports::canvas::CanvasFactory;
+use crate::shared::canvas::ports::text::Font;
 use crate::shared::primitives::geometry::{Position, Rect, Scale};
 use crate::shared::primitives::{ChildSizesMap, MonitorId, PopupOffset, SizeConstraint};
-use crate::shared::rendering::ports::canvas::CanvasFactory;
-use crate::shared::rendering::ports::text::Font;
 use std::collections::HashMap;
 
 /// Last laid-out floating content per monitor, with its child-size snapshot.

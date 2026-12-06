@@ -6,9 +6,9 @@ use crate::features::styling::adapters::lightningcss::LightningCssAdapter;
 use crate::features::styling::domain::{ClassNameList, CssLength, StyleSheetName};
 use crate::features::styling::ports::CssParserPort;
 use crate::features::vdom::domain::{ElementSelectors, Interactions, VNode};
+use crate::shared::canvas::ports::text::TextFont;
 use crate::shared::primitives::SizeConstraint;
 use crate::shared::primitives::geometry::{Position, Size};
-use crate::shared::rendering::ports::text::TextFont;
 
 /// A measurer whose embedded child reports the calendar's own 240x190 default and whose text
 /// takes no room.

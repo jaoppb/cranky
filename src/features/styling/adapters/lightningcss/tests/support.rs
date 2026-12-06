@@ -6,8 +6,8 @@ use crate::features::styling::domain::{
     ClassName, ComputedStyle, ElementIdentity, ElementQuery, InheritedStyle, StyleSheetName,
 };
 use crate::features::styling::ports::{CssParserPort, ParsedStyleSheetPort};
+use crate::shared::canvas::ports::canvas::{CanvasCall, RecordingCanvas};
 use crate::shared::primitives::TextAlignment;
-use crate::shared::rendering::ports::canvas::{CanvasCall, RecordingCanvas};
 
 /// The sheet `css` parses into under the stylesheet name `name`, failing the test on a parse
 /// error.

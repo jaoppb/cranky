@@ -107,7 +107,7 @@ impl<LS, DS, US> Clone for ModuleHandles<LS, DS, US> {
 }
 
 pub(crate) struct ModuleRuntimeDependencies<
-    Fact: crate::shared::rendering::ports::canvas::CanvasFactory + 'static,
+    Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
     LS: LayoutEventSender + 'static,
     DS: DisplayCommandSender + 'static,
     US: UiCommandSender + 'static,
@@ -117,7 +117,7 @@ pub(crate) struct ModuleRuntimeDependencies<
 }
 
 impl<
-    Fact: crate::shared::rendering::ports::canvas::CanvasFactory + 'static,
+    Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
     LS: LayoutEventSender + 'static,
     DS: DisplayCommandSender + 'static,
     US: UiCommandSender + 'static,
@@ -134,7 +134,7 @@ impl<
 
 // By hand: a derive would ask the three sender types to be `Clone`, which the handles do not need.
 impl<
-    Fact: crate::shared::rendering::ports::canvas::CanvasFactory + 'static,
+    Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
     LS: LayoutEventSender + 'static,
     DS: DisplayCommandSender + 'static,
     US: UiCommandSender + 'static,
@@ -152,7 +152,7 @@ impl<
 /// reads, and the runtime dependencies each actor is spawned with.
 pub(crate) struct ModuleSetup<
     'a,
-    Fact: crate::shared::rendering::ports::canvas::CanvasFactory + 'static,
+    Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
     LS: LayoutEventSender + 'static,
     DS: DisplayCommandSender + 'static,
     US: UiCommandSender + 'static,
@@ -163,7 +163,7 @@ pub(crate) struct ModuleSetup<
 
 impl<
     'a,
-    Fact: crate::shared::rendering::ports::canvas::CanvasFactory + 'static,
+    Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
     LS: LayoutEventSender + 'static,
     DS: DisplayCommandSender + 'static,
     US: UiCommandSender + 'static,

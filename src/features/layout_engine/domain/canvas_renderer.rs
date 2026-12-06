@@ -2,14 +2,14 @@
 //! and images, and places text leaves within their padded boxes.
 use super::render_node::RenderNode;
 use crate::features::styling::domain::{ComputedStyle, Orientation};
+use crate::shared::canvas::ports::canvas::Canvas;
+use crate::shared::canvas::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
+use crate::shared::canvas::ports::text::{TextFont, TextPlacement, TextRun};
 use crate::shared::config::domain::BorderRadius;
 use crate::shared::primitives::TextAlignment;
 use crate::shared::primitives::color::DrawingColor;
 use crate::shared::primitives::geometry::{LogicalPx, Position, Rect};
 use crate::shared::primitives::numeric::f64_to_i64;
-use crate::shared::rendering::ports::canvas::Canvas;
-use crate::shared::rendering::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
-use crate::shared::rendering::ports::text::{TextFont, TextPlacement, TextRun};
 
 /// A laid-out box and the computed style it is painted with.
 #[derive(Debug, Clone, Copy)]
@@ -210,6 +210,7 @@ mod tests {
     use super::super::style::BoxMargin;
     use crate::features::styling::domain::{ComputedStyle, Orientation, ProgressValue};
     use crate::features::vdom::domain::{NodePath, SurfaceSpace, TextContent};
+    use crate::shared::canvas::ports::canvas::{CanvasCall, RecordingCanvas};
     use crate::shared::config::domain::{
         AxisMargins, BorderRadius, BorderSize, FontFamily, FontSize,
     };
@@ -218,7 +219,6 @@ mod tests {
     use crate::shared::primitives::geometry::{Position, Rect, Size};
     use crate::shared::primitives::{ModuleKey, ModuleName, ModuleOptions};
     use crate::shared::primitives::{TextAlign, TextAlignment};
-    use crate::shared::rendering::ports::canvas::{CanvasCall, RecordingCanvas};
 
     /// What painting `node` on a fresh canvas asked of it.
     fn painted(node: &RenderNode) -> RecordingCanvas {

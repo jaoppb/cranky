@@ -8,9 +8,9 @@ use crate::features::module_runtime::domain::Change;
 use crate::features::styling::ports::StyleResolverPort;
 use crate::features::vdom::domain::{InteractionContext, VNode};
 use crate::features::vdom::ports::VdomDiffPort;
+use crate::shared::canvas::ports::canvas::CanvasFactory;
 use crate::shared::primitives::geometry::{Rect, Scale};
 use crate::shared::primitives::{ChildSizesMap, ModuleKey, MonitorId, SizeConstraint};
-use crate::shared::rendering::ports::canvas::CanvasFactory;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 

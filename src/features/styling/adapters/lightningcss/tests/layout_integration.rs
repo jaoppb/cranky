@@ -8,10 +8,10 @@ use crate::features::styling::domain::{ClassNameList, CssLength, Orientation, Pr
 use crate::features::vdom::domain::{
     ElementSelectors, ImageContent, Interactions, ProgressBar, TextContent, VNode,
 };
+use crate::shared::canvas::ports::canvas::RecordingCanvas;
+use crate::shared::canvas::ports::text::TextFont;
 use crate::shared::primitives::SizeConstraint;
 use crate::shared::primitives::geometry::{Position, Size};
-use crate::shared::rendering::ports::canvas::RecordingCanvas;
-use crate::shared::rendering::ports::text::TextFont;
 
 struct DummyMeasurer;
 impl TextMeasurer for DummyMeasurer {

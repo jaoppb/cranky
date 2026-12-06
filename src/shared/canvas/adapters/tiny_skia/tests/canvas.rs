@@ -1,14 +1,14 @@
 use super::{sans_canvas, target};
+use crate::shared::canvas::adapters::tiny_skia::canvas::FontCache;
+use crate::shared::canvas::adapters::tiny_skia::canvas::TinySkiaCanvasFactory;
+use crate::shared::canvas::adapters::tiny_skia::canvas::TinySkiaCosmicCanvas;
+use crate::shared::canvas::ports::canvas::Canvas;
+use crate::shared::canvas::ports::draw::{BorderStroke, PaintTarget, RoundedRect};
+use crate::shared::canvas::ports::text::Font;
 use crate::shared::config::domain::{FontFamily, FontSize};
 use crate::shared::primitives::color::{Color, DrawingColor};
 use crate::shared::primitives::geometry::Rect;
 use crate::shared::primitives::geometry::{LogicalPx, Position, Scale, Size};
-use crate::shared::rendering::adapters::tiny_skia::canvas::FontCache;
-use crate::shared::rendering::adapters::tiny_skia::canvas::TinySkiaCanvasFactory;
-use crate::shared::rendering::adapters::tiny_skia::canvas::TinySkiaCosmicCanvas;
-use crate::shared::rendering::ports::canvas::Canvas;
-use crate::shared::rendering::ports::draw::{BorderStroke, PaintTarget, RoundedRect};
-use crate::shared::rendering::ports::text::Font;
 use tiny_skia::Pixmap;
 
 #[test]
@@ -44,7 +44,7 @@ fn test_canvas_draw_rect() {
 
 #[test]
 fn test_canvas_factory() {
-    use crate::shared::rendering::ports::canvas::CanvasFactory;
+    use crate::shared::canvas::ports::canvas::CanvasFactory;
     let mut factory = TinySkiaCanvasFactory::new();
     let mut data = vec![0; 100 * 100 * 4];
     {

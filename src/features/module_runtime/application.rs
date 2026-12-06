@@ -5,11 +5,11 @@ use crate::features::module_runtime::adapters::EventLoop;
 use crate::features::module_runtime::domain::{ModuleIdentity, RenderServices};
 use crate::features::module_runtime::ports::{AnyModulePort, LayoutEventSender, ModuleHandles};
 use crate::features::vdom::domain::UiCommandSender;
+use crate::shared::canvas::ports::canvas::CanvasFactory;
 use crate::shared::events::signals::SignalHub;
 #[cfg(test)]
 use crate::shared::primitives::ModuleInstanceId;
 use crate::shared::primitives::{ChildBounds, LayoutSurface, ModuleId, MonitorId};
-use crate::shared::rendering::ports::canvas::CanvasFactory;
 use crate::shared::wayland::ports::DynSurfaceManager;
 use std::collections::HashMap;
 use std::sync::Arc;

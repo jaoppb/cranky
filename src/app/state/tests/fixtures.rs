@@ -12,6 +12,7 @@ use crate::features::module_runtime::ports::{
 };
 use crate::features::module_runtime::test_support::MockSurfaceManager;
 use crate::features::vdom::domain::UiCommand;
+use crate::shared::canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::SignalHub;
 use crate::shared::primitives::geometry::{Position, Rect, Size};
@@ -19,7 +20,6 @@ use crate::shared::primitives::{
     ChildBounds, ChildModuleLayout, LayoutSurface, ModuleId, ModuleKey, ModuleName, MonitorId,
     SizeConstraint,
 };
-use crate::shared::rendering::adapters::tiny_skia::TinySkiaCanvasFactory;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{mpsc, watch};

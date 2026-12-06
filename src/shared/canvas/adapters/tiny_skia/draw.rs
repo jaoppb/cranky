@@ -3,10 +3,10 @@ use super::canvas::{FontCache, TinySkiaCosmicCanvas};
 use super::glyph::{PlacedGlyph, ShapingFont};
 use super::paint::get_paint;
 use super::physical_box::PhysicalBox;
+use crate::shared::canvas::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
+use crate::shared::canvas::ports::text::{TextPlacement, TextRun};
 use crate::shared::primitives::color::DrawingColor;
 use crate::shared::primitives::geometry::{LogicalPx, Rect as LogicalRect, Scale, Size};
-use crate::shared::rendering::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
-use crate::shared::rendering::ports::text::{TextPlacement, TextRun};
 use cosmic_text::{Buffer, PhysicalGlyph, SwashContent};
 use tiny_skia::{FillRule, LineCap, LineJoin, Rect, Stroke, Transform};
 
@@ -216,9 +216,9 @@ fn image_transform(area: LogicalRect, size: Size, scale: Scale) -> Transform {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shared::canvas::ports::text::Font;
+    use crate::shared::canvas::ports::text::TextFont;
     use crate::shared::config::domain::{FontFamily, FontSize};
-    use crate::shared::rendering::ports::text::Font;
-    use crate::shared::rendering::ports::text::TextFont;
     use cosmic_text::{CacheKey, CacheKeyFlags, Weight, fontdb};
 
     /// How many of `glyphs` `for_each_mask_glyph` hands on to be drawn.

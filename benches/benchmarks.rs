@@ -25,6 +25,11 @@ use cranky::features::styling::ports::{CssParserPort, ParsedStyleSheetPort, Styl
 use cranky::features::vdom::adapters::DefaultVdomDiffAdapter;
 use cranky::features::vdom::domain::{ElementSelectors, Interactions, NodeKey, TextContent, VNode};
 use cranky::features::vdom::ports::VdomDiffPort;
+use cranky::shared::canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
+use cranky::shared::canvas::ports::canvas::{Canvas, CanvasFactory};
+use cranky::shared::canvas::ports::draw::{BorderStroke, PaintTarget, RoundedRect};
+use cranky::shared::canvas::ports::text::Font;
+use cranky::shared::canvas::ports::text::{TextFont, TextPlacement, TextRun};
 use cranky::shared::config::domain::{AxisMargins, Config, FontFamily, FontSize, ModuleConfig};
 use cranky::shared::dbus::domain::DBusSubscription;
 use cranky::shared::events::signals::{SignalHub, SignalKind};
@@ -33,11 +38,6 @@ use cranky::shared::primitives::geometry::{LogicalPx, Position, Rect, Scale, Siz
 use cranky::shared::primitives::{
     FunctionName, ModuleOptions, MonitorId, SizeConstraint, TextAlignment,
 };
-use cranky::shared::rendering::adapters::tiny_skia::TinySkiaCanvasFactory;
-use cranky::shared::rendering::ports::canvas::{Canvas, CanvasFactory};
-use cranky::shared::rendering::ports::draw::{BorderStroke, PaintTarget, RoundedRect};
-use cranky::shared::rendering::ports::text::Font;
-use cranky::shared::rendering::ports::text::{TextFont, TextPlacement, TextRun};
 use cranky::shared::scripting::adapters::lua::LuaModule;
 use cranky::shared::scripting::adapters::rhai::RhaiModule;
 

@@ -15,10 +15,10 @@ use crate::features::module_runtime::domain::render_pipeline::phases::{
 };
 use crate::features::module_runtime::ports::AnyModulePort;
 use crate::features::vdom::domain::{InteractionContext, VNode};
+use crate::shared::canvas::ports::canvas::CanvasFactory;
 use crate::shared::primitives::geometry::{Position, Rect, Size};
 use crate::shared::primitives::render::RenderBuffer;
 use crate::shared::primitives::{ChildSizesMap, MonitorId};
-use crate::shared::rendering::ports::canvas::CanvasFactory;
 use std::collections::{HashMap, HashSet};
 
 /// Per-monitor state one module keeps between renders (its last VDOM and render trees, reported

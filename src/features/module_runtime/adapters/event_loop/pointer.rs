@@ -4,11 +4,11 @@ use crate::features::module_runtime::domain::pointer_handler::{PointerOutcome, P
 use crate::features::module_runtime::domain::{PointerAction, PointerHandler};
 use crate::features::module_runtime::ports::{LayoutEventSender, ModuleInitError};
 use crate::features::vdom::domain::UiCommandSender;
+use crate::shared::canvas::ports::canvas::CanvasFactory;
 use crate::shared::events::core::{
     InteractionEvent, PointerEvent, SurfaceKind, SurfaceLifecycleEvent,
 };
 use crate::shared::primitives::{FunctionName, ModuleId, MonitorId};
-use crate::shared::rendering::ports::canvas::CanvasFactory;
 
 impl<
     F: CanvasFactory + 'static,

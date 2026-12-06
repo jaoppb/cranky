@@ -6,8 +6,8 @@ mod pixels;
 mod placement;
 mod text;
 
+use crate::shared::canvas::ports::draw::PaintTarget;
 use crate::shared::primitives::geometry::{Scale, Size};
-use crate::shared::rendering::ports::draw::PaintTarget;
 
 /// A target over all of `pixmap`, drawn into at `scale`.
 fn target(pixmap: &mut tiny_skia::Pixmap, scale: f32) -> PaintTarget<'_> {
@@ -21,7 +21,7 @@ fn sans_canvas<'a>(
     fonts: &'a mut super::canvas::FontCache,
 ) -> super::canvas::TinySkiaCosmicCanvas<'a> {
     use crate::shared::config::domain::{FontFamily, FontSize};
-    let font = crate::shared::rendering::ports::text::Font::new(
+    let font = crate::shared::canvas::ports::text::Font::new(
         FontFamily::new("sans-serif".to_string()),
         FontSize::new(14.0),
     );

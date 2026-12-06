@@ -19,17 +19,15 @@ pub mod test_support {
         AnyModulePort, LayoutEvent, LayoutEventSender, ModuleInitError,
     };
     use crate::features::vdom::domain::{UiCommand, UiCommandSender, VNode};
+    use crate::shared::canvas::ports::canvas::{Canvas, CanvasFactory};
+    use crate::shared::canvas::ports::draw::{BorderStroke, PaintTarget, RgbaImage, RoundedRect};
+    use crate::shared::canvas::ports::text::Font;
+    use crate::shared::canvas::ports::text::{TextFont, TextPlacement, TextRun};
     use crate::shared::config::domain::{Config, ModuleConfig};
     use crate::shared::events::signals::{SignalHub, SignalKind};
     use crate::shared::primitives::geometry::{Position, Rect, Scale, Size};
     use crate::shared::primitives::render::ModuleFrame;
     use crate::shared::primitives::{FunctionName, MonitorId};
-    use crate::shared::rendering::ports::canvas::{Canvas, CanvasFactory};
-    use crate::shared::rendering::ports::draw::{
-        BorderStroke, PaintTarget, RgbaImage, RoundedRect,
-    };
-    use crate::shared::rendering::ports::text::Font;
-    use crate::shared::rendering::ports::text::{TextFont, TextPlacement, TextRun};
 
     pub(crate) struct MockLayoutSender;
     impl LayoutEventSender for MockLayoutSender {

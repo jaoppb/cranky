@@ -13,13 +13,13 @@ use crate::features::module_runtime::ports::{
 use crate::features::module_runtime::test_support::{
     MockDisplaySender, MockLayoutSender, MockSurfaceManager, MockUiSender,
 };
+use crate::shared::canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use crate::shared::config::adapters::dto::ConfigDto;
 use crate::shared::config::domain::Config;
 use crate::shared::config::ports::FontValidatorPort;
 use crate::shared::env::domain::AppEnvironment;
 use crate::shared::events::signals::SignalHub;
 use crate::shared::primitives::{ModuleId, ModuleKey, ModuleName};
-use crate::shared::rendering::adapters::tiny_skia::TinySkiaCanvasFactory;
 use std::sync::Arc;
 
 /// Accepts every font family, so a configuration parses without a font lookup.
