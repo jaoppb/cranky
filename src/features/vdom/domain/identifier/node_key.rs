@@ -1,5 +1,8 @@
+//! `NodeKey`, the key a script gives a node so it keeps its identity across renders, and `NodeId`, the
+//! random id every node gets when it is built, which names nodes in patches.
 use crate::features::vdom::domain::errors::VdomError;
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 /// A script-given key that identifies a node among its siblings across renders, so a keyed list can
 /// reorder without losing interaction state; never empty or whitespace.
@@ -44,8 +47,43 @@ impl<'de> Deserialize<'de> for NodeKey {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(transparent)]
+pub(crate) struct NodeId(Uuid);
+
+impl NodeId {
+    #[must_use]
+    pub(crate) fn new() -> Self {
+        Self(Uuid::new_v4())
+    }
+
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) const fn from_uuid(uuid: Uuid) -> Self {
+        Self(uuid)
+    }
+
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) const fn uuid(&self) -> &Uuid {
+        &self.0
+    }
+}
+
+impl Default for NodeId {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl std::fmt::Display for NodeId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
 #[cfg(test)]
-mod tests {
+mod tests_node_key {
     use super::*;
 
     #[test]
@@ -57,5 +95,19 @@ mod tests {
         let key = NodeKey::new("tab-1").unwrap();
         assert_eq!(key.as_str(), "tab-1");
         assert_eq!(key.to_string(), "tab-1");
+    }
+}
+
+#[cfg(test)]
+mod tests_node_id {
+    use super::*;
+
+    #[test]
+    fn test_node_id_creation_and_uniqueness() {
+        let id1 = NodeId::new();
+        let id2 = NodeId::new();
+        assert_ne!(id1, id2);
+        assert_eq!(id1, NodeId::from_uuid(*id1.uuid()));
+        assert_eq!(id1.to_string(), id1.uuid().to_string());
     }
 }
