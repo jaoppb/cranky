@@ -263,21 +263,36 @@ fn no_source_file_names_the_old_deployment_folder() {
     );
 }
 
-fn lints_table(manifest: &str) -> toml::Table {
+fn manifest_table(manifest: &str) -> toml::Table {
     let content = std::fs::read_to_string(manifest).expect("Failed to read manifest");
-    let manifest: toml::Table = content.parse().expect("Manifest is valid TOML");
-    manifest
+    content.parse().expect("Manifest is valid TOML")
+}
+
+/// The `[lints]` table of a member crate's manifest.
+fn lints_table(manifest: &str) -> toml::Table {
+    manifest_table(manifest)
         .get("lints")
         .and_then(toml::Value::as_table)
         .cloned()
         .expect("Manifest has a [lints] table")
 }
 
-/// The member crate holding the unsafe code follows every rule of the main
-/// crate except the two that are the reason it exists.
+/// The `[workspace.lints]` table of the root manifest, which every member inherits.
+fn workspace_lints_table() -> toml::Table {
+    manifest_table("Cargo.toml")
+        .get("workspace")
+        .and_then(toml::Value::as_table)
+        .and_then(|workspace| workspace.get("lints"))
+        .and_then(toml::Value::as_table)
+        .cloned()
+        .expect("The root manifest has a [workspace.lints] table")
+}
+
+/// The member crate holding the unsafe code follows every rule of the workspace
+/// except the two that are the reason it exists.
 #[test]
 fn member_crate_lints_differ_only_where_unsafe_requires() {
-    let mut expected = lints_table("Cargo.toml");
+    let mut expected = workspace_lints_table();
     let rust = expected
         .get_mut("rust")
         .and_then(toml::Value::as_table_mut)
@@ -285,7 +300,7 @@ fn member_crate_lints_differ_only_where_unsafe_requires() {
     assert_eq!(
         rust.remove("unsafe_code"),
         Some(toml::Value::from("forbid")),
-        "the main crate must forbid unsafe code"
+        "the workspace must forbid unsafe code"
     );
     expected
         .get_mut("clippy")
@@ -299,14 +314,44 @@ fn member_crate_lints_differ_only_where_unsafe_requires() {
     assert_eq!(lints_table("crates/cranky-unsafe/Cargo.toml"), expected);
 }
 
-/// The member crate that tells the time has no reason to differ: it follows
-/// every rule of the main crate, `unsafe_code` included.
+/// The members whose lint table is their own, each guarded by a test of its own; every other
+/// member inherits the workspace table.
+const DEVIATING_MEMBERS: [&str; 1] = ["crates/cranky-unsafe/Cargo.toml"];
+
+/// Every `Cargo.toml` under `dir`, however deep.
+fn manifests_under(dir: &std::path::Path, manifests: &mut Vec<std::path::PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            manifests_under(&path, manifests);
+        } else if path.file_name().is_some_and(|name| name == "Cargo.toml") {
+            manifests.push(path);
+        }
+    }
+}
+
+/// A member that is not declared as deviating inherits the workspace lint table whole, so a
+/// crate cannot quietly weaken a lint for itself.
 #[test]
-fn time_crate_lints_equal_the_main_crate() {
-    assert_eq!(
-        lints_table("crates/cranky-time/Cargo.toml"),
-        lints_table("Cargo.toml")
-    );
+fn every_other_member_inherits_the_workspace_lints() {
+    let mut manifests = vec![std::path::PathBuf::from("Cargo.toml")];
+    manifests_under(std::path::Path::new("crates"), &mut manifests);
+    let inheriting: toml::Table =
+        std::iter::once(("workspace".to_string(), toml::Value::from(true))).collect();
+    for manifest in manifests {
+        let path = manifest.display().to_string();
+        if DEVIATING_MEMBERS.contains(&path.as_str()) {
+            continue;
+        }
+        assert_eq!(
+            lints_table(&path),
+            inheriting,
+            "{path} must inherit the workspace lints with `[lints] workspace = true`"
+        );
+    }
 }
 
 /// What an Arch `PKGBUILD` assigns to `pkgver`.

@@ -36,7 +36,10 @@ keywords.workspace = true
 categories.workspace = true
 publish.workspace = true
 
-[lints.rust]
+[lints]
+workspace = true
+
+[workspace.lints.rust]
 unused = { level = "deny", priority = -1 }
 rust_2018_idioms = { level = "deny", priority = -1 }
 future_incompatible = { level = "deny", priority = -1 }
@@ -45,13 +48,14 @@ missing_debug_implementations = "forbid"
 missing_docs = "forbid"
 unsafe_code = "forbid"
 
-[lints.rustdoc]
+[workspace.lints.rustdoc]
 all = "deny"
 
 # Groups are denied; every single lint below is forbidden, so no attribute in
 # the code can lower it. `crates/cranky-unsafe/Cargo.toml` repeats this table
-# without `unsafe_code`, and `tests/architecture.rs` checks the two agree.
-[lints.clippy]
+# without `unsafe_code`, and `tests/architecture.rs` checks the two agree; every
+# other member inherits it with `[lints] workspace = true`, which the same file checks.
+[workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
 pedantic = { level = "deny", priority = -1 }
 nursery = { level = "deny", priority = -1 }
