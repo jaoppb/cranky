@@ -3,9 +3,10 @@
 
 use super::reconciler::{ChildrenPatch, LayoutState, Patch, Update};
 use super::style::node_to_style;
-use crate::features::layout_engine::domain::{StyledNode, TextMeasurer};
+use crate::features::layout_engine::domain::StyledNode;
 use crate::features::styling::domain::{Orientation, ProgressValue};
 use crate::features::vdom::domain::{NodeKey, TextContent};
+use crate::shared::canvas::ports::text::TextMeasurer;
 use crate::shared::primitives::geometry::Size;
 use std::collections::{HashMap, HashSet};
 use taffy::style::Style;
@@ -281,12 +282,11 @@ fn log_mixed_keys(new_layout: &StyledNode) {
 mod tests {
     use super::diff;
     use crate::features::layout_engine::adapters::taffy::reconciler::{LayoutState, Patch, Update};
-    use crate::features::layout_engine::domain::{
-        NodePath, StyledNode, SurfaceSpace, TextMeasurer,
-    };
+    use crate::features::layout_engine::domain::{NodePath, StyledNode, SurfaceSpace};
     use crate::features::styling::domain::{ComputedStyle, CssLength, Orientation, ProgressValue};
     use crate::features::vdom::domain::TextContent;
     use crate::shared::canvas::ports::text::TextFont;
+    use crate::shared::canvas::ports::text::TextMeasurer;
     use crate::shared::primitives::BinaryData;
     use crate::shared::primitives::geometry::Size;
     use taffy::tree::NodeId;

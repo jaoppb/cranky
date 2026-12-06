@@ -25,7 +25,7 @@ pub trait CanvasFactory: Send + Sync + Clone {
         &mut self,
         scale: Scale,
         font: Font,
-    ) -> impl crate::features::layout_engine::domain::TextMeasurer + '_;
+    ) -> impl crate::shared::canvas::ports::text::TextMeasurer + '_;
 }
 
 /// The drawing operations the paint step issues for each laid-out node, given in logical pixels.

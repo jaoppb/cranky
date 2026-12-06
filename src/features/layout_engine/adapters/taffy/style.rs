@@ -8,9 +8,9 @@ use super::grid_converter::{
 use super::tree_builder::apply_node_dimensions;
 use crate::features::layout_engine::domain::{
     AlignItems, BoxMargin, FlexDirection, Gap, JustifyContent, PositionType, StyledNode,
-    TextMeasurer,
 };
 use crate::features::styling::domain::{ComputedStyle, CssLength, DisplayMode};
+use crate::shared::canvas::ports::text::TextMeasurer;
 use crate::shared::primitives::numeric::f64_to_f32;
 use taffy::geometry::Size as TaffySize;
 use taffy::style::{

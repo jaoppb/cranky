@@ -672,7 +672,7 @@ fn test_watching_starts_even_when_no_module_directory_exists() {
 /// A text measurer that gives every character 7px and every line 16px.
 struct Glyphs;
 
-impl crate::features::layout_engine::domain::TextMeasurer for Glyphs {
+impl crate::shared::canvas::ports::text::TextMeasurer for Glyphs {
     fn measure(
         &mut self,
         text: &str,

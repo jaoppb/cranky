@@ -8,8 +8,9 @@ mod render_tree;
 mod style;
 mod tree_builder;
 
-use crate::features::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode, TextMeasurer};
+use crate::features::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode};
 use crate::features::layout_engine::ports::LayoutEnginePort;
+use crate::shared::canvas::ports::text::TextMeasurer;
 use crate::shared::primitives::geometry::Size;
 use cranky_unsafe::SendTaffyTree;
 use reconciler::LayoutState;

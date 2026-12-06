@@ -4,10 +4,11 @@ use super::support::{
     child_path, flex_node, lay_out, lay_out_root, module_node, root_path, unpinned,
 };
 use crate::features::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-use crate::features::layout_engine::domain::{BoxMargin, LayoutRoot, TextMeasurer};
+use crate::features::layout_engine::domain::{BoxMargin, LayoutRoot};
 use crate::features::layout_engine::ports::LayoutEnginePort;
 use crate::features::styling::domain::{ComputedStyle, CssLength};
 use crate::shared::canvas::ports::text::TextFont;
+use crate::shared::canvas::ports::text::TextMeasurer;
 use crate::shared::config::domain::AxisMargins;
 use crate::shared::primitives::geometry::{Position, Size};
 use crate::shared::primitives::{ModuleKey, SizeConstraint};

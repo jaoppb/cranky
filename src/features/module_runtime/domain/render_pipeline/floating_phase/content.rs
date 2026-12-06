@@ -230,9 +230,10 @@ pub(super) fn layout_tooltip<F: CanvasFactory, E: LayoutEnginePort>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::features::layout_engine::domain::{NodePath, SurfaceSpace, TextMeasurer};
+    use crate::features::layout_engine::domain::{NodePath, SurfaceSpace};
     use crate::features::module_runtime::test_support::MockCanvasFactory;
     use crate::features::styling::domain::ComputedStyle;
+    use crate::shared::canvas::ports::text::TextMeasurer;
     use crate::shared::primitives::geometry::{Rect, Size};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};

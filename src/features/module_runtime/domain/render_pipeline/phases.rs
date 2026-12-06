@@ -5,7 +5,7 @@
 //! monitor's scale, and the measurer also answers embedded child modules' sizes.
 use super::context::{DiffInput, PipelineDiff};
 use super::pipeline::RenderPipeline;
-use crate::features::layout_engine::domain::{RenderNode, TextMeasurer};
+use crate::features::layout_engine::domain::RenderNode;
 use crate::features::module_runtime::domain::Change;
 use crate::features::module_runtime::ports::AnyModulePort;
 use crate::features::vdom::domain::VNode;
@@ -13,6 +13,7 @@ use crate::shared::canvas::ports::canvas::CanvasFactory;
 use crate::shared::canvas::ports::draw::PaintTarget;
 use crate::shared::canvas::ports::text::Font;
 use crate::shared::canvas::ports::text::TextFont;
+use crate::shared::canvas::ports::text::TextMeasurer;
 use crate::shared::primitives::geometry::{Position, Rect, Scale, Size};
 use crate::shared::primitives::numeric::{f32_to_u32, f64_to_f32};
 use crate::shared::primitives::render::RenderBuffer;

@@ -4,7 +4,7 @@ mod tooltip;
 
 use crate::features::layout_engine::domain::LayoutRoot;
 use crate::features::layout_engine::domain::{
-    LayoutError, RenderNode, StyledNode, StyledPanel, StyledPopup, TextMeasurer,
+    LayoutError, RenderNode, StyledNode, StyledPanel, StyledPopup,
 };
 use crate::features::layout_engine::ports::LayoutEnginePort;
 use crate::features::styling::domain::ComputedStyle;
@@ -13,6 +13,7 @@ use crate::features::vdom::domain::{
     NodeKey, NodePath, PanelAnchor, PanelLayer, PanelSpec, PanelSurface, SurfaceSpace, TextContent,
     VNode,
 };
+use crate::shared::canvas::ports::text::TextMeasurer;
 use crate::shared::primitives::geometry::{Position, Rect, Size};
 
 /// Records the content it was asked to lay out, and returns a node on the

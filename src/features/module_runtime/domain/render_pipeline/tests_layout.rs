@@ -1,13 +1,14 @@
 //! What the layout phase records, reuses and logs, and what the diff phase logs when it skips.
 use super::context::PipelineDiff;
 use super::pipeline::RenderPipeline;
-use crate::features::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode, TextMeasurer};
+use crate::features::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode};
 use crate::features::layout_engine::ports::LayoutEnginePort;
 use crate::features::module_runtime::domain::Change;
 use crate::features::module_runtime::test_support::{
     MockLayoutEngine, PipelineFixture, TestModulePort, process_monitor,
 };
 use crate::features::vdom::domain::{ElementSelectors, Interactions, TextContent, VNode};
+use crate::shared::canvas::ports::text::TextMeasurer;
 use crate::shared::primitives::MonitorId;
 use crate::test_utils::capture_logs;
 

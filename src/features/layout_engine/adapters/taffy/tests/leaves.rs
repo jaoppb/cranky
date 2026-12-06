@@ -1,10 +1,11 @@
 //! Text leaves: measured size, padding around the glyphs, and the leaf's own font.
 use super::support::{flex_children, flex_node, lay_out, root_path, text_leaf};
 use crate::features::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-use crate::features::layout_engine::domain::{BoxMargin, LayoutRoot, TextMeasurer};
+use crate::features::layout_engine::domain::{BoxMargin, LayoutRoot};
 use crate::features::layout_engine::ports::LayoutEnginePort;
 use crate::features::styling::domain::ComputedStyle;
 use crate::shared::canvas::ports::text::TextFont;
+use crate::shared::canvas::ports::text::TextMeasurer;
 use crate::shared::config::domain::{AxisMargins, FontFamily, FontSize};
 use crate::shared::primitives::SizeConstraint;
 use crate::shared::primitives::geometry::{Position, Size};

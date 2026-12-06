@@ -3,7 +3,7 @@
 use super::outcome::SizeChange;
 use super::pipeline::RenderPipeline;
 use crate::features::layout_engine::domain::LayoutRoot;
-use crate::features::layout_engine::domain::{LayoutError, RenderNode, TextMeasurer};
+use crate::features::layout_engine::domain::{LayoutError, RenderNode};
 use crate::features::layout_engine::ports::LayoutEnginePort;
 use crate::features::module_runtime::test_support::{
     MockLayoutEngine, MockVdomDiff, PipelineFixture, TestModulePort, process_monitor,
@@ -12,6 +12,7 @@ use crate::features::vdom::domain::{ElementSelectors, Interactions};
 use crate::features::vdom::domain::{
     InteractedNodes, InteractionContext, NodePath, NodeRef, SurfaceSpace, VNode,
 };
+use crate::shared::canvas::ports::text::TextMeasurer;
 use crate::shared::primitives::geometry::{Position, Rect, Scale, Size};
 use crate::shared::primitives::{MonitorFocus, MonitorId};
 

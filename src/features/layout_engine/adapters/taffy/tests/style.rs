@@ -6,13 +6,14 @@ use super::super::grid_converter::{
 };
 use super::super::style::node_to_style;
 use crate::features::layout_engine::domain::{
-    AlignItems, JustifyContent, NodePath, StyledNode, SurfaceSpace, TextMeasurer,
+    AlignItems, JustifyContent, NodePath, StyledNode, SurfaceSpace,
 };
 use crate::features::styling::domain::{
     ComputedStyle, CssLength, DisplayMode, GridAutoFlow, GridLinePlacement, GridPlacement,
     GridTrack,
 };
 use crate::shared::canvas::ports::text::TextFont;
+use crate::shared::canvas::ports::text::TextMeasurer;
 use crate::shared::primitives::ModuleKey;
 use crate::shared::primitives::geometry::Size;
 use taffy::style::{Display, Style};

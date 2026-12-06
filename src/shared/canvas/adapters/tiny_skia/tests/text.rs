@@ -1,11 +1,11 @@
 use super::{sans_canvas, target};
-use crate::features::layout_engine::domain::TextMeasurer;
 use crate::shared::canvas::adapters::tiny_skia::canvas::FontCache;
 use crate::shared::canvas::adapters::tiny_skia::canvas::TinySkiaCosmicCanvas;
 use crate::shared::canvas::adapters::tiny_skia::measurer::CosmicTextMeasurer;
 use crate::shared::canvas::ports::canvas::Canvas;
 use crate::shared::canvas::ports::draw::RgbaImage;
 use crate::shared::canvas::ports::text::Font;
+use crate::shared::canvas::ports::text::TextMeasurer;
 use crate::shared::canvas::ports::text::{TextFont, TextPlacement, TextRun};
 use crate::shared::config::domain::{FontFamily, FontSize};
 use crate::shared::primitives::color::{Color, DrawingColor};

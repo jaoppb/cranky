@@ -1,9 +1,10 @@
 //! Taffy tree upkeep and leaf sizing: the builder that frees subtrees, and the dimensions a leaf
 //! gets from its padding and measured content.
 
-use crate::features::layout_engine::domain::{LayoutError, StyledNode, TextMeasurer};
+use crate::features::layout_engine::domain::{LayoutError, StyledNode};
 use crate::features::styling::domain::{ComputedStyle, Orientation};
 use crate::shared::canvas::ports::text::TextFont;
+use crate::shared::canvas::ports::text::TextMeasurer;
 use crate::shared::primitives::geometry::Size;
 use crate::shared::primitives::numeric::f64_to_f32;
 use taffy::TaffyTree;

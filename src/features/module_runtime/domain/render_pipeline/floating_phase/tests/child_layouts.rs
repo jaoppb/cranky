@@ -5,7 +5,7 @@ use super::super::{
 use super::{Spec, content, panel_on_every_edge};
 use crate::features::layout_engine::domain::LayoutRoot;
 use crate::features::layout_engine::domain::{
-    LayoutError, RenderNode, StyledNode, StyledPanel, StyledPopup, TextMeasurer,
+    LayoutError, RenderNode, StyledNode, StyledPanel, StyledPopup,
 };
 use crate::features::layout_engine::ports::LayoutEnginePort;
 use crate::features::module_runtime::test_support::MockCanvasFactory;
@@ -14,6 +14,7 @@ use crate::features::vdom::domain::{
     AnchorDirection, InteractedNodes, InteractionContext, NodePath, NodeRef, PanelLayer,
     SurfaceSpace,
 };
+use crate::shared::canvas::ports::text::TextMeasurer;
 use crate::shared::primitives::geometry::{Position, Rect, Scale, Size};
 use crate::shared::primitives::{
     ChildModuleLayout, LayoutSurface, ModuleKey, ModuleName, ModuleOptions, MonitorFocus, MonitorId,

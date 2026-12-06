@@ -1,7 +1,7 @@
 use super::support::painted_texts;
 use crate::features::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use crate::features::layout_engine::domain::LayoutRoot;
-use crate::features::layout_engine::domain::{StyledNode, TextMeasurer};
+use crate::features::layout_engine::domain::StyledNode;
 use crate::features::layout_engine::ports::LayoutEnginePort;
 use crate::features::styling::adapters::fs_loader::CompositeStyleResolver;
 use crate::features::styling::adapters::lightningcss::LightningCssAdapter;
@@ -9,6 +9,7 @@ use crate::features::styling::domain::{ClassNameList, StyleSheetName};
 use crate::features::styling::ports::CssParserPort;
 use crate::features::vdom::domain::{ElementSelectors, Interactions, TextContent, VNode};
 use crate::shared::canvas::ports::text::TextFont;
+use crate::shared::canvas::ports::text::TextMeasurer;
 use crate::shared::primitives::SizeConstraint;
 use crate::shared::primitives::geometry::{Position, Size};
 use crate::shared::primitives::{TextAlign, TextAlignment};

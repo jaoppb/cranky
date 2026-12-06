@@ -1,10 +1,12 @@
 //! The text a canvas draws, and the fonts it is shaped in.
 //!
-//! A run of text in a font and color and where it goes, and the default font text is shaped with.
+//! A run of text in a font and color and where it goes, the default font text is shaped with,
+//! and the port that measures text.
 use crate::shared::config::domain::{FontFamily, FontSize};
+use crate::shared::primitives::ModuleKey;
 use crate::shared::primitives::TextAlignment;
 use crate::shared::primitives::color::DrawingColor;
-use crate::shared::primitives::geometry::Position;
+use crate::shared::primitives::geometry::{Position, Size};
 
 /// The font a text's style asks for; a part it leaves `None` falls back to the canvas default.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -124,5 +126,17 @@ impl Font {
     #[must_use]
     pub(crate) const fn size(&self) -> crate::shared::config::domain::FontSize {
         self.size
+    }
+}
+
+/// Supplies the intrinsic sizes of leaves the layout engine cannot size itself: text runs and
+/// embedded child modules.
+pub trait TextMeasurer: Send + Sync {
+    /// Size in logical pixels of `text` set in `font`, each part of it the measurer's default
+    /// when `None`.
+    fn measure(&mut self, text: &str, font: TextFont<'_>) -> Size;
+    /// Last size the embedded module `key` reported, or `None` when it has not reported one yet.
+    fn measure_module(&self, _key: &ModuleKey) -> Option<Size> {
+        None
     }
 }

@@ -5,9 +5,8 @@ use super::reconciler::{LayoutState, apply_patch, build_layout_state};
 use super::render_tree::{TaffyNode, build_render_tree};
 use super::tree_builder::TaffyTreeBuilder;
 use super::tree_builder::size_to_dimension;
-use crate::features::layout_engine::domain::{
-    LayoutError, LayoutRoot, RenderNode, StyledNode, TextMeasurer,
-};
+use crate::features::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode, StyledNode};
+use crate::shared::canvas::ports::text::TextMeasurer;
 use crate::shared::primitives::SizeConstraint;
 use crate::shared::primitives::geometry::Size;
 use crate::shared::primitives::numeric::f32_to_u32;

@@ -2,11 +2,12 @@
 //! size, along the axis of that field; a root's has no parent and keeps its absolute part.
 use super::super::TaffyLayoutAdapter;
 use crate::features::layout_engine::domain::{
-    LayoutRoot, NodePath, RenderNode, StyledNode, SurfaceSpace, TextMeasurer,
+    LayoutRoot, NodePath, RenderNode, StyledNode, SurfaceSpace,
 };
 use crate::features::layout_engine::ports::LayoutEnginePort;
 use crate::features::styling::domain::{ComputedStyle, CssLength};
 use crate::shared::canvas::ports::text::TextFont;
+use crate::shared::canvas::ports::text::TextMeasurer;
 use crate::shared::primitives::geometry::{Position, Rect, Size};
 use crate::shared::primitives::{ModuleKey, SizeConstraint};
 

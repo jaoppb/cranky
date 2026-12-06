@@ -1,7 +1,7 @@
 use super::support::{class_style, parse};
 use crate::features::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use crate::features::layout_engine::domain::LayoutRoot;
-use crate::features::layout_engine::domain::{AlignItems, RenderNode, StyledNode, TextMeasurer};
+use crate::features::layout_engine::domain::{AlignItems, RenderNode, StyledNode};
 use crate::features::layout_engine::ports::LayoutEnginePort;
 use crate::features::styling::adapters::fs_loader::CompositeStyleResolver;
 use crate::features::styling::domain::{ClassNameList, CssLength, Orientation, ProgressValue};
@@ -10,6 +10,7 @@ use crate::features::vdom::domain::{
 };
 use crate::shared::canvas::ports::canvas::RecordingCanvas;
 use crate::shared::canvas::ports::text::TextFont;
+use crate::shared::canvas::ports::text::TextMeasurer;
 use crate::shared::primitives::SizeConstraint;
 use crate::shared::primitives::geometry::{Position, Size};
 

@@ -115,7 +115,7 @@ impl CanvasFactory for TinySkiaCanvasFactory {
         &mut self,
         scale: Scale,
         font: Font,
-    ) -> impl crate::features::layout_engine::domain::TextMeasurer + '_ {
+    ) -> impl crate::shared::canvas::ports::text::TextMeasurer + '_ {
         CosmicTextMeasurer::new(&mut self.fonts.font_system, scale, font)
     }
 }

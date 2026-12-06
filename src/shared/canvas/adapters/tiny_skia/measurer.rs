@@ -29,7 +29,7 @@ impl<'a> CosmicTextMeasurer<'a> {
 
 use crate::shared::primitives::numeric::f32_to_u32;
 
-impl crate::features::layout_engine::domain::TextMeasurer for CosmicTextMeasurer<'_> {
+impl crate::shared::canvas::ports::text::TextMeasurer for CosmicTextMeasurer<'_> {
     fn measure(&mut self, text: &str, font: TextFont<'_>) -> Size {
         let buffer = ShapingFont::resolve(font, &self.default_font, self.scale)
             .shape(self.font_system, text);

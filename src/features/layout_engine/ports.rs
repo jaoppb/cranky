@@ -1,7 +1,8 @@
 //! The port through which the render pipeline calls a layout engine: it turns a styled node tree
 //! into positioned render nodes, and is implemented by the taffy adapter.
 
-use crate::features::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode, TextMeasurer};
+use crate::features::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode};
+use crate::shared::canvas::ports::text::TextMeasurer;
 use crate::shared::primitives::geometry::Size;
 
 /// Lays out a `StyledNode` tree into a `RenderNode` tree; an engine may keep state between

@@ -1,12 +1,13 @@
 //! Shared measurer, layout roots, `StyledNode` builders and `RenderNode` accessors.
 use crate::features::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use crate::features::layout_engine::domain::{
-    LayoutRoot, NodePath, RenderNode, StyledNode, SurfaceSpace, TextContent, TextMeasurer,
+    LayoutRoot, NodePath, RenderNode, StyledNode, SurfaceSpace, TextContent,
 };
 use crate::features::layout_engine::ports::LayoutEnginePort;
 use crate::features::styling::domain::ComputedStyle;
 use crate::features::vdom::domain::NodeKey;
 use crate::shared::canvas::ports::text::TextFont;
+use crate::shared::canvas::ports::text::TextMeasurer;
 use crate::shared::primitives::geometry::{Position, Size};
 use crate::shared::primitives::{ModuleKey, ModuleName, ModuleOptions, SizeConstraint};
 

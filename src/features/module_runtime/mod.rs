@@ -12,9 +12,7 @@ pub mod ports;
 /// style resolver, module port), shared by unit tests across the crate.
 #[cfg(test)]
 pub mod test_support {
-    use crate::features::layout_engine::domain::{
-        DisplayCommand, DisplayCommandSender, TextMeasurer,
-    };
+    use crate::features::layout_engine::domain::{DisplayCommand, DisplayCommandSender};
     use crate::features::module_runtime::ports::{
         AnyModulePort, LayoutEvent, LayoutEventSender, ModuleInitError,
     };
@@ -22,6 +20,7 @@ pub mod test_support {
     use crate::shared::canvas::ports::canvas::{Canvas, CanvasFactory};
     use crate::shared::canvas::ports::draw::{BorderStroke, PaintTarget, RgbaImage, RoundedRect};
     use crate::shared::canvas::ports::text::Font;
+    use crate::shared::canvas::ports::text::TextMeasurer;
     use crate::shared::canvas::ports::text::{TextFont, TextPlacement, TextRun};
     use crate::shared::config::domain::{Config, ModuleConfig};
     use crate::shared::events::signals::{SignalHub, SignalKind};
