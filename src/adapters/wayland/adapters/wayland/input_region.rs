@@ -6,7 +6,7 @@
 //! compositor route the pointer to whatever lies beneath instead.
 
 use super::state::WaylandState;
-use crate::features::layout_engine::domain::FloatingKind;
+use crate::features::render::layout_engine::domain::FloatingKind;
 use wayland_client::QueueHandle;
 use wayland_client::protocol::wl_compositor::WlCompositor;
 use wayland_client::protocol::wl_surface::WlSurface;
@@ -34,7 +34,7 @@ pub(super) fn set_empty_input_region(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::features::layout_engine::domain::PopupTarget;
+    use crate::features::render::layout_engine::domain::PopupTarget;
     use crate::shared::primitives::{ModuleId, MonitorId};
 
     #[test]

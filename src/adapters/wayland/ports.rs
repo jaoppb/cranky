@@ -60,7 +60,7 @@ pub trait DisplayServerPort: Send + Sync {
     /// Returns `DisplayServerError` if displaying the floating surface fails.
     fn show_floating_surface(
         &mut self,
-        floating: crate::features::layout_engine::domain::ShowFloating,
+        floating: crate::features::render::layout_engine::domain::ShowFloating,
     ) -> Result<(), DisplayServerError>;
 
     /// # Errors
@@ -68,6 +68,6 @@ pub trait DisplayServerPort: Send + Sync {
     /// Returns `DisplayServerError` if hiding the floating surface fails.
     fn hide_floating_surface(
         &mut self,
-        kind: &crate::features::layout_engine::domain::FloatingKind,
+        kind: &crate::features::render::layout_engine::domain::FloatingKind,
     ) -> Result<(), DisplayServerError>;
 }

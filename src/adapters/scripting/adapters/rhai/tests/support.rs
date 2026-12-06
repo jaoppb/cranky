@@ -1,7 +1,7 @@
 //! Builds Rhai modules from script sources and reads back what they render.
 use crate::adapters::scripting::adapters::rhai::RhaiModule;
 use crate::features::module_runtime::ports::{AnyModulePort, ModuleInitError};
-use crate::features::vdom::domain::{VNode, VNodeKind};
+use crate::features::render::vdom::domain::{VNode, VNodeKind};
 use crate::shared::config::domain::{Config, ModuleConfig};
 use crate::shared::primitives::{FunctionName, ModuleOptions, MonitorId};
 

@@ -2,7 +2,7 @@
 //! zone and keyboard mode.
 use super::convert::LuaPanel;
 use super::vnode_parser::value_to_vnode;
-use crate::features::vdom::domain::{
+use crate::features::render::vdom::domain::{
     ExclusiveZone, HorizontalAnchor, KeyboardInteractivity, PanelAnchor, PanelLayer, PanelSpec,
     VerticalAnchor,
 };

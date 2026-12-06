@@ -3,8 +3,8 @@
 use super::command::SurfaceCommand;
 use super::state::WaylandState;
 use crate::adapters::wayland::ports::DisplayServerError;
-use crate::features::layout_engine::domain::DisplayCommand;
 use crate::features::module_runtime::ports::{SurfaceManagerPort, SurfaceParent};
+use crate::features::render::layout_engine::domain::DisplayCommand;
 use crate::shared::config::domain::Config;
 use crate::shared::env::domain::AppEnvironment;
 use crate::shared::events::signals::SignalHub;

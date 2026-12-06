@@ -1,5 +1,6 @@
 use crate::adapters::scripting::adapters::lua::LuaModule;
 use crate::features::module_runtime::ports::AnyModulePort;
+use crate::features::render::vdom::domain::{NodeTag, VNode, VNodeKind};
 use crate::shared::config::domain::ModuleConfig;
 use crate::shared::events::signals::SignalHub;
 use crate::shared::events::state::systray::{
@@ -54,7 +55,7 @@ fn systray_item(icon: Option<crate::shared::events::state::systray::SystrayIcon>
 
 /// The tags of the children of the one item the built-in systray module renders for `item`,
 /// after checking the layout holds one flex item.
-fn rendered_systray_item_tags(item: SystrayItem) -> Vec<crate::features::vdom::domain::NodeTag> {
+fn rendered_systray_item_tags(item: SystrayItem) -> Vec<NodeTag> {
     let mut module = init_built_in(
         "systray",
         crate::shared::primitives::ModuleOptions::default(),
@@ -67,23 +68,16 @@ fn rendered_systray_item_tags(item: SystrayItem) -> Vec<crate::features::vdom::d
     module.refresh(&hub, &subs);
 
     let layout = module.render(&MonitorId::new("DP-1"));
-    assert_eq!(layout.tag(), crate::features::vdom::domain::NodeTag::Flex);
+    assert_eq!(layout.tag(), NodeTag::Flex);
     assert_eq!(layout.children().len(), 1);
     let item_node = &layout.children()[0];
-    assert_eq!(
-        item_node.tag(),
-        crate::features::vdom::domain::NodeTag::Flex
-    );
-    item_node
-        .children()
-        .iter()
-        .map(crate::features::vdom::domain::VNode::tag)
-        .collect()
+    assert_eq!(item_node.tag(), NodeTag::Flex);
+    item_node.children().iter().map(VNode::tag).collect()
 }
 
 #[test]
 fn test_systray_missing_icon_regression() {
-    use crate::features::vdom::domain::NodeTag;
+    use NodeTag;
     assert_eq!(
         rendered_systray_item_tags(systray_item(None)),
         [NodeTag::Rect, NodeTag::Text]
@@ -92,7 +86,7 @@ fn test_systray_missing_icon_regression() {
 
 #[test]
 fn test_systray_with_icon_renders_image() {
-    use crate::features::vdom::domain::NodeTag;
+    use NodeTag;
     let icon_img = crate::shared::events::state::systray::IconImage::new(
         vec![255; 16 * 16 * 4],
         crate::shared::primitives::geometry::Size::new(16, 16),
@@ -130,7 +124,7 @@ fn test_calendar_lua_config_monday() {
 
     let node = module.render(&MonitorId::new("DP-1"));
     let weekdays = &node.children()[1];
-    if let crate::features::vdom::domain::VNodeKind::Text { text } = weekdays.children()[0].kind() {
+    if let VNodeKind::Text { text } = weekdays.children()[0].kind() {
         assert_eq!(
             text.as_str(),
             "Mo",
@@ -167,7 +161,7 @@ fn test_time_signal_is_whole_second_rfc_3339_with_a_numeric_offset() {
     module.refresh(&hub, &[crate::shared::events::signals::SignalKind::Time]);
 
     let node = module.render(&MonitorId::new("DP-1"));
-    let crate::features::vdom::domain::VNodeKind::Text { text } = node.kind() else {
+    let VNodeKind::Text { text } = node.kind() else {
         panic!("Expected a text node, got {:?}", node.tag());
     };
     assert_eq!(text.as_str(), "2026-11-18T08:06:40-03:00");

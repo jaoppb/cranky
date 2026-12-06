@@ -2,14 +2,14 @@
 
 use crate::adapters::wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
 use crate::app::registry::WatchLayoutSender;
-use crate::features::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
 use crate::features::module_runtime::ports::{
     LayoutEvent, LayoutSender, LazySite, ModuleRegistryPort, ModuleRuntimeDependencies,
     ModuleSetup, RegistryLoadError, SpawnedModule,
 };
-use crate::features::styling::domain::StyleSheetName;
+use crate::features::render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
+use crate::features::render::styling::domain::StyleSheetName;
+use crate::features::render::vdom::domain::UiCommand;
 use crate::features::systray::ports::{SniPort, SniPortError};
-use crate::features::vdom::domain::UiCommand;
 use crate::shared::canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use crate::shared::config::domain::Config;
 use crate::shared::dbus::subscription_manager::DbusSubscriptionManager;

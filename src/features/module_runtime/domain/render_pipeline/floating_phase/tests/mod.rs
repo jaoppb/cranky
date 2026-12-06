@@ -2,14 +2,14 @@ mod child_layouts;
 mod layout_floating;
 mod tooltip;
 
-use crate::features::layout_engine::domain::LayoutRoot;
-use crate::features::layout_engine::domain::{
+use crate::features::render::layout_engine::domain::LayoutRoot;
+use crate::features::render::layout_engine::domain::{
     LayoutError, RenderNode, StyledNode, StyledPanel, StyledPopup,
 };
-use crate::features::layout_engine::ports::LayoutEnginePort;
-use crate::features::styling::domain::ComputedStyle;
-use crate::features::vdom::domain::{ElementSelectors, Interactions};
-use crate::features::vdom::domain::{
+use crate::features::render::layout_engine::ports::LayoutEnginePort;
+use crate::features::render::styling::domain::ComputedStyle;
+use crate::features::render::vdom::domain::{ElementSelectors, Interactions};
+use crate::features::render::vdom::domain::{
     NodeKey, NodePath, PanelAnchor, PanelLayer, PanelSpec, PanelSurface, SurfaceSpace, TextContent,
     VNode,
 };

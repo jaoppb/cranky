@@ -1,6 +1,6 @@
 //! The popup and panel specifications a Lua element carries.
 use super::support::{eval_node, eval_node_error, text_of};
-use crate::features::vdom::domain::{
+use crate::features::render::vdom::domain::{
     AnchorDirection, ExclusiveZone, KeyboardInteractivity, PanelLayer, PanelSpec, PopupOffset,
     PopupSpec, VNode,
 };

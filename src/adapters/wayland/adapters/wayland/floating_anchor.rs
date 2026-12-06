@@ -4,7 +4,7 @@ use super::floating_lifecycle::{TeardownCause, teardown_floating};
 use super::state::WaylandState;
 use super::tooltip_anchor::resolve_tooltip_anchor;
 use super::types::{ModuleSurface, WaylandBar};
-use crate::features::layout_engine::domain::{
+use crate::features::render::layout_engine::domain::{
     FloatingKind, OpeningPopup, PopupExclusivity, PopupTarget, ShowFloating,
 };
 use crate::shared::primitives::geometry::{Rect, Size};

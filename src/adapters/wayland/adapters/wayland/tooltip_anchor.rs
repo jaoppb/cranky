@@ -2,7 +2,7 @@ use super::floating_anchor::to_i32;
 use super::floating_anchor::{AnchorInfo, FloatingParentRole};
 use super::state::WaylandState;
 use super::types::{FloatingSurface, WaylandBar};
-use crate::features::layout_engine::domain::FloatingKind;
+use crate::features::render::layout_engine::domain::FloatingKind;
 use crate::shared::primitives::MonitorId;
 use wayland_client::protocol::wl_surface::WlSurface;
 
@@ -128,7 +128,7 @@ mod tests {
     use crate::adapters::wayland::adapters::wayland::floating_anchor::FloatingParentRole;
     use crate::adapters::wayland::adapters::wayland::state::WaylandState;
     use crate::adapters::wayland::adapters::wayland::tests::fixture::{Fake, solid};
-    use crate::features::layout_engine::domain::FloatingKind;
+    use crate::features::render::layout_engine::domain::FloatingKind;
     use crate::shared::config::domain::PopupEmbed;
     use crate::shared::primitives::geometry::Size;
     use crate::shared::primitives::{ModuleId, MonitorId};

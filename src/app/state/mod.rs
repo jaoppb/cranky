@@ -4,11 +4,11 @@
 use crate::adapters::wayland::ports::{DisplayServerError, DisplayServerPort};
 use crate::app::commands::SystemCommand;
 use crate::features::control::domain::ControlRequest;
-use crate::features::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
 use crate::features::module_runtime::ports::{
     LayoutEvent, LazySite, ModuleRuntimeDependencies, ModuleSetup, SpawnedModule,
 };
-use crate::features::vdom::domain::UiCommand;
+use crate::features::render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
+use crate::features::render::vdom::domain::UiCommand;
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::{HyprlandState, SignalHub};
 use crate::shared::primitives::{
@@ -57,8 +57,8 @@ pub(super) struct CrankyApp<
     R: crate::features::module_runtime::ports::ModuleRegistryPort<F, LS, DS, US, Snd> + 'static,
     F: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
     LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
-    DS: crate::features::layout_engine::domain::DisplayCommandSender + 'static,
-    US: crate::features::vdom::domain::UiCommandSender + 'static,
+    DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
+    US: crate::features::render::vdom::domain::UiCommandSender + 'static,
     Snd: crate::features::module_runtime::ports::LayoutSender + 'static,
 > {
     /// The hub, the surface manager, the outbound channels and the canvas
@@ -147,8 +147,8 @@ impl<
     R: crate::features::module_runtime::ports::ModuleRegistryPort<F, LS, DS, US, Snd> + 'static,
     F: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
     LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
-    DS: crate::features::layout_engine::domain::DisplayCommandSender + 'static,
-    US: crate::features::vdom::domain::UiCommandSender + 'static,
+    DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
+    US: crate::features::render::vdom::domain::UiCommandSender + 'static,
     Snd: crate::features::module_runtime::ports::LayoutSender + 'static,
 > CrankyApp<R, F, LS, DS, US, Snd>
 {
@@ -589,7 +589,7 @@ impl<
     /// says whether a render is due.
     fn handle_reload_style(
         &mut self,
-        sheet_name: &crate::features::styling::domain::StyleSheetName,
+        sheet_name: &crate::features::render::styling::domain::StyleSheetName,
         deps: &ModuleRuntimeDependencies<F, LS, DS, US>,
     ) -> bool {
         log_reloading_style(sheet_name);
@@ -614,7 +614,7 @@ impl<
     /// Reloads the modules that use `sheet_name`, and says whether any of them reloaded.
     fn reload_modules_using(
         &mut self,
-        sheet_name: &crate::features::styling::domain::StyleSheetName,
+        sheet_name: &crate::features::render::styling::domain::StyleSheetName,
         deps: &ModuleRuntimeDependencies<F, LS, DS, US>,
     ) -> bool {
         let mods = self.registry.modules_using_style(sheet_name);
@@ -945,7 +945,7 @@ fn log_systray_failed(
 /// Logs that the stylesheet `sheet_name` changed and its modules are about to reload.
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
-fn log_reloading_style(sheet_name: &crate::features::styling::domain::StyleSheetName) {
+fn log_reloading_style(sheet_name: &crate::features::render::styling::domain::StyleSheetName) {
     tracing::info!("Reloading style: {sheet_name}");
 }
 
@@ -960,7 +960,7 @@ fn log_base_sheet_changed() {
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
 fn log_reloading_dependents(
-    sheet_name: &crate::features::styling::domain::StyleSheetName,
+    sheet_name: &crate::features::render::styling::domain::StyleSheetName,
     mods: &[crate::shared::primitives::ModuleName],
 ) {
     tracing::debug!(

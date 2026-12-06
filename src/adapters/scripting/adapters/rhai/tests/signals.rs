@@ -26,7 +26,7 @@ fn init_module(name: &str, source: &str) -> RhaiModule {
 
 fn rendered_text(module: &RhaiModule, monitor: &str) -> String {
     let node = module.render(&MonitorId::new(monitor));
-    let crate::features::vdom::domain::VNodeKind::Text { text } = node.kind() else {
+    let crate::features::render::vdom::domain::VNodeKind::Text { text } = node.kind() else {
         panic!("Expected a text node, got {:?}", node.tag());
     };
     text.as_str().to_string()
@@ -67,7 +67,7 @@ fn test_rhai_metadata_styles_and_their_fallback() {
     let names: Vec<&str> = styled
         .styles()
         .iter()
-        .map(crate::features::styling::domain::StyleSheetName::as_str)
+        .map(crate::features::render::styling::domain::StyleSheetName::as_str)
         .collect();
     assert_eq!(names, ["custom"]);
     assert_eq!(styled.subscriptions(), Vec::<SignalKind>::new());
@@ -76,7 +76,7 @@ fn test_rhai_metadata_styles_and_their_fallback() {
     let names: Vec<&str> = bare
         .styles()
         .iter()
-        .map(crate::features::styling::domain::StyleSheetName::as_str)
+        .map(crate::features::render::styling::domain::StyleSheetName::as_str)
         .collect();
     assert_eq!(names, ["bare"]);
     assert!(bare.subscriptions().is_empty() && bare.dbus_subscriptions().is_empty());

@@ -5,10 +5,10 @@
 //! monitor's scale, and the measurer also answers embedded child modules' sizes.
 use super::context::{DiffInput, PipelineDiff};
 use super::pipeline::RenderPipeline;
-use crate::features::layout_engine::domain::RenderNode;
 use crate::features::module_runtime::domain::Change;
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::features::vdom::domain::VNode;
+use crate::features::render::layout_engine::domain::RenderNode;
+use crate::features::render::vdom::domain::VNode;
 use crate::shared::canvas::ports::canvas::CanvasFactory;
 use crate::shared::canvas::ports::draw::PaintTarget;
 use crate::shared::canvas::ports::text::Font;

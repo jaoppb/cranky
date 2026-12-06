@@ -6,12 +6,12 @@ use crate::app::state::{
     AppError, BusAdapters, CrankyApp, ModuleOnMonitor, ModuleReceivers, StateChannels,
 };
 use crate::app::test_fakes::FakeRegistry;
-use crate::features::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
 use crate::features::module_runtime::ports::{
     LayoutEvent, ModuleHandles, ModuleRuntimeDependencies, ModuleSenders,
 };
 use crate::features::module_runtime::test_support::MockSurfaceManager;
-use crate::features::vdom::domain::UiCommand;
+use crate::features::render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
+use crate::features::render::vdom::domain::UiCommand;
 use crate::shared::canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::SignalHub;

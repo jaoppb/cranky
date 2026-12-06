@@ -2,7 +2,7 @@
 //!
 //! The userdata wrappers carry `VNode`s, popups, panels and monitor info, and Rust values become the
 //! Lua values scripts expect, where an absent value is `nil`.
-use crate::features::vdom::domain::{PanelSpec, PopupSpec, VNode};
+use crate::features::render::vdom::domain::{PanelSpec, PopupSpec, VNode};
 use crate::shared::primitives::{ScriptMonitorInfo, ScriptWorkspaceId};
 use mlua::{
     IntoLua, Lua, LuaSerdeExt, SerializeOptions, UserData, UserDataFields, UserDataMethods, Value,

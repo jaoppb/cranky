@@ -3,7 +3,7 @@
 use super::super::{ModuleRegistry, ModuleSiteInfo};
 use super::{FAILING_INIT, TestRegistryPort, config_from, env_at, loaded, write_user_module};
 use crate::features::module_runtime::ports::RegistryLoadError;
-use crate::features::styling::domain::StyleSheetName;
+use crate::features::render::styling::domain::StyleSheetName;
 use crate::shared::config::domain::ModuleConfig;
 use crate::shared::events::signals::SignalKind;
 use crate::shared::primitives::{LayoutSurface, ModuleId, ModuleKey, ModuleName, ModuleOptions};

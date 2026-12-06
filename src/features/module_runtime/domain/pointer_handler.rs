@@ -1,8 +1,8 @@
 //! Turns pointer events on a module into the actions to run and the hover, press and focus
 //! state to keep, per monitor.
-use crate::features::layout_engine::domain::RenderNode;
 use crate::features::module_runtime::domain::Change;
-use crate::features::vdom::domain::{
+use crate::features::render::layout_engine::domain::RenderNode;
+use crate::features::render::vdom::domain::{
     AnchorSegment, InteractedNodes, InteractionContext, NodePath, NodeRef, SurfaceSpace, UiAction,
     UiCommand,
 };
@@ -345,12 +345,12 @@ mod tests_actions {
     //! The branches of pointer handling the lifecycle tests do not reach: hover actions, leaving or
     //! pressing outside every node, tray clicks carrying the pointer position, and events the handler
     //! ignores.
-    use crate::features::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
     use crate::features::module_runtime::domain::pointer_handler::PointerAction;
     use crate::features::module_runtime::domain::pointer_handler::PointerHandler;
     use crate::features::module_runtime::domain::pointer_handler::PointerTarget;
-    use crate::features::styling::domain::ComputedStyle;
-    use crate::features::vdom::domain::{ClickHandlers, NodeRef, UiAction, UiCommand};
+    use crate::features::render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
+    use crate::features::render::styling::domain::ComputedStyle;
+    use crate::features::render::vdom::domain::{ClickHandlers, NodeRef, UiAction, UiCommand};
     use crate::shared::events::core::{
         PointerButton, PointerEvent, ScrollAxis, ScrollDelta, SurfaceKind,
     };
@@ -541,12 +541,12 @@ mod tests_actions {
 
 #[cfg(test)]
 mod tests_click {
-    use crate::features::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
     use crate::features::module_runtime::domain::pointer_handler::PointerAction;
     use crate::features::module_runtime::domain::pointer_handler::PointerHandler;
     use crate::features::module_runtime::domain::pointer_handler::PointerTarget;
-    use crate::features::styling::domain::ComputedStyle;
-    use crate::features::vdom::domain::{ClickHandlers, UiAction, UiCommand};
+    use crate::features::render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
+    use crate::features::render::styling::domain::ComputedStyle;
+    use crate::features::render::vdom::domain::{ClickHandlers, UiAction, UiCommand};
     use crate::shared::events::core::{PointerButton, PointerEvent, SurfaceKind};
     use crate::shared::primitives::geometry::{Position, Rect, Size};
     use crate::shared::primitives::{FunctionName, MonitorId};
@@ -645,12 +645,12 @@ mod tests_click {
 
 #[cfg(test)]
 mod tests_interaction {
-    use crate::features::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
     use crate::features::module_runtime::domain::pointer_handler::PointerHandler;
     use crate::features::module_runtime::domain::pointer_handler::PointerTarget;
     use crate::features::module_runtime::domain::pointer_handler::{PointerAction, PointerOutcome};
-    use crate::features::styling::domain::ComputedStyle;
-    use crate::features::vdom::domain::NodeRef;
+    use crate::features::render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
+    use crate::features::render::styling::domain::ComputedStyle;
+    use crate::features::render::vdom::domain::NodeRef;
     use crate::shared::events::core::{PointerButton, PointerEvent, SurfaceKind};
     use crate::shared::primitives::geometry::{Position, Rect, Size};
     use crate::shared::primitives::{FunctionName, MonitorFocus, MonitorId};
@@ -904,12 +904,12 @@ mod tests_interaction {
 mod tests_nested {
     //! Which node's action a click or a hover runs when the pointer is over a node and its parent:
     //! the innermost node with an action, falling back to its ancestors.
-    use crate::features::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
     use crate::features::module_runtime::domain::pointer_handler::PointerAction;
     use crate::features::module_runtime::domain::pointer_handler::PointerHandler;
     use crate::features::module_runtime::domain::pointer_handler::PointerTarget;
-    use crate::features::styling::domain::ComputedStyle;
-    use crate::features::vdom::domain::{ClickHandlers, UiAction, UiCommand};
+    use crate::features::render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
+    use crate::features::render::styling::domain::ComputedStyle;
+    use crate::features::render::vdom::domain::{ClickHandlers, UiAction, UiCommand};
     use crate::shared::events::core::{PointerButton, PointerEvent, SurfaceKind};
     use crate::shared::primitives::MonitorId;
     use crate::shared::primitives::geometry::{Position, Rect, Size};
@@ -1021,11 +1021,11 @@ mod tests_nested {
 
 #[cfg(test)]
 mod tests_hit_ref {
-    use crate::features::layout_engine::domain::RenderNode;
     use crate::features::module_runtime::domain::pointer_handler::capture_node_ref;
-    use crate::features::styling::domain::ComputedStyle;
-    use crate::features::vdom::domain::NodeKey;
-    use crate::features::vdom::domain::{AnchorSegment, NodePath, SurfaceSpace};
+    use crate::features::render::layout_engine::domain::RenderNode;
+    use crate::features::render::styling::domain::ComputedStyle;
+    use crate::features::render::vdom::domain::NodeKey;
+    use crate::features::render::vdom::domain::{AnchorSegment, NodePath, SurfaceSpace};
     use crate::shared::primitives::geometry::{Position, Rect, Size};
 
     fn node(path: &[usize], key: Option<&str>, children: Vec<RenderNode>) -> RenderNode {

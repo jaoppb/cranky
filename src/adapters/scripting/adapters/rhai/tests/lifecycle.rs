@@ -31,7 +31,7 @@ fn test_rhai_module_lifecycle() {
     let render_node = module.render(&MonitorId::new("DP-1"));
     assert_eq!(
         render_node.tag(),
-        crate::features::vdom::domain::NodeTag::Flex
+        crate::features::render::vdom::domain::NodeTag::Flex
     );
 }
 
@@ -124,7 +124,7 @@ fn test_time_signal_is_whole_second_rfc_3339_with_a_numeric_offset() {
     module.refresh(&hub, &[SignalKind::Time]);
 
     let node = module.render(&MonitorId::new("DP-1"));
-    let crate::features::vdom::domain::VNodeKind::Text { text } = node.kind() else {
+    let crate::features::render::vdom::domain::VNodeKind::Text { text } = node.kind() else {
         panic!("Expected a text node, got {:?}", node.tag());
     };
     assert_eq!(text.as_str(), "2026-11-18T11:06:40+00:00");

@@ -21,7 +21,7 @@ use crate::adapters::wayland::adapters::wayland::types::{
     ConfigureGate, FloatingSurface, WaylandBar,
 };
 use crate::adapters::wayland::composite::CompositeLayers;
-use crate::features::layout_engine::domain::{FloatingKind, PopupTarget};
+use crate::features::render::layout_engine::domain::{FloatingKind, PopupTarget};
 use crate::shared::config::domain::MarginConfig;
 use crate::shared::primitives::geometry::Size;
 use crate::shared::primitives::render::RenderBuffer;

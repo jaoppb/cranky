@@ -10,7 +10,7 @@
 //! target is frozen here instead.
 use super::state::WaylandState;
 use crate::adapters::wayland::composite::{PointerTarget, crossing, hit};
-use crate::features::layout_engine::domain::FloatingKind;
+use crate::features::render::layout_engine::domain::FloatingKind;
 use crate::shared::events::core::{
     InteractionEvent, PointerButton, PointerEvent, PointerSerial, ScrollAxis, ScrollDelta,
     SurfaceKind,

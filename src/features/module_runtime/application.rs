@@ -1,11 +1,11 @@
 //! The module actor and the context it owns: its identity, the signal hub, its surface manager
 //! and the channels it sends layout, display and UI commands through.
-use crate::features::layout_engine::domain::DisplayCommandSender;
 use crate::features::module_runtime::adapters::EventLoop;
 use crate::features::module_runtime::domain::{ModuleIdentity, RenderServices};
 use crate::features::module_runtime::ports::DynSurfaceManager;
 use crate::features::module_runtime::ports::{AnyModulePort, LayoutEventSender, ModuleHandles};
-use crate::features::vdom::domain::UiCommandSender;
+use crate::features::render::layout_engine::domain::DisplayCommandSender;
+use crate::features::render::vdom::domain::UiCommandSender;
 use crate::shared::canvas::ports::canvas::CanvasFactory;
 use crate::shared::events::signals::SignalHub;
 #[cfg(test)]
@@ -168,17 +168,17 @@ impl<
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::features::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-    use crate::features::layout_engine::domain::DisplayCommand;
     use crate::features::module_runtime::ports::LayoutEvent;
     use crate::features::module_runtime::ports::ModuleSenders;
     use crate::features::module_runtime::test_support::{
         ChannelDisplaySender, ChannelLayoutSender, ChannelUiSender, MockCanvasFactory,
         MockDisplaySender, MockLayoutSender, MockSurfaceManager, MockUiSender, TestModulePort,
     };
-    use crate::features::styling::adapters::fs_loader::CompositeStyleResolver;
-    use crate::features::vdom::adapters::DefaultVdomDiffAdapter;
-    use crate::features::vdom::domain::{ElementSelectors, Interactions, UiCommand, VNode};
+    use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+    use crate::features::render::layout_engine::domain::DisplayCommand;
+    use crate::features::render::styling::adapters::fs_loader::CompositeStyleResolver;
+    use crate::features::render::vdom::adapters::DefaultVdomDiffAdapter;
+    use crate::features::render::vdom::domain::{ElementSelectors, Interactions, UiCommand, VNode};
     use crate::shared::config::domain::Config;
     use crate::shared::events::signals::{HyprlandState, SignalKind};
     use crate::shared::primitives::SizeConstraint;
@@ -464,9 +464,11 @@ mod tests {
 
     /// A rect clicking which runs `render` and hovering which runs `hover`.
     fn click_node() -> VNode {
-        let exec =
-            |command: &str| crate::features::vdom::domain::UiAction::Exec(command.to_string());
-        let click = crate::features::vdom::domain::ClickHandlers::from_single(exec("render"));
+        let exec = |command: &str| {
+            crate::features::render::vdom::domain::UiAction::Exec(command.to_string())
+        };
+        let click =
+            crate::features::render::vdom::domain::ClickHandlers::from_single(exec("render"));
         VNode::new_rect(
             ElementSelectors::default(),
             Interactions::new(Some(click), Some(exec("hover")), None),
@@ -565,7 +567,7 @@ mod tests {
     fn test_module_actor_skips_pipeline_when_vdom_unchanged() {
         crate::test_utils::block_on(async {
             let node = VNode::new_text(
-                crate::features::vdom::domain::TextContent::new("unchanged".to_string()),
+                crate::features::render::vdom::domain::TextContent::new("unchanged".to_string()),
                 ElementSelectors::default(),
                 Interactions::default(),
             );
@@ -594,7 +596,7 @@ mod tests {
     /// A flex embedding the `clock` module.
     fn clock_container() -> VNode {
         let child_node = VNode::new_module(
-            crate::features::vdom::domain::ModuleParams::new(
+            crate::features::render::vdom::domain::ModuleParams::new(
                 crate::shared::primitives::ModuleName::new("clock"),
                 None,
                 crate::shared::primitives::ModuleOptions::default(),

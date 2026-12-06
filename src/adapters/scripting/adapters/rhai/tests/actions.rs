@@ -2,7 +2,7 @@
 use super::support::{call_error, init_module, render_body, text_of};
 use crate::adapters::scripting::adapters::test_support::{file_appears, marker_path};
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::features::vdom::domain::UiAction;
+use crate::features::render::vdom::domain::UiAction;
 use crate::shared::events::core::PointerButton;
 use crate::shared::events::state::systray::{SystrayActionName, SystrayId};
 use crate::shared::primitives::FunctionName;

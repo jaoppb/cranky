@@ -1,9 +1,9 @@
 use super::runner::EventLoop;
-use crate::features::layout_engine::domain::DisplayCommandSender;
 use crate::features::module_runtime::domain::pointer_handler::{PointerOutcome, PointerTarget};
 use crate::features::module_runtime::domain::{PointerAction, PointerHandler};
 use crate::features::module_runtime::ports::{LayoutEventSender, ModuleInitError};
-use crate::features::vdom::domain::UiCommandSender;
+use crate::features::render::layout_engine::domain::DisplayCommandSender;
+use crate::features::render::vdom::domain::UiCommandSender;
 use crate::shared::canvas::ports::canvas::CanvasFactory;
 use crate::shared::events::core::{
     InteractionEvent, PointerEvent, SurfaceKind, SurfaceLifecycleEvent,
@@ -179,7 +179,7 @@ mod tests {
     use crate::features::module_runtime::domain::PointerAction;
     use crate::features::module_runtime::domain::pointer_handler::PointerOutcome;
     use crate::features::module_runtime::test_support::{PortLog, RecordingModulePort};
-    use crate::features::vdom::domain::{ElementSelectors, Interactions, UiCommand, VNode};
+    use crate::features::render::vdom::domain::{ElementSelectors, Interactions, UiCommand, VNode};
     use crate::shared::events::signals::SignalKind;
     use crate::shared::primitives::{FunctionName, MonitorId};
 

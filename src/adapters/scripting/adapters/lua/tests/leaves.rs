@@ -1,6 +1,6 @@
 //! `ui.text`, `ui.progress`, `ui.rect` and `ui.image` in their positional and table forms.
 use super::support::{class_names, eval_node, text_of};
-use crate::features::vdom::domain::{NodeTag, VNodeKind};
+use crate::features::render::vdom::domain::{NodeTag, VNodeKind};
 use crate::shared::primitives::geometry::Size;
 
 #[test]
@@ -31,7 +31,9 @@ fn test_lua_text_table_reads_its_props() {
     assert_eq!(class_names(&node), ["t"]);
     assert_eq!(
         node.on_hover(),
-        Some(&crate::features::vdom::domain::UiAction::Exec("h".into()))
+        Some(&crate::features::render::vdom::domain::UiAction::Exec(
+            "h".into()
+        ))
     );
 }
 
@@ -67,7 +69,7 @@ fn test_lua_image_keeps_its_key() {
     let node = eval_node(r#"return ui.image({ data = "ab", key = "img" })"#);
     assert_eq!(
         node.key()
-            .map(crate::features::vdom::domain::NodeKey::as_str),
+            .map(crate::features::render::vdom::domain::NodeKey::as_str),
         Some("img")
     );
 }
@@ -77,7 +79,7 @@ fn test_lua_progress_table_keeps_its_key() {
     let node = eval_node(r#"return ui.progress({ value = 0.5, key = "bar" })"#);
     assert_eq!(
         node.key()
-            .map(crate::features::vdom::domain::NodeKey::as_str),
+            .map(crate::features::render::vdom::domain::NodeKey::as_str),
         Some("bar")
     );
 }

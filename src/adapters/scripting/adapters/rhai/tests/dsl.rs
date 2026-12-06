@@ -1,8 +1,8 @@
 //! The elements a Rhai script builds with `ui.text`, `ui.progress`, `ui.rect`, `ui.image`,
 //! `ui.module`, `ui.popup` and `ui.panel`, in each argument form.
 use super::support::{class_names, render_body, text_of};
-use crate::features::styling::domain::Orientation;
-use crate::features::vdom::domain::{AnchorDirection, NodeTag, PanelLayer, VNodeKind};
+use crate::features::render::styling::domain::Orientation;
+use crate::features::render::vdom::domain::{AnchorDirection, NodeTag, PanelLayer, VNodeKind};
 use crate::shared::primitives::{DynamicValue, ModuleInstanceId, ModuleName, ModuleOptions};
 
 #[test]

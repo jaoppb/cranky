@@ -2,14 +2,14 @@
 //! state is kept under and the painted bounds.
 use super::outcome::SizeChange;
 use super::pipeline::RenderPipeline;
-use crate::features::layout_engine::domain::LayoutRoot;
-use crate::features::layout_engine::domain::{LayoutError, RenderNode};
-use crate::features::layout_engine::ports::LayoutEnginePort;
 use crate::features::module_runtime::test_support::{
     MockLayoutEngine, MockVdomDiff, PipelineFixture, TestModulePort, process_monitor,
 };
-use crate::features::vdom::domain::{ElementSelectors, Interactions};
-use crate::features::vdom::domain::{
+use crate::features::render::layout_engine::domain::LayoutRoot;
+use crate::features::render::layout_engine::domain::{LayoutError, RenderNode};
+use crate::features::render::layout_engine::ports::LayoutEnginePort;
+use crate::features::render::vdom::domain::{ElementSelectors, Interactions};
+use crate::features::render::vdom::domain::{
     InteractedNodes, InteractionContext, NodePath, NodeRef, SurfaceSpace, VNode,
 };
 use crate::shared::canvas::ports::text::TextMeasurer;

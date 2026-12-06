@@ -1,11 +1,11 @@
 //! The child modules a render reports, found in the bar tree and in its open floating content,
 //! with a failed child laid out as a placeholder.
-use crate::features::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use crate::features::module_runtime::domain::{RenderOutcome, RenderPipeline};
 use crate::features::module_runtime::test_support::{
     PipelineFixture, TestModulePort, process_monitor,
 };
-use crate::features::vdom::domain::{
+use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+use crate::features::render::vdom::domain::{
     ElementSelectors, Interactions, ModuleParams, PopupSpec, VNode,
 };
 use crate::shared::primitives::{LayoutSurface, ModuleKey, ModuleName, ModuleOptions, MonitorId};

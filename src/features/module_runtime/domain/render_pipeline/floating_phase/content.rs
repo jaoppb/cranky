@@ -1,10 +1,12 @@
 //! Layout of the floating content (popup, panel, tooltip) open in a module's tree: the layout pass
 //! and per-monitor cache all three kinds share, then each kind's own content and its anchor.
 use super::super::phases::ModuleSizeMeasurer;
-use crate::features::layout_engine::domain::popup::{ActivePanel, AnchoredPopup};
-use crate::features::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode, StyledNode};
-use crate::features::layout_engine::ports::LayoutEnginePort;
-use crate::features::vdom::domain::{
+use crate::features::render::layout_engine::domain::popup::{ActivePanel, AnchoredPopup};
+use crate::features::render::layout_engine::domain::{
+    LayoutError, LayoutRoot, RenderNode, StyledNode,
+};
+use crate::features::render::layout_engine::ports::LayoutEnginePort;
+use crate::features::render::vdom::domain::{
     InteractionContext, NodePath, NodeRef, SurfaceSpace, resolve_segment,
 };
 use crate::shared::canvas::ports::canvas::CanvasFactory;
@@ -230,9 +232,9 @@ pub(super) fn layout_tooltip<F: CanvasFactory, E: LayoutEnginePort>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::features::layout_engine::domain::{NodePath, SurfaceSpace};
     use crate::features::module_runtime::test_support::MockCanvasFactory;
-    use crate::features::styling::domain::ComputedStyle;
+    use crate::features::render::layout_engine::domain::{NodePath, SurfaceSpace};
+    use crate::features::render::styling::domain::ComputedStyle;
     use crate::shared::canvas::ports::text::TextMeasurer;
     use crate::shared::primitives::geometry::{Rect, Size};
     use std::sync::Arc;
@@ -284,7 +286,7 @@ mod tests {
         StyledNode::Text {
             path: NodePath::root_in(SurfaceSpace::Tooltip),
             node_key: None,
-            text: crate::features::vdom::domain::TextContent::new(text.to_string()),
+            text: crate::features::render::vdom::domain::TextContent::new(text.to_string()),
             style: ComputedStyle::default(),
             on_click: None,
             on_hover: None,

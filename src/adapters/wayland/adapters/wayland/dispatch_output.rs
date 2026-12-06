@@ -131,7 +131,7 @@ mod tests {
     use crate::adapters::wayland::adapters::wayland::tests::fixture::wire::id;
     use crate::adapters::wayland::adapters::wayland::tests::fixture::{Fake, lose_runtime_dir};
     use crate::adapters::wayland::adapters::wayland::types::ConfigureGate;
-    use crate::features::layout_engine::domain::DisplayCommand;
+    use crate::features::render::layout_engine::domain::DisplayCommand;
     use crate::shared::config::domain::PopupEmbed;
     use crate::shared::primitives::MonitorId;
     use crate::shared::primitives::geometry::{Scale, Size};

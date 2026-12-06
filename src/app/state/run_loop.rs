@@ -5,9 +5,9 @@ use super::{AppError, CrankyApp};
 use crate::adapters::wayland::ports::{DisplayServerError, DisplayServerPort};
 use crate::app::commands::SystemCommand;
 use crate::features::control::domain::ControlRequest;
-use crate::features::layout_engine::domain::DisplayCommand;
 use crate::features::module_runtime::ports::LayoutEvent;
-use crate::features::vdom::domain::UiCommand;
+use crate::features::render::layout_engine::domain::DisplayCommand;
+use crate::features::render::vdom::domain::UiCommand;
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::{HyprlandState, SignalHub};
 use crate::shared::primitives::MonitorId;
@@ -108,8 +108,8 @@ impl<
     R: crate::features::module_runtime::ports::ModuleRegistryPort<F, LS, DS, US, Snd> + 'static,
     F: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
     LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
-    DS: crate::features::layout_engine::domain::DisplayCommandSender + 'static,
-    US: crate::features::vdom::domain::UiCommandSender + 'static,
+    DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
+    US: crate::features::render::vdom::domain::UiCommandSender + 'static,
     Snd: crate::features::module_runtime::ports::LayoutSender + 'static,
 > CrankyApp<R, F, LS, DS, US, Snd>
 {

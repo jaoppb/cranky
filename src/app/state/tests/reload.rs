@@ -9,7 +9,7 @@ use super::fixtures::{
 use crate::app::commands::SystemCommand;
 use crate::app::registry::WatchLayoutSender;
 use crate::app::test_fakes::FakeRegistry;
-use crate::features::styling::domain::StyleSheetName;
+use crate::features::render::styling::domain::StyleSheetName;
 use crate::shared::config::domain::Config;
 use crate::shared::primitives::geometry::Size;
 use crate::shared::primitives::{ModuleId, ModuleKey, ModuleName, MonitorId};

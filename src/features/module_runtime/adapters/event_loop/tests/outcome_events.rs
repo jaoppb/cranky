@@ -3,12 +3,12 @@
 use super::fixture::MODULE;
 use super::lifecycle::make_test_rect_node;
 use super::outcome::plain_event_loop;
-use crate::features::layout_engine::domain::{DisplayCommand, ShowFloating};
 use crate::features::module_runtime::domain::render_pipeline::{EmbedReport, PipelineLayout};
 use crate::features::module_runtime::domain::{
     FloatingLayouts, PopupRenderLayout, RenderOutcome, SizeChange,
 };
 use crate::features::module_runtime::ports::LayoutEvent;
+use crate::features::render::layout_engine::domain::{DisplayCommand, ShowFloating};
 use crate::shared::primitives::geometry::{Position, Rect, Scale, Size};
 use crate::shared::primitives::{
     ChildBounds, ChildModuleLayout, LayoutSurface, ModuleKey, ModuleName, MonitorId, SizeConstraint,

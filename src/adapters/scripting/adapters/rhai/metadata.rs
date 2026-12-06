@@ -3,7 +3,7 @@ use crate::adapters::scripting::adapters::subscriptions::{
     bus_type_named, signal_kind_named, with_default_style,
 };
 use crate::features::module_runtime::ports::ModuleInitError;
-use crate::features::styling::domain::StyleSheetName;
+use crate::features::render::styling::domain::StyleSheetName;
 use crate::shared::config::domain::{ModuleConfig, RootConfig};
 use crate::shared::dbus::domain::{DBusSubscription, Destination, Interface, Member, Path};
 use crate::shared::events::signals::SignalKind;

@@ -1,6 +1,6 @@
 //! The fixture's floating-surface show requests.
 
-use crate::features::layout_engine::domain::{FloatingKind, ShowFloating};
+use crate::features::render::layout_engine::domain::{FloatingKind, ShowFloating};
 use crate::shared::primitives::render::RenderBuffer;
 
 /// A request to show `buffer` as `kind`, nested in `parent`, at the buffer's

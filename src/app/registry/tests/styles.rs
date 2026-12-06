@@ -1,7 +1,7 @@
 //! The style resolver a module's actor gets: `base` first, in the base layer, then the
 //! module's own sheets in order, skipping any sheet that cannot be read or parsed.
 use super::super::ModuleRegistry;
-use crate::features::styling::domain::{
+use crate::features::render::styling::domain::{
     ElementIdentity, ElementQuery, InheritedStyle, StyleSheetName,
 };
 use crate::shared::primitives::color::{Color, DrawingColor};

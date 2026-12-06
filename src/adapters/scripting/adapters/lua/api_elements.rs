@@ -6,7 +6,7 @@ use super::dsl::{
 use super::parser_props::{
     parse_common_props, parse_image_data_and_size, parse_panel_spec, parse_popup_spec,
 };
-use crate::features::vdom::domain::{ImageContent, VNode};
+use crate::features::render::vdom::domain::{ImageContent, VNode};
 use mlua::Lua;
 
 macro_rules! set_table_aliases {

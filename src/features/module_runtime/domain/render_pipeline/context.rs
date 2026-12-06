@@ -3,11 +3,11 @@
 //! The layout context the event loop hands in, the view of it the diff phase compares, the diff
 //! result the diff phase passes to the layout phase,
 //! the adapters injected when the actor is built, and the embedded-child settle state.
-use crate::features::layout_engine::ports::LayoutEnginePort;
 use crate::features::module_runtime::domain::Change;
-use crate::features::styling::ports::StyleResolverPort;
-use crate::features::vdom::domain::{InteractionContext, VNode};
-use crate::features::vdom::ports::VdomDiffPort;
+use crate::features::render::layout_engine::ports::LayoutEnginePort;
+use crate::features::render::styling::ports::StyleResolverPort;
+use crate::features::render::vdom::domain::{InteractionContext, VNode};
+use crate::features::render::vdom::ports::VdomDiffPort;
 use crate::shared::canvas::ports::canvas::CanvasFactory;
 use crate::shared::primitives::geometry::{Rect, Scale};
 use crate::shared::primitives::{ChildSizesMap, ModuleKey, MonitorId, SizeConstraint};

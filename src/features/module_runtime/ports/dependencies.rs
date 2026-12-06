@@ -1,9 +1,9 @@
 //! The shared handles every module actor is built from: the signal hub, the surface manager, the
 //! three outbound channels and the canvas factory, and the configuration modules are built with.
 use super::layout::LayoutEventSender;
-use crate::features::layout_engine::domain::DisplayCommandSender;
 use crate::features::module_runtime::ports::DynSurfaceManager;
-use crate::features::vdom::domain::UiCommandSender;
+use crate::features::render::layout_engine::domain::DisplayCommandSender;
+use crate::features::render::vdom::domain::UiCommandSender;
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::SignalHub;
 use std::sync::Arc;

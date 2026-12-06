@@ -1,8 +1,8 @@
 pub(super) use super::parser_panel::parse_panel_spec;
 pub(super) use super::vnode_parser::parse_popup_spec;
 use super::vnode_parser::value_to_vnode;
-use crate::features::styling::domain::{ClassNameList, ElementId};
-use crate::features::vdom::domain::{
+use crate::features::render::styling::domain::{ClassNameList, ElementId};
+use crate::features::render::vdom::domain::{
     ClickHandlers, ElementSelectors, Interactions, NodeKey, PanelSpec, PopupSpec, UiAction, VNode,
 };
 use crate::shared::events::core::PointerButton;

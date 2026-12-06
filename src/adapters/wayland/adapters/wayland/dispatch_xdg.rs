@@ -147,7 +147,7 @@ mod tests {
         Fake, committed_bytes, popup_kind, solid,
     };
     use crate::adapters::wayland::adapters::wayland::types::FloatingSurface;
-    use crate::features::layout_engine::domain::FloatingKind;
+    use crate::features::render::layout_engine::domain::FloatingKind;
     use crate::shared::config::domain::PopupEmbed;
     use crate::shared::primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
     use crate::shared::primitives::{ModuleId, MonitorId, PopupOffset, Position, Size};

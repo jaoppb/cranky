@@ -17,7 +17,7 @@ pub struct RhaiModule {
     pub(crate) name: String,
     pub(crate) cached_subs: Vec<SignalKind>,
     pub(crate) cached_dbus_subs: Vec<crate::shared::dbus::domain::DBusSubscription>,
-    pub(crate) cached_styles: Vec<crate::features::styling::domain::StyleSheetName>,
+    pub(crate) cached_styles: Vec<crate::features::render::styling::domain::StyleSheetName>,
     pub(crate) cached_monitors: Vec<ScriptMonitorInfo>,
 }
 

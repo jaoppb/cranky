@@ -14,8 +14,8 @@ use crate::adapters::wayland::adapters::wayland::tests::fixture::wire::{
     CREATE_REGION, REGION_ADD, REGION_DESTROY, Request, SET_INPUT_REGION, id,
 };
 use crate::adapters::wayland::adapters::wayland::tests::fixture::{Fake, popup_kind, solid};
-use crate::features::layout_engine::domain::{FloatingKind, PopupTarget};
 use crate::features::module_runtime::ports::SurfaceParent;
+use crate::features::render::layout_engine::domain::{FloatingKind, PopupTarget};
 use crate::shared::config::domain::PopupEmbed;
 use crate::shared::primitives::geometry::Position;
 use crate::shared::primitives::render::{ModuleFrame, PlacedBuffer};

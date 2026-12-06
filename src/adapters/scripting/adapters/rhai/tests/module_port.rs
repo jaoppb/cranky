@@ -4,7 +4,7 @@ use super::support::{call_error, init_module, rendered_text};
 use crate::adapters::scripting::adapters::rhai::RhaiModule;
 use crate::adapters::scripting::adapters::test_support::hub_with_monitors;
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::features::vdom::domain::NodeTag;
+use crate::features::render::vdom::domain::NodeTag;
 use crate::shared::config::domain::{Config, ModuleConfig};
 use crate::shared::primitives::{DynamicValue, FunctionName, ModuleOptions, MonitorId};
 

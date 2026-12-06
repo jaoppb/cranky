@@ -2,7 +2,7 @@
 //! so the two stay mirrored.
 
 use super::tests::{get_test_env, init_builtin, render_on};
-use crate::features::vdom::domain::{VNode, VNodeKind};
+use crate::features::render::vdom::domain::{VNode, VNodeKind};
 use crate::shared::config::domain::Config;
 use crate::shared::config::domain::MetricsConfig;
 use crate::shared::events::signals::{SignalHub, SignalKind};

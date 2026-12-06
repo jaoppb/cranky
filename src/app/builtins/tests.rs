@@ -2,7 +2,7 @@
 //! against both the Lua and the Rhai builtins.
 
 use super::*;
-use crate::features::vdom::domain::{NodeTag, VNode, VNodeKind};
+use crate::features::render::vdom::domain::{NodeTag, VNode, VNodeKind};
 use crate::shared::config::domain::{Config, EngineId, EngineSelection, ModuleConfig};
 use crate::shared::events::signals::{SignalHub, SignalKind};
 use crate::shared::primitives::{FunctionName, ModuleOptions, MonitorId};
@@ -104,8 +104,11 @@ fn test_find_module_systray_and_metrics_rhai() {
     assert_eq!(metrics_node.tag(), NodeTag::Flex);
 }
 
-pub(super) fn collect_texts(node: &crate::features::vdom::domain::VNode, texts: &mut Vec<String>) {
-    if let crate::features::vdom::domain::VNodeKind::Text { text } = node.kind() {
+pub(super) fn collect_texts(
+    node: &crate::features::render::vdom::domain::VNode,
+    texts: &mut Vec<String>,
+) {
+    if let crate::features::render::vdom::domain::VNodeKind::Text { text } = node.kind() {
         texts.push(text.as_str().to_string());
     }
     for child in node.children() {
@@ -536,7 +539,7 @@ fn found_text(
         )
         .unwrap();
     let node = module.render(&crate::shared::primitives::MonitorId::new("DP-1"));
-    let crate::features::vdom::domain::VNodeKind::Text { text } = node.kind() else {
+    let crate::features::render::vdom::domain::VNodeKind::Text { text } = node.kind() else {
         panic!("{name}: expected a text node, got {:?}", node.kind());
     };
     text.as_str().to_string()
@@ -692,11 +695,11 @@ impl crate::shared::canvas::ports::text::TextMeasurer for Glyphs {
 }
 
 /// Resolves styles from the shipped base and calendar sheets.
-fn calendar_style_resolver() -> crate::features::styling::adapters::fs_loader::CompositeStyleResolver
-{
-    use crate::features::styling::adapters::lightningcss::LightningCssAdapter;
-    use crate::features::styling::domain::StyleSheetName;
-    use crate::features::styling::ports::CssParserPort;
+fn calendar_style_resolver()
+-> crate::features::render::styling::adapters::fs_loader::CompositeStyleResolver {
+    use crate::features::render::styling::adapters::lightningcss::LightningCssAdapter;
+    use crate::features::render::styling::domain::StyleSheetName;
+    use crate::features::render::styling::ports::CssParserPort;
 
     let parser = LightningCssAdapter::new();
     let sheets = [
@@ -713,7 +716,7 @@ fn calendar_style_resolver() -> crate::features::styling::adapters::fs_loader::C
             .unwrap()
     })
     .collect();
-    crate::features::styling::adapters::fs_loader::CompositeStyleResolver::new(sheets)
+    crate::features::render::styling::adapters::fs_loader::CompositeStyleResolver::new(sheets)
 }
 
 /// The built-in calendar of `engine_name`, refreshed to 2026-10-15T12:00:00Z, styled by
@@ -721,11 +724,11 @@ fn calendar_style_resolver() -> crate::features::styling::adapters::fs_loader::C
 fn lay_out_calendar(
     env: &TestHome,
     engine_name: &str,
-    resolver: &crate::features::styling::adapters::fs_loader::CompositeStyleResolver,
-) -> crate::features::layout_engine::domain::RenderNode {
-    use crate::features::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-    use crate::features::layout_engine::domain::LayoutRoot;
-    use crate::features::layout_engine::ports::LayoutEnginePort;
+    resolver: &crate::features::render::styling::adapters::fs_loader::CompositeStyleResolver,
+) -> crate::features::render::layout_engine::domain::RenderNode {
+    use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+    use crate::features::render::layout_engine::domain::LayoutRoot;
+    use crate::features::render::layout_engine::ports::LayoutEnginePort;
     use crate::shared::primitives::SizeConstraint;
     use crate::shared::primitives::geometry::Position;
 
@@ -749,10 +752,10 @@ fn lay_out_calendar(
 
 /// The x of the first seven day cells, one week, of the laid-out calendar `tree`.
 fn first_week_columns(
-    tree: &crate::features::layout_engine::domain::RenderNode,
+    tree: &crate::features::render::layout_engine::domain::RenderNode,
     engine_name: &str,
 ) -> Vec<i32> {
-    use crate::features::layout_engine::domain::RenderNode;
+    use crate::features::render::layout_engine::domain::RenderNode;
     let RenderNode::Flex { children, .. } = tree else {
         panic!("{engine_name}: flex root")
     };

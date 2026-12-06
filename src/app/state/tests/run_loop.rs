@@ -8,8 +8,8 @@ use super::fixtures::{
 use crate::app::commands::SystemCommand;
 use crate::app::state::AppError;
 use crate::app::test_fakes::FakeRegistry;
-use crate::features::layout_engine::domain::DisplayCommand;
 use crate::features::module_runtime::ports::LayoutEvent;
+use crate::features::render::layout_engine::domain::DisplayCommand;
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::{HyprlandState, SignalHub};
 use crate::shared::primitives::geometry::{Scale, Size};

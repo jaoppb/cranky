@@ -1,6 +1,6 @@
 //! The port a render pipeline submits its finished buffers through, and the surface they are
 //! parented to.
-use crate::features::layout_engine::domain::FloatingKind;
+use crate::features::render::layout_engine::domain::FloatingKind;
 use crate::shared::primitives::render::ModuleFrame;
 use std::sync::Arc;
 

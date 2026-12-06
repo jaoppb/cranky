@@ -4,7 +4,7 @@ mod tests {
     use crate::features::module_runtime::test_support::{
         MockLayoutEngine, MockVdomDiff, PipelineFixture, TestModulePort, process_monitor,
     };
-    use crate::features::vdom::domain::{ElementSelectors, Interactions, VNode};
+    use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
     use crate::shared::primitives::geometry::{Position, Rect, Size};
     use crate::shared::primitives::{ChildReport, ChildSizesMap, ModuleKey, ModuleName, MonitorId};
     use crate::test_utils::capture_logs;

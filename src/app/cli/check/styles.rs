@@ -1,9 +1,9 @@
 //! The style sheets `config check` parses, and the problems with them.
 
 use super::report::{Kind, Problem};
-use crate::features::styling::adapters::lightningcss::LightningCssAdapter;
-use crate::features::styling::domain::StyleSheetName;
-use crate::features::styling::ports::CssParserPort;
+use crate::features::render::styling::adapters::lightningcss::LightningCssAdapter;
+use crate::features::render::styling::domain::StyleSheetName;
+use crate::features::render::styling::ports::CssParserPort;
 use crate::shared::assets;
 use crate::shared::env::domain::AppEnvironment;
 use std::collections::BTreeMap;

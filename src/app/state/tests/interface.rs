@@ -3,7 +3,7 @@
 use super::fakes::RecordingSni;
 use super::fixtures::{drain, errors_in, harness, send_all, systray_action};
 use crate::app::test_fakes::FakeRegistry;
-use crate::features::vdom::domain::UiCommand;
+use crate::features::render::vdom::domain::UiCommand;
 use crate::shared::config::domain::Config;
 use crate::test_utils::capture_logs;
 use std::time::Duration;

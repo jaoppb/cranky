@@ -6,7 +6,7 @@ use crate::adapters::wayland::adapters::shm::{ShmBuffer, ShmSource};
 use crate::adapters::wayland::composite::CompositeLayers;
 use crate::adapters::wayland::composite::PointerTarget;
 use crate::adapters::wayland::ports::DisplayServerError;
-use crate::features::layout_engine::domain::{DisplayCommand, FloatingKind};
+use crate::features::render::layout_engine::domain::{DisplayCommand, FloatingKind};
 use crate::shared::env::domain::AppEnvironment;
 use crate::shared::events::core::SurfaceKind;
 use crate::shared::events::signals::SignalHub;

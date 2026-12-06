@@ -4,7 +4,7 @@ use super::support::text_of;
 use crate::adapters::scripting::adapters::lua::LuaModule;
 use crate::adapters::scripting::adapters::test_support::hub_with_monitors;
 use crate::features::module_runtime::ports::{AnyModulePort, ModuleInitError};
-use crate::features::vdom::domain::{NodeTag, VNode};
+use crate::features::render::vdom::domain::{NodeTag, VNode};
 use crate::shared::config::domain::{Config, ModuleConfig};
 use crate::shared::primitives::{FunctionName, ModuleOptions, MonitorId};
 

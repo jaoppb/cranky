@@ -3,7 +3,7 @@
 
 use crate::adapters::scripting::adapters::{LuaEngineAdapter, RhaiEngineAdapter};
 use crate::adapters::scripting::ports::ScriptEnginePort;
-use crate::features::vdom::domain::VNodeKind;
+use crate::features::render::vdom::domain::VNodeKind;
 use crate::shared::config::domain::{Config, ModuleConfig};
 use crate::shared::events::signals::{SignalHub, SignalKind};
 use crate::shared::primitives::{ModuleName, ModuleOptions, MonitorId};

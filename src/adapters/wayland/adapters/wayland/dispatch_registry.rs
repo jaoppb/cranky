@@ -242,7 +242,7 @@ mod dispatch_registry_tests {
     use crate::adapters::wayland::adapters::wayland::state::WaylandState;
     use crate::adapters::wayland::adapters::wayland::tests::fixture::Fake;
     use crate::adapters::wayland::adapters::wayland::tests::fixture::wire::id;
-    use crate::features::layout_engine::domain::DisplayCommand;
+    use crate::features::render::layout_engine::domain::DisplayCommand;
     use crate::shared::config::domain::PopupEmbed;
     use crate::shared::primitives::geometry::Scale;
     use crate::shared::primitives::{ModuleId, MonitorId};

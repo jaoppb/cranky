@@ -70,7 +70,7 @@ fn test_rhai_metadata_styles_skip_invalid_names() {
     let names: Vec<&str> = module
         .styles()
         .iter()
-        .map(crate::features::styling::domain::StyleSheetName::as_str)
+        .map(crate::features::render::styling::domain::StyleSheetName::as_str)
         .collect();
     assert_eq!(names, ["custom"]);
     assert_eq!(module.subscriptions(), []);

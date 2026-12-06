@@ -8,7 +8,7 @@ use super::module::LuaModule;
 use super::sync::LuaStateSynchronizer;
 use super::vnode_parser::value_to_vnode;
 use crate::features::module_runtime::ports::{AnyModulePort, ModuleInitError};
-use crate::features::vdom::domain::{ElementSelectors, Interactions, VNode};
+use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
 use crate::shared::config::domain::ModuleConfig;
 use crate::shared::dbus::domain::DBusSubscription;
 use crate::shared::events::signals::{SignalHub, SignalKind};
@@ -72,7 +72,7 @@ impl AnyModulePort for LuaModule {
         &self.cached_dbus_subs
     }
 
-    fn styles(&self) -> &[crate::features::styling::domain::StyleSheetName] {
+    fn styles(&self) -> &[crate::features::render::styling::domain::StyleSheetName] {
         &self.cached_styles
     }
 

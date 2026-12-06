@@ -6,7 +6,7 @@ use crate::adapters::wayland::adapters::wayland::tests::fixture::pointer::popup;
 use crate::adapters::wayland::adapters::wayland::tests::fixture::{
     Fake, popup_kind, show_request, solid,
 };
-use crate::features::layout_engine::domain::{FloatingKind, PopupTarget, ShowFloating};
+use crate::features::render::layout_engine::domain::{FloatingKind, PopupTarget, ShowFloating};
 use crate::shared::config::domain::PopupEmbed;
 use crate::shared::primitives::geometry::Size;
 use crate::shared::primitives::render::RenderBuffer;

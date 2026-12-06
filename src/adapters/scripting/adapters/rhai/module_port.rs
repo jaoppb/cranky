@@ -8,7 +8,7 @@ use super::metadata::{evaluate_metadata, setup_config_maps};
 use super::module::RhaiModule;
 use super::sync::RhaiStateSynchronizer;
 use crate::features::module_runtime::ports::{AnyModulePort, ModuleInitError};
-use crate::features::vdom::domain::{ElementSelectors, Interactions, VNode};
+use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
 use crate::shared::config::domain::ModuleConfig;
 use crate::shared::events::signals::{SignalHub, SignalKind};
 use crate::shared::primitives::{MonitorId, ScriptMonitorInfo};
@@ -51,7 +51,7 @@ impl AnyModulePort for RhaiModule {
         &self.cached_dbus_subs
     }
 
-    fn styles(&self) -> &[crate::features::styling::domain::StyleSheetName] {
+    fn styles(&self) -> &[crate::features::render::styling::domain::StyleSheetName] {
         &self.cached_styles
     }
 

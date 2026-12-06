@@ -1,8 +1,8 @@
 //! A display server and a systray host that write down what the app asks of them.
 
 use crate::adapters::wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
-use crate::features::layout_engine::domain::{FloatingKind, ShowFloating};
 use crate::features::module_runtime::ports::LayoutSender;
+use crate::features::render::layout_engine::domain::{FloatingKind, ShowFloating};
 use crate::features::systray::ports::{SniPort, SniPortError};
 use crate::shared::events::state::systray::{SystrayActionCall, SystrayId};
 use crate::shared::primitives::ModuleId;

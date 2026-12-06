@@ -4,8 +4,8 @@ use super::floating_surface::{hide_floating, show_floating};
 use super::render::render_outputs;
 use super::surface_handler::handle_cmd;
 use crate::adapters::wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
-use crate::features::layout_engine::domain::FloatingKind;
 use crate::features::module_runtime::ports::LayoutSender;
+use crate::features::render::layout_engine::domain::FloatingKind;
 use crate::shared::primitives::ModuleId;
 use async_trait::async_trait;
 use std::collections::HashMap;
@@ -65,7 +65,7 @@ impl DisplayServerPort for WaylandAdapter {
 
     fn show_floating_surface(
         &mut self,
-        floating: crate::features::layout_engine::domain::ShowFloating,
+        floating: crate::features::render::layout_engine::domain::ShowFloating,
     ) -> Result<(), DisplayServerError> {
         let queue_handle = self.event_queue.handle();
         show_floating(&mut self.state, &queue_handle, floating)

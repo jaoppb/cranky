@@ -1,8 +1,8 @@
 #[cfg(test)]
 mod tests {
     use crate::adapters::scripting::adapters::lua::{register_cranky_api, value_to_vnode};
-    use crate::features::vdom::domain::UiAction;
-    use crate::features::vdom::domain::{NodeTag, VNode};
+    use crate::features::render::vdom::domain::UiAction;
+    use crate::features::render::vdom::domain::{NodeTag, VNode};
     use crate::shared::events::core::PointerButton;
     use mlua::Lua;
 
@@ -32,7 +32,10 @@ mod tests {
             .eval::<mlua::Value>()
             .expect("Eval failed");
         let vnode = value_to_vnode(&lua, val).expect("Conversion failed");
-        assert_eq!(vnode.tag(), crate::features::vdom::domain::NodeTag::Flex);
+        assert_eq!(
+            vnode.tag(),
+            crate::features::render::vdom::domain::NodeTag::Flex
+        );
         assert_eq!(
             child_tags(&vnode),
             [NodeTag::Text, NodeTag::Rect, NodeTag::Progress]
@@ -141,15 +144,17 @@ mod tests {
         assert_eq!(popup.content().children().len(), 1);
         assert_eq!(
             popup.content().tag(),
-            crate::features::vdom::domain::NodeTag::Flex
+            crate::features::render::vdom::domain::NodeTag::Flex
         );
         assert_eq!(
             popup.anchor_direction(),
-            crate::features::vdom::domain::AnchorDirection::Bottom
+            crate::features::render::vdom::domain::AnchorDirection::Bottom
         );
         assert_eq!(
             popup.offset(),
-            Some(crate::features::vdom::domain::PopupOffset::new(0, 8))
+            Some(crate::features::render::vdom::domain::PopupOffset::new(
+                0, 8
+            ))
         );
     }
 
@@ -202,7 +207,7 @@ mod tests {
         let panel = node.panel().unwrap();
         assert_eq!(
             panel.layer(),
-            crate::features::vdom::domain::PanelLayer::Overlay
+            crate::features::render::vdom::domain::PanelLayer::Overlay
         );
         let anchor = panel.anchor();
         assert_eq!(
@@ -276,7 +281,10 @@ mod tests {
     "#;
         let val = lua.load(script).eval::<mlua::Value>().unwrap();
         let node = value_to_vnode(&lua, val).unwrap();
-        assert_eq!(node.tag(), crate::features::vdom::domain::NodeTag::Grid);
+        assert_eq!(
+            node.tag(),
+            crate::features::render::vdom::domain::NodeTag::Grid
+        );
         assert_eq!(node.children().len(), 2);
     }
 
@@ -296,7 +304,10 @@ mod tests {
 
         let val = lua.load(SHORTHAND_SCRIPT).eval::<mlua::Value>().unwrap();
         let vnode = value_to_vnode(&lua, val).unwrap();
-        assert_eq!(vnode.tag(), crate::features::vdom::domain::NodeTag::Flex);
+        assert_eq!(
+            vnode.tag(),
+            crate::features::render::vdom::domain::NodeTag::Flex
+        );
         assert_eq!(
             child_tags(&vnode),
             [
@@ -327,13 +338,13 @@ mod tests {
         assert_eq!(
             vnode
                 .key()
-                .map(crate::features::vdom::domain::NodeKey::as_str),
+                .map(crate::features::render::vdom::domain::NodeKey::as_str),
             Some("ws-3")
         );
         assert_eq!(
             vnode
                 .element_id()
-                .map(crate::features::styling::domain::ElementId::as_str),
+                .map(crate::features::render::styling::domain::ElementId::as_str),
             Some("ws-3")
         );
     }
@@ -356,14 +367,14 @@ mod tests {
         script: &str,
     ) -> (
         f32,
-        crate::features::styling::domain::Orientation,
+        crate::features::render::styling::domain::Orientation,
         Vec<String>,
     ) {
         let lua = Lua::new();
         register_cranky_api(&lua).expect("DSL registration failed");
         let val = lua.load(script).eval::<mlua::Value>().expect("Eval failed");
         let vnode = value_to_vnode(&lua, val).expect("Conversion failed");
-        let crate::features::vdom::domain::kind::VNodeKind::Progress { value, orientation } =
+        let crate::features::render::vdom::domain::kind::VNodeKind::Progress { value, orientation } =
             vnode.kind()
         else {
             panic!("expected a progress node, got {:?}", vnode.kind());
@@ -376,7 +387,7 @@ mod tests {
 
     #[test]
     fn test_lua_progress_table_form_reads_its_own_keys() {
-        use crate::features::styling::domain::Orientation;
+        use crate::features::render::styling::domain::Orientation;
         let (value, orientation, classes) = progress_of(
             r#"return ui.progress({ value = 0.25, orientation = "Vertical", class = "cpu" })"#,
         );
@@ -394,12 +405,12 @@ mod tests {
     type PositionalProgress = (
         &'static str,
         f32,
-        crate::features::styling::domain::Orientation,
+        crate::features::render::styling::domain::Orientation,
         &'static [&'static str],
     );
 
     const POSITIONAL_PROGRESS_CASES: [PositionalProgress; 4] = {
-        use crate::features::styling::domain::Orientation;
+        use crate::features::render::styling::domain::Orientation;
         [
             (
                 r#"return ui.progress(0.75, "VERTICAL", "cpu-bar")"#,
@@ -437,7 +448,7 @@ mod tests {
 
     #[test]
     fn test_lua_progress_of_another_value_is_an_empty_horizontal_bar() {
-        use crate::features::styling::domain::Orientation;
+        use crate::features::render::styling::domain::Orientation;
         let (value, orientation, classes) =
             progress_of(r#"return ui.progress("full", "vertical", "ignored")"#);
         assert!(value.abs() < f32::EPSILON);

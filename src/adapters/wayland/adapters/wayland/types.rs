@@ -30,7 +30,7 @@ pub(crate) struct FloatingSurface {
     /// at creation — `None` for one owned by a module embedded directly in
     /// the bar tree. Read back as the parent link when walking ancestor or
     /// descendant chains for exclusivity and teardown ordering.
-    pub(crate) parent: Option<crate::features::layout_engine::domain::FloatingKind>,
+    pub(crate) parent: Option<crate::features::render::layout_engine::domain::FloatingKind>,
     /// The owner's last rendered frame, kept so a child update can re-blend
     /// without the owner re-rendering.
     pub(crate) base: RenderBuffer,

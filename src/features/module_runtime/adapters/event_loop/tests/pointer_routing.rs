@@ -1,11 +1,11 @@
 //! Which tree a pointer event is hit-tested against, what a dismissed surface forgets, and what
 //! the actions it triggers call, send and log.
 use super::fixture::{ChannelEventLoop, Wiring, hub_with_dp1, wired_event_loop};
-use crate::features::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-use crate::features::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
 use crate::features::module_runtime::test_support::{PortLog, RecordingModulePort};
-use crate::features::styling::domain::ComputedStyle;
-use crate::features::vdom::domain::{
+use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+use crate::features::render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
+use crate::features::render::styling::domain::ComputedStyle;
+use crate::features::render::vdom::domain::{
     ClickHandlers, ElementSelectors, Interactions, TextContent, UiAction, UiCommand, VNode,
 };
 use crate::shared::events::core::{

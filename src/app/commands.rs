@@ -1,4 +1,4 @@
-use crate::features::styling::domain::StyleSheetName;
+use crate::features::render::styling::domain::StyleSheetName;
 use crate::shared::primitives::ModuleName;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

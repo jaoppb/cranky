@@ -3,8 +3,8 @@
 use super::dependencies::{ModuleRuntimeDependencies, ModuleSetup};
 use super::errors::RegistryLoadError;
 use super::layout::{LayoutEventSender, LayoutSender};
-use crate::features::layout_engine::domain::DisplayCommandSender;
-use crate::features::vdom::domain::UiCommandSender;
+use crate::features::render::layout_engine::domain::DisplayCommandSender;
+use crate::features::render::vdom::domain::UiCommandSender;
 use crate::shared::config::domain::Config;
 use crate::shared::events::signals::SignalKind;
 use crate::shared::primitives::{LayoutSurface, ModuleId, ModuleKey, ModuleOptions};
@@ -180,7 +180,7 @@ pub(crate) trait ModuleRegistryPort<
 
     fn modules_using_style(
         &self,
-        sheet: &crate::features::styling::domain::StyleSheetName,
+        sheet: &crate::features::render::styling::domain::StyleSheetName,
     ) -> Vec<crate::shared::primitives::ModuleName>;
 
     fn clear(&mut self);

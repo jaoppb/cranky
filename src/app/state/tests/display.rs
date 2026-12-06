@@ -3,7 +3,7 @@
 use super::fakes::RecordingDisplay;
 use super::fixtures::{drain, errors_in, harness, hide_tooltip, send_all, show_tooltip};
 use crate::app::test_fakes::FakeRegistry;
-use crate::features::layout_engine::domain::DisplayCommand;
+use crate::features::render::layout_engine::domain::DisplayCommand;
 use crate::shared::config::domain::Config;
 use crate::test_utils::capture_logs;
 

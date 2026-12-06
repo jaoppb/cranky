@@ -3,9 +3,9 @@
 use super::BootError;
 use super::log_style_watch_failed;
 use crate::app::commands::{ChannelSystemSender, SystemCommand};
-use crate::features::styling::adapters::fs_loader::FsStyleLoader;
-use crate::features::styling::domain::StyleSheetName;
-use crate::features::styling::ports::{StyleLoaderPort, StyleReloadSender};
+use crate::features::render::styling::adapters::fs_loader::FsStyleLoader;
+use crate::features::render::styling::domain::StyleSheetName;
+use crate::features::render::styling::ports::{StyleLoaderPort, StyleReloadSender};
 use crate::shared::env::domain::AppEnvironment;
 use std::sync::Arc;
 use tokio::sync::mpsc;

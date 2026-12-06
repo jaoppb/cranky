@@ -1,11 +1,13 @@
 use super::fixture::{hub_with_dp1, wired_event_loop};
-use crate::features::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use crate::features::module_runtime::domain::RenderServices;
 use crate::features::module_runtime::test_support::{MockCanvasFactory, TestModulePort};
-use crate::features::styling::domain::{ComputedStyle, ElementQuery, InheritedStyle, PseudoClass};
-use crate::features::styling::ports::StyleResolverPort;
-use crate::features::vdom::adapters::DefaultVdomDiffAdapter;
-use crate::features::vdom::domain::{ElementSelectors, Interactions, VNode};
+use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+use crate::features::render::styling::domain::{
+    ComputedStyle, ElementQuery, InheritedStyle, PseudoClass,
+};
+use crate::features::render::styling::ports::StyleResolverPort;
+use crate::features::render::vdom::adapters::DefaultVdomDiffAdapter;
+use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
 use crate::shared::events::signals::HyprlandState;
 use crate::shared::events::state::workspaces::MonitorName;
 use crate::shared::primitives::MonitorId;
