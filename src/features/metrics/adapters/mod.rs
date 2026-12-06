@@ -1,19 +1,21 @@
 //! The `sysinfo`-backed sampler that gathers a `MetricsState` every update interval and
 //! sends it on the hub's metrics channel.
+mod network;
 mod readings;
 
 use crate::features::metrics::domain::{
     CpuMetrics, CreateMetricsCommand, DeviceMetrics, DiskMetric, DiskName, DiskSpace, MemoryBytes,
-    MemoryMetrics, MemoryUsage, MetricsConfig, MetricsState, MountPoint, NetworkMetrics,
-    SystemMetrics, Temperature,
+    MemoryMetrics, MemoryUsage, MetricsConfig, MetricsState, MountPoint, NetworkMetrics, RawSensor,
+    SystemMetrics, ThermalReadings,
 };
 use crate::shared::events::signals::SignalHub;
+use network::NetworkReader;
 use readings::{
-    average_temperature, cpu_metrics, disk_enabled, network_enabled, network_metrics,
-    temperature_enabled,
+    cpu_metrics, disk_enabled, network_enabled, network_metrics, temperature_enabled,
+    thermal_readings,
 };
 use std::sync::Arc;
-use sysinfo::{Components, Disks, Networks, System};
+use sysinfo::{Components, Disks, System};
 use tokio::sync::watch;
 
 pub(crate) struct SysinfoAdapter {
@@ -54,7 +56,7 @@ async fn sample_until_closed(config: MetricsConfig, metrics_tx: watch::Sender<Me
 /// the three device lists (disks, network interfaces and sensor components).
 struct SysinfoSources {
     sys: System,
-    networks: Networks,
+    networks: NetworkReader,
     disks: Disks,
     components: Components,
 }
@@ -65,7 +67,7 @@ impl SysinfoSources {
     fn new() -> Self {
         Self {
             sys: System::new(),
-            networks: Networks::new_with_refreshed_list(),
+            networks: NetworkReader::new(),
             disks: Disks::new_with_refreshed_list(),
             components: Components::new_with_refreshed_list(),
         }
@@ -91,7 +93,7 @@ impl SysinfoSources {
         self.sys.refresh_cpu_usage();
         self.sys.refresh_memory();
         if network_enabled(config) {
-            self.networks.refresh(true);
+            self.networks.refresh();
         }
         if disk_enabled(config) {
             self.disks.refresh(true);
@@ -112,15 +114,11 @@ impl SysinfoSources {
         cpu_metrics(self.sys.global_cpu_usage(), per_core, config.cpu())
     }
 
-    /// The bytes every interface sent and received, or zero both ways when network is off.
+    /// The bytes per second the counted interfaces moved, or zero both ways when network is
+    /// off.
     fn network(&self, config: &MetricsConfig) -> NetworkMetrics {
-        let pairs = self
-            .networks
-            .values()
-            .map(|data| (data.transmitted(), data.received()));
-        network_metrics(config, pairs)
+        network_metrics(config, self.networks.traffic(), self.networks.elapsed())
     }
-
     /// One reading per disk, or none when disk is off.
     fn disk_metrics(&self, config: &MetricsConfig) -> Vec<DiskMetric> {
         if !disk_enabled(config) {
@@ -129,11 +127,10 @@ impl SysinfoSources {
         self.disks.iter().map(disk_metric).collect()
     }
 
-    /// The average sensor temperature in the configured unit, absent when temperature is
-    /// not configured or nothing could be read.
-    fn temperature(&self, config: &MetricsConfig) -> Option<Temperature> {
-        let readings = self.components.iter().map(sysinfo::Component::temperature);
-        average_temperature(config, readings)
+    /// The selected sensor's temperature and every plausible sensor, in the configured unit.
+    fn temperature(&self, config: &MetricsConfig) -> ThermalReadings {
+        let sensors = self.components.iter().map(raw_sensor);
+        thermal_readings(config, sensors)
     }
 
     /// The used and total RAM and swap.
@@ -150,6 +147,11 @@ impl SysinfoSources {
             ),
         )
     }
+}
+
+/// The label and Celsius reading of `component`.
+fn raw_sensor(component: &sysinfo::Component) -> RawSensor {
+    RawSensor::new(component.label(), component.temperature())
 }
 
 /// The name, mount point and space of `disk`, its used bytes being total minus available.
@@ -297,11 +299,16 @@ mod tests {
         let config = config_from(serde_json::json!({ "temperature": "celsius" }));
         let state = SysinfoSources::new().gather(&config);
         let fresh = Components::new_with_refreshed_list();
-        let readings = fresh.iter().map(sysinfo::Component::temperature);
-        let expected = Temperature::from_readings(readings, &TemperatureMode::Celsius);
-        say_if_vacuous(usize::from(expected.is_some()), "sensor reading");
+        let expected = ThermalReadings::from_sensors(
+            fresh.iter().map(raw_sensor),
+            None,
+            &TemperatureMode::Celsius,
+        );
+        let (selected, sensors) = expected.into_parts();
+        say_if_vacuous(sensors.len(), "plausible sensor reading");
 
-        assert_eq!(state.temperature.is_some(), expected.is_some());
+        assert_eq!(state.temperature.is_some(), selected.is_some());
+        assert_eq!(state.sensors.len(), sensors.len());
         assert_eq!(state.disks.len(), 0);
     }
 

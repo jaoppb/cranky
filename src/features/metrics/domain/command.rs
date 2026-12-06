@@ -1,6 +1,7 @@
 //! The raw readings of one sampling pass, grouped before they become a `MetricsState`.
 use super::config::MetricsConfig;
-use super::types::{CpuUsage, DiskMetric, MemoryBytes, NetworkSpeed, Temperature};
+use super::sensors::ThermalReadings;
+use super::types::{CpuUsage, DiskMetric, MemoryBytes, NetworkSpeed};
 
 /// How much of one kind of memory is in use: used bytes out of the total.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -119,12 +120,12 @@ impl SystemMetrics {
 }
 
 /// What sysinfo's device lists report in one pass: disk space (`Disks`), network traffic
-/// (`Networks`) and the sensor temperature (`Components`).
+/// (`Networks`) and the sensor temperatures (`Components`).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct DeviceMetrics {
     disks: Vec<DiskMetric>,
     network: NetworkMetrics,
-    temperature: Option<Temperature>,
+    thermal: ThermalReadings,
 }
 
 impl DeviceMetrics {
@@ -132,18 +133,18 @@ impl DeviceMetrics {
     pub(crate) const fn new(
         disks: Vec<DiskMetric>,
         network: NetworkMetrics,
-        temperature: Option<Temperature>,
+        thermal: ThermalReadings,
     ) -> Self {
         Self {
             disks,
             network,
-            temperature,
+            thermal,
         }
     }
 
     #[must_use]
-    pub(crate) fn into_parts(self) -> (Vec<DiskMetric>, NetworkMetrics, Option<Temperature>) {
-        (self.disks, self.network, self.temperature)
+    pub(crate) fn into_parts(self) -> (Vec<DiskMetric>, NetworkMetrics, ThermalReadings) {
+        (self.disks, self.network, self.thermal)
     }
 }
 

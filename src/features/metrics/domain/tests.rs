@@ -3,6 +3,7 @@ use super::command::{
     SystemMetrics,
 };
 use super::config::{CpuMode, MetricsConfig, TemperatureMode};
+use super::sensors::ThermalReadings;
 use super::state::{CpuSample, MetricsState};
 use super::types::{
     CpuUsage, DiskMetric, DiskName, DiskSpace, MemoryBytes, MountPoint, NetworkSpeed, Temperature,
@@ -97,7 +98,7 @@ fn test_metrics_state_new() {
 
     let cmd = CreateMetricsCommand::new(
         SystemMetrics::new(CpuMetrics::new(CpuUsage::new(10.0), vec![]), mem.clone()),
-        DeviceMetrics::new(vec![], net.clone(), Some(Temperature::new(40.0))),
+        DeviceMetrics::new(vec![], net.clone(), ThermalReadings::default()),
         MetricsConfig::default(),
     );
     let parts = (cmd.cpu_usage(), cmd.memory(), cmd.network());
@@ -110,68 +111,18 @@ fn test_metrics_state_new() {
     assert_eq!(fields, (CpuUsage::new(10.0), MemoryBytes::new(100)));
 }
 
-fn degrees(readings: &[Option<f32>], mode: &TemperatureMode) -> Option<f32> {
-    Temperature::from_readings(readings.iter().copied(), mode)
-        .map(|temperature| temperature.value())
+/// `celsius` in `mode`'s scale, as a plain number.
+fn degrees(celsius: f32, mode: &TemperatureMode) -> Option<f32> {
+    Temperature::from_celsius(celsius, mode).map(|temperature| temperature.value())
 }
 
 #[test]
-fn test_from_readings_averages_celsius() {
-    let average = degrees(&[Some(40.0), Some(60.0)], &TemperatureMode::Celsius).unwrap();
-    assert!((average - 50.0).abs() < f32::EPSILON);
-}
-
-#[test]
-fn test_from_readings_converts_to_fahrenheit() {
-    let boiling = degrees(&[Some(100.0)], &TemperatureMode::Fahrenheit).unwrap();
-    assert!((boiling - 212.0).abs() < f32::EPSILON);
-    let freezing = degrees(&[Some(0.0)], &TemperatureMode::Fahrenheit).unwrap();
-    assert!((freezing - 32.0).abs() < f32::EPSILON);
-}
-
-#[test]
-fn test_from_readings_keeps_negative_readings() {
-    let celsius = degrees(&[Some(-10.0)], &TemperatureMode::Celsius).unwrap();
-    assert!((celsius + 10.0).abs() < f32::EPSILON);
-    let fahrenheit = degrees(&[Some(-10.0)], &TemperatureMode::Fahrenheit).unwrap();
-    assert!((fahrenheit - 14.0).abs() < f32::EPSILON);
-    let mixed = degrees(&[Some(-20.0), Some(40.0)], &TemperatureMode::Celsius).unwrap();
-    assert!((mixed - 10.0).abs() < f32::EPSILON);
-}
-
-#[test]
-fn test_from_readings_skips_missing_and_non_finite_readings() {
-    let readings = [
-        None,
-        Some(f32::NAN),
-        Some(f32::INFINITY),
-        Some(f32::NEG_INFINITY),
-        Some(30.0),
-    ];
-    let celsius = degrees(&readings, &TemperatureMode::Celsius).unwrap();
-    assert!((celsius - 30.0).abs() < f32::EPSILON);
-    let fahrenheit = degrees(&readings, &TemperatureMode::Fahrenheit).unwrap();
-    assert!((fahrenheit - 86.0).abs() < f32::EPSILON);
-}
-
-#[test]
-fn test_from_readings_is_absent_without_a_valid_reading() {
-    for mode in [TemperatureMode::Celsius, TemperatureMode::Fahrenheit] {
-        assert_eq!(degrees(&[], &mode), None);
-        assert_eq!(degrees(&[None, None], &mode), None);
-        assert_eq!(
-            degrees(
-                &[Some(f32::NAN), Some(f32::INFINITY), Some(f32::NEG_INFINITY)],
-                &mode
-            ),
-            None
-        );
-    }
-}
-
-#[test]
-fn test_from_readings_is_absent_when_disabled() {
-    assert_eq!(degrees(&[Some(40.0)], &TemperatureMode::Disabled), None);
+fn test_from_celsius_converts_to_the_scale_of_the_mode() {
+    assert_eq!(degrees(-10.0, &TemperatureMode::Celsius), Some(-10.0));
+    assert_eq!(degrees(100.0, &TemperatureMode::Fahrenheit), Some(212.0));
+    assert_eq!(degrees(0.0, &TemperatureMode::Fahrenheit), Some(32.0));
+    assert_eq!(degrees(-10.0, &TemperatureMode::Fahrenheit), Some(14.0));
+    assert_eq!(degrees(40.0, &TemperatureMode::Disabled), None);
 }
 
 #[test]

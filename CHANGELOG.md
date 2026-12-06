@@ -6,9 +6,25 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+### Added
+
+- `[metrics]` keys `temperature_sensor` (the label of the sensor to read, such as `k10temp Tctl`), `network_interfaces` (the interfaces whose traffic counts) and `disk_mount` (the mount point the metrics widget shows, `/` by default).
+- `signals.metrics.sensors` lists every sensor with a plausible reading as `{ label, temperature }`, in the configured scale, while temperature is on.
+- The metrics widget shows swap usage (`SWP`) the same way as RAM, unless the machine has no swap or `swap = "disabled"`.
+
 ### Changed
 
 - **Breaking:** `signals.time` is a table instead of a string, the same in Lua and Rhai: `rfc3339` (the former string, such as `2026-11-18T08:06:40-03:00`), `zone_name` (the zone database name, such as `America/Sao_Paulo`; `nil` in Lua and `()` in Rhai when unknown), `abbreviation` (such as `-03` or `CET`), `offset_seconds` (east of UTC), and the integers `year`, `month`, `day`, `hour`, `minute` and `second` (60 during a leap second). A script that read the string reads `signals.time.rfc3339` instead, or the integer fields, as the builtin clock and calendar now do.
+- **Breaking:** `signals.metrics.network_tx` and `network_rx` are bytes per second over the time between two samples, counting only physical interfaces unless `network_interfaces` is set, instead of the raw bytes every interface (loopback and bridges included) moved since the previous sample. The metrics widget shows them with `/s`.
+- **Breaking:** `signals.metrics.temperature` is the CPU package sensor's reading (or the `temperature_sensor`'s), absent when that sensor is missing, instead of the average of every sensor on the machine.
+
+### Fixed
+
+- The bundled `config.toml` sets the `[metrics]` keys cranky reads (`cpu`, `memory`, `swap`, `disk`, …) instead of `cpu_mode`, `temp_fahrenheit` and others that were silently ignored, so the default bar now shows the disk usage of `/`.
+- Sensor readings outside -40 to 150 °C, such as the -128 °C placeholder, no longer distort the temperature.
+- The metrics widget shows the disk mounted on `disk_mount` instead of whichever disk the OS listed first.
+- In `percentage_nproc`, the CPU bar fills at 100% per core instead of saturating as soon as one core is busy.
+- The Rhai metrics widget rounds to one decimal like the Lua one instead of truncating.
 
 ## [0.15.0] - 2026-11-29
 

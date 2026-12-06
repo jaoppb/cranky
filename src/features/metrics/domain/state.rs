@@ -1,6 +1,7 @@
 //! The metrics snapshot published to modules, with CPU usage scaled per the configured mode.
 use super::command::{CpuMetrics, CreateMetricsCommand};
 use super::config::{CpuMode, MetricsConfig};
+use super::sensors::SensorReading;
 use super::types::{CpuUsage, DiskMetric, MemoryBytes, NetworkSpeed, Temperature};
 use serde::{Deserialize, Serialize};
 
@@ -15,10 +16,14 @@ pub(crate) struct MetricsState {
     pub(crate) disks: Vec<DiskMetric>,
     pub(crate) network_tx: NetworkSpeed,
     pub(crate) network_rx: NetworkSpeed,
-    /// The average sensor temperature, absent when nothing could be read or temperature is
-    /// off; scripts then see no `temperature` key rather than a fake 0 °C.
+    /// The selected sensor's temperature, absent when that sensor gave no plausible reading
+    /// or temperature is off; scripts then see no `temperature` key rather than a fake 0 °C.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) temperature: Option<Temperature>,
+    /// Every sensor with a plausible reading, in the configured scale; empty while
+    /// temperature is off.
+    #[serde(default)]
+    pub(crate) sensors: Vec<SensorReading>,
     pub(crate) config: MetricsConfig,
 }
 
@@ -72,7 +77,8 @@ impl MetricsState {
     pub(crate) fn new(cmd: CreateMetricsCommand) -> Self {
         let (system, devices, config) = cmd.into_parts();
         let (cpu, memory) = system.into_parts();
-        let (disks, network, temperature) = devices.into_parts();
+        let (disks, network, thermal) = devices.into_parts();
+        let (temperature, sensors) = thermal.into_parts();
         let (cpu_usage, per_core) = cpu.into_parts();
         Self {
             cpu_usage,
@@ -85,6 +91,7 @@ impl MetricsState {
             network_tx: network.tx(),
             network_rx: network.rx(),
             temperature,
+            sensors,
             config,
         }
     }
@@ -125,7 +132,7 @@ mod tests {
     use super::*;
     use crate::features::metrics::domain::{
         DeviceMetrics, DiskName, DiskSpace, MemoryMetrics, MemoryUsage, MountPoint, NetworkMetrics,
-        SystemMetrics, TemperatureMode,
+        RawSensor, SystemMetrics, TemperatureMode, ThermalReadings,
     };
 
     /// A disk `sda` mounted on `/home`: 500 bytes, 120 available, 380 used.
@@ -149,10 +156,11 @@ mod tests {
             MemoryUsage::new(MemoryBytes::new(30), MemoryBytes::new(90)),
         );
         let network = NetworkMetrics::new(NetworkSpeed::new(11), NetworkSpeed::new(22));
-        let temperature = Some(Temperature::new(41.0));
+        let sensors = [RawSensor::new("k10temp Tctl", Some(5.0))];
+        let thermal = ThermalReadings::from_sensors(sensors, None, &TemperatureMode::Fahrenheit);
         CreateMetricsCommand::new(
             SystemMetrics::new(cpu, memory),
-            DeviceMetrics::new(vec![disk], network, temperature),
+            DeviceMetrics::new(vec![disk], network, thermal),
             config,
         )
     }
@@ -174,6 +182,7 @@ mod tests {
             network_tx: NetworkSpeed::new(11),
             network_rx: NetworkSpeed::new(22),
             temperature: Some(Temperature::new(41.0)),
+            sensors: vec![SensorReading::new("k10temp Tctl", Temperature::new(41.0))],
             config,
         };
         assert_eq!(state, expected);

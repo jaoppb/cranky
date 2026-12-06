@@ -2,9 +2,10 @@
 //! values sysinfo reports become the CPU, network and temperature readings. They are kept
 //! apart from the reading itself so each one can be checked with injected values.
 use crate::features::metrics::domain::{
-    CpuMetrics, CpuMode, CpuSample, DiskMode, MetricsConfig, NetworkMetrics, NetworkMode,
-    NetworkSpeed, Temperature, TemperatureMode,
+    CpuMetrics, CpuMode, CpuSample, DiskMode, InterfaceTraffic, MetricsConfig, NetworkMetrics,
+    NetworkMode, NetworkSpeed, RawSensor, TemperatureMode, ThermalReadings, network_rates,
 };
+use std::time::Duration;
 
 /// Whether `config` sets a network mode other than `disabled`.
 pub(super) fn network_enabled(config: &MetricsConfig) -> bool {
@@ -35,40 +36,37 @@ pub(super) fn cpu_metrics(global: f32, per_core: Vec<f32>, mode: &CpuMode) -> Cp
     CpuSample::new(global, nproc, per_core).normalize(mode)
 }
 
-/// The bytes all interfaces sent and received since the previous sample, from one
-/// `(transmitted, received)` pair per interface, each total saturating at `u64::MAX`. Zero
-/// both ways, without reading `pairs`, when `config` leaves network off.
+/// The bytes per second the counted interfaces of `traffic` sent and received over `elapsed`,
+/// counting the interfaces `config` lists, or the physical ones when it lists none. Zero both
+/// ways, without reading `traffic`, when `config` leaves network off.
 pub(super) fn network_metrics(
     config: &MetricsConfig,
-    pairs: impl IntoIterator<Item = (u64, u64)>,
+    traffic: impl IntoIterator<Item = InterfaceTraffic>,
+    elapsed: Duration,
 ) -> NetworkMetrics {
-    let (tx, rx) = if network_enabled(config) {
-        pairs
-            .into_iter()
-            .fold((0_u64, 0_u64), |(tx, rx), (sent, received)| {
-                (tx.saturating_add(sent), rx.saturating_add(received))
-            })
-    } else {
-        (0, 0)
-    };
-    NetworkMetrics::new(NetworkSpeed::new(tx), NetworkSpeed::new(rx))
+    if !network_enabled(config) {
+        return NetworkMetrics::new(NetworkSpeed::new(0), NetworkSpeed::new(0));
+    }
+    network_rates(traffic, config.network_interfaces(), elapsed)
 }
 
-/// The average of the sensor `readings` (degrees Celsius) in the scale `config` sets, absent
-/// when temperature is not configured, is `disabled`, or no reading is usable.
-pub(super) fn average_temperature(
+/// The temperature readings of `sensors` for the sensor and scale `config` sets, with
+/// nothing selected or listed when temperature is not configured or is `disabled`.
+pub(super) fn thermal_readings(
     config: &MetricsConfig,
-    readings: impl IntoIterator<Item = Option<f32>>,
-) -> Option<Temperature> {
+    sensors: impl IntoIterator<Item = RawSensor>,
+) -> ThermalReadings {
     config
         .temperature()
-        .and_then(|mode| Temperature::from_readings(readings, mode))
+        .map_or_else(ThermalReadings::default, |mode| {
+            ThermalReadings::from_sensors(sensors, config.temperature_sensor(), mode)
+        })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::features::metrics::domain::CpuUsage;
+    use crate::features::metrics::domain::{CpuUsage, Link, Temperature};
 
     /// A config with only `key` set to `mode`, every other setting at its default.
     fn config_with(key: &str, mode: &str) -> MetricsConfig {
@@ -116,53 +114,67 @@ mod tests {
         assert_eq!(three_cores(&CpuMode::Disabled), zeroed);
     }
 
-    /// The `(tx, rx)` totals of `network_metrics` for `pairs` under `config`.
-    fn totals(config: &MetricsConfig, pairs: &[(u64, u64)]) -> (u64, u64) {
-        let metrics = network_metrics(config, pairs.iter().copied());
+    /// The `(tx, rx)` rates of `network_metrics` over one second under `config`, for a
+    /// physical `eth0` and a virtual `lo`.
+    fn rates(config: &MetricsConfig) -> (u64, u64) {
+        let traffic = [
+            InterfaceTraffic::new("eth0", Link::Physical, (100, 7)),
+            InterfaceTraffic::new("lo", Link::Virtual, (20, 3000)),
+        ];
+        let metrics = network_metrics(config, traffic, Duration::from_secs(1));
         (metrics.tx().value(), metrics.rx().value())
     }
 
     #[test]
-    fn test_network_metrics_sums_each_direction_when_enabled() {
-        let pairs = [(100, 7), (20, 3000), (5, 0)];
-        assert_eq!(
-            totals(&config_with("network", "tx_rx"), &pairs),
-            (125, 3007)
-        );
-        let overflowing = [(u64::MAX, 1), (1, 2)];
-        let enabled = config_with("network", "tx_rx");
-        assert_eq!(totals(&enabled, &overflowing), (u64::MAX, 3));
+    fn test_network_metrics_counts_the_configured_interfaces_when_enabled() {
+        assert_eq!(rates(&config_with("network", "tx_rx")), (100, 7));
+        let listed: MetricsConfig = serde_json::from_value(serde_json::json!({
+            "network": "tx_rx",
+            "network_interfaces": ["lo"],
+        }))
+        .unwrap();
+        assert_eq!(rates(&listed), (20, 3000));
     }
 
     #[test]
     fn test_network_metrics_is_zero_when_network_is_off() {
-        let pairs = [(100, 7), (20, 3000)];
-        assert_eq!(totals(&MetricsConfig::default(), &pairs), (0, 0));
-        assert_eq!(totals(&config_with("network", "disabled"), &pairs), (0, 0));
+        assert_eq!(rates(&MetricsConfig::default()), (0, 0));
+        assert_eq!(rates(&config_with("network", "disabled")), (0, 0));
     }
 
-    /// The `temperature` of `readings` under `config`.
-    fn degrees(config: &MetricsConfig, readings: &[Option<f32>]) -> Option<Temperature> {
-        average_temperature(config, readings.iter().copied())
+    /// The selected temperature of `sensors` under `config`.
+    fn degrees(config: &MetricsConfig, sensors: &[(&str, f32)]) -> Option<Temperature> {
+        let raw = sensors
+            .iter()
+            .map(|&(label, celsius)| RawSensor::new(label, Some(celsius)));
+        thermal_readings(config, raw).into_parts().0
     }
 
     #[test]
-    fn test_temperature_averages_the_readings_in_the_configured_scale() {
-        let readings = [Some(30.0), None, Some(50.0)];
+    fn test_temperature_reads_the_configured_sensor_in_the_configured_scale() {
+        let sensors = [("nvme Composite", 30.0), ("k10temp Tctl", 50.0)];
         let celsius = config_with("temperature", "celsius");
-        assert_eq!(degrees(&celsius, &readings), Some(Temperature::new(40.0)));
+        assert_eq!(degrees(&celsius, &sensors), Some(Temperature::new(50.0)));
         let fahrenheit = config_with("temperature", "fahrenheit");
         assert_eq!(
-            degrees(&fahrenheit, &readings),
-            Some(Temperature::new(104.0))
+            degrees(&fahrenheit, &sensors),
+            Some(Temperature::new(122.0))
         );
+        let picked: MetricsConfig = serde_json::from_value(serde_json::json!({
+            "temperature": "celsius",
+            "temperature_sensor": "NVME composite",
+        }))
+        .unwrap();
+        assert_eq!(degrees(&picked, &sensors), Some(Temperature::new(30.0)));
     }
 
     #[test]
     fn test_temperature_is_absent_when_temperature_is_off() {
-        let readings = [Some(30.0), Some(50.0)];
-        assert_eq!(degrees(&MetricsConfig::default(), &readings), None);
+        let sensors = [("k10temp Tctl", 50.0)];
+        assert_eq!(degrees(&MetricsConfig::default(), &sensors), None);
         let disabled = config_with("temperature", "disabled");
-        assert_eq!(degrees(&disabled, &readings), None);
+        assert_eq!(degrees(&disabled, &sensors), None);
+        let raw = [RawSensor::new("k10temp Tctl", Some(50.0))];
+        assert_eq!(thermal_readings(&disabled, raw), ThermalReadings::default());
     }
 }
