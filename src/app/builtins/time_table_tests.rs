@@ -1,12 +1,12 @@
 //! Tests of `signals.time`: Lua and Rhai scripts receive the same table, with the zone name
 //! present when it is known and an absent value when it is not.
 
-use crate::adapters::scripting::adapters::{LuaEngineAdapter, RhaiEngineAdapter};
-use crate::adapters::scripting::ports::ScriptEnginePort;
 use cranky_config::domain::{Config, ModuleConfig};
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_primitives::{ModuleName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::VNodeKind;
+use cranky_scripting::adapters::{LuaEngineAdapter, RhaiEngineAdapter};
+use cranky_scripting::ports::ScriptEnginePort;
 
 /// Renders every field of `signals.time` joined by `|`, with `none` for an absent zone name.
 const LUA_PROBE: &str = r#"

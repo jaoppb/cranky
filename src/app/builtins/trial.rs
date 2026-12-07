@@ -2,13 +2,13 @@
 //! bar would skip.
 
 use super::{BuiltinError, BuiltinModules, select_engines};
-use crate::adapters::scripting::ports::{ModuleError, ScriptEnginePort};
 use cranky_assets as assets;
 use cranky_assets::AssetOrigin;
 use cranky_config::domain::{EngineSelection, FileExtension};
 use cranky_env::domain::AppEnvironment;
 use cranky_module_runtime::ports::AnyModulePort;
 use cranky_primitives::ModuleName;
+use cranky_scripting::ports::{ModuleError, ScriptEnginePort};
 
 /// One script of a module and what loading it gave.
 pub(in crate::app) struct Trial {

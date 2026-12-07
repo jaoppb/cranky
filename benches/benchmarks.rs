@@ -6,8 +6,6 @@ use criterion::{BenchmarkGroup, Criterion, criterion_group, criterion_main};
 use std::fmt::Write;
 use std::hint::black_box;
 
-use cranky::adapters::scripting::adapters::lua::LuaModule;
-use cranky::adapters::scripting::adapters::rhai::RhaiModule;
 use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use cranky_canvas::ports::canvas::{Canvas, CanvasFactory};
 use cranky_canvas::ports::draw::{BorderStroke, PaintTarget, RoundedRect};
@@ -36,6 +34,8 @@ use cranky_render::styling::ports::{CssParserPort, ParsedStyleSheetPort, StyleRe
 use cranky_render::vdom::adapters::DefaultVdomDiffAdapter;
 use cranky_render::vdom::domain::{ElementSelectors, Interactions, NodeKey, TextContent, VNode};
 use cranky_render::vdom::ports::VdomDiffPort;
+use cranky_scripting::adapters::lua::LuaModule;
+use cranky_scripting::adapters::rhai::RhaiModule;
 
 // ----------------------------------------------------------------------------
 // Helpers for Benchmark Fixtures

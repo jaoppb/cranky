@@ -27,10 +27,10 @@ pub struct ScriptWatchError(String);
 pub(super) struct BuiltinModules;
 
 impl BuiltinModules {
-    fn registered_engines() -> Vec<Box<dyn crate::adapters::scripting::ports::ScriptEnginePort>> {
+    fn registered_engines() -> Vec<Box<dyn cranky_scripting::ports::ScriptEnginePort>> {
         vec![
-            Box::new(crate::adapters::scripting::adapters::LuaEngineAdapter),
-            Box::new(crate::adapters::scripting::adapters::RhaiEngineAdapter),
+            Box::new(cranky_scripting::adapters::LuaEngineAdapter),
+            Box::new(cranky_scripting::adapters::RhaiEngineAdapter),
         ]
     }
 
@@ -92,10 +92,10 @@ impl BuiltinModules {
 /// Returns [`BuiltinError::UnsupportedEngine`] if `selection` names an engine that is not
 /// registered.
 fn select_engines<'engines>(
-    engines: &'engines [Box<dyn crate::adapters::scripting::ports::ScriptEnginePort>],
+    engines: &'engines [Box<dyn cranky_scripting::ports::ScriptEnginePort>],
     selection: &cranky_config::domain::EngineSelection,
     name: &cranky_primitives::ModuleName,
-) -> Result<Vec<&'engines dyn crate::adapters::scripting::ports::ScriptEnginePort>, BuiltinError> {
+) -> Result<Vec<&'engines dyn cranky_scripting::ports::ScriptEnginePort>, BuiltinError> {
     let registered = engines.iter().map(AsRef::as_ref);
     match selection {
         cranky_config::domain::EngineSelection::Auto => Ok(registered.collect()),
@@ -117,7 +117,7 @@ fn select_engines<'engines>(
 /// in order; a script that fails to load is skipped.
 fn load_first_found(
     env: &cranky_env::domain::AppEnvironment,
-    engines: &[&dyn crate::adapters::scripting::ports::ScriptEnginePort],
+    engines: &[&dyn cranky_scripting::ports::ScriptEnginePort],
     name: &cranky_primitives::ModuleName,
 ) -> Option<Box<dyn AnyModulePort>> {
     let extensions = trial::extensions_of(engines);

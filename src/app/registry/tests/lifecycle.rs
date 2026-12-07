@@ -19,7 +19,7 @@ const BAR_WITH_CLOCK: &str = r#"
 
 #[test]
 fn test_module_error_display() {
-    let err2 = crate::adapters::scripting::ports::ModuleError::Internal {
+    let err2 = cranky_scripting::ports::ModuleError::Internal {
         message: "error".into(),
     };
     assert_eq!(err2.to_string(), "Internal module error: error");

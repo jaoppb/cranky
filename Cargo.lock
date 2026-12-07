@@ -599,6 +599,7 @@ dependencies = [
  "cranky-mpris",
  "cranky-primitives",
  "cranky-render",
+ "cranky-scripting",
  "cranky-systray",
  "cranky-test-utils",
  "cranky-time",
@@ -810,6 +811,27 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "cranky-scripting"
+version = "0.15.0"
+dependencies = [
+ "cranky-config",
+ "cranky-dbus",
+ "cranky-events",
+ "cranky-module-runtime",
+ "cranky-primitives",
+ "cranky-render",
+ "cranky-test-utils",
+ "cranky-time",
+ "mlua",
+ "rhai",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
