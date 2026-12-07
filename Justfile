@@ -67,7 +67,7 @@ lint-fix:
 # Run architecture lint checks
 [group('quality')]
 arch-check:
-    cargo test --test architecture
+    cargo test -p cranky --test architecture
 
 # Check the 400 production LOC per file limit
 [group('quality')]
@@ -93,12 +93,13 @@ test:
 # Run the unit tests and the architecture gate, which need no running service
 [group('test')]
 test-unit:
-    cargo test --workspace --lib --bins --test architecture
+    cargo test --workspace --lib --bins
+    cargo test -p cranky --test architecture
 
 # Run the D-Bus and Wayland integration tests alone, optionally only the cases matching a name
 [group('test')]
 test-integration *args:
-    cargo test --test integration -- {{args}}
+    cargo test -p cranky --test integration -- {{args}}
 
 # Run every test and generate a coverage report (requires cargo-llvm-cov and genhtml)
 [group('test')]
@@ -114,7 +115,7 @@ coverage-check:
 # Run performance benchmarks with criterion
 [group('profile')]
 bench *args:
-    cargo bench {{args}}
+    cargo bench -p cranky {{args}}
 
 # Check that the benchmarks compile, without running them
 [group('profile')]

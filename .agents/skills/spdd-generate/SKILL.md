@@ -35,17 +35,17 @@ Generate implementation code from a structured SPDD prompt (a REASONS Canvas). F
    - Read `clippy.toml` (the identifier allow-list, the test-only relaxations, `allowed-duplicate-crates`)
    - Read `arch-lint.toml` (the layer scopes and the rules between them)
    - Read `Justfile` (the `check` gate and the recipes it runs)
-   - Skim `tests/architecture.rs` (the structural gate: lint tables, zero exceptions, LOC limits, layer rules)
+   - Skim `crates/app/tests/architecture.rs` (the structural gate: lint tables, zero exceptions, LOC limits, layer rules)
 
    Generated code MUST follow the existing conventions.
 
 5. **Validate the Operations sequence**
-   - The dependency order is right (shared value types → slice domain → ports → adapters → script API (Lua and Rhai together) → `src/app/` wiring → widgets and styles → boundaries → docs → verify), and no operation uses a type defined by a later one
+   - The dependency order is right (shared value types → slice domain → ports → adapters → script API (Lua and Rhai together) → `crates/app/src/app/` wiring → widgets and styles → boundaries → docs → verify), and no operation uses a type defined by a later one
    - No dependency breaks the boundary rules:
-     - `domain` and `ports` never import `adapters` or `app`; `features` and `shared` never import `app` (`arch-lint.toml`, checked by `arch_lint::check!()` in `tests/architecture.rs`)
-     - `src/app/` is the composition root: it builds the adapters, wires them to the ports and starts them; nothing depends on it
+     - each unit is a crate and cargo refuses an upward or cyclic dependency; `domain` and `ports` never import `adapters` (`arch-lint.toml`, checked by `arch_lint::check!()` in `crates/app/tests/architecture.rs`)
+     - `crates/app/src/app/` is the composition root: it builds the adapters, wires them to the ports and starts them; nothing depends on it
      - `unsafe` code lives only in `crates/shared/unsafe`; the `cranky` crate forbids `unsafe_code`
-     - A change to the scripting API is made in both the Lua and the Rhai adapters (`src/shared/scripting/adapters/`) and covered by the same tests in `src/app/builtins/tests.rs`
+     - A change to the scripting API is made in both the Lua and the Rhai adapters (`crates/adapters/scripting/src/adapters/`) and covered by the same tests in `crates/app/src/app/builtins/tests.rs`
      - Visibility follows `AGENTS.md` "Public surface": an item is only as visible as its uses
    - Each operation is atomic, names its slice and module, and lists its tests. Together they cover all of Structure, and they match its implementations, dependencies and boundary rules.
 
@@ -61,9 +61,9 @@ Generate implementation code from a structured SPDD prompt (a REASONS Canvas). F
    - No `as`, unchecked arithmetic or string slicing anywhere, tests included; no `unwrap`/`expect`/`panic!`/indexing outside tests (`clippy.toml` relaxes those, and `print`/`dbg`, in tests): use `get()`, `TryFrom`, `checked_*`/`saturating_*` and `Result`
    - Identifiers of three or more characters, except `x`, `y`, `id`, `tx`, `rx`, `dx`, `dy` and `px`, tests included; name a binding after what it holds
    - Each item only as visible as its uses (`pub(super)`, `pub(in crate::…)`, `pub(crate)` only inside a `pub` module chain); every exported item has a doc that states its intent, and every exported type a `Debug` impl
-   - No `#[tokio::test]`, `#[tokio::main]`, `#[tracing::instrument]` or `mockall`: tests use `crate::test_utils::block_on`, ports get hand-written fakes, spans are explicit
+   - No `#[tokio::test]`, `#[tokio::main]`, `#[tracing::instrument]` or `mockall`: tests use `cranky_test_utils::block_on`, ports get hand-written fakes, spans are explicit
    - `#[must_use]` on constructors and getters, `const fn` where Clippy asks for it
-   - At most 400 production LOC per file under `src/features/` and `src/shared/` (test-only files exempt): split along a real seam, never allowlist
+   - At most 400 production LOC per file under `crates/features/`, `crates/adapters/` and `crates/shared/` (test-only files exempt): split along a real seam, never allowlist
    - CSS classes are not prefixed with the module name (`.container`, `.item`)
    - A scripting API change goes into both the Lua and the Rhai adapter
 
@@ -73,8 +73,8 @@ Generate implementation code from a structured SPDD prompt (a REASONS Canvas). F
    - **Zero lint exceptions**: never write `#[allow(...)]`, `#[expect(...)]` or `#![allow(...)]`, and no macro that emits one (`#[tokio::test]`, `#[tokio::main]`, `#[tracing::instrument]`, `mockall`). If code cannot fit a rule, stop and report it. The fix is the canvas, or the rule changed in `Cargo.toml` for everyone (`AGENTS.md`), never an exemption.
 
    d. **Write the tests the operation lists**:
-   - Unit tests live next to the code in `#[cfg(test)] mod tests` (or a `tests.rs`/`tests/` submodule); shared helpers are in `src/test_utils.rs`
-   - Async code is driven by `crate::test_utils::block_on`, never `#[tokio::test]`
+   - Unit tests live next to the code in `#[cfg(test)] mod tests` (or a `tests.rs`/`tests/` submodule); shared helpers are in the `cranky-test-utils` crate (`crates/shared/test-utils`)
+   - Async code is driven by `cranky_test_utils::block_on`, never `#[tokio::test]`
    - Ports are replaced by hand-written fakes (`Fake*`), never mockall; assert on behaviour, not call counts
    - A test fails when the logic it covers changes incorrectly
    - A D-Bus or Wayland adapter change also gets an integration test in `tests/integration/` (private `dbus-daemon`, headless `sway`, `grim`)

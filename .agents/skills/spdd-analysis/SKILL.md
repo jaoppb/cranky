@@ -11,7 +11,7 @@ Analyze a requirement against the current codebase and produce a **strategic-lev
 
 ```text
 /spdd-analysis #95
-/spdd-analysis #94 @src/app/bootstrap/error.rs
+/spdd-analysis #94 @crates/app/src/app/bootstrap/error.rs
 ```
 
 The analysis is written into the issue body under one `## Analysis` heading, never into a file.
@@ -52,8 +52,8 @@ The analysis is written into the issue body under one `## Analysis` heading, nev
    - Read `clippy.toml` (the identifier allow-list, the test-only relaxations, `allowed-duplicate-crates`)
    - Read `arch-lint.toml` (the layer scopes and the rules between them)
    - Read `Justfile` (the `check` gate and the recipes it runs)
-   - Skim `tests/architecture.rs` (the structural gate: lint tables, zero exceptions, LOC limits, layer rules)
-   - List `src/features/`, `src/shared/`, `src/app/` and `crates/` (directory names only) to see which modules exist
+   - Skim `crates/app/tests/architecture.rs` (the structural gate: lint tables, zero exceptions, LOC limits, layer rules)
+   - List `crates/features/`, `crates/adapters/`, `crates/shared/` and `crates/app/src/app/` (directory names only) to see which modules exist
 
    b. **Extract search concepts** from the requirement:
    - **Domain nouns**: "workspace", "monitor", "special workspace", "tray item", "player", "module", "popup"
@@ -152,7 +152,7 @@ The analysis is written into the issue body under one `## Analysis` heading, nev
 - Do NOT skip codebase exploration, and do NOT read the whole codebase: scope by concepts
 - Do NOT assume structure without reading the actual files
 - Do NOT paste what the requirement already says (requirement, scope, Definition of Done)
-- Use Cranky's vocabulary: feature slices (`src/features/`) and shared units (`src/shared/`), layers (`domain`, `ports`, `adapters`), ports and adapters, the composition root (`src/app/`), the `SignalHub` and its signals (`SignalKind`), modules as actors (`AnyModulePort`, `EventLoop`), Lua and Rhai widget scripts, the render pipeline (VNode diff, taffy layout, tiny-skia paint, shm buffer), newtypes and value types, state keyed by `MonitorId`
+- Use Cranky's vocabulary: feature slices (`crates/features/`), adapters (`crates/adapters/`) and shared units (`crates/shared/`), layers (`domain`, `ports`, `adapters`), ports and adapters, the composition root (`crates/app/src/app/`), the `SignalHub` and its signals (`SignalKind`), modules as actors (`AnyModulePort`, `EventLoop`), Lua and Rhai widget scripts, the render pipeline (VNode diff, taffy layout, tiny-skia paint, shm buffer), newtypes and value types, state keyed by `MonitorId`
 - Do NOT include implementation detail (queries, payload shapes, signatures, attributes, step-by-step logic); that belongs to `/spdd-reasons-canvas`
 - Do NOT generate code or modify any file in the codebase, and never change the issue body above `## Analysis`
 - Do NOT leave placeholders or TODOs

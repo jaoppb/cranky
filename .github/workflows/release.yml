@@ -38,7 +38,7 @@ jobs:
             exit 1
           fi
 
-      # tests/architecture.rs holds the PKGBUILD versions to this one.
+      # crates/app/tests/architecture.rs holds the PKGBUILD versions to this one.
       - name: Ensure the tag is the workspace version
         run: |
           version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"

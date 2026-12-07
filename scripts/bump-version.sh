@@ -4,7 +4,7 @@
 # contrib/arch (cranky-git takes its version from the tags).
 # It only edits files. The release itself is a pull request with this change,
 # then the tag vX.Y.Z pushed on main, which starts .github/workflows/release.yml.
-# `version_files_agree` in tests/architecture.rs checks the same files.
+# `version_files_agree` in crates/app/tests/architecture.rs checks the same files.
 set -euo pipefail
 
 if [[ $# -ne 1 ]]; then

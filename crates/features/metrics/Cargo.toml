@@ -1,0 +1,26 @@
+[package]
+name = "cranky-metrics"
+version.workspace = true
+description = "The system metrics sampler that publishes CPU, memory, disk, network and temperature readings"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cranky-config = { path = "../../shared/config" }
+cranky-events = { path = "../../shared/events" }
+tokio.workspace = true
+sysinfo.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+cranky-test-utils = { path = "../../shared/test-utils" }

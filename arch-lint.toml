@@ -6,135 +6,28 @@ preset = "minimal"
 [rules.no-unwrap-expect]
 exclude_files = ["crates/shared/test-utils/**"]
 
-# Architectural Scopes
+# Cargo enforces the direction between the units and the layers, since each unit is a crate
+# that lists what it depends on. What it cannot see is the hexagon inside a feature crate, which
+# these scopes and rules keep: a domain or a port never reaches an adapter.
 [[scopes]]
 name = "domain"
-paths = ["src/features/**/domain/**", "src/features/**/domain.rs"]
+paths = ["crates/features/*/src/**/domain/**", "crates/features/*/src/**/domain.rs"]
 
 [[scopes]]
 name = "ports"
-paths = ["src/features/**/ports/**", "src/features/**/ports.rs"]
+paths = ["crates/features/*/src/**/ports/**", "crates/features/*/src/**/ports.rs"]
 
 [[scopes]]
 name = "adapters"
-paths = ["src/features/**/adapters/**", "src/features/**/adapters.rs"]
-
-[[scopes]]
-name = "features"
-paths = ["src/features/**"]
-
-[[scopes]]
-name = "app"
-paths = ["src/app/**", "src/main.rs"]
-
-[[scopes]]
-name = "adapters-layer"
-paths = ["src/adapters/**"]
-
-# One scope per unit still under `src/` (a unit becomes a crate in a later pull request). The
-# dependency table below is the whole allowed graph between them, dev-dependencies included.
-# Cargo enforces the direction for the units that are crates already.
-[[scopes]]
-name = "unit-render"
-paths = ["src/features/render/**"]
-
-[[scopes]]
-name = "unit-control"
-paths = ["src/features/control/**"]
-
-[[scopes]]
-name = "unit-metrics"
-paths = ["src/features/metrics/**"]
-
-[[scopes]]
-name = "unit-mpris"
-paths = ["src/features/mpris/**"]
-
-[[scopes]]
-name = "unit-systray"
-paths = ["src/features/systray/**"]
-
-[[scopes]]
-name = "unit-workspaces"
-paths = ["src/features/workspaces/**"]
-
-[[scopes]]
-name = "unit-module-runtime"
-paths = ["src/features/module_runtime/**"]
-
-[[scopes]]
-name = "unit-scripting"
-paths = ["src/adapters/scripting/**"]
-
-[[scopes]]
-name = "unit-wayland"
-paths = ["src/adapters/wayland/**"]
+paths = ["crates/features/*/src/**/adapters/**", "crates/features/*/src/**/adapters.rs"]
 
 # Dependency Restrictions
-
 [[deny-scope-dep]]
 from = "domain"
-to = ["adapters", "app"]
-message = "Domain layer must not depend on adapters or app."
+to = ["adapters"]
+message = "Domain layer must not depend on adapters."
 
 [[deny-scope-dep]]
 from = "ports"
-to = ["adapters", "app"]
-message = "Ports layer must not depend on adapters or app."
-
-[[deny-scope-dep]]
-from = "features"
-to = ["app"]
-message = "Features must not depend on app (composition layer)."
-
-[[deny-scope-dep]]
-from = "features"
-to = ["adapters-layer"]
-message = "Features must not depend on the adapters layer."
-
-[[deny-scope-dep]]
-from = "adapters-layer"
-to = ["app"]
-message = "The adapters layer must not depend on app (composition layer)."
-
-# The unit graph: each unit may depend only on the units listed, plus the layer scopes those
-# units also belong to (a file sits in its unit's scope and in its layer's scopes).
-
-[[allow-dep]]
-from = "unit-render"
-to = ["features", "domain", "ports", "adapters"]
-
-[[allow-dep]]
-from = "unit-control"
-to = ["features", "domain", "ports", "adapters"]
-
-[[allow-dep]]
-from = "unit-metrics"
-to = ["features", "domain", "ports", "adapters"]
-
-[[allow-dep]]
-from = "unit-mpris"
-to = ["features", "domain", "ports", "adapters"]
-
-[[allow-dep]]
-from = "unit-systray"
-to = ["features", "domain", "ports", "adapters"]
-
-[[allow-dep]]
-from = "unit-workspaces"
-to = ["features", "domain", "ports", "adapters"]
-
-[[allow-dep]]
-from = "unit-module-runtime"
-to = ["unit-render", "features", "domain", "ports", "adapters"]
-
-[[allow-dep]]
-from = "unit-scripting"
-to = ["unit-module-runtime", "unit-render", "adapters-layer", "features", "domain", "ports", "adapters"]
-
-[[allow-dep]]
-from = "unit-wayland"
-to = ["unit-module-runtime", "unit-render", "adapters-layer", "features", "domain", "ports", "adapters"]
-
-[[acyclic]]
-scopes = ["unit-render", "unit-control", "unit-metrics", "unit-mpris", "unit-systray", "unit-workspaces", "unit-module-runtime", "unit-scripting", "unit-wayland"]
+to = ["adapters"]
+message = "Ports layer must not depend on adapters."

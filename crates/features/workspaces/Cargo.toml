@@ -1,0 +1,30 @@
+[package]
+name = "cranky-workspaces"
+version.workspace = true
+description = "Reads Hyprland's workspaces and monitors over its IPC sockets and publishes every change"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cranky-env = { path = "../../shared/env" }
+cranky-events = { path = "../../shared/events" }
+cranky-primitives = { path = "../../shared/primitives" }
+tokio.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+cranky-config = { path = "../../shared/config" }
+cranky-test-utils = { path = "../../shared/test-utils" }

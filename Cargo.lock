@@ -585,33 +585,32 @@ dependencies = [
  "arch-lint",
  "async-trait",
  "clap",
- "cosmic-text",
  "cranky-assets",
  "cranky-canvas",
  "cranky-config",
+ "cranky-control",
  "cranky-dbus",
  "cranky-embedded",
  "cranky-env",
  "cranky-events",
+ "cranky-metrics",
+ "cranky-module-runtime",
+ "cranky-mpris",
  "cranky-primitives",
+ "cranky-render",
+ "cranky-scripting",
+ "cranky-systray",
  "cranky-test-utils",
  "cranky-time",
- "cranky-unsafe",
+ "cranky-wayland",
+ "cranky-workspaces",
  "criterion",
- "freedesktop-icons",
  "futures",
  "futures-util",
- "image",
  "lightningcss",
- "mlua",
  "notify",
- "parcel_selectors",
- "resvg",
  "rhai",
- "serde",
- "serde_bytes",
  "serde_json",
- "sysinfo",
  "taffy",
  "thiserror 2.0.21",
  "tiny-skia",
@@ -621,11 +620,6 @@ dependencies = [
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
- "uuid",
- "wayland-client",
- "wayland-protocols",
- "wayland-protocols-wlr",
- "xkbcommon",
  "zbus",
 ]
 
@@ -663,6 +657,19 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "toml 1.2.3+spec-1.1.0",
+ "tracing",
+]
+
+[[package]]
+name = "cranky-control"
+version = "0.15.0"
+dependencies = [
+ "cranky-env",
+ "cranky-test-utils",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
  "tracing",
 ]
 
@@ -709,6 +716,53 @@ dependencies = [
 ]
 
 [[package]]
+name = "cranky-metrics"
+version = "0.15.0"
+dependencies = [
+ "cranky-config",
+ "cranky-events",
+ "cranky-test-utils",
+ "serde_json",
+ "sysinfo",
+ "tokio",
+]
+
+[[package]]
+name = "cranky-module-runtime"
+version = "0.15.0"
+dependencies = [
+ "async-trait",
+ "cranky-canvas",
+ "cranky-config",
+ "cranky-dbus",
+ "cranky-events",
+ "cranky-primitives",
+ "cranky-render",
+ "cranky-test-utils",
+ "cranky-time",
+ "futures-util",
+ "taffy",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "cranky-mpris"
+version = "0.15.0"
+dependencies = [
+ "async-trait",
+ "cranky-config",
+ "cranky-dbus",
+ "cranky-events",
+ "cranky-test-utils",
+ "tokio",
+ "tokio-stream",
+ "tracing",
+ "zbus",
+]
+
+[[package]]
 name = "cranky-primitives"
 version = "0.15.0"
 dependencies = [
@@ -718,6 +772,72 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tracing",
+]
+
+[[package]]
+name = "cranky-render"
+version = "0.15.0"
+dependencies = [
+ "cranky-assets",
+ "cranky-canvas",
+ "cranky-config",
+ "cranky-embedded",
+ "cranky-env",
+ "cranky-events",
+ "cranky-primitives",
+ "cranky-test-utils",
+ "cranky-unsafe",
+ "lightningcss",
+ "notify",
+ "parcel_selectors",
+ "serde",
+ "serde_json",
+ "taffy",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "cranky-scripting"
+version = "0.15.0"
+dependencies = [
+ "cranky-config",
+ "cranky-dbus",
+ "cranky-events",
+ "cranky-module-runtime",
+ "cranky-primitives",
+ "cranky-render",
+ "cranky-test-utils",
+ "cranky-time",
+ "mlua",
+ "rhai",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "cranky-systray"
+version = "0.15.0"
+dependencies = [
+ "async-trait",
+ "cranky-config",
+ "cranky-events",
+ "cranky-primitives",
+ "cranky-test-utils",
+ "freedesktop-icons",
+ "image",
+ "resvg",
+ "thiserror 2.0.21",
+ "tiny-skia",
+ "tokio",
+ "tokio-stream",
+ "tracing",
+ "zbus",
 ]
 
 [[package]]
@@ -742,6 +862,44 @@ dependencies = [
  "memmap2",
  "taffy",
  "uuid",
+]
+
+[[package]]
+name = "cranky-wayland"
+version = "0.15.0"
+dependencies = [
+ "async-trait",
+ "cranky-config",
+ "cranky-env",
+ "cranky-events",
+ "cranky-module-runtime",
+ "cranky-primitives",
+ "cranky-render",
+ "cranky-test-utils",
+ "cranky-unsafe",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "wayland-client",
+ "wayland-protocols",
+ "wayland-protocols-wlr",
+ "xkbcommon",
+]
+
+[[package]]
+name = "cranky-workspaces"
+version = "0.15.0"
+dependencies = [
+ "cranky-config",
+ "cranky-env",
+ "cranky-events",
+ "cranky-primitives",
+ "cranky-test-utils",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

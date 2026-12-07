@@ -1,0 +1,15 @@
+//! Test doubles for the module runtime's ports.
+//!
+//! Senders, surface manager, canvas, layout engine, style resolver and module port, shared by the
+//! unit tests of this crate and, through the `test-doubles` feature, by the tests of the crates
+//! built on it.
+
+mod canvas;
+mod module_port;
+mod pipeline;
+mod senders;
+
+pub use canvas::*;
+pub use module_port::*;
+pub use pipeline::*;
+pub use senders::*;

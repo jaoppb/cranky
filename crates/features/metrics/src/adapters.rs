@@ -1,0 +1,648 @@
+//! The `sysinfo`-backed sampler that gathers a `MetricsState` every update interval and
+//! sends it on the hub's metrics channel.
+use cranky_config::domain::{CpuMode, DiskMode, MetricsConfig, NetworkMode, TemperatureMode};
+use cranky_events::signals::SignalHub;
+use cranky_events::state::metrics::{
+    CpuMetrics, CpuSample, CreateMetricsCommand, DeviceMetrics, DiskMetric, DiskName, DiskSpace,
+    InterfaceTraffic, Link, MemoryBytes, MemoryMetrics, MemoryUsage, MetricsState, MountPoint,
+    NetworkMetrics, NetworkSpeed, RawSensor, SystemMetrics, ThermalReadings, network_rates,
+};
+use std::path::Path;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use sysinfo::{Components, Disks, Networks, System};
+use tokio::sync::watch;
+
+/// Samples the machine with sysinfo on a timer and publishes each sample on the hub.
+#[derive(Debug)]
+pub struct SysinfoAdapter {
+    config: MetricsConfig,
+    hub: Arc<SignalHub>,
+}
+
+impl SysinfoAdapter {
+    /// A sampler that takes the readings `config` asks for and publishes them on `hub`.
+    #[must_use]
+    pub const fn new(config: MetricsConfig, hub: Arc<SignalHub>) -> Self {
+        Self { config, hub }
+    }
+
+    /// Spawns the sampler and hands back its task, so the caller can stop it once no module
+    /// subscribes to metrics any more.
+    #[must_use]
+    pub fn start(&self) -> tokio::task::JoinHandle<()> {
+        let config = self.config.clone();
+        let metrics_tx = self.hub.metrics_tx();
+
+        tokio::spawn(sample_until_closed(config, metrics_tx))
+    }
+}
+
+/// Sends a fresh sample on the metrics channel every update interval, until a send fails
+/// because every receiver is gone. The task holds only the sender, never the hub, so the hub's
+/// own receiver goes with the hub and the task ends once the hub and every subscriber are dropped.
+async fn sample_until_closed(config: MetricsConfig, metrics_tx: watch::Sender<MetricsState>) {
+    let mut sources = SysinfoSources::new();
+    while metrics_tx.send(sources.gather(&config)).is_ok() {
+        tokio::time::sleep(std::time::Duration::from_millis(
+            config.update_interval_ms().value(),
+        ))
+        .await;
+    }
+}
+
+/// The sysinfo readers a sampling pass refreshes: the host (`System`, for CPU and memory) and
+/// the three device lists (disks, network interfaces and sensor components).
+struct SysinfoSources {
+    sys: System,
+    networks: NetworkReader,
+    disks: Disks,
+    components: Components,
+}
+
+impl SysinfoSources {
+    /// Readers for this machine, with the device lists already enumerated.
+    #[must_use]
+    fn new() -> Self {
+        Self {
+            sys: System::new(),
+            networks: NetworkReader::new(),
+            disks: Disks::new_with_refreshed_list(),
+            components: Components::new_with_refreshed_list(),
+        }
+    }
+
+    /// Refreshes what `config` enables and reads it into one snapshot.
+    #[must_use]
+    fn gather(&mut self, config: &MetricsConfig) -> MetricsState {
+        self.refresh(config);
+        let cpu = self.cpu(config);
+        let network = self.network(config);
+        let disks = self.disk_metrics(config);
+        let temperature = self.temperature(config);
+        MetricsState::new(CreateMetricsCommand::new(
+            SystemMetrics::new(cpu, self.memory()),
+            DeviceMetrics::new(disks, network, temperature),
+            config.clone(),
+        ))
+    }
+
+    /// Refreshes the CPU and memory readings, then each device list `config` enables.
+    fn refresh(&mut self, config: &MetricsConfig) {
+        self.sys.refresh_cpu_usage();
+        self.sys.refresh_memory();
+        if network_enabled(config) {
+            self.networks.refresh();
+        }
+        if disk_enabled(config) {
+            self.disks.refresh(true);
+        }
+        if temperature_enabled(config) {
+            self.components.refresh(true);
+        }
+    }
+
+    /// The overall and per-core CPU usage, scaled as `config` asks.
+    fn cpu(&self, config: &MetricsConfig) -> CpuMetrics {
+        let per_core = self
+            .sys
+            .cpus()
+            .iter()
+            .map(sysinfo::Cpu::cpu_usage)
+            .collect();
+        cpu_metrics(self.sys.global_cpu_usage(), per_core, config.cpu())
+    }
+
+    /// The bytes per second the counted interfaces moved, or zero both ways when network is
+    /// off.
+    fn network(&self, config: &MetricsConfig) -> NetworkMetrics {
+        network_metrics(config, self.networks.traffic(), self.networks.elapsed())
+    }
+    /// One reading per disk, or none when disk is off.
+    fn disk_metrics(&self, config: &MetricsConfig) -> Vec<DiskMetric> {
+        if !disk_enabled(config) {
+            return Vec::new();
+        }
+        self.disks.iter().map(disk_metric).collect()
+    }
+
+    /// The selected sensor's temperature and every plausible sensor, in the configured unit.
+    fn temperature(&self, config: &MetricsConfig) -> ThermalReadings {
+        let sensors = self.components.iter().map(raw_sensor);
+        thermal_readings(config, sensors)
+    }
+
+    /// The used and total RAM and swap.
+    fn memory(&self) -> MemoryMetrics {
+        let sys = &self.sys;
+        MemoryMetrics::new(
+            MemoryUsage::new(
+                MemoryBytes::new(sys.used_memory()),
+                MemoryBytes::new(sys.total_memory()),
+            ),
+            MemoryUsage::new(
+                MemoryBytes::new(sys.used_swap()),
+                MemoryBytes::new(sys.total_swap()),
+            ),
+        )
+    }
+}
+
+/// The label and Celsius reading of `component`.
+fn raw_sensor(component: &sysinfo::Component) -> RawSensor {
+    RawSensor::new(component.label(), component.temperature())
+}
+
+/// The name, mount point and space of `disk`, its used bytes being total minus available.
+fn disk_metric(disk: &sysinfo::Disk) -> DiskMetric {
+    DiskMetric::new(
+        DiskName::new(disk.name().to_string_lossy()),
+        MountPoint::new(disk.mount_point().to_string_lossy()),
+        DiskSpace::new(
+            MemoryBytes::new(disk.total_space()),
+            MemoryBytes::new(disk.available_space()),
+            MemoryBytes::new(disk.total_space().saturating_sub(disk.available_space())),
+        ),
+    )
+}
+
+/// Where Linux lists the interfaces no hardware backs: loopback, bridges, veth pairs, tunnels.
+const VIRTUAL_INTERFACES: &str = "/sys/devices/virtual/net";
+
+/// sysinfo's interface counters and the time the latest refresh covers.
+struct NetworkReader {
+    networks: Networks,
+    refreshed_at: Instant,
+    elapsed: Duration,
+}
+
+impl NetworkReader {
+    /// The interfaces of this machine, with the clock starting now.
+    fn new() -> Self {
+        Self {
+            networks: Networks::new_with_refreshed_list(),
+            refreshed_at: Instant::now(),
+            elapsed: Duration::ZERO,
+        }
+    }
+
+    /// Reads each interface's bytes since the previous refresh and the time that passed.
+    fn refresh(&mut self) {
+        self.networks.refresh(true);
+        let now = Instant::now();
+        self.elapsed = now.saturating_duration_since(self.refreshed_at);
+        self.refreshed_at = now;
+    }
+
+    /// The time the latest refresh's byte counts cover.
+    const fn elapsed(&self) -> Duration {
+        self.elapsed
+    }
+
+    /// Each interface's name, link and bytes since the previous refresh.
+    fn traffic(&self) -> impl Iterator<Item = InterfaceTraffic> + '_ {
+        let root = Path::new(VIRTUAL_INTERFACES);
+        self.networks.iter().map(move |(name, data)| {
+            let bytes = (data.transmitted(), data.received());
+            InterfaceTraffic::new(name.as_str(), link_in(root, name), bytes)
+        })
+    }
+}
+
+/// `Virtual` when `virtual_root` lists the interface `name`, otherwise `Physical`.
+fn link_in(virtual_root: &Path, name: &str) -> Link {
+    if virtual_root.join(name).exists() {
+        Link::Virtual
+    } else {
+        Link::Physical
+    }
+}
+
+/// Whether `config` sets a network mode other than `disabled`.
+fn network_enabled(config: &MetricsConfig) -> bool {
+    config
+        .network()
+        .is_some_and(|mode| *mode != NetworkMode::Disabled)
+}
+
+/// Whether `config` sets a disk mode other than `disabled`.
+fn disk_enabled(config: &MetricsConfig) -> bool {
+    config
+        .disk()
+        .is_some_and(|mode| *mode != DiskMode::Disabled)
+}
+
+/// Whether `config` sets a temperature mode other than `disabled`.
+fn temperature_enabled(config: &MetricsConfig) -> bool {
+    config
+        .temperature()
+        .is_some_and(|mode| *mode != TemperatureMode::Disabled)
+}
+
+/// The CPU usage `mode` asks for, from the overall usage and each core's usage as sysinfo
+/// reports them. The core count `mode` may scale by is the number of per-core readings, or 1
+/// when that number does not fit a `u16`.
+fn cpu_metrics(global: f32, per_core: Vec<f32>, mode: &CpuMode) -> CpuMetrics {
+    let nproc = f32::from(u16::try_from(per_core.len()).unwrap_or(1));
+    CpuSample::new(global, nproc, per_core).normalize(mode)
+}
+
+/// The bytes per second the counted interfaces of `traffic` sent and received over `elapsed`,
+/// counting the interfaces `config` lists, or the physical ones when it lists none. Zero both
+/// ways, without reading `traffic`, when `config` leaves network off.
+fn network_metrics(
+    config: &MetricsConfig,
+    traffic: impl IntoIterator<Item = InterfaceTraffic>,
+    elapsed: Duration,
+) -> NetworkMetrics {
+    if !network_enabled(config) {
+        return NetworkMetrics::new(NetworkSpeed::new(0), NetworkSpeed::new(0));
+    }
+    network_rates(traffic, config.network_interfaces(), elapsed)
+}
+
+/// The temperature readings of `sensors` for the sensor and scale `config` sets, with
+/// nothing selected or listed when temperature is not configured or is `disabled`.
+fn thermal_readings(
+    config: &MetricsConfig,
+    sensors: impl IntoIterator<Item = RawSensor>,
+) -> ThermalReadings {
+    config
+        .temperature()
+        .map_or_else(ThermalReadings::default, |mode| {
+            ThermalReadings::from_sensors(sensors, config.temperature_sensor(), mode)
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cranky_config::domain::Config;
+    use cranky_config::domain::TemperatureMode;
+
+    #[test]
+    fn test_sysinfo_adapter_gather_metrics_all_enabled() {
+        let config: MetricsConfig = serde_json::from_value(serde_json::json!({
+            "cpu": "percentage_0_100",
+            "network": "tx_rx",
+            "disk": "percentual",
+            "temperature": "celsius",
+            "update_interval_ms": 100
+        }))
+        .unwrap();
+
+        let state = SysinfoSources::new().gather(&config);
+
+        assert!(state.memory_total().value() > 0);
+    }
+
+    #[test]
+    fn test_sysinfo_adapter_gather_metrics_all_disabled() {
+        let config: MetricsConfig = serde_json::from_value(serde_json::json!({
+            "cpu": "disabled",
+            "network": "disabled",
+            "disk": "disabled",
+            "temperature": "disabled",
+            "update_interval_ms": 100
+        }))
+        .unwrap();
+
+        let state = SysinfoSources::new().gather(&config);
+
+        assert_eq!(state.network_tx().value(), 0);
+        assert_eq!(state.network_rx().value(), 0);
+        assert_eq!(state.disks(), []);
+        assert_eq!(state.temperature(), None);
+    }
+
+    /// A config read from `json`.
+    fn config_from(json: serde_json::Value) -> MetricsConfig {
+        serde_json::from_value(json).unwrap()
+    }
+
+    /// The `(total, available, used)` bytes of `disk`, as scripts see them.
+    fn space_of(disk: &cranky_events::state::metrics::DiskMetric) -> (u64, u64, u64) {
+        let json = serde_json::to_value(disk).unwrap();
+        let bytes = |key: &str| json[key].as_u64().unwrap();
+        (
+            bytes("total_bytes"),
+            bytes("available_bytes"),
+            bytes("used_bytes"),
+        )
+    }
+
+    #[test]
+    fn test_gather_without_device_settings_reads_no_device() {
+        let config = MetricsConfig::default();
+        let state = SysinfoSources::new().gather(&config);
+
+        let readings = (state.network_tx().value(), state.network_rx().value());
+        assert_eq!(readings, (0, 0));
+        assert_eq!((state.disks().len(), state.temperature()), (0, None));
+        assert_eq!(state.config(), &config);
+    }
+
+    #[test]
+    fn test_gather_reads_memory_and_swap_of_the_host() {
+        let mut host = System::new();
+        host.refresh_memory();
+        let state = SysinfoSources::new().gather(&MetricsConfig::default());
+
+        let totals = (state.memory_total().value(), state.swap_total().value());
+        assert_eq!(totals, (host.total_memory(), host.total_swap()));
+        assert!(state.memory_used().value() > 0);
+        assert!(state.memory_used().value() <= state.memory_total().value());
+        assert!(state.swap_used().value() <= state.swap_total().value());
+    }
+
+    #[test]
+    fn test_gather_scales_one_reading_per_core_with_the_configured_mode() {
+        let config = config_from(serde_json::json!({ "cpu": "disabled" }));
+        let mut sources = SysinfoSources::new();
+        let state = sources.gather(&config);
+        let cores = sources.sys.cpus().len();
+
+        let expected = vec![cranky_events::state::metrics::CpuUsage::new(0.0); cores];
+        assert!(cores > 0);
+        assert_eq!(state.per_core(), expected);
+        assert_eq!(state.cpu_usage().value().to_bits(), 0.0_f32.to_bits());
+    }
+
+    /// Says on stderr that a host test checked nothing real when the host has no `what`
+    /// (`found` is 0); the pure steps in `readings` are what cover the logic on such a host.
+    fn say_if_vacuous(found: usize, what: &str) {
+        if found == 0 {
+            eprintln!("VACUOUS: this host has no {what}, so this test checked only its absence");
+        }
+    }
+
+    #[test]
+    fn test_gather_reads_each_disk_when_disk_is_enabled() {
+        let state =
+            SysinfoSources::new().gather(&config_from(serde_json::json!({ "disk": "absolute" })));
+        let fresh = Disks::new_with_refreshed_list();
+        say_if_vacuous(fresh.list().len(), "disk");
+
+        assert_eq!(state.disks().len(), fresh.list().len());
+        for (metric, disk) in state.disks().iter().zip(fresh.list()) {
+            let (total, available, used) = space_of(metric);
+            assert_eq!(metric.name().as_str(), disk.name().to_string_lossy());
+            assert_eq!(
+                metric.mount_point().as_str(),
+                disk.mount_point().to_string_lossy()
+            );
+            assert_eq!(
+                (total, used),
+                (disk.total_space(), total.saturating_sub(available))
+            );
+            let fresh_used = disk.total_space().saturating_sub(disk.available_space());
+            assert!(available.abs_diff(disk.available_space()) <= available.abs_diff(fresh_used));
+        }
+        assert_eq!((state.network_tx().value(), state.temperature()), (0, None));
+    }
+
+    #[test]
+    fn test_gather_reads_the_sensors_when_temperature_is_enabled() {
+        let config = config_from(serde_json::json!({ "temperature": "celsius" }));
+        let state = SysinfoSources::new().gather(&config);
+        let fresh = Components::new_with_refreshed_list();
+        let expected = ThermalReadings::from_sensors(
+            fresh.iter().map(raw_sensor),
+            None,
+            &TemperatureMode::Celsius,
+        );
+        let (selected, sensors) = expected.into_parts();
+        say_if_vacuous(sensors.len(), "plausible sensor reading");
+
+        assert_eq!(state.temperature().is_some(), selected.is_some());
+        assert_eq!(state.sensors().len(), sensors.len());
+        assert_eq!(state.disks().len(), 0);
+    }
+
+    #[test]
+    fn test_sysinfo_adapter_start() {
+        cranky_test_utils::block_on(async {
+            let config: MetricsConfig = serde_json::from_value(serde_json::json!({
+                "update_interval_ms": 10
+            }))
+            .unwrap();
+            let hub = Arc::new(SignalHub::new(Config::default()));
+            let mut rx = hub.metrics_rx().clone();
+
+            let adapter = SysinfoAdapter::new(config, hub);
+            drop(adapter.start());
+
+            // Wait for first update
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            let state = rx.borrow_and_update().clone();
+            assert!(state.memory_total().value() > 0);
+        });
+    }
+
+    /// After a sample is sent, the sampler waits the interval and sends another, for as long
+    /// as the channel is open.
+    #[test]
+    fn test_sysinfo_adapter_keeps_sampling_every_interval() {
+        cranky_test_utils::block_on(async {
+            let config: MetricsConfig = serde_json::from_value(serde_json::json!({
+                "update_interval_ms": 10
+            }))
+            .unwrap();
+            let hub = Arc::new(SignalHub::new(Config::default()));
+            let mut rx = hub.metrics_rx();
+
+            drop(SysinfoAdapter::new(config, hub).start());
+
+            let samples = [
+                next_sample(&mut rx).await,
+                next_sample(&mut rx).await,
+                next_sample(&mut rx).await,
+            ];
+            assert!(samples.iter().all(Option::is_some));
+            assert!(
+                samples
+                    .iter()
+                    .flatten()
+                    .all(|state| state.memory_total().value() > 0)
+            );
+        });
+    }
+
+    /// Once the hub and every receiver are gone, the sampler's next send fails and its task
+    /// ends on its own.
+    #[test]
+    fn test_sampler_ends_once_the_hub_and_every_receiver_are_dropped() {
+        cranky_test_utils::block_on(async {
+            let config = config_from(serde_json::json!({ "update_interval_ms": 10 }));
+            let hub = Arc::new(SignalHub::new(Config::default()));
+            let mut rx = hub.metrics_rx();
+            let task = SysinfoAdapter::new(config, hub.clone()).start();
+            assert!(next_sample(&mut rx).await.is_some());
+
+            drop((hub, rx));
+
+            let wait = std::time::Duration::from_secs(5);
+            let ended = tokio::time::timeout(wait, task).await;
+            assert!(matches!(ended, Ok(Ok(()))), "{ended:?}");
+        });
+    }
+
+    /// The next sample sent on `rx`, or `None` when none arrives within five seconds.
+    async fn next_sample(
+        rx: &mut tokio::sync::watch::Receiver<MetricsState>,
+    ) -> Option<MetricsState> {
+        let wait = std::time::Duration::from_secs(5);
+        tokio::time::timeout(wait, rx.changed()).await.ok()?.ok()?;
+        Some(rx.borrow_and_update().clone())
+    }
+}
+
+#[cfg(test)]
+mod tests_network {
+    use super::*;
+
+    #[test]
+    fn test_an_interface_is_virtual_only_when_the_virtual_root_lists_it() {
+        let root = std::env::temp_dir().join(format!("cranky-links-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("docker0")).unwrap();
+        assert_eq!(link_in(&root, "docker0"), Link::Virtual);
+        assert_eq!(link_in(&root, "wlan0"), Link::Physical);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn test_loopback_is_virtual_on_this_host() {
+        let root = Path::new(VIRTUAL_INTERFACES);
+        if root.exists() {
+            assert_eq!(link_in(root, "lo"), Link::Virtual);
+        }
+    }
+
+    #[test]
+    fn test_refresh_measures_the_time_since_the_previous_refresh() {
+        let mut reader = NetworkReader::new();
+        std::thread::sleep(Duration::from_millis(20));
+        reader.refresh();
+        assert!(reader.elapsed() >= Duration::from_millis(20));
+        let start = Instant::now();
+        reader.refresh();
+        reader.refresh();
+        assert!(reader.elapsed() <= start.elapsed());
+    }
+}
+
+#[cfg(test)]
+mod tests_readings {
+    use super::*;
+    use cranky_events::state::metrics::{CpuUsage, Link, Temperature};
+
+    /// A config with only `key` set to `mode`, every other setting at its default.
+    fn config_with(key: &str, mode: &str) -> MetricsConfig {
+        serde_json::from_value(serde_json::json!({ key: mode })).unwrap()
+    }
+
+    /// `predicate` on a config without `key`, with `key` disabled, and with `key` `enabled`.
+    fn gate(predicate: fn(&MetricsConfig) -> bool, key: &str, enabled: &str) -> [bool; 3] {
+        [
+            predicate(&MetricsConfig::default()),
+            predicate(&config_with(key, "disabled")),
+            predicate(&config_with(key, enabled)),
+        ]
+    }
+
+    #[test]
+    fn test_each_device_is_enabled_only_by_a_mode_other_than_disabled() {
+        let expected = [false, false, true];
+        assert_eq!(gate(network_enabled, "network", "tx_rx"), expected);
+        assert_eq!(gate(disk_enabled, "disk", "absolute"), expected);
+        assert_eq!(gate(disk_enabled, "disk", "percentual"), expected);
+        assert_eq!(
+            gate(temperature_enabled, "temperature", "celsius"),
+            expected
+        );
+        assert_eq!(
+            gate(temperature_enabled, "temperature", "fahrenheit"),
+            expected
+        );
+    }
+
+    /// The overall and per-core usages of `cpu_metrics` over three cores in `mode`.
+    fn three_cores(mode: &CpuMode) -> (CpuUsage, Vec<CpuUsage>) {
+        cpu_metrics(30.0, vec![10.0, 20.0, 60.0], mode).into_parts()
+    }
+
+    #[test]
+    fn test_cpu_metrics_scales_by_the_core_count_in_each_mode() {
+        let cores = |values: [f32; 3]| values.map(CpuUsage::new).to_vec();
+        let as_reported = (CpuUsage::new(30.0), cores([10.0, 20.0, 60.0]));
+        assert_eq!(three_cores(&CpuMode::Percentage0to100), as_reported);
+        let scaled = (CpuUsage::new(90.0), cores([10.0, 20.0, 60.0]));
+        assert_eq!(three_cores(&CpuMode::PercentageNproc), scaled);
+        let zeroed = (CpuUsage::new(0.0), cores([0.0; 3]));
+        assert_eq!(three_cores(&CpuMode::Disabled), zeroed);
+    }
+
+    /// The `(tx, rx)` rates of `network_metrics` over one second under `config`, for a
+    /// physical `eth0` and a virtual `lo`.
+    fn rates(config: &MetricsConfig) -> (u64, u64) {
+        let traffic = [
+            InterfaceTraffic::new("eth0", Link::Physical, (100, 7)),
+            InterfaceTraffic::new("lo", Link::Virtual, (20, 3000)),
+        ];
+        let metrics = network_metrics(config, traffic, Duration::from_secs(1));
+        (metrics.tx().value(), metrics.rx().value())
+    }
+
+    #[test]
+    fn test_network_metrics_counts_the_configured_interfaces_when_enabled() {
+        assert_eq!(rates(&config_with("network", "tx_rx")), (100, 7));
+        let listed: MetricsConfig = serde_json::from_value(serde_json::json!({
+            "network": "tx_rx",
+            "network_interfaces": ["lo"],
+        }))
+        .unwrap();
+        assert_eq!(rates(&listed), (20, 3000));
+    }
+
+    #[test]
+    fn test_network_metrics_is_zero_when_network_is_off() {
+        assert_eq!(rates(&MetricsConfig::default()), (0, 0));
+        assert_eq!(rates(&config_with("network", "disabled")), (0, 0));
+    }
+
+    /// The selected temperature of `sensors` under `config`.
+    fn degrees(config: &MetricsConfig, sensors: &[(&str, f32)]) -> Option<Temperature> {
+        let raw = sensors
+            .iter()
+            .map(|&(label, celsius)| RawSensor::new(label, Some(celsius)));
+        thermal_readings(config, raw).into_parts().0
+    }
+
+    #[test]
+    fn test_temperature_reads_the_configured_sensor_in_the_configured_scale() {
+        let sensors = [("nvme Composite", 30.0), ("k10temp Tctl", 50.0)];
+        let celsius = config_with("temperature", "celsius");
+        assert_eq!(degrees(&celsius, &sensors), Some(Temperature::new(50.0)));
+        let fahrenheit = config_with("temperature", "fahrenheit");
+        assert_eq!(
+            degrees(&fahrenheit, &sensors),
+            Some(Temperature::new(122.0))
+        );
+        let picked: MetricsConfig = serde_json::from_value(serde_json::json!({
+            "temperature": "celsius",
+            "temperature_sensor": "NVME composite",
+        }))
+        .unwrap();
+        assert_eq!(degrees(&picked, &sensors), Some(Temperature::new(30.0)));
+    }
+
+    #[test]
+    fn test_temperature_is_absent_when_temperature_is_off() {
+        let sensors = [("k10temp Tctl", 50.0)];
+        assert_eq!(degrees(&MetricsConfig::default(), &sensors), None);
+        let disabled = config_with("temperature", "disabled");
+        assert_eq!(degrees(&disabled, &sensors), None);
+        let raw = [RawSensor::new("k10temp Tctl", Some(50.0))];
+        assert_eq!(thermal_readings(&disabled, raw), ThermalReadings::default());
+    }
+}

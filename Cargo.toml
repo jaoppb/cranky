@@ -1,5 +1,7 @@
 [workspace]
-members = ["crates/shared/test-utils", "crates/shared/time", "crates/shared/unsafe", "crates/shared/env", "crates/shared/primitives", "crates/shared/embedded", "crates/shared/assets", "crates/shared/dbus", "crates/shared/config", "crates/shared/canvas", "crates/shared/events"]
+resolver = "3"
+default-members = ["crates/app"]
+members = ["crates/app", "crates/shared/test-utils", "crates/shared/time", "crates/shared/unsafe", "crates/shared/env", "crates/shared/primitives", "crates/shared/embedded", "crates/shared/assets", "crates/shared/dbus", "crates/shared/config", "crates/shared/canvas", "crates/shared/events", "crates/features/render", "crates/features/control", "crates/features/metrics", "crates/features/mpris", "crates/features/systray", "crates/features/workspaces", "crates/features/module_runtime", "crates/adapters/scripting", "crates/adapters/wayland"]
 
 [workspace.package]
 version = "0.15.0"
@@ -85,23 +87,6 @@ lightningcss = { version = "1.0.0-alpha.63", default-features = false }
 parcel_selectors = "0.28"
 xkbcommon = "0.9.0"
 
-[package]
-name = "cranky"
-version.workspace = true
-description = "A minimalist, performant, and modular bar for Hyprland"
-edition.workspace = true
-rust-version.workspace = true
-authors.workspace = true
-license.workspace = true
-repository.workspace = true
-readme.workspace = true
-keywords.workspace = true
-categories.workspace = true
-publish.workspace = true
-
-[lints]
-workspace = true
-
 [workspace.lints.rust]
 unused = { level = "deny", priority = -1 }
 rust_2018_idioms = { level = "deny", priority = -1 }
@@ -147,64 +132,6 @@ self_named_module_files = "forbid"
 min_ident_chars = "forbid"
 cognitive_complexity = "forbid"
 excessive_nesting = "forbid"
-
-[dependencies]
-cranky-events = { path = "crates/shared/events" }
-cranky-canvas = { path = "crates/shared/canvas" }
-cranky-config = { path = "crates/shared/config" }
-cranky-dbus = { path = "crates/shared/dbus" }
-cranky-assets = { path = "crates/shared/assets" }
-cranky-embedded = { path = "crates/shared/embedded" }
-cranky-primitives = { path = "crates/shared/primitives" }
-cranky-env = { path = "crates/shared/env" }
-tokio.workspace = true
-wayland-client.workspace = true
-wayland-protocols.workspace = true
-wayland-protocols-wlr.workspace = true
-thiserror.workspace = true
-clap.workspace = true
-serde.workspace = true
-serde_bytes.workspace = true
-toml.workspace = true
-tiny-skia.workspace = true
-cosmic-text.workspace = true
-cranky-unsafe = { path = "crates/shared/unsafe" }
-zbus.workspace = true
-sysinfo.workspace = true
-serde_json.workspace = true
-cranky-time = { path = "crates/shared/time" }
-uuid = { workspace = true, features = ["serde"] }
-notify.workspace = true
-freedesktop-icons.workspace = true
-image.workspace = true
-resvg.workspace = true
-tracing.workspace = true
-tracing-subscriber.workspace = true
-async-trait.workspace = true
-mlua.workspace = true
-rhai.workspace = true
-tokio-stream.workspace = true
-tracing-appender.workspace = true
-futures-util.workspace = true
-taffy.workspace = true
-futures.workspace = true
-lightningcss.workspace = true
-parcel_selectors.workspace = true
-xkbcommon.workspace = true
-
-[dev-dependencies]
-cranky-test-utils = { path = "crates/shared/test-utils" }
-arch-lint = "0.11"
-criterion = { version = "0.8", features = ["async_tokio", "html_reports"] }
-
-[[test]]
-name = "integration"
-path = "tests/integration/main.rs"
-harness = false
-
-[[bench]]
-name = "benchmarks"
-harness = false
 
 # What users install, so it ships no debug info and no symbol table (#82).
 # Fat LTO with one codegen unit is the smallest build measured in #81 (26.5 MB

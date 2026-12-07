@@ -1,0 +1,29 @@
+[package]
+name = "cranky-mpris"
+version.workspace = true
+description = "Tracks MPRIS media players on the session bus and publishes their playback state"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cranky-dbus = { path = "../../shared/dbus" }
+cranky-events = { path = "../../shared/events" }
+tokio.workspace = true
+zbus.workspace = true
+tracing.workspace = true
+async-trait.workspace = true
+tokio-stream.workspace = true
+
+[dev-dependencies]
+cranky-config = { path = "../../shared/config" }
+cranky-test-utils = { path = "../../shared/test-utils" }

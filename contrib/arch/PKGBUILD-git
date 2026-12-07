@@ -65,7 +65,7 @@ check() {
 	export CARGO_TARGET_DIR=target
 	export RUSTFLAGS="${RUSTFLAGS:-} --cap-lints warn"
 	# Unit tests only: the integration tests need dbus-daemon, a headless sway
-	# and grim, and tests/architecture.rs is a gate for the repository.
+	# and grim, and crates/app/tests/architecture.rs is a gate for the repository.
 	cargo test --frozen --workspace --lib --bins
 }
 

@@ -22,13 +22,13 @@ impl<'a> TextFont<'a> {
         Self { family, size }
     }
 
-    /// The family the text asks for, or \`None\` for the canvas default.
+    /// The family the text asks for, or `None` for the canvas default.
     #[must_use]
     pub const fn family(&self) -> Option<&'a FontFamily> {
         self.family
     }
 
-    /// The size the text asks for, or \`None\` for the canvas default.
+    /// The size the text asks for, or `None` for the canvas default.
     #[must_use]
     pub const fn size(&self) -> Option<FontSize> {
         self.size
