@@ -11,7 +11,7 @@ Generate an implementation-ready structured prompt using the REASONS Canvas, spe
 
 ```text
 /spdd-reasons-canvas #95
-/spdd-reasons-canvas #95 @src/shared/dbus/ports.rs
+/spdd-reasons-canvas #95 @crates/shared/dbus/src/ports.rs
 ```
 
 ## Steps
@@ -44,7 +44,7 @@ Generate an implementation-ready structured prompt using the REASONS Canvas, spe
    - Read `clippy.toml` (the identifier allow-list, the test-only relaxations, `allowed-duplicate-crates`)
    - Read `arch-lint.toml` (the layer scopes and the rules between them)
    - Read `Justfile` (the `check` gate and the recipes it runs)
-   - Skim `tests/architecture.rs` (the structural gate: lint tables, zero exceptions, LOC limits, layer rules)
+   - Skim `crates/app/tests/architecture.rs` (the structural gate: lint tables, zero exceptions, LOC limits, layer rules)
 
    Then, scoped to the requirement:
    - The affected modules and their layers
@@ -120,7 +120,7 @@ WindowManagerPort ..> WindowManagerError : fails with
 - **Exported types are `Debug` and documented with their intent** (`AGENTS.md` "Public surface").
 - **Per-monitor state is keyed by `MonitorId`**: multi-monitor is a first-class dimension.
 - **Boundary shapes** (Hyprland JSON DTOs, D-Bus values, script tables) are modelled only in the adapter that parses them.
-- **Placement respects the 200-LOC limit**: under `src/features/` and `src/shared/`, a unit that would outgrow one file is a directory of small submodules.
+- **Placement respects the 200-LOC limit**: under `crates/features/`, `crates/adapters/` and `crates/shared/`, a unit that would outgrow one file is a directory of small submodules.
 
 **Conservative constraints (CRITICAL)**: reuse existing types first; leave current types unchanged when they already meet the requirement; restructure only when the requirement cannot be met otherwise; extend rather than rebuild. No speculative abstractions.
 
@@ -131,7 +131,7 @@ WindowManagerPort ..> WindowManagerError : fails with
 1. Domain design:
    - [Value types, invariants, per-monitor state; key decisions and rationale]
 2. Slice boundaries and flow:
-   - [Which feature slice or shared unit owns what; ports declared; how `src/app/` wires the adapter]
+   - [Which feature slice or shared unit owns what; ports declared; how `crates/app/src/app/` wires the adapter]
    - [Which `SignalKind` carries the change, who subscribes, which task runs it]
 3. Script API:
    - [Changes visible to Lua and Rhai widgets, made in both adapters, or "None"]
@@ -153,11 +153,11 @@ WindowManagerPort ..> WindowManagerError : fails with
 ## Structure
 
 ### Slices and modules
-1. `src/shared/<unit>/domain` — [new or changed shared value types]
-2. `src/features/<slice>/domain` — [value types, invariants]
-3. `src/features/<slice>/ports` — [traits]
-4. `src/features/<slice>/adapters` — [port implementations]
-5. `src/app/` — [wiring: registry, bootstrap, which adapters start]
+1. `crates/shared/<unit>/src/domain` — [new or changed shared value types]
+2. `crates/features/<slice>/src/domain` — [value types, invariants]
+3. `crates/features/<slice>/src/ports` — [traits]
+4. `crates/features/<slice>/src/adapters` — [port implementations]
+5. `crates/app/src/app/` — [wiring: registry, bootstrap, which adapters start]
 6. `assets/widgets/`, `assets/styles/` — [script or CSS changes] or "None"
 
 ### Trait implementations
@@ -166,7 +166,7 @@ WindowManagerPort ..> WindowManagerError : fails with
 
 ### Dependencies
 1. [Adapter] depends on [port or provider]
-2. [`src/app/` wiring] provides [adapter] for [port]
+2. [`crates/app/src/app/` wiring] provides [adapter] for [port]
 3. New crate dependencies: [crate = version, which slice uses it, why] or "None"
 
 ### Boundary rules
@@ -174,10 +174,10 @@ WindowManagerPort ..> WindowManagerError : fails with
 2. [Files that must split to stay within 400 production LOC]
 ```
 
-- `domain` and `ports` never import `adapters` or `app`; `features` and `shared` never import `app` (`arch-lint.toml`, checked by `arch_lint::check!()` in `tests/architecture.rs`)
-- `src/app/` is the composition root: it builds the adapters, wires them to the ports and starts them; nothing depends on it
+- each unit is a crate and cargo refuses an upward or cyclic dependency; `domain` and `ports` never import `adapters` (`arch-lint.toml`, checked by `arch_lint::check!()` in `crates/app/tests/architecture.rs`)
+- `crates/app/src/app/` is the composition root: it builds the adapters, wires them to the ports and starts them; nothing depends on it
 - `unsafe` code lives only in `crates/shared/unsafe`; the `cranky` crate forbids `unsafe_code`
-- A change to the scripting API is made in both the Lua and the Rhai adapters (`src/shared/scripting/adapters/`) and covered by the same tests in `src/app/builtins/tests.rs`
+- A change to the scripting API is made in both the Lua and the Rhai adapters (`crates/adapters/scripting/src/adapters/`) and covered by the same tests in `crates/app/src/app/builtins/tests.rs`
 - Visibility follows `AGENTS.md` "Public surface": an item is only as visible as its uses
 - A crate that appears twice in `Cargo.lock` is listed in `allowed-duplicate-crates` (`clippy.toml`) and in the `skip` entries of `deny.toml` with its reason, and `just deps-check` passes; justify each new dependency in the Approach
 - Every component has exactly one home, and the dependency graph stays acyclic and within the boundary rules
@@ -204,13 +204,13 @@ WindowManagerPort ..> WindowManagerError : fails with
 3. Error mapping: [provider error → port error]
 4. Tests: [unit tests with a fake provider; an integration test in `tests/integration/` when it talks to a real server]
 
-### 4. Wire in `src/app/` - [where the adapter is built and which signal starts it]
+### 4. Wire in `crates/app/src/app/` - [where the adapter is built and which signal starts it]
 ### 5. Update boundaries - `arch-lint.toml`
 ### 6. Docs - an intent-stating doc on every exported item; `AGENTS.md` when a rule changes
 ### 7. Verify - `just check`
 ```
 
-- **Order by dependency**: shared value types → slice domain → ports → adapters → script API (Lua and Rhai together) → `src/app/` wiring → widgets and styles → boundaries → docs → verify
+- **Order by dependency**: shared value types → slice domain → ports → adapters → script API (Lua and Rhai together) → `crates/app/src/app/` wiring → widgets and styles → boundaries → docs → verify
 - Every operation names its slice and module, has one responsibility, and lists its tests (behaviour, not implementation)
 - Write signatures in prose with inline code, never in code blocks (e.g. `get_state(&self) -> Result<WindowManagerState, WindowManagerError>`)
 - The operations cover everything in Structure, with no logical gaps, and `/spdd-generate` can execute them directly
@@ -241,9 +241,9 @@ WindowManagerPort ..> WindowManagerError : fails with
 3. Architecture: [layer rules; no `app` import from features or shared; `unsafe` only in `cranky-unsafe`]
 4. Lints: [`just lint` and `just doc-check` pass with zero exceptions]
 5. Errors: [exact error enum variants and Display messages]
-6. Script API: [Lua and Rhai behave the same; the same tests in `src/app/builtins/tests.rs`]
+6. Script API: [Lua and Rhai behave the same; the same tests in `crates/app/src/app/builtins/tests.rs`]
 7. Performance: [no blocking inside an `EventLoop`; render and refresh cost; `just bench-check`]
-8. Size: [every touched file under `src/features/` or `src/shared/` within 400 production LOC]
+8. Size: [every touched file under `crates/features/`, `crates/adapters/` or `crates/shared/` within 400 production LOC]
 9. Tests: [required unit and integration tests; line coverage stays at 80% or more]
 ```
 
