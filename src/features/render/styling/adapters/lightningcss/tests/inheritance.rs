@@ -4,8 +4,8 @@ use crate::features::render::styling::adapters::lightningcss::LightningCssAdapte
 use crate::features::render::styling::domain::{ComputedStyle, CssLength, StyleSheetName};
 use crate::features::render::styling::ports::CssParserPort;
 use crate::features::render::vdom::domain::{ElementSelectors, Interactions, TextContent, VNode};
-use crate::shared::config::domain::FontSize;
-use crate::shared::primitives::color::DrawingColor;
+use cranky_config::domain::FontSize;
+use cranky_primitives::color::DrawingColor;
 
 /// The style the sheet `css` gives the text child of a `flex` root, both without selectors,
 /// so the child sees whatever the root passes on.

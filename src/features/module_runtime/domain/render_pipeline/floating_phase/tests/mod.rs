@@ -13,8 +13,8 @@ use crate::features::render::vdom::domain::{
     NodeKey, NodePath, PanelAnchor, PanelLayer, PanelSpec, PanelSurface, SurfaceSpace, TextContent,
     VNode,
 };
-use crate::shared::canvas::ports::text::TextMeasurer;
-use crate::shared::primitives::geometry::{Position, Rect, Size};
+use cranky_canvas::ports::text::TextMeasurer;
+use cranky_primitives::geometry::{Position, Rect, Size};
 
 /// Records the content it was asked to lay out, and returns a node on the
 /// same surface that keeps the content's own tooltip.

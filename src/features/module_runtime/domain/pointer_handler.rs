@@ -6,9 +6,9 @@ use crate::features::render::vdom::domain::{
     AnchorSegment, InteractedNodes, InteractionContext, NodePath, NodeRef, SurfaceSpace, UiAction,
     UiCommand,
 };
-use crate::shared::events::core::{PointerButton, PointerEvent};
-use crate::shared::primitives::geometry::Position;
-use crate::shared::primitives::{FunctionName, MonitorFocus, MonitorId};
+use cranky_events::core::{PointerButton, PointerEvent};
+use cranky_primitives::geometry::Position;
+use cranky_primitives::{FunctionName, MonitorFocus, MonitorId};
 use std::collections::{HashMap, HashSet};
 
 /// Where a pointer event landed: the monitor it happened on, which keys the pointer state, and
@@ -276,28 +276,24 @@ impl PointerHandler {
     }
 
     pub(crate) fn handle_dismissal(
-        event: crate::shared::events::core::SurfaceLifecycleEvent,
+        event: cranky_events::core::SurfaceLifecycleEvent,
         monitor_id: &MonitorId,
     ) -> PointerOutcome {
         match event {
-            crate::shared::events::core::SurfaceLifecycleEvent::PopupDismissed => {
-                PointerOutcome::new(
-                    vec![PointerAction::CallFunction(
-                        FunctionName::new("on_popup_dismiss"),
-                        Some(monitor_id.clone()),
-                    )],
-                    Change::Changed,
-                )
-            }
-            crate::shared::events::core::SurfaceLifecycleEvent::PanelDismissed => {
-                PointerOutcome::new(
-                    vec![PointerAction::CallFunction(
-                        FunctionName::new("on_panel_dismiss"),
-                        Some(monitor_id.clone()),
-                    )],
-                    Change::Changed,
-                )
-            }
+            cranky_events::core::SurfaceLifecycleEvent::PopupDismissed => PointerOutcome::new(
+                vec![PointerAction::CallFunction(
+                    FunctionName::new("on_popup_dismiss"),
+                    Some(monitor_id.clone()),
+                )],
+                Change::Changed,
+            ),
+            cranky_events::core::SurfaceLifecycleEvent::PanelDismissed => PointerOutcome::new(
+                vec![PointerAction::CallFunction(
+                    FunctionName::new("on_panel_dismiss"),
+                    Some(monitor_id.clone()),
+                )],
+                Change::Changed,
+            ),
         }
     }
 }
@@ -351,12 +347,10 @@ mod tests_actions {
     use crate::features::render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
     use crate::features::render::styling::domain::ComputedStyle;
     use crate::features::render::vdom::domain::{ClickHandlers, NodeRef, UiAction, UiCommand};
-    use crate::shared::events::core::{
-        PointerButton, PointerEvent, ScrollAxis, ScrollDelta, SurfaceKind,
-    };
-    use crate::shared::events::state::systray::{SystrayActionName, SystrayId};
-    use crate::shared::primitives::geometry::{Position, Rect, Size};
-    use crate::shared::primitives::{FunctionName, MonitorId};
+    use cranky_events::core::{PointerButton, PointerEvent, ScrollAxis, ScrollDelta, SurfaceKind};
+    use cranky_events::state::systray::{SystrayActionName, SystrayId};
+    use cranky_primitives::geometry::{Position, Rect, Size};
+    use cranky_primitives::{FunctionName, MonitorId};
 
     /// A 120x30 node at (5, 2) with the given hover and click actions.
     fn tree(on_hover: Option<UiAction>, on_click: Option<ClickHandlers>) -> RenderNode {
@@ -547,9 +541,9 @@ mod tests_click {
     use crate::features::render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
     use crate::features::render::styling::domain::ComputedStyle;
     use crate::features::render::vdom::domain::{ClickHandlers, UiAction, UiCommand};
-    use crate::shared::events::core::{PointerButton, PointerEvent, SurfaceKind};
-    use crate::shared::primitives::geometry::{Position, Rect, Size};
-    use crate::shared::primitives::{FunctionName, MonitorId};
+    use cranky_events::core::{PointerButton, PointerEvent, SurfaceKind};
+    use cranky_primitives::geometry::{Position, Rect, Size};
+    use cranky_primitives::{FunctionName, MonitorId};
 
     fn make_test_tree(on_click: Option<ClickHandlers>) -> RenderNode {
         RenderNode::Rect {
@@ -651,9 +645,9 @@ mod tests_interaction {
     use crate::features::render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
     use crate::features::render::styling::domain::ComputedStyle;
     use crate::features::render::vdom::domain::NodeRef;
-    use crate::shared::events::core::{PointerButton, PointerEvent, SurfaceKind};
-    use crate::shared::primitives::geometry::{Position, Rect, Size};
-    use crate::shared::primitives::{FunctionName, MonitorFocus, MonitorId};
+    use cranky_events::core::{PointerButton, PointerEvent, SurfaceKind};
+    use cranky_primitives::geometry::{Position, Rect, Size};
+    use cranky_primitives::{FunctionName, MonitorFocus, MonitorId};
 
     fn make_test_tree() -> RenderNode {
         RenderNode::Rect {
@@ -830,7 +824,7 @@ mod tests_interaction {
         let mon = MonitorId::new("DP-1");
 
         let outcome = PointerHandler::handle_dismissal(
-            crate::shared::events::core::SurfaceLifecycleEvent::PopupDismissed,
+            cranky_events::core::SurfaceLifecycleEvent::PopupDismissed,
             &mon,
         );
         assert!(outcome.has_state_changed());
@@ -848,7 +842,7 @@ mod tests_interaction {
         let mon = MonitorId::new("DP-1");
 
         let outcome = PointerHandler::handle_dismissal(
-            crate::shared::events::core::SurfaceLifecycleEvent::PanelDismissed,
+            cranky_events::core::SurfaceLifecycleEvent::PanelDismissed,
             &mon,
         );
         assert!(outcome.has_state_changed());
@@ -910,9 +904,9 @@ mod tests_nested {
     use crate::features::render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
     use crate::features::render::styling::domain::ComputedStyle;
     use crate::features::render::vdom::domain::{ClickHandlers, UiAction, UiCommand};
-    use crate::shared::events::core::{PointerButton, PointerEvent, SurfaceKind};
-    use crate::shared::primitives::MonitorId;
-    use crate::shared::primitives::geometry::{Position, Rect, Size};
+    use cranky_events::core::{PointerButton, PointerEvent, SurfaceKind};
+    use cranky_primitives::MonitorId;
+    use cranky_primitives::geometry::{Position, Rect, Size};
 
     /// What a node runs when hovered, and when clicked with any button.
     type Actions = (Option<&'static str>, Option<&'static str>);
@@ -1026,7 +1020,7 @@ mod tests_hit_ref {
     use crate::features::render::styling::domain::ComputedStyle;
     use crate::features::render::vdom::domain::NodeKey;
     use crate::features::render::vdom::domain::{AnchorSegment, NodePath, SurfaceSpace};
-    use crate::shared::primitives::geometry::{Position, Rect, Size};
+    use cranky_primitives::geometry::{Position, Rect, Size};
 
     fn node(path: &[usize], key: Option<&str>, children: Vec<RenderNode>) -> RenderNode {
         RenderNode::Flex {

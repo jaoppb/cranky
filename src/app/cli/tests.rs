@@ -143,7 +143,7 @@ fn test_a_relative_config_is_made_absolute_against_the_working_directory() {
 
 #[test]
 fn test_apply_puts_the_options_into_the_environment() {
-    let home = crate::test_utils::TestHome::new("cli");
+    let home = cranky_test_utils::TestHome::new("cli");
     let cli = parse(&["--config", "/tmp/dev.toml", "--instance", "dev"]);
 
     let env = cli.apply(home.fresh_env()).unwrap();
@@ -154,7 +154,7 @@ fn test_apply_puts_the_options_into_the_environment() {
 
 #[test]
 fn test_apply_without_options_keeps_the_xdg_config_file() {
-    let home = crate::test_utils::TestHome::new("cli_none");
+    let home = cranky_test_utils::TestHome::new("cli_none");
     let default = home.config_dir().as_path().join("config.toml");
 
     let env = parse(&[]).apply(home.fresh_env()).unwrap();
@@ -170,7 +170,7 @@ fn test_no_assets_dir_leaves_everything_to_the_binary() {
 
 #[test]
 fn test_an_assets_dir_is_valid_before_and_after_the_command() {
-    let home = crate::test_utils::TestHome::new("cli_assets_flag");
+    let home = cranky_test_utils::TestHome::new("cli_assets_flag");
     let dir = home.path().to_str().unwrap();
     for args in [["--assets-dir", dir, "run"], ["run", "--assets-dir", dir]] {
         let assets = parse(&args).assets_dir().unwrap().unwrap();
@@ -193,7 +193,7 @@ fn test_a_relative_assets_dir_is_made_absolute() {
 
 #[test]
 fn test_an_assets_dir_that_is_missing_or_a_file_is_an_error() {
-    let home = crate::test_utils::TestHome::new("cli_assets_bad");
+    let home = cranky_test_utils::TestHome::new("cli_assets_bad");
     let file = home.path().join("file");
     std::fs::write(&file, "").unwrap();
     for path in [home.path().join("missing"), file] {
@@ -209,7 +209,7 @@ fn test_an_assets_dir_that_is_missing_or_a_file_is_an_error() {
 
 #[test]
 fn test_apply_puts_the_assets_dir_into_the_environment() {
-    let home = crate::test_utils::TestHome::new("cli_assets_apply");
+    let home = cranky_test_utils::TestHome::new("cli_assets_apply");
     let cli = parse(&["--assets-dir", home.path().to_str().unwrap()]);
 
     let env = cli.apply(home.fresh_env()).unwrap();
@@ -281,7 +281,7 @@ fn test_json_is_not_a_global_option() {
 
 #[test]
 fn test_the_origin_of_an_option_is_the_flag_unless_it_is_empty_or_missing() {
-    let home = crate::test_utils::TestHome::new("cli_origin");
+    let home = cranky_test_utils::TestHome::new("cli_origin");
     let flag = home.path().to_str().unwrap();
 
     let given = parse(&["--config", "/a.toml", "--assets-dir", flag]);
@@ -312,7 +312,7 @@ fn test_a_value_read_from_the_environment_has_the_env_origin() {
 
 #[test]
 fn test_apply_lenient_drops_an_assets_dir_that_apply_rejects() {
-    let home = crate::test_utils::TestHome::new("cli_lenient");
+    let home = cranky_test_utils::TestHome::new("cli_lenient");
     let missing = home.path().join("missing");
     let cli = parse(&["--assets-dir", missing.to_str().unwrap()]);
 

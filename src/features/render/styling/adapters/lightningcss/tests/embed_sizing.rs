@@ -5,10 +5,10 @@ use crate::features::render::styling::adapters::lightningcss::LightningCssAdapte
 use crate::features::render::styling::domain::{ClassNameList, CssLength, StyleSheetName};
 use crate::features::render::styling::ports::CssParserPort;
 use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
-use crate::shared::canvas::ports::text::TextFont;
-use crate::shared::canvas::ports::text::TextMeasurer;
-use crate::shared::primitives::SizeConstraint;
-use crate::shared::primitives::geometry::{Position, Size};
+use cranky_canvas::ports::text::TextFont;
+use cranky_canvas::ports::text::TextMeasurer;
+use cranky_primitives::SizeConstraint;
+use cranky_primitives::geometry::{Position, Size};
 
 /// A measurer whose embedded child reports the calendar's own 240x190 default and whose text
 /// takes no room.
@@ -17,7 +17,7 @@ impl TextMeasurer for CalendarMeasurer {
     fn measure(&mut self, _t: &str, _font: TextFont<'_>) -> Size {
         Size::new(0, 0)
     }
-    fn measure_module(&self, _key: &crate::shared::primitives::ModuleKey) -> Option<Size> {
+    fn measure_module(&self, _key: &cranky_primitives::ModuleKey) -> Option<Size> {
         Some(Size::new(240, 190))
     }
 }
@@ -28,11 +28,17 @@ fn shipped_clock_resolver() -> CompositeStyleResolver {
     let sheets = [
         (
             "base",
-            include_str!("../../../../../../../assets/styles/base.css"),
+            include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/assets/styles/base.css"
+            )),
         ),
         (
             "clock",
-            include_str!("../../../../../../../assets/styles/clock.css"),
+            include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/assets/styles/clock.css"
+            )),
         ),
     ]
     .into_iter()
@@ -49,9 +55,9 @@ fn shipped_clock_resolver() -> CompositeStyleResolver {
 fn calendar_embed() -> VNode {
     VNode::new_module(
         crate::features::render::vdom::domain::ModuleParams::new(
-            crate::shared::primitives::ModuleName::new("calendar".to_string()),
+            cranky_primitives::ModuleName::new("calendar".to_string()),
             None,
-            crate::shared::primitives::ModuleOptions::default(),
+            cranky_primitives::ModuleOptions::default(),
         ),
         ElementSelectors::new(Some(ClassNameList::parse("calendar").unwrap()), None),
         Interactions::default(),

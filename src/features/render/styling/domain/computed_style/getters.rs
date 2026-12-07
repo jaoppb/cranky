@@ -9,9 +9,9 @@ use crate::features::render::styling::domain::grid_types::{
 #[cfg(test)]
 use crate::features::render::styling::domain::values::Opacity;
 use crate::features::render::styling::domain::values::{CssLength, FlexGrow, FlexShrink};
-use crate::shared::config::domain::{BorderRadius, BorderSize, FontFamily, FontSize};
-use crate::shared::primitives::TextAlign;
-use crate::shared::primitives::color::DrawingColor;
+use cranky_config::domain::{BorderRadius, BorderSize, FontFamily, FontSize};
+use cranky_primitives::TextAlign;
+use cranky_primitives::color::DrawingColor;
 
 impl ComputedStyle {
     #[must_use]

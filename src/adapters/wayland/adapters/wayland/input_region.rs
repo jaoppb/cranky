@@ -35,7 +35,7 @@ pub(super) fn set_empty_input_region(
 mod tests {
     use super::*;
     use crate::features::render::layout_engine::domain::PopupTarget;
-    use crate::shared::primitives::{ModuleId, MonitorId};
+    use cranky_primitives::{ModuleId, MonitorId};
 
     #[test]
     fn only_tooltips_are_click_through() {

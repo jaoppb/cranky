@@ -8,7 +8,7 @@ pub mod sway;
 use crate::cases::{Case, case};
 use crate::support::{Outcome, ensure, ensure_eq};
 use bar::Bar;
-use cranky::shared::primitives::geometry::Scale;
+use cranky_primitives::geometry::Scale;
 use sway::Rgb;
 
 const RED: Rgb = [255, 0, 0];

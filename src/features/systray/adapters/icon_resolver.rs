@@ -1,7 +1,7 @@
 //! Turns an item's icon name, theme path or pixmaps into RGBA image data, caching name lookups
 //! for the life of the process, including the ones that found nothing.
 use crate::features::systray::ports::{CachedIcon, SystrayIconCachePort};
-use crate::shared::events::state::systray::{IconCacheKey, IconImage, IconName, IconThemePath};
+use cranky_events::state::systray::{IconCacheKey, IconImage, IconName, IconThemePath};
 use freedesktop_icons::lookup;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -41,7 +41,7 @@ fn argb_to_rgba(pixmap: &(i32, i32, Vec<u8>)) -> Option<IconImage> {
         .collect();
     Some(IconImage::new(
         rgba_data,
-        crate::shared::primitives::geometry::Size::new(width, height),
+        cranky_primitives::geometry::Size::new(width, height),
     ))
 }
 
@@ -53,7 +53,7 @@ pub(super) fn resolve_pixmap_data(
     max_scale: f32,
 ) -> Option<IconImage> {
     let target_size =
-        crate::shared::primitives::numeric::f32_to_i32((f32::from(ICON_SIZE) * max_scale).round());
+        cranky_primitives::numeric::f32_to_i32((f32::from(ICON_SIZE) * max_scale).round());
     closest_pixmap(pixmaps, target_size).and_then(argb_to_rgba)
 }
 
@@ -126,7 +126,7 @@ fn load_disk_icon(name: &str, theme_path: Option<&str>) -> Option<IconImage> {
         super::icon_file::load_icon_rgba(&icon_path, ICON_SIZE, MAX_SCALE)?;
     Some(IconImage::new(
         bytes,
-        crate::shared::primitives::geometry::Size::new(width, height),
+        cranky_primitives::geometry::Size::new(width, height),
     ))
 }
 

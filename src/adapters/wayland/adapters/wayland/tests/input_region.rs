@@ -16,10 +16,10 @@ use crate::adapters::wayland::adapters::wayland::tests::fixture::wire::{
 use crate::adapters::wayland::adapters::wayland::tests::fixture::{Fake, popup_kind, solid};
 use crate::features::module_runtime::ports::SurfaceParent;
 use crate::features::render::layout_engine::domain::{FloatingKind, PopupTarget};
-use crate::shared::config::domain::PopupEmbed;
-use crate::shared::primitives::geometry::Position;
-use crate::shared::primitives::render::{ModuleFrame, PlacedBuffer};
-use crate::shared::primitives::{ModuleId, MonitorId, PopupOffset};
+use cranky_config::domain::PopupEmbed;
+use cranky_primitives::geometry::Position;
+use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
+use cranky_primitives::{ModuleId, MonitorId, PopupOffset};
 
 fn panel_kind() -> FloatingKind {
     FloatingKind::Panel(PopupTarget::new(ModuleId::new(1), MonitorId::new("DP-1")))

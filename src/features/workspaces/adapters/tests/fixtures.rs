@@ -1,6 +1,6 @@
 //! Builders for the workspaces, monitors and states the adapter tests check.
-use crate::shared::events::signals::HyprlandState;
-use crate::shared::events::state::workspaces::{
+use cranky_events::signals::HyprlandState;
+use cranky_events::state::workspaces::{
     Monitor, MonitorName, Workspace, WorkspaceId, WorkspaceName,
 };
 

@@ -4,7 +4,7 @@
 use super::BootError;
 use crate::features::control::adapters::{ControlEndpoint, ControlPaths, send};
 use crate::features::control::domain::{ControlCommand, ControlRequest};
-use crate::shared::env::domain::AppEnvironment;
+use cranky_env::domain::AppEnvironment;
 use tokio::sync::mpsc;
 
 /// How many commands from clients wait for the application; more are answered `busy`.

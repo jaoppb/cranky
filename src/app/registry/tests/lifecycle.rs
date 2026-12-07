@@ -5,9 +5,9 @@ use super::{LoadedBar, TestRegistryPort, loaded, test_deps};
 use crate::features::module_runtime::ports::{
     LayoutSender, LazySite, ModuleRegistryPort, RegistryLoadError,
 };
-use crate::shared::config::domain::ModuleConfig;
-use crate::shared::primitives::geometry::{Position, Rect, Size};
-use crate::shared::primitives::{
+use cranky_config::domain::ModuleConfig;
+use cranky_primitives::geometry::{Position, Rect, Size};
+use cranky_primitives::{
     ChildBounds, LayoutSurface, ModuleInstanceId, ModuleKey, ModuleName, ModuleOptions, MonitorId,
     SizeConstraint,
 };
@@ -48,7 +48,7 @@ fn test_watch_layout_sender() {
 
 #[test]
 fn test_module_registry_clear() {
-    let home = crate::test_utils::TestHome::new("registry");
+    let home = cranky_test_utils::TestHome::new("registry");
     let (mut registry, _config) = loaded(home.env(), BAR_WITH_CLOCK);
     TestRegistryPort::clear(&mut registry);
 
@@ -58,24 +58,23 @@ fn test_module_registry_clear() {
 
 #[test]
 fn test_module_registry_register_dbus() {
-    crate::test_utils::block_on(async {
-        let home = crate::test_utils::TestHome::new("registry");
+    cranky_test_utils::block_on(async {
+        let home = cranky_test_utils::TestHome::new("registry");
         let (registry, config) = loaded(home.env(), BAR_WITH_CLOCK);
 
-        let hub = std::sync::Arc::new(crate::shared::events::signals::SignalHub::new(config));
-        let mut dbus_manager =
-            crate::shared::dbus::subscription_manager::DbusSubscriptionManager::new(
-                std::sync::Arc::new(crate::shared::dbus::ports::DisconnectedBus),
-                hub.dbus_tx(),
-            );
+        let hub = std::sync::Arc::new(cranky_events::signals::SignalHub::new(config));
+        let mut dbus_manager = cranky_dbus::subscription_manager::DbusSubscriptionManager::new(
+            std::sync::Arc::new(cranky_dbus::ports::DisconnectedBus),
+            hub.dbus_tx(),
+        );
         TestRegistryPort::register_dbus_subscriptions(&registry, &mut dbus_manager).await;
     });
 }
 
 #[test]
 fn test_module_registry_spawn_all() {
-    crate::test_utils::block_on(async {
-        let home = crate::test_utils::TestHome::new("registry");
+    cranky_test_utils::block_on(async {
+        let home = cranky_test_utils::TestHome::new("registry");
         let (mut registry, config) = loaded(home.env(), BAR_WITH_CLOCK);
         let senders = registry.spawn_all(&test_deps(&config));
 
@@ -83,14 +82,14 @@ fn test_module_registry_spawn_all() {
         assert!(registry.modules.is_empty());
         assert!(
             TestRegistryPort::active_signal_subscriptions(&registry)
-                .contains(&crate::shared::events::signals::SignalKind::Time)
+                .contains(&cranky_events::signals::SignalKind::Time)
         );
     });
 }
 
 #[test]
 fn test_spawn_module_lazy_mints_a_working_site() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let mut bar = LoadedBar::new();
         let site = bar
             .site_named("calendar")
@@ -128,7 +127,7 @@ fn test_spawn_module_lazy_propagates_not_found() {
 /// config-declared module once `next_module_id` restarted at 0.
 #[test]
 fn test_clear_aborts_orphaned_lazy_actors() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let mut bar = LoadedBar::new();
         let site = bar
             .site_named("calendar")
@@ -173,7 +172,7 @@ async fn assert_task_stops(abort_handle: &tokio::task::AbortHandle) {
 /// initialised with, its full key (instance id included), its parent and its surface.
 #[test]
 fn test_spawn_module_keeps_the_site_options_key_parent_and_surface() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let mut bar = LoadedBar::new();
         let key = ModuleKey::new(
             ModuleName::new("calendar"),
@@ -181,7 +180,7 @@ fn test_spawn_module_keeps_the_site_options_key_parent_and_surface() {
         );
         let options = ModuleOptions::new(HashMap::from([(
             "format".to_string(),
-            crate::shared::primitives::DynamicValue::String("%A %d".to_string()),
+            cranky_primitives::DynamicValue::String("%A %d".to_string()),
         )]));
         let site = LazySite::new(bar.root, key.clone())
             .with_options(options.clone())
@@ -203,7 +202,7 @@ fn test_spawn_module_keeps_the_site_options_key_parent_and_surface() {
 /// reads its layout from the channel the site's sender feeds.
 #[test]
 fn test_build_site_context_wires_the_site_and_its_layout_channel() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let mut bar = LoadedBar::new();
         let site = bar
             .site_named("calendar")

@@ -4,8 +4,8 @@ use super::fakes::RecordingSni;
 use super::fixtures::{drain, errors_in, harness, send_all, systray_action};
 use crate::app::test_fakes::FakeRegistry;
 use crate::features::render::vdom::domain::UiCommand;
-use crate::shared::config::domain::Config;
-use crate::test_utils::capture_logs;
+use cranky_config::domain::Config;
+use cranky_test_utils::capture_logs;
 use std::time::Duration;
 
 /// Waits, for at most five seconds, until `marker` holds `ran`.
@@ -26,7 +26,7 @@ fn test_handle_ui_commands_runs_exec_through_the_shell() {
     let _ = std::fs::remove_file(&marker);
     let command = format!("printf ran > '{}'", marker.display());
     let logs = capture_logs(|| {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let mut harness = harness(Config::default(), FakeRegistry::default());
             harness
                 .app
@@ -47,7 +47,7 @@ fn test_handle_ui_commands_runs_exec_through_the_shell() {
 /// Every command already queued behind the first one is carried out, in the order it was sent.
 #[test]
 fn test_handle_ui_commands_drains_the_queue_in_order() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let mut harness = harness(Config::default(), FakeRegistry::default());
         let sni = RecordingSni::new();
         let queued = [
@@ -76,7 +76,7 @@ fn test_handle_ui_commands_drains_the_queue_in_order() {
 #[test]
 fn test_handle_ui_commands_logs_a_systray_action_and_its_success() {
     let logs = capture_logs(|| {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let mut harness = harness(Config::default(), FakeRegistry::default());
             harness
                 .app
@@ -100,7 +100,7 @@ fn test_handle_ui_commands_logs_a_systray_action_and_its_success() {
 fn test_handle_ui_commands_logs_a_refused_systray_action_and_goes_on() {
     let mut calls = Vec::new();
     let logs = capture_logs(|| {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let mut harness = harness(Config::default(), FakeRegistry::default());
             let sni = RecordingSni::failing();
             let queued = [systray_action("vol", "ContextMenu")];

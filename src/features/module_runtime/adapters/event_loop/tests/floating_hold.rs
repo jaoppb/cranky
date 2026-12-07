@@ -10,7 +10,7 @@ use crate::features::render::vdom::domain::{
     InteractedNodes, InteractionContext, ModuleParams, NodePath, NodeRef, PanelSpec, PopupSpec,
     SurfaceSpace, VNode,
 };
-use crate::shared::primitives::{ModuleName, ModuleOptions, MonitorFocus, MonitorId};
+use cranky_primitives::{ModuleName, ModuleOptions, MonitorFocus, MonitorId};
 
 /// Renders `bar` with no child size reported, under `interaction`.
 fn render(bar: VNode, interaction: Option<InteractionContext>) -> RenderOutcome {
@@ -87,7 +87,7 @@ fn assert_held_then_shown(render_kind: fn(VNode) -> RenderOutcome, kind: &Floati
 #[test]
 fn test_event_loop_does_not_show_a_held_popup() {
     let target = crate::features::render::layout_engine::domain::PopupTarget::new(
-        crate::shared::primitives::ModuleId::new(42),
+        cranky_primitives::ModuleId::new(42),
         MonitorId::new("DP-1"),
     );
     assert_held_then_shown(render_with_popup, &FloatingKind::Popup(target));
@@ -97,7 +97,7 @@ fn test_event_loop_does_not_show_a_held_popup() {
 #[test]
 fn test_event_loop_does_not_show_a_held_panel() {
     let target = crate::features::render::layout_engine::domain::PopupTarget::new(
-        crate::shared::primitives::ModuleId::new(42),
+        cranky_primitives::ModuleId::new(42),
         MonitorId::new("DP-1"),
     );
     assert_held_then_shown(render_with_panel, &FloatingKind::Panel(target));

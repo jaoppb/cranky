@@ -3,7 +3,7 @@ mod tests {
     use crate::adapters::scripting::adapters::lua::{register_cranky_api, value_to_vnode};
     use crate::features::render::vdom::domain::UiAction;
     use crate::features::render::vdom::domain::{NodeTag, VNode};
-    use crate::shared::events::core::PointerButton;
+    use cranky_events::core::PointerButton;
     use mlua::Lua;
 
     /// The tags of the children of `node`, in order.

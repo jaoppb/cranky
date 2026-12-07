@@ -8,7 +8,7 @@ use crate::features::workspaces::adapters::inconsistency::{
     StateInconsistency, find_state_inconsistencies,
 };
 use crate::features::workspaces::ports::{WindowManagerError, WindowManagerPort};
-use crate::shared::events::signals::HyprlandState;
+use cranky_events::signals::HyprlandState;
 use std::collections::BTreeMap;
 use tokio::sync::watch;
 

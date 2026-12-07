@@ -3,23 +3,20 @@
 use crate::adapters::scripting::adapters::rhai::RhaiModule;
 use crate::adapters::scripting::adapters::test_support::{FULL_DBUS_FIELDS, dbus_fields};
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::shared::config::domain::{Config, ModuleConfig};
-use crate::shared::dbus::domain::BusType;
-use crate::shared::dbus::domain::{DBusState, DBusValue};
-use crate::shared::events::signals::HyprlandState;
-use crate::shared::events::signals::{SignalHub, SignalKind};
-use crate::shared::events::state::mpris::{MprisState, PlayerName};
-use crate::shared::events::state::workspaces::MonitorName;
-use crate::shared::primitives::MonitorId;
-use crate::shared::primitives::geometry::Scale;
+use cranky_config::domain::{Config, ModuleConfig};
+use cranky_dbus::domain::BusType;
+use cranky_dbus::domain::{DBusState, DBusValue};
+use cranky_events::signals::HyprlandState;
+use cranky_events::signals::{SignalHub, SignalKind};
+use cranky_events::state::mpris::{MprisState, PlayerName};
+use cranky_events::state::workspaces::MonitorName;
+use cranky_primitives::MonitorId;
+use cranky_primitives::geometry::Scale;
 use std::collections::{BTreeMap, HashMap};
 
 fn init_module(name: &str, source: &str) -> RhaiModule {
     let mut module = RhaiModule::new(name.into(), source).unwrap();
-    let mod_config = ModuleConfig::new(
-        name.into(),
-        crate::shared::primitives::ModuleOptions::default(),
-    );
+    let mod_config = ModuleConfig::new(name.into(), cranky_primitives::ModuleOptions::default());
     module.init(&mod_config, &Config::default()).unwrap();
     module
 }
@@ -84,10 +81,7 @@ fn test_rhai_metadata_styles_and_their_fallback() {
 
 /// The MPRIS state with `player` active.
 fn mpris_playing(player: &str) -> MprisState {
-    MprisState {
-        active_player: Some(PlayerName::new(player)),
-        players: HashMap::new(),
-    }
+    MprisState::new(Some(PlayerName::new(player)), HashMap::new())
 }
 
 /// A hub whose Hyprland focus, MPRIS player and `DBus` properties are set, with DP-1 at scale 2.

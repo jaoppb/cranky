@@ -1,7 +1,7 @@
 //! The Lua module type and, in tests, a loader for the built-in Lua widgets.
 use super::api::register_vdom_dsl;
-use crate::shared::dbus::domain::DBusSubscription;
-use crate::shared::events::signals::SignalKind;
+use cranky_dbus::domain::DBusSubscription;
+use cranky_events::signals::SignalKind;
 use mlua::Lua;
 use std::sync::Mutex;
 
@@ -12,20 +12,25 @@ pub(crate) struct LuaScriptLoader;
 impl LuaScriptLoader {
     #[must_use]
     pub(crate) fn load_built_in(name: &str) -> Option<String> {
+        /// The shipped Lua script `file`, read from the repository's `assets/widgets/`.
+        macro_rules! script {
+            ($file:literal) => {
+                Some(
+                    include_str!(concat!(
+                        env!("CARGO_MANIFEST_DIR"),
+                        "/assets/widgets/",
+                        $file
+                    ))
+                    .to_string(),
+                )
+            };
+        }
         match name {
-            "clock" => Some(include_str!("../../../../../assets/widgets/clock.lua").to_string()),
-            "calendar" => {
-                Some(include_str!("../../../../../assets/widgets/calendar.lua").to_string())
-            }
-            "workspace" => {
-                Some(include_str!("../../../../../assets/widgets/workspace.lua").to_string())
-            }
-            "systray" => {
-                Some(include_str!("../../../../../assets/widgets/systray.lua").to_string())
-            }
-            "metrics" => {
-                Some(include_str!("../../../../../assets/widgets/metrics.lua").to_string())
-            }
+            "clock" => script!("clock.lua"),
+            "calendar" => script!("calendar.lua"),
+            "workspace" => script!("workspace.lua"),
+            "systray" => script!("systray.lua"),
+            "metrics" => script!("metrics.lua"),
             _ => None,
         }
     }

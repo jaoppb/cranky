@@ -13,8 +13,8 @@ use crate::features::render::styling::domain::{
 use crate::features::render::styling::ports::{
     ParsedStyleSheetPort, StyleLoaderPort, StyleReloadSender, StyleResolverPort,
 };
-use crate::shared::assets::AssetOrigin;
-use crate::shared::env::domain::{AppEnvironment, AssetsDir};
+use cranky_assets::AssetOrigin;
+use cranky_env::domain::{AppEnvironment, AssetsDir};
 use notify::{Event, RecursiveMode, Watcher};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -40,7 +40,7 @@ impl FsStyleLoader {
 
 impl StyleLoaderPort for FsStyleLoader {
     fn load_stylesheet(&self, name: &StyleSheetName) -> Result<String, StylingError> {
-        if let Some(asset) = crate::shared::assets::stylesheet(&self.app_env, name.as_str()) {
+        if let Some(asset) = cranky_assets::stylesheet(&self.app_env, name.as_str()) {
             log_loaded(name, asset.origin());
             return Ok(asset.source().to_owned());
         }
@@ -166,7 +166,7 @@ fn reload_sheet_at(path: &Path, command_tx: &dyn StyleReloadSender) {
 mod tests {
     use super::*;
 
-    use crate::test_utils::TestHome;
+    use cranky_test_utils::TestHome;
     use std::fs;
 
     #[test]
@@ -268,10 +268,10 @@ mod tests {
     #[test]
     fn every_builtin_stylesheet_loads_from_an_empty_home_without_writing_to_it() {
         let home = TestHome::new("styling-empty");
-        for name in crate::shared::embedded::styles::names() {
+        for name in cranky_embedded::styles::names() {
             assert_eq!(
                 load(&home, name).unwrap(),
-                crate::shared::embedded::styles::source(name).unwrap(),
+                cranky_embedded::styles::source(name).unwrap(),
                 "{name}"
             );
         }
@@ -339,7 +339,7 @@ mod tests {
     #[test]
     fn a_stylesheet_comes_from_the_user_then_the_assets_dir_then_the_binary() {
         let home = TestHome::new("styling-assets");
-        let embedded = crate::shared::embedded::styles::source("clock").unwrap();
+        let embedded = cranky_embedded::styles::source("clock").unwrap();
         assert_eq!(load_with_assets(&home, "clock").unwrap(), embedded);
 
         write_style(&assets_styles(&home), "clock", "/* assets */");
@@ -360,7 +360,7 @@ mod tests {
 
         assert_eq!(
             load_with_assets(&home, "base").unwrap(),
-            crate::shared::embedded::styles::source("base").unwrap()
+            cranky_embedded::styles::source("base").unwrap()
         );
     }
 

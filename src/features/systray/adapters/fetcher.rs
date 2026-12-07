@@ -1,6 +1,6 @@
 use super::cleaner::parse_raw_tooltip;
 use super::icon_resolver::resolve_icon;
-use crate::shared::events::state::systray::{
+use cranky_events::state::systray::{
     CreateSystrayItemCommand, IconName, ItemId, ItemIsMenu, ObjectPath, SystrayAddress,
     SystrayCategory, SystrayIcon, SystrayId, SystrayItem, SystrayItemParams, SystrayStatus,
     SystrayTooltip, Title, WindowId,
@@ -202,7 +202,7 @@ mod tests {
         ItemProps, default_item, parse_menu_path, parse_status, parse_window_id, resolve_all_icons,
     };
     use crate::features::systray::adapters::tests::fixtures::{TempIconDir, first_pixel};
-    use crate::shared::events::state::systray::{
+    use cranky_events::state::systray::{
         CreateSystrayItemCommand, Destination, IconImage, IconName, ItemId, ItemIsMenu, ObjectPath,
         SystrayAddress, SystrayCategory, SystrayIcon, SystrayId, SystrayItem, SystrayItemParams,
         SystrayStatus, SystrayTooltip, SystrayTooltipDescription, SystrayTooltipTitle, Title,
@@ -302,7 +302,7 @@ mod tests {
 
     #[test]
     fn test_resolve_all_icons_reads_each_pixmap_for_its_own_icon() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let mut all_props = props([
                 ("IconPixmap", grey_pixmap(1)),
                 ("AttentionIconPixmap", grey_pixmap(2)),
@@ -329,7 +329,7 @@ mod tests {
 
     #[test]
     fn test_resolve_all_icons_looks_each_name_up_in_its_theme_path() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let (main, attention_dir) = theme_dirs();
             let attention_theme = attention_dir.theme_path();
             let mut all_props = props([
@@ -365,7 +365,7 @@ mod tests {
     /// The item the fetcher builds from `all_props`, as `fetch_systray_item` does once
     /// `GetAll` answered.
     fn fetched(mut all_props: HashMap<String, OwnedVariant>) -> SystrayItem {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let item_props = ItemProps::take(&mut all_props);
             SystrayItem::new(item_props.into_command(address(), &mut all_props).await)
         })

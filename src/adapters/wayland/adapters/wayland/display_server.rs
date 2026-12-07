@@ -6,8 +6,8 @@ use super::surface_handler::handle_cmd;
 use crate::adapters::wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
 use crate::features::module_runtime::ports::LayoutSender;
 use crate::features::render::layout_engine::domain::FloatingKind;
-use crate::shared::primitives::ModuleId;
 use async_trait::async_trait;
+use cranky_primitives::ModuleId;
 use std::collections::HashMap;
 use tokio::io::Interest;
 use tokio::net::UnixStream;
@@ -154,10 +154,10 @@ mod tests {
     use crate::adapters::wayland::adapters::wayland::state::WaylandState;
     use crate::adapters::wayland::adapters::wayland::tests::fixture::Fake;
     use crate::adapters::wayland::ports::DisplayServerPort;
-    use crate::shared::config::domain::{Config, PopupEmbed, RootConfig};
-    use crate::shared::events::core::SurfaceKind;
-    use crate::shared::primitives::geometry::BarHeight;
-    use crate::shared::primitives::{ModuleId, MonitorId};
+    use cranky_config::domain::{Config, PopupEmbed, RootConfig};
+    use cranky_events::core::SurfaceKind;
+    use cranky_primitives::geometry::BarHeight;
+    use cranky_primitives::{ModuleId, MonitorId};
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
 
@@ -190,7 +190,7 @@ mod tests {
     /// a bar of the new height for each output.
     #[test]
     fn config_change_recreates_every_bar() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let fake = Fake::new();
             let mut state = fake.state(PopupEmbed::Composite);
             state.outputs.push(fake.output_info(7, "DP-1"));
@@ -218,7 +218,7 @@ mod tests {
     /// bar that cannot be created yet is deferred without failing.
     #[test]
     fn outputs_without_bars_get_one_once_named() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let fake = Fake::new();
             let mut state = fake.state(PopupEmbed::Composite);
             state.outputs.push(fake.output_info(7, "DP-1"));

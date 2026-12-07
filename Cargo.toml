@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/cranky-time", "crates/cranky-unsafe"]
+members = ["crates/shared/test-utils", "crates/shared/time", "crates/shared/unsafe", "crates/shared/env", "crates/shared/primitives", "crates/shared/embedded", "crates/shared/assets", "crates/shared/dbus", "crates/shared/config", "crates/shared/canvas", "crates/shared/events"]
 
 [workspace.package]
 version = "0.15.0"
@@ -21,6 +21,69 @@ publish = false
 [workspace.dependencies]
 taffy = "0.12"
 uuid = { version = "1.23", features = ["v4"] }
+# Async Runtime: the features the code uses (#81). Every runtime is
+# current-thread, so no `rt-multi-thread`.
+tokio = { version = "1.54", features = [
+	"io-util",
+	"macros",
+	"net",
+	"process",
+	"rt",
+	"signal",
+	"sync",
+	"time",
+] }
+# Wayland
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+thiserror = "2.0"
+# Command line
+clap = { version = "4.6", features = ["env"] }
+# Configuration
+serde = { version = "1.0", features = ["derive"] }
+serde_bytes = "0.11"
+toml = "1.0"
+# Rendering
+tiny-skia = "0.12"
+cosmic-text = "0.19"
+# System Integration
+zbus = { version = "6.3", features = ["tokio"] }
+sysinfo = "0.39"
+serde_json = "1.0"
+notify = "8.2"
+freedesktop-icons = "0.4"
+# The decoders systray icon files load (#81): the common web and icon formats.
+# SVG goes through resvg. avif stays out: its encoder brings the
+# unmaintained paste (RUSTSEC-2024-0436).
+image = { version = "0.25", default-features = false, features = [
+	"rayon",
+	"bmp",
+	"gif",
+	"ico",
+	"jpeg",
+	"png",
+	"webp",
+] }
+resvg = "0.50"
+tracing = { version = "0.1", features = ["log"] }
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+async-trait = "0.1"
+mlua = { version = "0.11", features = [
+	"lua54",
+	"vendored",
+	"serialize",
+	"send",
+] }
+rhai = { version = "1.25", features = ["sync", "serde"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+tracing-appender = "0.2.5"
+futures-util = "0.3.32"
+futures = "0.3.34"
+# No default features: sourcemap brings rkyv 0.7 (RUSTSEC-2026-0235)
+lightningcss = { version = "1.0.0-alpha.63", default-features = false }
+parcel_selectors = "0.28"
+xkbcommon = "0.9.0"
 
 [package]
 name = "cranky"
@@ -36,7 +99,10 @@ keywords.workspace = true
 categories.workspace = true
 publish.workspace = true
 
-[lints.rust]
+[lints]
+workspace = true
+
+[workspace.lints.rust]
 unused = { level = "deny", priority = -1 }
 rust_2018_idioms = { level = "deny", priority = -1 }
 future_incompatible = { level = "deny", priority = -1 }
@@ -45,13 +111,14 @@ missing_debug_implementations = "forbid"
 missing_docs = "forbid"
 unsafe_code = "forbid"
 
-[lints.rustdoc]
+[workspace.lints.rustdoc]
 all = "deny"
 
 # Groups are denied; every single lint below is forbidden, so no attribute in
-# the code can lower it. `crates/cranky-unsafe/Cargo.toml` repeats this table
-# without `unsafe_code`, and `tests/architecture.rs` checks the two agree.
-[lints.clippy]
+# the code can lower it. `crates/shared/unsafe/Cargo.toml` repeats this table
+# without `unsafe_code`, and `tests/architecture.rs` checks the two agree; every
+# other member inherits it with `[lints] workspace = true`, which the same file checks.
+[workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
 pedantic = { level = "deny", priority = -1 }
 nursery = { level = "deny", priority = -1 }
@@ -82,80 +149,51 @@ cognitive_complexity = "forbid"
 excessive_nesting = "forbid"
 
 [dependencies]
-# Async Runtime: the features the code uses (#81). Every runtime is
-# current-thread, so no `rt-multi-thread`.
-tokio = { version = "1.54", features = [
-	"io-util",
-	"macros",
-	"net",
-	"process",
-	"rt",
-	"signal",
-	"sync",
-	"time",
-] }
-
-# Wayland
-wayland-client = "0.31"
-wayland-protocols = { version = "0.32", features = ["client"] }
-wayland-protocols-wlr = { version = "0.3", features = ["client"] }
-thiserror = "2.0"
-
-# Command line
-clap = { version = "4.6", features = ["env"] }
-
-# Configuration
-serde = { version = "1.0", features = ["derive"] }
-serde_bytes = "0.11"
-toml = "1.0"
-
-# Rendering
-tiny-skia = "0.12"
-cosmic-text = "0.19"
-cranky-unsafe = { path = "crates/cranky-unsafe" }
-
-# System Integration
-zbus = { version = "6.3", features = ["tokio"] }
-sysinfo = "0.39"
-serde_json = "1.0"
-cranky-time = { path = "crates/cranky-time" }
+cranky-events = { path = "crates/shared/events" }
+cranky-canvas = { path = "crates/shared/canvas" }
+cranky-config = { path = "crates/shared/config" }
+cranky-dbus = { path = "crates/shared/dbus" }
+cranky-assets = { path = "crates/shared/assets" }
+cranky-embedded = { path = "crates/shared/embedded" }
+cranky-primitives = { path = "crates/shared/primitives" }
+cranky-env = { path = "crates/shared/env" }
+tokio.workspace = true
+wayland-client.workspace = true
+wayland-protocols.workspace = true
+wayland-protocols-wlr.workspace = true
+thiserror.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_bytes.workspace = true
+toml.workspace = true
+tiny-skia.workspace = true
+cosmic-text.workspace = true
+cranky-unsafe = { path = "crates/shared/unsafe" }
+zbus.workspace = true
+sysinfo.workspace = true
+serde_json.workspace = true
+cranky-time = { path = "crates/shared/time" }
 uuid = { workspace = true, features = ["serde"] }
-notify = "8.2"
-freedesktop-icons = "0.4"
-# The decoders systray icon files load (#81): the common web and icon formats.
-# SVG goes through resvg. avif stays out: its encoder brings the
-# unmaintained paste (RUSTSEC-2024-0436).
-image = { version = "0.25", default-features = false, features = [
-	"rayon",
-	"bmp",
-	"gif",
-	"ico",
-	"jpeg",
-	"png",
-	"webp",
-] }
-resvg = "0.50"
-tracing = { version = "0.1", features = ["log"] }
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-async-trait = "0.1"
-mlua = { version = "0.11", features = [
-	"lua54",
-	"vendored",
-	"serialize",
-	"send",
-] }
-rhai = { version = "1.25", features = ["sync", "serde"] }
-tokio-stream = { version = "0.1", features = ["sync"] }
-tracing-appender = "0.2.5"
-futures-util = "0.3.32"
-taffy = { workspace = true }
-futures = "0.3.34"
-# No default features: sourcemap brings rkyv 0.7 (RUSTSEC-2026-0235)
-lightningcss = { version = "1.0.0-alpha.63", default-features = false }
-parcel_selectors = "0.28"
-xkbcommon = "0.9.0"
+notify.workspace = true
+freedesktop-icons.workspace = true
+image.workspace = true
+resvg.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+async-trait.workspace = true
+mlua.workspace = true
+rhai.workspace = true
+tokio-stream.workspace = true
+tracing-appender.workspace = true
+futures-util.workspace = true
+taffy.workspace = true
+futures.workspace = true
+lightningcss.workspace = true
+parcel_selectors.workspace = true
+xkbcommon.workspace = true
 
 [dev-dependencies]
+cranky-test-utils = { path = "crates/shared/test-utils" }
 arch-lint = "0.11"
 criterion = { version = "0.8", features = ["async_tokio", "html_reports"] }
 

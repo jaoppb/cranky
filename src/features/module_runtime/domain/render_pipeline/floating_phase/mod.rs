@@ -11,8 +11,8 @@ pub(super) use gate::apply_gate;
 
 use crate::features::render::layout_engine::domain::RenderNode;
 use crate::features::render::layout_engine::ports::LayoutEnginePort;
-use crate::shared::canvas::ports::canvas::CanvasFactory;
-use crate::shared::primitives::ChildModuleLayout;
+use cranky_canvas::ports::canvas::CanvasFactory;
+use cranky_primitives::ChildModuleLayout;
 
 /// The three floating kinds' per-monitor content caches.
 ///

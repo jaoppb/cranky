@@ -1,7 +1,7 @@
 use crate::adapters::scripting::adapters::rhai::RhaiModule;
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::shared::events::signals::{SignalHub, SignalKind};
-use crate::shared::primitives::{FunctionName, MonitorId};
+use cranky_events::signals::{SignalHub, SignalKind};
+use cranky_primitives::{FunctionName, MonitorId};
 
 #[test]
 fn test_rhai_module_lifecycle() {
@@ -13,11 +13,11 @@ fn test_rhai_module_lifecycle() {
         }
     ";
     let mut module = RhaiModule::new("test_life".into(), source).unwrap();
-    let mod_config = crate::shared::config::domain::ModuleConfig::new(
+    let mod_config = cranky_config::domain::ModuleConfig::new(
         "test_life".into(),
-        crate::shared::primitives::ModuleOptions::default(),
+        cranky_primitives::ModuleOptions::default(),
     );
-    let config = crate::shared::config::domain::Config::default();
+    let config = cranky_config::domain::Config::default();
     assert!(module.init(&mod_config, &config).is_ok());
 
     let subs = module.subscriptions();
@@ -25,7 +25,7 @@ fn test_rhai_module_lifecycle() {
     assert!(subs.contains(&SignalKind::Hyprland));
     assert!(subs.contains(&SignalKind::Metrics));
 
-    let hub = SignalHub::new(crate::shared::config::domain::Config::default());
+    let hub = SignalHub::new(cranky_config::domain::Config::default());
     module.refresh(&hub, &[SignalKind::Time]);
 
     let render_node = module.render(&MonitorId::new("DP-1"));
@@ -56,31 +56,52 @@ fn test_rhai_call_function_optional_not_found() {
 const BUILTINS: [(&str, &str); 7] = [
     (
         "clock",
-        include_str!("../../../../../../assets/widgets/clock.rhai"),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/assets/widgets/clock.rhai"
+        )),
     ),
     (
         "calendar",
-        include_str!("../../../../../../assets/widgets/calendar.rhai"),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/assets/widgets/calendar.rhai"
+        )),
     ),
     (
         "workspace",
-        include_str!("../../../../../../assets/widgets/workspace.rhai"),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/assets/widgets/workspace.rhai"
+        )),
     ),
     (
         "systray",
-        include_str!("../../../../../../assets/widgets/systray.rhai"),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/assets/widgets/systray.rhai"
+        )),
     ),
     (
         "metrics",
-        include_str!("../../../../../../assets/widgets/metrics.rhai"),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/assets/widgets/metrics.rhai"
+        )),
     ),
     (
         "mpris",
-        include_str!("../../../../../../assets/widgets/mpris.rhai"),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/assets/widgets/mpris.rhai"
+        )),
     ),
     (
         "bar",
-        include_str!("../../../../../../assets/widgets/bar.rhai"),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/assets/widgets/bar.rhai"
+        )),
     ),
 ];
 
@@ -109,14 +130,14 @@ fn test_time_signal_is_whole_second_rfc_3339_with_a_numeric_offset() {
         }
     ";
     let mut module = RhaiModule::new("time_text".into(), source).unwrap();
-    let mod_config = crate::shared::config::domain::ModuleConfig::new(
+    let mod_config = cranky_config::domain::ModuleConfig::new(
         "time_text".into(),
-        crate::shared::primitives::ModuleOptions::default(),
+        cranky_primitives::ModuleOptions::default(),
     );
-    let config = crate::shared::config::domain::Config::default();
+    let config = cranky_config::domain::Config::default();
     assert!(module.init(&mod_config, &config).is_ok());
 
-    let hub = SignalHub::new(crate::shared::config::domain::Config::default());
+    let hub = SignalHub::new(cranky_config::domain::Config::default());
     // 2026-11-18T11:06:40Z
     hub.time_tx()
         .send(cranky_time::LocalTime::utc(1_795_000_000))

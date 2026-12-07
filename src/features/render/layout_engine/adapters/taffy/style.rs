@@ -10,8 +10,8 @@ use crate::features::render::layout_engine::domain::{
     AlignItems, BoxMargin, FlexDirection, Gap, JustifyContent, PositionType, StyledNode,
 };
 use crate::features::render::styling::domain::{ComputedStyle, CssLength, DisplayMode};
-use crate::shared::canvas::ports::text::TextMeasurer;
-use crate::shared::primitives::numeric::f64_to_f32;
+use cranky_canvas::ports::text::TextMeasurer;
+use cranky_primitives::numeric::f64_to_f32;
 use taffy::geometry::Size as TaffySize;
 use taffy::style::{
     AlignItems as TaffyAlignItems, FlexDirection as TaffyFlexDirection,

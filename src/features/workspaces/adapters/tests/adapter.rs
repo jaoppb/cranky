@@ -1,7 +1,7 @@
 use crate::features::workspaces::adapters::hyprland::HyprlandAdapter;
 use crate::features::workspaces::adapters::hyprland::{HyprError, HyprlandProvider};
 use crate::features::workspaces::ports::WindowManagerPort;
-use crate::shared::events::signals::SignalHub;
+use cranky_events::signals::SignalHub;
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -84,7 +84,7 @@ impl HyprlandProvider for FakeHyprland {
 
 #[test]
 fn test_hyprland_adapter_get_state() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let provider = Arc::new(FakeHyprland::new("[]", "[]"));
         let adapter = HyprlandAdapter::with_provider(provider.clone());
 
@@ -98,7 +98,7 @@ fn test_hyprland_adapter_get_state() {
 
 #[test]
 fn test_hyprland_adapter_get_state_valid() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let provider = Arc::new(FakeHyprland::new(
             r#"[{"id": 1, "name": "1", "monitor": "DP-1"}]"#,
             r#"[{"name": "DP-1", "activeWorkspace": {"id": 1}, "specialWorkspace": {"id": 0}, "focused": true}]"#,
@@ -111,9 +111,7 @@ fn test_hyprland_adapter_get_state_valid() {
         assert_eq!(res.1.len(), 1); // monitors
         assert_eq!(
             res.2,
-            Some(crate::shared::events::state::workspaces::MonitorName::new(
-                "DP-1"
-            ))
+            Some(cranky_events::state::workspaces::MonitorName::new("DP-1"))
         ); // focused
     });
 }
@@ -122,7 +120,7 @@ fn test_hyprland_adapter_get_state_valid() {
 /// whatever its place in the reply.
 #[test]
 fn test_hyprland_adapter_get_state_picks_the_focused_monitor() {
-    use crate::shared::events::state::workspaces::MonitorName;
+    use cranky_events::state::workspaces::MonitorName;
 
     let provider = Arc::new(FakeHyprland::new(
         "[]",
@@ -139,9 +137,7 @@ fn test_hyprland_adapter_get_state_picks_the_focused_monitor() {
     let hdmi = &monitors[&MonitorName::new("HDMI-A-1")];
     assert_eq!(
         hdmi.special_workspace_id(),
-        Some(&crate::shared::events::state::workspaces::WorkspaceId::new(
-            -98
-        ))
+        Some(&cranky_events::state::workspaces::WorkspaceId::new(-98))
     );
 }
 
@@ -149,7 +145,7 @@ fn test_hyprland_adapter_get_state_picks_the_focused_monitor() {
 /// state still parses, with the special workspace keyed by its name.
 #[test]
 fn test_hyprland_adapter_get_state_keys_an_id_less_special_workspace_by_name() {
-    use crate::shared::events::state::workspaces::{MonitorName, WorkspaceId};
+    use cranky_events::state::workspaces::{MonitorName, WorkspaceId};
 
     let provider = Arc::new(FakeHyprland::new(
         r#"[{"id": 7, "name": "7", "monitor": "eDP-1", "windows": 0},
@@ -175,7 +171,7 @@ fn test_hyprland_adapter_get_state_keys_an_id_less_special_workspace_by_name() {
 
 #[test]
 fn test_hyprland_adapter_run() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         use std::io::Write;
 
         let (mut sender, receiver) = UnixStream::pair().unwrap();
@@ -184,7 +180,7 @@ fn test_hyprland_adapter_run() {
         *provider.events.lock().unwrap() = Some(receiver);
         let adapter = HyprlandAdapter::with_provider(provider.clone());
 
-        let config = crate::shared::config::domain::Config::default();
+        let config = cranky_config::domain::Config::default();
         let hub = Arc::new(SignalHub::new(config));
 
         let run_handle = tokio::task::spawn(adapter.run(hub.clone()));

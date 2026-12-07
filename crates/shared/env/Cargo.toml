@@ -1,0 +1,19 @@
+[package]
+name = "cranky-env"
+version.workspace = true
+description = "The typed paths and settings Cranky reads from its process environment"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror.workspace = true

@@ -5,7 +5,7 @@ use crate::features::render::styling::domain::{
     StyleSheetName,
 };
 use crate::features::render::styling::ports::CssParserPort;
-use crate::shared::primitives::color::{Color, DrawingColor};
+use cranky_primitives::color::{Color, DrawingColor};
 
 /// The theme `test_parse_basic_css_rules` parses: a bar, a workspace button with its focus
 /// and hover states, an element addressed by id and a progress bar.

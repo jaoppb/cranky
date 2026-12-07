@@ -1,7 +1,7 @@
 use super::style::node_to_style;
 use super::tree_builder::TaffyTreeBuilder;
 use crate::features::render::layout_engine::domain::{LayoutError, StyledNode};
-use crate::shared::canvas::ports::text::TextMeasurer;
+use cranky_canvas::ports::text::TextMeasurer;
 use taffy::style::Style;
 use taffy::tree::NodeId;
 

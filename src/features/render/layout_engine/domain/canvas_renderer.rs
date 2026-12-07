@@ -2,14 +2,14 @@
 //! and images, and places text leaves within their padded boxes.
 use super::render_node::RenderNode;
 use crate::features::render::styling::domain::{ComputedStyle, Orientation};
-use crate::shared::canvas::ports::canvas::Canvas;
-use crate::shared::canvas::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
-use crate::shared::canvas::ports::text::{TextFont, TextPlacement, TextRun};
-use crate::shared::config::domain::BorderRadius;
-use crate::shared::primitives::TextAlignment;
-use crate::shared::primitives::color::DrawingColor;
-use crate::shared::primitives::geometry::{LogicalPx, Position, Rect};
-use crate::shared::primitives::numeric::f64_to_i64;
+use cranky_canvas::ports::canvas::Canvas;
+use cranky_canvas::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
+use cranky_canvas::ports::text::{TextFont, TextPlacement, TextRun};
+use cranky_config::domain::BorderRadius;
+use cranky_primitives::TextAlignment;
+use cranky_primitives::color::DrawingColor;
+use cranky_primitives::geometry::{LogicalPx, Position, Rect};
+use cranky_primitives::numeric::f64_to_i64;
 
 /// A laid-out box and the computed style it is painted with.
 #[derive(Debug, Clone, Copy)]
@@ -92,7 +92,7 @@ fn render_text(
     draw_bg_and_border(canvas, styled, None);
     let StyledBox { rect, style } = styled;
     let text_color = style.color().cloned().unwrap_or_else(|| {
-        DrawingColor::Solid(crate::shared::primitives::color::Color::rgb(255, 255, 255))
+        DrawingColor::Solid(cranky_primitives::color::Color::rgb(255, 255, 255))
     });
     canvas.draw_text(
         TextRun::new(
@@ -210,15 +210,13 @@ mod tests {
     use super::super::style::BoxMargin;
     use crate::features::render::styling::domain::{ComputedStyle, Orientation, ProgressValue};
     use crate::features::render::vdom::domain::{NodePath, SurfaceSpace, TextContent};
-    use crate::shared::canvas::ports::canvas::{CanvasCall, RecordingCanvas};
-    use crate::shared::config::domain::{
-        AxisMargins, BorderRadius, BorderSize, FontFamily, FontSize,
-    };
-    use crate::shared::primitives::BinaryData;
-    use crate::shared::primitives::color::{Color, DrawingColor};
-    use crate::shared::primitives::geometry::{Position, Rect, Size};
-    use crate::shared::primitives::{ModuleKey, ModuleName, ModuleOptions};
-    use crate::shared::primitives::{TextAlign, TextAlignment};
+    use cranky_canvas::ports::canvas::{CanvasCall, RecordingCanvas};
+    use cranky_config::domain::{AxisMargins, BorderRadius, BorderSize, FontFamily, FontSize};
+    use cranky_primitives::BinaryData;
+    use cranky_primitives::color::{Color, DrawingColor};
+    use cranky_primitives::geometry::{Position, Rect, Size};
+    use cranky_primitives::{ModuleKey, ModuleName, ModuleOptions};
+    use cranky_primitives::{TextAlign, TextAlignment};
 
     /// What painting `node` on a fresh canvas asked of it.
     fn painted(node: &RenderNode) -> RecordingCanvas {
@@ -354,7 +352,7 @@ mod tests {
 
     /// Where the one text request `canvas` received was drawn, and how aligned.
     fn drawn_text(canvas: &RecordingCanvas) -> (Position, TextAlignment) {
-        match canvas.calls.as_slice() {
+        match canvas.calls() {
             [
                 CanvasCall::Text {
                     position,
@@ -442,7 +440,7 @@ mod tests {
         style.set_border_size(BorderSize::new(2.0));
         let node = flex_node(Rect::new(Position::new(3, 5), Size::new(40, 20)), style);
         assert_eq!(
-            painted(&node).calls,
+            painted(&node).calls(),
             [
                 CanvasCall::Rect {
                     area: [3.0, 5.0, 40.0, 20.0],
@@ -467,7 +465,7 @@ mod tests {
         let mut canvas = RecordingCanvas::default();
         progress_node(0.25, Orientation::Horizontal, style).render_to_canvas(&mut canvas);
         assert_eq!(
-            canvas.calls,
+            canvas.calls(),
             [CanvasCall::Rect {
                 area: [2.0, 4.0, 25.0, 10.0],
                 radius: 3.0,
@@ -483,7 +481,7 @@ mod tests {
         let mut canvas = RecordingCanvas::default();
         progress_node(0.25, Orientation::Vertical, style).render_to_canvas(&mut canvas);
         assert_eq!(
-            canvas.calls,
+            canvas.calls(),
             [CanvasCall::Rect {
                 area: [2.0, 79.0, 10.0, 25.0],
                 radius: 0.0,
@@ -505,7 +503,7 @@ mod tests {
         for orientation in [Orientation::Horizontal, Orientation::Vertical] {
             let mut canvas = RecordingCanvas::default();
             progress_node(0.0, orientation, accent.clone()).render_to_canvas(&mut canvas);
-            assert_eq!(canvas.calls, Vec::new());
+            assert_eq!(canvas.calls(), Vec::new());
         }
     }
 
@@ -518,7 +516,7 @@ mod tests {
         let mut canvas = RecordingCanvas::default();
         text_node(style).render_to_canvas(&mut canvas);
         assert_eq!(
-            canvas.calls,
+            canvas.calls(),
             [CanvasCall::Text {
                 text: "7".to_string(),
                 font_family: Some(FontFamily::new("Inter".to_string())),
@@ -541,9 +539,9 @@ mod tests {
                 color,
                 ..
             },
-        ] = canvas.calls.as_slice()
+        ] = canvas.calls()
         else {
-            panic!("expected one text request, got {:?}", canvas.calls);
+            panic!("expected one text request, got {:?}", canvas.calls());
         };
         assert_eq!((font_family, font_size), (&None, &None));
         assert_eq!(color, &solid(255, 255, 255));
@@ -554,7 +552,7 @@ mod tests {
         let rect = Rect::new(Position::new(6, 8), Size::new(30, 20));
         let image = image_node(rect, vec![0; 24], Size::new(3, 2));
         assert_eq!(
-            painted(&image).calls,
+            painted(&image).calls(),
             [CanvasCall::Image {
                 pixel_size: Size::new(3, 2),
                 logical_size: Size::new(30, 20),
@@ -584,7 +582,7 @@ mod tests {
         let mut canvas = RecordingCanvas::default();
         rect_node(colored.clone()).render_to_canvas(&mut canvas);
         assert_eq!(
-            canvas.calls,
+            canvas.calls(),
             [CanvasCall::Rect {
                 area: [6.0, 2.0, 30.0, 12.0],
                 radius: 0.0,
@@ -596,7 +594,7 @@ mod tests {
         let mut canvas = RecordingCanvas::default();
         rect_node(colored).render_to_canvas(&mut canvas);
         assert_eq!(
-            canvas.calls,
+            canvas.calls(),
             [CanvasCall::Rect {
                 area: [6.0, 2.0, 30.0, 12.0],
                 radius: 0.0,

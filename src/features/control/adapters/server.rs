@@ -5,7 +5,7 @@ use super::paths::{ControlPaths, ensure_private};
 use crate::features::control::domain::{
     ControlRequest, ErrorCode, ErrorReply, MAX_LINE_BYTES, Reply, decode_request, encode_reply,
 };
-use crate::shared::env::domain::InstanceName;
+use cranky_env::domain::InstanceName;
 use std::fs::{self, File, OpenOptions, Permissions, TryLockError};
 use std::io::ErrorKind;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
@@ -275,7 +275,7 @@ fn log_client_timed_out() {
 #[cfg(test)]
 mod endpoint_tests {
     use super::*;
-    use crate::test_utils::{TestHome, block_on};
+    use cranky_test_utils::{TestHome, block_on};
     use std::os::unix::fs::MetadataExt;
 
     fn paths_of(home: &TestHome, name: &str) -> (ControlPaths, InstanceName) {
@@ -406,8 +406,8 @@ mod server_tests {
     use super::*;
     use crate::features::control::adapters::{ClientError, ControlPaths, send};
     use crate::features::control::domain::ControlCommand;
-    use crate::shared::env::domain::InstanceName;
-    use crate::test_utils::{TestHome, block_on};
+    use cranky_env::domain::InstanceName;
+    use cranky_test_utils::{TestHome, block_on};
     use tokio::io::AsyncReadExt;
 
     const RELOAD_STYLES: &[u8] = b"{\"v\":1,\"cmd\":\"style.reload\"}\n";

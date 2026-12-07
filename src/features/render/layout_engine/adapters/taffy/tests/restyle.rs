@@ -3,7 +3,7 @@ use super::support::{flex_children, flex_node, lay_out, root_path, text_leaf};
 use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use crate::features::render::layout_engine::domain::{BoxMargin, StyledNode};
 use crate::features::render::styling::domain::ComputedStyle;
-use crate::shared::config::domain::AxisMargins;
+use cranky_config::domain::AxisMargins;
 
 /// A root flex container padded `top` and `left`, holding the text `hey`.
 fn padded(top: f64, left: f64) -> StyledNode {

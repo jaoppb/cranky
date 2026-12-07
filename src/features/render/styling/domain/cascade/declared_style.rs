@@ -10,9 +10,9 @@ use super::declared_parts::{DeclaredValues, FontRelativeLengths, VarDeclarations
 use super::inherited::{DEFAULT_FONT_SIZE, InheritedStyle};
 use super::var_substitution::substitute_vars;
 use crate::features::render::styling::ports::PropertyReparser;
-use crate::shared::config::domain::{FontFamily, FontSize};
-use crate::shared::primitives::TextAlign;
-use crate::shared::primitives::color::DrawingColor;
+use cranky_config::domain::{FontFamily, FontSize};
+use cranky_primitives::TextAlign;
+use cranky_primitives::color::DrawingColor;
 use std::collections::HashMap;
 use std::sync::Arc;
 

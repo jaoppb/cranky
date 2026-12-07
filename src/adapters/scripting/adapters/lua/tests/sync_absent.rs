@@ -2,19 +2,19 @@
 //! `value or fallback` applies.
 use super::support::api_state;
 use crate::adapters::scripting::adapters::lua::sync::LuaStateSynchronizer;
-use crate::shared::config::domain::Config;
-use crate::shared::events::signals::{SignalHub, SignalKind};
+use cranky_config::domain::Config;
+use cranky_events::signals::{SignalHub, SignalKind};
 
 /// A hub whose one MPRIS player has no track name, artist or album art.
 fn hub_with_a_bare_player() -> SignalHub {
-    use crate::shared::events::state::mpris::{MprisState, PlayerName, PlayerState};
+    use cranky_events::state::mpris::{MprisState, PlayerName, PlayerState};
     let hub = SignalHub::new(Config::default());
     let player = PlayerState::new(PlayerName::new("bare"));
     hub.mpris_tx()
-        .send(MprisState {
-            active_player: None,
-            players: std::collections::HashMap::from([("bare".to_string(), player)]),
-        })
+        .send(MprisState::new(
+            None,
+            std::collections::HashMap::from([("bare".to_string(), player)]),
+        ))
         .unwrap();
     hub
 }

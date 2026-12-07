@@ -2,11 +2,11 @@
 
 use crate::adapters::wayland::domain::AppReadModel;
 use crate::adapters::wayland::ports::MonitorBar;
-use crate::shared::config::domain::{
+use cranky_config::domain::{
     Config, CreatePartialRootConfigCommand, PartialRootConfig, RootConfig,
 };
-use crate::shared::primitives::geometry::{BarHeight, BarWidth, Size};
-use crate::shared::primitives::{DynamicValue, ModuleId, ModuleName, ModuleOptions, MonitorId};
+use cranky_primitives::geometry::{BarHeight, BarWidth, Size};
+use cranky_primitives::{DynamicValue, ModuleId, ModuleName, ModuleOptions, MonitorId};
 use std::collections::HashMap;
 
 /// Root options placing, in each slot, the modules named in it.

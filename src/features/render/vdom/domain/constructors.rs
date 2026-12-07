@@ -10,8 +10,8 @@ use crate::features::render::styling::domain::{
     ClassNameList, ElementId, Orientation, ProgressValue,
 };
 use crate::features::render::vdom::domain::{ClickHandlers, UiAction};
-use crate::shared::primitives::BinaryData;
-use crate::shared::primitives::geometry::Size;
+use cranky_primitives::BinaryData;
+use cranky_primitives::geometry::Size;
 
 /// What CSS selects an element by besides its tag: its classes and its id, each absent when the
 /// script set none.
@@ -193,10 +193,10 @@ mod tests {
         ClassNameList, ElementId, Orientation, ProgressValue,
     };
     use crate::features::render::vdom::domain::{ClickHandlers, UiAction};
-    use crate::shared::events::core::PointerButton;
-    use crate::shared::primitives::BinaryData;
-    use crate::shared::primitives::geometry::Size;
-    use crate::shared::primitives::{DynamicValue, ModuleInstanceId, ModuleName, ModuleOptions};
+    use cranky_events::core::PointerButton;
+    use cranky_primitives::BinaryData;
+    use cranky_primitives::geometry::Size;
+    use cranky_primitives::{DynamicValue, ModuleInstanceId, ModuleName, ModuleOptions};
     use std::collections::HashMap;
 
     fn class(label: &str) -> ClassNameList {

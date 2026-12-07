@@ -9,10 +9,10 @@ use super::sync::LuaStateSynchronizer;
 use super::vnode_parser::value_to_vnode;
 use crate::features::module_runtime::ports::{AnyModulePort, ModuleInitError};
 use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
-use crate::shared::config::domain::ModuleConfig;
-use crate::shared::dbus::domain::DBusSubscription;
-use crate::shared::events::signals::{SignalHub, SignalKind};
-use crate::shared::primitives::{MonitorId, ScriptMonitorInfo};
+use cranky_config::domain::ModuleConfig;
+use cranky_dbus::domain::DBusSubscription;
+use cranky_events::signals::{SignalHub, SignalKind};
+use cranky_primitives::{MonitorId, ScriptMonitorInfo};
 use mlua::Lua;
 use std::sync::MutexGuard;
 use std::time::Instant;
@@ -46,7 +46,7 @@ impl AnyModulePort for LuaModule {
     fn init(
         &mut self,
         config: &ModuleConfig,
-        full_config: &crate::shared::config::domain::Config,
+        full_config: &cranky_config::domain::Config,
     ) -> Result<(), ModuleInitError> {
         let (subs, dbus_subs, styles) = {
             let lua = self.locked_state();
@@ -110,7 +110,7 @@ impl AnyModulePort for LuaModule {
 
     fn call_function_with_args(
         &mut self,
-        name: &crate::shared::primitives::FunctionName,
+        name: &cranky_primitives::FunctionName,
         args: &[&str],
     ) -> Result<(), ModuleInitError> {
         let res = {

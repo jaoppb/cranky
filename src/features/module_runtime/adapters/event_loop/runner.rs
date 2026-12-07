@@ -7,11 +7,11 @@ use crate::features::module_runtime::ports::{AnyModulePort, LayoutEventSender};
 use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use crate::features::render::layout_engine::domain::{DisplayCommandSender, RenderNode};
 use crate::features::render::vdom::domain::UiCommandSender;
-use crate::shared::canvas::ports::canvas::CanvasFactory;
-use crate::shared::events::core::PointerMessage;
-use crate::shared::events::signals::SignalKind;
-use crate::shared::primitives::geometry::Rect;
-use crate::shared::primitives::{ModuleId, MonitorId};
+use cranky_canvas::ports::canvas::CanvasFactory;
+use cranky_events::core::PointerMessage;
+use cranky_events::signals::SignalKind;
+use cranky_primitives::geometry::Rect;
+use cranky_primitives::{ModuleId, MonitorId};
 use futures_util::StreamExt;
 use futures_util::stream::{BoxStream, SelectAll};
 use std::collections::{HashMap, HashSet};
@@ -23,7 +23,7 @@ pub(crate) enum EventLoopEvent {
     Signals(Vec<SignalKind>),
     ModuleSizesChanged,
     LayoutChanged,
-    Interaction(MonitorId, crate::shared::events::core::InteractionEvent),
+    Interaction(MonitorId, cranky_events::core::InteractionEvent),
     Shutdown,
 }
 
@@ -186,7 +186,7 @@ impl<
         &mut self,
         events_stream: &mut SelectAll<BoxStream<'static, SignalKind>>,
         module_sizes_rx: &mut tokio::sync::watch::Receiver<
-            HashMap<MonitorId, crate::shared::primitives::ChildSizesMap>,
+            HashMap<MonitorId, cranky_primitives::ChildSizesMap>,
         >,
     ) -> EventLoopEvent {
         let ctx_id = self.ctx.id();
@@ -241,10 +241,10 @@ fn log_input_closed(ctx_id: ModuleId) {
 #[cfg(test)]
 mod tests {
     use super::{EventLoopEvent, input_event};
-    use crate::shared::events::core::{InteractionEvent, PointerEvent, SurfaceKind};
-    use crate::shared::primitives::geometry::Position;
-    use crate::shared::primitives::{ModuleId, MonitorId};
-    use crate::test_utils::capture_logs;
+    use cranky_events::core::{InteractionEvent, PointerEvent, SurfaceKind};
+    use cranky_primitives::geometry::Position;
+    use cranky_primitives::{ModuleId, MonitorId};
+    use cranky_test_utils::capture_logs;
 
     const MODULE: ModuleId = ModuleId::new(42);
     const TARGET: &str = "cranky::features::module_runtime::adapters::event_loop::runner";

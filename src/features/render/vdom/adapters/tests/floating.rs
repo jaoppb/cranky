@@ -6,7 +6,7 @@ use crate::features::render::vdom::domain::{
     AnchorDirection, ElementSelectors, ExclusiveZone, Interactions, KeyboardInteractivity, NodeId,
     PanelAnchor, PanelLayer, PanelSpec, Patch, PopupOffset, PopupSpec, VNode,
 };
-use crate::shared::config::domain::{AxisMargins, MarginConfig, MarginOffset};
+use cranky_config::domain::{AxisMargins, MarginConfig, MarginOffset};
 
 /// A text button opening `popup`.
 fn with_popup(popup: PopupSpec) -> VNode {

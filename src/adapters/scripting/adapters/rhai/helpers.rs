@@ -1,4 +1,4 @@
-use crate::shared::primitives::{ScriptMonitorInfo, ScriptWorkspaceId};
+use cranky_primitives::{ScriptMonitorInfo, ScriptWorkspaceId};
 use rhai::{Dynamic, Scope};
 
 pub(super) fn get_hostname() -> String {

@@ -8,11 +8,11 @@ use crate::features::render::styling::adapters::lightningcss::LightningCssAdapte
 use crate::features::render::styling::domain::{ClassNameList, StyleSheetName};
 use crate::features::render::styling::ports::CssParserPort;
 use crate::features::render::vdom::domain::{ElementSelectors, Interactions, TextContent, VNode};
-use crate::shared::canvas::ports::text::TextFont;
-use crate::shared::canvas::ports::text::TextMeasurer;
-use crate::shared::primitives::SizeConstraint;
-use crate::shared::primitives::geometry::{Position, Size};
-use crate::shared::primitives::{TextAlign, TextAlignment};
+use cranky_canvas::ports::text::TextFont;
+use cranky_canvas::ports::text::TextMeasurer;
+use cranky_primitives::SizeConstraint;
+use cranky_primitives::geometry::{Position, Size};
+use cranky_primitives::{TextAlign, TextAlignment};
 
 fn resolver(css: &str) -> CompositeStyleResolver {
     let sheet = LightningCssAdapter::new()
@@ -145,9 +145,10 @@ fn calendar_tree() -> VNode {
 /// Lays out a calendar-shaped tree under the shipped `calendar.css` and
 /// returns every `draw_text` call as `(text, alignment)` in paint order.
 fn paint_calendar() -> Vec<(String, TextAlignment)> {
-    let resolver = resolver(include_str!(
-        "../../../../../../../assets/styles/calendar.css"
-    ));
+    let resolver = resolver(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/assets/styles/calendar.css"
+    )));
     let styled = calendar_tree().resolve_styles(&resolver, None);
     let laid_out = TaffyLayoutAdapter::new()
         .calculate_layout(

@@ -1,9 +1,9 @@
 //! The style values a parent passes to its children: the inherited properties, custom
 //! properties and the `rem` base.
 use super::super::computed_style::ComputedStyle;
-use crate::shared::config::domain::FontSize;
-use crate::shared::primitives::TextAlign;
-use crate::shared::primitives::color::DrawingColor;
+use cranky_config::domain::FontSize;
+use cranky_primitives::TextAlign;
+use cranky_primitives::color::DrawingColor;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -120,7 +120,7 @@ impl InheritedStyle {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::config::domain::FontFamily;
+    use cranky_config::domain::FontFamily;
 
     #[test]
     fn test_descend_extracts_only_inheritable_fields() {

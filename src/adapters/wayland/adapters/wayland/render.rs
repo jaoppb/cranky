@@ -3,10 +3,10 @@ use super::state::WaylandState;
 use super::types::WaylandBar;
 use crate::adapters::wayland::ports::AppReadModel;
 use crate::features::module_runtime::ports::LayoutSender;
-use crate::shared::config::domain::RootConfig;
-use crate::shared::events::signals::SignalHub;
-use crate::shared::primitives::geometry::{Position, Rect, Size};
-use crate::shared::primitives::{ChildBounds, ModuleId, MonitorId, SizeConstraint};
+use cranky_config::domain::RootConfig;
+use cranky_events::signals::SignalHub;
+use cranky_primitives::geometry::{Position, Rect, Size};
+use cranky_primitives::{ChildBounds, ModuleId, MonitorId, SizeConstraint};
 use std::collections::HashMap;
 use tracing::{debug, info_span};
 
@@ -141,14 +141,14 @@ mod tests {
     use crate::adapters::wayland::ports::AppReadModel;
     use crate::adapters::wayland::ports::DisplayServerPort;
     use crate::features::module_runtime::ports::LayoutSender;
-    use crate::shared::config::domain::{
+    use cranky_config::domain::{
         AxisMargins, Config, CreatePartialRootConfigCommand, MarginConfig, MarginOffset,
         PartialRootConfig, PopupEmbed, RootConfig,
     };
-    use crate::shared::events::signals::HyprlandState;
-    use crate::shared::events::state::workspaces::MonitorName;
-    use crate::shared::primitives::geometry::{BarHeight, Position, Rect, Size};
-    use crate::shared::primitives::{ChildBounds, ModuleId, MonitorId, SizeConstraint};
+    use cranky_events::signals::HyprlandState;
+    use cranky_events::state::workspaces::MonitorName;
+    use cranky_primitives::geometry::{BarHeight, Position, Rect, Size};
+    use cranky_primitives::{ChildBounds, ModuleId, MonitorId, SizeConstraint};
     use std::collections::BTreeMap;
     use std::collections::HashMap;
     use std::sync::Arc;
@@ -202,7 +202,7 @@ mod tests {
     /// else flushes the connection before the next event wait.
     #[test]
     fn render_all_flushes_the_bar_resize() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let fake = Fake::new();
             let mut state = fake.state(PopupEmbed::Composite);
             state.bars.push(fake.bar("DP-1", 1));

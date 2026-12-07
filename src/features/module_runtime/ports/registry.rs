@@ -5,10 +5,10 @@ use super::errors::RegistryLoadError;
 use super::layout::{LayoutEventSender, LayoutSender};
 use crate::features::render::layout_engine::domain::DisplayCommandSender;
 use crate::features::render::vdom::domain::UiCommandSender;
-use crate::shared::config::domain::Config;
-use crate::shared::events::signals::SignalKind;
-use crate::shared::primitives::{LayoutSurface, ModuleId, ModuleKey, ModuleOptions};
 use async_trait::async_trait;
+use cranky_config::domain::Config;
+use cranky_events::signals::SignalKind;
+use cranky_primitives::{LayoutSurface, ModuleId, ModuleKey, ModuleOptions};
 
 /// The `ModuleId` minted for a lazy spawn, plus the sender its new actor's
 /// layout channel is reached through.
@@ -97,7 +97,7 @@ impl LazySite {
 
 #[async_trait]
 pub(crate) trait ModuleRegistryPort<
-    Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
+    Fact: cranky_canvas::ports::canvas::CanvasFactory + 'static,
     LS: LayoutEventSender + 'static,
     DS: DisplayCommandSender + 'static,
     US: UiCommandSender + 'static,
@@ -123,7 +123,7 @@ pub(crate) trait ModuleRegistryPort<
     /// Returns `RegistryLoadError` if module reload fails.
     fn reload_module(
         &mut self,
-        name: &crate::shared::primitives::ModuleName,
+        name: &cranky_primitives::ModuleName,
         setup: ModuleSetup<'_, Fact, LS, DS, US>,
     ) -> Result<std::collections::HashMap<ModuleId, Snd>, RegistryLoadError>;
 
@@ -132,20 +132,16 @@ pub(crate) trait ModuleRegistryPort<
     /// Derived on the fly from each site's `ModuleKey` — there is no
     /// durable `ModuleId -> ModuleName`-only store any more, so this
     /// allocates a fresh map per call.
-    fn module_names(
-        &self,
-    ) -> std::collections::HashMap<ModuleId, crate::shared::primitives::ModuleName>;
+    fn module_names(&self) -> std::collections::HashMap<ModuleId, cranky_primitives::ModuleName>;
     fn name_to_ids(
         &self,
-    ) -> &std::collections::HashMap<crate::shared::primitives::ModuleName, Vec<ModuleId>>;
+    ) -> &std::collections::HashMap<cranky_primitives::ModuleName, Vec<ModuleId>>;
 
     /// This module's full `(name, instance_id)` — unlike `module_names`,
     /// distinguishes two sites of the same name from each other. Derived on
     /// the fly from each site's `ModuleKey`, for the same reason as
     /// `module_names`.
-    fn module_keys(
-        &self,
-    ) -> std::collections::HashMap<ModuleId, crate::shared::primitives::ModuleKey>;
+    fn module_keys(&self) -> std::collections::HashMap<ModuleId, cranky_primitives::ModuleKey>;
 
     /// Resolves the concrete actor embedded at `key` by `parent` — the
     /// per-site-aware replacement for guessing via `name_to_ids().first()`,
@@ -153,7 +149,7 @@ pub(crate) trait ModuleRegistryPort<
     fn resolve_site(
         &self,
         parent: Option<ModuleId>,
-        key: &crate::shared::primitives::ModuleKey,
+        key: &cranky_primitives::ModuleKey,
     ) -> Option<ModuleId>;
 
     /// The real parent this site was loaded or spawned under — `None` for
@@ -181,13 +177,13 @@ pub(crate) trait ModuleRegistryPort<
     fn modules_using_style(
         &self,
         sheet: &crate::features::render::styling::domain::StyleSheetName,
-    ) -> Vec<crate::shared::primitives::ModuleName>;
+    ) -> Vec<cranky_primitives::ModuleName>;
 
     fn clear(&mut self);
 
     async fn register_dbus_subscriptions(
         &self,
-        dbus: &mut crate::shared::dbus::subscription_manager::DbusSubscriptionManager,
+        dbus: &mut cranky_dbus::subscription_manager::DbusSubscriptionManager,
     );
 
     fn active_signal_subscriptions(&self) -> &std::collections::HashSet<SignalKind>;

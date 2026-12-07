@@ -75,7 +75,7 @@ mod tests {
     };
     use crate::features::render::styling::domain::computed_style::ComputedStyle;
     use crate::features::render::styling::ports::PropertyReparser;
-    use crate::shared::primitives::color::DrawingColor;
+    use cranky_primitives::color::DrawingColor;
 
     struct NoopReparser;
     impl PropertyReparser for NoopReparser {

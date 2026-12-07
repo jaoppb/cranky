@@ -2,9 +2,9 @@ use super::BootError;
 use crate::app::adapter_supervisor::AdapterSupervisor;
 use crate::features::systray::adapters::SniAdapter;
 use crate::features::systray::ports::SniPort;
-use crate::shared::dbus::ports::DbusConnectionPort;
-use crate::shared::env::domain::AppEnvironment;
-use crate::shared::events::signals::{SignalHub, SignalKind};
+use cranky_dbus::ports::DbusConnectionPort;
+use cranky_env::domain::AppEnvironment;
+use cranky_events::signals::{SignalHub, SignalKind};
 use std::collections::HashSet;
 use std::sync::Arc;
 use tracing::error;
@@ -37,7 +37,7 @@ pub(super) async fn init_secondary_adapters(
 > {
     let conn = connect_bus().await?;
 
-    let dbus_manager = crate::shared::dbus::subscription_manager::DbusSubscriptionManager::new(
+    let dbus_manager = cranky_dbus::subscription_manager::DbusSubscriptionManager::new(
         conn.clone(),
         hub.dbus_tx(),
     );
@@ -59,7 +59,7 @@ pub(super) async fn init_secondary_adapters(
 ///
 /// Returns [`BootError::DbusConnection`] when the connection cannot be set up.
 async fn connect_bus() -> Result<Arc<dyn DbusConnectionPort>, BootError> {
-    let conn_adapter = crate::shared::dbus::adapters::connection::ZbusConnectionAdapter::new()
+    let conn_adapter = cranky_dbus::adapters::connection::ZbusConnectionAdapter::new()
         .connect()
         .await
         .map_err(BootError::DbusConnection)?;
@@ -115,11 +115,11 @@ fn claim_systray(supervisor: &mut AdapterSupervisor, active_signals: &HashSet<Si
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::config::domain::Config;
-    use crate::shared::dbus::ports::DisconnectedBus;
+    use cranky_config::domain::Config;
+    use cranky_dbus::ports::DisconnectedBus;
 
     /// A supervisor over a fresh hub and a bus that refuses every call.
-    fn supervisor(home: &crate::test_utils::TestHome) -> AdapterSupervisor {
+    fn supervisor(home: &cranky_test_utils::TestHome) -> AdapterSupervisor {
         let hub = Arc::new(SignalHub::new(Config::default()));
         AdapterSupervisor::new(hub, home.env(), Arc::new(DisconnectedBus))
     }
@@ -140,8 +140,8 @@ mod tests {
 
     #[test]
     fn test_boot_starts_only_the_active_supervised_signals() {
-        crate::test_utils::block_on(async {
-            let home = crate::test_utils::TestHome::new("secondary");
+        cranky_test_utils::block_on(async {
+            let home = cranky_test_utils::TestHome::new("secondary");
             let mut supervisor = supervisor(&home);
             let active = HashSet::from([SignalKind::Metrics, SignalKind::Time, SignalKind::DBus]);
 
@@ -176,7 +176,7 @@ mod tests {
 
     #[test]
     fn test_an_active_systray_is_claimed_from_the_supervisor() {
-        let home = crate::test_utils::TestHome::new("secondary");
+        let home = cranky_test_utils::TestHome::new("secondary");
         let mut supervisor = supervisor(&home);
 
         assert!(claim_systray(
@@ -188,8 +188,8 @@ mod tests {
 
     #[test]
     fn test_an_inactive_systray_is_left_alone() {
-        crate::test_utils::block_on(async {
-            let home = crate::test_utils::TestHome::new("secondary");
+        cranky_test_utils::block_on(async {
+            let home = cranky_test_utils::TestHome::new("secondary");
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut supervisor = supervisor(&home);
             let active = HashSet::from([SignalKind::Time]);

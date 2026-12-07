@@ -6,7 +6,7 @@ use crate::app::commands::{ChannelSystemSender, SystemCommand};
 use crate::features::render::styling::adapters::fs_loader::FsStyleLoader;
 use crate::features::render::styling::domain::StyleSheetName;
 use crate::features::render::styling::ports::{StyleLoaderPort, StyleReloadSender};
-use crate::shared::env::domain::AppEnvironment;
+use cranky_env::domain::AppEnvironment;
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
@@ -103,7 +103,7 @@ mod tests {
     /// script into a module reload.
     #[test]
     fn test_file_watchers_reload_edited_sheets_and_scripts() {
-        let home = crate::test_utils::TestHome::new("bootstrap-watchers");
+        let home = cranky_test_utils::TestHome::new("bootstrap-watchers");
         let modules = home.config_dir().as_path().join("modules");
         let styles = home.config_dir().as_path().join("styles");
         std::fs::create_dir_all(&modules).unwrap();

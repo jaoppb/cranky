@@ -9,15 +9,15 @@ use crate::features::module_runtime::domain::Change;
 use crate::features::module_runtime::ports::AnyModulePort;
 use crate::features::render::layout_engine::domain::RenderNode;
 use crate::features::render::vdom::domain::VNode;
-use crate::shared::canvas::ports::canvas::CanvasFactory;
-use crate::shared::canvas::ports::draw::PaintTarget;
-use crate::shared::canvas::ports::text::Font;
-use crate::shared::canvas::ports::text::TextFont;
-use crate::shared::canvas::ports::text::TextMeasurer;
-use crate::shared::primitives::geometry::{Position, Rect, Scale, Size};
-use crate::shared::primitives::numeric::{f32_to_u32, f64_to_f32};
-use crate::shared::primitives::render::RenderBuffer;
-use crate::shared::primitives::{ChildSizesMap, ModuleKey, MonitorId};
+use cranky_canvas::ports::canvas::CanvasFactory;
+use cranky_canvas::ports::draw::PaintTarget;
+use cranky_canvas::ports::text::Font;
+use cranky_canvas::ports::text::TextFont;
+use cranky_canvas::ports::text::TextMeasurer;
+use cranky_primitives::geometry::{Position, Rect, Scale, Size};
+use cranky_primitives::numeric::{f32_to_u32, f64_to_f32};
+use cranky_primitives::render::RenderBuffer;
+use cranky_primitives::{ChildSizesMap, ModuleKey, MonitorId};
 
 #[must_use]
 pub(crate) fn diff_pipeline(
@@ -164,7 +164,7 @@ impl<M: TextMeasurer> TextMeasurer for ModuleSizeMeasurer<'_, M> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::config::domain::{FontFamily, FontSize};
+    use cranky_config::domain::{FontFamily, FontSize};
 
     /// Reports the font it was asked for: the family name's length wide and the size tall.
     struct FontEcho;
@@ -174,9 +174,7 @@ mod tests {
             let width = family.saturating_mul(100).saturating_add(text.len());
             Size::new(
                 u32::try_from(width).unwrap(),
-                crate::shared::primitives::numeric::f32_to_u32(
-                    font.size().map_or(0.0, FontSize::value),
-                ),
+                cranky_primitives::numeric::f32_to_u32(font.size().map_or(0.0, FontSize::value)),
             )
         }
     }

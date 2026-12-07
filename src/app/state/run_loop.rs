@@ -8,10 +8,10 @@ use crate::features::control::domain::ControlRequest;
 use crate::features::module_runtime::ports::LayoutEvent;
 use crate::features::render::layout_engine::domain::DisplayCommand;
 use crate::features::render::vdom::domain::UiCommand;
-use crate::shared::config::domain::Config;
-use crate::shared::events::signals::{HyprlandState, SignalHub};
-use crate::shared::primitives::MonitorId;
-use crate::shared::primitives::geometry::Scale;
+use cranky_config::domain::Config;
+use cranky_events::signals::{HyprlandState, SignalHub};
+use cranky_primitives::MonitorId;
+use cranky_primitives::geometry::Scale;
 use std::collections::HashMap;
 use tokio::sync::watch;
 
@@ -106,7 +106,7 @@ impl SignalReceivers {
 
 impl<
     R: crate::features::module_runtime::ports::ModuleRegistryPort<F, LS, DS, US, Snd> + 'static,
-    F: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
+    F: cranky_canvas::ports::canvas::CanvasFactory + 'static,
     LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
     DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
     US: crate::features::render::vdom::domain::UiCommandSender + 'static,
@@ -217,15 +217,15 @@ impl<
 #[cfg(test)]
 mod tests {
     use super::SignalReceivers;
-    use crate::shared::config::domain::Config;
-    use crate::shared::events::signals::SignalHub;
+    use cranky_config::domain::Config;
+    use cranky_events::signals::SignalHub;
 
     /// With every signal sender gone, waiting for a signal change never resolves (rather than
     /// panicking on a `select!` with every branch disabled), so the run loop keeps waiting on
     /// its other wakeups.
     #[test]
     fn test_signal_receivers_wait_forever_once_the_hub_is_gone() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = SignalHub::new(Config::default());
             let mut signals = SignalReceivers::new(&hub);
             drop(hub);

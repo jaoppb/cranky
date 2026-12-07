@@ -9,9 +9,9 @@ use super::module::RhaiModule;
 use super::sync::RhaiStateSynchronizer;
 use crate::features::module_runtime::ports::{AnyModulePort, ModuleInitError};
 use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
-use crate::shared::config::domain::ModuleConfig;
-use crate::shared::events::signals::{SignalHub, SignalKind};
-use crate::shared::primitives::{MonitorId, ScriptMonitorInfo};
+use cranky_config::domain::ModuleConfig;
+use cranky_events::signals::{SignalHub, SignalKind};
+use cranky_primitives::{MonitorId, ScriptMonitorInfo};
 use rhai::{Dynamic, Engine, EvalAltResult, Scope};
 use std::sync::MutexGuard;
 
@@ -19,7 +19,7 @@ impl AnyModulePort for RhaiModule {
     fn init(
         &mut self,
         config: &ModuleConfig,
-        full_config: &crate::shared::config::domain::Config,
+        full_config: &cranky_config::domain::Config,
     ) -> Result<(), ModuleInitError> {
         let (subs, dbus_subs, styles) = {
             let (mut scope, engine) = self.locked_state();
@@ -47,7 +47,7 @@ impl AnyModulePort for RhaiModule {
         &self.cached_subs
     }
 
-    fn dbus_subscriptions(&self) -> &[crate::shared::dbus::domain::DBusSubscription] {
+    fn dbus_subscriptions(&self) -> &[cranky_dbus::domain::DBusSubscription] {
         &self.cached_dbus_subs
     }
 
@@ -83,7 +83,7 @@ impl AnyModulePort for RhaiModule {
 
     fn call_function_with_args(
         &mut self,
-        name: &crate::shared::primitives::FunctionName,
+        name: &cranky_primitives::FunctionName,
         args: &[&str],
     ) -> Result<(), ModuleInitError> {
         let res = {
@@ -140,7 +140,7 @@ fn call_with_first_argument(
 /// otherwise the error, logged.
 fn ignore_missing_function(
     error: &EvalAltResult,
-    name: &crate::shared::primitives::FunctionName,
+    name: &cranky_primitives::FunctionName,
 ) -> Result<(), ModuleInitError> {
     if let EvalAltResult::ErrorFunctionNotFound(function_name, ..) = error
         && function_name == name.as_str()

@@ -17,12 +17,12 @@ use crate::features::module_runtime::ports::LayoutEvent;
 use crate::features::render::layout_engine::domain::DisplayCommand;
 use crate::features::render::styling::domain::StylingError;
 use crate::features::render::vdom::domain::UiCommand;
-use crate::shared::canvas::adapters::font::CosmicFontValidatorAdapter;
-use crate::shared::config::adapters::ConfigAdapter;
-use crate::shared::env::domain::AppEnvironment;
-use crate::shared::env::ports::EnvironmentPort;
-use crate::shared::events::signals::SignalHub;
 use channels::BootChannels;
+use cranky_canvas::adapters::font::CosmicFontValidatorAdapter;
+use cranky_config::adapters::ConfigAdapter;
+use cranky_env::domain::AppEnvironment;
+use cranky_env::ports::EnvironmentPort;
+use cranky_events::signals::SignalHub;
 pub use error::BootError;
 use secondary::init_secondary_adapters;
 use std::io::Write;
@@ -36,7 +36,7 @@ use watchers::start_file_watchers;
 /// senders of the boot channels.
 type BarApp = CrankyApp<
     crate::app::registry::ModuleRegistry,
-    crate::shared::canvas::adapters::tiny_skia::TinySkiaCanvasFactory,
+    cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory,
     mpsc::Sender<LayoutEvent>,
     mpsc::Sender<DisplayCommand>,
     mpsc::Sender<UiCommand>,
@@ -70,7 +70,7 @@ pub fn run() -> Result<(), BootError> {
 /// Returns a [`BootError`] when the environment cannot be read, no bar listens on the instance's
 /// socket, or the bar refuses the command.
 fn send_control_command(cli: &Cli, command: &ControlCommand) -> Result<(), BootError> {
-    let env_adapter = crate::shared::env::adapters::OsEnvironmentAdapter;
+    let env_adapter = cranky_env::adapters::OsEnvironmentAdapter;
     let app_env = cli.apply(env_adapter.read_environment()?)?;
     control::send_command(&app_env, command)
 }
@@ -82,7 +82,7 @@ fn send_control_command(cli: &Cli, command: &ControlCommand) -> Result<(), BootE
 /// Returns a [`BootError`] on the failures [`run`] lists.
 fn run_bar(cli: &Cli) -> Result<(), BootError> {
     build_runtime()?.block_on(async {
-        let env_adapter = crate::shared::env::adapters::OsEnvironmentAdapter;
+        let env_adapter = cranky_env::adapters::OsEnvironmentAdapter;
         let app_env = Arc::new(cli.apply(env_adapter.read_environment()?)?);
 
         let _guard = init_tracing(&app_env);
@@ -129,7 +129,7 @@ fn run_bar(cli: &Cli) -> Result<(), BootError> {
 /// Returns a [`BootError`] when the environment or the command line cannot be read or stdout
 /// cannot be written; a closed pipe, as in `cranky module list | head`, is not an error.
 fn run_inspect(cli: &Cli, inspect: Inspect) -> Result<(), BootError> {
-    let env_adapter = crate::shared::env::adapters::OsEnvironmentAdapter;
+    let env_adapter = cranky_env::adapters::OsEnvironmentAdapter;
     let output = cli.inspect(env_adapter.read_environment()?, inspect)?;
     print_output(&output)
 }
@@ -142,7 +142,7 @@ fn run_inspect(cli: &Cli, inspect: Inspect) -> Result<(), BootError> {
 /// Returns a [`BootError`] when the environment cannot be read, a name is unknown, a file exists
 /// without `--force`, or a file cannot be written.
 fn run_eject(cli: &Cli, eject: &Eject) -> Result<(), BootError> {
-    let env_adapter = crate::shared::env::adapters::OsEnvironmentAdapter;
+    let env_adapter = cranky_env::adapters::OsEnvironmentAdapter;
     let output = cli.eject(env_adapter.read_environment()?, eject)?;
     print_output(&output)
 }
@@ -154,7 +154,7 @@ fn run_eject(cli: &Cli, eject: &Eject) -> Result<(), BootError> {
 /// Returns a [`BootError`] when the environment or the command line cannot be read, stdout cannot
 /// be written, or [`BootError::Check`] when the setup has problems.
 fn run_check(cli: &Cli, format: Format) -> Result<(), BootError> {
-    let env_adapter = crate::shared::env::adapters::OsEnvironmentAdapter;
+    let env_adapter = cranky_env::adapters::OsEnvironmentAdapter;
     let report = cli.check(env_adapter.read_environment()?)?;
     print_output(&report.render(format))?;
     check_result(&report)
@@ -244,7 +244,7 @@ mod tests {
     use super::*;
 
     /// Writes `toml` as the user configuration file of `home`.
-    fn write_config(home: &crate::test_utils::TestHome, toml: &str) {
+    fn write_config(home: &cranky_test_utils::TestHome, toml: &str) {
         let dir = home.config_dir().as_path().clone();
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("config.toml"), toml).unwrap();
@@ -252,7 +252,7 @@ mod tests {
 
     #[test]
     fn test_the_hub_starts_from_the_user_configuration() {
-        let home = crate::test_utils::TestHome::new("bootstrap");
+        let home = cranky_test_utils::TestHome::new("bootstrap");
         write_config(&home, "[metrics]\nupdate_interval_ms = 2500\n");
 
         let (_config_adapter, hub) = load_config(&home.env()).unwrap();
@@ -263,7 +263,7 @@ mod tests {
 
     #[test]
     fn test_an_unreadable_configuration_stops_the_boot() {
-        let home = crate::test_utils::TestHome::new("bootstrap");
+        let home = cranky_test_utils::TestHome::new("bootstrap");
         write_config(&home, "this is = = not toml");
 
         let error = load_config(&home.env()).err().unwrap();
@@ -273,7 +273,7 @@ mod tests {
 
     #[test]
     fn test_a_setup_with_problems_fails_the_check_and_a_valid_one_passes() {
-        let home = crate::test_utils::TestHome::new("bootstrap-check");
+        let home = cranky_test_utils::TestHome::new("bootstrap-check");
         let cli = |args: &[&str]| {
             Cli::try_parse_from(std::iter::once("cranky").chain(args.iter().copied())).unwrap()
         };

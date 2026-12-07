@@ -3,25 +3,21 @@
 
 use super::*;
 use crate::features::render::vdom::domain::{NodeTag, VNode, VNodeKind};
-use crate::shared::config::domain::{Config, EngineId, EngineSelection, ModuleConfig};
-use crate::shared::events::signals::{SignalHub, SignalKind};
-use crate::shared::primitives::{FunctionName, ModuleOptions, MonitorId};
-use crate::test_utils::TestHome;
+use cranky_config::domain::{Config, EngineId, EngineSelection, ModuleConfig};
+use cranky_events::signals::{SignalHub, SignalKind};
+use cranky_primitives::{FunctionName, ModuleOptions, MonitorId};
+use cranky_test_utils::TestHome;
 use std::fs;
 
-pub(super) fn get_test_env() -> crate::test_utils::TestHome {
-    crate::test_utils::TestHome::new("builtins")
+pub(super) fn get_test_env() -> cranky_test_utils::TestHome {
+    cranky_test_utils::TestHome::new("builtins")
 }
 
 /// The built-in `name` that `find_module` finds for the engine `engine`.
 fn find_builtin(env: &TestHome, name: &str, engine: &str) -> Box<dyn AnyModulePort> {
     let selection = EngineSelection::Explicit(EngineId::new(engine));
-    BuiltinModules::find_module(
-        &crate::shared::primitives::ModuleName::new(name),
-        &selection,
-        env,
-    )
-    .unwrap_or_else(|_| panic!("Failed to find {name} for {engine}"))
+    BuiltinModules::find_module(&cranky_primitives::ModuleName::new(name), &selection, env)
+        .unwrap_or_else(|_| panic!("Failed to find {name} for {engine}"))
 }
 
 /// The built-in `name` for the engine `engine`, initialised with `options`, pinned to that
@@ -32,7 +28,7 @@ pub(super) fn init_builtin(
     options: ModuleOptions,
 ) -> Box<dyn AnyModulePort> {
     let mut module = find_builtin(env, name, engine);
-    let config = ModuleConfig::new(crate::shared::primitives::ModuleName::new(name), options)
+    let config = ModuleConfig::new(cranky_primitives::ModuleName::new(name), options)
         .with_engine(EngineSelection::Explicit(EngineId::new(engine)));
     module.init(&config, &Config::default()).unwrap();
     module
@@ -57,7 +53,7 @@ pub(super) fn render_on(module: &dyn AnyModulePort, monitor: &str) -> VNode {
 #[test]
 fn test_every_builtin_module_loads_from_an_empty_home_without_writing_to_it() {
     let home = get_test_env();
-    for file_name in crate::shared::embedded::modules::file_names() {
+    for file_name in cranky_embedded::modules::file_names() {
         let (name, engine) = file_name
             .split_once('.')
             .expect("a file name with an extension");
@@ -67,9 +63,9 @@ fn test_every_builtin_module_loads_from_an_empty_home_without_writing_to_it() {
 }
 
 /// Metrics at 50% CPU, 1 KiB of 2 KiB of memory used, no swap, disk or traffic, and 45 °C.
-fn sample_metrics_state() -> crate::shared::events::state::metrics::MetricsState {
-    use crate::shared::config::domain::{MetricsConfig, TemperatureMode};
-    use crate::shared::events::state::metrics::{
+fn sample_metrics_state() -> cranky_events::state::metrics::MetricsState {
+    use cranky_config::domain::{MetricsConfig, TemperatureMode};
+    use cranky_events::state::metrics::{
         CpuMetrics, CpuUsage, CreateMetricsCommand, DeviceMetrics, MemoryBytes, MemoryMetrics,
         MemoryUsage, MetricsState, NetworkMetrics, NetworkSpeed, RawSensor, SystemMetrics,
         ThermalReadings,
@@ -120,20 +116,18 @@ pub(super) fn collect_texts(
 /// `temperature` as the sampled value, and returns every text it shows.
 fn render_metrics_texts(
     engine: &str,
-    temperature: Option<crate::shared::events::state::metrics::Temperature>,
+    temperature: Option<cranky_events::state::metrics::Temperature>,
 ) -> Vec<String> {
-    use crate::shared::config::domain::MetricsConfig;
-    use crate::shared::events::state::metrics::MetricsState;
+    use cranky_config::domain::MetricsConfig;
+    use cranky_events::state::metrics::MetricsState;
     let env = get_test_env();
     let mut metrics_mod = init_builtin(&env, ("metrics", engine), ModuleOptions::default());
     let hub = SignalHub::new(Config::default());
     let config: MetricsConfig =
         serde_json::from_value(serde_json::json!({ "temperature": "celsius" })).unwrap();
-    let metrics_state = MetricsState {
-        temperature,
-        config,
-        ..MetricsState::default()
-    };
+    let metrics_state = MetricsState::default()
+        .with_temperature(temperature)
+        .with_config(config);
     hub.metrics_tx().send(metrics_state).unwrap();
     metrics_mod.refresh(&hub, &[SignalKind::Metrics]);
 
@@ -147,9 +141,7 @@ fn test_metrics_widget_shows_the_temperature_lua_and_rhai() {
     for engine in ["lua", "rhai"] {
         let texts = render_metrics_texts(
             engine,
-            Some(crate::shared::events::state::metrics::Temperature::new(
-                45.0,
-            )),
+            Some(cranky_events::state::metrics::Temperature::new(45.0)),
         );
         assert!(texts.contains(&"TMP".to_string()), "{engine}: {texts:?}");
         assert!(texts.contains(&"45.0°C".to_string()), "{engine}: {texts:?}");
@@ -170,7 +162,7 @@ fn test_find_module_clock_rhai_format() {
     let env = get_test_env();
     let options = ModuleOptions::new(std::collections::HashMap::from([(
         "format".to_string(),
-        crate::shared::primitives::DynamicValue::String("%H:%M".to_string()),
+        cranky_primitives::DynamicValue::String("%H:%M".to_string()),
     )]));
     let mut clock_mod = init_builtin(&env, ("clock", "rhai"), options);
     // 2026-07-28T14:30:45Z
@@ -186,7 +178,7 @@ fn test_find_module_clock_rhai_format() {
 
 #[test]
 fn test_find_module_default_prioritizes_lua() {
-    use crate::shared::primitives::ModuleName;
+    use cranky_primitives::ModuleName;
     let env = get_test_env();
     let module =
         BuiltinModules::find_module(&ModuleName::new("clock"), &EngineSelection::Auto, &env);
@@ -195,7 +187,7 @@ fn test_find_module_default_prioritizes_lua() {
 
 #[test]
 fn test_find_module_explicit_rhai() {
-    use crate::shared::primitives::ModuleName;
+    use cranky_primitives::ModuleName;
     let env = get_test_env();
     let selection = EngineSelection::Explicit(EngineId::new("rhai"));
     let module = BuiltinModules::find_module(&ModuleName::new("clock"), &selection, &env);
@@ -204,7 +196,7 @@ fn test_find_module_explicit_rhai() {
 
 #[test]
 fn test_find_module_explicit_lua() {
-    use crate::shared::primitives::ModuleName;
+    use cranky_primitives::ModuleName;
     let env = get_test_env();
     let selection = EngineSelection::Explicit(EngineId::new("lua"));
     let module = BuiltinModules::find_module(&ModuleName::new("clock"), &selection, &env);
@@ -422,7 +414,7 @@ fn test_clock_popup_multi_monitor_isolation() {
 
 #[test]
 fn test_find_module_unsupported_engine() {
-    use crate::shared::primitives::ModuleName;
+    use cranky_primitives::ModuleName;
     let env = get_test_env();
     let selection = EngineSelection::Explicit(EngineId::new("python"));
     let err = BuiltinModules::find_module(&ModuleName::new("clock"), &selection, &env)
@@ -439,7 +431,7 @@ fn test_find_module_unsupported_engine() {
 
 #[test]
 fn test_find_module_not_found() {
-    use crate::shared::primitives::ModuleName;
+    use cranky_primitives::ModuleName;
     let env = get_test_env();
     let err = BuiltinModules::find_module(
         &ModuleName::new("nonexistent_module_test"),
@@ -459,7 +451,7 @@ fn test_find_module_not_found() {
 
 #[test]
 fn test_find_module_not_found_with_engine() {
-    use crate::shared::primitives::ModuleName;
+    use cranky_primitives::ModuleName;
     let env = get_test_env();
     let selection = EngineSelection::Explicit(EngineId::new("rhai"));
     let err = BuiltinModules::find_module(
@@ -480,7 +472,7 @@ fn test_find_module_not_found_with_engine() {
 
 #[test]
 fn test_builtin_error_display() {
-    use crate::shared::primitives::ModuleName;
+    use cranky_primitives::ModuleName;
     assert_eq!(
         ScriptWatchError("denied".into()).to_string(),
         "Failed to create watcher: denied"
@@ -504,7 +496,7 @@ fn test_builtin_error_display() {
 }
 
 /// Writes `source` as the module script `file` in the user module directory of `home`.
-fn write_user_module(home: &crate::test_utils::TestHome, file: &str, source: &str) {
+fn write_user_module(home: &cranky_test_utils::TestHome, file: &str, source: &str) {
     let dir = home.config_dir().as_path().join("modules");
     fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join(file), source).unwrap();
@@ -522,23 +514,23 @@ fn rhai_text_module(text: &str) -> String {
 
 /// The text rendered on DP-1 by the module `name` that `find_module` picks for `selection`.
 fn found_text(
-    home: &crate::test_utils::TestHome,
+    home: &cranky_test_utils::TestHome,
     name: &str,
     selection: &EngineSelection,
 ) -> String {
-    use crate::shared::primitives::ModuleName;
+    use cranky_primitives::ModuleName;
     let mut module = BuiltinModules::find_module(&ModuleName::new(name), selection, home)
         .unwrap_or_else(|error| panic!("{name}: {error}"));
     module
         .init(
-            &crate::shared::config::domain::ModuleConfig::new(
+            &cranky_config::domain::ModuleConfig::new(
                 ModuleName::new(name),
-                crate::shared::primitives::ModuleOptions::default(),
+                cranky_primitives::ModuleOptions::default(),
             ),
-            &crate::shared::config::domain::Config::default(),
+            &cranky_config::domain::Config::default(),
         )
         .unwrap();
-    let node = module.render(&crate::shared::primitives::MonitorId::new("DP-1"));
+    let node = module.render(&cranky_primitives::MonitorId::new("DP-1"));
     let crate::features::render::vdom::domain::VNodeKind::Text { text } = node.kind() else {
         panic!("{name}: expected a text node, got {:?}", node.kind());
     };
@@ -592,7 +584,7 @@ fn test_find_module_falls_through_a_script_that_fails_to_load() {
 /// Starts watching the module directories of `home`, returning the watcher and the commands
 /// it sends.
 fn watch(
-    home: &crate::test_utils::TestHome,
+    home: &cranky_test_utils::TestHome,
 ) -> (
     Box<dyn notify::Watcher>,
     std::sync::mpsc::Receiver<crate::app::commands::SystemCommand>,
@@ -655,7 +647,7 @@ fn test_a_modified_script_is_logged_under_the_builtins_target() {
         let _ = tx.send(command);
     };
 
-    let logs = crate::test_utils::capture_logs(|| {
+    let logs = cranky_test_utils::capture_logs(|| {
         reload_script(Path::new("/modules/clock.lua"), &sender);
     });
 
@@ -679,13 +671,13 @@ fn test_watching_starts_even_when_no_module_directory_exists() {
 /// A text measurer that gives every character 7px and every line 16px.
 struct Glyphs;
 
-impl crate::shared::canvas::ports::text::TextMeasurer for Glyphs {
+impl cranky_canvas::ports::text::TextMeasurer for Glyphs {
     fn measure(
         &mut self,
         text: &str,
-        _font: crate::shared::canvas::ports::text::TextFont<'_>,
-    ) -> crate::shared::primitives::geometry::Size {
-        crate::shared::primitives::geometry::Size::new(
+        _font: cranky_canvas::ports::text::TextFont<'_>,
+    ) -> cranky_primitives::geometry::Size {
+        cranky_primitives::geometry::Size::new(
             u32::try_from(text.chars().count())
                 .unwrap_or(0)
                 .saturating_mul(7),
@@ -702,12 +694,18 @@ fn calendar_style_resolver()
     use crate::features::render::styling::ports::CssParserPort;
 
     let parser = LightningCssAdapter::new();
+    macro_rules! sheet {
+        ($file:literal) => {
+            include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/assets/styles/",
+                $file
+            ))
+        };
+    }
     let sheets = [
-        ("base", include_str!("../../../assets/styles/base.css")),
-        (
-            "calendar",
-            include_str!("../../../assets/styles/calendar.css"),
-        ),
+        ("base", sheet!("base.css")),
+        ("calendar", sheet!("calendar.css")),
     ]
     .into_iter()
     .map(|(sheet_name, css)| {
@@ -729,8 +727,8 @@ fn lay_out_calendar(
     use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
     use crate::features::render::layout_engine::domain::LayoutRoot;
     use crate::features::render::layout_engine::ports::LayoutEnginePort;
-    use crate::shared::primitives::SizeConstraint;
-    use crate::shared::primitives::geometry::Position;
+    use cranky_primitives::SizeConstraint;
+    use cranky_primitives::geometry::Position;
 
     let mut cal = init_builtin(env, ("calendar", engine_name), ModuleOptions::default());
     // 2026-10-15T12:00:00Z
@@ -843,9 +841,9 @@ fn test_the_automatic_extensions_are_lua_then_rhai() {
 /// Workspace 7 shown on `DP-1`, the special workspace `special:old` numbered -98, and the
 /// special workspace `special:magic` with no number; `open` is the one open on the monitor.
 fn state_with_special_workspaces(
-    open: Option<crate::shared::events::state::workspaces::WorkspaceId>,
-) -> crate::shared::events::signals::HyprlandState {
-    use crate::shared::events::state::workspaces::{
+    open: Option<cranky_events::state::workspaces::WorkspaceId>,
+) -> cranky_events::signals::HyprlandState {
+    use cranky_events::state::workspaces::{
         Monitor, MonitorName, Workspace, WorkspaceId, WorkspaceName,
     };
     let dp1 = MonitorName::new("DP-1");
@@ -861,7 +859,7 @@ fn state_with_special_workspaces(
     })
     .collect();
     let monitor = Monitor::new(dp1.clone(), WorkspaceId::new(7), open);
-    crate::shared::events::signals::HyprlandState::new(
+    cranky_events::signals::HyprlandState::new(
         workspaces,
         [(dp1.clone(), monitor)].into(),
         Some(dp1),
@@ -869,16 +867,13 @@ fn state_with_special_workspaces(
 }
 
 /// Renders the built-in workspace widget of `engine` on `DP-1` over the Hyprland state `state`.
-fn render_workspace(engine: &str, state: crate::shared::events::signals::HyprlandState) -> VNode {
+fn render_workspace(engine: &str, state: cranky_events::signals::HyprlandState) -> VNode {
     let env = get_test_env();
     let mut module = init_builtin(&env, ("workspace", engine), ModuleOptions::default());
     let hub = SignalHub::new(Config::default());
     hub.hyprland_tx().send(state).unwrap();
     let mut scales = hub.monitor_scales_rx().borrow().clone();
-    scales.insert(
-        MonitorId::new("DP-1"),
-        crate::shared::primitives::Scale::new(1.0),
-    );
+    scales.insert(MonitorId::new("DP-1"), cranky_primitives::Scale::new(1.0));
     hub.monitor_scales_tx().send(scales).unwrap();
     module.refresh(&hub, &[SignalKind::Hyprland]);
     render_on(module.as_ref(), "DP-1")
@@ -906,7 +901,7 @@ fn workspace_items(bar: &VNode) -> Vec<(String, String, String, String)> {
 /// open special is the active item, its id has no colon, and its click toggles it by name.
 #[test]
 fn test_workspace_widget_orders_and_marks_special_workspaces_lua_and_rhai() {
-    use crate::shared::events::state::workspaces::WorkspaceId;
+    use cranky_events::state::workspaces::WorkspaceId;
     for engine in ["lua", "rhai"] {
         let open = Some(WorkspaceId::special("special:magic"));
         let items = workspace_items(&render_workspace(

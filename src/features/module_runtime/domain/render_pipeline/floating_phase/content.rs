@@ -9,10 +9,10 @@ use crate::features::render::layout_engine::ports::LayoutEnginePort;
 use crate::features::render::vdom::domain::{
     InteractionContext, NodePath, NodeRef, SurfaceSpace, resolve_segment,
 };
-use crate::shared::canvas::ports::canvas::CanvasFactory;
-use crate::shared::canvas::ports::text::Font;
-use crate::shared::primitives::geometry::{Position, Rect, Scale};
-use crate::shared::primitives::{ChildSizesMap, MonitorId, PopupOffset, SizeConstraint};
+use cranky_canvas::ports::canvas::CanvasFactory;
+use cranky_canvas::ports::text::Font;
+use cranky_primitives::geometry::{Position, Rect, Scale};
+use cranky_primitives::{ChildSizesMap, MonitorId, PopupOffset, SizeConstraint};
 use std::collections::HashMap;
 
 /// Last laid-out floating content per monitor, with its child-size snapshot.
@@ -235,8 +235,8 @@ mod tests {
     use crate::features::module_runtime::test_support::MockCanvasFactory;
     use crate::features::render::layout_engine::domain::{NodePath, SurfaceSpace};
     use crate::features::render::styling::domain::ComputedStyle;
-    use crate::shared::canvas::ports::text::TextMeasurer;
-    use crate::shared::primitives::geometry::{Rect, Size};
+    use cranky_canvas::ports::text::TextMeasurer;
+    use cranky_primitives::geometry::{Rect, Size};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -357,7 +357,7 @@ mod tests {
     /// forever, so the gate never opened and the popup never appeared.
     #[test]
     fn test_cached_layout_recomputes_when_child_sizes_change() {
-        use crate::shared::primitives::{ChildReport, ModuleKey, ModuleName};
+        use cranky_primitives::{ChildReport, ModuleKey, ModuleName};
 
         let mut layouts = CachedLayouts::new();
         let content = text_node("popup with an embedded calendar");
@@ -406,7 +406,7 @@ mod tests {
         let mut canvas_factory = MockCanvasFactory;
         let mut cache = HashMap::new();
         let monitor_id = MonitorId::new("DP-1");
-        let logs = crate::test_utils::capture_logs(|| {
+        let logs = cranky_test_utils::capture_logs(|| {
             let engine = FloatingEngine {
                 engine: &mut FailingEngine,
                 cache: &mut cache,

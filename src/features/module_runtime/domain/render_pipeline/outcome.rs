@@ -2,9 +2,9 @@
 //! layouts and any size change.
 use super::floating_phase::{FloatingHold, FloatingLayouts, PopupRenderLayout};
 use crate::features::render::layout_engine::domain::RenderNode;
-use crate::shared::primitives::ChildModuleLayout;
-use crate::shared::primitives::geometry::{Position, Scale, Size};
-use crate::shared::primitives::render::RenderBuffer;
+use cranky_primitives::ChildModuleLayout;
+use cranky_primitives::geometry::{Position, Scale, Size};
+use cranky_primitives::render::RenderBuffer;
 
 /// Value Object representing a module size transition.
 #[derive(Debug, Clone, PartialEq, Eq)]

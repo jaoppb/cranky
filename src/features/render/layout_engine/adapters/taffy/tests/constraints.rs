@@ -7,8 +7,8 @@ use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use crate::features::render::layout_engine::domain::{LayoutRoot, StyledNode};
 use crate::features::render::layout_engine::ports::LayoutEnginePort;
 use crate::features::render::styling::domain::{ComputedStyle, CssLength, GridTrack};
-use crate::shared::primitives::SizeConstraint;
-use crate::shared::primitives::geometry::{Position, Size};
+use cranky_primitives::SizeConstraint;
+use cranky_primitives::geometry::{Position, Size};
 
 #[test]
 fn test_size_constraint_pins_one_axis_and_leaves_the_other_intrinsic() {

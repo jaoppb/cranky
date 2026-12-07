@@ -2,7 +2,7 @@
 use super::support::api_state;
 use crate::adapters::scripting::adapters::lua::LuaMonitor;
 use crate::adapters::scripting::adapters::test_support::{file_appears, marker_path};
-use crate::shared::primitives::{MonitorFocus, MonitorId, ScriptMonitorInfo};
+use cranky_primitives::{MonitorFocus, MonitorId, ScriptMonitorInfo};
 
 #[test]
 fn test_lua_sys_exec_runs_the_command_in_a_shell() {

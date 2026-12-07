@@ -1,0 +1,17 @@
+//! Serde DTOs mirroring `config.toml`, each converting into its domain config type.
+mod margin;
+mod module;
+pub mod root;
+mod style;
+#[cfg(test)]
+mod tests;
+#[cfg(test)]
+mod tests_config;
+#[cfg(test)]
+mod tests_defaults;
+
+#[cfg(test)]
+use margin::*;
+pub use root::ConfigDto;
+#[cfg(test)]
+use style::*;

@@ -3,7 +3,7 @@
 use crate::features::render::vdom::domain::{
     InteractionContext, NodePath, NodeRef, SurfaceSpace, VNode, resolve_segment,
 };
-use crate::shared::primitives::MonitorFocus;
+use cranky_primitives::MonitorFocus;
 
 /// The three interaction refs, pre-resolved into concrete absolute
 /// `NodePath`s against one specific tree (`None` if a ref's keyed anchor no

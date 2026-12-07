@@ -10,11 +10,11 @@ use crate::features::render::styling::domain::{
 use crate::features::render::vdom::domain::{
     ElementSelectors, ImageContent, Interactions, ProgressBar, TextContent, VNode,
 };
-use crate::shared::canvas::ports::canvas::RecordingCanvas;
-use crate::shared::canvas::ports::text::TextFont;
-use crate::shared::canvas::ports::text::TextMeasurer;
-use crate::shared::primitives::SizeConstraint;
-use crate::shared::primitives::geometry::{Position, Size};
+use cranky_canvas::ports::canvas::RecordingCanvas;
+use cranky_canvas::ports::text::TextFont;
+use cranky_canvas::ports::text::TextMeasurer;
+use cranky_primitives::SizeConstraint;
+use cranky_primitives::geometry::{Position, Size};
 
 struct DummyMeasurer;
 impl TextMeasurer for DummyMeasurer {

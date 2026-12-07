@@ -6,8 +6,8 @@ use crate::features::render::styling::domain::{
     ClassName, ComputedStyle, ElementIdentity, ElementQuery, InheritedStyle, StyleSheetName,
 };
 use crate::features::render::styling::ports::{CssParserPort, ParsedStyleSheetPort};
-use crate::shared::canvas::ports::canvas::{CanvasCall, RecordingCanvas};
-use crate::shared::primitives::TextAlignment;
+use cranky_canvas::ports::canvas::{CanvasCall, RecordingCanvas};
+use cranky_primitives::TextAlignment;
 
 /// The sheet `css` parses into under the stylesheet name `name`, failing the test on a parse
 /// error.
@@ -40,12 +40,12 @@ pub(super) fn painted_texts(laid_out: &RenderNode) -> Vec<(String, TextAlignment
     let mut canvas = RecordingCanvas::default();
     laid_out.render_to_canvas(&mut canvas);
     canvas
-        .calls
-        .into_iter()
+        .calls()
+        .iter()
         .filter_map(|call| match call {
             CanvasCall::Text {
                 text, alignment, ..
-            } => Some((text, alignment)),
+            } => Some((text.clone(), *alignment)),
             CanvasCall::Rect { .. } | CanvasCall::Border { .. } | CanvasCall::Image { .. } => None,
         })
         .collect()

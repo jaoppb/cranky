@@ -6,11 +6,11 @@ use crate::features::module_runtime::ports::DynSurfaceManager;
 use crate::features::module_runtime::ports::{AnyModulePort, LayoutEventSender, ModuleHandles};
 use crate::features::render::layout_engine::domain::DisplayCommandSender;
 use crate::features::render::vdom::domain::UiCommandSender;
-use crate::shared::canvas::ports::canvas::CanvasFactory;
-use crate::shared::events::signals::SignalHub;
+use cranky_canvas::ports::canvas::CanvasFactory;
+use cranky_events::signals::SignalHub;
 #[cfg(test)]
-use crate::shared::primitives::ModuleInstanceId;
-use crate::shared::primitives::{ChildBounds, LayoutSurface, ModuleId, MonitorId};
+use cranky_primitives::ModuleInstanceId;
+use cranky_primitives::{ChildBounds, LayoutSurface, ModuleId, MonitorId};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::watch;
@@ -23,7 +23,7 @@ pub(crate) struct ModuleContext<
     identity: ModuleIdentity,
     handles: ModuleHandles<LS, DS, US>,
     layout_rx: watch::Receiver<HashMap<MonitorId, ChildBounds>>,
-    pointer_rx: crate::shared::events::core::PointerInbox,
+    pointer_rx: cranky_events::core::PointerInbox,
 }
 
 impl<
@@ -115,7 +115,7 @@ impl<
         &mut self,
     ) -> (
         &mut watch::Receiver<HashMap<MonitorId, ChildBounds>>,
-        &mut crate::shared::events::core::PointerInbox,
+        &mut cranky_events::core::PointerInbox,
     ) {
         (&mut self.layout_rx, &mut self.pointer_rx)
     }
@@ -179,10 +179,10 @@ mod tests {
     use crate::features::render::styling::adapters::fs_loader::CompositeStyleResolver;
     use crate::features::render::vdom::adapters::DefaultVdomDiffAdapter;
     use crate::features::render::vdom::domain::{ElementSelectors, Interactions, UiCommand, VNode};
-    use crate::shared::config::domain::Config;
-    use crate::shared::events::signals::{HyprlandState, SignalKind};
-    use crate::shared::primitives::SizeConstraint;
-    use crate::shared::primitives::geometry::{Position, Rect, Size};
+    use cranky_config::domain::Config;
+    use cranky_events::signals::{HyprlandState, SignalKind};
+    use cranky_primitives::SizeConstraint;
+    use cranky_primitives::geometry::{Position, Rect, Size};
 
     /// What a test fixture's event loop sends, kept so the channels stay open.
     struct Receivers {
@@ -215,19 +215,19 @@ mod tests {
     fn hyprland_with(monitors: &[&'static str]) -> HyprlandState {
         let mut monitors_map = std::collections::BTreeMap::new();
         for monitor in monitors {
-            let name = crate::shared::events::state::workspaces::MonitorName::new(*monitor);
+            let name = cranky_events::state::workspaces::MonitorName::new(*monitor);
             monitors_map.insert(
                 name.clone(),
-                crate::shared::events::state::workspaces::Monitor::new(
+                cranky_events::state::workspaces::Monitor::new(
                     name,
-                    crate::shared::events::state::workspaces::WorkspaceId::new(1),
+                    cranky_events::state::workspaces::WorkspaceId::new(1),
                     None,
                 ),
             );
         }
         let focused = monitors
             .first()
-            .map(|monitor| crate::shared::events::state::workspaces::MonitorName::new(*monitor));
+            .map(|monitor| cranky_events::state::workspaces::MonitorName::new(*monitor));
         HyprlandState::new(std::collections::BTreeMap::new(), monitors_map, focused)
     }
 
@@ -246,7 +246,7 @@ mod tests {
         for monitor in monitors {
             scales.insert(
                 MonitorId::new(*monitor),
-                crate::shared::primitives::geometry::Scale::new(1.0),
+                cranky_primitives::geometry::Scale::new(1.0),
             );
         }
         hub.monitor_scales_tx().send(scales).unwrap();
@@ -390,7 +390,7 @@ mod tests {
 
     #[test]
     fn test_module_actor_measure_and_render_all() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let id = ModuleId::new(1);
             let fixture = TestFixtureBuilder::new(id)
                 .with_monitors(&["DP-1"])
@@ -417,7 +417,7 @@ mod tests {
 
     #[test]
     fn test_suspended_monitor_is_excluded_after_its_rect_is_withdrawn() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             // Decision 14: a monitor this *embedded* actor has already rendered
             // on (it's in `render_trees`) must not be rediscovered via the
             // Wayland bootstrap path once its rect disappears — that's what
@@ -476,19 +476,17 @@ mod tests {
     }
 
     /// A left click at (5, 5) on the bar of DP-1.
-    fn bar_click() -> crate::shared::events::core::InteractionEvent {
-        crate::shared::events::core::InteractionEvent::Pointer(
-            crate::shared::events::core::PointerEvent::Click {
-                surface: crate::shared::events::core::SurfaceKind::Bar,
-                button: crate::shared::events::core::PointerButton::Left,
-                pos: crate::shared::primitives::geometry::Position::new(5, 5),
-            },
-        )
+    fn bar_click() -> cranky_events::core::InteractionEvent {
+        cranky_events::core::InteractionEvent::Pointer(cranky_events::core::PointerEvent::Click {
+            surface: cranky_events::core::SurfaceKind::Bar,
+            button: cranky_events::core::PointerButton::Left,
+            pos: cranky_primitives::geometry::Position::new(5, 5),
+        })
     }
 
     #[test]
     fn test_module_actor_lifecycle() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let id = ModuleId::new(2);
             let fixture = TestFixtureBuilder::new(id)
                 .with_monitors(&["DP-1"])
@@ -501,7 +499,7 @@ mod tests {
 
             let hub = &fixture.hub;
             hub.time_tx().send(cranky_time::LocalTime::utc(0)).unwrap();
-            let systray = crate::shared::events::state::systray::SystrayState::default();
+            let systray = cranky_events::state::systray::SystrayState::default();
             hub.systray_tx().send(systray).unwrap();
             let _ = hub
                 .pointer_router()
@@ -516,7 +514,7 @@ mod tests {
 
     #[test]
     fn test_module_actor_renders_monitor_unknown_to_hyprland() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             // Wayland is the sole discovery source: a monitor `monitor_scales`
             // knows about renders even before Hyprland has announced it (the
             // capture that motivated this showed monitoraddedv2 arriving after
@@ -527,7 +525,7 @@ mod tests {
             let mut scales = fixture.hub.monitor_scales_rx().borrow().clone();
             scales.insert(
                 MonitorId::new("DP-2"),
-                crate::shared::primitives::geometry::Scale::new(1.0),
+                cranky_primitives::geometry::Scale::new(1.0),
             );
             fixture.hub.monitor_scales_tx().send(scales).unwrap();
             fixture.layout_tx.send(bounds_on("DP-2", 10, 10)).unwrap();
@@ -547,7 +545,7 @@ mod tests {
 
     #[test]
     fn test_module_actor_does_not_render_monitor_known_only_via_layout() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             // The mirror image of the above: a monitor appearing only in the
             // layout watch (no monitor_scales entry) is not rendered for.
             // Layout is a consequence of Wayland surfaces existing, not a
@@ -565,7 +563,7 @@ mod tests {
 
     #[test]
     fn test_module_actor_skips_pipeline_when_vdom_unchanged() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let node = VNode::new_text(
                 crate::features::render::vdom::domain::TextContent::new("unchanged".to_string()),
                 ElementSelectors::default(),
@@ -597,9 +595,9 @@ mod tests {
     fn clock_container() -> VNode {
         let child_node = VNode::new_module(
             crate::features::render::vdom::domain::ModuleParams::new(
-                crate::shared::primitives::ModuleName::new("clock"),
+                cranky_primitives::ModuleName::new("clock"),
                 None,
-                crate::shared::primitives::ModuleOptions::default(),
+                cranky_primitives::ModuleOptions::default(),
             ),
             ElementSelectors::default(),
             Interactions::default(),
@@ -612,12 +610,10 @@ mod tests {
     }
 
     /// Child sizes in which `clock` reported 80x24 on DP-1.
-    fn clock_sizes() -> HashMap<MonitorId, crate::shared::primitives::ChildSizesMap> {
-        let mut mon_map = crate::shared::primitives::ChildSizesMap::new();
+    fn clock_sizes() -> HashMap<MonitorId, cranky_primitives::ChildSizesMap> {
+        let mut mon_map = cranky_primitives::ChildSizesMap::new();
         mon_map.insert(
-            crate::shared::primitives::ModuleKey::from_name(
-                crate::shared::primitives::ModuleName::new("clock"),
-            ),
+            cranky_primitives::ModuleKey::from_name(cranky_primitives::ModuleName::new("clock")),
             Size::new(80, 24),
         );
         HashMap::from([(MonitorId::new("DP-1"), mon_map)])
@@ -629,7 +625,7 @@ mod tests {
     ) -> Option<(
         ModuleId,
         MonitorId,
-        Vec<crate::shared::primitives::ChildModuleLayout>,
+        Vec<cranky_primitives::ChildModuleLayout>,
     )> {
         sent.try_iter().find_map(|event| match event {
             LayoutEvent::ContainerLayoutsCalculated {
@@ -643,7 +639,7 @@ mod tests {
 
     #[test]
     fn test_container_module_emits_container_layouts_calculated() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let id = ModuleId::new(0);
             let fixture = TestFixtureBuilder::new(id)
                 .with_monitors(&["DP-1"])

@@ -8,9 +8,9 @@ use crate::features::render::styling::domain::grid_types::{
     DisplayMode, GridAutoFlow, GridLinePlacement, GridTrack,
 };
 use crate::features::render::styling::domain::values::{CssLength, FlexGrow, FlexShrink, Opacity};
-use crate::shared::config::domain::{BorderRadius, BorderSize, FontFamily, FontSize};
-use crate::shared::primitives::TextAlign;
-use crate::shared::primitives::color::DrawingColor;
+use cranky_config::domain::{BorderRadius, BorderSize, FontFamily, FontSize};
+use cranky_primitives::TextAlign;
+use cranky_primitives::color::DrawingColor;
 
 impl ComputedStyle {
     pub(crate) fn set_background(&mut self, background: DrawingColor) {

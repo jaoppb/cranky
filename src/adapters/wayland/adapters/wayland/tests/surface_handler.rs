@@ -10,11 +10,11 @@ use crate::adapters::wayland::adapters::wayland::tests::fixture::{
 };
 use crate::adapters::wayland::ports::DisplayServerError;
 use crate::features::module_runtime::ports::SurfaceParent;
-use crate::shared::config::domain::PopupEmbed;
-use crate::shared::primitives::geometry::{Position, Size};
-use crate::shared::primitives::render::RenderBuffer;
-use crate::shared::primitives::render::{ModuleFrame, PlacedBuffer};
-use crate::shared::primitives::{ModuleId, MonitorId};
+use cranky_config::domain::PopupEmbed;
+use cranky_primitives::geometry::{Position, Size};
+use cranky_primitives::render::RenderBuffer;
+use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
+use cranky_primitives::{ModuleId, MonitorId};
 
 /// `wl_subsurface.set_position`.
 const SET_POSITION: u16 = 1;

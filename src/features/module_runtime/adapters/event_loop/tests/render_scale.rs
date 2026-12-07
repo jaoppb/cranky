@@ -10,8 +10,8 @@ use crate::features::render::layout_engine::domain::{DisplayCommand, ShowFloatin
 use crate::features::render::vdom::domain::{
     ElementSelectors, Interactions, PopupSpec, TextContent, VNode,
 };
-use crate::shared::primitives::MonitorId;
-use crate::shared::primitives::geometry::{Position, Rect, Scale, Size};
+use cranky_primitives::MonitorId;
+use cranky_primitives::geometry::{Position, Rect, Scale, Size};
 
 /// A text node reading `label`, with no selectors or interactions.
 fn text(label: &str) -> VNode {

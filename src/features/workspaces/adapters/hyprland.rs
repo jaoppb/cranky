@@ -9,9 +9,9 @@ use crate::features::workspaces::ports::{
     WindowManagerError, WindowManagerPort, WindowManagerState,
 };
 #[cfg(test)]
-use crate::shared::events::signals::HyprlandState;
-use crate::shared::events::signals::SignalHub;
-use crate::shared::events::state::workspaces::{Monitor, MonitorName, Workspace, WorkspaceId};
+use cranky_events::signals::HyprlandState;
+use cranky_events::signals::SignalHub;
+use cranky_events::state::workspaces::{Monitor, MonitorName, Workspace, WorkspaceId};
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
@@ -26,7 +26,7 @@ pub(crate) struct HyprlandAdapter {
 
 impl HyprlandAdapter {
     #[must_use]
-    pub(crate) fn new(app_env: std::sync::Arc<crate::shared::env::domain::AppEnvironment>) -> Self {
+    pub(crate) fn new(app_env: std::sync::Arc<cranky_env::domain::AppEnvironment>) -> Self {
         Self {
             provider: Arc::new(RealHyprlandProvider::new(app_env)),
         }
@@ -152,14 +152,12 @@ pub(crate) trait HyprlandProvider: Send + Sync {
 }
 
 pub(super) struct RealHyprlandProvider {
-    app_env: std::sync::Arc<crate::shared::env::domain::AppEnvironment>,
+    app_env: std::sync::Arc<cranky_env::domain::AppEnvironment>,
 }
 
 impl RealHyprlandProvider {
     #[must_use]
-    pub(crate) const fn new(
-        app_env: std::sync::Arc<crate::shared::env::domain::AppEnvironment>,
-    ) -> Self {
+    pub(crate) const fn new(app_env: std::sync::Arc<cranky_env::domain::AppEnvironment>) -> Self {
         Self { app_env }
     }
 }
@@ -191,7 +189,7 @@ impl HyprlandProvider for RealHyprlandProvider {
 
 fn query_socket(
     command: &str,
-    app_env: &crate::shared::env::domain::AppEnvironment,
+    app_env: &cranky_env::domain::AppEnvironment,
 ) -> Result<String, HyprError> {
     let signature = app_env
         .hyprland_instance_signature()
@@ -230,17 +228,15 @@ mod tests {
 
     #[test]
     fn test_real_provider_paths() {
-        let app_env = std::sync::Arc::new(crate::shared::env::domain::AppEnvironment::new(
-            crate::shared::env::domain::BaseDirectories::new(
-                crate::shared::env::domain::XdgDirs::new(
-                    crate::shared::env::domain::XdgCacheHome::new(std::path::PathBuf::from("/")),
-                    crate::shared::env::domain::CrankyConfigDir::new(std::path::PathBuf::from(
-                        "/.config/cranky",
-                    )),
-                    crate::shared::env::domain::XdgRuntimeDir::new(std::path::PathBuf::from("/")),
-                ),
-            ),
-            crate::shared::env::domain::RustLog::new(String::new()),
+        let app_env = std::sync::Arc::new(cranky_env::domain::AppEnvironment::new(
+            cranky_env::domain::BaseDirectories::new(cranky_env::domain::XdgDirs::new(
+                cranky_env::domain::XdgCacheHome::new(std::path::PathBuf::from("/")),
+                cranky_env::domain::CrankyConfigDir::new(std::path::PathBuf::from(
+                    "/.config/cranky",
+                )),
+                cranky_env::domain::XdgRuntimeDir::new(std::path::PathBuf::from("/")),
+            )),
+            cranky_env::domain::RustLog::new(String::new()),
             None,
         ));
         let provider = RealHyprlandProvider::new(app_env);

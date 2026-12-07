@@ -1,8 +1,8 @@
 use crate::adapters::wayland::adapters::wayland::tests::fixture::environment_with_runtime_dir;
-use crate::shared::env::domain::AppEnvironment;
-use crate::shared::primitives::geometry::{Position, Size};
-use crate::shared::primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
-use crate::shared::primitives::{ModuleId, MonitorId};
+use cranky_env::domain::AppEnvironment;
+use cranky_primitives::geometry::{Position, Size};
+use cranky_primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
+use cranky_primitives::{ModuleId, MonitorId};
 use std::collections::HashMap;
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
@@ -15,8 +15,8 @@ use crate::adapters::wayland::adapters::wayland::command::SurfaceCommand;
 use crate::adapters::wayland::adapters::wayland::state::WaylandState;
 use crate::adapters::wayland::adapters::wayland::surface_handler::handle_cmd;
 use crate::adapters::wayland::ports::DisplayServerPort;
-use crate::shared::config::domain::Config;
-use crate::shared::events::signals::SignalHub;
+use cranky_config::domain::Config;
+use cranky_events::signals::SignalHub;
 
 /// An environment whose home, cache and runtime directories are `/tmp`.
 fn tmp_environment() -> Arc<AppEnvironment> {
@@ -25,7 +25,7 @@ fn tmp_environment() -> Arc<AppEnvironment> {
 
 #[test]
 fn test_wayland_state_initialization() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let (command_tx, _) = tokio::sync::mpsc::channel(10);
         let hub = Arc::new(SignalHub::new(Config::default()));
         let state = WaylandState::new(hub, command_tx, tmp_environment());
@@ -61,7 +61,7 @@ fn unserved_adapter(hub: &Arc<SignalHub>) -> WaylandAdapter {
 
 #[test]
 fn test_wayland_adapter_methods() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let hub = Arc::new(SignalHub::new(Config::default()));
         let mut adapter = unserved_adapter(&hub);
 
@@ -95,15 +95,15 @@ fn test_wayland_output_scale_broadcast() {
 
     let mut scales = scales_rx.borrow().clone();
     scales.insert(
-        crate::shared::primitives::MonitorId::new("eDP-1"),
-        crate::shared::primitives::geometry::Scale::new(2.0),
+        cranky_primitives::MonitorId::new("eDP-1"),
+        cranky_primitives::geometry::Scale::new(2.0),
     );
     hub.monitor_scales_tx().send(scales).unwrap();
 
     assert_eq!(
         scales_rx
             .borrow()
-            .get(&crate::shared::primitives::MonitorId::new("eDP-1")),
-        Some(&crate::shared::primitives::geometry::Scale::new(2.0))
+            .get(&cranky_primitives::MonitorId::new("eDP-1")),
+        Some(&cranky_primitives::geometry::Scale::new(2.0))
     );
 }

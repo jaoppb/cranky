@@ -3,7 +3,7 @@ use super::batch::drain_batch;
 use super::resync::{Resyncer, fetch_initial_state, publish_if_changed};
 use super::{LineOutcome, log_read_failed, log_socket_closed};
 use crate::features::workspaces::ports::WindowManagerPort;
-use crate::shared::events::signals::HyprlandState;
+use cranky_events::signals::HyprlandState;
 use std::io::{BufRead, BufReader};
 use std::os::unix::net::UnixStream;
 use std::time::Duration;

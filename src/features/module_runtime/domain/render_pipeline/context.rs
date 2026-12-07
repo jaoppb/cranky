@@ -8,9 +8,9 @@ use crate::features::render::layout_engine::ports::LayoutEnginePort;
 use crate::features::render::styling::ports::StyleResolverPort;
 use crate::features::render::vdom::domain::{InteractionContext, VNode};
 use crate::features::render::vdom::ports::VdomDiffPort;
-use crate::shared::canvas::ports::canvas::CanvasFactory;
-use crate::shared::primitives::geometry::{Rect, Scale};
-use crate::shared::primitives::{ChildSizesMap, ModuleKey, MonitorId, SizeConstraint};
+use cranky_canvas::ports::canvas::CanvasFactory;
+use cranky_primitives::geometry::{Rect, Scale};
+use cranky_primitives::{ChildSizesMap, ModuleKey, MonitorId, SizeConstraint};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 

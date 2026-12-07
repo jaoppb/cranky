@@ -7,10 +7,8 @@ use crate::features::render::vdom::domain::{
     ElementSelectors, ImageContent, Interactions, ModuleParams, NodeId, Patch, ProgressBar,
     TextContent, VNode,
 };
-use crate::shared::primitives::geometry::Size;
-use crate::shared::primitives::{
-    BinaryData, DynamicValue, ModuleInstanceId, ModuleName, ModuleOptions,
-};
+use cranky_primitives::geometry::Size;
+use cranky_primitives::{BinaryData, DynamicValue, ModuleInstanceId, ModuleName, ModuleOptions};
 use std::collections::HashMap;
 
 /// A progress node at `value` filling along `orientation`.

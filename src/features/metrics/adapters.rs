@@ -1,10 +1,8 @@
 //! The `sysinfo`-backed sampler that gathers a `MetricsState` every update interval and
 //! sends it on the hub's metrics channel.
-use crate::shared::config::domain::{
-    CpuMode, DiskMode, MetricsConfig, NetworkMode, TemperatureMode,
-};
-use crate::shared::events::signals::SignalHub;
-use crate::shared::events::state::metrics::{
+use cranky_config::domain::{CpuMode, DiskMode, MetricsConfig, NetworkMode, TemperatureMode};
+use cranky_events::signals::SignalHub;
+use cranky_events::state::metrics::{
     CpuMetrics, CpuSample, CreateMetricsCommand, DeviceMetrics, DiskMetric, DiskName, DiskSpace,
     InterfaceTraffic, Link, MemoryBytes, MemoryMetrics, MemoryUsage, MetricsState, MountPoint,
     NetworkMetrics, NetworkSpeed, RawSensor, SystemMetrics, ThermalReadings, network_rates,
@@ -275,8 +273,8 @@ fn thermal_readings(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::config::domain::Config;
-    use crate::shared::config::domain::TemperatureMode;
+    use cranky_config::domain::Config;
+    use cranky_config::domain::TemperatureMode;
 
     #[test]
     fn test_sysinfo_adapter_gather_metrics_all_enabled() {
@@ -319,7 +317,7 @@ mod tests {
     }
 
     /// The `(total, available, used)` bytes of `disk`, as scripts see them.
-    fn space_of(disk: &crate::shared::events::state::metrics::DiskMetric) -> (u64, u64, u64) {
+    fn space_of(disk: &cranky_events::state::metrics::DiskMetric) -> (u64, u64, u64) {
         let json = serde_json::to_value(disk).unwrap();
         let bytes = |key: &str| json[key].as_u64().unwrap();
         (
@@ -334,10 +332,10 @@ mod tests {
         let config = MetricsConfig::default();
         let state = SysinfoSources::new().gather(&config);
 
-        let readings = (state.network_tx.value(), state.network_rx.value());
+        let readings = (state.network_tx().value(), state.network_rx().value());
         assert_eq!(readings, (0, 0));
-        assert_eq!((state.disks.len(), state.temperature), (0, None));
-        assert_eq!(state.config, config);
+        assert_eq!((state.disks().len(), state.temperature()), (0, None));
+        assert_eq!(state.config(), &config);
     }
 
     #[test]
@@ -346,11 +344,11 @@ mod tests {
         host.refresh_memory();
         let state = SysinfoSources::new().gather(&MetricsConfig::default());
 
-        let totals = (state.memory_total.value(), state.swap_total.value());
+        let totals = (state.memory_total().value(), state.swap_total().value());
         assert_eq!(totals, (host.total_memory(), host.total_swap()));
-        assert!(state.memory_used.value() > 0);
-        assert!(state.memory_used.value() <= state.memory_total.value());
-        assert!(state.swap_used.value() <= state.swap_total.value());
+        assert!(state.memory_used().value() > 0);
+        assert!(state.memory_used().value() <= state.memory_total().value());
+        assert!(state.swap_used().value() <= state.swap_total().value());
     }
 
     #[test]
@@ -360,10 +358,10 @@ mod tests {
         let state = sources.gather(&config);
         let cores = sources.sys.cpus().len();
 
-        let expected = vec![crate::shared::events::state::metrics::CpuUsage::new(0.0); cores];
+        let expected = vec![cranky_events::state::metrics::CpuUsage::new(0.0); cores];
         assert!(cores > 0);
-        assert_eq!(state.per_core, expected);
-        assert_eq!(state.cpu_usage.value().to_bits(), 0.0_f32.to_bits());
+        assert_eq!(state.per_core(), expected);
+        assert_eq!(state.cpu_usage().value().to_bits(), 0.0_f32.to_bits());
     }
 
     /// Says on stderr that a host test checked nothing real when the host has no `what`
@@ -381,8 +379,8 @@ mod tests {
         let fresh = Disks::new_with_refreshed_list();
         say_if_vacuous(fresh.list().len(), "disk");
 
-        assert_eq!(state.disks.len(), fresh.list().len());
-        for (metric, disk) in state.disks.iter().zip(fresh.list()) {
+        assert_eq!(state.disks().len(), fresh.list().len());
+        for (metric, disk) in state.disks().iter().zip(fresh.list()) {
             let (total, available, used) = space_of(metric);
             assert_eq!(metric.name().as_str(), disk.name().to_string_lossy());
             assert_eq!(
@@ -396,7 +394,7 @@ mod tests {
             let fresh_used = disk.total_space().saturating_sub(disk.available_space());
             assert!(available.abs_diff(disk.available_space()) <= available.abs_diff(fresh_used));
         }
-        assert_eq!((state.network_tx.value(), state.temperature), (0, None));
+        assert_eq!((state.network_tx().value(), state.temperature()), (0, None));
     }
 
     #[test]
@@ -412,14 +410,14 @@ mod tests {
         let (selected, sensors) = expected.into_parts();
         say_if_vacuous(sensors.len(), "plausible sensor reading");
 
-        assert_eq!(state.temperature.is_some(), selected.is_some());
-        assert_eq!(state.sensors.len(), sensors.len());
-        assert_eq!(state.disks.len(), 0);
+        assert_eq!(state.temperature().is_some(), selected.is_some());
+        assert_eq!(state.sensors().len(), sensors.len());
+        assert_eq!(state.disks().len(), 0);
     }
 
     #[test]
     fn test_sysinfo_adapter_start() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let config: MetricsConfig = serde_json::from_value(serde_json::json!({
                 "update_interval_ms": 10
             }))
@@ -441,7 +439,7 @@ mod tests {
     /// as the channel is open.
     #[test]
     fn test_sysinfo_adapter_keeps_sampling_every_interval() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let config: MetricsConfig = serde_json::from_value(serde_json::json!({
                 "update_interval_ms": 10
             }))
@@ -470,7 +468,7 @@ mod tests {
     /// ends on its own.
     #[test]
     fn test_sampler_ends_once_the_hub_and_every_receiver_are_dropped() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let config = config_from(serde_json::json!({ "update_interval_ms": 10 }));
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut rx = hub.metrics_rx();
@@ -532,7 +530,7 @@ mod tests_network {
 #[cfg(test)]
 mod tests_readings {
     use super::*;
-    use crate::shared::events::state::metrics::{CpuUsage, Link, Temperature};
+    use cranky_events::state::metrics::{CpuUsage, Link, Temperature};
 
     /// A config with only `key` set to `mode`, every other setting at its default.
     fn config_with(key: &str, mode: &str) -> MetricsConfig {

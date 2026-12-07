@@ -243,9 +243,9 @@ mod dispatch_registry_tests {
     use crate::adapters::wayland::adapters::wayland::tests::fixture::Fake;
     use crate::adapters::wayland::adapters::wayland::tests::fixture::wire::id;
     use crate::features::render::layout_engine::domain::DisplayCommand;
-    use crate::shared::config::domain::PopupEmbed;
-    use crate::shared::primitives::geometry::Scale;
-    use crate::shared::primitives::{ModuleId, MonitorId};
+    use cranky_config::domain::PopupEmbed;
+    use cranky_primitives::geometry::Scale;
+    use cranky_primitives::{ModuleId, MonitorId};
     use wayland_client::Proxy;
     use wayland_client::protocol::wl_registry::{self, WlRegistry};
 
@@ -341,7 +341,7 @@ mod dispatch_registry_tests {
     /// releases the output, forgets its scale and asks for a render.
     #[test]
     fn removed_output_loses_its_bar_and_its_scale() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let fake = Fake::new();
             let (mut state, released) = with_output_bar(&fake);
             let (command_tx, mut command_rx) = tokio::sync::mpsc::channel(1);
@@ -367,7 +367,7 @@ mod dispatch_registry_tests {
     /// an unnamed output leaves the published scales alone.
     #[test]
     fn removed_unknown_or_unnamed_output_keeps_the_scales() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let fake = Fake::new();
             let mut state = fake.state(PopupEmbed::Composite);
             state.outputs.push(fake.output_info(7, ""));
@@ -384,7 +384,7 @@ mod dispatch_registry_tests {
     /// published scales alone.
     #[test]
     fn removed_output_without_a_published_scale_keeps_the_scales() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let fake = Fake::new();
             let mut state = fake.state(PopupEmbed::Composite);
             state.outputs.push(fake.output_info(7, "DP-1"));
@@ -401,8 +401,8 @@ mod dispatch_objects_tests {
     use crate::adapters::wayland::adapters::shm::BufferUserData;
     use crate::adapters::wayland::adapters::wayland::state::WaylandState;
     use crate::adapters::wayland::adapters::wayland::tests::fixture::Fake;
-    use crate::shared::config::domain::PopupEmbed;
-    use crate::shared::primitives::geometry::Size;
+    use cranky_config::domain::PopupEmbed;
+    use cranky_primitives::geometry::Size;
     use wayland_client::protocol::wl_buffer::{self, WlBuffer};
     use wayland_client::{Dispatch, Proxy};
 

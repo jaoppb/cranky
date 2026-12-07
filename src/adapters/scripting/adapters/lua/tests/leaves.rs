@@ -1,7 +1,7 @@
 //! `ui.text`, `ui.progress`, `ui.rect` and `ui.image` in their positional and table forms.
 use super::support::{class_names, eval_node, text_of};
 use crate::features::render::vdom::domain::{NodeTag, VNodeKind};
-use crate::shared::primitives::geometry::Size;
+use cranky_primitives::geometry::Size;
 
 #[test]
 fn test_lua_text_of_a_scalar_takes_its_text_and_class() {

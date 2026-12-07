@@ -5,8 +5,8 @@ use crate::adapters::scripting::adapters::lua::LuaModule;
 use crate::adapters::scripting::adapters::test_support::hub_with_monitors;
 use crate::features::module_runtime::ports::{AnyModulePort, ModuleInitError};
 use crate::features::render::vdom::domain::{NodeTag, VNode};
-use crate::shared::config::domain::{Config, ModuleConfig};
-use crate::shared::primitives::{FunctionName, ModuleOptions, MonitorId};
+use cranky_config::domain::{Config, ModuleConfig};
+use cranky_primitives::{FunctionName, ModuleOptions, MonitorId};
 
 /// A Lua module running `source`, initialised with the default configuration.
 fn init_module(name: &str, source: &str) -> Result<LuaModule, ModuleInitError> {
@@ -142,8 +142,8 @@ fn test_lua_refresh_survives_a_failed_sync() {
     "#;
     let mut module = init_module("read_only", source).unwrap();
     let hub = hub_with_monitors();
-    module.refresh(&hub, &[crate::shared::events::signals::SignalKind::Time]);
+    module.refresh(&hub, &[cranky_events::signals::SignalKind::Time]);
     assert_eq!(text_of(&module.render(&MonitorId::new("DP-1"))), "false");
-    module.refresh(&hub, &[crate::shared::events::signals::SignalKind::Mpris]);
+    module.refresh(&hub, &[cranky_events::signals::SignalKind::Mpris]);
     assert_eq!(text_of(&module.render(&MonitorId::new("DP-1"))), "true");
 }

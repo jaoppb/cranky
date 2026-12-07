@@ -5,7 +5,7 @@ use crate::adapters::wayland::ports::DisplayServerPort;
 use crate::app::commands::SystemCommand;
 use crate::features::control::domain::{ControlCommand, ControlRequest, ErrorCode, ErrorReply};
 use crate::features::render::styling::domain::StyleSheetName;
-use crate::shared::primitives::ModuleName;
+use cranky_primitives::ModuleName;
 use std::collections::HashSet;
 use tokio::sync::mpsc;
 
@@ -14,7 +14,7 @@ const BASE_SHEET: &str = "base";
 
 impl<
     R: crate::features::module_runtime::ports::ModuleRegistryPort<F, LS, DS, US, Snd> + 'static,
-    F: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
+    F: cranky_canvas::ports::canvas::CanvasFactory + 'static,
     LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
     DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
     US: crate::features::render::vdom::domain::UiCommandSender + 'static,

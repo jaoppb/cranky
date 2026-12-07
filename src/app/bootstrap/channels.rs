@@ -7,8 +7,8 @@ use crate::features::module_runtime::ports::{
 };
 use crate::features::render::layout_engine::domain::DisplayCommand;
 use crate::features::render::vdom::domain::UiCommand;
-use crate::shared::canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
-use crate::shared::events::signals::SignalHub;
+use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
+use cranky_events::signals::SignalHub;
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
@@ -97,7 +97,7 @@ impl BootChannels {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::config::domain::Config;
+    use cranky_config::domain::Config;
 
     #[test]
     fn test_every_channel_holds_a_hundred_messages() {

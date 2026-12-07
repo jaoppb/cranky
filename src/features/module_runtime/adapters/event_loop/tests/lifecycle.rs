@@ -7,8 +7,8 @@ use crate::features::render::layout_engine::domain::{
 };
 use crate::features::render::styling::domain::ComputedStyle;
 use crate::features::render::vdom::domain::{ElementSelectors, Interactions, TextContent, VNode};
-use crate::shared::primitives::geometry::{Position, Rect, Scale, Size};
-use crate::shared::primitives::{ModuleId, MonitorId};
+use cranky_primitives::geometry::{Position, Rect, Scale, Size};
+use cranky_primitives::{ModuleId, MonitorId};
 use std::sync::mpsc::Receiver;
 
 /// An event loop for module 42 rendering a plain rect, with the display commands it sends.

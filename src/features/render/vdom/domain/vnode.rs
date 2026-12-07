@@ -149,8 +149,8 @@ mod tests {
     use super::super::tag::TextContent;
     use super::*;
     use crate::features::render::vdom::domain::{ElementSelectors, ImageContent, Interactions};
-    use crate::shared::primitives::geometry::Size;
-    use crate::shared::primitives::{ModuleInstanceId, ModuleName, ModuleOptions};
+    use cranky_primitives::geometry::Size;
+    use cranky_primitives::{ModuleInstanceId, ModuleName, ModuleOptions};
     use std::collections::HashMap;
 
     #[test]
@@ -214,7 +214,7 @@ mod tests {
     fn clock_module_node() -> VNode {
         let opts = ModuleOptions::new(HashMap::from([(
             "format".to_string(),
-            crate::shared::primitives::DynamicValue::from("%H:%M"),
+            cranky_primitives::DynamicValue::from("%H:%M"),
         )]));
         let params = crate::features::render::vdom::domain::ModuleParams::new(
             ModuleName::new("clock"),

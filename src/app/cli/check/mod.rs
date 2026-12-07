@@ -1,7 +1,7 @@
 //! `config check`: validates the config, the modules it names and the style sheets they declare,
 //! and reports every problem found rather than the first.
 //!
-//! It loads through the code the bar runs ([`crate::shared::assets`], the script engines, the
+//! It loads through the code the bar runs ([`cranky_assets`], the script engines, the
 //! CSS parser), so what it accepts is what the bar accepts, and it never starts Wayland or
 //! D-Bus. A config that cannot be loaded ends the check there, since the modules to load are
 //! named by it. Modules the scripts embed at run time through `ui.module()` are not known
@@ -12,10 +12,10 @@ mod report;
 mod styles;
 
 use super::{Cli, CliError};
-use crate::shared::canvas::adapters::font::CosmicFontValidatorAdapter;
-use crate::shared::config::adapters::ConfigAdapter;
-use crate::shared::config::domain::Config;
-use crate::shared::env::domain::AppEnvironment;
+use cranky_canvas::adapters::font::CosmicFontValidatorAdapter;
+use cranky_config::adapters::ConfigAdapter;
+use cranky_config::domain::Config;
+use cranky_env::domain::AppEnvironment;
 pub(in crate::app) use report::Report;
 use report::{Kind, Problem};
 

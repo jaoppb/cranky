@@ -1,8 +1,8 @@
-use crate::shared::config::domain::ModuleConfig;
+use cranky_config::domain::ModuleConfig;
 
 use crate::features::module_runtime::ports::{AnyModulePort, ModuleRegistryPort};
 
-use crate::shared::primitives::{DynamicValue, ModuleId, ModuleOptions};
+use cranky_primitives::{DynamicValue, ModuleId, ModuleOptions};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -29,22 +29,19 @@ use std::collections::HashSet;
 /// `reload_module`) silently reset it back to `LayoutSurface::Bar`.
 #[derive(Debug, Clone)]
 struct ModuleSiteInfo {
-    key: crate::shared::primitives::ModuleKey,
+    key: cranky_primitives::ModuleKey,
     parent: Option<ModuleId>,
-    surface: crate::shared::primitives::LayoutSurface,
+    surface: cranky_primitives::LayoutSurface,
 }
 
 impl ModuleSiteInfo {
     /// The site of a module the configuration declares: keyed by its name
     /// alone, in its parent's bar tree.
-    const fn configured(
-        name: crate::shared::primitives::ModuleName,
-        parent: Option<ModuleId>,
-    ) -> Self {
+    const fn configured(name: cranky_primitives::ModuleName, parent: Option<ModuleId>) -> Self {
         Self {
-            key: crate::shared::primitives::ModuleKey::new(name, None),
+            key: cranky_primitives::ModuleKey::new(name, None),
             parent,
-            surface: crate::shared::primitives::LayoutSurface::Bar,
+            surface: cranky_primitives::LayoutSurface::Bar,
         }
     }
 
@@ -55,7 +52,7 @@ impl ModuleSiteInfo {
 
     #[cfg(test)]
     #[must_use]
-    const fn surface(&self) -> crate::shared::primitives::LayoutSurface {
+    const fn surface(&self) -> cranky_primitives::LayoutSurface {
         self.surface
     }
 }
@@ -72,7 +69,7 @@ pub(super) struct ModuleRegistry {
     module_configs: HashMap<ModuleId, ModuleConfig>,
     root_module: Option<ModuleId>,
     module_ids: Vec<ModuleId>,
-    name_to_ids: HashMap<crate::shared::primitives::ModuleName, Vec<ModuleId>>,
+    name_to_ids: HashMap<cranky_primitives::ModuleName, Vec<ModuleId>>,
     /// Every module site's durable facts, keyed by its `ModuleId`. The
     /// single source of truth for a site's key, parent and surface across
     /// its whole lifetime — see `ModuleSiteInfo`.
@@ -80,7 +77,7 @@ pub(super) struct ModuleRegistry {
     /// `(parent, key) -> id`, so a `ContainerLayoutsCalculated` event naming
     /// its own parent and a child's key resolves to the one actor embedded
     /// at that exact site, not just any actor sharing that name.
-    site_index: HashMap<crate::shared::primitives::ModuleSite, ModuleId>,
+    site_index: HashMap<cranky_primitives::ModuleSite, ModuleId>,
     /// Monotonic, never reused for the registry's lifetime — unlike the old
     /// per-`load()` local counter, this survives a single lazy spawn between
     /// full config reloads, so a lazily-minted `ModuleId` can never collide
@@ -95,19 +92,19 @@ pub(super) struct ModuleRegistry {
     /// orphaned and able to collide with a freshly re-minted `ModuleId`
     /// once `next_module_id` resets.
     lazy_actor_handles: HashMap<ModuleId, tokio::task::JoinHandle<()>>,
-    dbus_subscriptions: Vec<crate::shared::dbus::domain::DBusSubscription>,
-    style_to_modules: HashMap<StyleSheetName, HashSet<crate::shared::primitives::ModuleName>>,
+    dbus_subscriptions: Vec<cranky_dbus::domain::DBusSubscription>,
+    style_to_modules: HashMap<StyleSheetName, HashSet<cranky_primitives::ModuleName>>,
     /// The signals each loaded module subscribes to, so a reload that drops one can recompute
     /// `active_signals` instead of only ever adding to it.
-    signal_subscriptions: HashMap<ModuleId, Vec<crate::shared::events::signals::SignalKind>>,
+    signal_subscriptions: HashMap<ModuleId, Vec<cranky_events::signals::SignalKind>>,
     /// Every signal some loaded module subscribes to, recomputed from `signal_subscriptions`.
-    active_signals: HashSet<crate::shared::events::signals::SignalKind>,
-    app_env: std::sync::Arc<crate::shared::env::domain::AppEnvironment>,
+    active_signals: HashSet<cranky_events::signals::SignalKind>,
+    app_env: std::sync::Arc<cranky_env::domain::AppEnvironment>,
 }
 
 impl ModuleRegistry {
     #[must_use]
-    pub(crate) fn new(app_env: std::sync::Arc<crate::shared::env::domain::AppEnvironment>) -> Self {
+    pub(crate) fn new(app_env: std::sync::Arc<cranky_env::domain::AppEnvironment>) -> Self {
         Self {
             modules: HashMap::new(),
             module_configs: HashMap::new(),
@@ -154,7 +151,7 @@ impl ModuleRegistry {
     pub(crate) fn modules_using_style(
         &self,
         sheet: &StyleSheetName,
-    ) -> Vec<crate::shared::primitives::ModuleName> {
+    ) -> Vec<cranky_primitives::ModuleName> {
         self.style_to_modules
             .get(sheet)
             .map_or_default(|set| set.iter().cloned().collect())
@@ -195,7 +192,7 @@ impl ModuleRegistry {
     fn load_single_module(
         &mut self,
         config: &ModuleConfig,
-        full_config: &crate::shared::config::domain::Config,
+        full_config: &cranky_config::domain::Config,
     ) -> Result<LoadedModule, crate::features::module_runtime::ports::RegistryLoadError> {
         let id = self.mint_module_id();
         let module = self.instantiate_module(config, full_config)?;
@@ -229,7 +226,7 @@ impl ModuleRegistry {
     fn instantiate_module(
         &self,
         config: &ModuleConfig,
-        full_config: &crate::shared::config::domain::Config,
+        full_config: &cranky_config::domain::Config,
     ) -> Result<Box<dyn AnyModulePort>, crate::features::module_runtime::ports::RegistryLoadError>
     {
         let mut module =
@@ -269,7 +266,7 @@ impl ModuleRegistry {
     /// Lists the module `name` among the users of each sheet in `styles`.
     fn record_style_dependencies(
         &mut self,
-        name: &crate::shared::primitives::ModuleName,
+        name: &cranky_primitives::ModuleName,
         styles: &[StyleSheetName],
     ) {
         for style_name in styles {
@@ -284,7 +281,7 @@ impl ModuleRegistry {
     /// of the registry.
     fn record_site(&mut self, id: ModuleId, site: ModuleSiteInfo) {
         self.site_index.insert(
-            crate::shared::primitives::ModuleSite::new(site.parent, site.key.clone()),
+            cranky_primitives::ModuleSite::new(site.parent, site.key.clone()),
             id,
         );
         self.sites.insert(id, site);
@@ -299,7 +296,7 @@ impl ModuleRegistry {
     /// lazy spawn happens mid-session, in the middle of some other module's
     /// render, and must not bring the bar down.
     fn spawn_module_lazy<
-        Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
+        Fact: cranky_canvas::ports::canvas::CanvasFactory + 'static,
         LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
         DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
         US: crate::features::render::vdom::domain::UiCommandSender + 'static,
@@ -338,7 +335,7 @@ impl ModuleRegistry {
     /// built from the sheets the module declares. Returns the sender its
     /// layout goes through and the actor's task.
     fn spawn_site_actor<
-        Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
+        Fact: cranky_canvas::ports::canvas::CanvasFactory + 'static,
         LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
         DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
         US: crate::features::render::vdom::domain::UiCommandSender + 'static,
@@ -380,7 +377,7 @@ impl ModuleRegistry {
     /// The context reads its layout from a new channel, whose sender comes
     /// back with it for whoever lays the module out.
     fn build_site_context<
-        Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
+        Fact: cranky_canvas::ports::canvas::CanvasFactory + 'static,
         LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
         DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
         US: crate::features::render::vdom::domain::UiCommandSender + 'static,
@@ -395,7 +392,7 @@ impl ModuleRegistry {
         let (layout_tx, layout_rx) = tokio::sync::watch::channel(HashMap::new());
         let site = self.sites.get(&id);
         let parent_id = site.and_then(ModuleSiteInfo::parent);
-        let surface = site.map_or(crate::shared::primitives::LayoutSurface::Bar, |site_info| {
+        let surface = site.map_or(cranky_primitives::LayoutSurface::Bar, |site_info| {
             site_info.surface
         });
 
@@ -413,7 +410,7 @@ impl ModuleRegistry {
     fn load_root(
         &mut self,
         root_cfg: &ModuleConfig,
-        config: &crate::shared::config::domain::Config,
+        config: &cranky_config::domain::Config,
     ) -> Result<(), crate::features::module_runtime::ports::RegistryLoadError> {
         let LoadedModule {
             id: root_id,
@@ -433,7 +430,7 @@ impl ModuleRegistry {
     fn load_child(
         &mut self,
         cfg: &ModuleConfig,
-        config: &crate::shared::config::domain::Config,
+        config: &cranky_config::domain::Config,
     ) -> Result<(), crate::features::module_runtime::ports::RegistryLoadError> {
         let LoadedModule { id, module } = self.load_single_module(cfg, config)?;
         self.record_site(
@@ -446,10 +443,7 @@ impl ModuleRegistry {
 
     /// Every site whose module is configured under `name`, with that
     /// configuration.
-    fn configs_named(
-        &self,
-        name: &crate::shared::primitives::ModuleName,
-    ) -> Vec<(ModuleId, ModuleConfig)> {
+    fn configs_named(&self, name: &cranky_primitives::ModuleName) -> Vec<(ModuleId, ModuleConfig)> {
         self.module_configs
             .iter()
             .filter(|(_, cfg)| cfg.name() == name)
@@ -507,7 +501,7 @@ fn log_style_dependencies(config: &ModuleConfig, id: ModuleId, mod_styles: &[Sty
 /// modules the root's `left`, `center` and `right` name that are not loaded yet, with default
 /// options. `config check` validates this same set.
 pub(in crate::app) fn bar_modules(
-    config: &crate::shared::config::domain::Config,
+    config: &cranky_config::domain::Config,
 ) -> (ModuleConfig, Vec<ModuleConfig>) {
     let root_name = config.root().name();
     let root =
@@ -522,7 +516,7 @@ pub(in crate::app) fn bar_modules(
         .cloned()
         .collect();
     children.sort_by(|left, right| left.name().as_str().cmp(right.name().as_str()));
-    let mut loaded: HashSet<crate::shared::primitives::ModuleName> = children
+    let mut loaded: HashSet<cranky_primitives::ModuleName> = children
         .iter()
         .map(|module| module.name().clone())
         .collect();
@@ -538,8 +532,8 @@ pub(in crate::app) fn bar_modules(
 /// `right` sections, skipping a section that is not a list and an item
 /// that is not a string.
 fn root_section_module_names(
-    config: &crate::shared::config::domain::Config,
-) -> impl Iterator<Item = crate::shared::primitives::ModuleName> + '_ {
+    config: &cranky_config::domain::Config,
+) -> impl Iterator<Item = cranky_primitives::ModuleName> + '_ {
     let check_sections = ["left", "center", "right"];
     check_sections
         .into_iter()
@@ -548,18 +542,12 @@ fn root_section_module_names(
             _ => None,
         })
         .flatten()
-        .filter_map(|item| {
-            item.as_str()
-                .map(crate::shared::primitives::ModuleName::new)
-        })
+        .filter_map(|item| item.as_str().map(cranky_primitives::ModuleName::new))
 }
 
 pub(super) struct WatchLayoutSender {
     tx: tokio::sync::watch::Sender<
-        std::collections::HashMap<
-            crate::shared::primitives::MonitorId,
-            crate::shared::primitives::ChildBounds,
-        >,
+        std::collections::HashMap<cranky_primitives::MonitorId, cranky_primitives::ChildBounds>,
     >,
 }
 
@@ -568,10 +556,7 @@ impl WatchLayoutSender {
     #[must_use]
     pub(crate) fn new(
         tx: tokio::sync::watch::Sender<
-            std::collections::HashMap<
-                crate::shared::primitives::MonitorId,
-                crate::shared::primitives::ChildBounds,
-            >,
+            std::collections::HashMap<cranky_primitives::MonitorId, cranky_primitives::ChildBounds>,
         >,
     ) -> Self {
         Self { tx }
@@ -582,8 +567,8 @@ impl crate::features::module_runtime::ports::LayoutSender for WatchLayoutSender 
     fn send_layout(
         &self,
         layout: std::collections::HashMap<
-            crate::shared::primitives::MonitorId,
-            crate::shared::primitives::ChildBounds,
+            cranky_primitives::MonitorId,
+            cranky_primitives::ChildBounds,
         >,
     ) {
         let _ = self.tx.send(layout);
@@ -592,7 +577,7 @@ impl crate::features::module_runtime::ports::LayoutSender for WatchLayoutSender 
 
 #[async_trait::async_trait]
 impl<
-    Fact: crate::shared::canvas::ports::canvas::CanvasFactory + 'static,
+    Fact: cranky_canvas::ports::canvas::CanvasFactory + 'static,
     LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
     DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
     US: crate::features::render::vdom::domain::UiCommandSender + 'static,
@@ -606,18 +591,18 @@ impl<
         &self.module_ids
     }
 
-    fn module_names(&self) -> HashMap<ModuleId, crate::shared::primitives::ModuleName> {
+    fn module_names(&self) -> HashMap<ModuleId, cranky_primitives::ModuleName> {
         self.sites
             .iter()
             .map(|(id, site)| (*id, site.key.name().clone()))
             .collect()
     }
 
-    fn name_to_ids(&self) -> &HashMap<crate::shared::primitives::ModuleName, Vec<ModuleId>> {
+    fn name_to_ids(&self) -> &HashMap<cranky_primitives::ModuleName, Vec<ModuleId>> {
         &self.name_to_ids
     }
 
-    fn module_keys(&self) -> HashMap<ModuleId, crate::shared::primitives::ModuleKey> {
+    fn module_keys(&self) -> HashMap<ModuleId, cranky_primitives::ModuleKey> {
         self.sites
             .iter()
             .map(|(id, site)| (*id, site.key.clone()))
@@ -627,13 +612,10 @@ impl<
     fn resolve_site(
         &self,
         parent: Option<ModuleId>,
-        key: &crate::shared::primitives::ModuleKey,
+        key: &cranky_primitives::ModuleKey,
     ) -> Option<ModuleId> {
         self.site_index
-            .get(&crate::shared::primitives::ModuleSite::new(
-                parent,
-                key.clone(),
-            ))
+            .get(&cranky_primitives::ModuleSite::new(parent, key.clone()))
             .copied()
     }
 
@@ -654,7 +636,7 @@ impl<
 
     fn load(
         &mut self,
-        config: &crate::shared::config::domain::Config,
+        config: &cranky_config::domain::Config,
     ) -> Result<(), crate::features::module_runtime::ports::RegistryLoadError> {
         self.clear();
 
@@ -684,7 +666,7 @@ impl<
 
     fn reload_module(
         &mut self,
-        name: &crate::shared::primitives::ModuleName,
+        name: &cranky_primitives::ModuleName,
         setup: crate::features::module_runtime::ports::ModuleSetup<'_, Fact, LS, DS, US>,
     ) -> Result<
         std::collections::HashMap<ModuleId, WatchLayoutSender>,
@@ -707,10 +689,7 @@ impl<
         Ok(new_senders)
     }
 
-    fn modules_using_style(
-        &self,
-        sheet: &StyleSheetName,
-    ) -> Vec<crate::shared::primitives::ModuleName> {
+    fn modules_using_style(&self, sheet: &StyleSheetName) -> Vec<cranky_primitives::ModuleName> {
         self.modules_using_style(sheet)
     }
 
@@ -720,7 +699,7 @@ impl<
 
     async fn register_dbus_subscriptions(
         &self,
-        dbus: &mut crate::shared::dbus::subscription_manager::DbusSubscriptionManager,
+        dbus: &mut cranky_dbus::subscription_manager::DbusSubscriptionManager,
     ) {
         for sub in &self.dbus_subscriptions {
             if let Err(error) = dbus.subscribe(sub.clone()).await {
@@ -731,7 +710,7 @@ impl<
 
     fn active_signal_subscriptions(
         &self,
-    ) -> &std::collections::HashSet<crate::shared::events::signals::SignalKind> {
+    ) -> &std::collections::HashSet<cranky_events::signals::SignalKind> {
         &self.active_signals
     }
 }

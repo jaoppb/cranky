@@ -1,0 +1,173 @@
+//! The drawing surface a render pipeline paints into, and the factory that makes one for each
+//! buffer.
+use super::draw::{BorderStroke, PaintTarget, RgbaImage, RoundedRect};
+use super::text::{Font, TextPlacement, TextRun};
+use cranky_config::domain::{FontFamily, FontSize};
+use cranky_primitives::TextAlignment;
+use cranky_primitives::color::DrawingColor;
+use cranky_primitives::geometry::{Position, Size};
+use cranky_primitives::geometry::{Rect, Scale};
+
+/// Makes the canvas and text measurer a render pipeline needs, from shared font state so text
+/// measures as it draws.
+pub trait CanvasFactory: Send + Sync + Clone {
+    /// A canvas that paints into `target` with `font` as the default font.
+    #[must_use]
+    fn create_canvas<'a>(&'a mut self, target: PaintTarget<'a>, font: Font) -> impl Canvas + 'a;
+
+    /// A measurer that sizes text with the fonts, scale and default font a canvas from this
+    /// factory draws it with.
+    #[must_use]
+    fn create_text_measurer(
+        &mut self,
+        scale: Scale,
+        font: Font,
+    ) -> impl crate::ports::text::TextMeasurer + '_;
+}
+
+/// The drawing operations the paint step issues for each laid-out node, given in logical pixels.
+pub trait Canvas: Send + Sync {
+    /// Fill `shape` with `color`.
+    fn draw_rect(&mut self, shape: RoundedRect, color: DrawingColor);
+
+    /// Stroke the inside edge of `shape` with `stroke`.
+    fn draw_border(&mut self, shape: RoundedRect, stroke: BorderStroke);
+
+    /// Draw `run` starting at `placement.origin()`, shifted within
+    /// `placement.alignment().available_width()` per its `align()`.
+    fn draw_text(&mut self, run: TextRun<'_>, placement: TextPlacement);
+
+    /// Draw `image` stretched over `area`.
+    fn draw_image(&mut self, image: RgbaImage<'_>, area: Rect);
+}
+
+/// One request a [`RecordingCanvas`] received, with the values it was given; areas are
+/// `[x, y, width, height]` in logical pixels.
+#[derive(Debug, Clone, PartialEq)]
+pub enum CanvasCall {
+    /// A filled rounded rectangle.
+    Rect {
+        /// The rectangle as `[x, y, width, height]` in logical pixels.
+        area: [f32; 4],
+        /// The corner radius in logical pixels.
+        radius: f32,
+        /// The fill.
+        color: DrawingColor,
+    },
+    /// A rounded border.
+    Border {
+        /// The bordered box as `[x, y, width, height]` in logical pixels.
+        area: [f32; 4],
+        /// The corner radius in logical pixels.
+        radius: f32,
+        /// The stroke width in logical pixels.
+        width: f32,
+        /// The stroke color.
+        color: DrawingColor,
+    },
+    /// A run of text.
+    Text {
+        /// The text drawn.
+        text: String,
+        /// The family the text asked for, if any.
+        font_family: Option<FontFamily>,
+        /// The size the text asked for, if any.
+        font_size: Option<FontSize>,
+        /// The text color.
+        color: DrawingColor,
+        /// The origin of the text's box.
+        position: Position,
+        /// How the text aligns within its box.
+        alignment: TextAlignment,
+    },
+    /// An image stretched over an area.
+    Image {
+        /// The size of the image in physical pixels.
+        pixel_size: Size,
+        /// The size of the area it was stretched over in logical pixels.
+        logical_size: Size,
+        /// The top-left corner of that area.
+        position: Position,
+    },
+}
+
+impl CanvasCall {
+    /// The request's name, for asserting on which requests were made.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Rect { .. } => "rect",
+            Self::Border { .. } => "border",
+            Self::Text { .. } => "text",
+            Self::Image { .. } => "image",
+        }
+    }
+}
+
+/// A canvas that draws nothing and remembers every request, in order.
+#[derive(Debug, Default)]
+pub struct RecordingCanvas {
+    calls: Vec<CanvasCall>,
+}
+
+impl RecordingCanvas {
+    /// Every request received, in order.
+    #[must_use]
+    pub fn calls(&self) -> &[CanvasCall] {
+        &self.calls
+    }
+
+    /// The name of every request received, in order.
+    #[must_use]
+    pub fn kinds(&self) -> Vec<&'static str> {
+        self.calls.iter().map(CanvasCall::kind).collect()
+    }
+}
+
+impl Canvas for RecordingCanvas {
+    fn draw_rect(&mut self, shape: RoundedRect, color: DrawingColor) {
+        self.calls.push(CanvasCall::Rect {
+            area: area_of(&shape),
+            radius: shape.radius().value(),
+            color,
+        });
+    }
+
+    fn draw_border(&mut self, shape: RoundedRect, stroke: BorderStroke) {
+        self.calls.push(CanvasCall::Border {
+            area: area_of(&shape),
+            radius: shape.radius().value(),
+            width: stroke.width().value(),
+            color: stroke.color().clone(),
+        });
+    }
+
+    fn draw_text(&mut self, run: TextRun<'_>, placement: TextPlacement) {
+        self.calls.push(CanvasCall::Text {
+            text: run.text().to_string(),
+            font_family: run.font().family().cloned(),
+            font_size: run.font().size(),
+            color: run.color().clone(),
+            position: placement.origin(),
+            alignment: placement.alignment(),
+        });
+    }
+
+    fn draw_image(&mut self, image: RgbaImage<'_>, area: Rect) {
+        self.calls.push(CanvasCall::Image {
+            pixel_size: image.size(),
+            logical_size: *area.size(),
+            position: Position::new(area.x(), area.y()),
+        });
+    }
+}
+
+/// `[x, y, width, height]` of `shape`, as a [`CanvasCall`] records it.
+const fn area_of(shape: &RoundedRect) -> [f32; 4] {
+    [
+        shape.x().value(),
+        shape.y().value(),
+        shape.width().value(),
+        shape.height().value(),
+    ]
+}

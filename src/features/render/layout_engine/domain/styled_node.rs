@@ -5,8 +5,8 @@ use crate::features::render::styling::domain::{ComputedStyle, Orientation, Progr
 use crate::features::render::vdom::domain::{
     ClickHandlers, NodeKey, NodePath, TextContent, UiAction,
 };
-use crate::shared::primitives::geometry::Size;
-use crate::shared::primitives::{BinaryData, ModuleKey, ModuleOptions};
+use cranky_primitives::geometry::Size;
+use cranky_primitives::{BinaryData, ModuleKey, ModuleOptions};
 
 /// A widget node with its CSS resolved but no geometry yet; the input to a layout pass.
 #[derive(Debug, Clone, PartialEq)]

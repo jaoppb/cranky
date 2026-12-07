@@ -4,8 +4,8 @@ use crate::features::module_runtime::test_support::{
 };
 use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
-use crate::shared::primitives::geometry::Size;
-use crate::shared::primitives::{MonitorId, SizeConstraint};
+use cranky_primitives::geometry::Size;
+use cranky_primitives::{MonitorId, SizeConstraint};
 
 /// Issue #9: an embedded module is laid out at the width its host box
 /// resolved to, but reports its *intrinsic* size — the embedder sizes the

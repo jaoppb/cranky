@@ -10,10 +10,10 @@ use crate::app::commands::SystemCommand;
 use crate::app::registry::WatchLayoutSender;
 use crate::app::test_fakes::FakeRegistry;
 use crate::features::render::styling::domain::StyleSheetName;
-use crate::shared::config::domain::Config;
-use crate::shared::primitives::geometry::Size;
-use crate::shared::primitives::{ModuleId, ModuleKey, ModuleName, MonitorId};
-use crate::test_utils::capture_logs;
+use cranky_config::domain::Config;
+use cranky_primitives::geometry::Size;
+use cranky_primitives::{ModuleId, ModuleKey, ModuleName, MonitorId};
+use cranky_test_utils::capture_logs;
 use std::collections::{HashMap, HashSet};
 
 /// A registry of a `bar` (id 0) and a `clock` (id 1), whose stylesheet `clock-theme` the clock
@@ -52,7 +52,7 @@ fn sender_ids(senders: &HashMap<ModuleId, WatchLayoutSender>) -> Vec<ModuleId> {
 /// What reloading the stylesheet `name` over `registry` does: whether a render is then due,
 /// the registry calls it made, and the ids the app then holds a layout sender for.
 fn reload_style_over(registry: FakeRegistry, name: &str) -> (bool, Vec<String>, Vec<ModuleId>) {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let calls = registry.calls.clone();
         let mut app = harness(Config::default(), registry).app;
         drain(&calls);
@@ -109,7 +109,7 @@ fn test_reload_of_a_sheet_reloads_only_the_modules_using_it() {
 #[test]
 fn test_reload_of_a_sheet_is_due_only_when_a_module_reloaded() {
     let logs = capture_logs(|| {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let mut registry = bar_and_clock();
             registry.failing_reloads = HashSet::from([ModuleName::new("clock")]);
             let mut app = harness(Config::default(), registry).app;
@@ -132,7 +132,7 @@ fn test_reload_of_a_sheet_is_due_only_when_a_module_reloaded() {
 /// was sent, and the display renders once at the end because a reload succeeded.
 #[test]
 fn test_handle_system_commands_drains_the_queue_and_renders_once() {
-    crate::test_utils::block_on(async {
+    cranky_test_utils::block_on(async {
         let registry = bar_and_clock();
         let calls = registry.calls.clone();
         let mut harness = harness(Config::default(), registry);
@@ -164,7 +164,7 @@ fn test_handle_system_commands_drains_the_queue_and_renders_once() {
 fn test_handle_system_commands_without_a_reload_does_not_render() {
     let mut renders = Vec::new();
     let logs = capture_logs(|| {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let mut registry = bar_and_clock();
             registry.failing_reloads = HashSet::from([ModuleName::new("clock")]);
             let mut harness = harness(Config::default(), registry);
@@ -223,7 +223,7 @@ fn app_with_a_changed_registry(registry: FakeRegistry) -> (TestApp, CallLog) {
 #[test]
 fn test_handle_config_changed_reloads_the_registry_and_respawns_the_modules() {
     let logs = capture_logs(|| {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let (mut app, calls) = app_with_a_changed_registry(bar_and_clock());
 
             app.handle_config_changed(config_sampling_every_2500_ms());
@@ -253,7 +253,7 @@ fn test_handle_config_changed_reloads_the_registry_and_respawns_the_modules() {
 #[test]
 fn test_handle_config_changed_keeps_the_modules_when_the_registry_fails_to_load() {
     let logs = capture_logs(|| {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let mut registry = bar_and_clock();
             registry.root_module = Some(ModuleId::new(0));
             let (mut app, calls) = app_with_a_changed_registry(registry);

@@ -2,7 +2,7 @@
 use super::convert::LuaMonitor;
 use super::convert::to_lua;
 use crate::adapters::scripting::adapters::subscriptions::TimeTable;
-use crate::shared::events::signals::{SignalHub, SignalKind};
+use cranky_events::signals::{SignalHub, SignalKind};
 use mlua::{Function, Lua};
 use std::time::Instant;
 use tokio::sync::watch;

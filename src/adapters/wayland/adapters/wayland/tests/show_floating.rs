@@ -10,9 +10,9 @@ use crate::adapters::wayland::adapters::wayland::tests::fixture::{
     Fake, popup_kind, show_request as request, solid,
 };
 use crate::features::render::layout_engine::domain::{FloatingKind, PopupTarget, ShowFloating};
-use crate::shared::config::domain::PopupEmbed;
-use crate::shared::primitives::geometry::Size;
-use crate::shared::primitives::{ModuleId, MonitorId, PopupOffset};
+use cranky_config::domain::PopupEmbed;
+use cranky_primitives::geometry::Size;
+use cranky_primitives::{ModuleId, MonitorId, PopupOffset};
 
 fn show(fake: &Fake, state: &mut WaylandState, request: ShowFloating) {
     show_floating(state, &fake.queue_handle, request).expect("shown");

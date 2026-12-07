@@ -1,9 +1,9 @@
 use crate::features::metrics::adapters::SysinfoAdapter;
 use crate::features::workspaces::adapters::hyprland::HyprlandAdapter;
-use crate::shared::config::domain::MetricsConfig;
-use crate::shared::dbus::ports::DbusConnectionPort;
-use crate::shared::env::domain::AppEnvironment;
-use crate::shared::events::signals::{SignalHub, SignalKind};
+use cranky_config::domain::MetricsConfig;
+use cranky_dbus::ports::DbusConnectionPort;
+use cranky_env::domain::AppEnvironment;
+use cranky_events::signals::{SignalHub, SignalKind};
 use std::collections::HashSet;
 use std::sync::Arc;
 use tracing::Instrument;
@@ -145,37 +145,33 @@ impl AdapterSupervisor {
 /// Logs that the MPRIS watcher could not start on demand.
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
-fn log_mpris_start_failed(error: &crate::shared::dbus::ports::DbusConnectionError) {
+fn log_mpris_start_failed(error: &cranky_dbus::ports::DbusConnectionError) {
     tracing::error!("Failed to start MPRIS watcher on demand: {error}");
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::config::domain::Config;
-    use crate::shared::dbus::ports::DisconnectedBus;
+    use cranky_config::domain::Config;
+    use cranky_dbus::ports::DisconnectedBus;
 
     fn test_env() -> Arc<AppEnvironment> {
         Arc::new(AppEnvironment::new(
-            crate::shared::env::domain::BaseDirectories::new(
-                crate::shared::env::domain::XdgDirs::new(
-                    crate::shared::env::domain::XdgCacheHome::new(std::path::PathBuf::from("/tmp")),
-                    crate::shared::env::domain::CrankyConfigDir::new(std::path::PathBuf::from(
-                        "/tmp/.config/cranky",
-                    )),
-                    crate::shared::env::domain::XdgRuntimeDir::new(std::path::PathBuf::from(
-                        "/tmp",
-                    )),
-                ),
-            ),
-            crate::shared::env::domain::RustLog::new(String::new()),
+            cranky_env::domain::BaseDirectories::new(cranky_env::domain::XdgDirs::new(
+                cranky_env::domain::XdgCacheHome::new(std::path::PathBuf::from("/tmp")),
+                cranky_env::domain::CrankyConfigDir::new(std::path::PathBuf::from(
+                    "/tmp/.config/cranky",
+                )),
+                cranky_env::domain::XdgRuntimeDir::new(std::path::PathBuf::from("/tmp")),
+            )),
+            cranky_env::domain::RustLog::new(String::new()),
             None,
         ))
     }
 
     #[test]
     fn test_ensure_metrics_is_idempotent() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut supervisor = AdapterSupervisor::new(hub, test_env(), Arc::new(DisconnectedBus));
 
@@ -191,7 +187,7 @@ mod tests {
 
     #[test]
     fn test_mark_started_prevents_later_ensure() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut supervisor = AdapterSupervisor::new(hub, test_env(), Arc::new(DisconnectedBus));
 
@@ -230,7 +226,7 @@ mod tests {
     /// Hyprland one, so it is dropped with the runtime before it ever polls the real socket.
     #[test]
     fn test_ensure_spawns_one_task_per_polled_adapter() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut supervisor = disconnected_supervisor(&hub);
             let before = alive_tasks();
@@ -248,7 +244,7 @@ mod tests {
     /// `ensure` starts a fresh one.
     #[test]
     fn test_release_unused_stops_the_sampler_and_ensure_restarts_it() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut supervisor = disconnected_supervisor(&hub);
             let before = alive_tasks();
@@ -273,7 +269,7 @@ mod tests {
     /// A sampler whose task ended on its own is started again by the next `ensure`.
     #[test]
     fn test_ensure_restarts_a_sampler_that_ended() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut supervisor = disconnected_supervisor(&hub);
             supervisor.ensure(SignalKind::Metrics).await;
@@ -293,7 +289,7 @@ mod tests {
 
     #[test]
     fn test_ensure_systray_and_dbus_start_nothing() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut supervisor = disconnected_supervisor(&hub);
             let before = alive_tasks();
@@ -309,7 +305,7 @@ mod tests {
 
     #[test]
     fn test_ensure_time_feeds_the_hub() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut time_rx = hub.time_rx();
             let mut supervisor = disconnected_supervisor(&hub);
@@ -335,8 +331,8 @@ mod tests {
     /// it is not retried.
     #[test]
     fn test_ensure_mpris_logs_a_watcher_that_cannot_start() {
-        let logs = crate::test_utils::capture_logs(|| {
-            crate::test_utils::block_on(ensure_mpris_and_check_it_counts_as_started());
+        let logs = cranky_test_utils::capture_logs(|| {
+            cranky_test_utils::block_on(ensure_mpris_and_check_it_counts_as_started());
         });
         assert!(
             logs.contains(

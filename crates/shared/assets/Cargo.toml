@@ -1,0 +1,23 @@
+[package]
+name = "cranky-assets"
+version.workspace = true
+description = "Finds a builtin module script or style sheet in the user's directory, the assets directory or the binary"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cranky-embedded = { path = "../embedded" }
+cranky-env = { path = "../env" }
+
+[dev-dependencies]
+cranky-test-utils = { path = "../test-utils" }

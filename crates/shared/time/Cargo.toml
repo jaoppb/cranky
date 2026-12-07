@@ -1,0 +1,15 @@
+[package]
+name = "cranky-time"
+version.workspace = true
+description = "The local time Cranky shows, read from the system time zone in safe Rust"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

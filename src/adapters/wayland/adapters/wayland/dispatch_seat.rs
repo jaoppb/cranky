@@ -145,9 +145,9 @@ mod dispatch_seat_tests {
     use crate::adapters::wayland::adapters::wayland::tests::fixture::pointer::{
         LEFT, PRESSED, RELEASED, child, clicks, drain, enter, leave, motion, popup,
     };
-    use crate::shared::config::domain::PopupEmbed;
-    use crate::shared::events::core::PointerEvent;
-    use crate::shared::events::core::{PointerSerial, ScrollAxis, ScrollDelta, SurfaceKind};
+    use cranky_config::domain::PopupEmbed;
+    use cranky_events::core::PointerEvent;
+    use cranky_events::core::{PointerSerial, ScrollAxis, ScrollDelta, SurfaceKind};
     use wayland_client::WEnum;
     use wayland_client::protocol::wl_pointer::{self, Axis};
     use wayland_client::protocol::wl_seat::Capability;
@@ -272,8 +272,8 @@ mod dispatch_keyboard_tests {
     };
     use crate::adapters::wayland::adapters::wayland::tests::fixture::{Fake, popup_kind, solid};
     use crate::features::render::layout_engine::domain::PopupTarget;
-    use crate::shared::events::core::{InteractionEvent, SurfaceLifecycleEvent};
-    use crate::shared::primitives::{ModuleId, MonitorId, Size};
+    use cranky_events::core::{InteractionEvent, SurfaceLifecycleEvent};
+    use cranky_primitives::{ModuleId, MonitorId, Size};
 
     const ESC: u32 = 1;
     const OTHER: u32 = 30;

@@ -1,0 +1,93 @@
+//! The builtin style sheets, compiled into the binary.
+
+/// Every builtin style sheet as `(name, source)`.
+const STYLES: &[(&str, &str)] = &[
+    (
+        "base",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/styles/base.css"
+        )),
+    ),
+    (
+        "bar",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/styles/bar.css"
+        )),
+    ),
+    (
+        "clock",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/styles/clock.css"
+        )),
+    ),
+    (
+        "calendar",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/styles/calendar.css"
+        )),
+    ),
+    (
+        "workspace",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/styles/workspace.css"
+        )),
+    ),
+    (
+        "metrics",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/styles/metrics.css"
+        )),
+    ),
+    (
+        "systray",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/styles/systray.css"
+        )),
+    ),
+    (
+        "mpris",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/styles/mpris.css"
+        )),
+    ),
+];
+
+/// The source of the builtin style sheet `name`, if the binary embeds one.
+#[must_use]
+pub fn source(name: &str) -> Option<&'static str> {
+    STYLES
+        .iter()
+        .find(|(embedded, _)| *embedded == name)
+        .map(|(_, content)| *content)
+}
+
+/// The names of every builtin style sheet, such as `base`, in a fixed order.
+pub fn names() -> impl Iterator<Item = &'static str> {
+    STYLES.iter().map(|(name, _)| *name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_every_listed_style_has_a_source() {
+        for name in names() {
+            assert!(!source(name).unwrap_or_default().is_empty(), "{name}");
+        }
+    }
+
+    #[test]
+    fn test_the_base_sheet_is_embedded_and_an_unknown_one_is_not() {
+        assert!(source("base").unwrap_or_default().contains("bar {"));
+        assert_eq!(source("nope"), None);
+    }
+}

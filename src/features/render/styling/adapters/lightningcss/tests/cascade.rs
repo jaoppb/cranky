@@ -5,7 +5,7 @@ use crate::features::render::styling::domain::{
     PseudoClass, StyleSheetName,
 };
 use crate::features::render::styling::ports::{CssParserPort, StyleResolverPort};
-use crate::shared::primitives::color::{Color, DrawingColor};
+use cranky_primitives::color::{Color, DrawingColor};
 
 fn solid(style: &ComputedStyle) -> Color {
     match style.background() {
@@ -147,7 +147,10 @@ fn test_later_module_sheet_wins_at_equal_specificity() {
 #[test]
 fn test_workspace_hover_wins_over_active_focused() {
     let parser = LightningCssAdapter::new();
-    let css = include_str!("../../../../../../../assets/styles/workspace.css");
+    let css = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/assets/styles/workspace.css"
+    ));
     let parsed = parser
         .parse_stylesheet(StyleSheetName::new("workspace").unwrap(), css)
         .unwrap();

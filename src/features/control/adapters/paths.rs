@@ -1,6 +1,6 @@
 //! Where an instance keeps its control socket, and the private directory that holds it.
 use super::error::EndpointError;
-use crate::shared::env::domain::{InstanceName, XdgRuntimeDir};
+use cranky_env::domain::{InstanceName, XdgRuntimeDir};
 use std::fs::{self, DirBuilder, Permissions};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
@@ -127,7 +127,7 @@ mod socket_dir_tests {
 
     #[test]
     fn test_a_new_directory_is_private() {
-        let home = crate::test_utils::TestHome::new("socket-dir");
+        let home = cranky_test_utils::TestHome::new("socket-dir");
         let directory = home.path().join("runtime").join("cranky");
 
         ensure_private(&directory).unwrap();
@@ -137,7 +137,7 @@ mod socket_dir_tests {
 
     #[test]
     fn test_an_open_directory_is_tightened() {
-        let home = crate::test_utils::TestHome::new("socket-dir");
+        let home = cranky_test_utils::TestHome::new("socket-dir");
         let directory = home.path().join("cranky");
         fs::create_dir(&directory).unwrap();
         fs::set_permissions(&directory, Permissions::from_mode(0o755)).unwrap();
@@ -149,7 +149,7 @@ mod socket_dir_tests {
 
     #[test]
     fn test_a_symlink_is_not_followed() {
-        let home = crate::test_utils::TestHome::new("socket-dir");
+        let home = cranky_test_utils::TestHome::new("socket-dir");
         let target = home.path().join("elsewhere");
         fs::create_dir(&target).unwrap();
         let link = home.path().join("cranky");
@@ -165,7 +165,7 @@ mod socket_dir_tests {
 
     #[test]
     fn test_a_file_in_the_way_is_refused() {
-        let home = crate::test_utils::TestHome::new("socket-dir");
+        let home = cranky_test_utils::TestHome::new("socket-dir");
         let file = home.path().join("cranky");
         fs::write(&file, "").unwrap();
 

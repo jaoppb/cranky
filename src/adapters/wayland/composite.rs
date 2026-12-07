@@ -2,9 +2,9 @@
 //!
 //! The child layers are kept in z-order from bottom to top, blended over the popup's base pixels,
 //! and the pointer is routed over them.
-use crate::shared::events::core::SurfaceKind;
-use crate::shared::primitives::render::{ModuleFrame, RenderBuffer};
-use crate::shared::primitives::{ModuleId, MonitorId, Position, Size};
+use cranky_events::core::SurfaceKind;
+use cranky_primitives::render::{ModuleFrame, RenderBuffer};
+use cranky_primitives::{ModuleId, MonitorId, Position, Size};
 
 /// Ordered set of child layers, bottom to top: each embedded module's frame, positioned inside the
 /// popup.
@@ -212,8 +212,8 @@ pub(in crate::adapters::wayland) fn crossing(
 #[cfg(test)]
 mod composite_tests {
     use super::*;
-    use crate::shared::primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
-    use crate::shared::primitives::{ModuleId, MonitorId, Position, Size};
+    use cranky_primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
+    use cranky_primitives::{ModuleId, MonitorId, Position, Size};
 
     fn layers_with(origin: Position, buffer: RenderBuffer) -> CompositeLayers {
         let mut layers = CompositeLayers::default();
@@ -281,8 +281,8 @@ mod composite_tests {
 #[cfg(test)]
 mod layers_tests {
     use super::*;
-    use crate::shared::primitives::render::{PlacedBuffer, RenderBuffer};
-    use crate::shared::primitives::{MonitorId, Position, Size};
+    use cranky_primitives::render::{PlacedBuffer, RenderBuffer};
+    use cranky_primitives::{MonitorId, Position, Size};
 
     fn buf() -> RenderBuffer {
         RenderBuffer::new(vec![0u8; 4], Size::new(1, 1))
@@ -447,9 +447,9 @@ mod blend_tests {
 #[cfg(test)]
 mod route_tests {
     use super::*;
-    use crate::shared::primitives::Size;
-    use crate::shared::primitives::geometry::Rect;
-    use crate::shared::primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
+    use cranky_primitives::Size;
+    use cranky_primitives::geometry::Rect;
+    use cranky_primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
 
     fn buf(width: u32, height: u32) -> RenderBuffer {
         let count = usize::try_from(width.saturating_mul(height).saturating_mul(4)).unwrap_or(0);

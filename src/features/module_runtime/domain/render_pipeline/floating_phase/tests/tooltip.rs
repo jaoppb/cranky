@@ -6,8 +6,8 @@ use crate::features::render::layout_engine::domain::{RenderNode, StyledNode};
 use crate::features::render::vdom::domain::{
     AnchorSegment, InteractedNodes, InteractionContext, NodeKey, NodePath, NodeRef, SurfaceSpace,
 };
-use crate::shared::primitives::geometry::Scale;
-use crate::shared::primitives::{MonitorFocus, MonitorId};
+use cranky_primitives::geometry::Scale;
+use cranky_primitives::{MonitorFocus, MonitorId};
 use std::collections::HashMap;
 
 /// A surface's root node, carrying `tip` as its own tooltip.

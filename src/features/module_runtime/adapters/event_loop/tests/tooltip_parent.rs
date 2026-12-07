@@ -6,8 +6,8 @@ use crate::features::module_runtime::domain::{FloatingLayouts, RenderOutcome};
 use crate::features::render::layout_engine::domain::{
     DisplayCommand, FloatingKind, PopupTarget, ShowFloating,
 };
-use crate::shared::primitives::geometry::Scale;
-use crate::shared::primitives::{LayoutSurface, MonitorId};
+use cranky_primitives::geometry::Scale;
+use cranky_primitives::{LayoutSurface, MonitorId};
 
 /// Regression test for Gap B: a module embedded inside an open popup that
 /// itself shows a tooltip must dispatch that tooltip with the real floating

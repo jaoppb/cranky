@@ -5,8 +5,8 @@ use super::render_node::RenderNode;
 use super::styled_node::StyledNode;
 use crate::features::render::styling::domain::ComputedStyle;
 use crate::features::render::vdom::domain::{NodePath, SurfaceSpace};
-use crate::shared::primitives::geometry::{Position, Rect};
-use crate::shared::primitives::{ChildBounds, ChildModuleLayout, LayoutSurface, SizeConstraint};
+use cranky_primitives::geometry::{Position, Rect};
+use cranky_primitives::{ChildBounds, ChildModuleLayout, LayoutSurface, SizeConstraint};
 
 const fn layout_surface_of(surface: SurfaceSpace) -> LayoutSurface {
     match surface {
@@ -144,8 +144,8 @@ mod tests {
         AnchorDirection, ElementSelectors, Interactions, PanelSpec, SurfaceSpace, TextContent,
         VNode,
     };
-    use crate::shared::primitives::geometry::{Position, Rect, Size};
-    use crate::shared::primitives::{DynamicValue, ModuleOptions};
+    use cranky_primitives::geometry::{Position, Rect, Size};
+    use cranky_primitives::{DynamicValue, ModuleOptions};
     use std::collections::HashMap;
 
     fn leaf(path: &[usize], tooltip: Option<StyledNode>) -> RenderNode {
@@ -419,10 +419,10 @@ mod tests {
             path: NodePath::new(SurfaceSpace::Bar, vec![0]),
             node_key: None,
             rect,
-            key: crate::shared::primitives::ModuleKey::from_name(
-                crate::shared::primitives::ModuleName::new("calendar"),
-            ),
-            options: crate::shared::primitives::ModuleOptions::default(),
+            key: cranky_primitives::ModuleKey::from_name(cranky_primitives::ModuleName::new(
+                "calendar",
+            )),
+            options: cranky_primitives::ModuleOptions::default(),
             style,
             on_click: None,
             on_hover: None,

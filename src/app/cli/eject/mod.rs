@@ -2,7 +2,7 @@
 //! configuration directory as a starting point for customising them.
 //!
 //! The copy is the one the bar would run without the user's override (the assets directory, else
-//! the binary), taken through [`crate::shared::assets`]. Nothing is written when any name is
+//! the binary), taken through [`cranky_assets`]. Nothing is written when any name is
 //! unknown or any target exists without `--force`, so a command either does all of its job or
 //! none of it. The commands need no Wayland session and no running bar.
 
@@ -11,10 +11,10 @@ mod error;
 mod plan;
 
 use super::Cli;
-use crate::shared::env::domain::AppEnvironment;
 pub(super) use args::{
     config_command, module_command, parse_config, parse_module, parse_style, style_command,
 };
+use cranky_env::domain::AppEnvironment;
 pub(in crate::app) use error::EjectError;
 use plan::File;
 

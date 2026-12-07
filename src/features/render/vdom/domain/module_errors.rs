@@ -5,7 +5,7 @@ use super::tag::TextContent;
 use super::vnode::VNode;
 use crate::features::render::styling::domain::{ClassName, ClassNameList};
 use crate::features::render::vdom::domain::{ElementSelectors, Interactions};
-use crate::shared::primitives::{ModuleKey, ModuleName};
+use cranky_primitives::{ModuleKey, ModuleName};
 use std::collections::HashMap;
 
 /// Replaces every `Module` node whose site has a recorded lazy-spawn failure
@@ -128,7 +128,7 @@ mod tests {
             ModuleParams::new(
                 ModuleName::new(name),
                 None,
-                crate::shared::primitives::ModuleOptions::default(),
+                cranky_primitives::ModuleOptions::default(),
             ),
             ElementSelectors::default(),
             Interactions::default(),
@@ -236,8 +236,8 @@ mod tests {
         );
     }
 
-    fn panel_margin() -> crate::shared::config::domain::MarginConfig {
-        use crate::shared::config::domain::{AxisMargins, MarginConfig, MarginOffset};
+    fn panel_margin() -> cranky_config::domain::MarginConfig {
+        use cranky_config::domain::{AxisMargins, MarginConfig, MarginOffset};
         MarginConfig::new(
             AxisMargins::new(MarginOffset::new(1), MarginOffset::new(2)),
             AxisMargins::new(MarginOffset::new(3), MarginOffset::new(4)),
@@ -326,7 +326,7 @@ mod tests {
             ModuleParams::new(
                 ModuleName::new("calendar"),
                 None,
-                crate::shared::primitives::ModuleOptions::default(),
+                cranky_primitives::ModuleOptions::default(),
             ),
             ElementSelectors::new(
                 Some(ClassNameList::parse("slot wide").unwrap()),
@@ -366,7 +366,7 @@ mod tests {
 
     #[test]
     fn test_substitute_matches_the_instance_id_of_the_failed_site() {
-        use crate::shared::primitives::{ModuleInstanceId, ModuleOptions};
+        use cranky_primitives::{ModuleInstanceId, ModuleOptions};
         let instance = |id: Option<&str>| {
             let params = ModuleParams::new(
                 ModuleName::new("calendar"),

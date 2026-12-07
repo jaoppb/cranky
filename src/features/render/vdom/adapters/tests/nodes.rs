@@ -7,7 +7,7 @@ use crate::features::render::vdom::domain::{
     ChildPatchOp, ClickHandlers, ElementSelectors, Interactions, PanelSpec, Patch, PopupSpec,
     UiAction, VNode,
 };
-use crate::shared::events::core::PointerButton;
+use cranky_events::core::PointerButton;
 
 #[test]
 fn a_changed_tag_replaces_the_old_node_with_the_new_one() {

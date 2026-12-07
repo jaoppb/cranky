@@ -52,7 +52,7 @@ pub trait DisplayServerPort: Send + Sync {
     fn render_all<Snd: crate::features::module_runtime::ports::LayoutSender + 'static>(
         &mut self,
         read_model: &AppReadModel,
-        layout_senders: &std::collections::HashMap<crate::shared::primitives::ModuleId, Snd>,
+        layout_senders: &std::collections::HashMap<cranky_primitives::ModuleId, Snd>,
     ) -> Result<(), DisplayServerError>;
 
     /// # Errors

@@ -9,8 +9,8 @@ use crate::adapters::wayland::adapters::shm::{ShmBuffer, ShmSource};
 use crate::adapters::wayland::ports::DisplayServerError;
 use crate::features::module_runtime::ports::SurfaceParent;
 use crate::features::render::layout_engine::domain::FloatingKind;
-use crate::shared::config::domain::PopupEmbed;
-use crate::shared::events::core::SurfaceKind;
+use cranky_config::domain::PopupEmbed;
+use cranky_events::core::SurfaceKind;
 use subsurface::SubsurfaceFrame;
 use wayland_client::QueueHandle;
 use wayland_client::protocol::wl_surface::WlSurface;
@@ -169,10 +169,10 @@ mod module_tests {
     };
     use crate::adapters::wayland::ports::DisplayServerError;
     use crate::features::module_runtime::ports::SurfaceParent;
-    use crate::shared::config::domain::PopupEmbed;
-    use crate::shared::primitives::geometry::{Position, Size};
-    use crate::shared::primitives::render::{ModuleFrame, PlacedBuffer};
-    use crate::shared::primitives::{ModuleId, MonitorId};
+    use cranky_config::domain::PopupEmbed;
+    use cranky_primitives::geometry::{Position, Size};
+    use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
+    use cranky_primitives::{ModuleId, MonitorId};
 
     fn frame(size: Size) -> SurfaceCommand {
         let buffer = solid(size.width(), size.height(), [1; 4]);
@@ -213,9 +213,9 @@ mod composite_tests {
         Fake, committed_bytes, popup_kind, solid,
     };
     use crate::features::module_runtime::ports::SurfaceParent;
-    use crate::shared::config::domain::PopupEmbed;
-    use crate::shared::primitives::render::{ModuleFrame, PlacedBuffer};
-    use crate::shared::primitives::{ModuleId, MonitorId, Position, Size};
+    use cranky_config::domain::PopupEmbed;
+    use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
+    use cranky_primitives::{ModuleId, MonitorId, Position, Size};
 
     fn child_cmd(kind: &FloatingKind, origin: Position) -> SurfaceCommand {
         SurfaceCommand::new(

@@ -8,7 +8,7 @@ mod tests {
         AnchorSegment, ElementSelectors, InteractedNodes, InteractionContext, Interactions,
         NodeKey, NodePath, NodeRef, SurfaceSpace, TextContent, VNode,
     };
-    use crate::shared::primitives::MonitorFocus;
+    use cranky_primitives::MonitorFocus;
 
     /// Records the pseudo-classes each element id was resolved with, so a
     /// test can check `:hover`/`:active`/`:focus` landed on the right node
@@ -208,8 +208,8 @@ mod tests {
         assert_eq!(items, [Vec::new(), hover()]);
     }
 
-    fn panel_margin() -> crate::shared::config::domain::MarginConfig {
-        use crate::shared::config::domain::{AxisMargins, MarginConfig, MarginOffset};
+    fn panel_margin() -> cranky_config::domain::MarginConfig {
+        use cranky_config::domain::{AxisMargins, MarginConfig, MarginOffset};
         MarginConfig::new(
             AxisMargins::new(MarginOffset::new(1), MarginOffset::new(2)),
             AxisMargins::new(MarginOffset::new(3), MarginOffset::new(4)),

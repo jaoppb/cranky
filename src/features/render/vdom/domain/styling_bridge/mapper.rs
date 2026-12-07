@@ -8,8 +8,8 @@ use crate::features::render::styling::domain::{
 use crate::features::render::vdom::domain::{
     ClickHandlers, NodeKey, NodePath, SurfaceSpace, TextContent, UiAction, VNode, VNodeKind,
 };
-use crate::shared::primitives::geometry::Size;
-use crate::shared::primitives::{BinaryData, ModuleKey, ModuleOptions};
+use cranky_primitives::geometry::Size;
+use cranky_primitives::{BinaryData, ModuleKey, ModuleOptions};
 
 /// What the styling pass resolved for one node, beside what the node itself carries: its computed
 /// style, its styled tooltip, popup and panel, and its styled children.
@@ -223,7 +223,7 @@ mod tests {
     use crate::features::render::vdom::domain::{
         ElementSelectors, InteractedNodes, InteractionContext, Interactions, NodeRef, VNode,
     };
-    use crate::shared::primitives::MonitorFocus;
+    use cranky_primitives::MonitorFocus;
 
     /// `ResolvedInteraction::resolve` only needs to walk the tree when an
     /// anchor is non-empty; every test here captures a keyless ref, so an

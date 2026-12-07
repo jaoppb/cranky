@@ -10,9 +10,9 @@ use crate::features::render::vdom::domain::{
     AnchorDirection, ClickHandlers, ElementSelectors, Interactions, NodeKey, PanelSpec, UiAction,
     VNode,
 };
-use crate::shared::events::core::PointerButton;
-use crate::shared::primitives::geometry::Size;
-use crate::shared::primitives::{BinaryData, ModuleKey, ModuleName, ModuleOptions};
+use cranky_events::core::PointerButton;
+use cranky_primitives::geometry::Size;
+use cranky_primitives::{BinaryData, ModuleKey, ModuleName, ModuleOptions};
 
 /// The key, actions and floating content every node of the table is built with.
 #[derive(Debug, Clone, PartialEq)]

@@ -1,0 +1,67 @@
+use std::collections::HashMap;
+
+use serde::Deserialize;
+
+use crate::domain;
+use cranky_primitives::ModuleName;
+
+use super::root::{default_true, json_map_to_options};
+
+#[derive(Debug, Deserialize, Default)]
+pub(super) struct ModulesConfigDto {
+    #[serde(flatten)]
+    modules: HashMap<String, ModuleEntryDto>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum ModuleEntryDto {
+    Detailed {
+        #[serde(default = "default_true")]
+        enable: bool,
+        #[serde(default)]
+        engine: Option<String>,
+        #[serde(flatten)]
+        options: HashMap<String, serde_json::Value>,
+    },
+    OptionsOnly(HashMap<String, serde_json::Value>),
+}
+
+impl ModulesConfigDto {
+    #[must_use]
+    pub(crate) fn into_domain(self) -> domain::ModulesConfig {
+        let map = self
+            .modules
+            .into_iter()
+            .map(|(name_str, entry)| {
+                let mod_name = ModuleName::new(name_str);
+                (mod_name.clone(), entry.into_domain(mod_name))
+            })
+            .collect();
+        domain::ModulesConfig::new(map)
+    }
+}
+
+impl ModuleEntryDto {
+    /// The domain config of the module `mod_name` this entry configures.
+    pub(crate) fn into_domain(self, mod_name: ModuleName) -> domain::ModuleConfig {
+        match self {
+            Self::Detailed {
+                enable,
+                engine,
+                options,
+            } => {
+                let selection = engine.map(domain::EngineId::new).map_or(
+                    domain::EngineSelection::Auto,
+                    domain::EngineSelection::Explicit,
+                );
+                domain::ModuleConfig::new(mod_name, json_map_to_options(options))
+                    .with_enablement(domain::Enablement::from(enable))
+                    .with_engine(selection)
+            }
+            Self::OptionsOnly(options) => {
+                domain::ModuleConfig::new(mod_name, json_map_to_options(options))
+            }
+        }
+    }
+}

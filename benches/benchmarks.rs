@@ -31,19 +31,17 @@ use cranky::features::render::vdom::domain::{
     ElementSelectors, Interactions, NodeKey, TextContent, VNode,
 };
 use cranky::features::render::vdom::ports::VdomDiffPort;
-use cranky::shared::canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
-use cranky::shared::canvas::ports::canvas::{Canvas, CanvasFactory};
-use cranky::shared::canvas::ports::draw::{BorderStroke, PaintTarget, RoundedRect};
-use cranky::shared::canvas::ports::text::Font;
-use cranky::shared::canvas::ports::text::{TextFont, TextPlacement, TextRun};
-use cranky::shared::config::domain::{AxisMargins, Config, FontFamily, FontSize, ModuleConfig};
-use cranky::shared::dbus::domain::DBusSubscription;
-use cranky::shared::events::signals::{SignalHub, SignalKind};
-use cranky::shared::primitives::color::{Color, DrawingColor};
-use cranky::shared::primitives::geometry::{LogicalPx, Position, Rect, Scale, Size};
-use cranky::shared::primitives::{
-    FunctionName, ModuleOptions, MonitorId, SizeConstraint, TextAlignment,
-};
+use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
+use cranky_canvas::ports::canvas::{Canvas, CanvasFactory};
+use cranky_canvas::ports::draw::{BorderStroke, PaintTarget, RoundedRect};
+use cranky_canvas::ports::text::Font;
+use cranky_canvas::ports::text::{TextFont, TextPlacement, TextRun};
+use cranky_config::domain::{AxisMargins, Config, FontFamily, FontSize, ModuleConfig};
+use cranky_dbus::domain::DBusSubscription;
+use cranky_events::signals::{SignalHub, SignalKind};
+use cranky_primitives::color::{Color, DrawingColor};
+use cranky_primitives::geometry::{LogicalPx, Position, Rect, Scale, Size};
+use cranky_primitives::{FunctionName, ModuleOptions, MonitorId, SizeConstraint, TextAlignment};
 
 // ----------------------------------------------------------------------------
 // Helpers for Benchmark Fixtures
@@ -705,7 +703,7 @@ macro_rules! layout_context {
             style_resolver: &$fixture.style_resolver,
             child_errors: $child_errors,
             current_bounds: None,
-            current_constraint: cranky::shared::primitives::SizeConstraint::none(),
+            current_constraint: cranky_primitives::SizeConstraint::none(),
             current_child_sizes: None,
             interaction_context: None,
             canvas_factory: $canvas_factory,

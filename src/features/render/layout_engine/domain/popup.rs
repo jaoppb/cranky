@@ -6,9 +6,9 @@ use crate::features::render::vdom::domain::{
     ExclusiveZone, KeyboardInteractivity, PanelAnchor, PanelLayer,
 };
 #[cfg(test)]
-use crate::shared::config::domain::MarginConfig;
-use crate::shared::primitives::geometry::Rect;
-use crate::shared::primitives::{ModuleId, MonitorId};
+use cranky_config::domain::MarginConfig;
+use cranky_primitives::geometry::Rect;
+use cranky_primitives::{ModuleId, MonitorId};
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
 use std::collections::HashSet;
@@ -80,29 +80,29 @@ impl PopupExclusivity {
     pub(crate) fn compute_conflicts(
         active_popups: &[PopupTarget],
         opening: OpeningPopup<'_>,
-        behavior: crate::shared::config::domain::PopupBehavior,
+        behavior: cranky_config::domain::PopupBehavior,
     ) -> Vec<PopupTarget> {
         let OpeningPopup { target, ancestors } = opening;
         let candidates = active_popups
             .iter()
             .filter(|popup| *popup != target && !ancestors.contains(popup));
         match behavior {
-            crate::shared::config::domain::PopupBehavior::PerModuleAndMonitor => candidates
+            cranky_config::domain::PopupBehavior::PerModuleAndMonitor => candidates
                 .filter(|popup| {
                     popup.module_id() == target.module_id()
                         && popup.monitor_id() == target.monitor_id()
                 })
                 .cloned()
                 .collect(),
-            crate::shared::config::domain::PopupBehavior::PerModule => candidates
+            cranky_config::domain::PopupBehavior::PerModule => candidates
                 .filter(|popup| popup.module_id() == target.module_id())
                 .cloned()
                 .collect(),
-            crate::shared::config::domain::PopupBehavior::PerMonitor => candidates
+            cranky_config::domain::PopupBehavior::PerMonitor => candidates
                 .filter(|popup| popup.monitor_id() == target.monitor_id())
                 .cloned()
                 .collect(),
-            crate::shared::config::domain::PopupBehavior::Global => candidates.cloned().collect(),
+            cranky_config::domain::PopupBehavior::Global => candidates.cloned().collect(),
         }
     }
 }
@@ -322,8 +322,8 @@ impl<'a> ActivePanel<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::config::domain::PopupBehavior;
-    use crate::shared::primitives::{ModuleId, MonitorId};
+    use cranky_config::domain::PopupBehavior;
+    use cranky_primitives::{ModuleId, MonitorId};
 
     #[test]
     fn test_popup_target_and_exclusivity() {

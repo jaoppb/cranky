@@ -6,7 +6,7 @@ use crate::features::render::vdom::domain::{
     ExclusiveZone, HorizontalAnchor, KeyboardInteractivity, PanelAnchor, PanelLayer, PanelSpec,
     VerticalAnchor,
 };
-use crate::shared::config::domain::{AxisMargins, MarginConfig, MarginOffset};
+use cranky_config::domain::{AxisMargins, MarginConfig, MarginOffset};
 use mlua::Lua;
 
 fn parse_margin(table: &mlua::Table) -> MarginConfig {

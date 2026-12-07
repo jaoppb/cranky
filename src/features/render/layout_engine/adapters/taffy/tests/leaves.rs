@@ -4,11 +4,11 @@ use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use crate::features::render::layout_engine::domain::{BoxMargin, LayoutRoot};
 use crate::features::render::layout_engine::ports::LayoutEnginePort;
 use crate::features::render::styling::domain::ComputedStyle;
-use crate::shared::canvas::ports::text::TextFont;
-use crate::shared::canvas::ports::text::TextMeasurer;
-use crate::shared::config::domain::{AxisMargins, FontFamily, FontSize};
-use crate::shared::primitives::SizeConstraint;
-use crate::shared::primitives::geometry::{Position, Size};
+use cranky_canvas::ports::text::TextFont;
+use cranky_canvas::ports::text::TextMeasurer;
+use cranky_config::domain::{AxisMargins, FontFamily, FontSize};
+use cranky_primitives::SizeConstraint;
+use cranky_primitives::geometry::{Position, Size};
 
 #[test]
 fn test_calculate_layout_styled_text() {
@@ -47,7 +47,7 @@ impl TextMeasurer for FontMeasurer {
         let height = font.size().map_or(0.0, FontSize::value);
         Size::new(
             u32::try_from(width).unwrap(),
-            crate::shared::primitives::numeric::f32_to_u32(height),
+            cranky_primitives::numeric::f32_to_u32(height),
         )
     }
 }

@@ -3,9 +3,9 @@ mod tests {
     use crate::adapters::scripting::adapters::rhai::RhaiModule;
     use crate::features::module_runtime::ports::AnyModulePort;
     use crate::features::render::vdom::domain::UiAction;
-    use crate::shared::events::core::PointerButton;
-    use crate::shared::events::state::systray::{SystrayActionName, SystrayId};
-    use crate::shared::primitives::{MonitorId, ScriptMonitorInfo};
+    use cranky_events::core::PointerButton;
+    use cranky_events::state::systray::{SystrayActionName, SystrayId};
+    use cranky_primitives::{MonitorId, ScriptMonitorInfo};
 
     const NAMESPACES_SOURCE: &str = r#"
         fn init() {
@@ -33,11 +33,11 @@ mod tests {
     #[test]
     fn test_rhai_cranky_namespaces_and_aliases() {
         let mut module = RhaiModule::new("test_ns".into(), NAMESPACES_SOURCE).unwrap();
-        let mod_config = crate::shared::config::domain::ModuleConfig::new(
+        let mod_config = cranky_config::domain::ModuleConfig::new(
             "test_ns".into(),
-            crate::shared::primitives::ModuleOptions::default(),
+            cranky_primitives::ModuleOptions::default(),
         );
-        let config = crate::shared::config::domain::Config::default();
+        let config = cranky_config::domain::Config::default();
         assert!(module.init(&mod_config, &config).is_ok());
         let node = module.render(&MonitorId::new("DP-1"));
         assert_eq!(
@@ -80,9 +80,9 @@ mod tests {
         let click2 = node.children()[1].on_click().unwrap();
         assert_eq!(
             click2.get(PointerButton::Left),
-            Some(&UiAction::ScriptCall(
-                crate::shared::primitives::FunctionName::new("toggle_popup")
-            ))
+            Some(&UiAction::ScriptCall(cranky_primitives::FunctionName::new(
+                "toggle_popup"
+            )))
         );
 
         let click3 = node.children()[2].on_click().unwrap();
@@ -132,12 +132,12 @@ mod tests {
         let mut module = RhaiModule::new("test_sys".into(), RICH_MONITOR_SOURCE).unwrap();
         let test_mon = ScriptMonitorInfo::from_id(&MonitorId::new("DP-1"))
             .with_name("DP-1".to_string())
-            .with_size(crate::shared::primitives::geometry::Size::new(1920, 1080))
-            .with_scale(crate::shared::primitives::geometry::Scale::new(1.5))
-            .with_focused(crate::shared::primitives::MonitorFocus::Focused)
+            .with_size(cranky_primitives::geometry::Size::new(1920, 1080))
+            .with_scale(cranky_primitives::geometry::Scale::new(1.5))
+            .with_focused(cranky_primitives::MonitorFocus::Focused)
             .with_workspaces(
                 Some(1),
-                Some(crate::shared::primitives::ScriptWorkspaceId::Number(2)),
+                Some(cranky_primitives::ScriptWorkspaceId::Number(2)),
             );
         let unfocused = ScriptMonitorInfo::from_id(&MonitorId::new("DP-2"));
         module.cached_monitors = vec![test_mon, unfocused];

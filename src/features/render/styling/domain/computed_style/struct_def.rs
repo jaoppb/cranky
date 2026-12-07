@@ -4,9 +4,9 @@ use super::super::values::{CssLength, FlexGrow, FlexShrink, Opacity};
 use crate::features::render::layout_engine::domain::{
     AlignItems, BoxMargin, FlexDirection, Gap, JustifyContent, PositionType,
 };
-use crate::shared::config::domain::{BorderRadius, BorderSize, FontFamily, FontSize};
-use crate::shared::primitives::TextAlign;
-use crate::shared::primitives::color::DrawingColor;
+use cranky_config::domain::{BorderRadius, BorderSize, FontFamily, FontSize};
+use cranky_primitives::TextAlign;
+use cranky_primitives::color::DrawingColor;
 
 /// Every property the renderer understands, each `None` unless a rule, inheritance or the
 /// flex/grid defaults set it; the layout and paint phases fall back to their own defaults for
@@ -187,7 +187,7 @@ mod tests {
     }
 
     use super::super::super::grid_types::GridPlacement;
-    use crate::shared::config::domain::AxisMargins;
+    use cranky_config::domain::AxisMargins;
 
     /// The numbers, colors and enum variants one fixture is built from: a different seed changes
     /// every number and picks a different variant of every enum.

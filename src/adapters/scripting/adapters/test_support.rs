@@ -1,10 +1,10 @@
 //! Helpers the Lua and Rhai adapter tests share: a signal hub with known monitors and a marker
 //! file a spawned shell command writes.
-use crate::shared::config::domain::Config;
-use crate::shared::events::signals::{HyprlandState, SignalHub};
-use crate::shared::events::state::workspaces::{Monitor, MonitorName, WorkspaceId};
-use crate::shared::primitives::MonitorId;
-use crate::shared::primitives::geometry::Scale;
+use cranky_config::domain::Config;
+use cranky_events::signals::{HyprlandState, SignalHub};
+use cranky_events::state::workspaces::{Monitor, MonitorName, WorkspaceId};
+use cranky_primitives::MonitorId;
+use cranky_primitives::geometry::Scale;
 use std::collections::{BTreeMap, HashMap};
 
 /// A hub with DP-1 at scale 2, focused and known to Hyprland on workspace 4, and DP-2 at scale 1.5.
@@ -51,30 +51,28 @@ pub(super) fn file_appears(path: &std::path::Path) -> bool {
 
 /// The bus, destination, path, interface and member of `subscription`.
 pub(super) fn dbus_fields(
-    subscription: &crate::shared::dbus::domain::DBusSubscription,
-) -> (crate::shared::dbus::domain::BusType, [Option<&str>; 4]) {
+    subscription: &cranky_dbus::domain::DBusSubscription,
+) -> (cranky_dbus::domain::BusType, [Option<&str>; 4]) {
     (
         subscription.bus(),
         [
             subscription
                 .destination()
-                .map(crate::shared::dbus::domain::Destination::as_str),
-            subscription
-                .path()
-                .map(crate::shared::dbus::domain::Path::as_str),
+                .map(cranky_dbus::domain::Destination::as_str),
+            subscription.path().map(cranky_dbus::domain::Path::as_str),
             subscription
                 .interface()
-                .map(crate::shared::dbus::domain::Interface::as_str),
+                .map(cranky_dbus::domain::Interface::as_str),
             subscription
                 .member()
-                .map(crate::shared::dbus::domain::Member::as_str),
+                .map(cranky_dbus::domain::Member::as_str),
         ],
     )
 }
 
 /// The fields of the full `DBus` subscription both adapters' metadata tests declare.
-pub(super) const FULL_DBUS_FIELDS: (crate::shared::dbus::domain::BusType, [Option<&str>; 4]) = (
-    crate::shared::dbus::domain::BusType::System,
+pub(super) const FULL_DBUS_FIELDS: (cranky_dbus::domain::BusType, [Option<&str>; 4]) = (
+    cranky_dbus::domain::BusType::System,
     [
         Some("org.example.Dest"),
         Some("/org/example/Path"),

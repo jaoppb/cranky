@@ -148,9 +148,9 @@ mod tests {
     };
     use crate::adapters::wayland::adapters::wayland::types::FloatingSurface;
     use crate::features::render::layout_engine::domain::FloatingKind;
-    use crate::shared::config::domain::PopupEmbed;
-    use crate::shared::primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
-    use crate::shared::primitives::{ModuleId, MonitorId, PopupOffset, Position, Size};
+    use cranky_config::domain::PopupEmbed;
+    use cranky_primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
+    use cranky_primitives::{ModuleId, MonitorId, PopupOffset, Position, Size};
     use wayland_protocols::xdg::shell::client::xdg_popup;
     use wayland_protocols::xdg::shell::client::xdg_surface;
 

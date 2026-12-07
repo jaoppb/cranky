@@ -5,12 +5,12 @@
 //! rest of the app sees plain paths and names through [`AppEnvironment`].
 
 use crate::features::control::domain::ControlCommand;
-use crate::shared::env::domain::{AppEnvironment, AssetsDir, AssetsDirError, InstanceName};
 pub(in crate::app) use check::Report;
 use clap::builder::{OsStringValueParser, TypedValueParser};
 use clap::error::ErrorKind;
 use clap::parser::ValueSource;
 use clap::{Arg, ArgAction, ArgMatches, Command as ClapCommand};
+use cranky_env::domain::{AppEnvironment, AssetsDir, AssetsDirError, InstanceName};
 pub(in crate::app) use eject::Eject;
 pub(in crate::app) use eject::EjectError;
 use eject::{

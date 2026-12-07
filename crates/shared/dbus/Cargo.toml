@@ -1,0 +1,29 @@
+[package]
+name = "cranky-dbus"
+version.workspace = true
+description = "The D-Bus connection, subscriptions and value types Cranky reads system state through"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+tokio.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+zbus.workspace = true
+tracing.workspace = true
+async-trait.workspace = true
+tokio-stream.workspace = true
+futures.workspace = true
+
+[dev-dependencies]
+cranky-test-utils = { path = "../test-utils" }

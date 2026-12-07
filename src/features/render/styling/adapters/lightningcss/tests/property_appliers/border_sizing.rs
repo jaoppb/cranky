@@ -3,8 +3,8 @@ use crate::features::render::styling::adapters::lightningcss::properties::box_mo
     apply_border_properties, apply_sizing_properties,
 };
 use crate::features::render::styling::domain::CssLength;
-use crate::shared::config::domain::{BorderRadius, BorderSize};
-use crate::shared::primitives::color::{Color, DrawingColor};
+use cranky_config::domain::{BorderRadius, BorderSize};
+use cranky_primitives::color::{Color, DrawingColor};
 
 fn solid(red: u8, green: u8, blue: u8) -> DrawingColor {
     DrawingColor::Solid(Color::rgb(red, green, blue))

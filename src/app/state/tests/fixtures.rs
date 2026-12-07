@@ -12,11 +12,11 @@ use crate::features::module_runtime::ports::{
 use crate::features::module_runtime::test_support::MockSurfaceManager;
 use crate::features::render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
 use crate::features::render::vdom::domain::UiCommand;
-use crate::shared::canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
-use crate::shared::config::domain::Config;
-use crate::shared::events::signals::SignalHub;
-use crate::shared::primitives::geometry::{Position, Rect, Size};
-use crate::shared::primitives::{
+use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
+use cranky_config::domain::Config;
+use cranky_events::signals::SignalHub;
+use cranky_primitives::geometry::{Position, Rect, Size};
+use cranky_primitives::{
     ChildBounds, ChildModuleLayout, LayoutSurface, ModuleId, ModuleKey, ModuleName, MonitorId,
     SizeConstraint,
 };
@@ -96,7 +96,7 @@ pub(super) fn app_over(config: Config, registry: FakeRegistry) -> (TestApp, Arc<
 
 /// A configuration whose `[metrics]` table samples every 2.5 s instead of every second.
 pub(super) fn config_sampling_every_2500_ms() -> Config {
-    let metrics: crate::shared::config::domain::MetricsConfig =
+    let metrics: cranky_config::domain::MetricsConfig =
         toml::from_str("update_interval_ms = 2500").unwrap();
     Config::default().with_metrics(metrics)
 }
@@ -104,8 +104,8 @@ pub(super) fn config_sampling_every_2500_ms() -> Config {
 /// The session-bus adapters `run` takes: subscriptions on a bus that is never connected, and
 /// `systray`.
 pub(super) fn bus_with<S>(hub: &Arc<SignalHub>, systray: S) -> BusAdapters<S> {
-    let subscriptions = crate::shared::dbus::subscription_manager::DbusSubscriptionManager::new(
-        Arc::new(crate::shared::dbus::ports::DisconnectedBus),
+    let subscriptions = cranky_dbus::subscription_manager::DbusSubscriptionManager::new(
+        Arc::new(cranky_dbus::ports::DisconnectedBus),
         hub.dbus_tx(),
     );
     BusAdapters::new(subscriptions, systray)
@@ -139,7 +139,7 @@ pub(super) fn show_tooltip() -> DisplayCommand {
         kind: FloatingKind::Tooltip,
         monitor_id: None,
         anchor_rect: None,
-        buffer: crate::shared::primitives::render::RenderBuffer::new(vec![0u8; 4], Size::new(1, 1)),
+        buffer: cranky_primitives::render::RenderBuffer::new(vec![0u8; 4], Size::new(1, 1)),
         logical_size: Size::new(1, 1),
         offset: None,
         parent: None,

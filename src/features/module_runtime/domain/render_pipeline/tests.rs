@@ -5,8 +5,8 @@ use crate::features::module_runtime::test_support::{
 };
 use crate::features::render::layout_engine::domain::RenderNode;
 use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
-use crate::shared::primitives::MonitorId;
-use crate::shared::primitives::geometry::{Position, Rect, Scale, Size};
+use cranky_primitives::MonitorId;
+use cranky_primitives::geometry::{Position, Rect, Scale, Size};
 
 fn rect_port() -> TestModulePort {
     TestModulePort::new(VNode::new_rect(

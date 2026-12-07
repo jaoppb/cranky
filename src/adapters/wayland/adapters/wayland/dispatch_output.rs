@@ -1,7 +1,7 @@
 use super::state::WaylandState;
 use super::types::WaylandBar;
 use crate::adapters::wayland::adapters::shm::{ShmBuffer, ShmSource};
-use crate::shared::primitives::geometry::Size;
+use cranky_primitives::geometry::Size;
 use tracing::debug;
 use wayland_client::protocol::wl_output::{self, WlOutput};
 use wayland_client::{Connection, Dispatch, QueueHandle};
@@ -132,9 +132,9 @@ mod tests {
     use crate::adapters::wayland::adapters::wayland::tests::fixture::{Fake, lose_runtime_dir};
     use crate::adapters::wayland::adapters::wayland::types::ConfigureGate;
     use crate::features::render::layout_engine::domain::DisplayCommand;
-    use crate::shared::config::domain::PopupEmbed;
-    use crate::shared::primitives::MonitorId;
-    use crate::shared::primitives::geometry::{Scale, Size};
+    use cranky_config::domain::PopupEmbed;
+    use cranky_primitives::MonitorId;
+    use cranky_primitives::geometry::{Scale, Size};
     use wayland_client::protocol::wl_output::{self, WlOutput};
     use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1;
 
@@ -200,7 +200,7 @@ mod tests {
     /// size and asks for a render.
     #[test]
     fn layer_surface_configure_to_a_new_size_reallocates_and_requests_a_render() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let fake = Fake::new();
             let mut state = fake.state(PopupEmbed::Composite);
             let (command_tx, mut command_rx) = tokio::sync::mpsc::channel(1);
@@ -219,7 +219,7 @@ mod tests {
     /// records the new size.
     #[test]
     fn layer_surface_resize_without_memory_keeps_the_old_buffer() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let fake = Fake::new();
             let mut state = fake.state(PopupEmbed::Composite);
             state.bars.push(fake.bar("DP-1", 1));
@@ -234,7 +234,7 @@ mod tests {
     /// A configure at the bar's own size keeps its buffer.
     #[test]
     fn layer_surface_configure_at_the_same_size_keeps_the_buffer() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let fake = Fake::new();
             let mut state = fake.state(PopupEmbed::Composite);
             state.bars.push(fake.bar("DP-1", 1));
@@ -308,7 +308,7 @@ mod tests {
     /// new size and asks for a render.
     #[test]
     fn layer_surface_resize_without_shm_keeps_the_old_buffer() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let fake = Fake::new();
             let mut state = fake.state(PopupEmbed::Composite);
             let (command_tx, mut command_rx) = tokio::sync::mpsc::channel(1);

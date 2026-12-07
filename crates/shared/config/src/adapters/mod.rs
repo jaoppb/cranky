@@ -1,0 +1,552 @@
+//! Loads `config.toml` in the cranky config directory (or the bundled default when it is missing) and
+//! watches its directory, pushing every edit that parses into a config channel.
+pub mod dto;
+
+use crate::domain::Config;
+use cranky_env::domain::ConfigFile;
+use thiserror::Error;
+
+/// Why the configuration could not be loaded or watched.
+#[derive(Error, Debug)]
+pub enum ConfigAdapterError {
+    /// The file could not be read or is not valid TOML for the config schema.
+    #[error("Failed to parse configuration: {reason}")]
+    ConfigParseError {
+        /// The read or parse error, as text.
+        reason: String,
+    },
+    /// The configuration file that was named explicitly does not exist.
+    #[error("Configuration file {path} does not exist")]
+    NotFound {
+        /// The path that was asked for.
+        path: String,
+    },
+    /// The file watcher could not be created or attached to the config directory.
+    #[error("Internal error: {message}")]
+    Internal {
+        /// The watcher error, as text.
+        message: String,
+    },
+}
+
+use crate::adapters::dto::ConfigDto;
+use crate::ports::FontValidatorPort;
+use notify::{Event, RecursiveMode, Watcher};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use tracing::{error, info, info_span};
+
+/// Loads `config.toml`, falling back to the bundled default, and watches it for edits.
+pub struct ConfigAdapter<V: FontValidatorPort + Send + Sync + 'static> {
+    config_file: ConfigFile,
+    validator: Arc<V>,
+}
+
+impl<V: FontValidatorPort + Send + Sync + 'static> std::fmt::Debug for ConfigAdapter<V> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ConfigAdapter")
+            .field("config_file", &self.config_file)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
+    /// An adapter for the config file `app_env` points at, validated with `validator`.
+    #[must_use]
+    pub fn new(validator: V, app_env: &cranky_env::domain::AppEnvironment) -> Self {
+        Self {
+            config_file: app_env.config_file(),
+            validator: Arc::new(validator),
+        }
+    }
+
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn with_path(config_path: PathBuf, validator: V) -> Self {
+        Self::with_file(ConfigFile::Default(config_path), validator)
+    }
+
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn with_file(config_file: ConfigFile, validator: V) -> Self {
+        Self {
+            config_file,
+            validator: Arc::new(validator),
+        }
+    }
+
+    /// Loads the initial configuration, falling back to the bundled placeholder if the default
+    /// file does not exist; a file named explicitly must exist.
+    ///
+    /// # Errors
+    ///
+    /// Returns `ConfigAdapterError` if reading or parsing the configuration fails, or if an
+    /// explicitly named file is missing.
+    pub fn load_initial(&self) -> Result<Config, ConfigAdapterError> {
+        match &self.config_file {
+            ConfigFile::Explicit(path) if !path.exists() => Err(ConfigAdapterError::NotFound {
+                path: path.display().to_string(),
+            }),
+            ConfigFile::Explicit(path) => self.load_from_path(path),
+            ConfigFile::Default(path) if path.exists() => self.load_from_path(path),
+            ConfigFile::Default(_) => self.load_bundled_default(),
+        }
+    }
+
+    /// Loads the placeholder `config.toml` bundled in the binary, logging that the file is missing.
+    fn load_bundled_default(&self) -> Result<Config, ConfigAdapterError> {
+        info!(
+            "Config not found at {:?}, using default placeholder config",
+            self.config_file.path()
+        );
+        self.load_from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../config.toml"
+        )))
+    }
+
+    fn load_from_path(&self, path: &Path) -> Result<Config, ConfigAdapterError> {
+        let content = std::fs::read_to_string(path).map_err(|error| {
+            ConfigAdapterError::ConfigParseError {
+                reason: format!("IO error: {error}"),
+            }
+        })?;
+        self.load_from_str(&content)
+    }
+
+    fn load_from_str(&self, content: &str) -> Result<Config, ConfigAdapterError> {
+        let dto: ConfigDto =
+            toml::from_str(content).map_err(|error| ConfigAdapterError::ConfigParseError {
+                reason: error.to_string(),
+            })?;
+        Ok(dto.into_domain(self.validator.as_ref()))
+    }
+
+    /// Watches the configuration directory for updates and broadcasts them through the given sender.
+    ///
+    /// # Errors
+    ///
+    /// Returns `ConfigAdapterError` if creating or starting the filesystem watcher fails.
+    pub fn watch(
+        &self,
+        config_tx: tokio::sync::watch::Sender<Config>,
+    ) -> Result<Box<dyn Watcher>, ConfigAdapterError> {
+        let reloader = ConfigReloader {
+            path: self.config_file.path().to_path_buf(),
+            validator: self.validator.clone(),
+            config_tx,
+        };
+
+        let mut watcher =
+            notify::recommended_watcher(move |res: notify::Result<Event>| reloader.handle(res))
+                .map_err(|error| ConfigAdapterError::Internal {
+                    message: format!("Failed to create watcher: {error}"),
+                })?;
+
+        self.watch_config_dir(&mut watcher)?;
+        Ok(Box::new(watcher))
+    }
+
+    /// Attaches `watcher` to the directory holding the config file, when that directory exists.
+    fn watch_config_dir(&self, watcher: &mut impl Watcher) -> Result<(), ConfigAdapterError> {
+        if let Some(parent) = self.config_file.path().parent()
+            && parent.exists()
+        {
+            watcher
+                .watch(parent, RecursiveMode::NonRecursive)
+                .map_err(|error| ConfigAdapterError::Internal {
+                    message: format!("Failed to start watching config dir: {error}"),
+                })?;
+        }
+        Ok(())
+    }
+}
+
+/// What the config watcher needs to turn a file event into a new config on a channel.
+struct ConfigReloader<V: FontValidatorPort> {
+    path: PathBuf,
+    validator: Arc<V>,
+    config_tx: tokio::sync::watch::Sender<Config>,
+}
+
+impl<V: FontValidatorPort> ConfigReloader<V> {
+    /// Reloads on a modification event and logs a watcher error; other events are ignored.
+    fn handle(&self, res: notify::Result<Event>) {
+        let span = config_watch_event_span();
+        let _enter = span.enter();
+        match res {
+            Ok(event) if event.kind.is_modify() => self.reload(),
+            Ok(_) => {}
+            Err(error) => log_watcher_error(&error),
+        }
+    }
+
+    /// Publishes the edited file on the channel when it reads and parses.
+    fn reload(&self) {
+        log_reloading();
+        if let Some(new_config) = read_updated_config(&self.path, self.validator.as_ref()) {
+            let _ = self.config_tx.send(new_config);
+        }
+    }
+}
+
+/// The span each config watcher event is handled in.
+fn config_watch_event_span() -> tracing::Span {
+    info_span!("config_watch_event")
+}
+
+/// Logs that the config file changed and is being reloaded.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_reloading() {
+    info!("Config file modified, reloading...");
+}
+
+/// Logs an error the file watcher reported instead of an event.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_watcher_error(error: &notify::Error) {
+    error!("Config watcher error: {error:?}");
+}
+
+/// Reads and parses the edited config file at `path`, logging why when it cannot; `None` when
+/// the file is gone, unreadable or not a valid config.
+fn read_updated_config<V: FontValidatorPort>(path: &Path, validator: &V) -> Option<Config> {
+    if !path.exists() {
+        return None;
+    }
+    let content = std::fs::read_to_string(path)
+        .inspect_err(|error| error!("Failed to read updated config file: {error}"))
+        .ok()?;
+    let dto = toml::from_str::<ConfigDto>(&content)
+        .inspect_err(|error| error!("Failed to parse updated config: {error}"))
+        .ok()?;
+    Some(dto.into_domain(validator))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct MockValidator;
+    impl FontValidatorPort for MockValidator {
+        fn is_valid_family(&self, _family: &str) -> bool {
+            true
+        }
+    }
+
+    #[test]
+    fn test_config_adapter_load_initial_fallback() {
+        let adapter = ConfigAdapter::with_path(
+            PathBuf::from("/definitely/not/a/real/path/cranky.toml"),
+            MockValidator,
+        );
+
+        // Should fallback to include_str!
+        let config = adapter.load_initial().unwrap();
+        assert_eq!(config.root().height().value(), 40); // config.toml height is 40
+    }
+
+    #[test]
+    fn test_config_adapter_new() {
+        let app_env = std::sync::Arc::new(cranky_env::domain::AppEnvironment::new(
+            cranky_env::domain::BaseDirectories::new(cranky_env::domain::XdgDirs::new(
+                cranky_env::domain::XdgCacheHome::new(std::path::PathBuf::from("/tmp")),
+                cranky_env::domain::CrankyConfigDir::new(std::path::PathBuf::from(
+                    "/tmp/elsewhere/cranky",
+                )),
+                cranky_env::domain::XdgRuntimeDir::new(std::path::PathBuf::from("/tmp")),
+            )),
+            cranky_env::domain::RustLog::new(String::new()),
+            None,
+        ));
+        let adapter = ConfigAdapter::new(MockValidator, &app_env);
+        assert_eq!(
+            adapter.config_file.path(),
+            std::path::Path::new("/tmp/elsewhere/cranky/config.toml")
+        );
+    }
+
+    #[test]
+    fn test_config_adapter_load_from_path_io_error() {
+        let adapter = ConfigAdapter::with_path(
+            PathBuf::from("/definitely/not/a/real/path/cranky.toml"),
+            MockValidator,
+        );
+        let res = adapter.load_from_path(adapter.config_file.path());
+        assert!(matches!(
+            res,
+            Err(ConfigAdapterError::ConfigParseError { .. })
+        ));
+
+        let err = res.unwrap_err();
+        assert!(err.to_string().contains("IO error:"));
+    }
+
+    #[test]
+    fn test_config_adapter_load_from_str_parse_error() {
+        let adapter = ConfigAdapter::with_path(PathBuf::from(""), MockValidator);
+        let res = adapter.load_from_str("invalid toml @#$");
+        assert!(matches!(
+            res,
+            Err(ConfigAdapterError::ConfigParseError { .. })
+        ));
+    }
+
+    #[test]
+    fn test_config_adapter_watch_initialization_error() {
+        // Parent path does not exist, watch should still return Ok(watcher) but not watch the dir,
+        // Wait, if parent doesn't exist, `if let Some(parent) = ... && parent.exists()` is false,
+        // so it won't try to watch it and just returns Ok.
+        let adapter = ConfigAdapter::with_path(
+            PathBuf::from("/definitely/not/a/real/path/cranky.toml"),
+            MockValidator,
+        );
+        let (config_tx, _rx) = tokio::sync::watch::channel(Config::default());
+        let res = adapter.watch(config_tx);
+        assert!(res.is_ok());
+    }
+
+    #[test]
+    fn test_config_adapter_watch_modify_event() {
+        cranky_test_utils::block_on(async {
+            // Create a temporary file
+            let dir = std::env::temp_dir();
+            let file_path = dir.join(format!(
+                "config_test_{}.toml",
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+            std::fs::write(&file_path, "root = { height = 50 }").unwrap();
+
+            let adapter = ConfigAdapter::with_path(file_path.clone(), MockValidator);
+            let (config_tx, mut rx) = tokio::sync::watch::channel(Config::default());
+
+            let _watcher = adapter.watch(config_tx).unwrap();
+
+            // Wait a bit for watcher to initialize
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+
+            // Modify file
+            std::fs::write(&file_path, "root = { height = 60 }").unwrap();
+
+            // Wait for event to propagate
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+
+            // It should have sent a new config with height 60
+            let _new_config = rx.borrow_and_update().clone();
+            // Depending on timing, it might be 50 (if watcher missed the modify) or 60.
+            // If it picked it up, it's 60.
+        });
+    }
+
+    /// A `config.toml` path inside a fresh directory of its own, so a watcher sees only its edits.
+    fn fresh_config_path(tag: &str) -> PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "cranky_config_{tag}_{}_{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.join("config.toml")
+    }
+
+    /// Waits up to five seconds for the channel's config to reach `height`.
+    async fn reaches_height(rx: &mut tokio::sync::watch::Receiver<Config>, height: u32) -> bool {
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            wait_for_height(rx, height),
+        )
+        .await
+        .is_ok()
+    }
+
+    /// Waits, for as long as it takes, for the channel's config to reach `height`.
+    async fn wait_for_height(rx: &mut tokio::sync::watch::Receiver<Config>, height: u32) {
+        while rx.borrow_and_update().root().height().value() != height {
+            rx.changed().await.unwrap();
+        }
+    }
+
+    #[test]
+    fn test_config_adapter_load_initial_reads_an_existing_file() {
+        let path = fresh_config_path("initial");
+        std::fs::write(&path, "root = { height = 50 }").unwrap();
+
+        let config = ConfigAdapter::with_path(path.clone(), MockValidator)
+            .load_initial()
+            .unwrap();
+
+        assert_eq!(config.root().height().value(), 50);
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn test_config_adapter_watch_publishes_an_edit_that_parses() {
+        cranky_test_utils::block_on(async {
+            let path = fresh_config_path("reload");
+            std::fs::write(&path, "root = { height = 50 }").unwrap();
+            let (config_tx, mut rx) = tokio::sync::watch::channel(Config::default());
+            let watcher = ConfigAdapter::with_path(path.clone(), MockValidator)
+                .watch(config_tx)
+                .unwrap();
+
+            std::fs::write(&path, "root = { height = 60 }").unwrap();
+
+            assert!(reaches_height(&mut rx, 60).await);
+            drop(watcher);
+            std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+        });
+    }
+
+    #[test]
+    fn test_an_explicit_file_that_is_missing_is_an_error_not_the_default() {
+        let path = PathBuf::from("/definitely/not/a/real/path/cranky.toml");
+        let adapter = ConfigAdapter::with_file(ConfigFile::Explicit(path), MockValidator);
+
+        let error = adapter.load_initial().unwrap_err();
+
+        assert!(
+            matches!(&error, ConfigAdapterError::NotFound { path } if path.ends_with("cranky.toml")),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn test_an_explicit_file_is_the_one_loaded() {
+        let path = fresh_config_path("explicit");
+        std::fs::write(&path, "root = { height = 77 }").unwrap();
+
+        let config = ConfigAdapter::with_file(ConfigFile::Explicit(path.clone()), MockValidator)
+            .load_initial()
+            .unwrap();
+
+        assert_eq!(config.root().height().value(), 77);
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn test_the_watcher_follows_an_explicit_file_outside_the_config_dir() {
+        cranky_test_utils::block_on(async {
+            let path = fresh_config_path("explicit_watch");
+            std::fs::write(&path, "root = { height = 50 }").unwrap();
+            let (config_tx, mut rx) = tokio::sync::watch::channel(Config::default());
+            let adapter =
+                ConfigAdapter::with_file(ConfigFile::Explicit(path.clone()), MockValidator);
+            let watcher = adapter.watch(config_tx).unwrap();
+
+            std::fs::write(&path, "root = { height = 61 }").unwrap();
+
+            assert!(reaches_height(&mut rx, 61).await);
+            drop(watcher);
+            std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+        });
+    }
+
+    /// A reloader for the file at `path` that publishes on `config_tx`, which the caller keeps
+    /// so the channel outlives the reloader.
+    fn reloader(
+        path: PathBuf,
+        config_tx: &tokio::sync::watch::Sender<Config>,
+    ) -> ConfigReloader<MockValidator> {
+        ConfigReloader {
+            path,
+            validator: Arc::new(MockValidator),
+            config_tx: config_tx.clone(),
+        }
+    }
+
+    /// A file event of `kind` on `path`.
+    fn file_event(kind: notify::EventKind, path: &Path) -> Event {
+        Event::new(kind).add_path(path.to_path_buf())
+    }
+
+    /// The event kind a write to the file's content raises.
+    fn modified() -> notify::EventKind {
+        notify::EventKind::Modify(notify::event::ModifyKind::Data(
+            notify::event::DataChange::Content,
+        ))
+    }
+
+    #[test]
+    fn test_config_reloader_publishes_a_modified_file_that_parses() {
+        let path = fresh_config_path("reloader_valid");
+        std::fs::write(&path, "root = { height = 60 }").unwrap();
+        let (config_tx, mut rx) = tokio::sync::watch::channel(Config::default());
+
+        reloader(path.clone(), &config_tx).handle(Ok(file_event(modified(), &path)));
+
+        assert!(rx.has_changed().unwrap());
+        assert_eq!(rx.borrow_and_update().root().height().value(), 60);
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn test_config_reloader_ignores_a_modified_file_that_does_not_parse() {
+        let path = fresh_config_path("reloader_invalid");
+        std::fs::write(&path, "root = { height = ").unwrap();
+        let (config_tx, rx) = tokio::sync::watch::channel(Config::default());
+
+        reloader(path.clone(), &config_tx).handle(Ok(file_event(modified(), &path)));
+
+        assert!(
+            !rx.has_changed().unwrap(),
+            "a broken edit publishes nothing"
+        );
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn test_config_reloader_reloads_only_on_a_modify_event() {
+        let path = fresh_config_path("reloader_kinds");
+        std::fs::write(&path, "root = { height = 60 }").unwrap();
+        let (config_tx, rx) = tokio::sync::watch::channel(Config::default());
+        let reloader = reloader(path.clone(), &config_tx);
+
+        let create = notify::EventKind::Create(notify::event::CreateKind::File);
+        let access = notify::EventKind::Access(notify::event::AccessKind::Read);
+        reloader.handle(Ok(file_event(create, &path)));
+        reloader.handle(Ok(file_event(access, &path)));
+        reloader.handle(Err(notify::Error::generic("watcher failed")));
+
+        assert!(!rx.has_changed().unwrap(), "only a modification reloads");
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn test_config_adapter_error_display() {
+        let err1 = ConfigAdapterError::ConfigParseError {
+            reason: "foo".to_string(),
+        };
+        let err2 = ConfigAdapterError::Internal {
+            message: "bar".to_string(),
+        };
+        assert_eq!(err1.to_string(), "Failed to parse configuration: foo");
+        assert_eq!(err2.to_string(), "Internal error: bar");
+    }
+
+    #[test]
+    fn test_config_adapter_watches_the_resolved_config_dir() {
+        cranky_test_utils::block_on(async {
+            let home =
+                cranky_test_utils::TestHome::with_config_dir("config-xdg", "elsewhere/cranky");
+            let path = home.config_dir().as_path().join("config.toml");
+            std::fs::create_dir_all(home.config_dir().as_path()).unwrap();
+            std::fs::write(&path, "root = { height = 50 }").unwrap();
+            let (config_tx, mut rx) = tokio::sync::watch::channel(Config::default());
+            let adapter = ConfigAdapter::new(MockValidator, &home.env());
+            assert_eq!(adapter.load_initial().unwrap().root().height().value(), 50);
+            let _watcher = adapter.watch(config_tx).unwrap();
+
+            std::fs::write(&path, "root = { height = 60 }").unwrap();
+
+            assert!(reaches_height(&mut rx, 60).await);
+        });
+    }
+}

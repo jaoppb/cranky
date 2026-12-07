@@ -5,12 +5,12 @@ pub mod probe;
 
 use crate::cases::{Case, case};
 use crate::support::{Context, Outcome, ensure, ensure_eq, within};
-use cranky::shared::dbus::adapters::connection::{Connected, ZbusConnectionAdapter};
-use cranky::shared::dbus::domain::{
+use cranky_dbus::adapters::connection::{Connected, ZbusConnectionAdapter};
+use cranky_dbus::domain::{
     BusObject, BusType, DBusSubscription, DBusValue, Destination, Interface, Member,
     NameChangedStream, NameOwnerChanged, Path, PropertyName, QualifiedMember,
 };
-use cranky::shared::dbus::ports::{DbusConnectionError, DbusConnectionPort};
+use cranky_dbus::ports::{DbusConnectionError, DbusConnectionPort};
 use probe::{ProbeService, Stray};
 use std::collections::HashMap;
 use tokio_stream::StreamExt;

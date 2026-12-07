@@ -23,7 +23,7 @@ pub enum RegistryLoadError {
     #[error("Failed to initialize module '{module_name}': {source}")]
     ModuleInit {
         /// The module that failed to initialize.
-        module_name: crate::shared::primitives::ModuleName,
+        module_name: cranky_primitives::ModuleName,
         /// What went wrong inside `init`.
         #[source]
         source: ModuleInitError,
@@ -31,13 +31,13 @@ pub enum RegistryLoadError {
     /// No script for this name (and pinned engine) could be read and loaded from the user modules
     /// directory or the embedded builtins.
     #[error("Module not found: {0}")]
-    ModuleNotFound(crate::shared::primitives::ModuleName),
+    ModuleNotFound(cranky_primitives::ModuleName),
     /// The config pins an engine name that is not `lua` or `rhai`.
     #[error("Unsupported engine '{engine}' for module '{module_name}'")]
     UnsupportedEngine {
         /// The engine name the config asked for.
         engine: String,
         /// The module it was asked for.
-        module_name: crate::shared::primitives::ModuleName,
+        module_name: cranky_primitives::ModuleName,
     },
 }

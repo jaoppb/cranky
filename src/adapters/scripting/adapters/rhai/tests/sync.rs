@@ -2,8 +2,8 @@
 //! and `cranky` maps it updates without dropping what the script added.
 use super::support::{init_module, rendered_text};
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::shared::config::domain::Config;
-use crate::shared::events::signals::{SignalHub, SignalKind};
+use cranky_config::domain::Config;
+use cranky_events::signals::{SignalHub, SignalKind};
 
 #[test]
 fn test_rhai_refresh_publishes_time_and_metrics_only_when_changed() {
@@ -55,7 +55,7 @@ fn test_rhai_refresh_sees_the_signals_and_sys_mirrored_into_cranky() {
 
 #[test]
 fn test_rhai_refresh_publishes_none_as_unit_so_fallbacks_apply() {
-    use crate::shared::events::state::mpris::{MprisState, PlayerName, PlayerState};
+    use cranky_events::state::mpris::{MprisState, PlayerName, PlayerState};
     let mut module = init_module(
         "bare",
         r#"fn render(monitor) {
@@ -66,10 +66,10 @@ fn test_rhai_refresh_publishes_none_as_unit_so_fallbacks_apply() {
     let hub = SignalHub::new(Config::default());
     let player = PlayerState::new(PlayerName::new("bare"));
     hub.mpris_tx()
-        .send(MprisState {
-            active_player: None,
-            players: std::collections::HashMap::from([("bare".to_string(), player)]),
-        })
+        .send(MprisState::new(
+            None,
+            std::collections::HashMap::from([("bare".to_string(), player)]),
+        ))
         .unwrap();
     module.refresh(&hub, &[SignalKind::Mpris]);
     assert_eq!(rendered_text(&module, "DP-1"), "()|Unknown|()");

@@ -6,7 +6,7 @@ use crate::features::render::styling::adapters::lightningcss::properties::box_mo
 use crate::features::render::styling::adapters::lightningcss::properties::detect_relative_lengths;
 use crate::features::render::styling::domain::ComputedStyle;
 use crate::features::render::styling::domain::cascade::declared_lengths_apply::FontSizeBases;
-use crate::shared::config::domain::{AxisMargins, FontSize};
+use cranky_config::domain::{AxisMargins, FontSize};
 use lightningcss::rules::CssRule;
 use lightningcss::stylesheet::{ParserOptions, StyleSheet};
 

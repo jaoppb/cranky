@@ -11,17 +11,17 @@
 use super::state::WaylandState;
 use crate::adapters::wayland::composite::{PointerTarget, crossing, hit};
 use crate::features::render::layout_engine::domain::FloatingKind;
-use crate::shared::events::core::{
+use cranky_events::core::{
     InteractionEvent, PointerButton, PointerEvent, PointerSerial, ScrollAxis, ScrollDelta,
     SurfaceKind,
 };
-use crate::shared::primitives::geometry::Position;
+use cranky_primitives::geometry::Position;
 use wayland_client::WEnum;
 use wayland_client::protocol::wl_pointer;
 use wayland_client::protocol::wl_surface::WlSurface;
 
 fn f64_to_i32(val: f64) -> i32 {
-    i32::try_from(crate::shared::primitives::numeric::f64_to_i64(val)).unwrap_or(0)
+    i32::try_from(cranky_primitives::numeric::f64_to_i64(val)).unwrap_or(0)
 }
 
 /// The scale of the bar on `kind`'s target monitor, 1 when there is none.
@@ -328,8 +328,8 @@ mod dispatch_pointer_tests {
         motion, owner, popup,
     };
     use crate::adapters::wayland::adapters::wayland::tests::fixture::{Fake, popup_kind};
-    use crate::shared::config::domain::PopupEmbed;
-    use crate::shared::primitives::{ModuleId, MonitorId};
+    use cranky_config::domain::PopupEmbed;
+    use cranky_primitives::{ModuleId, MonitorId};
 
     #[test]
     fn dispatch_pointer_enter_on_owner_area_sends_only_enter() {
@@ -493,12 +493,10 @@ mod dispatch_pointer_button_tests {
         leave, motion, owner, popup, press, release,
     };
     use crate::adapters::wayland::adapters::wayland::tests::fixture::{Fake, popup_kind, solid};
-    use crate::shared::config::domain::PopupEmbed;
-    use crate::shared::events::core::{
-        PointerEvent, PointerSerial, ScrollAxis, ScrollDelta, SurfaceKind,
-    };
-    use crate::shared::primitives::render::{ModuleFrame, PlacedBuffer};
-    use crate::shared::primitives::{ModuleId, MonitorId, Position};
+    use cranky_config::domain::PopupEmbed;
+    use cranky_events::core::{PointerEvent, PointerSerial, ScrollAxis, ScrollDelta, SurfaceKind};
+    use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
+    use cranky_primitives::{ModuleId, MonitorId, Position};
     use wayland_client::WEnum;
     use wayland_client::protocol::wl_pointer::{Axis, ButtonState};
 

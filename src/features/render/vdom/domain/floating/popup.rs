@@ -19,7 +19,7 @@ pub enum AnchorDirection {
     Auto,
 }
 
-pub use crate::shared::primitives::PopupOffset;
+pub use cranky_primitives::PopupOffset;
 
 /// A popup a node opens: its content, the requested anchor side and an optional offset; a script
 /// may give the content alone.

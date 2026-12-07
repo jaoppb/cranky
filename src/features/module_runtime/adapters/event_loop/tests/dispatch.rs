@@ -4,11 +4,9 @@ use super::outcome::plain_event_loop;
 use crate::features::module_runtime::domain::render_pipeline::{EmbedReport, PipelineLayout};
 use crate::features::module_runtime::domain::{FloatingLayouts, RenderOutcome, SizeChange};
 use crate::features::module_runtime::ports::LayoutEvent;
-use crate::shared::events::core::{
-    PointerButton, PointerEvent, SurfaceKind, SurfaceLifecycleEvent,
-};
-use crate::shared::primitives::MonitorId;
-use crate::shared::primitives::geometry::{Position, Scale, Size};
+use cranky_events::core::{PointerButton, PointerEvent, SurfaceKind, SurfaceLifecycleEvent};
+use cranky_primitives::MonitorId;
+use cranky_primitives::geometry::{Position, Scale, Size};
 
 #[test]
 fn test_dispatch_render_outcome_emits_layout_events() {

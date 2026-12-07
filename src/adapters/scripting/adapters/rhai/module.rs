@@ -2,8 +2,8 @@
 use super::api::register_rhai_cranky_api;
 use super::helpers::create_initial_scope;
 use crate::adapters::scripting::ports::ModuleError;
-use crate::shared::events::signals::SignalKind;
-use crate::shared::primitives::ScriptMonitorInfo;
+use cranky_events::signals::SignalKind;
+use cranky_primitives::ScriptMonitorInfo;
 use rhai::{AST, Engine, Scope};
 use std::sync::Mutex;
 
@@ -16,7 +16,7 @@ pub struct RhaiModule {
     pub(crate) ast: AST,
     pub(crate) name: String,
     pub(crate) cached_subs: Vec<SignalKind>,
-    pub(crate) cached_dbus_subs: Vec<crate::shared::dbus::domain::DBusSubscription>,
+    pub(crate) cached_dbus_subs: Vec<cranky_dbus::domain::DBusSubscription>,
     pub(crate) cached_styles: Vec<crate::features::render::styling::domain::StyleSheetName>,
     pub(crate) cached_monitors: Vec<ScriptMonitorInfo>,
 }

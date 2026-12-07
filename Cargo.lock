@@ -586,6 +586,15 @@ dependencies = [
  "async-trait",
  "clap",
  "cosmic-text",
+ "cranky-assets",
+ "cranky-canvas",
+ "cranky-config",
+ "cranky-dbus",
+ "cranky-embedded",
+ "cranky-env",
+ "cranky-events",
+ "cranky-primitives",
+ "cranky-test-utils",
  "cranky-time",
  "cranky-unsafe",
  "criterion",
@@ -618,6 +627,108 @@ dependencies = [
  "wayland-protocols-wlr",
  "xkbcommon",
  "zbus",
+]
+
+[[package]]
+name = "cranky-assets"
+version = "0.15.0"
+dependencies = [
+ "cranky-embedded",
+ "cranky-env",
+ "cranky-test-utils",
+]
+
+[[package]]
+name = "cranky-canvas"
+version = "0.15.0"
+dependencies = [
+ "cosmic-text",
+ "cranky-config",
+ "cranky-primitives",
+ "cranky-test-utils",
+ "tiny-skia",
+]
+
+[[package]]
+name = "cranky-config"
+version = "0.15.0"
+dependencies = [
+ "cranky-embedded",
+ "cranky-env",
+ "cranky-primitives",
+ "cranky-test-utils",
+ "notify",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
+]
+
+[[package]]
+name = "cranky-dbus"
+version = "0.15.0"
+dependencies = [
+ "async-trait",
+ "cranky-test-utils",
+ "futures",
+ "serde",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-stream",
+ "tracing",
+ "zbus",
+]
+
+[[package]]
+name = "cranky-embedded"
+version = "0.15.0"
+
+[[package]]
+name = "cranky-env"
+version = "0.15.0"
+dependencies = [
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "cranky-events"
+version = "0.15.0"
+dependencies = [
+ "cranky-config",
+ "cranky-dbus",
+ "cranky-primitives",
+ "cranky-test-utils",
+ "cranky-time",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-stream",
+]
+
+[[package]]
+name = "cranky-primitives"
+version = "0.15.0"
+dependencies = [
+ "cranky-test-utils",
+ "serde",
+ "serde_bytes",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
+name = "cranky-test-utils"
+version = "0.15.0"
+dependencies = [
+ "cranky-env",
+ "tiny-skia",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

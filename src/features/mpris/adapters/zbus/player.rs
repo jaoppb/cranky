@@ -3,11 +3,11 @@ use tokio::sync::watch;
 use tokio_stream::StreamExt;
 use tracing::warn;
 
-use crate::shared::dbus::domain::{
+use cranky_dbus::domain::{
     BusObject, BusType, DBusValue, Destination, Interface, Path, PropertiesMap, PropertyName,
 };
-use crate::shared::dbus::ports::{DbusConnectionError, DbusConnectionPort};
-use crate::shared::events::state::mpris::{
+use cranky_dbus::ports::{DbusConnectionError, DbusConnectionPort};
+use cranky_events::state::mpris::{
     AlbumArtUrl, MprisState, PlaybackStatus, PlayerName, PlayerState, TrackArtist, TrackName,
 };
 
@@ -63,11 +63,9 @@ fn publish_player(
     state: PlayerState,
 ) {
     let mut mpris_state = mpris_tx.borrow().clone();
-    mpris_state
-        .players
-        .insert(player_name.as_str().to_string(), state);
-    if mpris_state.active_player.is_none() {
-        mpris_state.active_player = Some(player_name.clone());
+    mpris_state.insert_player(player_name.as_str().to_string(), state);
+    if mpris_state.active_player().is_none() {
+        mpris_state.set_active_player(Some(player_name.clone()));
     }
     log_player_found(player_name.as_str());
     let _ = mpris_tx.send(mpris_state);
@@ -110,12 +108,12 @@ fn apply_player_change(
         .as_str()
         .strip_prefix("org.mpris.MediaPlayer2.")
         .unwrap_or(dest.as_str());
-    let Some(mut player) = mpris_state.players.get(p_name).cloned() else {
+    let Some(mut player) = mpris_state.players().get(p_name).cloned() else {
         return;
     };
     tracing::debug!("MPRIS properties changed for player: {p_name}");
     update_state_from_props(&mut player, changed_props);
-    mpris_state.players.insert(p_name.to_string(), player);
+    mpris_state.insert_player(p_name.to_string(), player);
     let _ = tx.send(mpris_state);
 }
 

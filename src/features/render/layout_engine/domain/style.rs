@@ -1,5 +1,5 @@
 //! Flexbox alignment enums and box spacing used by the computed style.
-use crate::shared::config::domain::AxisMargins;
+use cranky_config::domain::AxisMargins;
 use serde::{Deserialize, Serialize};
 
 /// Main axis of a flex container.

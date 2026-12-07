@@ -1,6 +1,6 @@
 //! Icon decoding into RGBA: SVG rasterised, other formats decoded and resized.
 
-use crate::shared::primitives::numeric::f32_to_u32;
+use cranky_primitives::numeric::f32_to_u32;
 use resvg::usvg;
 use std::path::Path;
 use tiny_skia::Transform;

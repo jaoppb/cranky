@@ -14,9 +14,9 @@ use crate::adapters::wayland::composite::{PixelsMut, PointerTarget};
 use crate::adapters::wayland::ports::DisplayServerError;
 use crate::features::render::layout_engine::domain::popup::ancestors;
 use crate::features::render::layout_engine::domain::{FloatingKind, ShowFloating};
-use crate::shared::events::core::SurfaceKind;
-use crate::shared::primitives::PopupOffset;
-use crate::shared::primitives::render::RenderBuffer;
+use cranky_events::core::SurfaceKind;
+use cranky_primitives::PopupOffset;
+use cranky_primitives::render::RenderBuffer;
 use wayland_client::QueueHandle;
 use wayland_client::protocol::wl_compositor::WlCompositor;
 use wayland_client::protocol::wl_surface::WlSurface;
@@ -252,9 +252,9 @@ mod floating_composite_tests {
         Fake, committed_bytes, popup_kind, solid,
     };
     use crate::adapters::wayland::composite::CompositeLayers;
-    use crate::shared::config::domain::PopupEmbed;
-    use crate::shared::primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
-    use crate::shared::primitives::{ModuleId, MonitorId, PopupOffset, Position, Size};
+    use cranky_config::domain::PopupEmbed;
+    use cranky_primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
+    use cranky_primitives::{ModuleId, MonitorId, PopupOffset, Position, Size};
 
     const BASE: [u8; 4] = [5, 5, 5, 255];
     const CHILD: [u8; 4] = [1, 2, 3, 255];
@@ -482,8 +482,8 @@ mod floating_render_tests {
         AnchorInfo, FloatingParentRole,
     };
     use crate::adapters::wayland::adapters::wayland::tests::fixture::Fake;
-    use crate::shared::config::domain::PopupEmbed;
-    use crate::shared::primitives::{MonitorId, PopupOffset};
+    use cranky_config::domain::PopupEmbed;
+    use cranky_primitives::{MonitorId, PopupOffset};
     use wayland_client::Proxy;
 
     const SET_SIZE: u16 = 1;

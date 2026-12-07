@@ -1,8 +1,8 @@
 //! How the event parser splits and rejects payloads.
 use super::parser::assert_parses;
 use crate::features::workspaces::adapters::parser::parse_event;
-use crate::shared::events::core::{WindowAddress, WindowManagerEvent, WindowTitle};
-use crate::shared::events::state::workspaces::{MonitorName, WorkspaceId, WorkspaceName};
+use cranky_events::core::{WindowAddress, WindowManagerEvent, WindowTitle};
+use cranky_events::state::workspaces::{MonitorName, WorkspaceId, WorkspaceName};
 
 /// Every event whose payload lacks a field, or whose workspace id is not a
 /// number, parses to nothing.

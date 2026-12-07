@@ -7,10 +7,10 @@ use crate::features::render::layout_engine::domain::{
 use crate::features::render::layout_engine::ports::LayoutEnginePort;
 use crate::features::render::styling::domain::ComputedStyle;
 use crate::features::render::vdom::domain::NodeKey;
-use crate::shared::canvas::ports::text::TextFont;
-use crate::shared::canvas::ports::text::TextMeasurer;
-use crate::shared::primitives::geometry::{Position, Size};
-use crate::shared::primitives::{ModuleKey, SizeConstraint};
+use cranky_canvas::ports::text::TextFont;
+use cranky_canvas::ports::text::TextMeasurer;
+use cranky_primitives::geometry::{Position, Size};
+use cranky_primitives::{ModuleKey, SizeConstraint};
 
 /// Measures text at 10 pixels a byte, 20 high.
 struct ByteWidths;

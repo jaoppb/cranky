@@ -4,7 +4,7 @@ use crate::features::workspaces::adapters::hyprland::HyprlandAdapter;
 use crate::features::workspaces::adapters::hyprland::{HyprError, HyprlandProvider};
 use crate::features::workspaces::adapters::signal_loop::RECONNECT_PAUSE;
 use crate::features::workspaces::ports::WindowManagerPort;
-use crate::shared::events::signals::SignalHub;
+use cranky_events::signals::SignalHub;
 use std::os::unix::net::UnixStream;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -18,7 +18,7 @@ fn failed_state(provider: FakeHyprland) -> (String, (usize, usize, usize), Strin
     let provider = Arc::new(provider);
     let adapter = HyprlandAdapter::with_provider(provider.clone());
     let mut result = None;
-    let logs = crate::test_utils::capture_logs(|| {
+    let logs = cranky_test_utils::capture_logs(|| {
         result = Some(adapter.get_state());
     });
     let Some(Err(error)) = result else {
@@ -97,9 +97,7 @@ fn test_hyprland_adapter_get_state_takes_the_last_focused_monitor() {
         .unwrap();
     assert_eq!(
         focused,
-        Some(crate::shared::events::state::workspaces::MonitorName::new(
-            "DP-1"
-        ))
+        Some(cranky_events::state::workspaces::MonitorName::new("DP-1"))
     );
 }
 
@@ -136,12 +134,10 @@ fn end_on_a_retry(attempt: usize) {
 fn test_hyprland_adapter_run_retries_a_refused_event_socket() {
     let provider = Arc::new(RefusingHyprland::default());
     let adapter = HyprlandAdapter::with_provider(provider.clone());
-    let hub = Arc::new(SignalHub::new(
-        crate::shared::config::domain::Config::default(),
-    ));
+    let hub = Arc::new(SignalHub::new(cranky_config::domain::Config::default()));
     let started = std::time::Instant::now();
     // The runtime waits for the reconnect thread, which ends on the retry.
-    crate::test_utils::block_on(adapter.run(hub));
+    cranky_test_utils::block_on(adapter.run(hub));
     assert!(started.elapsed() >= RECONNECT_PAUSE);
     // Pins the pause itself: the elapsed check alone would also pass for a zero pause.
     assert_eq!(RECONNECT_PAUSE, std::time::Duration::from_secs(1));

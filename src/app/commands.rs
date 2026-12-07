@@ -1,5 +1,5 @@
 use crate::features::render::styling::domain::StyleSheetName;
-use crate::shared::primitives::ModuleName;
+use cranky_primitives::ModuleName;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum SystemCommand {
@@ -52,7 +52,7 @@ mod tests {
 
     #[test]
     fn test_channel_system_sender() {
-        crate::test_utils::block_on(async {
+        cranky_test_utils::block_on(async {
             let (tx, mut rx) = tokio::sync::mpsc::channel(10);
             let sender = ChannelSystemSender::new(tx);
             sender.send_system_command(SystemCommand::ReloadModule(ModuleName::new("clock")));
