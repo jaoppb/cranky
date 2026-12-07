@@ -4,11 +4,11 @@ use super::floating_lifecycle::{TeardownCause, teardown_floating};
 use super::state::WaylandState;
 use super::tooltip_anchor::resolve_tooltip_anchor;
 use super::types::{ModuleSurface, WaylandBar};
-use crate::features::render::layout_engine::domain::{
-    FloatingKind, OpeningPopup, PopupExclusivity, PopupTarget, ShowFloating,
-};
 use cranky_primitives::geometry::{Rect, Size};
 use cranky_primitives::{ModuleId, MonitorId};
+use cranky_render::layout_engine::domain::{
+    FloatingKind, OpeningPopup, PopupExclusivity, PopupTarget, ShowFloating,
+};
 use wayland_protocols::xdg::shell::client::xdg_surface::XdgSurface;
 use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::ZwlrLayerSurfaceV1;
 
@@ -68,7 +68,7 @@ pub(super) fn handle_conflicts(
 /// Where `request`'s surface anchors and what it is parented to, or `None`
 /// while its owner's bar or parent surface does not exist.
 pub(super) fn resolve_anchor(state: &WaylandState, request: &ShowFloating) -> Option<AnchorInfo> {
-    match &request.kind {
+    match request.kind() {
         FloatingKind::Tooltip => resolve_tooltip_anchor(state),
         FloatingKind::Popup(target) | FloatingKind::Panel(target) => {
             module_anchor(state, request, target)
@@ -88,12 +88,12 @@ fn module_anchor(
         .bars
         .iter()
         .find(|bar| bar.output_name == monitor.as_str())?;
-    let (parent_role, placement) = match request.parent.as_ref() {
+    let (parent_role, placement) = match request.parent() {
         None => bar_parent(bar, target.module_id()),
         Some(parent_kind) => floating_parent(state, parent_kind, target.module_id())?,
     };
     let bar_height = to_i32(bar.height);
-    let bounds = compute_module_bounds(placement, request.anchor_rect, bar_height)
+    let bounds = compute_module_bounds(placement, request.anchor_rect(), bar_height)
         .spanning(anchor_extent(request), bar_height);
     Some(AnchorInfo {
         bar_scale: bar.scale,
@@ -138,7 +138,7 @@ fn floating_parent(
 /// How much of its parent `request`'s surface anchors on: the exact rect for
 /// a panel or a nested popup, the bar's column for a top-level popup.
 const fn anchor_extent(request: &ShowFloating) -> AnchorExtent {
-    if matches!(request.kind, FloatingKind::Panel(_)) || request.parent.is_some() {
+    if matches!(request.kind(), FloatingKind::Panel(_)) || request.parent().is_some() {
         AnchorExtent::Exact
     } else {
         AnchorExtent::BarColumn

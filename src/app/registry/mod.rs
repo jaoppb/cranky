@@ -8,15 +8,11 @@ use std::sync::Arc;
 
 use crate::app::builtins;
 
-use crate::features::render::styling::adapters::fs_loader::{
-    CompositeStyleResolver, FsStyleLoader,
-};
-use crate::features::render::styling::adapters::lightningcss::LightningCssAdapter;
-use crate::features::render::styling::domain::StyleSheetName;
-use crate::features::render::styling::ports::CssParserPort;
-use crate::features::render::styling::ports::{
-    ParsedStyleSheetPort, StyleLoaderPort, StyleResolverPort,
-};
+use cranky_render::styling::adapters::fs_loader::{CompositeStyleResolver, FsStyleLoader};
+use cranky_render::styling::adapters::lightningcss::LightningCssAdapter;
+use cranky_render::styling::domain::StyleSheetName;
+use cranky_render::styling::ports::CssParserPort;
+use cranky_render::styling::ports::{ParsedStyleSheetPort, StyleLoaderPort, StyleResolverPort};
 use std::collections::HashSet;
 
 /// One module site's durable facts: its full key (name + instance), the
@@ -166,7 +162,7 @@ impl ModuleRegistry {
         let parser = LightningCssAdapter::new();
         let mut parsed_sheets: Vec<Box<dyn ParsedStyleSheetPort>> = Vec::new();
 
-        tracing::debug!(requested_styles = ?styles.iter().map(super::super::features::render::styling::domain::StyleSheetName::as_str).collect::<Vec<_>>(), "Creating composite style resolver for module");
+        tracing::debug!(requested_styles = ?styles.iter().map(cranky_render::styling::domain::StyleSheetName::as_str).collect::<Vec<_>>(), "Creating composite style resolver for module");
 
         // 1. Always load base.css first if available
         parsed_sheets.extend(
@@ -298,8 +294,8 @@ impl ModuleRegistry {
     fn spawn_module_lazy<
         Fact: cranky_canvas::ports::canvas::CanvasFactory + 'static,
         LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
-        DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
-        US: crate::features::render::vdom::domain::UiCommandSender + 'static,
+        DS: cranky_render::layout_engine::domain::DisplayCommandSender + 'static,
+        US: cranky_render::vdom::domain::UiCommandSender + 'static,
     >(
         &mut self,
         site: crate::features::module_runtime::ports::LazySite,
@@ -337,8 +333,8 @@ impl ModuleRegistry {
     fn spawn_site_actor<
         Fact: cranky_canvas::ports::canvas::CanvasFactory + 'static,
         LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
-        DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
-        US: crate::features::render::vdom::domain::UiCommandSender + 'static,
+        DS: cranky_render::layout_engine::domain::DisplayCommandSender + 'static,
+        US: cranky_render::vdom::domain::UiCommandSender + 'static,
     >(
         &self,
         LoadedModule { id, module }: LoadedModule,
@@ -347,8 +343,7 @@ impl ModuleRegistry {
         let (ctx, sender) = self.build_site_context(id, deps);
 
         let style_resolver = self.create_style_resolver_for_module(module.styles());
-        let vdom_diff =
-            Arc::new(crate::features::render::vdom::adapters::DefaultVdomDiffAdapter::new());
+        let vdom_diff = Arc::new(cranky_render::vdom::adapters::DefaultVdomDiffAdapter::new());
 
         let handle = crate::features::module_runtime::application::ModuleActor::new(
             module,
@@ -379,8 +374,8 @@ impl ModuleRegistry {
     fn build_site_context<
         Fact: cranky_canvas::ports::canvas::CanvasFactory + 'static,
         LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
-        DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
-        US: crate::features::render::vdom::domain::UiCommandSender + 'static,
+        DS: cranky_render::layout_engine::domain::DisplayCommandSender + 'static,
+        US: cranky_render::vdom::domain::UiCommandSender + 'static,
     >(
         &self,
         id: ModuleId,
@@ -491,7 +486,7 @@ fn log_style_dependencies(config: &ModuleConfig, id: ModuleId, mod_styles: &[Sty
     tracing::debug!(
         module = %config.name().as_str(),
         id = %id,
-        styles = ?mod_styles.iter().map(super::super::features::render::styling::domain::StyleSheetName::as_str).collect::<Vec<_>>(),
+        styles = ?mod_styles.iter().map(cranky_render::styling::domain::StyleSheetName::as_str).collect::<Vec<_>>(),
         "Registered module style dependencies"
     );
 }
@@ -579,8 +574,8 @@ impl crate::features::module_runtime::ports::LayoutSender for WatchLayoutSender 
 impl<
     Fact: cranky_canvas::ports::canvas::CanvasFactory + 'static,
     LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
-    DS: crate::features::render::layout_engine::domain::DisplayCommandSender + 'static,
-    US: crate::features::render::vdom::domain::UiCommandSender + 'static,
+    DS: cranky_render::layout_engine::domain::DisplayCommandSender + 'static,
+    US: cranky_render::vdom::domain::UiCommandSender + 'static,
 > ModuleRegistryPort<Fact, LS, DS, US, WatchLayoutSender> for ModuleRegistry
 {
     fn root_module(&self) -> Option<ModuleId> {

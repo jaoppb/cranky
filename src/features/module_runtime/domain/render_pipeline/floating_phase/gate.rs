@@ -1,6 +1,6 @@
 use super::{FloatingHold, FloatingLayouts, PopupRenderLayout};
-use crate::features::render::layout_engine::domain::RenderNode;
 use cranky_primitives::{ChildSizesMap, MonitorId};
+use cranky_render::layout_engine::domain::RenderNode;
 use std::collections::hash_map::Entry;
 
 /// How many consecutive evaluations may hold a floating surface back before
@@ -84,10 +84,10 @@ fn log_presented_unsettled(monitor_id: &MonitorId) {
 mod tests {
     use super::*;
     use crate::features::module_runtime::domain::PopupRenderLayout;
-    use crate::features::render::layout_engine::domain::{NodePath, SurfaceSpace};
-    use crate::features::render::styling::domain::ComputedStyle;
     use cranky_primitives::geometry::{Position, Rect, Size};
     use cranky_primitives::{ChildReport, ModuleKey, ModuleName, ModuleOptions};
+    use cranky_render::layout_engine::domain::{NodePath, SurfaceSpace};
+    use cranky_render::styling::domain::ComputedStyle;
     use std::collections::HashMap;
 
     fn calendar_key() -> ModuleKey {

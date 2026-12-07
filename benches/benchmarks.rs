@@ -12,25 +12,6 @@ use cranky::features::module_runtime::domain::render_pipeline::{
     DiffInput, LayoutContext, RenderPipeline,
 };
 use cranky::features::module_runtime::ports::{AnyModulePort, ModuleInitError};
-use cranky::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-use cranky::features::render::layout_engine::domain::{
-    AlignItems, BoxMargin, FlexDirection, JustifyContent, LayoutRoot, NodePath, StyledNode,
-    SurfaceSpace,
-};
-use cranky::features::render::layout_engine::ports::LayoutEnginePort;
-use cranky::features::render::styling::adapters::lightningcss::LightningCssAdapter;
-use cranky::features::render::styling::domain::{
-    ClassName, ClassNameList, ComputedStyle, ElementIdentity, ElementQuery, InheritedStyle,
-    PseudoClass, StyleSheetName,
-};
-use cranky::features::render::styling::ports::{
-    CssParserPort, ParsedStyleSheetPort, StyleResolverPort,
-};
-use cranky::features::render::vdom::adapters::DefaultVdomDiffAdapter;
-use cranky::features::render::vdom::domain::{
-    ElementSelectors, Interactions, NodeKey, TextContent, VNode,
-};
-use cranky::features::render::vdom::ports::VdomDiffPort;
 use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use cranky_canvas::ports::canvas::{Canvas, CanvasFactory};
 use cranky_canvas::ports::draw::{BorderStroke, PaintTarget, RoundedRect};
@@ -42,6 +23,21 @@ use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_primitives::color::{Color, DrawingColor};
 use cranky_primitives::geometry::{LogicalPx, Position, Rect, Scale, Size};
 use cranky_primitives::{FunctionName, ModuleOptions, MonitorId, SizeConstraint, TextAlignment};
+use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+use cranky_render::layout_engine::domain::{
+    AlignItems, BoxMargin, FlexDirection, JustifyContent, LayoutRoot, NodePath, StyledNode,
+    SurfaceSpace,
+};
+use cranky_render::layout_engine::ports::LayoutEnginePort;
+use cranky_render::styling::adapters::lightningcss::LightningCssAdapter;
+use cranky_render::styling::domain::{
+    ClassName, ClassNameList, ComputedStyle, ElementIdentity, ElementQuery, InheritedStyle,
+    PseudoClass, StyleSheetName,
+};
+use cranky_render::styling::ports::{CssParserPort, ParsedStyleSheetPort, StyleResolverPort};
+use cranky_render::vdom::adapters::DefaultVdomDiffAdapter;
+use cranky_render::vdom::domain::{ElementSelectors, Interactions, NodeKey, TextContent, VNode};
+use cranky_render::vdom::ports::VdomDiffPort;
 
 // ----------------------------------------------------------------------------
 // Helpers for Benchmark Fixtures

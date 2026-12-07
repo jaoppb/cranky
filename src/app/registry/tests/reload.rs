@@ -7,10 +7,10 @@ use super::{
 use crate::features::module_runtime::ports::{
     LazySite, ModuleRegistryPort, ModuleSetup, RegistryLoadError,
 };
-use crate::features::render::styling::domain::StyleSheetName;
 use cranky_config::domain::{Config, EngineId, EngineSelection, ModuleConfig};
 use cranky_events::signals::SignalKind;
 use cranky_primitives::{LayoutSurface, ModuleId, ModuleKey, ModuleName, ModuleOptions};
+use cranky_render::styling::domain::StyleSheetName;
 
 /// Bug A regression: `reload_module` used to rebuild a reloaded
 /// module's `ModuleContext` via `.with_parent(parent_id)` alone, never

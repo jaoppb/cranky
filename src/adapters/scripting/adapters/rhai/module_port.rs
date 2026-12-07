@@ -8,10 +8,10 @@ use super::metadata::{evaluate_metadata, setup_config_maps};
 use super::module::RhaiModule;
 use super::sync::RhaiStateSynchronizer;
 use crate::features::module_runtime::ports::{AnyModulePort, ModuleInitError};
-use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
 use cranky_config::domain::ModuleConfig;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_primitives::{MonitorId, ScriptMonitorInfo};
+use cranky_render::vdom::domain::{ElementSelectors, Interactions, VNode};
 use rhai::{Dynamic, Engine, EvalAltResult, Scope};
 use std::sync::MutexGuard;
 
@@ -51,7 +51,7 @@ impl AnyModulePort for RhaiModule {
         &self.cached_dbus_subs
     }
 
-    fn styles(&self) -> &[crate::features::render::styling::domain::StyleSheetName] {
+    fn styles(&self) -> &[cranky_render::styling::domain::StyleSheetName] {
         &self.cached_styles
     }
 

@@ -2,10 +2,10 @@
 //! against both the Lua and the Rhai builtins.
 
 use super::*;
-use crate::features::render::vdom::domain::{NodeTag, VNode, VNodeKind};
 use cranky_config::domain::{Config, EngineId, EngineSelection, ModuleConfig};
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_primitives::{FunctionName, ModuleOptions, MonitorId};
+use cranky_render::vdom::domain::{NodeTag, VNode, VNodeKind};
 use cranky_test_utils::TestHome;
 use std::fs;
 
@@ -100,11 +100,8 @@ fn test_find_module_systray_and_metrics_rhai() {
     assert_eq!(metrics_node.tag(), NodeTag::Flex);
 }
 
-pub(super) fn collect_texts(
-    node: &crate::features::render::vdom::domain::VNode,
-    texts: &mut Vec<String>,
-) {
-    if let crate::features::render::vdom::domain::VNodeKind::Text { text } = node.kind() {
+pub(super) fn collect_texts(node: &cranky_render::vdom::domain::VNode, texts: &mut Vec<String>) {
+    if let cranky_render::vdom::domain::VNodeKind::Text { text } = node.kind() {
         texts.push(text.as_str().to_string());
     }
     for child in node.children() {
@@ -531,7 +528,7 @@ fn found_text(
         )
         .unwrap();
     let node = module.render(&cranky_primitives::MonitorId::new("DP-1"));
-    let crate::features::render::vdom::domain::VNodeKind::Text { text } = node.kind() else {
+    let cranky_render::vdom::domain::VNodeKind::Text { text } = node.kind() else {
         panic!("{name}: expected a text node, got {:?}", node.kind());
     };
     text.as_str().to_string()
@@ -687,11 +684,11 @@ impl cranky_canvas::ports::text::TextMeasurer for Glyphs {
 }
 
 /// Resolves styles from the shipped base and calendar sheets.
-fn calendar_style_resolver()
--> crate::features::render::styling::adapters::fs_loader::CompositeStyleResolver {
-    use crate::features::render::styling::adapters::lightningcss::LightningCssAdapter;
-    use crate::features::render::styling::domain::StyleSheetName;
-    use crate::features::render::styling::ports::CssParserPort;
+fn calendar_style_resolver() -> cranky_render::styling::adapters::fs_loader::CompositeStyleResolver
+{
+    use cranky_render::styling::adapters::lightningcss::LightningCssAdapter;
+    use cranky_render::styling::domain::StyleSheetName;
+    use cranky_render::styling::ports::CssParserPort;
 
     let parser = LightningCssAdapter::new();
     macro_rules! sheet {
@@ -714,7 +711,7 @@ fn calendar_style_resolver()
             .unwrap()
     })
     .collect();
-    crate::features::render::styling::adapters::fs_loader::CompositeStyleResolver::new(sheets)
+    cranky_render::styling::adapters::fs_loader::CompositeStyleResolver::new(sheets)
 }
 
 /// The built-in calendar of `engine_name`, refreshed to 2026-10-15T12:00:00Z, styled by
@@ -722,13 +719,13 @@ fn calendar_style_resolver()
 fn lay_out_calendar(
     env: &TestHome,
     engine_name: &str,
-    resolver: &crate::features::render::styling::adapters::fs_loader::CompositeStyleResolver,
-) -> crate::features::render::layout_engine::domain::RenderNode {
-    use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-    use crate::features::render::layout_engine::domain::LayoutRoot;
-    use crate::features::render::layout_engine::ports::LayoutEnginePort;
+    resolver: &cranky_render::styling::adapters::fs_loader::CompositeStyleResolver,
+) -> cranky_render::layout_engine::domain::RenderNode {
     use cranky_primitives::SizeConstraint;
     use cranky_primitives::geometry::Position;
+    use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+    use cranky_render::layout_engine::domain::LayoutRoot;
+    use cranky_render::layout_engine::ports::LayoutEnginePort;
 
     let mut cal = init_builtin(env, ("calendar", engine_name), ModuleOptions::default());
     // 2026-10-15T12:00:00Z
@@ -750,10 +747,10 @@ fn lay_out_calendar(
 
 /// The x of the first seven day cells, one week, of the laid-out calendar `tree`.
 fn first_week_columns(
-    tree: &crate::features::render::layout_engine::domain::RenderNode,
+    tree: &cranky_render::layout_engine::domain::RenderNode,
     engine_name: &str,
 ) -> Vec<i32> {
-    use crate::features::render::layout_engine::domain::RenderNode;
+    use cranky_render::layout_engine::domain::RenderNode;
     let RenderNode::Flex { children, .. } = tree else {
         panic!("{engine_name}: flex root")
     };

@@ -3,8 +3,8 @@
 use super::fakes::RecordingDisplay;
 use super::fixtures::{drain, errors_in, harness, hide_tooltip, send_all, show_tooltip};
 use crate::app::test_fakes::FakeRegistry;
-use crate::features::render::layout_engine::domain::DisplayCommand;
 use cranky_config::domain::Config;
+use cranky_render::layout_engine::domain::DisplayCommand;
 use cranky_test_utils::capture_logs;
 
 /// Every command already queued behind the first one is carried out in the order it was sent,

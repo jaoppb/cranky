@@ -1,15 +1,15 @@
 use super::runner::EventLoop;
 use crate::features::module_runtime::domain::{LayoutContext, RenderOutcome};
 use crate::features::module_runtime::ports::LayoutEventSender;
-use crate::features::render::layout_engine::domain::DisplayCommandSender;
-use crate::features::render::layout_engine::ports::LayoutEnginePort;
-use crate::features::render::vdom::domain::InteractionContext;
-use crate::features::render::vdom::domain::UiCommandSender;
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_primitives::geometry::Scale;
 use cranky_primitives::{
     ChildBounds, ModuleId, ModuleKey, MonitorFocus, MonitorId, SizeConstraint,
 };
+use cranky_render::layout_engine::domain::DisplayCommandSender;
+use cranky_render::layout_engine::ports::LayoutEnginePort;
+use cranky_render::vdom::domain::InteractionContext;
+use cranky_render::vdom::domain::UiCommandSender;
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 

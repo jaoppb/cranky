@@ -12,7 +12,7 @@ use super::dispatch_pointer::{
 use super::floating_lifecycle::{TeardownCause, teardown_floating};
 use super::keyboard::KeymapSource;
 use super::state::WaylandState;
-use crate::features::render::layout_engine::domain::FloatingKind;
+use cranky_render::layout_engine::domain::FloatingKind;
 use wayland_client::protocol::wl_keyboard::{KeyState, WlKeyboard};
 use wayland_client::protocol::wl_pointer::WlPointer;
 use wayland_client::protocol::wl_seat::WlSeat;
@@ -271,9 +271,9 @@ mod dispatch_keyboard_tests {
         CHILD, Event, OWNER, bar_module, drain, popup,
     };
     use crate::adapters::wayland::adapters::wayland::tests::fixture::{Fake, popup_kind, solid};
-    use crate::features::render::layout_engine::domain::PopupTarget;
     use cranky_events::core::{InteractionEvent, SurfaceLifecycleEvent};
     use cranky_primitives::{ModuleId, MonitorId, Size};
+    use cranky_render::layout_engine::domain::PopupTarget;
 
     const ESC: u32 = 1;
     const OTHER: u32 = 30;

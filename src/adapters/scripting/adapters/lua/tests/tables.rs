@@ -1,9 +1,9 @@
 //! The nodes a Lua script describes as plain tables with a `type`, rather than with `ui.*`.
 use super::support::{class_names, eval_node, eval_node_error, text_of};
-use crate::features::render::styling::domain::{Orientation, ProgressValue};
-use crate::features::render::vdom::domain::{NodeTag, VNodeKind};
 use cranky_primitives::geometry::Size;
 use cranky_primitives::{DynamicValue, ModuleInstanceId, ModuleName, ModuleOptions};
+use cranky_render::styling::domain::{Orientation, ProgressValue};
+use cranky_render::vdom::domain::{NodeTag, VNodeKind};
 
 #[test]
 fn test_lua_table_flex_and_untyped_table_read_their_children_and_class() {
@@ -17,7 +17,7 @@ fn test_lua_table_flex_and_untyped_table_read_their_children_and_class() {
         let tags: Vec<NodeTag> = node
             .children()
             .iter()
-            .map(crate::features::render::vdom::domain::VNode::tag)
+            .map(cranky_render::vdom::domain::VNode::tag)
             .collect();
         assert_eq!(tags, [NodeTag::Text, NodeTag::Rect], "{script}");
     }
@@ -37,8 +37,7 @@ fn test_lua_table_text_reads_its_text_class_and_key() {
     assert_eq!(text_of(&node), "hi");
     assert_eq!(class_names(&node), ["t"]);
     assert_eq!(
-        node.key()
-            .map(crate::features::render::vdom::domain::NodeKey::as_str),
+        node.key().map(cranky_render::vdom::domain::NodeKey::as_str),
         Some("k1")
     );
 }
@@ -70,7 +69,7 @@ fn test_lua_table_rect_reads_its_id() {
     assert_eq!(node.tag(), NodeTag::Rect);
     assert_eq!(
         node.element_id()
-            .map(crate::features::render::styling::domain::ElementId::as_str),
+            .map(cranky_render::styling::domain::ElementId::as_str),
         Some("r1")
     );
 }

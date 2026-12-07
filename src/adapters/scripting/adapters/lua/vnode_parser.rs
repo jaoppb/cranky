@@ -6,12 +6,12 @@ use super::convert::{LuaPopup, LuaVNode};
 use super::parser_props::{
     parse_common_props, parse_image_data_and_size, parse_module_options, parse_text_content,
 };
-use crate::features::render::styling::domain::{Orientation, ProgressValue};
-use crate::features::render::vdom::domain::{
+use cranky_primitives::{ModuleInstanceId, ModuleName};
+use cranky_render::styling::domain::{Orientation, ProgressValue};
+use cranky_render::vdom::domain::{
     AnchorDirection, ImageContent, ModuleParams, PopupOffset, PopupSpec, ProgressBar, TextContent,
     VNode,
 };
-use cranky_primitives::{ModuleInstanceId, ModuleName};
 use mlua::{Lua, LuaSerdeExt};
 
 pub(super) fn parse_table_children(lua: &Lua, table: &mlua::Table) -> mlua::Result<Vec<VNode>> {

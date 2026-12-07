@@ -44,7 +44,7 @@ fn style_names(module: &LuaModule) -> Vec<&str> {
     module
         .styles()
         .iter()
-        .map(crate::features::render::styling::domain::StyleSheetName::as_str)
+        .map(cranky_render::styling::domain::StyleSheetName::as_str)
         .collect()
 }
 

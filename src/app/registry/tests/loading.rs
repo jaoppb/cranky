@@ -3,10 +3,10 @@
 use super::super::{ModuleRegistry, ModuleSiteInfo};
 use super::{FAILING_INIT, TestRegistryPort, config_from, env_at, loaded, write_user_module};
 use crate::features::module_runtime::ports::RegistryLoadError;
-use crate::features::render::styling::domain::StyleSheetName;
 use cranky_config::domain::ModuleConfig;
 use cranky_events::signals::SignalKind;
 use cranky_primitives::{LayoutSurface, ModuleId, ModuleKey, ModuleName, ModuleOptions};
+use cranky_render::styling::domain::StyleSheetName;
 
 #[test]
 fn test_module_registry_load() {

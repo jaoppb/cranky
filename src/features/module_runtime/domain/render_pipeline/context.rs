@@ -4,13 +4,13 @@
 //! result the diff phase passes to the layout phase,
 //! the adapters injected when the actor is built, and the embedded-child settle state.
 use crate::features::module_runtime::domain::Change;
-use crate::features::render::layout_engine::ports::LayoutEnginePort;
-use crate::features::render::styling::ports::StyleResolverPort;
-use crate::features::render::vdom::domain::{InteractionContext, VNode};
-use crate::features::render::vdom::ports::VdomDiffPort;
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_primitives::geometry::{Rect, Scale};
 use cranky_primitives::{ChildSizesMap, ModuleKey, MonitorId, SizeConstraint};
+use cranky_render::layout_engine::ports::LayoutEnginePort;
+use cranky_render::styling::ports::StyleResolverPort;
+use cranky_render::vdom::domain::{InteractionContext, VNode};
+use cranky_render::vdom::ports::VdomDiffPort;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 

@@ -2,19 +2,19 @@ mod child_layouts;
 mod layout_floating;
 mod tooltip;
 
-use crate::features::render::layout_engine::domain::LayoutRoot;
-use crate::features::render::layout_engine::domain::{
+use cranky_canvas::ports::text::TextMeasurer;
+use cranky_primitives::geometry::{Position, Rect, Size};
+use cranky_render::layout_engine::domain::LayoutRoot;
+use cranky_render::layout_engine::domain::{
     LayoutError, RenderNode, StyledNode, StyledPanel, StyledPopup,
 };
-use crate::features::render::layout_engine::ports::LayoutEnginePort;
-use crate::features::render::styling::domain::ComputedStyle;
-use crate::features::render::vdom::domain::{ElementSelectors, Interactions};
-use crate::features::render::vdom::domain::{
+use cranky_render::layout_engine::ports::LayoutEnginePort;
+use cranky_render::styling::domain::ComputedStyle;
+use cranky_render::vdom::domain::{ElementSelectors, Interactions};
+use cranky_render::vdom::domain::{
     NodeKey, NodePath, PanelAnchor, PanelLayer, PanelSpec, PanelSurface, SurfaceSpace, TextContent,
     VNode,
 };
-use cranky_canvas::ports::text::TextMeasurer;
-use cranky_primitives::geometry::{Position, Rect, Size};
 
 /// Records the content it was asked to lay out, and returns a node on the
 /// same surface that keeps the content's own tooltip.

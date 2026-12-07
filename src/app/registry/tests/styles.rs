@@ -1,10 +1,10 @@
 //! The style resolver a module's actor gets: `base` first, in the base layer, then the
 //! module's own sheets in order, skipping any sheet that cannot be read or parsed.
 use super::super::ModuleRegistry;
-use crate::features::render::styling::domain::{
+use cranky_primitives::color::{Color, DrawingColor};
+use cranky_render::styling::domain::{
     ElementIdentity, ElementQuery, InheritedStyle, StyleSheetName,
 };
-use cranky_primitives::color::{Color, DrawingColor};
 
 const BASE_RED: &str = "probe { background-color: #ff0000; }";
 const PROBE_BLUE: &str = "probe { background-color: #0000ff; }";

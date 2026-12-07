@@ -6,11 +6,11 @@ use crate::adapters::wayland::adapters::wayland::tests::fixture::pointer::popup;
 use crate::adapters::wayland::adapters::wayland::tests::fixture::{
     Fake, popup_kind, show_request, solid,
 };
-use crate::features::render::layout_engine::domain::{FloatingKind, PopupTarget, ShowFloating};
 use cranky_config::domain::PopupEmbed;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::{ModuleId, MonitorId};
+use cranky_render::layout_engine::domain::{FloatingKind, PopupTarget, ShowFloating};
 
 /// Regression test (Gap A): the hovered element can belong to a module
 /// that isn't embedded in the bar at all, but in a module embedded inside

@@ -5,16 +5,16 @@ use super::pipeline::RenderPipeline;
 use crate::features::module_runtime::test_support::{
     MockLayoutEngine, MockVdomDiff, PipelineFixture, TestModulePort, process_monitor,
 };
-use crate::features::render::layout_engine::domain::LayoutRoot;
-use crate::features::render::layout_engine::domain::{LayoutError, RenderNode};
-use crate::features::render::layout_engine::ports::LayoutEnginePort;
-use crate::features::render::vdom::domain::{ElementSelectors, Interactions};
-use crate::features::render::vdom::domain::{
-    InteractedNodes, InteractionContext, NodePath, NodeRef, SurfaceSpace, VNode,
-};
 use cranky_canvas::ports::text::TextMeasurer;
 use cranky_primitives::geometry::{Position, Rect, Scale, Size};
 use cranky_primitives::{MonitorFocus, MonitorId};
+use cranky_render::layout_engine::domain::LayoutRoot;
+use cranky_render::layout_engine::domain::{LayoutError, RenderNode};
+use cranky_render::layout_engine::ports::LayoutEnginePort;
+use cranky_render::vdom::domain::{ElementSelectors, Interactions};
+use cranky_render::vdom::domain::{
+    InteractedNodes, InteractionContext, NodePath, NodeRef, SurfaceSpace, VNode,
+};
 
 fn rect() -> VNode {
     VNode::new_rect(ElementSelectors::default(), Interactions::default())

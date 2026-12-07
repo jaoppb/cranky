@@ -2,9 +2,9 @@
 //!
 //! They read the signals named by a string in its `metadata()`, the bus a `DBus` subscription
 //! names and the style sheet a module falls back to, and publish the `signals.time` table.
-use crate::features::render::styling::domain::StyleSheetName;
 use cranky_dbus::domain::BusType;
 use cranky_events::signals::SignalKind;
+use cranky_render::styling::domain::StyleSheetName;
 use cranky_time::LocalTime;
 
 /// The signal a subscription string names; `DBus` is subscribed with a table, never a name.

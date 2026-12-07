@@ -1,0 +1,39 @@
+[package]
+name = "cranky-render"
+version.workspace = true
+description = "The virtual DOM, its CSS styling and its layout, from a script's render tree to a laid-out node tree"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cranky-assets = { path = "../../shared/assets" }
+cranky-canvas = { path = "../../shared/canvas" }
+cranky-config = { path = "../../shared/config" }
+cranky-env = { path = "../../shared/env" }
+cranky-events = { path = "../../shared/events" }
+cranky-primitives = { path = "../../shared/primitives" }
+cranky-unsafe = { path = "../../shared/unsafe" }
+taffy.workspace = true
+uuid = { workspace = true, features = ["serde"] }
+tokio.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+notify.workspace = true
+tracing.workspace = true
+lightningcss.workspace = true
+parcel_selectors.workspace = true
+
+[dev-dependencies]
+cranky-embedded = { path = "../../shared/embedded" }
+cranky-test-utils = { path = "../../shared/test-utils" }

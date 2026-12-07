@@ -4,15 +4,15 @@ use super::fixture::{ChannelEventLoop, hub_with_dp1, wired_event_loop};
 use super::lifecycle::make_test_rect_node;
 use crate::features::module_runtime::ports::LayoutEvent;
 use crate::features::module_runtime::test_support::RecordingModulePort;
-use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-use crate::features::render::vdom::domain::{
-    ElementSelectors, Interactions, ModuleParams, NodePath, NodeRef, SurfaceSpace, TextContent,
-    VNode,
-};
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::{
     ChildBounds, ModuleId, ModuleKey, ModuleName, ModuleOptions, ModuleSite, MonitorId,
     SizeConstraint,
+};
+use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+use cranky_render::vdom::domain::{
+    ElementSelectors, Interactions, ModuleParams, NodePath, NodeRef, SurfaceSpace, TextContent,
+    VNode,
 };
 use cranky_test_utils::capture_logs;
 use std::collections::HashMap;

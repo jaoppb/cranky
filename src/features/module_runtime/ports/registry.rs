@@ -3,12 +3,12 @@
 use super::dependencies::{ModuleRuntimeDependencies, ModuleSetup};
 use super::errors::RegistryLoadError;
 use super::layout::{LayoutEventSender, LayoutSender};
-use crate::features::render::layout_engine::domain::DisplayCommandSender;
-use crate::features::render::vdom::domain::UiCommandSender;
 use async_trait::async_trait;
 use cranky_config::domain::Config;
 use cranky_events::signals::SignalKind;
 use cranky_primitives::{LayoutSurface, ModuleId, ModuleKey, ModuleOptions};
+use cranky_render::layout_engine::domain::DisplayCommandSender;
+use cranky_render::vdom::domain::UiCommandSender;
 
 /// The `ModuleId` minted for a lazy spawn, plus the sender its new actor's
 /// layout channel is reached through.
@@ -176,7 +176,7 @@ pub(crate) trait ModuleRegistryPort<
 
     fn modules_using_style(
         &self,
-        sheet: &crate::features::render::styling::domain::StyleSheetName,
+        sheet: &cranky_render::styling::domain::StyleSheetName,
     ) -> Vec<cranky_primitives::ModuleName>;
 
     fn clear(&mut self);

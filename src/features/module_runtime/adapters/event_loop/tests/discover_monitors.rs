@@ -3,11 +3,11 @@ use crate::features::module_runtime::adapters::event_loop::dispatch::{
     Embedding, discover_monitors,
 };
 use crate::features::module_runtime::test_support::TestModulePort;
-use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
 use cranky_config::domain::Config;
 use cranky_events::signals::SignalHub;
 use cranky_primitives::geometry::Scale;
 use cranky_primitives::{ChildBounds, ChildSizesMap, MonitorId};
+use cranky_render::vdom::domain::{ElementSelectors, Interactions, VNode};
 use std::collections::HashMap;
 use std::sync::Arc;
 

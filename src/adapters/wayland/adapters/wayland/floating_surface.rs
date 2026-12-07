@@ -12,11 +12,11 @@ use super::state::WaylandState;
 use super::types::FloatingSurface;
 use crate::adapters::wayland::composite::{PixelsMut, PointerTarget};
 use crate::adapters::wayland::ports::DisplayServerError;
-use crate::features::render::layout_engine::domain::popup::ancestors;
-use crate::features::render::layout_engine::domain::{FloatingKind, ShowFloating};
 use cranky_events::core::SurfaceKind;
 use cranky_primitives::PopupOffset;
 use cranky_primitives::render::RenderBuffer;
+use cranky_render::layout_engine::domain::popup::ancestors;
+use cranky_render::layout_engine::domain::{FloatingKind, ShowFloating};
 use wayland_client::QueueHandle;
 use wayland_client::protocol::wl_compositor::WlCompositor;
 use wayland_client::protocol::wl_surface::WlSurface;
@@ -40,17 +40,18 @@ pub(super) fn show_floating(
     let Some(ancestor_kinds) = nesting_ancestors(state, &request) else {
         return Ok(());
     };
-    if let FloatingKind::Popup(ref target) = request.kind {
+    if let FloatingKind::Popup(target) = request.kind() {
         handle_conflicts(state, target, &ancestor_kinds);
     }
     let Some(anchor) = resolve_anchor(state, &request) else {
         return Ok(());
     };
     let placement = floating_placement(state, &request, anchor);
+    let (kind, parent, buffer) = request.into_surface();
     let frame = FloatingFrame {
-        kind: request.kind,
-        parent: request.parent,
-        buffer: request.buffer,
+        kind,
+        parent,
+        buffer,
         placement,
     };
     if state.floating_surfaces.contains_key(&frame.kind) {
@@ -64,8 +65,8 @@ pub(super) fn show_floating(
 /// `None` (logged) when its parents loop back to it.
 fn nesting_ancestors(state: &WaylandState, request: &ShowFloating) -> Option<Vec<FloatingKind>> {
     let parent_of = |child_kind: &FloatingKind| -> Option<FloatingKind> {
-        if *child_kind == request.kind {
-            request.parent.clone()
+        if child_kind == request.kind() {
+            request.parent().cloned()
         } else {
             state
                 .floating_surfaces
@@ -73,8 +74,8 @@ fn nesting_ancestors(state: &WaylandState, request: &ShowFloating) -> Option<Vec
                 .and_then(|floating| floating.parent.clone())
         }
     };
-    let Ok(ancestor_kinds) = ancestors(&request.kind, parent_of) else {
-        tracing::warn!(kind = ?request.kind, "popup nesting cycle detected, dropping");
+    let Ok(ancestor_kinds) = ancestors(request.kind(), parent_of) else {
+        tracing::warn!(kind = ?request.kind(), "popup nesting cycle detected, dropping");
         return None;
     };
     Some(ancestor_kinds)
@@ -87,16 +88,16 @@ fn floating_placement(
     request: &ShowFloating,
     anchor: AnchorInfo,
 ) -> FloatingPlacement {
-    let effective_offset = match request.kind {
+    let effective_offset = match request.kind() {
         FloatingKind::Popup(_) => request
-            .offset
+            .offset()
             .unwrap_or_else(|| state.hub.config_rx().borrow().popup().offset()),
-        _ => request.offset.unwrap_or_default(),
+        _ => request.offset().unwrap_or_default(),
     };
     FloatingPlacement {
         anchor,
-        text_w: i32::try_from(request.logical_size.width()).unwrap_or(1),
-        text_h: i32::try_from(request.logical_size.height()).unwrap_or(1),
+        text_w: i32::try_from(request.logical_size().width()).unwrap_or(1),
+        text_h: i32::try_from(request.logical_size().height()).unwrap_or(1),
         offset: effective_offset,
     }
 }

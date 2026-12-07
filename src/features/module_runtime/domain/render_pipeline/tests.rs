@@ -3,10 +3,10 @@ use super::pipeline::RenderPipeline;
 use crate::features::module_runtime::test_support::{
     MockLayoutEngine, MockVdomDiff, PipelineFixture, TestModulePort, process_monitor,
 };
-use crate::features::render::layout_engine::domain::RenderNode;
-use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
 use cranky_primitives::MonitorId;
 use cranky_primitives::geometry::{Position, Rect, Scale, Size};
+use cranky_render::layout_engine::domain::RenderNode;
+use cranky_render::vdom::domain::{ElementSelectors, Interactions, VNode};
 
 fn rect_port() -> TestModulePort {
     TestModulePort::new(VNode::new_rect(
@@ -71,12 +71,12 @@ fn test_render_pipeline_hidpi_paint_allocates_scaled_buffer() {
     let mut pipeline = RenderPipeline::new();
     let mon = MonitorId::new("DP-1");
     let node = RenderNode::Rect {
-        path: crate::features::render::vdom::domain::NodePath::root_in(
-            crate::features::render::vdom::domain::SurfaceSpace::Bar,
+        path: cranky_render::vdom::domain::NodePath::root_in(
+            cranky_render::vdom::domain::SurfaceSpace::Bar,
         ),
         node_key: None,
         rect: Rect::new(Position::new(10, 20), Size::new(100, 30)),
-        style: crate::features::render::styling::domain::ComputedStyle::default(),
+        style: cranky_render::styling::domain::ComputedStyle::default(),
         on_click: None,
         on_hover: None,
         tooltip: None,

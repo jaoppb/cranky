@@ -242,10 +242,10 @@ mod dispatch_registry_tests {
     use crate::adapters::wayland::adapters::wayland::state::WaylandState;
     use crate::adapters::wayland::adapters::wayland::tests::fixture::Fake;
     use crate::adapters::wayland::adapters::wayland::tests::fixture::wire::id;
-    use crate::features::render::layout_engine::domain::DisplayCommand;
     use cranky_config::domain::PopupEmbed;
     use cranky_primitives::geometry::Scale;
     use cranky_primitives::{ModuleId, MonitorId};
+    use cranky_render::layout_engine::domain::DisplayCommand;
     use wayland_client::Proxy;
     use wayland_client::protocol::wl_registry::{self, WlRegistry};
 

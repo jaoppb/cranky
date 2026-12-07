@@ -9,19 +9,34 @@ exclude_files = ["crates/shared/test-utils/**"]
 # Architectural Scopes
 [[scopes]]
 name = "domain"
-paths = ["src/features/**/domain/**", "src/features/**/domain.rs"]
+paths = [
+  "src/features/**/domain/**",
+  "src/features/**/domain.rs",
+  "crates/features/*/src/**/domain/**",
+  "crates/features/*/src/**/domain.rs",
+]
 
 [[scopes]]
 name = "ports"
-paths = ["src/features/**/ports/**", "src/features/**/ports.rs"]
+paths = [
+  "src/features/**/ports/**",
+  "src/features/**/ports.rs",
+  "crates/features/*/src/**/ports/**",
+  "crates/features/*/src/**/ports.rs",
+]
 
 [[scopes]]
 name = "adapters"
-paths = ["src/features/**/adapters/**", "src/features/**/adapters.rs"]
+paths = [
+  "src/features/**/adapters/**",
+  "src/features/**/adapters.rs",
+  "crates/features/*/src/**/adapters/**",
+  "crates/features/*/src/**/adapters.rs",
+]
 
 [[scopes]]
 name = "features"
-paths = ["src/features/**"]
+paths = ["src/features/**", "crates/features/*/src/**"]
 
 [[scopes]]
 name = "app"
@@ -34,9 +49,6 @@ paths = ["src/adapters/**"]
 # One scope per unit still under `src/` (a unit becomes a crate in a later pull request). The
 # dependency table below is the whole allowed graph between them, dev-dependencies included.
 # Cargo enforces the direction for the units that are crates already.
-[[scopes]]
-name = "unit-render"
-paths = ["src/features/render/**"]
 
 [[scopes]]
 name = "unit-control"
@@ -100,9 +112,6 @@ message = "The adapters layer must not depend on app (composition layer)."
 # The unit graph: each unit may depend only on the units listed, plus the layer scopes those
 # units also belong to (a file sits in its unit's scope and in its layer's scopes).
 
-[[allow-dep]]
-from = "unit-render"
-to = ["features", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-control"
@@ -126,15 +135,15 @@ to = ["features", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-module-runtime"
-to = ["unit-render", "features", "domain", "ports", "adapters"]
+to = ["features", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-scripting"
-to = ["unit-module-runtime", "unit-render", "adapters-layer", "features", "domain", "ports", "adapters"]
+to = ["unit-module-runtime", "adapters-layer", "features", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-wayland"
-to = ["unit-module-runtime", "unit-render", "adapters-layer", "features", "domain", "ports", "adapters"]
+to = ["unit-module-runtime", "adapters-layer", "features", "domain", "ports", "adapters"]
 
 [[acyclic]]
-scopes = ["unit-render", "unit-control", "unit-metrics", "unit-mpris", "unit-systray", "unit-workspaces", "unit-module-runtime", "unit-scripting", "unit-wayland"]
+scopes = ["unit-control", "unit-metrics", "unit-mpris", "unit-systray", "unit-workspaces", "unit-module-runtime", "unit-scripting", "unit-wayland"]

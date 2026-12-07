@@ -3,10 +3,10 @@
 
 use crate::adapters::scripting::adapters::{LuaEngineAdapter, RhaiEngineAdapter};
 use crate::adapters::scripting::ports::ScriptEnginePort;
-use crate::features::render::vdom::domain::VNodeKind;
 use cranky_config::domain::{Config, ModuleConfig};
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_primitives::{ModuleName, ModuleOptions, MonitorId};
+use cranky_render::vdom::domain::VNodeKind;
 
 /// Renders every field of `signals.time` joined by `|`, with `none` for an absent zone name.
 const LUA_PROBE: &str = r#"

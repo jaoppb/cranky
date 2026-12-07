@@ -594,6 +594,7 @@ dependencies = [
  "cranky-env",
  "cranky-events",
  "cranky-primitives",
+ "cranky-render",
  "cranky-test-utils",
  "cranky-time",
  "cranky-unsafe",
@@ -718,6 +719,31 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tracing",
+]
+
+[[package]]
+name = "cranky-render"
+version = "0.15.0"
+dependencies = [
+ "cranky-assets",
+ "cranky-canvas",
+ "cranky-config",
+ "cranky-embedded",
+ "cranky-env",
+ "cranky-events",
+ "cranky-primitives",
+ "cranky-test-utils",
+ "cranky-unsafe",
+ "lightningcss",
+ "notify",
+ "parcel_selectors",
+ "serde",
+ "serde_json",
+ "taffy",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]

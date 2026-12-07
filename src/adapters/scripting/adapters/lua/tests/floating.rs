@@ -1,10 +1,10 @@
 //! The popup and panel specifications a Lua element carries.
 use super::support::{eval_node, eval_node_error, text_of};
-use crate::features::render::vdom::domain::{
+use cranky_config::domain::{AxisMargins, MarginConfig, MarginOffset};
+use cranky_render::vdom::domain::{
     AnchorDirection, ExclusiveZone, KeyboardInteractivity, PanelLayer, PanelSpec, PopupOffset,
     PopupSpec, VNode,
 };
-use cranky_config::domain::{AxisMargins, MarginConfig, MarginOffset};
 
 /// The node `ui.text` returns with the extra props `props`.
 fn text_with(props: &str) -> VNode {

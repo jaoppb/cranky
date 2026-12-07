@@ -1,11 +1,11 @@
 //! The style sheets `config check` parses, and the problems with them.
 
 use super::report::{Kind, Problem};
-use crate::features::render::styling::adapters::lightningcss::LightningCssAdapter;
-use crate::features::render::styling::domain::StyleSheetName;
-use crate::features::render::styling::ports::CssParserPort;
 use cranky_assets as assets;
 use cranky_env::domain::AppEnvironment;
+use cranky_render::styling::adapters::lightningcss::LightningCssAdapter;
+use cranky_render::styling::domain::StyleSheetName;
+use cranky_render::styling::ports::CssParserPort;
 use std::collections::BTreeMap;
 use std::path::Path;
 

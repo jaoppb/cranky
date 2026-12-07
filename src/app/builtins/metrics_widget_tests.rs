@@ -2,7 +2,6 @@
 //! so the two stay mirrored.
 
 use super::tests::{get_test_env, init_builtin, render_on};
-use crate::features::render::vdom::domain::{VNode, VNodeKind};
 use cranky_config::domain::Config;
 use cranky_config::domain::MetricsConfig;
 use cranky_events::signals::{SignalHub, SignalKind};
@@ -10,6 +9,7 @@ use cranky_events::state::metrics::{
     DiskMetric, DiskName, DiskSpace, MemoryBytes, MetricsState, MountPoint, NetworkSpeed,
 };
 use cranky_primitives::ModuleOptions;
+use cranky_render::vdom::domain::{VNode, VNodeKind};
 
 /// What one item of the widget shows after its label.
 #[derive(Debug, PartialEq)]

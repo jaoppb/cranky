@@ -2,8 +2,8 @@ use super::floating_anchor::to_i32;
 use super::floating_anchor::{AnchorInfo, FloatingParentRole};
 use super::state::WaylandState;
 use super::types::{FloatingSurface, WaylandBar};
-use crate::features::render::layout_engine::domain::FloatingKind;
 use cranky_primitives::MonitorId;
+use cranky_render::layout_engine::domain::FloatingKind;
 use wayland_client::protocol::wl_surface::WlSurface;
 
 /// Finds the bar or floating surface that owns the hovered element and
@@ -127,10 +127,10 @@ mod tests {
     use crate::adapters::wayland::adapters::wayland::floating_anchor::FloatingParentRole;
     use crate::adapters::wayland::adapters::wayland::state::WaylandState;
     use crate::adapters::wayland::adapters::wayland::tests::fixture::{Fake, solid};
-    use crate::features::render::layout_engine::domain::FloatingKind;
     use cranky_config::domain::PopupEmbed;
     use cranky_primitives::geometry::Size;
     use cranky_primitives::{ModuleId, MonitorId};
+    use cranky_render::layout_engine::domain::FloatingKind;
 
     /// A state with a bar 24 high at scale 2 on DP-1 and the pointer at x 12.
     fn with_bar(fake: &Fake) -> WaylandState {

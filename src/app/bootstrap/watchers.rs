@@ -3,10 +3,10 @@
 use super::BootError;
 use super::log_style_watch_failed;
 use crate::app::commands::{ChannelSystemSender, SystemCommand};
-use crate::features::render::styling::adapters::fs_loader::FsStyleLoader;
-use crate::features::render::styling::domain::StyleSheetName;
-use crate::features::render::styling::ports::{StyleLoaderPort, StyleReloadSender};
 use cranky_env::domain::AppEnvironment;
+use cranky_render::styling::adapters::fs_loader::FsStyleLoader;
+use cranky_render::styling::domain::StyleSheetName;
+use cranky_render::styling::ports::{StyleLoaderPort, StyleReloadSender};
 use std::sync::Arc;
 use tokio::sync::mpsc;
 

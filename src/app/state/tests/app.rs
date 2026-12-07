@@ -9,11 +9,11 @@ use crate::adapters::wayland::ports::DisplayServerError;
 use crate::app::state::AppError;
 use crate::app::test_fakes::{FakeDisplayServer, FakeRegistry, FakeSni};
 use crate::features::module_runtime::ports::{LayoutEvent, RegistryLoadError};
-use crate::features::render::layout_engine::domain::DisplayCommand;
 use cranky_config::domain::Config;
 use cranky_events::signals::{HyprlandState, SignalHub};
 use cranky_primitives::geometry::{Scale, Size};
 use cranky_primitives::{ModuleId, ModuleName, MonitorId};
+use cranky_render::layout_engine::domain::DisplayCommand;
 use std::sync::Arc;
 use std::sync::atomic::AtomicUsize;
 

@@ -2,10 +2,10 @@
 //! three outbound channels and the canvas factory, and the configuration modules are built with.
 use super::layout::LayoutEventSender;
 use crate::features::module_runtime::ports::DynSurfaceManager;
-use crate::features::render::layout_engine::domain::DisplayCommandSender;
-use crate::features::render::vdom::domain::UiCommandSender;
 use cranky_config::domain::Config;
 use cranky_events::signals::SignalHub;
+use cranky_render::layout_engine::domain::DisplayCommandSender;
+use cranky_render::vdom::domain::UiCommandSender;
 use std::sync::Arc;
 
 /// The three channels a module actor sends through: layout events and UI commands to the app,

@@ -2,10 +2,10 @@ use crate::features::module_runtime::domain::RenderPipeline;
 use crate::features::module_runtime::test_support::{
     PipelineFixture, TestModulePort, process_monitor,
 };
-use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
 use cranky_primitives::geometry::Size;
 use cranky_primitives::{MonitorId, SizeConstraint};
+use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+use cranky_render::vdom::domain::{ElementSelectors, Interactions, VNode};
 
 /// Issue #9: an embedded module is laid out at the width its host box
 /// resolved to, but reports its *intrinsic* size — the embedder sizes the

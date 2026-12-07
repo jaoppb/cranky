@@ -5,10 +5,10 @@ use crate::features::module_runtime::ports::DynSurfaceManager;
 use crate::features::module_runtime::ports::{
     LayoutEvent, ModuleHandles, ModuleRuntimeDependencies, ModuleSenders,
 };
-use crate::features::render::layout_engine::domain::DisplayCommand;
-use crate::features::render::vdom::domain::UiCommand;
 use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use cranky_events::signals::SignalHub;
+use cranky_render::layout_engine::domain::DisplayCommand;
+use cranky_render::vdom::domain::UiCommand;
 use std::sync::Arc;
 use tokio::sync::mpsc;
 

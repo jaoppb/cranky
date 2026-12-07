@@ -21,11 +21,11 @@ use crate::adapters::wayland::adapters::wayland::types::{
     ConfigureGate, FloatingSurface, WaylandBar,
 };
 use crate::adapters::wayland::composite::CompositeLayers;
-use crate::features::render::layout_engine::domain::{FloatingKind, PopupTarget};
 use cranky_config::domain::MarginConfig;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::{ModuleId, MonitorId};
+use cranky_render::layout_engine::domain::{FloatingKind, PopupTarget};
 use std::collections::HashMap;
 use std::os::unix::net::UnixStream;
 use std::path::Path;

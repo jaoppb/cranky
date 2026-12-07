@@ -6,9 +6,6 @@ use crate::features::module_runtime::ports::{
     LayoutEvent, LayoutSender, LazySite, ModuleRegistryPort, ModuleRuntimeDependencies,
     ModuleSetup, RegistryLoadError, SpawnedModule,
 };
-use crate::features::render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
-use crate::features::render::styling::domain::StyleSheetName;
-use crate::features::render::vdom::domain::UiCommand;
 use crate::features::systray::ports::{SniPort, SniPortError};
 use async_trait::async_trait;
 use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
@@ -17,6 +14,9 @@ use cranky_dbus::subscription_manager::DbusSubscriptionManager;
 use cranky_events::signals::SignalKind;
 use cranky_events::state::systray::{SystrayActionCall, SystrayId};
 use cranky_primitives::{ModuleId, ModuleKey, ModuleName};
+use cranky_render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
+use cranky_render::styling::domain::StyleSheetName;
+use cranky_render::vdom::domain::UiCommand;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::pin::Pin;

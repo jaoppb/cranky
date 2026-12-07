@@ -9,10 +9,10 @@ use crate::adapters::wayland::adapters::wayland::tests::fixture::positioner::{
 use crate::adapters::wayland::adapters::wayland::tests::fixture::{
     Fake, popup_kind, show_request as request, solid,
 };
-use crate::features::render::layout_engine::domain::{FloatingKind, PopupTarget, ShowFloating};
 use cranky_config::domain::PopupEmbed;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::{ModuleId, MonitorId, PopupOffset};
+use cranky_render::layout_engine::domain::{FloatingKind, PopupTarget, ShowFloating};
 
 fn show(fake: &Fake, state: &mut WaylandState, request: ShowFloating) {
     show_floating(state, &fake.queue_handle, request).expect("shown");
@@ -60,7 +60,7 @@ fn own_offset_wins_and_a_panel_has_no_configured_one() {
     let fake = Fake::new();
     let mut state = with_bar(&fake);
     let mut popup = request(popup_kind(), solid(1, 1, [1; 4]), None);
-    popup.offset = Some(PopupOffset::new(3, 4));
+    popup = popup.with_offset(Some(PopupOffset::new(3, 4)));
     show(&fake, &mut state, popup);
     assert_eq!(positioner_requests(&fake, &state, SET_OFFSET), vec![[3, 4]]);
 
@@ -153,7 +153,7 @@ fn positioner_gets_the_logical_size_and_the_surface_the_buffer_size() {
     let fake = Fake::new();
     let mut state = with_bar(&fake);
     let mut popup = request(popup_kind(), solid(4, 2, [1; 4]), None);
-    popup.logical_size = Size::new(2, 1);
+    popup = popup.with_logical_size(Size::new(2, 1));
 
     show(&fake, &mut state, popup);
 

@@ -2,12 +2,12 @@ use super::super::content::{HoverTrees, layout_tooltip};
 use super::super::{FloatingEngine, FloatingPass};
 use super::{RecordingEngine, Spec, tooltip_content};
 use crate::features::module_runtime::test_support::MockCanvasFactory;
-use crate::features::render::layout_engine::domain::{RenderNode, StyledNode};
-use crate::features::render::vdom::domain::{
-    AnchorSegment, InteractedNodes, InteractionContext, NodeKey, NodePath, NodeRef, SurfaceSpace,
-};
 use cranky_primitives::geometry::Scale;
 use cranky_primitives::{MonitorFocus, MonitorId};
+use cranky_render::layout_engine::domain::{RenderNode, StyledNode};
+use cranky_render::vdom::domain::{
+    AnchorSegment, InteractedNodes, InteractionContext, NodeKey, NodePath, NodeRef, SurfaceSpace,
+};
 use std::collections::HashMap;
 
 /// A surface's root node, carrying `tip` as its own tooltip.

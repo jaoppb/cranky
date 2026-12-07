@@ -1,18 +1,16 @@
 //! Layout of the floating content (popup, panel, tooltip) open in a module's tree: the layout pass
 //! and per-monitor cache all three kinds share, then each kind's own content and its anchor.
 use super::super::phases::ModuleSizeMeasurer;
-use crate::features::render::layout_engine::domain::popup::{ActivePanel, AnchoredPopup};
-use crate::features::render::layout_engine::domain::{
-    LayoutError, LayoutRoot, RenderNode, StyledNode,
-};
-use crate::features::render::layout_engine::ports::LayoutEnginePort;
-use crate::features::render::vdom::domain::{
-    InteractionContext, NodePath, NodeRef, SurfaceSpace, resolve_segment,
-};
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_canvas::ports::text::Font;
 use cranky_primitives::geometry::{Position, Rect, Scale};
 use cranky_primitives::{ChildSizesMap, MonitorId, PopupOffset, SizeConstraint};
+use cranky_render::layout_engine::domain::popup::{ActivePanel, AnchoredPopup};
+use cranky_render::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode, StyledNode};
+use cranky_render::layout_engine::ports::LayoutEnginePort;
+use cranky_render::vdom::domain::{
+    InteractionContext, NodePath, NodeRef, SurfaceSpace, resolve_segment,
+};
 use std::collections::HashMap;
 
 /// Last laid-out floating content per monitor, with its child-size snapshot.
@@ -233,10 +231,10 @@ pub(super) fn layout_tooltip<F: CanvasFactory, E: LayoutEnginePort>(
 mod tests {
     use super::*;
     use crate::features::module_runtime::test_support::MockCanvasFactory;
-    use crate::features::render::layout_engine::domain::{NodePath, SurfaceSpace};
-    use crate::features::render::styling::domain::ComputedStyle;
     use cranky_canvas::ports::text::TextMeasurer;
     use cranky_primitives::geometry::{Rect, Size};
+    use cranky_render::layout_engine::domain::{NodePath, SurfaceSpace};
+    use cranky_render::styling::domain::ComputedStyle;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -286,7 +284,7 @@ mod tests {
         StyledNode::Text {
             path: NodePath::root_in(SurfaceSpace::Tooltip),
             node_key: None,
-            text: crate::features::render::vdom::domain::TextContent::new(text.to_string()),
+            text: cranky_render::vdom::domain::TextContent::new(text.to_string()),
             style: ComputedStyle::default(),
             on_click: None,
             on_hover: None,

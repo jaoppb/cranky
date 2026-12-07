@@ -7,15 +7,13 @@ use super::floating_phase::{
 use super::outcome::{EmbedReport, PipelineLayout, SizeChange};
 use super::phases::ModuleSizeMeasurer;
 use super::pipeline::RenderPipeline;
-use crate::features::render::layout_engine::domain::{
-    LayoutError, LayoutRoot, RenderNode, StyledNode,
-};
-use crate::features::render::layout_engine::ports::LayoutEnginePort;
-use crate::features::render::vdom::domain::VNode;
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_canvas::ports::text::Font;
 use cranky_primitives::geometry::{Position, Size};
 use cranky_primitives::{ChildModuleLayout, ChildReport, MonitorId};
+use cranky_render::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode, StyledNode};
+use cranky_render::layout_engine::ports::LayoutEnginePort;
+use cranky_render::vdom::domain::VNode;
 
 /// Records what this layout reports to its embedder and returns the change,
 /// if any: the unpinned size, not the pinned one (the embedder sizes the host
@@ -86,10 +84,8 @@ fn resolve_styles<F: CanvasFactory, E: LayoutEnginePort>(
     if ctx.child_errors.is_empty() {
         vdom.resolve_styles(ctx.style_resolver, ctx.interaction_context.as_ref())
     } else {
-        let substituted = crate::features::render::vdom::domain::substitute_failed_modules(
-            vdom,
-            ctx.child_errors,
-        );
+        let substituted =
+            cranky_render::vdom::domain::substitute_failed_modules(vdom, ctx.child_errors);
         substituted.resolve_styles(ctx.style_resolver, ctx.interaction_context.as_ref())
     }
 }

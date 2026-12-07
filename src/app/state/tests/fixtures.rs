@@ -10,8 +10,6 @@ use crate::features::module_runtime::ports::{
     LayoutEvent, ModuleHandles, ModuleRuntimeDependencies, ModuleSenders,
 };
 use crate::features::module_runtime::test_support::MockSurfaceManager;
-use crate::features::render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
-use crate::features::render::vdom::domain::UiCommand;
 use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use cranky_config::domain::Config;
 use cranky_events::signals::SignalHub;
@@ -20,6 +18,8 @@ use cranky_primitives::{
     ChildBounds, ChildModuleLayout, LayoutSurface, ModuleId, ModuleKey, ModuleName, MonitorId,
     SizeConstraint,
 };
+use cranky_render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
+use cranky_render::vdom::domain::UiCommand;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{mpsc, watch};
@@ -135,15 +135,11 @@ pub(super) fn laid_out(key: ModuleKey, x: i32, surface: LayoutSurface) -> ChildM
 
 /// A request to show the tooltip, one pixel big, anchored nowhere.
 pub(super) fn show_tooltip() -> DisplayCommand {
-    DisplayCommand::ShowFloatingSurface(ShowFloating {
-        kind: FloatingKind::Tooltip,
-        monitor_id: None,
-        anchor_rect: None,
-        buffer: cranky_primitives::render::RenderBuffer::new(vec![0u8; 4], Size::new(1, 1)),
-        logical_size: Size::new(1, 1),
-        offset: None,
-        parent: None,
-    })
+    DisplayCommand::ShowFloatingSurface(ShowFloating::new(
+        FloatingKind::Tooltip,
+        cranky_primitives::render::RenderBuffer::new(vec![0u8; 4], Size::new(1, 1)),
+        Size::new(1, 1),
+    ))
 }
 
 /// A request to hide the tooltip.

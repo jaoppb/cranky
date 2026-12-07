@@ -4,9 +4,9 @@ mod tests {
     use crate::features::module_runtime::test_support::{
         MockLayoutEngine, MockVdomDiff, PipelineFixture, TestModulePort, process_monitor,
     };
-    use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
     use cranky_primitives::geometry::{Position, Rect, Size};
     use cranky_primitives::{ChildReport, ChildSizesMap, ModuleKey, ModuleName, MonitorId};
+    use cranky_render::vdom::domain::{ElementSelectors, Interactions, VNode};
     use cranky_test_utils::capture_logs;
 
     fn rect_port() -> TestModulePort {

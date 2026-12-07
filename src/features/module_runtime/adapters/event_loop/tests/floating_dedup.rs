@@ -1,10 +1,8 @@
 use super::lifecycle::{create_test_event_loop_and_channel, outcome_with, popup_text};
 use crate::features::module_runtime::domain::PopupRenderLayout;
-use crate::features::render::layout_engine::domain::{
-    DisplayCommand, FloatingKind, PopupTarget, ShowFloating,
-};
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::{MonitorId, PopupOffset};
+use cranky_render::layout_engine::domain::{DisplayCommand, FloatingKind, PopupTarget};
 
 /// Regression test: a popup's content can stay byte-identical across two
 /// render ticks while its anchor moves (a sibling module's width shifting
@@ -37,12 +35,11 @@ fn test_event_loop_popup_dispatch_refreshes_on_anchor_move_alone() {
     let cmd2 = display_rx
         .try_recv()
         .expect("Anchor-only move must still dispatch a fresh ShowFloatingSurface");
-    let DisplayCommand::ShowFloatingSurface(ShowFloating {
-        kind, anchor_rect, ..
-    }) = cmd2
-    else {
+    let DisplayCommand::ShowFloatingSurface(show) = cmd2 else {
         panic!("Expected ShowFloatingSurface, got {cmd2:?}");
     };
+    let kind = show.kind().clone();
+    let anchor_rect = show.anchor_rect();
     assert_eq!(kind, FloatingKind::Popup(PopupTarget::new(id, mon)));
     assert_eq!(anchor_rect, Some(second_anchor));
 }
@@ -65,7 +62,7 @@ fn an_unchanged_popup_is_sent_once_and_new_content_again() {
     event_loop.dispatch_render_outcome(&mon, &outcome_with(Some(wide)));
     let shown = display_rx.try_recv();
     assert!(
-        matches!(&shown, Ok(DisplayCommand::ShowFloatingSurface(show)) if show.logical_size == Size::new(60, 12)),
+        matches!(&shown, Ok(DisplayCommand::ShowFloatingSurface(show)) if show.logical_size() == Size::new(60, 12)),
         "expected the wider popup shown, got {shown:?}"
     );
 }
@@ -84,7 +81,7 @@ fn closing_what_was_never_shown_sends_nothing_and_an_offset_goes_out_with_the_po
     event_loop.dispatch_render_outcome(&mon, &outcome_with(Some(popup)));
     let shown = display_rx.try_recv();
     assert!(
-        matches!(&shown, Ok(DisplayCommand::ShowFloatingSurface(show)) if show.offset == Some(offset)),
+        matches!(&shown, Ok(DisplayCommand::ShowFloatingSurface(show)) if show.offset() == Some(offset)),
         "expected the popup shown with its offset, got {shown:?}"
     );
 }

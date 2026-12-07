@@ -3,14 +3,14 @@ use crate::features::module_runtime::domain::{RenderOutcome, RenderPipeline};
 use crate::features::module_runtime::test_support::{
     PipelineFixture, TestModulePort, process_monitor,
 };
-use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-use crate::features::render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
-use crate::features::render::vdom::domain::{ElementSelectors, Interactions};
-use crate::features::render::vdom::domain::{
+use cranky_primitives::{ModuleName, ModuleOptions, MonitorFocus, MonitorId};
+use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+use cranky_render::layout_engine::domain::{DisplayCommand, FloatingKind};
+use cranky_render::vdom::domain::{ElementSelectors, Interactions};
+use cranky_render::vdom::domain::{
     InteractedNodes, InteractionContext, ModuleParams, NodePath, NodeRef, PanelSpec, PopupSpec,
     SurfaceSpace, VNode,
 };
-use cranky_primitives::{ModuleName, ModuleOptions, MonitorFocus, MonitorId};
 
 /// Renders `bar` with no child size reported, under `interaction`.
 fn render(bar: VNode, interaction: Option<InteractionContext>) -> RenderOutcome {
@@ -52,7 +52,7 @@ fn render_with_panel(content: VNode) -> RenderOutcome {
 /// Renders a bar carrying `content` as its tooltip, with the bar hovered.
 fn render_with_tooltip(content: VNode) -> RenderOutcome {
     let mut hovered = bar();
-    hovered.tooltip = Some(Box::new(content));
+    hovered = hovered.with_tooltip(Box::new(content));
     let on_bar = NodeRef::new(Vec::new(), NodePath::root_in(SurfaceSpace::Bar));
     render(
         hovered,
@@ -75,7 +75,7 @@ fn assert_held_then_shown(render_kind: fn(VNode) -> RenderOutcome, kind: &Floati
     event_loop.dispatch_render_outcome(&mon, &render_kind(bar()));
     let shown = display_rx.try_recv();
     assert!(
-        matches!(&shown, Ok(DisplayCommand::ShowFloatingSurface(ShowFloating { kind: sent, .. })) if sent == kind),
+        matches!(&shown, Ok(DisplayCommand::ShowFloatingSurface(show)) if show.kind() == kind),
         "expected {kind:?} shown, got {shown:?}"
     );
     assert!(display_rx.try_recv().is_err());
@@ -86,7 +86,7 @@ fn assert_held_then_shown(render_kind: fn(VNode) -> RenderOutcome, kind: &Floati
 /// while the same popup with plain content is shown at once.
 #[test]
 fn test_event_loop_does_not_show_a_held_popup() {
-    let target = crate::features::render::layout_engine::domain::PopupTarget::new(
+    let target = cranky_render::layout_engine::domain::PopupTarget::new(
         cranky_primitives::ModuleId::new(42),
         MonitorId::new("DP-1"),
     );
@@ -96,7 +96,7 @@ fn test_event_loop_does_not_show_a_held_popup() {
 /// The panel reads its own hold, not the popup's or the tooltip's.
 #[test]
 fn test_event_loop_does_not_show_a_held_panel() {
-    let target = crate::features::render::layout_engine::domain::PopupTarget::new(
+    let target = cranky_render::layout_engine::domain::PopupTarget::new(
         cranky_primitives::ModuleId::new(42),
         MonitorId::new("DP-1"),
     );

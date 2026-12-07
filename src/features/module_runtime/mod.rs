@@ -15,8 +15,6 @@ pub mod test_support {
     use crate::features::module_runtime::ports::{
         AnyModulePort, LayoutEvent, LayoutEventSender, ModuleInitError,
     };
-    use crate::features::render::layout_engine::domain::{DisplayCommand, DisplayCommandSender};
-    use crate::features::render::vdom::domain::{UiCommand, UiCommandSender, VNode};
     use cranky_canvas::ports::canvas::{Canvas, CanvasFactory};
     use cranky_canvas::ports::draw::{BorderStroke, PaintTarget, RgbaImage, RoundedRect};
     use cranky_canvas::ports::text::Font;
@@ -27,6 +25,8 @@ pub mod test_support {
     use cranky_primitives::geometry::{Position, Rect, Scale, Size};
     use cranky_primitives::render::ModuleFrame;
     use cranky_primitives::{FunctionName, MonitorId};
+    use cranky_render::layout_engine::domain::{DisplayCommand, DisplayCommandSender};
+    use cranky_render::vdom::domain::{UiCommand, UiCommandSender, VNode};
 
     pub(crate) struct MockLayoutSender;
     impl LayoutEventSender for MockLayoutSender {
@@ -184,7 +184,7 @@ pub mod test_support {
             &self.subs
         }
 
-        fn styles(&self) -> &[crate::features::render::styling::domain::StyleSheetName] {
+        fn styles(&self) -> &[cranky_render::styling::domain::StyleSheetName] {
             &[]
         }
 
@@ -206,12 +206,12 @@ pub mod test_support {
     #[derive(Debug, Default, Clone)]
     pub(crate) struct MockVdomDiff;
 
-    impl crate::features::render::vdom::ports::VdomDiffPort for MockVdomDiff {
+    impl cranky_render::vdom::ports::VdomDiffPort for MockVdomDiff {
         fn diff<'a>(
             &self,
             old_tree: Option<&'a VNode>,
             new_tree: &'a VNode,
-        ) -> crate::features::render::vdom::domain::DiffResult {
+        ) -> cranky_render::vdom::domain::DiffResult {
             replace_unless_equal(old_tree, new_tree)
         }
     }
@@ -220,13 +220,13 @@ pub mod test_support {
     fn replace_unless_equal(
         old_tree: Option<&VNode>,
         new_tree: &VNode,
-    ) -> crate::features::render::vdom::domain::DiffResult {
+    ) -> cranky_render::vdom::domain::DiffResult {
         if old_tree.is_some_and(|old| old == new_tree) {
-            crate::features::render::vdom::domain::DiffResult::unchanged()
+            cranky_render::vdom::domain::DiffResult::unchanged()
         } else {
-            crate::features::render::vdom::domain::DiffResult::new(
-                crate::features::render::vdom::domain::Patch::Replace {
-                    old_node_id: crate::features::render::vdom::domain::NodeId::new(),
+            cranky_render::vdom::domain::DiffResult::new(
+                cranky_render::vdom::domain::Patch::Replace {
+                    old_node_id: cranky_render::vdom::domain::NodeId::new(),
                     new_node: Box::new(new_tree.clone()),
                 },
             )
@@ -236,18 +236,18 @@ pub mod test_support {
     #[derive(Debug, Default, Clone)]
     pub(crate) struct MockStyleResolver;
 
-    impl crate::features::render::styling::ports::StyleResolverPort for MockStyleResolver {
+    impl cranky_render::styling::ports::StyleResolverPort for MockStyleResolver {
         fn resolve_style(
             &self,
-            _query: &crate::features::render::styling::domain::ElementQuery<'_>,
-            _inherited: &crate::features::render::styling::domain::InheritedStyle,
+            _query: &cranky_render::styling::domain::ElementQuery<'_>,
+            _inherited: &cranky_render::styling::domain::InheritedStyle,
         ) -> (
-            crate::features::render::styling::domain::ComputedStyle,
-            crate::features::render::styling::domain::InheritedStyle,
+            cranky_render::styling::domain::ComputedStyle,
+            cranky_render::styling::domain::InheritedStyle,
         ) {
             (
-                crate::features::render::styling::domain::ComputedStyle::default(),
-                crate::features::render::styling::domain::InheritedStyle::default(),
+                cranky_render::styling::domain::ComputedStyle::default(),
+                cranky_render::styling::domain::InheritedStyle::default(),
             )
         }
     }
@@ -265,7 +265,7 @@ pub mod test_support {
         tooltip_engine: E,
     }
 
-    impl<E: crate::features::render::layout_engine::ports::LayoutEnginePort> PipelineFixture<E> {
+    impl<E: cranky_render::layout_engine::ports::LayoutEnginePort> PipelineFixture<E> {
         pub(crate) fn ctx<'a>(
             &'a mut self,
             monitor_id: &'a MonitorId,
@@ -297,7 +297,7 @@ pub mod test_support {
         ctx: crate::features::module_runtime::domain::LayoutContext<'_, F, E>,
     ) -> Option<crate::features::module_runtime::domain::RenderOutcome>
     where
-        E: crate::features::render::layout_engine::ports::LayoutEnginePort,
+        E: cranky_render::layout_engine::ports::LayoutEnginePort,
     {
         let diff = pipeline.diff(port, ctx.diff_input(&MockVdomDiff))?;
         pipeline.layout_and_paint(diff, ctx)
@@ -306,33 +306,31 @@ pub mod test_support {
     #[derive(Debug, Default, Clone)]
     pub(crate) struct MockLayoutEngine;
 
-    impl crate::features::render::layout_engine::ports::LayoutEnginePort for MockLayoutEngine {
+    impl cranky_render::layout_engine::ports::LayoutEnginePort for MockLayoutEngine {
         fn calculate_layout(
             &mut self,
-            _root: crate::features::render::layout_engine::domain::LayoutRoot,
+            _root: cranky_render::layout_engine::domain::LayoutRoot,
             _measurer: &mut dyn TextMeasurer,
         ) -> Result<
-            crate::features::render::layout_engine::domain::RenderNode,
-            crate::features::render::layout_engine::domain::LayoutError,
+            cranky_render::layout_engine::domain::RenderNode,
+            cranky_render::layout_engine::domain::LayoutError,
         > {
-            Ok(
-                crate::features::render::layout_engine::domain::RenderNode::Rect {
-                    path: crate::features::render::layout_engine::domain::NodePath::root_in(
-                        crate::features::render::layout_engine::domain::SurfaceSpace::Bar,
-                    ),
-                    node_key: None,
-                    rect: cranky_primitives::geometry::Rect::new(
-                        Position::new(0, 0),
-                        Size::new(10, 10),
-                    ),
-                    style: crate::features::render::styling::domain::ComputedStyle::default(),
-                    on_click: None,
-                    on_hover: None,
-                    tooltip: None,
-                    popup: None,
-                    panel: None,
-                },
-            )
+            Ok(cranky_render::layout_engine::domain::RenderNode::Rect {
+                path: cranky_render::layout_engine::domain::NodePath::root_in(
+                    cranky_render::layout_engine::domain::SurfaceSpace::Bar,
+                ),
+                node_key: None,
+                rect: cranky_primitives::geometry::Rect::new(
+                    Position::new(0, 0),
+                    Size::new(10, 10),
+                ),
+                style: cranky_render::styling::domain::ComputedStyle::default(),
+                on_click: None,
+                on_hover: None,
+                tooltip: None,
+                popup: None,
+                panel: None,
+            })
         }
     }
 
@@ -391,7 +389,7 @@ pub mod test_support {
             &self.subs
         }
 
-        fn styles(&self) -> &[crate::features::render::styling::domain::StyleSheetName] {
+        fn styles(&self) -> &[cranky_render::styling::domain::StyleSheetName] {
             &[]
         }
 

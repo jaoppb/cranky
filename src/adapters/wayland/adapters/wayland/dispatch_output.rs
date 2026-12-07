@@ -131,10 +131,10 @@ mod tests {
     use crate::adapters::wayland::adapters::wayland::tests::fixture::wire::id;
     use crate::adapters::wayland::adapters::wayland::tests::fixture::{Fake, lose_runtime_dir};
     use crate::adapters::wayland::adapters::wayland::types::ConfigureGate;
-    use crate::features::render::layout_engine::domain::DisplayCommand;
     use cranky_config::domain::PopupEmbed;
     use cranky_primitives::MonitorId;
     use cranky_primitives::geometry::{Scale, Size};
+    use cranky_render::layout_engine::domain::DisplayCommand;
     use wayland_client::protocol::wl_output::{self, WlOutput};
     use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1;
 

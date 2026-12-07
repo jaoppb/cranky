@@ -12,13 +12,13 @@ use crate::features::module_runtime::domain::render_pipeline::phases::{
     ScaledCanvasFactory, diff_pipeline, paint_pipeline,
 };
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::features::render::layout_engine::domain::RenderNode;
-use crate::features::render::layout_engine::ports::LayoutEnginePort;
-use crate::features::render::vdom::domain::{InteractionContext, VNode};
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::{ChildSizesMap, MonitorId};
+use cranky_render::layout_engine::domain::RenderNode;
+use cranky_render::layout_engine::ports::LayoutEnginePort;
+use cranky_render::vdom::domain::{InteractionContext, VNode};
 use std::collections::{HashMap, HashSet};
 
 /// Per-monitor state one module keeps between renders (its last VDOM and render trees, reported

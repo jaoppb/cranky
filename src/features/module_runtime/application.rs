@@ -4,13 +4,13 @@ use crate::features::module_runtime::adapters::EventLoop;
 use crate::features::module_runtime::domain::{ModuleIdentity, RenderServices};
 use crate::features::module_runtime::ports::DynSurfaceManager;
 use crate::features::module_runtime::ports::{AnyModulePort, LayoutEventSender, ModuleHandles};
-use crate::features::render::layout_engine::domain::DisplayCommandSender;
-use crate::features::render::vdom::domain::UiCommandSender;
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_events::signals::SignalHub;
 #[cfg(test)]
 use cranky_primitives::ModuleInstanceId;
 use cranky_primitives::{ChildBounds, LayoutSurface, ModuleId, MonitorId};
+use cranky_render::layout_engine::domain::DisplayCommandSender;
+use cranky_render::vdom::domain::UiCommandSender;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::watch;
@@ -174,15 +174,15 @@ mod tests {
         ChannelDisplaySender, ChannelLayoutSender, ChannelUiSender, MockCanvasFactory,
         MockDisplaySender, MockLayoutSender, MockSurfaceManager, MockUiSender, TestModulePort,
     };
-    use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-    use crate::features::render::layout_engine::domain::DisplayCommand;
-    use crate::features::render::styling::adapters::fs_loader::CompositeStyleResolver;
-    use crate::features::render::vdom::adapters::DefaultVdomDiffAdapter;
-    use crate::features::render::vdom::domain::{ElementSelectors, Interactions, UiCommand, VNode};
     use cranky_config::domain::Config;
     use cranky_events::signals::{HyprlandState, SignalKind};
     use cranky_primitives::SizeConstraint;
     use cranky_primitives::geometry::{Position, Rect, Size};
+    use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+    use cranky_render::layout_engine::domain::DisplayCommand;
+    use cranky_render::styling::adapters::fs_loader::CompositeStyleResolver;
+    use cranky_render::vdom::adapters::DefaultVdomDiffAdapter;
+    use cranky_render::vdom::domain::{ElementSelectors, Interactions, UiCommand, VNode};
 
     /// What a test fixture's event loop sends, kept so the channels stay open.
     struct Receivers {
@@ -464,11 +464,8 @@ mod tests {
 
     /// A rect clicking which runs `render` and hovering which runs `hover`.
     fn click_node() -> VNode {
-        let exec = |command: &str| {
-            crate::features::render::vdom::domain::UiAction::Exec(command.to_string())
-        };
-        let click =
-            crate::features::render::vdom::domain::ClickHandlers::from_single(exec("render"));
+        let exec = |command: &str| cranky_render::vdom::domain::UiAction::Exec(command.to_string());
+        let click = cranky_render::vdom::domain::ClickHandlers::from_single(exec("render"));
         VNode::new_rect(
             ElementSelectors::default(),
             Interactions::new(Some(click), Some(exec("hover")), None),
@@ -565,7 +562,7 @@ mod tests {
     fn test_module_actor_skips_pipeline_when_vdom_unchanged() {
         cranky_test_utils::block_on(async {
             let node = VNode::new_text(
-                crate::features::render::vdom::domain::TextContent::new("unchanged".to_string()),
+                cranky_render::vdom::domain::TextContent::new("unchanged".to_string()),
                 ElementSelectors::default(),
                 Interactions::default(),
             );
@@ -594,7 +591,7 @@ mod tests {
     /// A flex embedding the `clock` module.
     fn clock_container() -> VNode {
         let child_node = VNode::new_module(
-            crate::features::render::vdom::domain::ModuleParams::new(
+            cranky_render::vdom::domain::ModuleParams::new(
                 cranky_primitives::ModuleName::new("clock"),
                 None,
                 cranky_primitives::ModuleOptions::default(),

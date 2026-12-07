@@ -3,8 +3,8 @@
 use super::fakes::RecordingSni;
 use super::fixtures::{drain, errors_in, harness, send_all, systray_action};
 use crate::app::test_fakes::FakeRegistry;
-use crate::features::render::vdom::domain::UiCommand;
 use cranky_config::domain::Config;
+use cranky_render::vdom::domain::UiCommand;
 use cranky_test_utils::capture_logs;
 use std::time::Duration;
 

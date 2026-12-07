@@ -8,11 +8,11 @@ use crate::features::module_runtime::domain::{
     FloatingLayouts, PopupRenderLayout, RenderOutcome, SizeChange,
 };
 use crate::features::module_runtime::ports::LayoutEvent;
-use crate::features::render::layout_engine::domain::{DisplayCommand, ShowFloating};
 use cranky_primitives::geometry::{Position, Rect, Scale, Size};
 use cranky_primitives::{
     ChildBounds, ChildModuleLayout, LayoutSurface, ModuleKey, ModuleName, MonitorId, SizeConstraint,
 };
+use cranky_render::layout_engine::domain::DisplayCommand;
 
 fn clock_layout() -> ChildModuleLayout {
     ChildModuleLayout::new(
@@ -84,15 +84,12 @@ fn floating_content_is_painted_at_the_render_scale() {
     let with_popup = outcome(floating, EmbedReport::new(None, vec![]), 2.0);
     event_loop.dispatch_render_outcome(&MonitorId::new("DP-1"), &with_popup);
 
-    let Ok(DisplayCommand::ShowFloatingSurface(ShowFloating {
-        buffer,
-        logical_size,
-        anchor_rect,
-        ..
-    })) = wiring.sent.display.try_recv()
-    else {
+    let Ok(DisplayCommand::ShowFloatingSurface(show)) = wiring.sent.display.try_recv() else {
         panic!("expected the popup to be shown");
     };
+    let buffer = show.buffer().clone();
+    let logical_size = show.logical_size();
+    let anchor_rect = show.anchor_rect();
     assert_eq!((buffer.width(), buffer.height()), (100, 40));
     assert_eq!(logical_size, Size::new(50, 20));
     assert_eq!(anchor_rect, Some(anchor));

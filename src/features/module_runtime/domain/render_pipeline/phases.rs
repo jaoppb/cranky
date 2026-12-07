@@ -7,8 +7,6 @@ use super::context::{DiffInput, PipelineDiff};
 use super::pipeline::RenderPipeline;
 use crate::features::module_runtime::domain::Change;
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::features::render::layout_engine::domain::RenderNode;
-use crate::features::render::vdom::domain::VNode;
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_canvas::ports::draw::PaintTarget;
 use cranky_canvas::ports::text::Font;
@@ -18,6 +16,8 @@ use cranky_primitives::geometry::{Position, Rect, Scale, Size};
 use cranky_primitives::numeric::{f32_to_u32, f64_to_f32};
 use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::{ChildSizesMap, ModuleKey, MonitorId};
+use cranky_render::layout_engine::domain::RenderNode;
+use cranky_render::vdom::domain::VNode;
 
 #[must_use]
 pub(crate) fn diff_pipeline(

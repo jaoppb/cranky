@@ -4,9 +4,9 @@ use super::support::{call_error, init_module, rendered_text};
 use crate::adapters::scripting::adapters::rhai::RhaiModule;
 use crate::adapters::scripting::adapters::test_support::hub_with_monitors;
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::features::render::vdom::domain::NodeTag;
 use cranky_config::domain::{Config, ModuleConfig};
 use cranky_primitives::{DynamicValue, FunctionName, ModuleOptions, MonitorId};
+use cranky_render::vdom::domain::NodeTag;
 
 #[test]
 fn test_rhai_render_gets_the_refreshed_monitor_or_one_from_its_id() {

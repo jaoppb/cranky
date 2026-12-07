@@ -2,13 +2,13 @@
 //! drive it through the hub.
 use super::fixture::{Wiring, hub_with_dp1, wired_event_loop};
 use crate::features::module_runtime::test_support::{PortLog, RecordingModulePort};
-use crate::features::render::vdom::domain::{
-    ClickHandlers, ElementSelectors, Interactions, TextContent, UiAction, VNode,
-};
 use cranky_events::core::{InteractionEvent, PointerButton, PointerEvent, SurfaceKind};
 use cranky_events::signals::SignalKind;
 use cranky_primitives::geometry::Position;
 use cranky_primitives::{FunctionName, ModuleId, MonitorId};
+use cranky_render::vdom::domain::{
+    ClickHandlers, ElementSelectors, Interactions, TextContent, UiAction, VNode,
+};
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use tokio::task::JoinHandle;

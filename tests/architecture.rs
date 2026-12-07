@@ -84,6 +84,7 @@ fn verify_file_loc_limits() {
     collect_rs_files(std::path::Path::new("src/features"), &mut files);
     collect_rs_files(std::path::Path::new("src/adapters"), &mut files);
     collect_rs_files(std::path::Path::new("crates/shared"), &mut files);
+    collect_rs_files(std::path::Path::new("crates/features"), &mut files);
 
     let mut violations = Vec::new();
 

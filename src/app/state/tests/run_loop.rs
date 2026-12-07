@@ -9,11 +9,11 @@ use crate::app::commands::SystemCommand;
 use crate::app::state::AppError;
 use crate::app::test_fakes::FakeRegistry;
 use crate::features::module_runtime::ports::LayoutEvent;
-use crate::features::render::layout_engine::domain::DisplayCommand;
 use cranky_config::domain::Config;
 use cranky_events::signals::{HyprlandState, SignalHub};
 use cranky_primitives::geometry::{Scale, Size};
 use cranky_primitives::{ModuleId, ModuleName, MonitorId};
+use cranky_render::layout_engine::domain::DisplayCommand;
 use std::collections::{BTreeMap, HashMap};
 
 /// Queues a render request, a systray action and a reload of `clock`.

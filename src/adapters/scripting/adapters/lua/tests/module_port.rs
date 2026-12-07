@@ -4,9 +4,9 @@ use super::support::text_of;
 use crate::adapters::scripting::adapters::lua::LuaModule;
 use crate::adapters::scripting::adapters::test_support::hub_with_monitors;
 use crate::features::module_runtime::ports::{AnyModulePort, ModuleInitError};
-use crate::features::render::vdom::domain::{NodeTag, VNode};
 use cranky_config::domain::{Config, ModuleConfig};
 use cranky_primitives::{FunctionName, ModuleOptions, MonitorId};
+use cranky_render::vdom::domain::{NodeTag, VNode};
 
 /// A Lua module running `source`, initialised with the default configuration.
 fn init_module(name: &str, source: &str) -> Result<LuaModule, ModuleInitError> {

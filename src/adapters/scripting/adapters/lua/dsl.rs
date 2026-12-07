@@ -6,12 +6,12 @@ use super::vnode_parser::{
     orientation_named, parse_module_params, parse_progress_bar, parse_table_children,
     value_to_vnode,
 };
-use crate::features::render::styling::domain::{ClassNameList, Orientation, ProgressValue};
-use crate::features::render::vdom::domain::{
-    ElementSelectors, Interactions, ModuleParams, ProgressBar, TextContent, VNode,
-};
 use cranky_primitives::numeric::f64_to_f32;
 use cranky_primitives::{ModuleName, ModuleOptions};
+use cranky_render::styling::domain::{ClassNameList, Orientation, ProgressValue};
+use cranky_render::vdom::domain::{
+    ElementSelectors, Interactions, ModuleParams, ProgressBar, TextContent, VNode,
+};
 use mlua::Lua;
 
 /// The keys that make a container table a full element specification, whose children are under

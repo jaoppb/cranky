@@ -2,16 +2,16 @@
 //! the actions it triggers call, send and log.
 use super::fixture::{ChannelEventLoop, Wiring, hub_with_dp1, wired_event_loop};
 use crate::features::module_runtime::test_support::{PortLog, RecordingModulePort};
-use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-use crate::features::render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
-use crate::features::render::styling::domain::ComputedStyle;
-use crate::features::render::vdom::domain::{
-    ClickHandlers, ElementSelectors, Interactions, TextContent, UiAction, UiCommand, VNode,
-};
 use cranky_events::core::{PointerButton, PointerEvent, SurfaceKind, SurfaceLifecycleEvent};
 use cranky_events::signals::SignalKind;
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::{FunctionName, MonitorId};
+use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+use cranky_render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
+use cranky_render::styling::domain::ComputedStyle;
+use cranky_render::vdom::domain::{
+    ClickHandlers, ElementSelectors, Interactions, TextContent, UiAction, UiCommand, VNode,
+};
 use cranky_test_utils::capture_logs;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};

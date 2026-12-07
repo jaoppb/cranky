@@ -2,10 +2,10 @@
 mod tests {
     use crate::adapters::scripting::adapters::rhai::RhaiModule;
     use crate::features::module_runtime::ports::AnyModulePort;
-    use crate::features::render::vdom::domain::UiAction;
     use cranky_events::core::PointerButton;
     use cranky_events::state::systray::{SystrayActionName, SystrayId};
     use cranky_primitives::{MonitorId, ScriptMonitorInfo};
+    use cranky_render::vdom::domain::UiAction;
 
     const NAMESPACES_SOURCE: &str = r#"
         fn init() {
@@ -40,10 +40,7 @@ mod tests {
         let config = cranky_config::domain::Config::default();
         assert!(module.init(&mod_config, &config).is_ok());
         let node = module.render(&MonitorId::new("DP-1"));
-        assert_eq!(
-            node.tag(),
-            crate::features::render::vdom::domain::NodeTag::Flex
-        );
+        assert_eq!(node.tag(), cranky_render::vdom::domain::NodeTag::Flex);
         assert_eq!(node.children().len(), 2);
     }
 
@@ -143,16 +140,10 @@ mod tests {
         module.cached_monitors = vec![test_mon, unfocused];
 
         let node = module.render(&MonitorId::new("DP-1"));
-        assert_eq!(
-            node.tag(),
-            crate::features::render::vdom::domain::NodeTag::Text
-        );
+        assert_eq!(node.tag(), cranky_render::vdom::domain::NodeTag::Text);
         // A failed assert renders an empty flex instead of the text.
         let node = module.render(&MonitorId::new("DP-2"));
-        assert_eq!(
-            node.tag(),
-            crate::features::render::vdom::domain::NodeTag::Text
-        );
+        assert_eq!(node.tag(), cranky_render::vdom::domain::NodeTag::Text);
     }
 
     #[test]
@@ -171,7 +162,7 @@ mod tests {
         let render_node = module.render(&MonitorId::new("DP-1"));
         assert_eq!(
             render_node.tag(),
-            crate::features::render::vdom::domain::NodeTag::Grid
+            cranky_render::vdom::domain::NodeTag::Grid
         );
         assert_eq!(render_node.children().len(), 2);
     }
@@ -212,7 +203,7 @@ mod tests {
         let popup = node.popup().unwrap();
         assert_eq!(
             popup.anchor_direction(),
-            crate::features::render::vdom::domain::AnchorDirection::Bottom
+            cranky_render::vdom::domain::AnchorDirection::Bottom
         );
         let offset = popup.offset().unwrap();
         assert_eq!((offset.dx(), offset.dy()), (5, 10));
@@ -221,7 +212,7 @@ mod tests {
         let panel = node.panel().unwrap();
         assert_eq!(
             panel.layer(),
-            crate::features::render::vdom::domain::PanelLayer::Overlay
+            cranky_render::vdom::domain::PanelLayer::Overlay
         );
         let anchor = panel.anchor();
         assert_eq!(
@@ -274,13 +265,12 @@ mod tests {
         let module = RhaiModule::new("test_key".into(), source).unwrap();
         let node = module.render(&MonitorId::new("DP-1"));
         assert_eq!(
-            node.key()
-                .map(crate::features::render::vdom::domain::NodeKey::as_str),
+            node.key().map(cranky_render::vdom::domain::NodeKey::as_str),
             Some("ws-3")
         );
         assert_eq!(
             node.element_id()
-                .map(crate::features::render::styling::domain::ElementId::as_str),
+                .map(cranky_render::styling::domain::ElementId::as_str),
             Some("ws-3")
         );
     }

@@ -9,10 +9,10 @@ use super::fixtures::{
 use crate::app::commands::SystemCommand;
 use crate::app::registry::WatchLayoutSender;
 use crate::app::test_fakes::FakeRegistry;
-use crate::features::render::styling::domain::StyleSheetName;
 use cranky_config::domain::Config;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::{ModuleId, ModuleKey, ModuleName, MonitorId};
+use cranky_render::styling::domain::StyleSheetName;
 use cranky_test_utils::capture_logs;
 use std::collections::{HashMap, HashSet};
 

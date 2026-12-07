@@ -2,11 +2,11 @@
 //! zone and keyboard mode.
 use super::convert::LuaPanel;
 use super::vnode_parser::value_to_vnode;
-use crate::features::render::vdom::domain::{
+use cranky_config::domain::{AxisMargins, MarginConfig, MarginOffset};
+use cranky_render::vdom::domain::{
     ExclusiveZone, HorizontalAnchor, KeyboardInteractivity, PanelAnchor, PanelLayer, PanelSpec,
     VerticalAnchor,
 };
-use cranky_config::domain::{AxisMargins, MarginConfig, MarginOffset};
 use mlua::Lua;
 
 fn parse_margin(table: &mlua::Table) -> MarginConfig {

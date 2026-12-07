@@ -3,15 +3,13 @@ use super::super::{
 };
 use super::{RecordingEngine, Spec, content, panel_on_every_edge, tooltip_content};
 use crate::features::module_runtime::test_support::MockCanvasFactory;
-use crate::features::render::layout_engine::domain::{
-    RenderNode, StyledNode, StyledPanel, StyledPopup,
-};
-use crate::features::render::vdom::domain::{
+use cranky_primitives::geometry::{Position, Rect, Scale, Size};
+use cranky_primitives::{MonitorFocus, MonitorId, PopupOffset};
+use cranky_render::layout_engine::domain::{RenderNode, StyledNode, StyledPanel, StyledPopup};
+use cranky_render::vdom::domain::{
     AnchorDirection, InteractedNodes, InteractionContext, NodePath, NodeRef, PanelLayer,
     SurfaceSpace,
 };
-use cranky_primitives::geometry::{Position, Rect, Scale, Size};
-use cranky_primitives::{MonitorFocus, MonitorId, PopupOffset};
 use std::collections::HashMap;
 
 #[derive(Default)]

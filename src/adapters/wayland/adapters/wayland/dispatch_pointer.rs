@@ -10,12 +10,12 @@
 //! target is frozen here instead.
 use super::state::WaylandState;
 use crate::adapters::wayland::composite::{PointerTarget, crossing, hit};
-use crate::features::render::layout_engine::domain::FloatingKind;
 use cranky_events::core::{
     InteractionEvent, PointerButton, PointerEvent, PointerSerial, ScrollAxis, ScrollDelta,
     SurfaceKind,
 };
 use cranky_primitives::geometry::Position;
+use cranky_render::layout_engine::domain::FloatingKind;
 use wayland_client::WEnum;
 use wayland_client::protocol::wl_pointer;
 use wayland_client::protocol::wl_surface::WlSurface;

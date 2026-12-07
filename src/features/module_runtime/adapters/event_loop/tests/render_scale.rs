@@ -5,13 +5,11 @@ use crate::features::module_runtime::domain::{RenderOutcome, RenderPipeline};
 use crate::features::module_runtime::test_support::{
     PipelineFixture, TestModulePort, process_monitor,
 };
-use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-use crate::features::render::layout_engine::domain::{DisplayCommand, ShowFloating};
-use crate::features::render::vdom::domain::{
-    ElementSelectors, Interactions, PopupSpec, TextContent, VNode,
-};
 use cranky_primitives::MonitorId;
 use cranky_primitives::geometry::{Position, Rect, Scale, Size};
+use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+use cranky_render::layout_engine::domain::DisplayCommand;
+use cranky_render::vdom::domain::{ElementSelectors, Interactions, PopupSpec, TextContent, VNode};
 
 /// A text node reading `label`, with no selectors or interactions.
 fn text(label: &str) -> VNode {
@@ -45,14 +43,11 @@ fn a_render_at_scale_two_paints_its_buffer_and_its_popup_at_that_scale() {
     let (mut event_loop, wiring) = plain_event_loop();
     event_loop.dispatch_render_outcome(&monitor, &outcome);
 
-    let Ok(DisplayCommand::ShowFloatingSurface(ShowFloating {
-        buffer,
-        logical_size,
-        ..
-    })) = wiring.sent.display.try_recv()
-    else {
+    let Ok(DisplayCommand::ShowFloatingSurface(show)) = wiring.sent.display.try_recv() else {
         panic!("expected the popup to be shown");
     };
+    let buffer = show.buffer().clone();
+    let logical_size = show.logical_size();
     assert_eq!(
         (buffer.width(), buffer.height()),
         (logical_size.width() * 2, logical_size.height() * 2)

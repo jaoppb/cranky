@@ -3,10 +3,10 @@ use crate::adapters::scripting::adapters::subscriptions::{
     bus_type_named, signal_kind_named, with_default_style,
 };
 use crate::features::module_runtime::ports::ModuleInitError;
-use crate::features::render::styling::domain::StyleSheetName;
 use cranky_config::domain::{ModuleConfig, RootConfig};
 use cranky_dbus::domain::{DBusSubscription, Destination, Interface, Member, Path};
 use cranky_events::signals::SignalKind;
+use cranky_render::styling::domain::StyleSheetName;
 use mlua::{Function, Lua};
 
 pub(super) fn setup_config_tables(

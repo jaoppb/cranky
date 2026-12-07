@@ -3,11 +3,9 @@ use super::lifecycle::make_test_rect_node;
 use super::outcome::plain_event_loop;
 use crate::features::module_runtime::domain::render_pipeline::{EmbedReport, PipelineLayout};
 use crate::features::module_runtime::domain::{FloatingLayouts, RenderOutcome};
-use crate::features::render::layout_engine::domain::{
-    DisplayCommand, FloatingKind, PopupTarget, ShowFloating,
-};
 use cranky_primitives::geometry::Scale;
 use cranky_primitives::{LayoutSurface, MonitorId};
+use cranky_render::layout_engine::domain::{DisplayCommand, FloatingKind, PopupTarget};
 
 /// Regression test for Gap B: a module embedded inside an open popup that
 /// itself shows a tooltip must dispatch that tooltip with the real floating
@@ -36,9 +34,11 @@ fn test_event_loop_tooltip_dispatch_carries_floating_parent_when_embedded() {
     event_loop.dispatch_render_outcome(&mon, &outcome);
 
     let cmd = wiring.sent.display.try_recv();
-    let Ok(DisplayCommand::ShowFloatingSurface(ShowFloating { kind, parent, .. })) = cmd else {
+    let Ok(DisplayCommand::ShowFloatingSurface(show)) = cmd else {
         panic!("Expected ShowFloatingSurface for the tooltip, got {cmd:?}");
     };
+    let kind = show.kind().clone();
+    let parent = show.parent().cloned();
     assert_eq!(kind, FloatingKind::Tooltip);
     let popup = FloatingKind::Popup(PopupTarget::new(parent_id, mon));
     assert_eq!(parent, Some(popup));

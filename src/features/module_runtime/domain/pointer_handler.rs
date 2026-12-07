@@ -1,14 +1,14 @@
 //! Turns pointer events on a module into the actions to run and the hover, press and focus
 //! state to keep, per monitor.
 use crate::features::module_runtime::domain::Change;
-use crate::features::render::layout_engine::domain::RenderNode;
-use crate::features::render::vdom::domain::{
-    AnchorSegment, InteractedNodes, InteractionContext, NodePath, NodeRef, SurfaceSpace, UiAction,
-    UiCommand,
-};
 use cranky_events::core::{PointerButton, PointerEvent};
 use cranky_primitives::geometry::Position;
 use cranky_primitives::{FunctionName, MonitorFocus, MonitorId};
+use cranky_render::layout_engine::domain::RenderNode;
+use cranky_render::vdom::domain::{
+    AnchorSegment, InteractedNodes, InteractionContext, NodePath, NodeRef, SurfaceSpace, UiAction,
+    UiCommand,
+};
 use std::collections::{HashMap, HashSet};
 
 /// Where a pointer event landed: the monitor it happened on, which keys the pointer state, and
@@ -344,13 +344,13 @@ mod tests_actions {
     use crate::features::module_runtime::domain::pointer_handler::PointerAction;
     use crate::features::module_runtime::domain::pointer_handler::PointerHandler;
     use crate::features::module_runtime::domain::pointer_handler::PointerTarget;
-    use crate::features::render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
-    use crate::features::render::styling::domain::ComputedStyle;
-    use crate::features::render::vdom::domain::{ClickHandlers, NodeRef, UiAction, UiCommand};
     use cranky_events::core::{PointerButton, PointerEvent, ScrollAxis, ScrollDelta, SurfaceKind};
     use cranky_events::state::systray::{SystrayActionName, SystrayId};
     use cranky_primitives::geometry::{Position, Rect, Size};
     use cranky_primitives::{FunctionName, MonitorId};
+    use cranky_render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
+    use cranky_render::styling::domain::ComputedStyle;
+    use cranky_render::vdom::domain::{ClickHandlers, NodeRef, UiAction, UiCommand};
 
     /// A 120x30 node at (5, 2) with the given hover and click actions.
     fn tree(on_hover: Option<UiAction>, on_click: Option<ClickHandlers>) -> RenderNode {
@@ -538,12 +538,12 @@ mod tests_click {
     use crate::features::module_runtime::domain::pointer_handler::PointerAction;
     use crate::features::module_runtime::domain::pointer_handler::PointerHandler;
     use crate::features::module_runtime::domain::pointer_handler::PointerTarget;
-    use crate::features::render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
-    use crate::features::render::styling::domain::ComputedStyle;
-    use crate::features::render::vdom::domain::{ClickHandlers, UiAction, UiCommand};
     use cranky_events::core::{PointerButton, PointerEvent, SurfaceKind};
     use cranky_primitives::geometry::{Position, Rect, Size};
     use cranky_primitives::{FunctionName, MonitorId};
+    use cranky_render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
+    use cranky_render::styling::domain::ComputedStyle;
+    use cranky_render::vdom::domain::{ClickHandlers, UiAction, UiCommand};
 
     fn make_test_tree(on_click: Option<ClickHandlers>) -> RenderNode {
         RenderNode::Rect {
@@ -642,12 +642,12 @@ mod tests_interaction {
     use crate::features::module_runtime::domain::pointer_handler::PointerHandler;
     use crate::features::module_runtime::domain::pointer_handler::PointerTarget;
     use crate::features::module_runtime::domain::pointer_handler::{PointerAction, PointerOutcome};
-    use crate::features::render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
-    use crate::features::render::styling::domain::ComputedStyle;
-    use crate::features::render::vdom::domain::NodeRef;
     use cranky_events::core::{PointerButton, PointerEvent, SurfaceKind};
     use cranky_primitives::geometry::{Position, Rect, Size};
     use cranky_primitives::{FunctionName, MonitorFocus, MonitorId};
+    use cranky_render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
+    use cranky_render::styling::domain::ComputedStyle;
+    use cranky_render::vdom::domain::NodeRef;
 
     fn make_test_tree() -> RenderNode {
         RenderNode::Rect {
@@ -901,12 +901,12 @@ mod tests_nested {
     use crate::features::module_runtime::domain::pointer_handler::PointerAction;
     use crate::features::module_runtime::domain::pointer_handler::PointerHandler;
     use crate::features::module_runtime::domain::pointer_handler::PointerTarget;
-    use crate::features::render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
-    use crate::features::render::styling::domain::ComputedStyle;
-    use crate::features::render::vdom::domain::{ClickHandlers, UiAction, UiCommand};
     use cranky_events::core::{PointerButton, PointerEvent, SurfaceKind};
     use cranky_primitives::MonitorId;
     use cranky_primitives::geometry::{Position, Rect, Size};
+    use cranky_render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
+    use cranky_render::styling::domain::ComputedStyle;
+    use cranky_render::vdom::domain::{ClickHandlers, UiAction, UiCommand};
 
     /// What a node runs when hovered, and when clicked with any button.
     type Actions = (Option<&'static str>, Option<&'static str>);
@@ -1016,11 +1016,11 @@ mod tests_nested {
 #[cfg(test)]
 mod tests_hit_ref {
     use crate::features::module_runtime::domain::pointer_handler::capture_node_ref;
-    use crate::features::render::layout_engine::domain::RenderNode;
-    use crate::features::render::styling::domain::ComputedStyle;
-    use crate::features::render::vdom::domain::NodeKey;
-    use crate::features::render::vdom::domain::{AnchorSegment, NodePath, SurfaceSpace};
     use cranky_primitives::geometry::{Position, Rect, Size};
+    use cranky_render::layout_engine::domain::RenderNode;
+    use cranky_render::styling::domain::ComputedStyle;
+    use cranky_render::vdom::domain::NodeKey;
+    use cranky_render::vdom::domain::{AnchorSegment, NodePath, SurfaceSpace};
 
     fn node(path: &[usize], key: Option<&str>, children: Vec<RenderNode>) -> RenderNode {
         RenderNode::Flex {

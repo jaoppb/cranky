@@ -4,11 +4,11 @@ use crate::adapters::wayland::adapters::wayland::tests::fixture::pointer::CHILD;
 use crate::adapters::wayland::adapters::wayland::tests::fixture::{
     Fake, popup_kind, show_request, solid,
 };
-use crate::features::render::layout_engine::domain::{FloatingKind, PopupTarget};
 use cranky_config::domain::PopupEmbed;
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
 use cranky_primitives::{ModuleId, MonitorId};
+use cranky_render::layout_engine::domain::{FloatingKind, PopupTarget};
 
 /// A 50×20 popup owned by module 1 on DP-1 with module 9 composited as a
 /// 4×4 layer at (30, 10).
@@ -35,7 +35,7 @@ fn nested_popup_anchor_uses_composite_child_origin() {
     let (kind, parent) = (FloatingKind::Popup(target), popup_kind());
     let bounds = |rect| {
         let mut request = show_request(kind.clone(), solid(1, 1, [0; 4]), Some(parent.clone()));
-        request.anchor_rect = rect;
+        request = request.with_anchor_rect(rect);
         resolve_anchor(&state, &request).map(|anchor| {
             (
                 anchor.anchor_x,
@@ -56,7 +56,7 @@ fn top_level_bounds(fake: &Fake, bars: &[&str], rect: Rect) -> Option<(i32, i32,
     let mut state = fake.state(PopupEmbed::Composite);
     state.bars.extend(bars.iter().map(|name| fake.bar(name, 2)));
     let mut request = show_request(popup_kind(), solid(1, 1, [0; 4]), None);
-    request.anchor_rect = Some(rect);
+    request = request.with_anchor_rect(Some(rect));
     resolve_anchor(&state, &request).map(|anchor| {
         assert_eq!(anchor.bar_scale, 2);
         assert_eq!(anchor.target_monitor_id, MonitorId::new("DP-1"));
@@ -95,7 +95,7 @@ fn top_level_panel_anchors_to_the_exact_rect() {
     state.bars.push(fake.bar("DP-1", 2));
     let owner = PopupTarget::new(ModuleId::new(1), MonitorId::new("DP-1"));
     let mut request = show_request(FloatingKind::Panel(owner), solid(1, 1, [0; 4]), None);
-    request.anchor_rect = Some(Rect::new(Position::new(2, 3), Size::new(5, 6)));
+    request = request.with_anchor_rect(Some(Rect::new(Position::new(2, 3), Size::new(5, 6))));
     let anchor = resolve_anchor(&state, &request).expect("panel anchor");
     let bounds = (
         anchor.anchor_x,

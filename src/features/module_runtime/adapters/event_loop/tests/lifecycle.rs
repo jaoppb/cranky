@@ -2,13 +2,13 @@ use super::fixture::{ChannelEventLoop, MODULE, empty_hub, wired_event_loop};
 use crate::features::module_runtime::domain::render_pipeline::{EmbedReport, PipelineLayout};
 use crate::features::module_runtime::domain::{FloatingLayouts, PopupRenderLayout, RenderOutcome};
 use crate::features::module_runtime::test_support::TestModulePort;
-use crate::features::render::layout_engine::domain::{
-    DisplayCommand, FloatingKind, NodePath, PopupTarget, RenderNode, SurfaceSpace,
-};
-use crate::features::render::styling::domain::ComputedStyle;
-use crate::features::render::vdom::domain::{ElementSelectors, Interactions, TextContent, VNode};
 use cranky_primitives::geometry::{Position, Rect, Scale, Size};
 use cranky_primitives::{ModuleId, MonitorId};
+use cranky_render::layout_engine::domain::{
+    DisplayCommand, FloatingKind, NodePath, PopupTarget, RenderNode, SurfaceSpace,
+};
+use cranky_render::styling::domain::ComputedStyle;
+use cranky_render::vdom::domain::{ElementSelectors, Interactions, TextContent, VNode};
 use std::sync::mpsc::Receiver;
 
 /// An event loop for module 42 rendering a plain rect, with the display commands it sends.
@@ -75,16 +75,16 @@ fn test_event_loop_popup_floating_surface_lifecycle() {
     let Ok(DisplayCommand::ShowFloatingSurface(show)) = shown else {
         panic!("Expected ShowFloatingSurface, got {shown:?}");
     };
-    assert_eq!((show.offset, show.parent), (None, None));
+    assert_eq!((show.offset(), show.parent()), (None, None));
     assert_eq!(
-        show.kind,
-        FloatingKind::Popup(PopupTarget::new(id, mon.clone()))
+        show.kind(),
+        &FloatingKind::Popup(PopupTarget::new(id, mon.clone()))
     );
-    assert_eq!(show.monitor_id, Some(mon.clone()));
-    assert_eq!(show.anchor_rect, Some(expected_anchor_rect));
+    assert_eq!(show.monitor_id(), Some(&mon));
+    assert_eq!(show.anchor_rect(), Some(expected_anchor_rect));
     // The buffer was painted from `popup_content`'s own rect — proof that what was dispatched
     // came from that layout, not a stale or unrelated one.
-    assert_eq!(show.logical_size, *popup_content.rect().size());
+    assert_eq!(show.logical_size(), *popup_content.rect().size());
 
     event_loop.dispatch_render_outcome(&mon, &outcome_with(None));
     let cmd2 = display_rx

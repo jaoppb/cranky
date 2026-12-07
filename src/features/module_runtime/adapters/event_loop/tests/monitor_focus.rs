@@ -1,16 +1,14 @@
 use super::fixture::{hub_with_dp1, wired_event_loop};
 use crate::features::module_runtime::domain::RenderServices;
 use crate::features::module_runtime::test_support::{MockCanvasFactory, TestModulePort};
-use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-use crate::features::render::styling::domain::{
-    ComputedStyle, ElementQuery, InheritedStyle, PseudoClass,
-};
-use crate::features::render::styling::ports::StyleResolverPort;
-use crate::features::render::vdom::adapters::DefaultVdomDiffAdapter;
-use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
 use cranky_events::signals::HyprlandState;
 use cranky_events::state::workspaces::MonitorName;
 use cranky_primitives::MonitorId;
+use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+use cranky_render::styling::domain::{ComputedStyle, ElementQuery, InheritedStyle, PseudoClass};
+use cranky_render::styling::ports::StyleResolverPort;
+use cranky_render::vdom::adapters::DefaultVdomDiffAdapter;
+use cranky_render::vdom::domain::{ElementSelectors, Interactions, VNode};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};

@@ -1,9 +1,9 @@
 //! Builds Rhai modules from script sources and reads back what they render.
 use crate::adapters::scripting::adapters::rhai::RhaiModule;
 use crate::features::module_runtime::ports::{AnyModulePort, ModuleInitError};
-use crate::features::render::vdom::domain::{VNode, VNodeKind};
 use cranky_config::domain::{Config, ModuleConfig};
 use cranky_primitives::{FunctionName, ModuleOptions, MonitorId};
+use cranky_render::vdom::domain::{VNode, VNodeKind};
 
 /// A Rhai module compiled from `source` and initialised with the default configuration.
 pub(super) fn init_module(name: &str, source: &str) -> RhaiModule {

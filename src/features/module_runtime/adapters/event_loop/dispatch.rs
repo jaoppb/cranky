@@ -7,15 +7,15 @@ use crate::features::module_runtime::domain::render_pipeline::{
 use crate::features::module_runtime::domain::{PopupRenderLayout, RenderOutcome};
 use crate::features::module_runtime::ports::SurfaceParent;
 use crate::features::module_runtime::ports::{LayoutEvent, LayoutEventSender};
-use crate::features::render::layout_engine::domain::{
-    DisplayCommand, DisplayCommandSender, FloatingKind, PopupTarget, RenderNode, ShowFloating,
-};
-use crate::features::render::vdom::domain::UiCommandSender;
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_events::signals::SignalHub;
 use cranky_primitives::geometry::{Rect, Scale};
 use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
 use cranky_primitives::{LayoutSurface, ModuleId, MonitorId, PopupOffset};
+use cranky_render::layout_engine::domain::{
+    DisplayCommand, DisplayCommandSender, FloatingKind, PopupTarget, RenderNode, ShowFloating,
+};
+use cranky_render::vdom::domain::UiCommandSender;
 use std::collections::{HashMap, HashSet};
 
 /// Whether a module actor is embedded in a parent's tree or stands on its own.
@@ -298,15 +298,13 @@ impl<DS: DisplayCommandSender, F: CanvasFactory> FloatingDispatcher<'_, DS, F> {
             return;
         };
         self.display_sender
-            .send_display_command(DisplayCommand::ShowFloatingSurface(ShowFloating {
-                kind: request.kind,
-                monitor_id: Some(self.monitor_id.clone()),
-                anchor_rect: request.anchor_rect,
-                buffer,
-                logical_size,
-                offset: request.offset,
-                parent: self.parent.clone(),
-            }));
+            .send_display_command(DisplayCommand::ShowFloatingSurface(
+                ShowFloating::new(request.kind, buffer, logical_size)
+                    .with_monitor_id(Some(self.monitor_id.clone()))
+                    .with_anchor_rect(request.anchor_rect)
+                    .with_offset(request.offset)
+                    .with_parent(self.parent.clone()),
+            ));
     }
 
     pub(super) fn popups(&mut self, trees: &mut FloatingTrees, outcome: &RenderOutcome) {

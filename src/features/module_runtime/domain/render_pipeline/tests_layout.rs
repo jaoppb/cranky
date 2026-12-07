@@ -5,11 +5,11 @@ use crate::features::module_runtime::domain::Change;
 use crate::features::module_runtime::test_support::{
     MockLayoutEngine, PipelineFixture, TestModulePort, process_monitor,
 };
-use crate::features::render::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode};
-use crate::features::render::layout_engine::ports::LayoutEnginePort;
-use crate::features::render::vdom::domain::{ElementSelectors, Interactions, TextContent, VNode};
 use cranky_canvas::ports::text::TextMeasurer;
 use cranky_primitives::MonitorId;
+use cranky_render::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode};
+use cranky_render::layout_engine::ports::LayoutEnginePort;
+use cranky_render::vdom::domain::{ElementSelectors, Interactions, TextContent, VNode};
 use cranky_test_utils::capture_logs;
 
 const TARGET: &str = "cranky::features::module_runtime::domain::render_pipeline";

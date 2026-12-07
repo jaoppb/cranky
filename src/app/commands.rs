@@ -1,5 +1,5 @@
-use crate::features::render::styling::domain::StyleSheetName;
 use cranky_primitives::ModuleName;
+use cranky_render::styling::domain::StyleSheetName;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum SystemCommand {

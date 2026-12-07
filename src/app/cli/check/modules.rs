@@ -4,11 +4,11 @@ use super::report::{Kind, Problem};
 use crate::app::builtins::{BuiltinModules, Trial};
 use crate::app::registry::bar_modules;
 use crate::features::module_runtime::ports::AnyModulePort;
-use crate::features::render::styling::domain::StyleSheetName;
 use cranky_assets::AssetOrigin;
 use cranky_config::domain::{Config, ModuleConfig};
 use cranky_env::domain::AppEnvironment;
 use cranky_primitives::ModuleName;
+use cranky_render::styling::domain::StyleSheetName;
 use std::path::Path;
 
 /// The script the bar would use for a module, with the place it was read from.

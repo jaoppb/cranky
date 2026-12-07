@@ -1,6 +1,6 @@
 //! Builds Lua states with the module API and reads back the nodes their scripts return.
 use crate::adapters::scripting::adapters::lua::{register_cranky_api, value_to_vnode};
-use crate::features::render::vdom::domain::{VNode, VNodeKind};
+use cranky_render::vdom::domain::{VNode, VNodeKind};
 use mlua::Lua;
 
 /// A Lua state with the module API registered.

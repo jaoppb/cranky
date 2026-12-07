@@ -8,11 +8,11 @@ use super::module::LuaModule;
 use super::sync::LuaStateSynchronizer;
 use super::vnode_parser::value_to_vnode;
 use crate::features::module_runtime::ports::{AnyModulePort, ModuleInitError};
-use crate::features::render::vdom::domain::{ElementSelectors, Interactions, VNode};
 use cranky_config::domain::ModuleConfig;
 use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_primitives::{MonitorId, ScriptMonitorInfo};
+use cranky_render::vdom::domain::{ElementSelectors, Interactions, VNode};
 use mlua::Lua;
 use std::sync::MutexGuard;
 use std::time::Instant;
@@ -72,7 +72,7 @@ impl AnyModulePort for LuaModule {
         &self.cached_dbus_subs
     }
 
-    fn styles(&self) -> &[crate::features::render::styling::domain::StyleSheetName] {
+    fn styles(&self) -> &[cranky_render::styling::domain::StyleSheetName] {
         &self.cached_styles
     }
 

@@ -1,13 +1,13 @@
 pub(super) use super::parser_panel::parse_panel_spec;
 pub(super) use super::vnode_parser::parse_popup_spec;
 use super::vnode_parser::value_to_vnode;
-use crate::features::render::styling::domain::{ClassNameList, ElementId};
-use crate::features::render::vdom::domain::{
-    ClickHandlers, ElementSelectors, Interactions, NodeKey, PanelSpec, PopupSpec, UiAction, VNode,
-};
 use cranky_events::core::PointerButton;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::{BinaryData, ModuleOptions};
+use cranky_render::styling::domain::{ClassNameList, ElementId};
+use cranky_render::vdom::domain::{
+    ClickHandlers, ElementSelectors, Interactions, NodeKey, PanelSpec, PopupSpec, UiAction, VNode,
+};
 use mlua::{Lua, LuaSerdeExt};
 
 fn parse_ui_action(lua: &Lua, val: Option<mlua::Value>) -> Option<UiAction> {

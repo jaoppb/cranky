@@ -10,14 +10,14 @@ use crate::features::module_runtime::test_support::{
     ChannelDisplaySender, ChannelLayoutSender, ChannelUiSender, MockCanvasFactory,
     RecordingSurfaceManager,
 };
-use crate::features::render::layout_engine::domain::DisplayCommand;
-use crate::features::render::styling::adapters::fs_loader::CompositeStyleResolver;
-use crate::features::render::vdom::adapters::DefaultVdomDiffAdapter;
-use crate::features::render::vdom::domain::UiCommand;
 use cranky_config::domain::Config;
 use cranky_events::signals::SignalHub;
 use cranky_primitives::geometry::Scale;
 use cranky_primitives::{ChildBounds, LayoutSurface, ModuleId, MonitorId};
+use cranky_render::layout_engine::domain::DisplayCommand;
+use cranky_render::styling::adapters::fs_loader::CompositeStyleResolver;
+use cranky_render::vdom::adapters::DefaultVdomDiffAdapter;
+use cranky_render::vdom::domain::UiCommand;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};

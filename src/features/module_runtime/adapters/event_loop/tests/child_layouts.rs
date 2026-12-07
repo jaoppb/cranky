@@ -4,11 +4,9 @@ use crate::features::module_runtime::domain::{RenderOutcome, RenderPipeline};
 use crate::features::module_runtime::test_support::{
     PipelineFixture, TestModulePort, process_monitor,
 };
-use crate::features::render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-use crate::features::render::vdom::domain::{
-    ElementSelectors, Interactions, ModuleParams, PopupSpec, VNode,
-};
 use cranky_primitives::{LayoutSurface, ModuleKey, ModuleName, ModuleOptions, MonitorId};
+use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+use cranky_render::vdom::domain::{ElementSelectors, Interactions, ModuleParams, PopupSpec, VNode};
 use std::collections::HashMap;
 
 fn rect() -> VNode {

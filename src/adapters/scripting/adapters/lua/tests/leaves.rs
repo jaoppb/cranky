@@ -1,7 +1,7 @@
 //! `ui.text`, `ui.progress`, `ui.rect` and `ui.image` in their positional and table forms.
 use super::support::{class_names, eval_node, text_of};
-use crate::features::render::vdom::domain::{NodeTag, VNodeKind};
 use cranky_primitives::geometry::Size;
+use cranky_render::vdom::domain::{NodeTag, VNodeKind};
 
 #[test]
 fn test_lua_text_of_a_scalar_takes_its_text_and_class() {
@@ -31,9 +31,7 @@ fn test_lua_text_table_reads_its_props() {
     assert_eq!(class_names(&node), ["t"]);
     assert_eq!(
         node.on_hover(),
-        Some(&crate::features::render::vdom::domain::UiAction::Exec(
-            "h".into()
-        ))
+        Some(&cranky_render::vdom::domain::UiAction::Exec("h".into()))
     );
 }
 
@@ -68,8 +66,7 @@ fn test_lua_image_reads_data_size_class_and_tooltip_but_no_click() {
 fn test_lua_image_keeps_its_key() {
     let node = eval_node(r#"return ui.image({ data = "ab", key = "img" })"#);
     assert_eq!(
-        node.key()
-            .map(crate::features::render::vdom::domain::NodeKey::as_str),
+        node.key().map(cranky_render::vdom::domain::NodeKey::as_str),
         Some("img")
     );
 }
@@ -78,8 +75,7 @@ fn test_lua_image_keeps_its_key() {
 fn test_lua_progress_table_keeps_its_key() {
     let node = eval_node(r#"return ui.progress({ value = 0.5, key = "bar" })"#);
     assert_eq!(
-        node.key()
-            .map(crate::features::render::vdom::domain::NodeKey::as_str),
+        node.key().map(cranky_render::vdom::domain::NodeKey::as_str),
         Some("bar")
     );
 }

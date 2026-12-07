@@ -1,10 +1,10 @@
 //! What one pipeline run produces: the laid-out tree, the painted buffer, child layouts, floating
 //! layouts and any size change.
 use super::floating_phase::{FloatingHold, FloatingLayouts, PopupRenderLayout};
-use crate::features::render::layout_engine::domain::RenderNode;
 use cranky_primitives::ChildModuleLayout;
 use cranky_primitives::geometry::{Position, Scale, Size};
 use cranky_primitives::render::RenderBuffer;
+use cranky_render::layout_engine::domain::RenderNode;
 
 /// Value Object representing a module size transition.
 #[derive(Debug, Clone, PartialEq, Eq)]

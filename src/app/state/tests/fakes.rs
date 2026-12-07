@@ -2,11 +2,11 @@
 
 use crate::adapters::wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
 use crate::features::module_runtime::ports::LayoutSender;
-use crate::features::render::layout_engine::domain::{FloatingKind, ShowFloating};
 use crate::features::systray::ports::{SniPort, SniPortError};
 use async_trait::async_trait;
 use cranky_events::state::systray::{SystrayActionCall, SystrayId};
 use cranky_primitives::ModuleId;
+use cranky_render::layout_engine::domain::{FloatingKind, ShowFloating};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -99,7 +99,7 @@ impl DisplayServerPort for RecordingDisplay {
     }
 
     fn show_floating_surface(&mut self, floating: ShowFloating) -> Result<(), DisplayServerError> {
-        self.record(format!("show {:?}", floating.kind));
+        self.record(format!("show {:?}", floating.kind()));
         self.outcome()
     }
 

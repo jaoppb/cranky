@@ -4,20 +4,20 @@ use super::super::{
 };
 use super::{Spec, content, panel_on_every_edge};
 use crate::features::module_runtime::test_support::MockCanvasFactory;
-use crate::features::render::layout_engine::domain::LayoutRoot;
-use crate::features::render::layout_engine::domain::{
-    LayoutError, RenderNode, StyledNode, StyledPanel, StyledPopup,
-};
-use crate::features::render::layout_engine::ports::LayoutEnginePort;
-use crate::features::render::styling::domain::ComputedStyle;
-use crate::features::render::vdom::domain::{
-    AnchorDirection, InteractedNodes, InteractionContext, NodePath, NodeRef, PanelLayer,
-    SurfaceSpace,
-};
 use cranky_canvas::ports::text::TextMeasurer;
 use cranky_primitives::geometry::{Position, Rect, Scale, Size};
 use cranky_primitives::{
     ChildModuleLayout, LayoutSurface, ModuleKey, ModuleName, ModuleOptions, MonitorFocus, MonitorId,
+};
+use cranky_render::layout_engine::domain::LayoutRoot;
+use cranky_render::layout_engine::domain::{
+    LayoutError, RenderNode, StyledNode, StyledPanel, StyledPopup,
+};
+use cranky_render::layout_engine::ports::LayoutEnginePort;
+use cranky_render::styling::domain::ComputedStyle;
+use cranky_render::vdom::domain::{
+    AnchorDirection, InteractedNodes, InteractionContext, NodePath, NodeRef, PanelLayer,
+    SurfaceSpace,
 };
 use std::collections::HashMap;
 
