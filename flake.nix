@@ -52,6 +52,8 @@
         let
           toolchain = toolchainFor pkgs;
           manifest = builtins.fromTOML (builtins.readFile ./Cargo.toml);
+          # The workspace root has no package, so the description is the binary package's.
+          app = builtins.fromTOML (builtins.readFile ./crates/app/Cargo.toml);
         in
         {
           default =
@@ -70,7 +72,7 @@
                 # sandbox has no session bus and no compositor for them.
                 doCheck = false;
                 meta = {
-                  inherit (manifest.package) description;
+                  inherit (app.package) description;
                   homepage = manifest.workspace.package.repository;
                   license = pkgs.lib.licenses.mit;
                   mainProgram = "cranky";
