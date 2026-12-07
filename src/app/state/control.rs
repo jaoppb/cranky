@@ -3,7 +3,7 @@
 use super::CrankyApp;
 use crate::adapters::wayland::ports::DisplayServerPort;
 use crate::app::commands::SystemCommand;
-use crate::features::control::domain::{ControlCommand, ControlRequest, ErrorCode, ErrorReply};
+use cranky_control::domain::{ControlCommand, ControlRequest, ErrorCode, ErrorReply};
 use cranky_primitives::ModuleName;
 use cranky_render::styling::domain::StyleSheetName;
 use std::collections::HashSet;

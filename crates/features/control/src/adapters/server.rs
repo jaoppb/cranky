@@ -2,7 +2,7 @@
 //! its socket, and the server that reads one request per connection and queues it for the bar.
 use super::error::EndpointError;
 use super::paths::{ControlPaths, ensure_private};
-use crate::features::control::domain::{
+use crate::domain::{
     ControlRequest, ErrorCode, ErrorReply, MAX_LINE_BYTES, Reply, decode_request, encode_reply,
 };
 use cranky_env::domain::InstanceName;
@@ -404,8 +404,8 @@ mod endpoint_tests {
 #[cfg(test)]
 mod server_tests {
     use super::*;
-    use crate::features::control::adapters::{ClientError, ControlPaths, send};
-    use crate::features::control::domain::ControlCommand;
+    use crate::adapters::{ClientError, ControlPaths, send};
+    use crate::domain::ControlCommand;
     use cranky_env::domain::InstanceName;
     use cranky_test_utils::{TestHome, block_on};
     use tokio::io::AsyncReadExt;

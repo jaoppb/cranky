@@ -3,11 +3,11 @@
 
 use crate::adapters::wayland::ports::{DisplayServerError, DisplayServerPort};
 use crate::app::commands::SystemCommand;
-use crate::features::control::domain::ControlRequest;
 use crate::features::module_runtime::ports::{
     LayoutEvent, LazySite, ModuleRuntimeDependencies, ModuleSetup, SpawnedModule,
 };
 use cranky_config::domain::Config;
+use cranky_control::domain::ControlRequest;
 use cranky_events::signals::{HyprlandState, SignalHub};
 use cranky_primitives::{
     ChildBounds, ChildModuleLayout, ChildReport, ModuleId, ModuleSite, MonitorId,

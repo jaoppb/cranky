@@ -1,8 +1,6 @@
 use super::error::ClientError;
 use super::paths::ControlPaths;
-use crate::features::control::domain::{
-    ControlCommand, MAX_LINE_BYTES, decode_reply, encode_request,
-};
+use crate::domain::{ControlCommand, MAX_LINE_BYTES, decode_reply, encode_request};
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::time::Duration;

@@ -1,4 +1,4 @@
-use crate::features::control::domain::ErrorReply;
+use crate::domain::ErrorReply;
 use std::path::PathBuf;
 use thiserror::Error;
 

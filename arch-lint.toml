@@ -50,9 +50,6 @@ paths = ["src/adapters/**"]
 # dependency table below is the whole allowed graph between them, dev-dependencies included.
 # Cargo enforces the direction for the units that are crates already.
 
-[[scopes]]
-name = "unit-control"
-paths = ["src/features/control/**"]
 
 [[scopes]]
 name = "unit-metrics"
@@ -113,9 +110,6 @@ message = "The adapters layer must not depend on app (composition layer)."
 # units also belong to (a file sits in its unit's scope and in its layer's scopes).
 
 
-[[allow-dep]]
-from = "unit-control"
-to = ["features", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-metrics"
@@ -146,4 +140,4 @@ from = "unit-wayland"
 to = ["unit-module-runtime", "adapters-layer", "features", "domain", "ports", "adapters"]
 
 [[acyclic]]
-scopes = ["unit-control", "unit-metrics", "unit-mpris", "unit-systray", "unit-workspaces", "unit-module-runtime", "unit-scripting", "unit-wayland"]
+scopes = ["unit-metrics", "unit-mpris", "unit-systray", "unit-workspaces", "unit-module-runtime", "unit-scripting", "unit-wayland"]

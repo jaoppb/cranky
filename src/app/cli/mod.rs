@@ -4,12 +4,12 @@
 //! errors, so the parser is built with clap's builder API. Clap types stay in this module; the
 //! rest of the app sees plain paths and names through [`AppEnvironment`].
 
-use crate::features::control::domain::ControlCommand;
 pub(in crate::app) use check::Report;
 use clap::builder::{OsStringValueParser, TypedValueParser};
 use clap::error::ErrorKind;
 use clap::parser::ValueSource;
 use clap::{Arg, ArgAction, ArgMatches, Command as ClapCommand};
+use cranky_control::domain::ControlCommand;
 use cranky_env::domain::{AppEnvironment, AssetsDir, AssetsDirError, InstanceName};
 pub(in crate::app) use eject::Eject;
 pub(in crate::app) use eject::EjectError;

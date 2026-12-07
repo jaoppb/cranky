@@ -2,8 +2,8 @@
 //! that talk to a running bar.
 
 use super::BootError;
-use crate::features::control::adapters::{ControlEndpoint, ControlPaths, send};
-use crate::features::control::domain::{ControlCommand, ControlRequest};
+use cranky_control::adapters::{ControlEndpoint, ControlPaths, send};
+use cranky_control::domain::{ControlCommand, ControlRequest};
 use cranky_env::domain::AppEnvironment;
 use tokio::sync::mpsc;
 

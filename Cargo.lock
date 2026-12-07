@@ -589,6 +589,7 @@ dependencies = [
  "cranky-assets",
  "cranky-canvas",
  "cranky-config",
+ "cranky-control",
  "cranky-dbus",
  "cranky-embedded",
  "cranky-env",
@@ -664,6 +665,19 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "toml 1.2.3+spec-1.1.0",
+ "tracing",
+]
+
+[[package]]
+name = "cranky-control"
+version = "0.15.0"
+dependencies = [
+ "cranky-env",
+ "cranky-test-utils",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
  "tracing",
 ]
 
