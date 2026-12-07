@@ -190,7 +190,7 @@ fn plan(name: &str, position: Position) -> ActionPlan<'_> {
 /// One method call on an item's `org.kde.StatusNotifierItem` interface, with its arguments.
 /// Displays as the logs name it: `Activate(3, 4)`, `Scroll(-1, 'vertical')`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::features::systray::adapters) enum ItemCall {
+pub(in crate::adapters) enum ItemCall {
     /// `Activate(x, y)`.
     Activate(Position),
     /// `SecondaryActivate(x, y)`.
@@ -236,9 +236,7 @@ impl ItemCall {
 
 /// The item side of an action: sends one [`ItemCall`] and reports whether the item accepted it.
 /// The D-Bus proxy implements it; the tests use a fake item that records the calls.
-pub(in crate::features::systray::adapters) trait ItemMethods:
-    Sync
-{
+pub(in crate::adapters) trait ItemMethods: Sync {
     /// Sends `call` to the item.
     fn call(&self, call: ItemCall) -> impl Future<Output = zbus::Result<()>> + Send;
 }
@@ -328,7 +326,7 @@ mod tests {
     use std::sync::Mutex;
 
     /// The target every line of the invoker is logged under.
-    const TARGET: &str = "cranky::features::systray::adapters::action_invoker";
+    const TARGET: &str = "cranky_systray::adapters::action_invoker";
 
     /// An item that records every call it receives and rejects the methods it is told to.
     struct FakeItem {

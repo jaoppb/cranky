@@ -2,14 +2,14 @@
 
 use super::item::{Call, ItemService};
 use crate::support::{Context, Outcome, ensure, ensure_eq, within};
-use cranky::features::systray::adapters::SniAdapter;
-use cranky::features::systray::ports::SniPort;
 use cranky_config::domain::Config;
 use cranky_events::signals::SignalHub;
 use cranky_events::state::systray::{
     SystrayActionCall, SystrayActionName, SystrayId, SystrayState,
 };
 use cranky_primitives::geometry::Position;
+use cranky_systray::adapters::SniAdapter;
+use cranky_systray::ports::SniPort;
 use serde_json::Value;
 use std::sync::Arc;
 use std::time::Duration;

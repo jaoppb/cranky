@@ -53,9 +53,6 @@ paths = ["src/adapters/**"]
 
 
 
-[[scopes]]
-name = "unit-systray"
-paths = ["src/features/systray/**"]
 
 [[scopes]]
 name = "unit-workspaces"
@@ -107,9 +104,6 @@ message = "The adapters layer must not depend on app (composition layer)."
 
 
 
-[[allow-dep]]
-from = "unit-systray"
-to = ["features", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-workspaces"
@@ -128,4 +122,4 @@ from = "unit-wayland"
 to = ["unit-module-runtime", "adapters-layer", "features", "domain", "ports", "adapters"]
 
 [[acyclic]]
-scopes = ["unit-systray", "unit-workspaces", "unit-module-runtime", "unit-scripting", "unit-wayland"]
+scopes = ["unit-workspaces", "unit-module-runtime", "unit-scripting", "unit-wayland"]

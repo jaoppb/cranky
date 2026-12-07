@@ -4,7 +4,7 @@ use super::action_invoker::invoke_action;
 use super::host::HostMode;
 use super::tray_items::TrayItems;
 use super::watcher::Watcher;
-use crate::features::systray::ports::{SniPort, SniPortError};
+use crate::ports::{SniPort, SniPortError};
 use async_trait::async_trait;
 use cranky_events::signals::SignalHub;
 use cranky_events::state::systray::{SystrayActionCall, SystrayId, SystrayItem};
@@ -367,8 +367,8 @@ fn log_unserve_failed(error: &zbus::Error) {
 #[cfg(test)]
 mod tests {
     use super::SniAdapter;
-    use crate::features::systray::adapters::tests::fixtures::item;
-    use crate::features::systray::ports::SniPort;
+    use crate::adapters::tests::fixtures::item;
+    use crate::ports::SniPort;
     use cranky_config::domain::Config;
     use cranky_events::signals::SignalHub;
     use cranky_events::state::systray::{SystrayActionCall, SystrayActionName, SystrayId};
@@ -385,7 +385,7 @@ mod tests {
             assert!(result.is_ok());
         });
         let span = "trigger_action{id=SystrayId(\"ghost\") action=Activate pos=None}";
-        let target = "cranky::features::systray::adapters::sni_adapter";
+        let target = "cranky_systray::adapters::sni_adapter";
         assert_eq!(
             logs,
             format!(
@@ -409,7 +409,7 @@ mod tests {
             assert!(result.is_ok());
         });
         let span = "trigger_action{id=SystrayId(\"app\") action=Activate pos=None}";
-        let target = "cranky::features::systray::adapters::sni_adapter";
+        let target = "cranky_systray::adapters::sni_adapter";
         assert_eq!(
             logs,
             format!(

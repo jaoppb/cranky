@@ -542,7 +542,7 @@ impl<
     async fn handle_ui_commands(
         &mut self,
         initial: UiCommand,
-        sni: &impl crate::features::systray::ports::SniPort,
+        sni: &impl cranky_systray::ports::SniPort,
     ) {
         let mut next = Some(initial);
         while let Some(cmd) = next {
@@ -552,7 +552,7 @@ impl<
     }
 
     /// Carries out one UI command: a shell command, or a systray item action.
-    async fn apply_ui_command(cmd: UiCommand, sni: &impl crate::features::systray::ports::SniPort) {
+    async fn apply_ui_command(cmd: UiCommand, sni: &impl cranky_systray::ports::SniPort) {
         match cmd {
             UiCommand::Exec(cmd_str) => Self::exec_in_shell(cmd_str),
             UiCommand::SystrayAction { id, action, pos } => {
@@ -574,7 +574,7 @@ impl<
 
     /// Asks the systray host to make `call` on the item `id`, logging the outcome.
     async fn trigger_systray_action(
-        sni: &impl crate::features::systray::ports::SniPort,
+        sni: &impl cranky_systray::ports::SniPort,
         id: &cranky_events::state::systray::SystrayId,
         call: &cranky_events::state::systray::SystrayActionCall,
     ) {
@@ -768,7 +768,7 @@ impl<
     pub(crate) async fn run(
         &mut self,
         display: impl DisplayServerPort,
-        bus: BusAdapters<impl crate::features::systray::ports::SniPort>,
+        bus: BusAdapters<impl cranky_systray::ports::SniPort>,
     ) -> Result<(), AppError> {
         let BusAdapters {
             mut subscriptions,
@@ -936,7 +936,7 @@ fn log_systray_succeeded(
 fn log_systray_failed(
     id: &cranky_events::state::systray::SystrayId,
     action: &cranky_events::state::systray::SystrayActionName,
-    error: &crate::features::systray::ports::SniPortError,
+    error: &cranky_systray::ports::SniPortError,
 ) {
     tracing::error!(?id, ?action, err = ?error, "SNI trigger_action failed");
 }

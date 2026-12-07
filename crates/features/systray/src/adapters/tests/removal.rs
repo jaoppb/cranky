@@ -1,6 +1,6 @@
-use crate::features::systray::adapters::tests::fixtures::item;
-use crate::features::systray::adapters::tray_items::TrayItems;
-use crate::features::systray::adapters::watcher::Watcher;
+use crate::adapters::tests::fixtures::item;
+use crate::adapters::tray_items::TrayItems;
+use crate::adapters::watcher::Watcher;
 use cranky_config::domain::Config;
 use cranky_events::signals::SignalHub;
 use cranky_events::state::systray::{

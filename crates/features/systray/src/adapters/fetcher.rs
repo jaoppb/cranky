@@ -201,7 +201,7 @@ mod tests {
     use super::{
         ItemProps, default_item, parse_menu_path, parse_status, parse_window_id, resolve_all_icons,
     };
-    use crate::features::systray::adapters::tests::fixtures::{TempIconDir, first_pixel};
+    use crate::adapters::tests::fixtures::{TempIconDir, first_pixel};
     use cranky_events::state::systray::{
         CreateSystrayItemCommand, Destination, IconImage, IconName, ItemId, ItemIsMenu, ObjectPath,
         SystrayAddress, SystrayCategory, SystrayIcon, SystrayId, SystrayItem, SystrayItemParams,

@@ -143,10 +143,7 @@ impl<
     pub(super) async fn handle_wakeup(
         &mut self,
         wakeup: Wakeup,
-        ports: &mut LoopPorts<
-            impl DisplayServerPort,
-            impl crate::features::systray::ports::SniPort,
-        >,
+        ports: &mut LoopPorts<impl DisplayServerPort, impl cranky_systray::ports::SniPort>,
     ) -> Result<(), AppError> {
         match wakeup {
             Wakeup::DisplayEvents(res) => Self::dispatch_display_events(res, &mut ports.display)?,
@@ -160,10 +157,7 @@ impl<
     async fn handle_queued(
         &mut self,
         queued: Queued,
-        ports: &mut LoopPorts<
-            impl DisplayServerPort,
-            impl crate::features::systray::ports::SniPort,
-        >,
+        ports: &mut LoopPorts<impl DisplayServerPort, impl cranky_systray::ports::SniPort>,
     ) {
         let LoopPorts { display, sni } = ports;
         match queued {

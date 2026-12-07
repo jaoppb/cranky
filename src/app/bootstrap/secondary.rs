@@ -1,10 +1,10 @@
 use super::BootError;
 use crate::app::adapter_supervisor::AdapterSupervisor;
-use crate::features::systray::adapters::SniAdapter;
-use crate::features::systray::ports::SniPort;
 use cranky_dbus::ports::DbusConnectionPort;
 use cranky_env::domain::AppEnvironment;
 use cranky_events::signals::{SignalHub, SignalKind};
+use cranky_systray::adapters::SniAdapter;
+use cranky_systray::ports::SniPort;
 use std::collections::HashSet;
 use std::sync::Arc;
 use tracing::error;

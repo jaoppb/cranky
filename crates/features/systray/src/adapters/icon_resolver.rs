@@ -1,6 +1,6 @@
 //! Turns an item's icon name, theme path or pixmaps into RGBA image data, caching name lookups
 //! for the life of the process, including the ones that found nothing.
-use crate::features::systray::ports::{CachedIcon, SystrayIconCachePort};
+use crate::ports::{CachedIcon, SystrayIconCachePort};
 use cranky_events::state::systray::{IconCacheKey, IconImage, IconName, IconThemePath};
 use freedesktop_icons::lookup;
 use std::collections::HashMap;

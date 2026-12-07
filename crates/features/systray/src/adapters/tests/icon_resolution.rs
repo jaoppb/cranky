@@ -1,8 +1,8 @@
 use super::fixtures::{TempIconDir, first_pixel};
-use crate::features::systray::adapters::icon_resolver::{
+use crate::adapters::icon_resolver::{
     ICON_CACHE, InMemorySystrayIconCache, resolve_icon, resolve_pixmap_data,
 };
-use crate::features::systray::ports::{CachedIcon, SystrayIconCachePort};
+use crate::ports::{CachedIcon, SystrayIconCachePort};
 use cranky_events::state::systray::{IconCacheKey, IconImage, IconName, IconThemePath};
 use cranky_primitives::geometry::Size;
 

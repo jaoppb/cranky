@@ -2,11 +2,11 @@
 
 use crate::adapters::wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
 use crate::features::module_runtime::ports::LayoutSender;
-use crate::features::systray::ports::{SniPort, SniPortError};
 use async_trait::async_trait;
 use cranky_events::state::systray::{SystrayActionCall, SystrayId};
 use cranky_primitives::ModuleId;
 use cranky_render::layout_engine::domain::{FloatingKind, ShowFloating};
+use cranky_systray::ports::{SniPort, SniPortError};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
