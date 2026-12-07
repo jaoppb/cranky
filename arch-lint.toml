@@ -6,96 +6,28 @@ preset = "minimal"
 [rules.no-unwrap-expect]
 exclude_files = ["crates/shared/test-utils/**"]
 
-# Architectural Scopes
+# Cargo enforces the direction between the units and the layers, since each unit is a crate
+# that lists what it depends on. What it cannot see is the hexagon inside a feature crate, which
+# these scopes and rules keep: a domain or a port never reaches an adapter.
 [[scopes]]
 name = "domain"
-paths = [
-  "src/features/**/domain/**",
-  "src/features/**/domain.rs",
-  "crates/features/*/src/**/domain/**",
-  "crates/features/*/src/**/domain.rs",
-]
+paths = ["crates/features/*/src/**/domain/**", "crates/features/*/src/**/domain.rs"]
 
 [[scopes]]
 name = "ports"
-paths = [
-  "src/features/**/ports/**",
-  "src/features/**/ports.rs",
-  "crates/features/*/src/**/ports/**",
-  "crates/features/*/src/**/ports.rs",
-]
+paths = ["crates/features/*/src/**/ports/**", "crates/features/*/src/**/ports.rs"]
 
 [[scopes]]
 name = "adapters"
-paths = [
-  "src/features/**/adapters/**",
-  "src/features/**/adapters.rs",
-  "crates/features/*/src/**/adapters/**",
-  "crates/features/*/src/**/adapters.rs",
-]
-
-[[scopes]]
-name = "features"
-paths = ["src/features/**", "crates/features/*/src/**"]
-
-[[scopes]]
-name = "app"
-paths = ["src/app/**", "src/main.rs"]
-
-[[scopes]]
-name = "adapters-layer"
-paths = ["src/adapters/**"]
-
-# One scope per unit still under `src/` (a unit becomes a crate in a later pull request). The
-# dependency table below is the whole allowed graph between them, dev-dependencies included.
-# Cargo enforces the direction for the units that are crates already.
-
-
-
-
-
-
-
-
+paths = ["crates/features/*/src/**/adapters/**", "crates/features/*/src/**/adapters.rs"]
 
 # Dependency Restrictions
-
 [[deny-scope-dep]]
 from = "domain"
-to = ["adapters", "app"]
-message = "Domain layer must not depend on adapters or app."
+to = ["adapters"]
+message = "Domain layer must not depend on adapters."
 
 [[deny-scope-dep]]
 from = "ports"
-to = ["adapters", "app"]
-message = "Ports layer must not depend on adapters or app."
-
-[[deny-scope-dep]]
-from = "features"
-to = ["app"]
-message = "Features must not depend on app (composition layer)."
-
-[[deny-scope-dep]]
-from = "features"
-to = ["adapters-layer"]
-message = "Features must not depend on the adapters layer."
-
-[[deny-scope-dep]]
-from = "adapters-layer"
-to = ["app"]
-message = "The adapters layer must not depend on app (composition layer)."
-
-# The unit graph: each unit may depend only on the units listed, plus the layer scopes those
-# units also belong to (a file sits in its unit's scope and in its layer's scopes).
-
-
-
-
-
-
-
-
-
-
-[[acyclic]]
-scopes = []
+to = ["adapters"]
+message = "Ports layer must not depend on adapters."
