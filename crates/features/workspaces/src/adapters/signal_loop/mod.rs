@@ -10,7 +10,7 @@ mod stream;
 
 use super::hyprland::{HyprError, HyprlandProvider};
 use super::inconsistency::StateInconsistency;
-use crate::features::workspaces::ports::{WindowManagerError, WindowManagerPort};
+use crate::ports::{WindowManagerError, WindowManagerPort};
 use cranky_events::signals::{HyprlandState, SignalHub};
 use std::sync::Arc;
 use std::time::Duration;
@@ -149,8 +149,8 @@ mod tests {
     use super::batch::drain_batch;
     use super::resync::{Resyncer, fetch_initial_state};
     use super::*;
-    use crate::features::workspaces::adapters::tests::fixtures::{self, monitor, workspace};
-    use crate::features::workspaces::ports::{WindowManagerError, WindowManagerState};
+    use crate::adapters::tests::fixtures::{self, monitor, workspace};
+    use crate::ports::{WindowManagerError, WindowManagerState};
     use cranky_events::state::workspaces::{
         Monitor, MonitorName, Workspace, WorkspaceId, WorkspaceName,
     };
@@ -569,7 +569,7 @@ mod tests {
     }
 
     /// The tracing target of every log this loop writes.
-    const TARGET: &str = "cranky::features::workspaces::adapters::signal_loop";
+    const TARGET: &str = "cranky_workspaces::adapters::signal_loop";
 
     /// A reader that hands out `chunks` one read at a time, then the end of the stream.
     struct ScriptedReader {

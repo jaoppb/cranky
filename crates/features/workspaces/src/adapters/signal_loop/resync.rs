@@ -4,10 +4,8 @@ use super::{
     EventBatch, LineOutcome, log_forced_resync, log_inconsistent_state, log_initial_fetch_failed,
     log_resync_failed, log_resync_recovered, log_resync_skipped,
 };
-use crate::features::workspaces::adapters::inconsistency::{
-    StateInconsistency, find_state_inconsistencies,
-};
-use crate::features::workspaces::ports::{WindowManagerError, WindowManagerPort};
+use crate::adapters::inconsistency::{StateInconsistency, find_state_inconsistencies};
+use crate::ports::{WindowManagerError, WindowManagerPort};
 use cranky_events::signals::HyprlandState;
 use std::collections::BTreeMap;
 use tokio::sync::watch;

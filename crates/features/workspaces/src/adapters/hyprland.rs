@@ -5,9 +5,7 @@
 use super::inconsistency::{StateInconsistency, find_state_inconsistencies};
 use super::parser::{HyprMonitorDto, HyprWorkspaceDto};
 use super::signal_loop::run_event_loop;
-use crate::features::workspaces::ports::{
-    WindowManagerError, WindowManagerPort, WindowManagerState,
-};
+use crate::ports::{WindowManagerError, WindowManagerPort, WindowManagerState};
 #[cfg(test)]
 use cranky_events::signals::HyprlandState;
 use cranky_events::signals::SignalHub;
@@ -19,14 +17,24 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use thiserror::Error;
 
+/// Reads Hyprland's workspaces and monitors over its IPC sockets and follows its events.
 #[derive(Clone)]
-pub(crate) struct HyprlandAdapter {
+pub struct HyprlandAdapter {
     provider: Arc<dyn HyprlandProvider>,
 }
 
+impl std::fmt::Debug for HyprlandAdapter {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("HyprlandAdapter")
+            .finish_non_exhaustive()
+    }
+}
+
 impl HyprlandAdapter {
+    /// An adapter that finds Hyprland's sockets through `app_env`.
     #[must_use]
-    pub(crate) fn new(app_env: std::sync::Arc<cranky_env::domain::AppEnvironment>) -> Self {
+    pub fn new(app_env: std::sync::Arc<cranky_env::domain::AppEnvironment>) -> Self {
         Self {
             provider: Arc::new(RealHyprlandProvider::new(app_env)),
         }
@@ -45,7 +53,7 @@ impl HyprlandAdapter {
     }
 
     /// Runs a background loop that listens to Hyprland event socket and pushes updates to the `SignalHub`.
-    pub(crate) async fn run(self, hub: Arc<SignalHub>) {
+    pub async fn run(self, hub: Arc<SignalHub>) {
         run_event_loop(self.clone(), self.provider.clone(), hub).await;
     }
 }

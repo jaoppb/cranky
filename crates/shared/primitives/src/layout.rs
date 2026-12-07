@@ -119,7 +119,7 @@ impl ChildSizesMap {
         Self(HashMap::new())
     }
 
-    /// Records \`size\` as the report of \`key\`, with no settled width.
+    /// Records `size` as the report of `key`, with no settled width.
     pub fn insert(&mut self, key: ModuleKey, size: Size) {
         self.insert_report(key, ChildReport::new(size, None));
     }

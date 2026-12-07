@@ -1,6 +1,6 @@
-use crate::features::workspaces::adapters::hyprland::HyprlandAdapter;
-use crate::features::workspaces::adapters::hyprland::{HyprError, HyprlandProvider};
-use crate::features::workspaces::ports::WindowManagerPort;
+use crate::adapters::hyprland::HyprlandAdapter;
+use crate::adapters::hyprland::{HyprError, HyprlandProvider};
+use crate::ports::WindowManagerPort;
 use cranky_events::signals::SignalHub;
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicUsize, Ordering};

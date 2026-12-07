@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/shared/test-utils", "crates/shared/time", "crates/shared/unsafe", "crates/shared/env", "crates/shared/primitives", "crates/shared/embedded", "crates/shared/assets", "crates/shared/dbus", "crates/shared/config", "crates/shared/canvas", "crates/shared/events", "crates/features/render", "crates/features/control", "crates/features/metrics", "crates/features/mpris", "crates/features/systray"]
+members = ["crates/shared/test-utils", "crates/shared/time", "crates/shared/unsafe", "crates/shared/env", "crates/shared/primitives", "crates/shared/embedded", "crates/shared/assets", "crates/shared/dbus", "crates/shared/config", "crates/shared/canvas", "crates/shared/events", "crates/features/render", "crates/features/control", "crates/features/metrics", "crates/features/mpris", "crates/features/systray", "crates/features/workspaces"]
 
 [workspace.package]
 version = "0.15.0"
@@ -149,6 +149,7 @@ cognitive_complexity = "forbid"
 excessive_nesting = "forbid"
 
 [dependencies]
+cranky-workspaces = { path = "crates/features/workspaces" }
 cranky-systray = { path = "crates/features/systray" }
 cranky-mpris = { path = "crates/features/mpris" }
 cranky-metrics = { path = "crates/features/metrics" }

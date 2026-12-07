@@ -1,16 +1,16 @@
 //! How the Hyprland adapter fails a query and retries its event socket.
 use super::adapter::FakeHyprland;
-use crate::features::workspaces::adapters::hyprland::HyprlandAdapter;
-use crate::features::workspaces::adapters::hyprland::{HyprError, HyprlandProvider};
-use crate::features::workspaces::adapters::signal_loop::RECONNECT_PAUSE;
-use crate::features::workspaces::ports::WindowManagerPort;
+use crate::adapters::hyprland::HyprlandAdapter;
+use crate::adapters::hyprland::{HyprError, HyprlandProvider};
+use crate::adapters::signal_loop::RECONNECT_PAUSE;
+use crate::ports::WindowManagerPort;
 use cranky_events::signals::SignalHub;
 use std::os::unix::net::UnixStream;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The tracing target of the adapter's logs.
-const TARGET: &str = "cranky::features::workspaces::adapters::hyprland";
+const TARGET: &str = "cranky_workspaces::adapters::hyprland";
 
 /// The IPC error `get_state` returns for `provider`, with the requests it
 /// made and the logs it wrote.

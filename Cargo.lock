@@ -602,6 +602,7 @@ dependencies = [
  "cranky-test-utils",
  "cranky-time",
  "cranky-unsafe",
+ "cranky-workspaces",
  "criterion",
  "freedesktop-icons",
  "futures",
@@ -832,6 +833,22 @@ dependencies = [
  "memmap2",
  "taffy",
  "uuid",
+]
+
+[[package]]
+name = "cranky-workspaces"
+version = "0.15.0"
+dependencies = [
+ "cranky-config",
+ "cranky-env",
+ "cranky-events",
+ "cranky-primitives",
+ "cranky-test-utils",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

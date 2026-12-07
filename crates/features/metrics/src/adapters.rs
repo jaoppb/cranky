@@ -21,7 +21,7 @@ pub struct SysinfoAdapter {
 }
 
 impl SysinfoAdapter {
-    /// A sampler that takes the readings \`config\` asks for and publishes them on \`hub\`.
+    /// A sampler that takes the readings `config` asks for and publishes them on `hub`.
     #[must_use]
     pub const fn new(config: MetricsConfig, hub: Arc<SignalHub>) -> Self {
         Self { config, hub }

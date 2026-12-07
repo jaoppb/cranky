@@ -1,7 +1,5 @@
 use super::fixtures::{monitor, state, workspace};
-use crate::features::workspaces::adapters::inconsistency::{
-    StateInconsistency, find_state_inconsistencies,
-};
+use crate::adapters::inconsistency::{StateInconsistency, find_state_inconsistencies};
 use cranky_events::state::workspaces::{MonitorName, WorkspaceId, WorkspaceName};
 
 #[test]

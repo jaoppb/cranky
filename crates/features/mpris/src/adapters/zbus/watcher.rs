@@ -27,7 +27,7 @@ impl std::fmt::Debug for ZbusMprisAdapter {
 }
 
 impl ZbusMprisAdapter {
-    /// A watcher on \`conn\` that publishes to \`hub\`'s MPRIS channel.
+    /// A watcher on `conn` that publishes to `hub`'s MPRIS channel.
     #[must_use]
     pub fn new(conn: Arc<dyn DbusConnectionPort>, hub: &SignalHub) -> Self {
         Self {

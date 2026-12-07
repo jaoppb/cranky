@@ -1,4 +1,4 @@
-use crate::features::workspaces::adapters::parser::parse_event;
+use crate::adapters::parser::parse_event;
 use cranky_events::core::{WindowAddress, WindowManagerEvent, WindowTitle};
 use cranky_events::state::workspaces::{MonitorName, WorkspaceId, WorkspaceName};
 

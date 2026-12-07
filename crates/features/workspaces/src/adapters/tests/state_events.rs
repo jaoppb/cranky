@@ -1,6 +1,6 @@
 //! A `HyprlandState` that applies workspace events stays consistent by the adapter's own check.
 
-use crate::features::workspaces::adapters::hyprland::HyprlandAdapter;
+use crate::adapters::hyprland::HyprlandAdapter;
 use cranky_events::core::WindowManagerEvent;
 use cranky_events::signals::hyprland::HyprlandState;
 use cranky_events::state::workspaces::{Monitor, MonitorName, WorkspaceId, WorkspaceName};

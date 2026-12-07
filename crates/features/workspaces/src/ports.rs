@@ -1,12 +1,12 @@
 use thiserror::Error;
 
 #[derive(Error, Debug)]
-pub(super) enum WindowManagerError {
+pub(crate) enum WindowManagerError {
     #[error("Window manager IPC error: {reason}")]
     IpcError { reason: String },
 }
 
-pub(super) type WindowManagerState = (
+pub(crate) type WindowManagerState = (
     std::collections::BTreeMap<
         cranky_events::state::workspaces::WorkspaceId,
         cranky_events::state::workspaces::Workspace,
@@ -18,7 +18,7 @@ pub(super) type WindowManagerState = (
     Option<cranky_events::state::workspaces::MonitorName>,
 );
 
-pub(super) trait WindowManagerPort: Send + Sync {
+pub(crate) trait WindowManagerPort: Send + Sync {
     /// Retrieves the current state of the window manager.
     ///
     /// # Errors
