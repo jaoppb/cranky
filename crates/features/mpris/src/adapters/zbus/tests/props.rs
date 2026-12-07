@@ -1,6 +1,6 @@
 //! How `update_state_from_props` folds a `GetAll` or `PropertiesChanged` map into a player.
 use super::fake_bus::{metadata, props, text};
-use crate::features::mpris::adapters::zbus::player::update_state_from_props;
+use crate::adapters::zbus::player::update_state_from_props;
 use cranky_dbus::domain::{DBusValue, PropertiesMap};
 use cranky_events::state::mpris::{
     AlbumArtUrl, PlaybackStatus, PlayerName, PlayerState, TrackArtist, TrackName,

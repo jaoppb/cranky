@@ -52,9 +52,6 @@ paths = ["src/adapters/**"]
 
 
 
-[[scopes]]
-name = "unit-mpris"
-paths = ["src/features/mpris/**"]
 
 [[scopes]]
 name = "unit-systray"
@@ -109,9 +106,6 @@ message = "The adapters layer must not depend on app (composition layer)."
 
 
 
-[[allow-dep]]
-from = "unit-mpris"
-to = ["features", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-systray"
@@ -134,4 +128,4 @@ from = "unit-wayland"
 to = ["unit-module-runtime", "adapters-layer", "features", "domain", "ports", "adapters"]
 
 [[acyclic]]
-scopes = ["unit-mpris", "unit-systray", "unit-workspaces", "unit-module-runtime", "unit-scripting", "unit-wayland"]
+scopes = ["unit-systray", "unit-workspaces", "unit-module-runtime", "unit-scripting", "unit-wayland"]

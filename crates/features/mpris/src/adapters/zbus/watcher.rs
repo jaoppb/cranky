@@ -11,14 +11,25 @@ use cranky_events::state::mpris::{MprisState, PlayerName};
 
 use super::player::add_player;
 
-pub(crate) struct ZbusMprisAdapter {
+/// Watches the session bus for MPRIS players and keeps the hub's MPRIS state current.
+pub struct ZbusMprisAdapter {
     conn: Arc<dyn DbusConnectionPort>,
     mpris_tx: watch::Sender<MprisState>,
 }
 
+impl std::fmt::Debug for ZbusMprisAdapter {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ZbusMprisAdapter")
+            .field("mpris_tx", &self.mpris_tx)
+            .finish_non_exhaustive()
+    }
+}
+
 impl ZbusMprisAdapter {
+    /// A watcher on \`conn\` that publishes to \`hub\`'s MPRIS channel.
     #[must_use]
-    pub(crate) fn new(conn: Arc<dyn DbusConnectionPort>, hub: &SignalHub) -> Self {
+    pub fn new(conn: Arc<dyn DbusConnectionPort>, hub: &SignalHub) -> Self {
         Self {
             conn,
             mpris_tx: hub.mpris_tx(),
@@ -30,7 +41,7 @@ impl ZbusMprisAdapter {
     /// # Errors
     ///
     /// Returns [`DbusConnectionError`] if subscribing or querying D-Bus fails.
-    pub(crate) async fn start_watching(&self) -> Result<(), DbusConnectionError> {
+    pub async fn start_watching(&self) -> Result<(), DbusConnectionError> {
         log_watcher_starting();
         self.load_initial_players().await?;
         self.watch_name_changes().await?;

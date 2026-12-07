@@ -83,10 +83,8 @@ impl AdapterSupervisor {
 
     /// Starts the MPRIS watcher on the shared bus, logging a watcher that cannot start.
     async fn start_mpris(&self) {
-        let adapter = crate::features::mpris::adapters::zbus::ZbusMprisAdapter::new(
-            self.dbus_conn.clone(),
-            &self.hub,
-        );
+        let adapter =
+            cranky_mpris::adapters::zbus::ZbusMprisAdapter::new(self.dbus_conn.clone(), &self.hub);
         if let Err(error) = adapter.start_watching().await {
             log_mpris_start_failed(&error);
         }

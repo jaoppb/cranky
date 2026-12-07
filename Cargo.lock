@@ -595,6 +595,7 @@ dependencies = [
  "cranky-env",
  "cranky-events",
  "cranky-metrics",
+ "cranky-mpris",
  "cranky-primitives",
  "cranky-render",
  "cranky-test-utils",
@@ -734,6 +735,21 @@ dependencies = [
  "serde_json",
  "sysinfo",
  "tokio",
+]
+
+[[package]]
+name = "cranky-mpris"
+version = "0.15.0"
+dependencies = [
+ "async-trait",
+ "cranky-config",
+ "cranky-dbus",
+ "cranky-events",
+ "cranky-test-utils",
+ "tokio",
+ "tokio-stream",
+ "tracing",
+ "zbus",
 ]
 
 [[package]]

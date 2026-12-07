@@ -3,6 +3,6 @@
 mod player;
 pub mod watcher;
 
-pub(crate) use watcher::ZbusMprisAdapter;
+pub use watcher::ZbusMprisAdapter;
 #[cfg(test)]
 mod tests;

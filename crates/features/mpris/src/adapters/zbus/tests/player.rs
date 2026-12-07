@@ -7,7 +7,7 @@ use tokio::sync::watch;
 use super::fake_bus::{
     FakeBus, let_tasks_run, metadata, mpris_name, player_read, player_watch, props, reaches, text,
 };
-use crate::features::mpris::adapters::zbus::player::add_player;
+use crate::adapters::zbus::player::add_player;
 use cranky_dbus::domain::{Destination, Interface, PropertiesMap};
 use cranky_dbus::ports::DbusConnectionPort;
 use cranky_events::state::mpris::{MprisState, PlaybackStatus, PlayerName, PlayerState, TrackName};
