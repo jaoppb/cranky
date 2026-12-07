@@ -13,20 +13,24 @@ use std::time::{Duration, Instant};
 use sysinfo::{Components, Disks, Networks, System};
 use tokio::sync::watch;
 
-pub(crate) struct SysinfoAdapter {
+/// Samples the machine with sysinfo on a timer and publishes each sample on the hub.
+#[derive(Debug)]
+pub struct SysinfoAdapter {
     config: MetricsConfig,
     hub: Arc<SignalHub>,
 }
 
 impl SysinfoAdapter {
+    /// A sampler that takes the readings \`config\` asks for and publishes them on \`hub\`.
     #[must_use]
-    pub(crate) const fn new(config: MetricsConfig, hub: Arc<SignalHub>) -> Self {
+    pub const fn new(config: MetricsConfig, hub: Arc<SignalHub>) -> Self {
         Self { config, hub }
     }
 
     /// Spawns the sampler and hands back its task, so the caller can stop it once no module
     /// subscribes to metrics any more.
-    pub(crate) fn start(&self) -> tokio::task::JoinHandle<()> {
+    #[must_use]
+    pub fn start(&self) -> tokio::task::JoinHandle<()> {
         let config = self.config.clone();
         let metrics_tx = self.hub.metrics_tx();
 
@@ -426,7 +430,7 @@ mod tests {
             let mut rx = hub.metrics_rx().clone();
 
             let adapter = SysinfoAdapter::new(config, hub);
-            adapter.start();
+            drop(adapter.start());
 
             // Wait for first update
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
@@ -447,7 +451,7 @@ mod tests {
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut rx = hub.metrics_rx();
 
-            SysinfoAdapter::new(config, hub).start();
+            drop(SysinfoAdapter::new(config, hub).start());
 
             let samples = [
                 next_sample(&mut rx).await,

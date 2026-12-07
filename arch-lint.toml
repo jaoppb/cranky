@@ -51,9 +51,6 @@ paths = ["src/adapters/**"]
 # Cargo enforces the direction for the units that are crates already.
 
 
-[[scopes]]
-name = "unit-metrics"
-paths = ["src/features/metrics/**"]
 
 [[scopes]]
 name = "unit-mpris"
@@ -111,9 +108,6 @@ message = "The adapters layer must not depend on app (composition layer)."
 
 
 
-[[allow-dep]]
-from = "unit-metrics"
-to = ["features", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-mpris"
@@ -140,4 +134,4 @@ from = "unit-wayland"
 to = ["unit-module-runtime", "adapters-layer", "features", "domain", "ports", "adapters"]
 
 [[acyclic]]
-scopes = ["unit-metrics", "unit-mpris", "unit-systray", "unit-workspaces", "unit-module-runtime", "unit-scripting", "unit-wayland"]
+scopes = ["unit-mpris", "unit-systray", "unit-workspaces", "unit-module-runtime", "unit-scripting", "unit-wayland"]

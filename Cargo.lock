@@ -594,6 +594,7 @@ dependencies = [
  "cranky-embedded",
  "cranky-env",
  "cranky-events",
+ "cranky-metrics",
  "cranky-primitives",
  "cranky-render",
  "cranky-test-utils",
@@ -721,6 +722,18 @@ dependencies = [
  "serde_json",
  "tokio",
  "tokio-stream",
+]
+
+[[package]]
+name = "cranky-metrics"
+version = "0.15.0"
+dependencies = [
+ "cranky-config",
+ "cranky-events",
+ "cranky-test-utils",
+ "serde_json",
+ "sysinfo",
+ "tokio",
 ]
 
 [[package]]
