@@ -80,3 +80,14 @@ pub(crate) async fn within_for<T>(
         .await
         .map_err(|_| Failure(format!("timed out after {deadline:?} waiting for {what}")))
 }
+
+/// Writes one line to stdout; a closed pipe is not worth failing a run over, which is why this
+/// is not `println!`.
+pub fn say(line: std::fmt::Arguments<'_>) {
+    let _ = std::io::Write::write_fmt(&mut std::io::stdout(), format_args!("{line}\n"));
+}
+
+/// Writes one line to stderr, as [`say`] does to stdout.
+pub fn complain(line: std::fmt::Arguments<'_>) {
+    let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!("{line}\n"));
+}

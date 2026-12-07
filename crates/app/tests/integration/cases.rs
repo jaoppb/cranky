@@ -2,7 +2,7 @@
 
 use crate::args::Selection;
 use crate::sandbox::{self, Sandbox};
-use crate::support::{Context, Failure, Outcome, ensure, within_for};
+use crate::support::{Context, Failure, Outcome, ensure, say, within_for};
 use crate::{dbus, systray, wayland};
 use futures::future::select_all;
 use std::future::Future;
@@ -71,12 +71,14 @@ pub(crate) fn run_selected(selection: &Selection) -> Outcome {
         .collect();
     if selection.list() {
         for name in &names {
-            println!("{name}: test");
+            say(format_args!("{name}: test"));
         }
         return Ok(());
     }
     if names.is_empty() {
-        println!("integration: the arguments select no case, nothing to run");
+        say(format_args!(
+            "integration: the arguments select no case, nothing to run"
+        ));
         return Ok(());
     }
 
@@ -100,11 +102,11 @@ async fn run_until_stopped(names: &[&str]) -> Outcome {
 
 async fn run_in_sandbox(names: &[&str]) -> Outcome {
     let sandbox = Sandbox::start().await?;
-    println!("\nrunning {} integration cases", names.len());
+    say(format_args!("\nrunning {} integration cases", names.len()));
     let failed = within_for(RUN, "the cases to finish", run_each(&sandbox, names)).await;
     sandbox.stop().await;
     let failed = failed?;
-    println!();
+    say(format_args!(""));
     ensure(
         || failed.is_empty(),
         || {
@@ -124,9 +126,9 @@ async fn run_each<'a>(sandbox: &Sandbox, names: &[&'a str]) -> Vec<&'a str> {
     for name in names {
         let started = Instant::now();
         match sandbox.run_case(name).await {
-            Ok(()) => println!("case {name} ... ok ({:?})", started.elapsed()),
+            Ok(()) => say(format_args!("case {name} ... ok ({:?})", started.elapsed())),
             Err(failure) => {
-                println!("case {name} ... FAILED\n{failure}");
+                say(format_args!("case {name} ... FAILED\n{failure}"));
                 failed.push(*name);
             }
         }

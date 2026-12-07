@@ -695,7 +695,7 @@ fn calendar_style_resolver() -> cranky_render::styling::adapters::fs_loader::Com
         ($file:literal) => {
             include_str!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/assets/styles/",
+                "/../../assets/styles/",
                 $file
             ))
         };

@@ -15,6 +15,7 @@ use std::thread::JoinHandle;
 struct Runtime(PathBuf);
 
 impl Runtime {
+    #[cfg(test)]
     fn new() -> Self {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let sequence = NEXT.fetch_add(1, Ordering::Relaxed);
@@ -30,6 +31,7 @@ impl Runtime {
     }
 
     /// Runs `cranky` with `args` against this runtime directory, with `WAYLAND_DISPLAY` unset.
+    #[cfg(test)]
     fn cranky(&self, args: &[&str]) -> Output {
         Command::new(env!("CARGO_BIN_EXE_cranky"))
             .args(args)
@@ -42,6 +44,7 @@ impl Runtime {
     }
 
     /// A listener on the socket of `instance`, in a directory made as the bar makes it.
+    #[cfg(test)]
     fn listen(&self, instance: &str) -> UnixListener {
         let directory = self.0.join("cranky");
         std::fs::create_dir_all(&directory).unwrap();
@@ -59,6 +62,7 @@ fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
 
+#[cfg(test)]
 /// Plays a bar that reads one request line, answers `reply` and returns what it read.
 fn fake_bar(listener: &UnixListener, reply: &'static str) -> JoinHandle<String> {
     let listener = listener.try_clone().unwrap();

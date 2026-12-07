@@ -180,14 +180,14 @@ fn test_an_assets_dir_is_valid_before_and_after_the_command() {
 
 #[test]
 fn test_a_relative_assets_dir_is_made_absolute() {
-    let relative = parse(&["--assets-dir", "assets"])
+    let relative = parse(&["--assets-dir", "../../assets"])
         .assets_dir()
         .unwrap()
         .unwrap();
 
     assert_eq!(
         relative.as_path(),
-        std::env::current_dir().unwrap().join("assets")
+        std::env::current_dir().unwrap().join("../../assets")
     );
 }
 

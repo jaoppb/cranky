@@ -4,6 +4,24 @@ arch_lint::check!();
 
 const MAX_PROD_LOC: usize = 400;
 
+#[cfg(test)]
+/// The workspace root, two levels above this package, which every path below is resolved from.
+fn workspace_root() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .expect("The package sits two levels below the workspace root")
+        .to_path_buf()
+}
+
+/// `path` relative to the workspace root, as a slash-separated string.
+fn relative(path: &std::path::Path) -> String {
+    path.strip_prefix(workspace_root())
+        .unwrap_or(path)
+        .to_string_lossy()
+        .replace('\\', "/")
+}
+
 const ALLOWLIST: &[&str] = &[];
 
 /// Opening braces minus closing braces on `line`.
@@ -16,6 +34,7 @@ fn brace_delta(line: &str) -> i32 {
         })
 }
 
+#[cfg(test)]
 fn count_prod_lines(path: &std::path::Path) -> usize {
     let content = std::fs::read_to_string(path).expect("Failed to read file");
     let mut in_test = false;
@@ -61,6 +80,7 @@ fn is_rust_source(path: &std::path::Path) -> bool {
     path.extension().and_then(|extension| extension.to_str()) == Some("rs")
 }
 
+#[cfg(test)]
 fn collect_rs_files(dir: &std::path::Path, files: &mut Vec<std::path::PathBuf>) {
     if !dir.exists() {
         return;
@@ -81,15 +101,14 @@ fn collect_rs_files(dir: &std::path::Path, files: &mut Vec<std::path::PathBuf>) 
 #[test]
 fn verify_file_loc_limits() {
     let mut files = Vec::new();
-    collect_rs_files(std::path::Path::new("crates/shared"), &mut files);
-    collect_rs_files(std::path::Path::new("crates/features"), &mut files);
-    collect_rs_files(std::path::Path::new("crates/adapters"), &mut files);
+    collect_rs_files(&workspace_root().join("crates/shared"), &mut files);
+    collect_rs_files(&workspace_root().join("crates/features"), &mut files);
+    collect_rs_files(&workspace_root().join("crates/adapters"), &mut files);
 
     let mut violations = Vec::new();
 
     for file in files.into_iter().filter(|file| !is_test_only(file)) {
-        let path_str = file.to_str().expect("Valid UTF-8 path");
-        let normalized = path_str.replace('\\', "/");
+        let normalized = relative(&file);
         let loc = count_prod_lines(&file);
 
         let is_allowed = ALLOWLIST.iter().any(|&allowed| allowed == normalized);
@@ -216,16 +235,14 @@ fn suppression_scan_reports_the_line_an_attribute_starts_on() {
 #[test]
 fn no_source_file_suppresses_a_lint() {
     let mut files = Vec::new();
-    for root in ["src", "tests", "benches", "crates"] {
-        collect_rs_files(std::path::Path::new(root), &mut files);
-    }
+    collect_rs_files(&workspace_root().join("crates"), &mut files);
     assert!(!files.is_empty(), "the scan found no source files");
 
     let mut suppressions = Vec::new();
     for file in files {
         let content = std::fs::read_to_string(&file).expect("Failed to read file");
         for (line, attribute) in lint_suppressions(&content) {
-            suppressions.push(format!("{}:{line}: #{attribute}", file.display()));
+            suppressions.push(format!("{}:{line}: #{attribute}", relative(&file)));
         }
     }
 
@@ -241,19 +258,18 @@ fn no_source_file_suppresses_a_lint() {
 #[test]
 fn no_source_file_names_the_old_deployment_folder() {
     let mut files = Vec::new();
-    for root in ["src", "benches", "crates"] {
-        collect_rs_files(std::path::Path::new(root), &mut files);
-    }
+    collect_rs_files(&workspace_root().join("crates"), &mut files);
     assert!(!files.is_empty(), "the scan found no source files");
 
     let naming: Vec<String> = files
         .into_iter()
+        .filter(|file| !relative(file).starts_with("crates/app/tests/"))
         .filter(|file| {
             std::fs::read_to_string(file)
                 .expect("Failed to read file")
                 .contains(".local/share")
         })
-        .map(|file| file.display().to_string())
+        .map(|file| relative(&file))
         .collect();
 
     assert!(
@@ -263,11 +279,14 @@ fn no_source_file_names_the_old_deployment_folder() {
     );
 }
 
+#[cfg(test)]
 fn manifest_table(manifest: &str) -> toml::Table {
-    let content = std::fs::read_to_string(manifest).expect("Failed to read manifest");
+    let content =
+        std::fs::read_to_string(workspace_root().join(manifest)).expect("Failed to read manifest");
     content.parse().expect("Manifest is valid TOML")
 }
 
+#[cfg(test)]
 /// The `[lints]` table of a member crate's manifest.
 fn lints_table(manifest: &str) -> toml::Table {
     manifest_table(manifest)
@@ -277,6 +296,7 @@ fn lints_table(manifest: &str) -> toml::Table {
         .expect("Manifest has a [lints] table")
 }
 
+#[cfg(test)]
 /// The `[workspace.lints]` table of the root manifest, which every member inherits.
 fn workspace_lints_table() -> toml::Table {
     manifest_table("Cargo.toml")
@@ -359,7 +379,7 @@ fn manifests_under(dir: &std::path::Path, manifests: &mut Vec<std::path::PathBuf
         if path.is_dir() {
             manifests_under(&path, manifests);
         } else if path.file_name().is_some_and(|name| name == "Cargo.toml") {
-            manifests.push(path);
+            manifests.push(std::path::PathBuf::from(relative(&path)));
         }
     }
 }
@@ -368,8 +388,8 @@ fn manifests_under(dir: &std::path::Path, manifests: &mut Vec<std::path::PathBuf
 /// crate cannot quietly weaken a lint for itself.
 #[test]
 fn every_other_member_inherits_the_workspace_lints() {
-    let mut manifests = vec![std::path::PathBuf::from("Cargo.toml")];
-    manifests_under(std::path::Path::new("crates"), &mut manifests);
+    let mut manifests = Vec::new();
+    manifests_under(&workspace_root().join("crates"), &mut manifests);
     let inheriting: toml::Table =
         std::iter::once(("workspace".to_string(), toml::Value::from(true))).collect();
     for manifest in manifests {
@@ -389,8 +409,8 @@ fn every_other_member_inherits_the_workspace_lints() {
 /// outside its `[dev-dependencies]`.
 #[test]
 fn test_utils_is_only_a_dev_dependency() {
-    let mut manifests = vec![std::path::PathBuf::from("Cargo.toml")];
-    manifests_under(std::path::Path::new("crates"), &mut manifests);
+    let mut manifests = Vec::new();
+    manifests_under(&workspace_root().join("crates"), &mut manifests);
     for manifest in manifests {
         let path = manifest.display().to_string();
         let table = manifest_table(&path);
@@ -405,6 +425,7 @@ fn test_utils_is_only_a_dev_dependency() {
     }
 }
 
+#[cfg(test)]
 /// What an Arch `PKGBUILD` assigns to `pkgver`.
 fn pkgver(pkgbuild: &str) -> String {
     pkgbuild
@@ -421,7 +442,9 @@ fn pkgver(pkgbuild: &str) -> String {
 /// `Cargo.lock` is not read here: cargo brings it up to date before a test runs.
 #[test]
 fn version_files_agree() {
-    let read = |path: &str| std::fs::read_to_string(path).expect("Failed to read file");
+    let read = |path: &str| {
+        std::fs::read_to_string(workspace_root().join(path)).expect("Failed to read file")
+    };
     let manifest: toml::Table = read("Cargo.toml").parse().expect("Manifest is valid TOML");
     let version = manifest
         .get("workspace")

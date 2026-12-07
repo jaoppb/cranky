@@ -32,7 +32,7 @@ fn main() -> ExitCode {
     match outcome {
         Ok(()) => ExitCode::SUCCESS,
         Err(failure) => {
-            eprintln!("integration: {failure}");
+            support::complain(format_args!("integration: {failure}"));
             ExitCode::FAILURE
         }
     }

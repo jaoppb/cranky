@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+#[cfg(test)]
 /// Runs `cranky` with `args` and the `CRANKY_*` variables in `variables`, in a throwaway
 /// `HOME` of its own that is removed afterwards.
 fn cranky(args: &[&str], variables: &[(&str, &str)]) -> Output {
@@ -229,6 +230,7 @@ fn test_an_assets_dir_that_exists_lets_the_boot_reach_wayland() {
     );
 }
 
+#[cfg(test)]
 fn paths_json(args: &[&str], variables: &[(&str, &str)]) -> serde_json::Value {
     let output = cranky(args, variables);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
@@ -309,6 +311,7 @@ fn test_a_reload_command_without_a_running_bar_exits_3_without_panicking() {
     }
 }
 
+#[cfg(test)]
 /// Runs `cranky` with `args` in the existing `home`, with no Wayland session and no bar.
 fn cranky_in(home: &std::path::Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_cranky"))
@@ -321,6 +324,7 @@ fn cranky_in(home: &std::path::Path, args: &[&str]) -> Output {
         .unwrap()
 }
 
+#[cfg(test)]
 /// A new empty `HOME` for `cranky_in`.
 fn new_home() -> PathBuf {
     static NEXT: AtomicUsize = AtomicUsize::new(0);

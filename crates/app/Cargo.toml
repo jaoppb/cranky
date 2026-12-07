@@ -1,0 +1,69 @@
+[package]
+name = "cranky"
+version.workspace = true
+description = "A minimalist, performant, and modular bar for Hyprland"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cranky-wayland = { path = "../adapters/wayland" }
+cranky-scripting = { path = "../adapters/scripting" }
+cranky-module-runtime = { path = "../features/module_runtime" }
+cranky-workspaces = { path = "../features/workspaces" }
+cranky-systray = { path = "../features/systray" }
+cranky-mpris = { path = "../features/mpris" }
+cranky-metrics = { path = "../features/metrics" }
+cranky-control = { path = "../features/control" }
+cranky-render = { path = "../features/render" }
+cranky-events = { path = "../shared/events" }
+cranky-canvas = { path = "../shared/canvas" }
+cranky-config = { path = "../shared/config" }
+cranky-dbus = { path = "../shared/dbus" }
+cranky-assets = { path = "../shared/assets" }
+cranky-embedded = { path = "../shared/embedded" }
+cranky-primitives = { path = "../shared/primitives" }
+cranky-env = { path = "../shared/env" }
+tokio.workspace = true
+thiserror.workspace = true
+clap.workspace = true
+toml.workspace = true
+tiny-skia.workspace = true
+zbus.workspace = true
+serde_json.workspace = true
+cranky-time = { path = "../shared/time" }
+notify.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+async-trait.workspace = true
+rhai.workspace = true
+tokio-stream.workspace = true
+tracing-appender.workspace = true
+futures-util.workspace = true
+taffy.workspace = true
+futures.workspace = true
+lightningcss.workspace = true
+
+[dev-dependencies]
+cranky-module-runtime = { path = "../features/module_runtime", features = ["test-doubles"] }
+cranky-test-utils = { path = "../shared/test-utils" }
+arch-lint = "0.11"
+criterion = { version = "0.8", features = ["async_tokio", "html_reports"] }
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+harness = false
+
+[[bench]]
+name = "benchmarks"
+harness = false
