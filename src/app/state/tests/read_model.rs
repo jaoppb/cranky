@@ -1,12 +1,12 @@
 //! How the read model lays out the bar's slots.
 
-use crate::adapters::wayland::domain::AppReadModel;
-use crate::adapters::wayland::ports::MonitorBar;
 use cranky_config::domain::{
     Config, CreatePartialRootConfigCommand, PartialRootConfig, RootConfig,
 };
 use cranky_primitives::geometry::{BarHeight, BarWidth, Size};
 use cranky_primitives::{DynamicValue, ModuleId, ModuleName, ModuleOptions, MonitorId};
+use cranky_wayland::domain::AppReadModel;
+use cranky_wayland::ports::MonitorBar;
 use std::collections::HashMap;
 
 /// Root options placing, in each slot, the modules named in it.
@@ -34,24 +34,24 @@ fn read_model_with(config: Config, modules: &[(&str, u32, Size)]) -> AppReadMode
     let sizes = modules
         .iter()
         .map(|(_, id, size)| (ModuleId::new(*id), *size));
-    AppReadModel {
-        config,
-        root_module: None,
-        module_ids: ids.collect(),
-        module_names: modules
+    let mut model = AppReadModel::new(config, None);
+    model.set_module_ids(ids.collect());
+    model.set_module_names(
+        modules
             .iter()
             .map(named)
             .map(|(name, id)| (id, name))
             .collect(),
-        name_to_ids: modules
+    );
+    model.set_name_to_ids(
+        modules
             .iter()
             .map(named)
             .map(|(name, id)| (name, vec![id]))
             .collect(),
-        module_keys: HashMap::new(),
-        module_sizes: HashMap::from([(MonitorId::new("DP-1"), sizes.collect())]),
-        computed_layouts: HashMap::new(),
-    }
+    );
+    model.set_module_sizes(HashMap::from([(MonitorId::new("DP-1"), sizes.collect())]));
+    model
 }
 
 #[test]

@@ -44,7 +44,11 @@ fn change_every_signal(hub: &SignalHub) {
 
 /// The metrics sampling interval the app's read model holds, in milliseconds.
 fn sampling_interval_ms(app: &TestApp) -> u64 {
-    app.read_model.config.metrics().update_interval_ms().value()
+    app.read_model
+        .config()
+        .metrics()
+        .update_interval_ms()
+        .value()
 }
 
 /// A monitor the read model lays modules out on that Wayland no longer reports.
@@ -57,7 +61,7 @@ async fn harness_with_every_wakeup_pending() -> (Harness, CallLog) {
     let calls = registry.calls.clone();
     let mut harness = harness(Config::default(), registry);
     drain(&calls);
-    let layouts = &mut harness.app.read_model.computed_layouts;
+    let layouts = harness.app.read_model.computed_layouts_mut();
     layouts.insert(MonitorId::new(DEAD_MONITOR), HashMap::new());
     queue_a_display_ui_and_system_command(&harness.queues).await;
     change_every_signal(&harness.hub);
@@ -89,7 +93,8 @@ fn test_run_routes_every_wakeup_to_its_handler() {
         assert!(drain(&renders).contains(&"render".to_string()));
         assert_eq!(harness.app.focused_monitor, "DP-3");
         assert_eq!(sampling_interval_ms(&harness.app), 2500);
-        assert!(!harness.app.read_model.computed_layouts.contains_key(&dead));
+        let layouts = harness.app.read_model.computed_layouts();
+        assert!(!layouts.contains_key(&dead));
     });
 }
 
@@ -110,7 +115,7 @@ fn test_run_routes_a_layout_event_to_the_read_model() {
         let result = harness.app.run(RecordingDisplay::new(), bus).await;
 
         assert!(result.is_err());
-        let sizes = &harness.app.read_model.module_sizes;
+        let sizes = &harness.app.read_model.module_sizes();
         let on_dp1 = sizes.get(&MonitorId::new("DP-1"));
         assert!(on_dp1.is_some_and(|sizes| sizes.contains_key(&ModuleId::new(4))));
     });

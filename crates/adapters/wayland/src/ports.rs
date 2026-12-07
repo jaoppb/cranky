@@ -1,0 +1,72 @@
+//! The ports the app and the render pipelines drive the display server through, and its error.
+pub use crate::domain::AppReadModel;
+pub use crate::domain::{ModuleLayout, MonitorBar};
+use async_trait::async_trait;
+
+use thiserror::Error;
+
+/// Failure in the display server connection or in drawing its surfaces.
+#[derive(Error, Debug)]
+pub enum DisplayServerError {
+    /// The compositor connection failed, lacks a global or output the bar needs (such as `wl_shm`),
+    /// or reading or dispatching its events failed.
+    #[error("Display server connection failed: {reason}")]
+    ConnectionFailed {
+        /// The connection error, as text.
+        reason: String,
+    },
+
+    /// An `std::io::Error` passed up with `?`; the Wayland adapter reports its own I/O failures as
+    /// `ConnectionFailed` or `Internal`.
+    #[error("I/O error: {0}")]
+    InputOutput(#[from] std::io::Error),
+    /// Any other failure, such as a missing bar or a shared-memory buffer that could not be
+    /// created; the message says which.
+    #[error("Internal error: {0}")]
+    Internal(String),
+}
+
+/// What the app's event loop drives the display server through: waiting for and dispatching events,
+/// flushing, rendering, and showing or hiding floating surfaces.
+#[async_trait]
+pub trait DisplayServerPort: Send + Sync {
+    /// # Errors
+    ///
+    /// Returns `DisplayServerError` if waiting for display events fails.
+    async fn wait_for_events(&mut self) -> Result<(), DisplayServerError>;
+
+    /// # Errors
+    ///
+    /// Returns `DisplayServerError` if dispatching pending events fails.
+    fn dispatch_pending(&mut self) -> Result<(), DisplayServerError>;
+
+    /// # Errors
+    ///
+    /// Returns `DisplayServerError` if flushing requests to the display server fails.
+    fn flush(&mut self) -> Result<(), DisplayServerError>;
+
+    /// # Errors
+    ///
+    /// Returns `DisplayServerError` if rendering fails.
+    fn render_all<Snd: cranky_module_runtime::ports::LayoutSender + 'static>(
+        &mut self,
+        read_model: &AppReadModel,
+        layout_senders: &std::collections::HashMap<cranky_primitives::ModuleId, Snd>,
+    ) -> Result<(), DisplayServerError>;
+
+    /// # Errors
+    ///
+    /// Returns `DisplayServerError` if displaying the floating surface fails.
+    fn show_floating_surface(
+        &mut self,
+        floating: cranky_render::layout_engine::domain::ShowFloating,
+    ) -> Result<(), DisplayServerError>;
+
+    /// # Errors
+    ///
+    /// Returns `DisplayServerError` if hiding the floating surface fails.
+    fn hide_floating_surface(
+        &mut self,
+        kind: &cranky_render::layout_engine::domain::FloatingKind,
+    ) -> Result<(), DisplayServerError>;
+}

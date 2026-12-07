@@ -3,8 +3,6 @@
 
 use super::sway::{Rgb, Screenshot};
 use crate::support::{Context, Outcome, within};
-use cranky::adapters::wayland::adapters::wayland::{WaylandAdapter, WaylandSurfaceManager};
-use cranky::adapters::wayland::ports::DisplayServerPort;
 use cranky_config::domain::Config;
 use cranky_env::domain::{
     AppEnvironment, BaseDirectories, CrankyConfigDir, RustLog, XdgCacheHome, XdgDirs, XdgRuntimeDir,
@@ -15,6 +13,8 @@ use cranky_primitives::geometry::{Position, Scale, Size};
 use cranky_primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
 use cranky_primitives::{ModuleId, MonitorId};
 use cranky_render::layout_engine::domain::DisplayCommand;
+use cranky_wayland::adapters::wayland::{WaylandAdapter, WaylandSurfaceManager};
+use cranky_wayland::ports::DisplayServerPort;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::sync::mpsc;

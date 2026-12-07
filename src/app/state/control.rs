@@ -1,11 +1,11 @@
 //! What the application does with a command a client sent over the control socket.
 
 use super::CrankyApp;
-use crate::adapters::wayland::ports::DisplayServerPort;
 use crate::app::commands::SystemCommand;
 use cranky_control::domain::{ControlCommand, ControlRequest, ErrorCode, ErrorReply};
 use cranky_primitives::ModuleName;
 use cranky_render::styling::domain::StyleSheetName;
+use cranky_wayland::ports::DisplayServerPort;
 use std::collections::HashSet;
 use tokio::sync::mpsc;
 
@@ -63,7 +63,7 @@ impl<
     fn reload_every_module_commands(&self) -> Vec<SystemCommand> {
         let mut seen = HashSet::new();
         self.read_model
-            .module_names
+            .module_names()
             .values()
             .filter(|name| seen.insert(name.as_str().to_string()))
             .map(|name| SystemCommand::ReloadModule(name.clone()))
@@ -74,7 +74,7 @@ impl<
     fn reload_module_commands(&self, name: &str) -> Result<Vec<SystemCommand>, ErrorReply> {
         let loaded = self
             .read_model
-            .module_names
+            .module_names()
             .values()
             .any(|module| module.as_str() == name);
         if !loaded {

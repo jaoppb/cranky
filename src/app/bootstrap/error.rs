@@ -1,4 +1,3 @@
-use crate::adapters::wayland::ports::DisplayServerError;
 use crate::app::builtins::ScriptWatchError;
 use crate::app::cli::{CliError, EjectError};
 use crate::app::state::AppError;
@@ -7,6 +6,7 @@ use cranky_control::adapters::{ClientError, EndpointError};
 use cranky_dbus::ports::DbusConnectionError;
 use cranky_env::domain::InstanceNameError;
 use cranky_env::ports::EnvironmentError;
+use cranky_wayland::ports::DisplayServerError;
 use std::process::ExitCode;
 use thiserror::Error;
 

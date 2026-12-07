@@ -2,7 +2,6 @@
 //! handler each wakeup goes to.
 
 use super::{AppError, CrankyApp};
-use crate::adapters::wayland::ports::{DisplayServerError, DisplayServerPort};
 use crate::app::commands::SystemCommand;
 use cranky_config::domain::Config;
 use cranky_control::domain::ControlRequest;
@@ -12,6 +11,7 @@ use cranky_primitives::MonitorId;
 use cranky_primitives::geometry::Scale;
 use cranky_render::layout_engine::domain::DisplayCommand;
 use cranky_render::vdom::domain::UiCommand;
+use cranky_wayland::ports::{DisplayServerError, DisplayServerPort};
 use std::collections::HashMap;
 use tokio::sync::watch;
 

@@ -1,12 +1,12 @@
 //! A display server and a systray host that write down what the app asks of them.
 
-use crate::adapters::wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
 use async_trait::async_trait;
 use cranky_events::state::systray::{SystrayActionCall, SystrayId};
 use cranky_module_runtime::ports::LayoutSender;
 use cranky_primitives::ModuleId;
 use cranky_render::layout_engine::domain::{FloatingKind, ShowFloating};
 use cranky_systray::ports::{SniPort, SniPortError};
+use cranky_wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;

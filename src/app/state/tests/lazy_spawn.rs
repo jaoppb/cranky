@@ -38,9 +38,9 @@ fn test_ensure_lazy_spawn_refreshes_the_module_lists_of_the_read_model() {
             )
             .await;
 
-            assert_eq!(app.read_model.module_names, app.registry.module_names);
-            assert_eq!(app.read_model.name_to_ids, app.registry.name_to_ids);
-            assert_eq!(app.read_model.module_keys, app.registry.module_keys);
+            assert_eq!(app.read_model.module_names(), &app.registry.module_names);
+            assert_eq!(app.read_model.name_to_ids(), &app.registry.name_to_ids);
+            assert_eq!(app.read_model.module_keys(), &app.registry.module_keys);
         });
     });
 
@@ -136,7 +136,7 @@ fn test_ensure_lazy_spawn_rejects_self_cycle() {
         let site = site_of(parent, "calendar");
         assert!(hub.module_errors_rx().borrow().contains_key(&site));
         assert_eq!(spawn_attempts.load(Ordering::SeqCst), 0);
-        assert!(app.read_model.computed_layouts.is_empty());
+        assert!(app.read_model.computed_layouts().is_empty());
     });
 }
 
@@ -255,7 +255,7 @@ fn test_ensure_lazy_spawn_keeps_the_spawned_actor() {
 
         assert!(app.layout_senders.contains_key(&spawned));
         assert!(!app.layout_senders.contains_key(&parent));
-        assert_eq!(app.read_model.module_ids, vec![parent, spawned]);
+        assert_eq!(app.read_model.module_ids(), vec![parent, spawned]);
         assert!(hub.module_errors_rx().borrow().is_empty());
     });
 }

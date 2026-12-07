@@ -121,7 +121,7 @@ fn test_handle_container_layouts_does_not_cross_talk_between_sites() {
         app.handle_container_layouts(module_on(ModuleId::new(20), &monitor), &[at_90])
             .await;
 
-        let layouts = &app.read_model.computed_layouts[&monitor];
+        let layouts = &app.read_model.computed_layouts()[&monitor];
         assert_eq!(layouts[&site_a].rect().x(), 10);
         assert_eq!(layouts[&site_b].rect().x(), 90);
         assert_eq!(layouts.len(), 2);
@@ -131,7 +131,7 @@ fn test_handle_container_layouts_does_not_cross_talk_between_sites() {
 /// Whether the read model holds a rect for `child` on `monitor`.
 fn has_rect(app: &TestApp, monitor: &MonitorId, child: ModuleId) -> bool {
     app.read_model
-        .computed_layouts
+        .computed_layouts()
         .get(monitor)
         .is_some_and(|monitor_layouts| monitor_layouts.contains_key(&child))
 }
@@ -185,7 +185,10 @@ fn reported_clock(hub: &SignalHub, monitor: &str) -> Option<ChildReport> {
 
 /// What the read model keeps as the size of `module` on `monitor`.
 fn kept_size(app: &TestApp, monitor: &str, module: ModuleId) -> Option<Size> {
-    let sizes = app.read_model.module_sizes.get(&MonitorId::new(monitor))?;
+    let sizes = app
+        .read_model
+        .module_sizes()
+        .get(&MonitorId::new(monitor))?;
     sizes.get(&module).copied()
 }
 
@@ -242,9 +245,11 @@ fn test_handle_size_changed_records_the_size_and_reports_the_settled_width() {
 /// sizes and layouts, and the hub's size signal.
 fn seed_monitor(app: &mut TestApp, monitor: &MonitorId) {
     let model = &mut app.read_model;
-    model.module_sizes.insert(monitor.clone(), HashMap::new());
     model
-        .computed_layouts
+        .module_sizes_mut()
+        .insert(monitor.clone(), HashMap::new());
+    model
+        .computed_layouts_mut()
         .insert(monitor.clone(), HashMap::new());
     let mut shared_sizes = app.hub().module_sizes_rx().borrow().clone();
     shared_sizes.insert(monitor.clone(), ChildSizesMap::new());
@@ -274,10 +279,10 @@ fn test_prune_removed_monitors_drops_only_the_dead_monitor() {
 
         app.prune_removed_monitors();
 
-        assert!(!app.read_model.module_sizes.contains_key(&dead_mon));
-        assert!(app.read_model.module_sizes.contains_key(&live_mon));
-        assert!(!app.read_model.computed_layouts.contains_key(&dead_mon));
-        assert!(app.read_model.computed_layouts.contains_key(&live_mon));
+        assert!(!app.read_model.module_sizes().contains_key(&dead_mon));
+        assert!(app.read_model.module_sizes().contains_key(&live_mon));
+        assert!(!app.read_model.computed_layouts().contains_key(&dead_mon));
+        assert!(app.read_model.computed_layouts().contains_key(&live_mon));
         let after = hub.module_sizes_rx().borrow().clone();
         assert!(!after.contains_key(&dead_mon));
         assert!(after.contains_key(&live_mon));

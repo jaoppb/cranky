@@ -5,7 +5,6 @@ use super::fixtures::{
     Harness, Queues, app_over, bus_with, config_sampling_every_2500_ms, harness, hide_tooltip,
     send_all, show_tooltip, systray_action, try_harness,
 };
-use crate::adapters::wayland::ports::DisplayServerError;
 use crate::app::state::AppError;
 use crate::app::test_fakes::{FakeDisplayServer, FakeRegistry, FakeSni};
 use cranky_config::domain::Config;
@@ -14,6 +13,7 @@ use cranky_module_runtime::ports::{LayoutEvent, RegistryLoadError};
 use cranky_primitives::geometry::{Scale, Size};
 use cranky_primitives::{ModuleId, ModuleName, MonitorId};
 use cranky_render::layout_engine::domain::DisplayCommand;
+use cranky_wayland::ports::DisplayServerError;
 use std::sync::Arc;
 use std::sync::atomic::AtomicUsize;
 
@@ -142,7 +142,11 @@ fn test_new_app_reads_the_configuration_it_starts_with() {
         let (app, _hub) = app_over(config_sampling_every_2500_ms(), FakeRegistry::default());
 
         assert_eq!(
-            app.read_model.config.metrics().update_interval_ms().value(),
+            app.read_model
+                .config()
+                .metrics()
+                .update_interval_ms()
+                .value(),
             2500
         );
     });

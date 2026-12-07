@@ -8,7 +8,6 @@ mod secondary;
 mod tracing_setup;
 mod watchers;
 
-use crate::adapters::wayland::adapters::wayland::WaylandAdapter;
 use crate::app::cli::{Cli, Command, Eject, Format, Inspect, Report};
 use crate::app::commands::SystemCommand;
 use crate::app::state::CrankyApp;
@@ -23,6 +22,7 @@ use cranky_module_runtime::ports::LayoutEvent;
 use cranky_render::layout_engine::domain::DisplayCommand;
 use cranky_render::styling::domain::StylingError;
 use cranky_render::vdom::domain::UiCommand;
+use cranky_wayland::adapters::wayland::WaylandAdapter;
 pub use error::BootError;
 use secondary::init_secondary_adapters;
 use std::io::Write;

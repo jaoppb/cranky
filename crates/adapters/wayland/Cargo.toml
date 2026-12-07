@@ -1,0 +1,36 @@
+[package]
+name = "cranky-wayland"
+version.workspace = true
+description = "The Wayland connection: layer-shell bar and popup surfaces, shared-memory buffers and input"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cranky-config = { path = "../../shared/config" }
+cranky-env = { path = "../../shared/env" }
+cranky-events = { path = "../../shared/events" }
+cranky-module-runtime = { path = "../../features/module_runtime" }
+cranky-primitives = { path = "../../shared/primitives" }
+cranky-render = { path = "../../features/render" }
+cranky-unsafe = { path = "../../shared/unsafe" }
+tokio.workspace = true
+wayland-client.workspace = true
+wayland-protocols.workspace = true
+wayland-protocols-wlr.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+async-trait.workspace = true
+xkbcommon.workspace = true
+
+[dev-dependencies]
+cranky-test-utils = { path = "../../shared/test-utils" }

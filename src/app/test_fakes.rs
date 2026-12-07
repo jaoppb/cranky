@@ -1,6 +1,5 @@
 //! Hand-written stand-ins for the ports `CrankyApp` is driven through in tests.
 
-use crate::adapters::wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
 use crate::app::registry::WatchLayoutSender;
 use async_trait::async_trait;
 use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
@@ -17,6 +16,7 @@ use cranky_render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFlo
 use cranky_render::styling::domain::StyleSheetName;
 use cranky_render::vdom::domain::UiCommand;
 use cranky_systray::ports::{SniPort, SniPortError};
+use cranky_wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::pin::Pin;

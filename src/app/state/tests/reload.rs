@@ -213,7 +213,8 @@ fn app_with_a_changed_registry(registry: FakeRegistry) -> (TestApp, CallLog) {
     let calls = registry.calls.clone();
     let mut app = harness(Config::default(), registry).app;
     drain(&calls);
-    app.read_model.module_sizes = sizes_with("DP-1", ModuleId::new(1));
+    app.read_model
+        .set_module_sizes(sizes_with("DP-1", ModuleId::new(1)));
     replace_modules(&mut app.registry);
     (app, calls)
 }
@@ -230,13 +231,13 @@ fn test_handle_config_changed_reloads_the_registry_and_respawns_the_modules() {
 
             assert_eq!(drain(&calls), ["clear", "load", "spawn_all"]);
             let model = &app.read_model;
-            assert_eq!(model.config.metrics().update_interval_ms().value(), 2500);
-            assert!(model.module_sizes.is_empty());
-            assert_eq!(model.root_module, Some(ModuleId::new(5)));
-            assert_eq!(model.module_ids, [ModuleId::new(5)]);
-            assert_eq!(model.module_names, app.registry.module_names);
-            assert_eq!(model.name_to_ids, app.registry.name_to_ids);
-            assert_eq!(model.module_keys, app.registry.module_keys);
+            assert_eq!(model.config().metrics().update_interval_ms().value(), 2500);
+            assert!(model.module_sizes().is_empty());
+            assert_eq!(model.root_module(), Some(ModuleId::new(5)));
+            assert_eq!(model.module_ids(), [ModuleId::new(5)]);
+            assert_eq!(model.module_names(), &app.registry.module_names);
+            assert_eq!(model.name_to_ids(), &app.registry.name_to_ids);
+            assert_eq!(model.module_keys(), &app.registry.module_keys);
             assert_eq!(sender_ids(&app.layout_senders), [ModuleId::new(5)]);
         });
     });
@@ -265,11 +266,11 @@ fn test_handle_config_changed_keeps_the_modules_when_the_registry_fails_to_load(
 
             assert_eq!(drain(&calls), ["clear", "load"]);
             let model = &app.read_model;
-            assert_eq!(model.config.metrics().update_interval_ms().value(), 2500);
-            assert!(model.module_sizes.is_empty());
-            assert_eq!(model.root_module, Some(ModuleId::new(0)));
-            assert_eq!(model.module_ids, Vec::<ModuleId>::new());
-            assert_eq!(model.module_names, bar_and_clock().module_names);
+            assert_eq!(model.config().metrics().update_interval_ms().value(), 2500);
+            assert!(model.module_sizes().is_empty());
+            assert_eq!(model.root_module(), Some(ModuleId::new(0)));
+            assert_eq!(model.module_ids(), Vec::<ModuleId>::new());
+            assert_eq!(model.module_names(), &bar_and_clock().module_names);
             assert_eq!(sender_ids(&app.layout_senders), [ModuleId::new(1)]);
         });
     });

@@ -1,7 +1,6 @@
 //! The application actor: `CrankyApp` owns the module registry and the read model, and routes
 //! display, layout, UI and system commands between the modules and the Wayland adapter.
 
-use crate::adapters::wayland::ports::{DisplayServerError, DisplayServerPort};
 use crate::app::commands::SystemCommand;
 use cranky_config::domain::Config;
 use cranky_control::domain::ControlRequest;
@@ -14,6 +13,7 @@ use cranky_primitives::{
 };
 use cranky_render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
 use cranky_render::vdom::domain::UiCommand;
+use cranky_wayland::ports::{DisplayServerError, DisplayServerPort};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::mpsc;
@@ -37,7 +37,7 @@ pub enum AppError {
     },
 }
 
-pub use crate::adapters::wayland::domain::AppReadModel;
+pub use cranky_wayland::domain::AppReadModel;
 
 /// The module and monitor a layout event is about: the module that reported a size or laid out
 /// its children, and the monitor it did so on.
@@ -187,16 +187,12 @@ impl<
     /// The read model of the modules `registry` just loaded from `config`, with no size reported
     /// and no layout computed yet.
     fn read_model_of(registry: &R, config: Config) -> AppReadModel {
-        AppReadModel {
-            config,
-            root_module: registry.root_module(),
-            module_ids: registry.module_ids().to_vec(),
-            module_names: registry.module_names(),
-            name_to_ids: registry.name_to_ids().clone(),
-            module_keys: registry.module_keys(),
-            module_sizes: HashMap::new(),
-            computed_layouts: HashMap::new(),
-        }
+        let mut model = AppReadModel::new(config, registry.root_module());
+        model.set_module_ids(registry.module_ids().to_vec());
+        model.set_module_names(registry.module_names());
+        model.set_name_to_ids(registry.name_to_ids().clone());
+        model.set_module_keys(registry.module_keys());
+        model
     }
 
     const fn hub(&self) -> &Arc<SignalHub> {
@@ -317,7 +313,7 @@ impl<
             monitor: monitor_id,
         } = child;
         self.read_model
-            .computed_layouts
+            .computed_layouts_mut()
             .entry(monitor_id.clone())
             .or_default()
             .insert(child_id, bounds);
@@ -349,7 +345,7 @@ impl<
         };
         let child_monitors = self
             .read_model
-            .computed_layouts
+            .computed_layouts()
             .iter()
             .filter_map(|(mon, mod_map)| {
                 mod_map.get(&child_id).map(|&bounds| (mon.clone(), bounds))
@@ -383,7 +379,7 @@ impl<
         parent: ModuleOnMonitor<'_>,
         seen: &std::collections::HashSet<ModuleId>,
     ) -> Vec<ModuleId> {
-        let Some(mod_map) = self.read_model.computed_layouts.get(parent.monitor) else {
+        let Some(mod_map) = self.read_model.computed_layouts().get(parent.monitor) else {
             return Vec::new();
         };
         mod_map
@@ -395,7 +391,7 @@ impl<
 
     /// Clears the rect of `child_id` on `monitor_id`, and sends the child its remaining bounds.
     fn withdraw_child(&mut self, child_id: ModuleId, monitor_id: &MonitorId) {
-        if let Some(mod_map) = self.read_model.computed_layouts.get_mut(monitor_id) {
+        if let Some(mod_map) = self.read_model.computed_layouts_mut().get_mut(monitor_id) {
             mod_map.remove(&child_id);
         }
         log_child_withdrawn(child_id, monitor_id);
@@ -436,7 +432,7 @@ impl<
     /// the failure against `module_site` when it cannot.
     async fn spawn_lazily(&mut self, site: LazySite, module_site: ModuleSite) {
         let parent = site.parent();
-        let setup = ModuleSetup::new(&self.read_model.config, &self.deps);
+        let setup = ModuleSetup::new(self.read_model.config(), &self.deps);
         match self.registry.spawn_module(site, setup) {
             Ok(spawned) => {
                 log_lazily_spawned(module_site.key(), parent, spawned.id());
@@ -460,12 +456,13 @@ impl<
 
     /// Copies the registry's module ids, names, ids by name and keys into the read model.
     fn refresh_module_lists(&mut self) {
-        self.read_model.module_ids = self.registry.module_ids().to_vec();
-        self.read_model.module_names = self.registry.module_names();
         self.read_model
-            .name_to_ids
-            .clone_from(self.registry.name_to_ids());
-        self.read_model.module_keys = self.registry.module_keys();
+            .set_module_ids(self.registry.module_ids().to_vec());
+        self.read_model
+            .set_module_names(self.registry.module_names());
+        self.read_model
+            .set_name_to_ids(self.registry.name_to_ids().clone());
+        self.read_model.set_module_keys(self.registry.module_keys());
     }
 
     /// Through the adapter supervisor once it is wired in, stops the adapters no loaded module
@@ -604,7 +601,7 @@ impl<
     /// logged.
     fn reload_every_module(&mut self, deps: &ModuleRuntimeDependencies<F, LS, DS, US>) {
         log_base_sheet_changed();
-        let all_modules: Vec<_> = self.read_model.module_names.values().cloned().collect();
+        let all_modules: Vec<_> = self.read_model.module_names().values().cloned().collect();
         for mod_name in all_modules {
             let _ = self.reload_module(&mod_name, deps);
         }
@@ -647,7 +644,7 @@ impl<
         name: &cranky_primitives::ModuleName,
         deps: &ModuleRuntimeDependencies<F, LS, DS, US>,
     ) -> Result<(), cranky_module_runtime::ports::RegistryLoadError> {
-        let setup = ModuleSetup::new(&self.read_model.config, deps);
+        let setup = ModuleSetup::new(self.read_model.config(), deps);
         let new_senders = self.registry.reload_module(name, setup)?;
         for (id, sender) in new_senders {
             self.layout_senders.insert(id, sender);
@@ -691,11 +688,11 @@ impl<
 
     fn handle_config_changed(&mut self, new_config: Config) {
         log_config_reloading();
-        self.read_model.config = new_config;
-        self.read_model.module_sizes.clear();
+        self.read_model.set_config(new_config);
+        self.read_model.module_sizes_mut().clear();
 
         self.registry.clear();
-        if let Err(error) = self.registry.load(&self.read_model.config) {
+        if let Err(error) = self.registry.load(self.read_model.config()) {
             log_registry_reload_failed(&error);
         } else {
             self.adopt_reloaded_registry();
@@ -705,7 +702,7 @@ impl<
     /// Takes the registry's root module and module lists into the read model after it reloaded,
     /// and spawns every module again.
     fn adopt_reloaded_registry(&mut self) {
-        self.read_model.root_module = self.registry.root_module();
+        self.read_model.set_root_module(self.registry.root_module());
         self.refresh_module_lists();
         self.layout_senders = self.registry.spawn_all(&self.deps);
     }
@@ -746,10 +743,10 @@ impl<
             .collect();
 
         self.read_model
-            .module_sizes
+            .module_sizes_mut()
             .retain(|id, _| live.contains(id));
         self.read_model
-            .computed_layouts
+            .computed_layouts_mut()
             .retain(|id, _| live.contains(id));
 
         let mut sizes_map = self.hub().module_sizes_rx().borrow().clone();
@@ -794,10 +791,10 @@ impl<
             monitor: monitor_id,
         } = module;
         let size = *report.size();
-        let key = self.read_model.module_keys.get(&module_id);
+        let key = self.read_model.module_keys().get(&module_id);
         tracing::trace!(monitor = %monitor_id, module = %module_id, ?size, ?key, "handle_size_changed called");
         self.read_model
-            .module_sizes
+            .module_sizes_mut()
             .entry(monitor_id.clone())
             .or_default()
             .insert(module_id, size);
@@ -808,7 +805,7 @@ impl<
     /// Publishes on the hub the size `report` of `module` on its monitor, under the module's key;
     /// a module with no key is not published.
     fn report_size_on_hub(&self, module: ModuleOnMonitor<'_>, report: ChildReport) {
-        let Some(key) = self.read_model.module_keys.get(&module.module).cloned() else {
+        let Some(key) = self.read_model.module_keys().get(&module.module).cloned() else {
             return;
         };
         let monitor_id = module.monitor;

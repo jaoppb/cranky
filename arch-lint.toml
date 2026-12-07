@@ -57,9 +57,6 @@ paths = ["src/adapters/**"]
 
 
 
-[[scopes]]
-name = "unit-wayland"
-paths = ["src/adapters/wayland/**"]
 
 # Dependency Restrictions
 
@@ -99,9 +96,6 @@ message = "The adapters layer must not depend on app (composition layer)."
 
 
 
-[[allow-dep]]
-from = "unit-wayland"
-to = ["adapters-layer", "features", "domain", "ports", "adapters"]
 
 [[acyclic]]
-scopes = ["unit-wayland"]
+scopes = []

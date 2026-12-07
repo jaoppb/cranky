@@ -604,6 +604,7 @@ dependencies = [
  "cranky-test-utils",
  "cranky-time",
  "cranky-unsafe",
+ "cranky-wayland",
  "cranky-workspaces",
  "criterion",
  "freedesktop-icons",
@@ -876,6 +877,28 @@ dependencies = [
  "memmap2",
  "taffy",
  "uuid",
+]
+
+[[package]]
+name = "cranky-wayland"
+version = "0.15.0"
+dependencies = [
+ "async-trait",
+ "cranky-config",
+ "cranky-env",
+ "cranky-events",
+ "cranky-module-runtime",
+ "cranky-primitives",
+ "cranky-render",
+ "cranky-test-utils",
+ "cranky-unsafe",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "wayland-client",
+ "wayland-protocols",
+ "wayland-protocols-wlr",
+ "xkbcommon",
 ]
 
 [[package]]
