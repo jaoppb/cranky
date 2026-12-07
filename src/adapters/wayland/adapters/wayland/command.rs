@@ -1,6 +1,6 @@
 //! A rendered buffer queued for a module's surface on one monitor, waiting for the Wayland loop to
 //! attach it.
-use crate::features::module_runtime::ports::SurfaceParent;
+use cranky_module_runtime::ports::SurfaceParent;
 use cranky_primitives::geometry::Position;
 use cranky_primitives::render::{ModuleFrame, RenderBuffer};
 use cranky_primitives::{ModuleId, MonitorId};

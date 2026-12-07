@@ -3,9 +3,9 @@
 use super::fixtures::{TestApp, app_over, key, laid_out, module_on};
 use crate::app::adapter_supervisor::AdapterSupervisor;
 use crate::app::test_fakes::FakeRegistry;
-use crate::features::module_runtime::ports::LazySite;
 use cranky_config::domain::Config;
 use cranky_events::signals::SignalKind;
+use cranky_module_runtime::ports::LazySite;
 use cranky_primitives::{
     ChildModuleLayout, DynamicValue, LayoutSurface, ModuleId, ModuleInstanceId, ModuleKey,
     ModuleName, ModuleOptions, ModuleSite, MonitorId,

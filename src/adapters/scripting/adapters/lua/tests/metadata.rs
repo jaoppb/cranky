@@ -1,10 +1,10 @@
 //! What a Lua module's `metadata()` subscribes to.
 use crate::adapters::scripting::adapters::lua::LuaModule;
 use crate::adapters::scripting::adapters::test_support::{FULL_DBUS_FIELDS, dbus_fields};
-use crate::features::module_runtime::ports::AnyModulePort;
 use cranky_config::domain::{Config, ModuleConfig};
 use cranky_dbus::domain::BusType;
 use cranky_events::signals::SignalKind;
+use cranky_module_runtime::ports::AnyModulePort;
 
 const DBUS_SOURCE: &str = r#"
         function metadata()

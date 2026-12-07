@@ -1,9 +1,9 @@
 //! The actions, `sys` functions and script helpers a Rhai script calls.
 use super::support::{call_error, init_module, render_body, text_of};
 use crate::adapters::scripting::adapters::test_support::{file_appears, marker_path};
-use crate::features::module_runtime::ports::AnyModulePort;
 use cranky_events::core::PointerButton;
 use cranky_events::state::systray::{SystrayActionName, SystrayId};
+use cranky_module_runtime::ports::AnyModulePort;
 use cranky_primitives::FunctionName;
 use cranky_render::vdom::domain::UiAction;
 

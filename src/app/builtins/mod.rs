@@ -1,4 +1,4 @@
-use crate::features::module_runtime::ports::AnyModulePort;
+use cranky_module_runtime::ports::AnyModulePort;
 use std::path::Path;
 use thiserror::Error;
 

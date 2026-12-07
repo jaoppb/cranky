@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/shared/test-utils", "crates/shared/time", "crates/shared/unsafe", "crates/shared/env", "crates/shared/primitives", "crates/shared/embedded", "crates/shared/assets", "crates/shared/dbus", "crates/shared/config", "crates/shared/canvas", "crates/shared/events", "crates/features/render", "crates/features/control", "crates/features/metrics", "crates/features/mpris", "crates/features/systray", "crates/features/workspaces"]
+members = ["crates/shared/test-utils", "crates/shared/time", "crates/shared/unsafe", "crates/shared/env", "crates/shared/primitives", "crates/shared/embedded", "crates/shared/assets", "crates/shared/dbus", "crates/shared/config", "crates/shared/canvas", "crates/shared/events", "crates/features/render", "crates/features/control", "crates/features/metrics", "crates/features/mpris", "crates/features/systray", "crates/features/workspaces", "crates/features/module_runtime"]
 
 [workspace.package]
 version = "0.15.0"
@@ -149,6 +149,7 @@ cognitive_complexity = "forbid"
 excessive_nesting = "forbid"
 
 [dependencies]
+cranky-module-runtime = { path = "crates/features/module_runtime" }
 cranky-workspaces = { path = "crates/features/workspaces" }
 cranky-systray = { path = "crates/features/systray" }
 cranky-mpris = { path = "crates/features/mpris" }
@@ -199,6 +200,7 @@ parcel_selectors.workspace = true
 xkbcommon.workspace = true
 
 [dev-dependencies]
+cranky-module-runtime = { path = "crates/features/module_runtime", features = ["test-doubles"] }
 cranky-test-utils = { path = "crates/shared/test-utils" }
 arch-lint = "0.11"
 criterion = { version = "0.8", features = ["async_tokio", "html_reports"] }

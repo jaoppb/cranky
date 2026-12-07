@@ -8,9 +8,9 @@ use super::fixtures::{
 use crate::adapters::wayland::ports::DisplayServerError;
 use crate::app::state::AppError;
 use crate::app::test_fakes::{FakeDisplayServer, FakeRegistry, FakeSni};
-use crate::features::module_runtime::ports::{LayoutEvent, RegistryLoadError};
 use cranky_config::domain::Config;
 use cranky_events::signals::{HyprlandState, SignalHub};
+use cranky_module_runtime::ports::{LayoutEvent, RegistryLoadError};
 use cranky_primitives::geometry::{Scale, Size};
 use cranky_primitives::{ModuleId, ModuleName, MonitorId};
 use cranky_render::layout_engine::domain::DisplayCommand;

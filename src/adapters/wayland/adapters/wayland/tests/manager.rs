@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::adapters::wayland::adapters::wayland::adapter::WaylandSurfaceManager;
 use crate::adapters::wayland::adapters::wayland::command::SurfaceCommand;
-use crate::features::module_runtime::ports::SurfaceManagerPort;
+use cranky_module_runtime::ports::SurfaceManagerPort;
 use cranky_primitives::{ModuleId, MonitorId};
 use tokio::sync::mpsc::Receiver;
 

@@ -1,12 +1,12 @@
 //! The four channels the bar's actors talk over, and how they are handed out at boot.
 
 use crate::app::commands::SystemCommand;
-use crate::features::module_runtime::ports::DynSurfaceManager;
-use crate::features::module_runtime::ports::{
-    LayoutEvent, ModuleHandles, ModuleRuntimeDependencies, ModuleSenders,
-};
 use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use cranky_events::signals::SignalHub;
+use cranky_module_runtime::ports::DynSurfaceManager;
+use cranky_module_runtime::ports::{
+    LayoutEvent, ModuleHandles, ModuleRuntimeDependencies, ModuleSenders,
+};
 use cranky_render::layout_engine::domain::DisplayCommand;
 use cranky_render::vdom::domain::UiCommand;
 use std::sync::Arc;
@@ -133,13 +133,13 @@ mod tests {
     fn test_app_parts_keep_every_channel_open() {
         let hub = Arc::new(SignalHub::new(Config::default()));
         let surface_manager: DynSurfaceManager =
-            Arc::new(crate::features::module_runtime::test_support::MockSurfaceManager);
+            Arc::new(cranky_module_runtime::test_support::MockSurfaceManager);
 
         let (deps, _channels, system_tx) =
             BootChannels::new().into_app_parts(&hub, surface_manager);
 
-        assert!(Arc::ptr_eq(deps.handles.hub(), &hub));
-        let senders = deps.handles.senders();
+        assert!(Arc::ptr_eq(deps.handles().hub(), &hub));
+        let senders = deps.handles().senders();
         senders
             .display_sender()
             .try_send(DisplayCommand::RequestRender)

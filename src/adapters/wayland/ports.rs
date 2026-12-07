@@ -49,7 +49,7 @@ pub trait DisplayServerPort: Send + Sync {
     /// # Errors
     ///
     /// Returns `DisplayServerError` if rendering fails.
-    fn render_all<Snd: crate::features::module_runtime::ports::LayoutSender + 'static>(
+    fn render_all<Snd: cranky_module_runtime::ports::LayoutSender + 'static>(
         &mut self,
         read_model: &AppReadModel,
         layout_senders: &std::collections::HashMap<cranky_primitives::ModuleId, Snd>,

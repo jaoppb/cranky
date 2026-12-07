@@ -595,6 +595,7 @@ dependencies = [
  "cranky-env",
  "cranky-events",
  "cranky-metrics",
+ "cranky-module-runtime",
  "cranky-mpris",
  "cranky-primitives",
  "cranky-render",
@@ -737,6 +738,26 @@ dependencies = [
  "serde_json",
  "sysinfo",
  "tokio",
+]
+
+[[package]]
+name = "cranky-module-runtime"
+version = "0.15.0"
+dependencies = [
+ "async-trait",
+ "cranky-canvas",
+ "cranky-config",
+ "cranky-dbus",
+ "cranky-events",
+ "cranky-primitives",
+ "cranky-render",
+ "cranky-test-utils",
+ "cranky-time",
+ "futures-util",
+ "taffy",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

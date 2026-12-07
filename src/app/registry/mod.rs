@@ -1,6 +1,6 @@
 use cranky_config::domain::ModuleConfig;
 
-use crate::features::module_runtime::ports::{AnyModulePort, ModuleRegistryPort};
+use cranky_module_runtime::ports::{AnyModulePort, ModuleRegistryPort};
 
 use cranky_primitives::{DynamicValue, ModuleId, ModuleOptions};
 use std::collections::HashMap;
@@ -189,7 +189,7 @@ impl ModuleRegistry {
         &mut self,
         config: &ModuleConfig,
         full_config: &cranky_config::domain::Config,
-    ) -> Result<LoadedModule, crate::features::module_runtime::ports::RegistryLoadError> {
+    ) -> Result<LoadedModule, cranky_module_runtime::ports::RegistryLoadError> {
         let id = self.mint_module_id();
         let module = self.instantiate_module(config, full_config)?;
 
@@ -223,14 +223,13 @@ impl ModuleRegistry {
         &self,
         config: &ModuleConfig,
         full_config: &cranky_config::domain::Config,
-    ) -> Result<Box<dyn AnyModulePort>, crate::features::module_runtime::ports::RegistryLoadError>
-    {
+    ) -> Result<Box<dyn AnyModulePort>, cranky_module_runtime::ports::RegistryLoadError> {
         let mut module =
             builtins::BuiltinModules::find_module(config.name(), config.engine(), &self.app_env)
                 .map_err(registry_load_error)?;
 
         module.init(config, full_config).map_err(|error| {
-            crate::features::module_runtime::ports::RegistryLoadError::ModuleInit {
+            cranky_module_runtime::ports::RegistryLoadError::ModuleInit {
                 module_name: config.name().clone(),
                 source: error,
             }
@@ -293,16 +292,16 @@ impl ModuleRegistry {
     /// render, and must not bring the bar down.
     fn spawn_module_lazy<
         Fact: cranky_canvas::ports::canvas::CanvasFactory + 'static,
-        LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
+        LS: cranky_module_runtime::ports::LayoutEventSender + 'static,
         DS: cranky_render::layout_engine::domain::DisplayCommandSender + 'static,
         US: cranky_render::vdom::domain::UiCommandSender + 'static,
     >(
         &mut self,
-        site: crate::features::module_runtime::ports::LazySite,
-        setup: &crate::features::module_runtime::ports::ModuleSetup<'_, Fact, LS, DS, US>,
+        site: cranky_module_runtime::ports::LazySite,
+        setup: &cranky_module_runtime::ports::ModuleSetup<'_, Fact, LS, DS, US>,
     ) -> Result<
-        crate::features::module_runtime::ports::SpawnedModule<WatchLayoutSender>,
-        crate::features::module_runtime::ports::RegistryLoadError,
+        cranky_module_runtime::ports::SpawnedModule<WatchLayoutSender>,
+        cranky_module_runtime::ports::RegistryLoadError,
     > {
         let (parent, surface) = (site.parent(), site.surface());
         let (key, options) = site.into_key_and_options();
@@ -321,9 +320,7 @@ impl ModuleRegistry {
         let (sender, handle) = self.spawn_site_actor(loaded, setup.deps());
         self.lazy_actor_handles.insert(id, handle);
 
-        Ok(crate::features::module_runtime::ports::SpawnedModule::new(
-            id, sender,
-        ))
+        Ok(cranky_module_runtime::ports::SpawnedModule::new(id, sender))
     }
 
     /// Spawns the actor that runs the loaded module `id` at its recorded
@@ -332,24 +329,24 @@ impl ModuleRegistry {
     /// layout goes through and the actor's task.
     fn spawn_site_actor<
         Fact: cranky_canvas::ports::canvas::CanvasFactory + 'static,
-        LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
+        LS: cranky_module_runtime::ports::LayoutEventSender + 'static,
         DS: cranky_render::layout_engine::domain::DisplayCommandSender + 'static,
         US: cranky_render::vdom::domain::UiCommandSender + 'static,
     >(
         &self,
         LoadedModule { id, module }: LoadedModule,
-        deps: &crate::features::module_runtime::ports::ModuleRuntimeDependencies<Fact, LS, DS, US>,
+        deps: &cranky_module_runtime::ports::ModuleRuntimeDependencies<Fact, LS, DS, US>,
     ) -> (WatchLayoutSender, tokio::task::JoinHandle<()>) {
         let (ctx, sender) = self.build_site_context(id, deps);
 
         let style_resolver = self.create_style_resolver_for_module(module.styles());
         let vdom_diff = Arc::new(cranky_render::vdom::adapters::DefaultVdomDiffAdapter::new());
 
-        let handle = crate::features::module_runtime::application::ModuleActor::new(
+        let handle = cranky_module_runtime::application::ModuleActor::new(
             module,
             ctx,
-            crate::features::module_runtime::domain::RenderServices::new(
-                deps.canvas_factory.clone(),
+            cranky_module_runtime::domain::RenderServices::new(
+                deps.canvas_factory().clone(),
                 style_resolver,
                 vdom_diff,
             ),
@@ -373,15 +370,15 @@ impl ModuleRegistry {
     /// back with it for whoever lays the module out.
     fn build_site_context<
         Fact: cranky_canvas::ports::canvas::CanvasFactory + 'static,
-        LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
+        LS: cranky_module_runtime::ports::LayoutEventSender + 'static,
         DS: cranky_render::layout_engine::domain::DisplayCommandSender + 'static,
         US: cranky_render::vdom::domain::UiCommandSender + 'static,
     >(
         &self,
         id: ModuleId,
-        deps: &crate::features::module_runtime::ports::ModuleRuntimeDependencies<Fact, LS, DS, US>,
+        deps: &cranky_module_runtime::ports::ModuleRuntimeDependencies<Fact, LS, DS, US>,
     ) -> (
-        crate::features::module_runtime::application::ModuleContext<LS, DS, US>,
+        cranky_module_runtime::application::ModuleContext<LS, DS, US>,
         WatchLayoutSender,
     ) {
         let (layout_tx, layout_rx) = tokio::sync::watch::channel(HashMap::new());
@@ -391,9 +388,9 @@ impl ModuleRegistry {
             site_info.surface
         });
 
-        let ctx = crate::features::module_runtime::application::ModuleContext::new(
+        let ctx = cranky_module_runtime::application::ModuleContext::new(
             id,
-            deps.handles.clone(),
+            deps.handles().clone(),
             layout_rx,
         )
         .with_parent(parent_id)
@@ -406,7 +403,7 @@ impl ModuleRegistry {
         &mut self,
         root_cfg: &ModuleConfig,
         config: &cranky_config::domain::Config,
-    ) -> Result<(), crate::features::module_runtime::ports::RegistryLoadError> {
+    ) -> Result<(), cranky_module_runtime::ports::RegistryLoadError> {
         let LoadedModule {
             id: root_id,
             module: root_module,
@@ -426,7 +423,7 @@ impl ModuleRegistry {
         &mut self,
         cfg: &ModuleConfig,
         config: &cranky_config::domain::Config,
-    ) -> Result<(), crate::features::module_runtime::ports::RegistryLoadError> {
+    ) -> Result<(), cranky_module_runtime::ports::RegistryLoadError> {
         let LoadedModule { id, module } = self.load_single_module(cfg, config)?;
         self.record_site(
             id,
@@ -461,9 +458,9 @@ fn load_parsed_sheet(
 /// The registry error a failed script lookup stands for.
 fn registry_load_error(
     error: crate::app::builtins::BuiltinError,
-) -> crate::features::module_runtime::ports::RegistryLoadError {
+) -> cranky_module_runtime::ports::RegistryLoadError {
     use crate::app::builtins::BuiltinError;
-    use crate::features::module_runtime::ports::RegistryLoadError;
+    use cranky_module_runtime::ports::RegistryLoadError;
 
     match error {
         BuiltinError::ModuleNotFound { module_name, .. } => {
@@ -558,7 +555,7 @@ impl WatchLayoutSender {
     }
 }
 
-impl crate::features::module_runtime::ports::LayoutSender for WatchLayoutSender {
+impl cranky_module_runtime::ports::LayoutSender for WatchLayoutSender {
     fn send_layout(
         &self,
         layout: std::collections::HashMap<
@@ -573,7 +570,7 @@ impl crate::features::module_runtime::ports::LayoutSender for WatchLayoutSender 
 #[async_trait::async_trait]
 impl<
     Fact: cranky_canvas::ports::canvas::CanvasFactory + 'static,
-    LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
+    LS: cranky_module_runtime::ports::LayoutEventSender + 'static,
     DS: cranky_render::layout_engine::domain::DisplayCommandSender + 'static,
     US: cranky_render::vdom::domain::UiCommandSender + 'static,
 > ModuleRegistryPort<Fact, LS, DS, US, WatchLayoutSender> for ModuleRegistry
@@ -620,11 +617,11 @@ impl<
 
     fn spawn_module(
         &mut self,
-        site: crate::features::module_runtime::ports::LazySite,
-        setup: crate::features::module_runtime::ports::ModuleSetup<'_, Fact, LS, DS, US>,
+        site: cranky_module_runtime::ports::LazySite,
+        setup: cranky_module_runtime::ports::ModuleSetup<'_, Fact, LS, DS, US>,
     ) -> Result<
-        crate::features::module_runtime::ports::SpawnedModule<WatchLayoutSender>,
-        crate::features::module_runtime::ports::RegistryLoadError,
+        cranky_module_runtime::ports::SpawnedModule<WatchLayoutSender>,
+        cranky_module_runtime::ports::RegistryLoadError,
     > {
         self.spawn_module_lazy(site, &setup)
     }
@@ -632,7 +629,7 @@ impl<
     fn load(
         &mut self,
         config: &cranky_config::domain::Config,
-    ) -> Result<(), crate::features::module_runtime::ports::RegistryLoadError> {
+    ) -> Result<(), cranky_module_runtime::ports::RegistryLoadError> {
         self.clear();
 
         let (root, children) = bar_modules(config);
@@ -646,7 +643,7 @@ impl<
 
     fn spawn_all(
         &mut self,
-        deps: &crate::features::module_runtime::ports::ModuleRuntimeDependencies<Fact, LS, DS, US>,
+        deps: &cranky_module_runtime::ports::ModuleRuntimeDependencies<Fact, LS, DS, US>,
     ) -> std::collections::HashMap<ModuleId, WatchLayoutSender> {
         let mut layout_senders: std::collections::HashMap<ModuleId, WatchLayoutSender> =
             std::collections::HashMap::new();
@@ -662,10 +659,10 @@ impl<
     fn reload_module(
         &mut self,
         name: &cranky_primitives::ModuleName,
-        setup: crate::features::module_runtime::ports::ModuleSetup<'_, Fact, LS, DS, US>,
+        setup: cranky_module_runtime::ports::ModuleSetup<'_, Fact, LS, DS, US>,
     ) -> Result<
         std::collections::HashMap<ModuleId, WatchLayoutSender>,
-        crate::features::module_runtime::ports::RegistryLoadError,
+        cranky_module_runtime::ports::RegistryLoadError,
     > {
         let (config, deps) = (setup.config(), setup.deps());
 

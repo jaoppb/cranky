@@ -13,12 +13,12 @@ use tokio::sync::mpsc;
 const BASE_SHEET: &str = "base";
 
 impl<
-    R: crate::features::module_runtime::ports::ModuleRegistryPort<F, LS, DS, US, Snd> + 'static,
+    R: cranky_module_runtime::ports::ModuleRegistryPort<F, LS, DS, US, Snd> + 'static,
     F: cranky_canvas::ports::canvas::CanvasFactory + 'static,
-    LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
+    LS: cranky_module_runtime::ports::LayoutEventSender + 'static,
     DS: cranky_render::layout_engine::domain::DisplayCommandSender + 'static,
     US: cranky_render::vdom::domain::UiCommandSender + 'static,
-    Snd: crate::features::module_runtime::ports::LayoutSender + 'static,
+    Snd: cranky_module_runtime::ports::LayoutSender + 'static,
 > CrankyApp<R, F, LS, DS, US, Snd>
 {
     /// Takes the commands clients send over the control socket from `requests`.

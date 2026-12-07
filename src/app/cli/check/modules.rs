@@ -3,10 +3,10 @@
 use super::report::{Kind, Problem};
 use crate::app::builtins::{BuiltinModules, Trial};
 use crate::app::registry::bar_modules;
-use crate::features::module_runtime::ports::AnyModulePort;
 use cranky_assets::AssetOrigin;
 use cranky_config::domain::{Config, ModuleConfig};
 use cranky_env::domain::AppEnvironment;
+use cranky_module_runtime::ports::AnyModulePort;
 use cranky_primitives::ModuleName;
 use cranky_render::styling::domain::StyleSheetName;
 use std::path::Path;

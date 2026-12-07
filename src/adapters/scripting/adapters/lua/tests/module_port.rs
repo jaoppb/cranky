@@ -3,8 +3,8 @@
 use super::support::text_of;
 use crate::adapters::scripting::adapters::lua::LuaModule;
 use crate::adapters::scripting::adapters::test_support::hub_with_monitors;
-use crate::features::module_runtime::ports::{AnyModulePort, ModuleInitError};
 use cranky_config::domain::{Config, ModuleConfig};
+use cranky_module_runtime::ports::{AnyModulePort, ModuleInitError};
 use cranky_primitives::{FunctionName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::{NodeTag, VNode};
 

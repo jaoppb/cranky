@@ -3,12 +3,12 @@
 
 use crate::adapters::wayland::ports::{DisplayServerError, DisplayServerPort};
 use crate::app::commands::SystemCommand;
-use crate::features::module_runtime::ports::{
-    LayoutEvent, LazySite, ModuleRuntimeDependencies, ModuleSetup, SpawnedModule,
-};
 use cranky_config::domain::Config;
 use cranky_control::domain::ControlRequest;
 use cranky_events::signals::{HyprlandState, SignalHub};
+use cranky_module_runtime::ports::{
+    LayoutEvent, LazySite, ModuleRuntimeDependencies, ModuleSetup, SpawnedModule,
+};
 use cranky_primitives::{
     ChildBounds, ChildModuleLayout, ChildReport, ModuleId, ModuleSite, MonitorId,
 };
@@ -28,7 +28,7 @@ use run_loop::{LoopPorts, SignalReceivers};
 pub enum AppError {
     /// Loading the modules the configuration names failed.
     #[error("Module error: {0}")]
-    Module(#[from] crate::features::module_runtime::ports::RegistryLoadError),
+    Module(#[from] cranky_module_runtime::ports::RegistryLoadError),
     /// Waiting for or dispatching display server events failed.
     #[error("Internal error: {message}")]
     Internal {
@@ -54,16 +54,16 @@ impl<'a> ModuleOnMonitor<'a> {
 }
 
 pub(super) struct CrankyApp<
-    R: crate::features::module_runtime::ports::ModuleRegistryPort<F, LS, DS, US, Snd> + 'static,
+    R: cranky_module_runtime::ports::ModuleRegistryPort<F, LS, DS, US, Snd> + 'static,
     F: cranky_canvas::ports::canvas::CanvasFactory + 'static,
-    LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
+    LS: cranky_module_runtime::ports::LayoutEventSender + 'static,
     DS: cranky_render::layout_engine::domain::DisplayCommandSender + 'static,
     US: cranky_render::vdom::domain::UiCommandSender + 'static,
-    Snd: crate::features::module_runtime::ports::LayoutSender + 'static,
+    Snd: cranky_module_runtime::ports::LayoutSender + 'static,
 > {
     /// The hub, the surface manager, the outbound channels and the canvas
     /// factory every module actor is spawned with; the app reads the hub too.
-    deps: crate::features::module_runtime::ports::ModuleRuntimeDependencies<F, LS, DS, US>,
+    deps: cranky_module_runtime::ports::ModuleRuntimeDependencies<F, LS, DS, US>,
     read_model: AppReadModel,
     display_rx: mpsc::Receiver<DisplayCommand>,
     layout_rx: mpsc::Receiver<LayoutEvent>,
@@ -144,12 +144,12 @@ impl StateChannels {
 }
 
 impl<
-    R: crate::features::module_runtime::ports::ModuleRegistryPort<F, LS, DS, US, Snd> + 'static,
+    R: cranky_module_runtime::ports::ModuleRegistryPort<F, LS, DS, US, Snd> + 'static,
     F: cranky_canvas::ports::canvas::CanvasFactory + 'static,
-    LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
+    LS: cranky_module_runtime::ports::LayoutEventSender + 'static,
     DS: cranky_render::layout_engine::domain::DisplayCommandSender + 'static,
     US: cranky_render::vdom::domain::UiCommandSender + 'static,
-    Snd: crate::features::module_runtime::ports::LayoutSender + 'static,
+    Snd: cranky_module_runtime::ports::LayoutSender + 'static,
 > CrankyApp<R, F, LS, DS, US, Snd>
 {
     /// Creates a new [`CrankyApp`] instance and initializes modules from the
@@ -163,7 +163,7 @@ impl<
         channels: StateChannels,
         mut registry: Box<R>,
     ) -> Result<Self, AppError> {
-        let config = deps.handles.hub().config_rx().borrow().clone();
+        let config = deps.handles().hub().config_rx().borrow().clone();
         registry.load(&config).map_err(AppError::Module)?;
         let read_model = Self::read_model_of(&registry, config);
 
@@ -200,7 +200,7 @@ impl<
     }
 
     const fn hub(&self) -> &Arc<SignalHub> {
-        self.deps.handles.hub()
+        self.deps.handles().hub()
     }
 
     /// Wires in the on-demand adapter starter (decision 3). Called from
@@ -646,7 +646,7 @@ impl<
         &mut self,
         name: &cranky_primitives::ModuleName,
         deps: &ModuleRuntimeDependencies<F, LS, DS, US>,
-    ) -> Result<(), crate::features::module_runtime::ports::RegistryLoadError> {
+    ) -> Result<(), cranky_module_runtime::ports::RegistryLoadError> {
         let setup = ModuleSetup::new(&self.read_model.config, deps);
         let new_senders = self.registry.reload_module(name, setup)?;
         for (id, sender) in new_senders {
@@ -899,7 +899,7 @@ fn log_lazily_spawned(key: &cranky_primitives::ModuleKey, parent: ModuleId, id: 
 fn log_lazy_spawn_failed(
     key: &cranky_primitives::ModuleKey,
     parent: ModuleId,
-    error: &crate::features::module_runtime::ports::RegistryLoadError,
+    error: &cranky_module_runtime::ports::RegistryLoadError,
 ) {
     tracing::warn!(module = %key, parent = %parent, err = %error, "Lazy module spawn failed");
 }
@@ -981,7 +981,7 @@ fn log_reloading_module(name: &cranky_primitives::ModuleName) {
 /// Kept out of line to keep its caller under `cognitive_complexity`.
 fn log_reload_failed(
     name: &cranky_primitives::ModuleName,
-    error: &crate::features::module_runtime::ports::RegistryLoadError,
+    error: &cranky_module_runtime::ports::RegistryLoadError,
 ) {
     tracing::error!("Failed to reload module {name}: {error}");
 }
@@ -996,7 +996,7 @@ fn log_config_reloading() {
 /// Logs that the registry could not load the new configuration.
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
-fn log_registry_reload_failed(error: &crate::features::module_runtime::ports::RegistryLoadError) {
+fn log_registry_reload_failed(error: &cranky_module_runtime::ports::RegistryLoadError) {
     tracing::error!("Failed to reload registry on config change: {error}");
 }
 

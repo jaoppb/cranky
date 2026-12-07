@@ -7,9 +7,9 @@ use super::fixtures::{
     layout_channel, module_on, send_all,
 };
 use crate::app::test_fakes::{FakeDisplayServer, FakeRegistry, FakeSni};
-use crate::features::module_runtime::ports::LayoutEvent;
 use cranky_config::domain::Config;
 use cranky_events::signals::SignalHub;
+use cranky_module_runtime::ports::LayoutEvent;
 use cranky_primitives::geometry::{Scale, Size};
 use cranky_primitives::layout::ChildSizesMap;
 use cranky_primitives::{ChildReport, LayoutSurface, ModuleId, ModuleKey, ModuleName, MonitorId};

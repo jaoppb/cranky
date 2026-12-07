@@ -1,0 +1,197 @@
+//! Module ports that render a fixed tree, and one that records what it was asked to do.
+
+use crate::ports::{AnyModulePort, ModuleInitError};
+use cranky_config::domain::{Config, ModuleConfig};
+use cranky_events::signals::{SignalHub, SignalKind};
+use cranky_primitives::{FunctionName, MonitorId};
+use cranky_render::vdom::domain::VNode;
+
+/// A module port that renders a fixed tree and subscribes to fixed signals, and does nothing else.
+#[derive(Debug)]
+pub struct TestModulePort {
+    node: VNode,
+    subs: Vec<SignalKind>,
+}
+
+impl TestModulePort {
+    /// A port that renders `node` and subscribes to nothing.
+    #[must_use]
+    pub const fn new(node: VNode) -> Self {
+        Self {
+            node,
+            subs: Vec::new(),
+        }
+    }
+
+    /// A port that renders `node` and subscribes to `subs`.
+    #[must_use]
+    pub const fn with_subs(node: VNode, subs: Vec<SignalKind>) -> Self {
+        Self { node, subs }
+    }
+}
+
+impl AnyModulePort for TestModulePort {
+    fn init(
+        &mut self,
+        _config: &ModuleConfig,
+        _full_config: &Config,
+    ) -> Result<(), ModuleInitError> {
+        Ok(())
+    }
+
+    fn subscriptions(&self) -> &[SignalKind] {
+        &self.subs
+    }
+
+    fn styles(&self) -> &[cranky_render::styling::domain::StyleSheetName] {
+        &[]
+    }
+
+    fn refresh(&mut self, _hub: &SignalHub, _signals: &[SignalKind]) {}
+
+    fn render(&self, _monitor: &MonitorId) -> VNode {
+        self.node.clone()
+    }
+
+    fn call_function_with_args(
+        &mut self,
+        _name: &FunctionName,
+        _args: &[&str],
+    ) -> Result<(), ModuleInitError> {
+        Ok(())
+    }
+}
+
+/// What a `RecordingModulePort` was asked to do, in order.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct PortLog {
+    /// The signals of each `refresh`.
+    refreshes: Vec<Vec<SignalKind>>,
+    /// Each function called, with its arguments.
+    calls: Vec<(String, Vec<String>)>,
+    /// How many trees were rendered.
+    renders: usize,
+}
+
+impl PortLog {
+    /// The signals of each `refresh`, in order.
+    #[must_use]
+    pub fn refreshes(&self) -> &[Vec<SignalKind>] {
+        &self.refreshes
+    }
+
+    /// Each function called with its arguments, in order.
+    #[must_use]
+    pub fn calls(&self) -> &[(String, Vec<String>)] {
+        &self.calls
+    }
+
+    /// How many trees were rendered.
+    #[must_use]
+    pub const fn renders(&self) -> usize {
+        self.renders
+    }
+
+    /// Hands over the recorded refreshes and forgets them.
+    pub fn take_refreshes(&mut self) -> Vec<Vec<SignalKind>> {
+        std::mem::take(&mut self.refreshes)
+    }
+
+    /// Hands over the recorded calls and forgets them.
+    pub fn take_calls(&mut self) -> Vec<(String, Vec<String>)> {
+        std::mem::take(&mut self.calls)
+    }
+
+    /// Starts counting renders from zero again.
+    pub const fn reset_renders(&mut self) {
+        self.renders = 0;
+    }
+}
+
+/// A module port that renders `node`, subscribes to `subs` and records every refresh, render
+/// and function call in its shared log; its calls fail once `failing_calls` was called.
+#[derive(Debug)]
+pub struct RecordingModulePort {
+    node: VNode,
+    subs: Vec<SignalKind>,
+    log: std::sync::Arc<std::sync::Mutex<PortLog>>,
+    call_error: Option<String>,
+}
+
+impl RecordingModulePort {
+    /// A port that renders `node`, subscribes to `subs` and starts with an empty log.
+    #[must_use]
+    pub fn new(node: VNode, subs: Vec<SignalKind>) -> Self {
+        Self {
+            node,
+            subs,
+            log: std::sync::Arc::default(),
+            call_error: None,
+        }
+    }
+
+    /// Makes every function call fail with a script error reading `message`.
+    #[must_use]
+    pub fn failing_calls(mut self, message: &str) -> Self {
+        self.call_error = Some(message.to_string());
+        self
+    }
+
+    /// The log the port keeps recording into after it is moved into an event loop.
+    #[must_use]
+    pub fn log(&self) -> std::sync::Arc<std::sync::Mutex<PortLog>> {
+        self.log.clone()
+    }
+}
+
+impl AnyModulePort for RecordingModulePort {
+    fn init(
+        &mut self,
+        _config: &ModuleConfig,
+        _full_config: &Config,
+    ) -> Result<(), ModuleInitError> {
+        Ok(())
+    }
+
+    fn subscriptions(&self) -> &[SignalKind] {
+        &self.subs
+    }
+
+    fn styles(&self) -> &[cranky_render::styling::domain::StyleSheetName] {
+        &[]
+    }
+
+    fn refresh(&mut self, _hub: &SignalHub, signals: &[SignalKind]) {
+        locked(&self.log).refreshes.push(signals.to_vec());
+    }
+
+    fn render(&self, _monitor: &MonitorId) -> VNode {
+        let mut log = locked(&self.log);
+        log.renders = log.renders.saturating_add(1);
+        drop(log);
+        self.node.clone()
+    }
+
+    fn call_function_with_args(
+        &mut self,
+        name: &FunctionName,
+        args: &[&str],
+    ) -> Result<(), ModuleInitError> {
+        record_call(&self.log, name, args);
+        self.call_error
+            .clone()
+            .map_or(Ok(()), |message| Err(ModuleInitError::ScriptError(message)))
+    }
+}
+
+/// Records in `log` the call of `name` with `args`.
+fn record_call(log: &std::sync::Mutex<PortLog>, name: &FunctionName, args: &[&str]) {
+    let args = args.iter().map(ToString::to_string).collect();
+    locked(log).calls.push((name.as_str().to_string(), args));
+}
+
+/// The guard of `log`, even when a holder panicked: a log stays readable across a panic.
+fn locked(log: &std::sync::Mutex<PortLog>) -> std::sync::MutexGuard<'_, PortLog> {
+    log.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}

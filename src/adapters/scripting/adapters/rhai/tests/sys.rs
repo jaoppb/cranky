@@ -1,7 +1,7 @@
 //! The `sys` functions a Rhai script calls: environment variables and the monitor lookups.
 use super::support::{init_module, render_body, rendered_text, text_of};
 use crate::adapters::scripting::adapters::test_support::hub_with_monitors;
-use crate::features::module_runtime::ports::AnyModulePort;
+use cranky_module_runtime::ports::AnyModulePort;
 
 #[test]
 fn test_rhai_sys_env_reads_a_variable_or_unit() {

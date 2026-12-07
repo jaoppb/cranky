@@ -1,8 +1,8 @@
 //! The `config` table a Lua module reads: the bar's root settings and the module's options.
 use super::support::text_of;
 use crate::adapters::scripting::adapters::lua::LuaModule;
-use crate::features::module_runtime::ports::AnyModulePort;
 use cranky_config::domain::{Config, ModuleConfig};
+use cranky_module_runtime::ports::AnyModulePort;
 use cranky_primitives::{DynamicValue, ModuleOptions, MonitorId};
 
 const CONFIG_SOURCE: &str = r#"
@@ -49,7 +49,7 @@ fn test_lua_config_that_is_no_table_fails_the_next_init() {
     module.init(&labelled_config(), &Config::default()).unwrap();
     let error = module.init(&labelled_config(), &Config::default());
     assert!(
-        matches!(&error, Err(crate::features::module_runtime::ports::ModuleInitError::ScriptError(message)) if message.contains("integer to table")),
+        matches!(&error, Err(cranky_module_runtime::ports::ModuleInitError::ScriptError(message)) if message.contains("integer to table")),
         "{error:?}"
     );
 }

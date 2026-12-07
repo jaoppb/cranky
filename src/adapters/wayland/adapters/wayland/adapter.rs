@@ -3,10 +3,10 @@
 use super::command::SurfaceCommand;
 use super::state::WaylandState;
 use crate::adapters::wayland::ports::DisplayServerError;
-use crate::features::module_runtime::ports::{SurfaceManagerPort, SurfaceParent};
 use cranky_config::domain::Config;
 use cranky_env::domain::AppEnvironment;
 use cranky_events::signals::SignalHub;
+use cranky_module_runtime::ports::{SurfaceManagerPort, SurfaceParent};
 use cranky_primitives::render::ModuleFrame;
 use cranky_primitives::{ModuleId, MonitorId};
 use cranky_render::layout_engine::domain::DisplayCommand;

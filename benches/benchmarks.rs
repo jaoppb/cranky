@@ -8,10 +8,6 @@ use std::hint::black_box;
 
 use cranky::adapters::scripting::adapters::lua::LuaModule;
 use cranky::adapters::scripting::adapters::rhai::RhaiModule;
-use cranky::features::module_runtime::domain::render_pipeline::{
-    DiffInput, LayoutContext, RenderPipeline,
-};
-use cranky::features::module_runtime::ports::{AnyModulePort, ModuleInitError};
 use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use cranky_canvas::ports::canvas::{Canvas, CanvasFactory};
 use cranky_canvas::ports::draw::{BorderStroke, PaintTarget, RoundedRect};
@@ -20,6 +16,8 @@ use cranky_canvas::ports::text::{TextFont, TextPlacement, TextRun};
 use cranky_config::domain::{AxisMargins, Config, FontFamily, FontSize, ModuleConfig};
 use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::{SignalHub, SignalKind};
+use cranky_module_runtime::domain::render_pipeline::{DiffInput, LayoutContext, RenderPipeline};
+use cranky_module_runtime::ports::{AnyModulePort, ModuleInitError};
 use cranky_primitives::color::{Color, DrawingColor};
 use cranky_primitives::geometry::{LogicalPx, Position, Rect, Scale, Size};
 use cranky_primitives::{FunctionName, ModuleOptions, MonitorId, SizeConstraint, TextAlignment};

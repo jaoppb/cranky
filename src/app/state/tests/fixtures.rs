@@ -6,13 +6,13 @@ use crate::app::state::{
     AppError, BusAdapters, CrankyApp, ModuleOnMonitor, ModuleReceivers, StateChannels,
 };
 use crate::app::test_fakes::FakeRegistry;
-use crate::features::module_runtime::ports::{
-    LayoutEvent, ModuleHandles, ModuleRuntimeDependencies, ModuleSenders,
-};
-use crate::features::module_runtime::test_support::MockSurfaceManager;
 use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use cranky_config::domain::Config;
 use cranky_events::signals::SignalHub;
+use cranky_module_runtime::ports::{
+    LayoutEvent, ModuleHandles, ModuleRuntimeDependencies, ModuleSenders,
+};
+use cranky_module_runtime::test_support::MockSurfaceManager;
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::{
     ChildBounds, ChildModuleLayout, LayoutSurface, ModuleId, ModuleKey, ModuleName, MonitorId,

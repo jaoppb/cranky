@@ -3,11 +3,11 @@
 
 use super::{BuiltinError, BuiltinModules, select_engines};
 use crate::adapters::scripting::ports::{ModuleError, ScriptEnginePort};
-use crate::features::module_runtime::ports::AnyModulePort;
 use cranky_assets as assets;
 use cranky_assets::AssetOrigin;
 use cranky_config::domain::{EngineSelection, FileExtension};
 use cranky_env::domain::AppEnvironment;
+use cranky_module_runtime::ports::AnyModulePort;
 use cranky_primitives::ModuleName;
 
 /// One script of a module and what loading it gave.

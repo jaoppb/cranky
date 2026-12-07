@@ -7,7 +7,7 @@ mod subscriptions;
 mod test_support;
 
 use crate::adapters::scripting::ports::{ModuleError, ScriptEnginePort};
-use crate::features::module_runtime::ports::AnyModulePort;
+use cranky_module_runtime::ports::AnyModulePort;
 
 pub(crate) struct RhaiEngineAdapter;
 

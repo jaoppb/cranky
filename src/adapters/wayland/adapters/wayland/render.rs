@@ -2,9 +2,9 @@ use super::bar_setup::apply_bar_geometry;
 use super::state::WaylandState;
 use super::types::WaylandBar;
 use crate::adapters::wayland::ports::AppReadModel;
-use crate::features::module_runtime::ports::LayoutSender;
 use cranky_config::domain::RootConfig;
 use cranky_events::signals::SignalHub;
+use cranky_module_runtime::ports::LayoutSender;
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::{ChildBounds, ModuleId, MonitorId, SizeConstraint};
 use std::collections::HashMap;
@@ -140,13 +140,13 @@ mod tests {
     use crate::adapters::wayland::adapters::wayland::types::{ConfigureGate, WaylandBar};
     use crate::adapters::wayland::ports::AppReadModel;
     use crate::adapters::wayland::ports::DisplayServerPort;
-    use crate::features::module_runtime::ports::LayoutSender;
     use cranky_config::domain::{
         AxisMargins, Config, CreatePartialRootConfigCommand, MarginConfig, MarginOffset,
         PartialRootConfig, PopupEmbed, RootConfig,
     };
     use cranky_events::signals::HyprlandState;
     use cranky_events::state::workspaces::MonitorName;
+    use cranky_module_runtime::ports::LayoutSender;
     use cranky_primitives::geometry::{BarHeight, Position, Rect, Size};
     use cranky_primitives::{ChildBounds, ModuleId, MonitorId, SizeConstraint};
     use std::collections::BTreeMap;

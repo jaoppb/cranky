@@ -55,9 +55,6 @@ paths = ["src/adapters/**"]
 
 
 
-[[scopes]]
-name = "unit-module-runtime"
-paths = ["src/features/module_runtime/**"]
 
 [[scopes]]
 name = "unit-scripting"
@@ -103,17 +100,14 @@ message = "The adapters layer must not depend on app (composition layer)."
 
 
 
-[[allow-dep]]
-from = "unit-module-runtime"
-to = ["features", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-scripting"
-to = ["unit-module-runtime", "adapters-layer", "features", "domain", "ports", "adapters"]
+to = ["adapters-layer", "features", "domain", "ports", "adapters"]
 
 [[allow-dep]]
 from = "unit-wayland"
-to = ["unit-module-runtime", "adapters-layer", "features", "domain", "ports", "adapters"]
+to = ["adapters-layer", "features", "domain", "ports", "adapters"]
 
 [[acyclic]]
-scopes = ["unit-module-runtime", "unit-scripting", "unit-wayland"]
+scopes = ["unit-scripting", "unit-wayland"]

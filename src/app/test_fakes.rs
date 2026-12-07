@@ -2,16 +2,16 @@
 
 use crate::adapters::wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
 use crate::app::registry::WatchLayoutSender;
-use crate::features::module_runtime::ports::{
-    LayoutEvent, LayoutSender, LazySite, ModuleRegistryPort, ModuleRuntimeDependencies,
-    ModuleSetup, RegistryLoadError, SpawnedModule,
-};
 use async_trait::async_trait;
 use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use cranky_config::domain::Config;
 use cranky_dbus::subscription_manager::DbusSubscriptionManager;
 use cranky_events::signals::SignalKind;
 use cranky_events::state::systray::{SystrayActionCall, SystrayId};
+use cranky_module_runtime::ports::{
+    LayoutEvent, LayoutSender, LazySite, ModuleRegistryPort, ModuleRuntimeDependencies,
+    ModuleSetup, RegistryLoadError, SpawnedModule,
+};
 use cranky_primitives::{ModuleId, ModuleKey, ModuleName};
 use cranky_render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
 use cranky_render::styling::domain::StyleSheetName;

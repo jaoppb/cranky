@@ -1,9 +1,9 @@
 #[cfg(test)]
 mod tests {
     use crate::adapters::scripting::adapters::rhai::RhaiModule;
-    use crate::features::module_runtime::ports::AnyModulePort;
     use cranky_events::core::PointerButton;
     use cranky_events::state::systray::{SystrayActionName, SystrayId};
+    use cranky_module_runtime::ports::AnyModulePort;
     use cranky_primitives::{MonitorId, ScriptMonitorInfo};
     use cranky_render::vdom::domain::UiAction;
 

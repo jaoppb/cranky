@@ -2,9 +2,9 @@
 //! name, each at its own site.
 use super::super::{ModuleRegistry, ModuleSiteInfo};
 use super::{FAILING_INIT, TestRegistryPort, config_from, env_at, loaded, write_user_module};
-use crate::features::module_runtime::ports::RegistryLoadError;
 use cranky_config::domain::ModuleConfig;
 use cranky_events::signals::SignalKind;
+use cranky_module_runtime::ports::RegistryLoadError;
 use cranky_primitives::{LayoutSurface, ModuleId, ModuleKey, ModuleName, ModuleOptions};
 use cranky_render::styling::domain::StyleSheetName;
 

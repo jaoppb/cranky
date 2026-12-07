@@ -9,8 +9,8 @@ use crate::adapters::wayland::adapters::wayland::tests::fixture::{
     Fake, lose_runtime_dir, popup_kind, solid,
 };
 use crate::adapters::wayland::ports::DisplayServerError;
-use crate::features::module_runtime::ports::SurfaceParent;
 use cranky_config::domain::PopupEmbed;
+use cranky_module_runtime::ports::SurfaceParent;
 use cranky_primitives::geometry::{Position, Size};
 use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::render::{ModuleFrame, PlacedBuffer};

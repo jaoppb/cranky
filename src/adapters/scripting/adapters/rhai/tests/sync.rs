@@ -1,9 +1,9 @@
 //! What a Rhai module's `refresh` publishes: the time and metrics signals, and the `signals`, `sys`
 //! and `cranky` maps it updates without dropping what the script added.
 use super::support::{init_module, rendered_text};
-use crate::features::module_runtime::ports::AnyModulePort;
 use cranky_config::domain::Config;
 use cranky_events::signals::{SignalHub, SignalKind};
+use cranky_module_runtime::ports::AnyModulePort;
 
 #[test]
 fn test_rhai_refresh_publishes_time_and_metrics_only_when_changed() {

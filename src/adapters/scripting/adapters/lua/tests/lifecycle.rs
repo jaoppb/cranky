@@ -1,10 +1,10 @@
 use crate::adapters::scripting::adapters::lua::LuaModule;
-use crate::features::module_runtime::ports::AnyModulePort;
 use cranky_config::domain::ModuleConfig;
 use cranky_events::signals::SignalHub;
 use cranky_events::state::systray::{
     Destination, ObjectPath, SystrayId, SystrayItem, SystrayState, SystrayStatus, Title,
 };
+use cranky_module_runtime::ports::AnyModulePort;
 use cranky_primitives::MonitorId;
 use cranky_render::vdom::domain::{NodeTag, VNode, VNodeKind};
 

@@ -5,12 +5,12 @@ use super::sway::{Rgb, Screenshot};
 use crate::support::{Context, Outcome, within};
 use cranky::adapters::wayland::adapters::wayland::{WaylandAdapter, WaylandSurfaceManager};
 use cranky::adapters::wayland::ports::DisplayServerPort;
-use cranky::features::module_runtime::ports::SurfaceManagerPort;
 use cranky_config::domain::Config;
 use cranky_env::domain::{
     AppEnvironment, BaseDirectories, CrankyConfigDir, RustLog, XdgCacheHome, XdgDirs, XdgRuntimeDir,
 };
 use cranky_events::signals::SignalHub;
+use cranky_module_runtime::ports::SurfaceManagerPort;
 use cranky_primitives::geometry::{Position, Scale, Size};
 use cranky_primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
 use cranky_primitives::{ModuleId, MonitorId};

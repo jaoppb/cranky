@@ -2,10 +2,8 @@
 //! clearing the registry.
 use super::super::{ModuleSiteInfo, WatchLayoutSender};
 use super::{LoadedBar, TestRegistryPort, loaded, test_deps};
-use crate::features::module_runtime::ports::{
-    LayoutSender, LazySite, ModuleRegistryPort, RegistryLoadError,
-};
 use cranky_config::domain::ModuleConfig;
+use cranky_module_runtime::ports::{LayoutSender, LazySite, ModuleRegistryPort, RegistryLoadError};
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::{
     ChildBounds, LayoutSurface, ModuleInstanceId, ModuleKey, ModuleName, ModuleOptions, MonitorId,

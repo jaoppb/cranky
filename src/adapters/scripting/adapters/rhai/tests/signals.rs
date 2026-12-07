@@ -2,7 +2,6 @@
 //! and monitors.
 use crate::adapters::scripting::adapters::rhai::RhaiModule;
 use crate::adapters::scripting::adapters::test_support::{FULL_DBUS_FIELDS, dbus_fields};
-use crate::features::module_runtime::ports::AnyModulePort;
 use cranky_config::domain::{Config, ModuleConfig};
 use cranky_dbus::domain::BusType;
 use cranky_dbus::domain::{DBusState, DBusValue};
@@ -10,6 +9,7 @@ use cranky_events::signals::HyprlandState;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_events::state::mpris::{MprisState, PlayerName};
 use cranky_events::state::workspaces::MonitorName;
+use cranky_module_runtime::ports::AnyModulePort;
 use cranky_primitives::MonitorId;
 use cranky_primitives::geometry::Scale;
 use std::collections::{BTreeMap, HashMap};

@@ -4,10 +4,10 @@
 use super::{AppError, CrankyApp};
 use crate::adapters::wayland::ports::{DisplayServerError, DisplayServerPort};
 use crate::app::commands::SystemCommand;
-use crate::features::module_runtime::ports::LayoutEvent;
 use cranky_config::domain::Config;
 use cranky_control::domain::ControlRequest;
 use cranky_events::signals::{HyprlandState, SignalHub};
+use cranky_module_runtime::ports::LayoutEvent;
 use cranky_primitives::MonitorId;
 use cranky_primitives::geometry::Scale;
 use cranky_render::layout_engine::domain::DisplayCommand;
@@ -105,12 +105,12 @@ impl SignalReceivers {
 }
 
 impl<
-    R: crate::features::module_runtime::ports::ModuleRegistryPort<F, LS, DS, US, Snd> + 'static,
+    R: cranky_module_runtime::ports::ModuleRegistryPort<F, LS, DS, US, Snd> + 'static,
     F: cranky_canvas::ports::canvas::CanvasFactory + 'static,
-    LS: crate::features::module_runtime::ports::LayoutEventSender + 'static,
+    LS: cranky_module_runtime::ports::LayoutEventSender + 'static,
     DS: cranky_render::layout_engine::domain::DisplayCommandSender + 'static,
     US: cranky_render::vdom::domain::UiCommandSender + 'static,
-    Snd: crate::features::module_runtime::ports::LayoutSender + 'static,
+    Snd: cranky_module_runtime::ports::LayoutSender + 'static,
 > CrankyApp<R, F, LS, DS, US, Snd>
 {
     /// Waits for whichever comes first: display events, a queued command or layout event, or a
