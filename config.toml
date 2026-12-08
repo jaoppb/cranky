@@ -64,6 +64,26 @@ right = 8
 mode = "immediate"
 fps_limit = 30
 
+# How a bar moves when it is shown and hidden (`cranky bar show|hide|toggle`). Nothing moves
+# unless asked: the default is kind = "none". A slide moves the bar through its own edge (up for
+# a top bar, left for a left bar) by its margin, so no module repaints, and it hands the bar's
+# space back to the windows when a hide starts and takes it again when a show starts. A toggle in
+# the middle of a slide turns around from where the bar is. A duration of 0 behaves as "none".
+# `cranky config check` reports an unknown kind or easing, a duration_ms outside 0 to 5000 and a
+# cubic_bezier with an x value outside 0 to 1.
+#
+# Resolution, each merged key by key over the one before: the defaults, [animation],
+# [bar.<name>.animation], then a matching [[bar.<name>.rule]]'s `animation`.
+#
+# [animation]
+# kind = "slide"           # "slide" or "none"
+# duration_ms = 180        # 0 to 5000
+# easing = "ease_out"      # "linear", "ease_in", "ease_out", "ease_in_out"
+#                          # or "cubic_bezier(x1, y1, x2, y2)"
+#
+# [bar.main.animation]     # this bar only
+# easing = "cubic_bezier(0.2, 0.8, 0.2, 1)"
+
 [popup]
 # Controls popup exclusivity behavior across modules and monitors.
 # Options:

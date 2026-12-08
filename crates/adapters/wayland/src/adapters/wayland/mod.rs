@@ -3,7 +3,9 @@
 mod adapter;
 mod bar_geometry;
 mod bar_setup;
+mod bar_slide;
 mod bar_teardown;
+mod bar_transition;
 mod bar_visibility;
 pub mod command;
 mod dispatch_output;

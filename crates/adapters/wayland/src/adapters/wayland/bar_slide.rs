@@ -1,0 +1,239 @@
+//! Sliding a bar through its edge: the layer surface is moved by its margin, one commit per
+//! frame, and the module subsurfaces follow it, so no module repaints.
+use super::bar_transition::{BarSlide, Pacing, Target, Transition};
+use super::input_region::set_empty_input_region;
+use super::state::WaylandState;
+use super::types::WaylandBar;
+use cranky_config::domain::AnimationConfig;
+use cranky_primitives::{BarName, MonitorId};
+use std::time::Instant;
+use wayland_client::protocol::wl_callback::{self, WlCallback};
+use wayland_client::{Connection, Dispatch, QueueHandle};
+
+/// Which bar a frame callback paces.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct BarTick {
+    bar: BarName,
+    output: String,
+}
+
+/// The moment a slide is stepped at and the queue the frame callbacks it asks for go to.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct SlideClock<'a> {
+    now: Instant,
+    queue: &'a QueueHandle<WaylandState>,
+}
+
+impl<'a> SlideClock<'a> {
+    /// The clock reading `now`, asking for its callbacks on `queue`.
+    pub(super) const fn new(now: Instant, queue: &'a QueueHandle<WaylandState>) -> Self {
+        Self { now, queue }
+    }
+
+    /// The moment of this clock.
+    pub(super) const fn now(&self) -> Instant {
+        self.now
+    }
+
+    /// The queue the callbacks go to.
+    pub(super) const fn queue(&self) -> &'a QueueHandle<WaylandState> {
+        self.queue
+    }
+}
+
+/// A slide of the bar at `index` to `target`.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct SlideRequest {
+    index: usize,
+    target: Target,
+}
+
+impl SlideRequest {
+    /// The request to slide the bar at `index` to `target`.
+    pub(super) const fn new(index: usize, target: Target) -> Self {
+        Self { index, target }
+    }
+}
+
+impl WaylandState {
+    /// The animation the bar at `index` has on its output, as its config and rules resolve it;
+    /// none when the config has no such bar or its table is invalid.
+    pub(super) fn animation_of(&self, index: usize) -> AnimationConfig {
+        let Some(bar) = self.bars.get(index) else {
+            return AnimationConfig::default();
+        };
+        let focus = self.hub.hyprland_rx().borrow().focus_of(&bar.output_name);
+        let rx = self.hub.config_rx();
+        let config = rx.borrow();
+        config
+            .bars()
+            .get(&bar.bar_name)
+            .and_then(|found| {
+                found
+                    .resolve(&bar.output_name, focus)
+                    .bar()
+                    .resolved_animation()
+                    .ok()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Slides the bar at `index` to `target`: a slide already under way turns around from where it
+    /// is, else a new one starts. The exclusive zone and the pointer input change here, once.
+    pub(super) fn begin_slide(&mut self, request: SlideRequest, clock: &SlideClock<'_>) {
+        let SlideRequest { index, target } = request;
+        let now = clock.now();
+        let animation = self.animation_of(index);
+        let Some(bar) = self.bars.get(index) else {
+            return;
+        };
+        let edge = self.bar_edge(&bar.bar_name, &MonitorId::new(&bar.output_name));
+        let Some(bar) = self.bars.get_mut(index) else {
+            return;
+        };
+        bar.slide = Some(bar.slide.map_or_else(
+            || BarSlide {
+                transition: Transition::start(target, now, &animation),
+                edge,
+                pacing: Pacing::Idle,
+            },
+            |slide| BarSlide {
+                transition: slide.transition.reversed(now),
+                ..slide
+            },
+        ));
+        self.step_slide(index, clock);
+    }
+
+    /// Moves the bar at `index` to where its slide has it at `now`, and asks for the frame
+    /// callback of the next step; a slide that has run its duration ends instead.
+    pub(super) fn step_slide(&mut self, index: usize, clock: &SlideClock<'_>) {
+        let Some(bar) = self.bars.get_mut(index) else {
+            return;
+        };
+        let Some(slide) = bar.slide.as_mut() else {
+            return;
+        };
+        if slide.transition.is_done_at(clock.now()) {
+            self.finish_slide(index);
+            return;
+        }
+        let position = slide.transition.position_at(clock.now());
+        let [top, right, bottom, left] = bar.geometry.slid_margin(slide.edge, position);
+        bar.layer_surface.set_margin(top, right, bottom, left);
+        if !bar.configure.is_configured() {
+            return;
+        }
+        if slide.pacing == Pacing::Idle {
+            slide.pacing = Pacing::Waiting;
+            bar.surface.frame(clock.queue, tick_of(bar));
+        }
+        bar.surface.commit();
+    }
+
+    /// Puts the bar at `index` at its end state: a hidden bar is unmapped at rest, a shown one
+    /// rests where it sits.
+    pub(super) fn finish_slide(&mut self, index: usize) {
+        let Some(bar) = self.bars.get_mut(index) else {
+            return;
+        };
+        let Some(slide) = bar.slide.take() else {
+            return;
+        };
+        let [top, right, bottom, left] = bar.geometry.rest_margin();
+        bar.layer_surface.set_margin(top, right, bottom, left);
+        match slide.transition.target() {
+            Target::Hidden => {
+                bar.surface.attach(None, 0, 0);
+                bar.surface.commit();
+            }
+            Target::Shown if bar.configure.is_configured() => bar.surface.commit(),
+            Target::Shown => {}
+        }
+    }
+
+    /// Takes the exclusive zone and the pointer input from the bar at `index`, as a hide starts.
+    pub(super) fn release_bar(&self, index: usize, queue_handle: &QueueHandle<Self>) {
+        let (Some(bar), Some(compositor)) = (self.bars.get(index), self.compositor.as_ref()) else {
+            return;
+        };
+        bar.layer_surface.set_exclusive_zone(0);
+        set_empty_input_region(compositor, &bar.surface, queue_handle);
+        for module in bar.module_surfaces.values() {
+            set_empty_input_region(compositor, &module.surface, queue_handle);
+        }
+    }
+
+    /// Gives the exclusive zone and the pointer input back to the bar at `index`, as a show starts.
+    pub(super) fn restore_bar(&self, index: usize) {
+        let Some(bar) = self.bars.get(index) else {
+            return;
+        };
+        bar.geometry.restore_zone(&bar.layer_surface);
+        bar.surface.set_input_region(None);
+        for module in bar.module_surfaces.values() {
+            module.surface.set_input_region(None);
+        }
+    }
+
+    /// When the first slide in flight has to be forced to its end, if any is.
+    pub(super) fn next_slide_deadline(&self) -> Option<Instant> {
+        self.bars
+            .iter()
+            .filter_map(|bar| bar.slide.as_ref().map(|slide| slide.transition.deadline()))
+            .min()
+    }
+
+    /// Ends every slide whose deadline has passed at `now`, for the compositors that send no
+    /// frame callback to a surface they do not show.
+    pub(super) fn expire_slides(&mut self, now: Instant) {
+        let expired: Vec<usize> = self
+            .bars
+            .iter()
+            .enumerate()
+            .filter(|(_, bar)| {
+                bar.slide
+                    .as_ref()
+                    .is_some_and(|slide| slide.transition.deadline() <= now)
+            })
+            .map(|(index, _)| index)
+            .collect();
+        for index in expired {
+            self.finish_slide(index);
+        }
+    }
+
+    /// Paces the slide of `tick`'s bar: its frame callback arrived, so it takes its next step.
+    fn on_frame(&mut self, tick: &BarTick, clock: &SlideClock<'_>) {
+        let Some(index) = self.bar_position(&tick.bar, &tick.output) else {
+            return;
+        };
+        if let Some(slide) = self.bars.get_mut(index).and_then(|bar| bar.slide.as_mut()) {
+            slide.pacing = Pacing::Idle;
+        }
+        self.step_slide(index, clock);
+    }
+}
+
+/// The tick of the callback the bar `bar` asks for.
+fn tick_of(bar: &WaylandBar) -> BarTick {
+    BarTick {
+        bar: bar.bar_name.clone(),
+        output: bar.output_name.clone(),
+    }
+}
+
+impl Dispatch<WlCallback, BarTick> for WaylandState {
+    fn event(
+        state: &mut Self,
+        _proxy: &WlCallback,
+        event: wl_callback::Event,
+        tick: &BarTick,
+        _conn: &Connection,
+        queue_handle: &QueueHandle<Self>,
+    ) {
+        if matches!(event, wl_callback::Event::Done { .. }) {
+            state.on_frame(tick, &SlideClock::new(Instant::now(), queue_handle));
+        }
+    }
+}

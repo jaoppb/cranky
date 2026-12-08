@@ -4,7 +4,8 @@ use std::collections::BTreeMap;
 
 use tracing::{info, warn};
 
-use crate::domain::{BarConfig, BarConfigError, BarName, BarsConfig};
+use crate::domain::{AnimationConfig, BarConfig, BarConfigError, BarName, BarsConfig};
+use cranky_primitives::ModuleOptions;
 
 use super::bar::BarConfigDto;
 use super::root::RootConfigDto;
@@ -18,30 +19,39 @@ use super::root::RootConfigDto;
 pub(super) fn into_bars(
     root: Option<RootConfigDto>,
     bars: BTreeMap<String, BarConfigDto>,
+    animation: &ModuleOptions,
 ) -> Result<BarsConfig, Vec<BarConfigError>> {
     let Some(mut root) = root else {
-        return declared_bars(bars);
+        return declared_bars(bars, animation);
     };
     if !bars.is_empty() {
-        let mut errors = declared_bars(bars).err().unwrap_or_default();
+        let mut errors = declared_bars(bars, animation).err().unwrap_or_default();
         errors.push(BarConfigError::RootWithBars);
         return Err(errors);
     }
     log_root_deprecated();
     let rules = root.unfocused_rule().into_iter().collect();
     Ok(BarsConfig::new(vec![
-        BarConfig::from_root(root.into_domain()).with_rules(rules),
+        BarConfig::from_root(root.into_domain())
+            .with_rules(rules)
+            .with_animation(animation.clone()),
     ]))
 }
 
 /// The bars of the `[bar.<name>]` tables, every error of every table collected.
-fn declared_bars(bars: BTreeMap<String, BarConfigDto>) -> Result<BarsConfig, Vec<BarConfigError>> {
+fn declared_bars(
+    bars: BTreeMap<String, BarConfigDto>,
+    animation: &ModuleOptions,
+) -> Result<BarsConfig, Vec<BarConfigError>> {
     let mut errors = Vec::new();
     let mut valid = Vec::new();
     for (name, table) in bars {
         let ignored = table.keys_without_effect();
         match table.into_domain(&name) {
-            Ok(bar) => valid.push((bar, ignored)),
+            Ok(bar) => {
+                let layered = bar.animation().merged_over(animation);
+                valid.push((bar.with_animation(layered), ignored));
+            }
             Err(found) => errors.extend(found),
         }
     }
@@ -91,4 +101,11 @@ fn log_keys_without_effect(name: &BarName, keys: &[&str]) {
         name.as_str(),
         keys.join(", ")
     );
+}
+
+/// The error of the top-level `[animation]` table, when it has one.
+pub(super) fn root_animation_error(animation: &ModuleOptions) -> Option<BarConfigError> {
+    AnimationConfig::from_options(animation)
+        .err()
+        .map(BarConfigError::InvalidRootAnimation)
 }

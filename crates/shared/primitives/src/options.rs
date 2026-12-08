@@ -35,6 +35,11 @@ impl ModuleOptions {
         Self(merged)
     }
 
+    /// The names of the options given.
+    pub fn keys(&self) -> impl Iterator<Item = &String> {
+        self.0.keys()
+    }
+
     /// The option named `key`, or `None` when none was given.
     #[must_use]
     pub fn get(&self, key: &str) -> Option<&DynamicValue> {

@@ -1,12 +1,15 @@
 //! Mapping and unmapping bars to follow the bar states: what hiding and showing a bar do to its
 //! surface, its popups and the frames its modules keep painting.
 
+use super::bar_slide::{SlideClock, SlideRequest};
+use super::bar_transition::Target;
 use super::state::WaylandState;
 use super::surface_handler::handle_cmd;
 use super::types::{ConfigureGate, Resume, WaylandBar};
 use cranky_config::domain::{BarConfig, Config, Visibility};
 use cranky_events::signals::{BarSite, BarState, BarStatesMap};
 use cranky_primitives::{BarName, MonitorId};
+use std::time::Instant;
 use tracing::debug;
 use wayland_client::QueueHandle;
 
@@ -22,7 +25,16 @@ impl WaylandState {
     }
 
     /// Maps or unmaps every bar whose surface differs from what `states` say.
-    pub(super) fn apply_bar_states(&mut self, states: &BarStatesMap) {
+    pub(super) fn apply_bar_states(
+        &mut self,
+        states: &BarStatesMap,
+        queue_handle: &QueueHandle<Self>,
+    ) {
+        self.apply_bar_states_at(states, &SlideClock::new(Instant::now(), queue_handle));
+    }
+
+    /// [`Self::apply_bar_states`] with the clock `now` reads, for a slide that starts here.
+    pub(super) fn apply_bar_states_at(&mut self, states: &BarStatesMap, clock: &SlideClock<'_>) {
         let config = self.hub.config_rx().borrow().clone();
         let changes: Vec<(usize, Visibility)> = self
             .bars
@@ -35,36 +47,69 @@ impl WaylandState {
             .collect();
         for (index, visibility) in changes {
             match visibility {
-                Visibility::Hidden => self.hide_bar(index),
-                Visibility::Shown => self.show_bar(index),
+                Visibility::Hidden => self.hide_bar(index, clock),
+                Visibility::Shown => self.show_bar(index, clock),
             }
         }
     }
 
-    /// Unmaps the bar at `index`: its popups and panels close, and an empty commit makes the
-    /// compositor take it off the screen and give its exclusive zone back.
-    fn hide_bar(&mut self, index: usize) {
+    /// Hides the bar at `index`: its popups and panels close, then it slides out when it is
+    /// configured to, or an empty commit makes the compositor take it off the screen and give its
+    /// exclusive zone back.
+    fn hide_bar(&mut self, index: usize, clock: &SlideClock<'_>) {
         self.close_floating_of(index);
+        let animated = self.animates(index);
         let Some(bar) = self.bars.get_mut(index) else {
             return;
         };
         log_bar_change("hiding", &bar.bar_name, &bar.output_name);
         bar.visibility = Visibility::Hidden;
+        if animated {
+            self.release_bar(index, clock.queue());
+            self.begin_slide(SlideRequest::new(index, Target::Hidden), clock);
+            return;
+        }
+        bar.slide = None;
         bar.surface.attach(None, 0, 0);
         bar.surface.commit();
     }
 
-    /// Maps the bar at `index` again: it waits for the compositor's configure, which attaches
-    /// the frames its modules held meanwhile.
-    fn show_bar(&mut self, index: usize) {
+    /// Shows the bar at `index` again. A bar still sliding out turns around where it is; an
+    /// unmapped one waits for the compositor's configure, which attaches the frames its modules
+    /// held meanwhile, and slides in when it is configured to.
+    fn show_bar(&mut self, index: usize, clock: &SlideClock<'_>) {
+        let animated = self.animates(index);
         let Some(bar) = self.bars.get_mut(index) else {
             return;
         };
         log_bar_change("showing", &bar.bar_name, &bar.output_name);
         bar.visibility = Visibility::Shown;
+        let mapped = bar.slide.is_some();
+        self.restore_bar(index);
+        if mapped {
+            self.begin_slide(SlideRequest::new(index, Target::Shown), clock);
+            self.attach_held_frames(index, clock.queue());
+            return;
+        }
+        let Some(bar) = self.bars.get_mut(index) else {
+            return;
+        };
         bar.configure = ConfigureGate::Pending;
         bar.resume = Resume::LastFrame;
-        bar.surface.commit();
+        if animated {
+            self.begin_slide(SlideRequest::new(index, Target::Shown), clock);
+        }
+        if let Some(bar) = self.bars.get(index) {
+            bar.surface.commit();
+        }
+    }
+
+    /// Whether the bar at `index` slides when it changes state: it is already sliding, or its
+    /// animation moves it and it is mapped to be seen.
+    fn animates(&self, index: usize) -> bool {
+        self.bars
+            .get(index)
+            .is_some_and(|bar| bar.slide.is_some() || self.animation_of(index).is_animated())
     }
 
     /// Attaches the frames the bar at `index` held, now that it can take them.
@@ -79,6 +124,7 @@ impl WaylandState {
         for command in held.values() {
             let _ = handle_cmd(self, queue_handle, command);
         }
+        self.step_slide(index, &SlideClock::new(Instant::now(), queue_handle));
     }
 }
 

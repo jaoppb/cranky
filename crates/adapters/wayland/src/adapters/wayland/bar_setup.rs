@@ -141,6 +141,7 @@ impl BarGlobals<'_> {
             visibility: spec.visibility,
             held: HashMap::new(),
             resume: Resume::Nothing,
+            slide: None,
         })
     }
 

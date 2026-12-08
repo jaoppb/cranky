@@ -1,5 +1,6 @@
 //! The surfaces the Wayland state keeps per output: bars, module subsurfaces and floating popups.
 use super::bar_geometry::BarGeometry;
+use super::bar_transition::BarSlide;
 use super::command::SurfaceCommand;
 use super::floating_anchor::ChildPlacement;
 use crate::adapters::shm::ShmBuffer;
@@ -106,6 +107,8 @@ pub(crate) struct WaylandBar {
     pub(crate) held: HashMap<ModuleId, SurfaceCommand>,
     /// What the next configure puts on the surface before the held frames.
     pub(crate) resume: Resume,
+    /// The slide the bar is making, if it is making one.
+    pub(super) slide: Option<BarSlide>,
 }
 
 /// What a bar shows again when it is configured after being hidden.

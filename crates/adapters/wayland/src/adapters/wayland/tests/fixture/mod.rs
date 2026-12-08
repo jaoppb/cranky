@@ -182,6 +182,7 @@ impl Fake {
             visibility: Visibility::Shown,
             held: HashMap::new(),
             resume: Resume::Nothing,
+            slide: None,
         }
     }
 
