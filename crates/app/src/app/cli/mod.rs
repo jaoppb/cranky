@@ -19,6 +19,7 @@ use eject::{
 pub(in crate::app) use inspect::Format;
 pub(in crate::app) use inspect::Inspect;
 use inspect::{Origin, PathOrigins};
+pub(in crate::app) use instances::render as render_instances;
 use std::ffi::OsString;
 use std::path::PathBuf;
 use thiserror::Error;
@@ -26,6 +27,7 @@ use thiserror::Error;
 mod check;
 mod eject;
 mod inspect;
+mod instances;
 
 const ASSETS_DIR: &str = "assets-dir";
 const CONFIG: &str = "config";
@@ -38,6 +40,7 @@ const EJECT: &str = "eject";
 const NAME: &str = "name";
 const CONFIG_GROUP: &str = "config";
 const LIST: &str = "list";
+const INSTANCES: &str = "instances";
 const PATHS: &str = "paths";
 const CHECK: &str = "check";
 const JSON: &str = "json";
@@ -63,6 +66,8 @@ pub(super) enum Command {
     Run,
     /// Sends a command to the running bar of the instance, over its control socket.
     Control(ControlCommand),
+    /// Asks the running bar for its module instances and prints them.
+    Instances(Format),
     /// Prints what the bar would load and exits; needs no Wayland session.
     Inspect(Inspect),
     /// Copies builtins into the config directory; needs no Wayland session.
@@ -102,14 +107,21 @@ fn parser() -> ClapCommand {
         .subcommand(config_group())
 }
 
-/// `module`: reload for the running bar, the module list, and eject.
+/// `module`: reload for the running bar, the script list, the running instances, and eject.
 fn module_group() -> ClapCommand {
     group(
         MODULE,
         "Commands for the modules",
         [
             reload_command_def("module", "modules"),
-            json_command(LIST, "Lists every module and where it loads from"),
+            json_command(
+                LIST,
+                "Lists every module script (the catalogue) and where it loads from",
+            ),
+            json_command(
+                INSTANCES,
+                "Lists the module instances the running bar has, as <bar>/<module>",
+            ),
             module_command(),
         ],
     )
@@ -405,6 +417,7 @@ fn command_of(matches: &ArgMatches) -> Result<Command, clap::Error> {
     match (group, verb) {
         (MODULE, RELOAD) => reload_command(leaf, ControlCommand::ModuleReload),
         (STYLE, RELOAD) => reload_command(leaf, ControlCommand::StyleReload),
+        (MODULE, INSTANCES) => Ok(Command::Instances(format_of(leaf))),
         (MODULE, LIST) => Ok(Command::Inspect(Inspect::ModuleList(format_of(leaf)))),
         (STYLE, LIST) => Ok(Command::Inspect(Inspect::StyleList(format_of(leaf)))),
         (MODULE, EJECT) => Ok(Command::Eject(parse_module(leaf)?)),

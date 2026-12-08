@@ -3,6 +3,7 @@
 //! The wire encoding is protocol version 1: one JSON object per line. A request is
 //! `{"v":1,"cmd":"module.reload","args":{"name":"clock"}}`, the reply is `{"ok":true}` or
 //! `{"ok":false,"error":{"code":"...","message":"..."}}`.
+use crate::instances::Answer;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::fmt;
@@ -17,6 +18,8 @@ pub enum ControlCommand {
     ModuleReload(Option<String>),
     /// `cranky style reload [<name>]`.
     StyleReload(Option<String>),
+    /// `cranky module instances`; answered with the instances the bar runs.
+    ModuleInstances,
 }
 
 impl ControlCommand {
@@ -26,6 +29,7 @@ impl ControlCommand {
         match self {
             Self::ModuleReload(_) => "module.reload",
             Self::StyleReload(_) => "style.reload",
+            Self::ModuleInstances => "module.instances",
         }
     }
 
@@ -36,6 +40,7 @@ impl ControlCommand {
         match cmd {
             "module.reload" => Some(Self::ModuleReload(name)),
             "style.reload" => Some(Self::StyleReload(name)),
+            "module.instances" => Some(Self::ModuleInstances),
             _ => None,
         }
     }
@@ -45,6 +50,7 @@ impl ControlCommand {
     pub fn name(&self) -> Option<&str> {
         match self {
             Self::ModuleReload(name) | Self::StyleReload(name) => name.as_deref(),
+            Self::ModuleInstances => None,
         }
     }
 }
@@ -73,8 +79,9 @@ impl ControlRequest {
     }
 }
 
-/// What the bar answers a command: `Ok` once it validated and queued the command, or the error.
-pub type Reply = Result<(), ErrorReply>;
+/// What the bar answers a command: `Ok` once it validated and queued the command (with the data
+/// a query asked for), or the error.
+pub type Reply = Result<Answer, ErrorReply>;
 
 /// The stable, machine-readable reason of an error reply.
 ///
@@ -222,7 +229,10 @@ pub fn decode_request(line: &[u8]) -> Result<ControlCommand, ErrorReply> {
 #[must_use]
 pub fn encode_reply(reply: &Reply) -> String {
     let value = match reply {
-        Ok(()) => json!({ "ok": true }),
+        Ok(answer) => answer.data().map_or_else(
+            || json!({ "ok": true }),
+            |data| json!({ "ok": true, "data": data }),
+        ),
         Err(error) => json!({
             "ok": false,
             "error": { "code": error.code(), "message": error.message() },
@@ -236,7 +246,7 @@ pub fn encode_reply(reply: &Reply) -> String {
 pub fn decode_reply(line: &[u8]) -> Option<Reply> {
     let value: Value = serde_json::from_slice(line).ok()?;
     if value.get("ok")?.as_bool()? {
-        return Some(Ok(()));
+        return Answer::from_data(value.get("data")).map(Ok);
     }
     let error = value.get("error")?;
     let code = error.get("code")?.as_str()?;
@@ -349,13 +359,46 @@ mod wire_tests {
 
     #[test]
     fn test_replies_round_trip() {
-        let accepted: Reply = Ok(());
+        let accepted: Reply = Ok(Answer::Done);
         assert_eq!(encode_reply(&accepted), "{\"ok\":true}\n");
         assert_eq!(decode_reply(b"{\"ok\":true}"), Some(accepted));
 
         let error: Reply = Err(ErrorReply::new(ErrorCode::UnknownModule, "no module \"x\""));
         let line = encode_reply(&error);
         assert_eq!(decode_reply(line.as_bytes()), Some(error));
+    }
+
+    #[test]
+    fn test_a_reply_carries_the_instances_a_query_asked_for() {
+        use crate::instances::{ModuleInstance, ModuleRole};
+        let answer = Answer::Instances(vec![
+            ModuleInstance::new("main", "clock", ModuleRole::Placed)
+                .rendered_on(vec!["DP-1".to_owned()]),
+        ]);
+        let reply: Reply = Ok(answer);
+
+        let line = encode_reply(&reply);
+
+        assert!(line.contains("\"data\""), "{line}");
+        assert_eq!(decode_reply(line.as_bytes()), Some(reply));
+    }
+
+    #[test]
+    fn test_a_reply_with_malformed_data_is_not_a_reply() {
+        assert_eq!(decode_reply(br#"{"ok":true,"data":{"instances":3}}"#), None);
+    }
+
+    #[test]
+    fn test_the_instances_command_goes_by_its_wire_name_and_takes_no_name() {
+        assert_eq!(
+            decode_request(&encode_request(&ControlCommand::ModuleInstances).into_bytes()[..]),
+            Ok(ControlCommand::ModuleInstances)
+        );
+        assert_eq!(
+            ControlCommand::ModuleInstances.wire_name(),
+            "module.instances"
+        );
+        assert_eq!(ControlCommand::ModuleInstances.name(), None);
     }
 
     #[test]

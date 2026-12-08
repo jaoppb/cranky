@@ -406,6 +406,7 @@ mod server_tests {
     use super::*;
     use crate::adapters::{ClientError, ControlPaths, send};
     use crate::domain::ControlCommand;
+    use crate::instances::{Answer, ModuleInstance, ModuleRole};
     use cranky_env::domain::InstanceName;
     use cranky_test_utils::{TestHome, block_on};
     use tokio::io::AsyncReadExt;
@@ -500,6 +501,18 @@ mod server_tests {
             .unwrap()
     }
 
+    /// Sends `command` with the blocking client and returns the bar's answer to it.
+    async fn request_from_client(
+        paths: &ControlPaths,
+        command: &ControlCommand,
+    ) -> Result<Answer, ClientError> {
+        let paths = paths.clone();
+        let command = command.clone();
+        tokio::task::spawn_blocking(move || crate::adapters::request(&paths, &command))
+            .await
+            .unwrap()
+    }
+
     /// Answers every request with `reply` until the channel closes.
     async fn answer_all(mut requests: mpsc::Receiver<ControlRequest>, reply: Reply) {
         while let Some(request) = requests.recv().await {
@@ -517,7 +530,7 @@ mod server_tests {
             let client = exchange_in_background(&paths, request);
 
             let (command, reply) = requests.recv().await.unwrap().into_parts();
-            reply.send(Ok(())).unwrap();
+            reply.send(Ok(Answer::Done)).unwrap();
 
             let target = ControlCommand::ModuleReload(Some("clock".to_string()));
             assert_eq!(command, target);
@@ -602,7 +615,7 @@ mod server_tests {
         block_on(async {
             let home = TestHome::new("server");
             let (paths, requests, _server) = listening(&home, 4);
-            tokio::spawn(answer_all(requests, Ok(())));
+            tokio::spawn(answer_all(requests, Ok(Answer::Done)));
             let _stalled = stall(&paths, MAX_CONNECTIONS).await;
 
             // Every slot is taken by a client that stays silent, so this one is dropped.
@@ -620,11 +633,26 @@ mod server_tests {
         block_on(async {
             let home = TestHome::new("server");
             let (paths, requests, _server) = listening(&home, 4);
-            tokio::spawn(answer_all(requests, Ok(())));
+            tokio::spawn(answer_all(requests, Ok(Answer::Done)));
 
             let sent = send_from_client(&paths, &ControlCommand::StyleReload(None)).await;
 
             assert!(sent.is_ok(), "{sent:?}");
+        });
+    }
+
+    #[test]
+    fn test_the_client_gets_the_instances_the_bar_answers_with() {
+        block_on(async {
+            let home = TestHome::new("server");
+            let (paths, requests, _server) = listening(&home, 4);
+            let instance = ModuleInstance::new("main", "clock", ModuleRole::Root);
+            let answer = Answer::Instances(vec![instance]);
+            tokio::spawn(answer_all(requests, Ok(answer.clone())));
+
+            let received = request_from_client(&paths, &ControlCommand::ModuleInstances).await;
+
+            assert_eq!(received.unwrap(), answer);
         });
     }
 

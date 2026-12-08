@@ -2,8 +2,9 @@
 //! that talk to a running bar.
 
 use super::BootError;
-use cranky_control::adapters::{ControlEndpoint, ControlPaths, send};
+use cranky_control::adapters::{ControlEndpoint, ControlPaths, request, send};
 use cranky_control::domain::{ControlCommand, ControlRequest};
+use cranky_control::instances::Answer;
 use cranky_env::domain::AppEnvironment;
 use tokio::sync::mpsc;
 
@@ -53,4 +54,18 @@ pub(super) fn send_command(
     command: &ControlCommand,
 ) -> Result<(), BootError> {
     Ok(send(&paths_of(app_env)?, command)?)
+}
+
+/// Sends `command` to the running bar of the instance `app_env` names and returns what it
+/// answers with.
+///
+/// # Errors
+///
+/// Returns a [`BootError`] when the instance name is invalid, no bar listens, or the bar
+/// refuses the command.
+pub(super) fn request_answer(
+    app_env: &AppEnvironment,
+    command: &ControlCommand,
+) -> Result<Answer, BootError> {
+    Ok(request(&paths_of(app_env)?, command)?)
 }
