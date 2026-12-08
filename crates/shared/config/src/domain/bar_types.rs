@@ -64,6 +64,12 @@ pub enum Exclusivity {
     Free,
 }
 
+impl From<bool> for Exclusivity {
+    fn from(reserved: bool) -> Self {
+        if reserved { Self::Reserved } else { Self::Free }
+    }
+}
+
 /// Whether a bar is shown when cranky starts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Visibility {

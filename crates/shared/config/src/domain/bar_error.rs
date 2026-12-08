@@ -70,6 +70,44 @@ pub enum BarConfigError {
         /// The bar.
         bar: String,
     },
+    /// A rule states neither `monitors` nor `focused`, so it would apply everywhere.
+    #[error("bar \"{bar}\": rule {index} states no condition; set monitors or focused")]
+    RuleWithoutCondition {
+        /// The bar.
+        bar: String,
+        /// The rule's place in the file, from 1.
+        index: usize,
+    },
+    /// A rule sets a key that is not per monitor.
+    #[error("bar \"{bar}\": rule {index} cannot set {key}: {reason}")]
+    RuleKeyNotOverridable {
+        /// The bar.
+        bar: String,
+        /// The rule's place in the file, from 1.
+        index: usize,
+        /// The key.
+        key: &'static str,
+        /// Why a rule cannot set it.
+        reason: &'static str,
+    },
+    /// A rule breaks a cross-key rule when applied over the bar alone.
+    #[error("bar \"{bar}\": rule {index} on its own is invalid: {reason}")]
+    RuleInvalidAlone {
+        /// The bar.
+        bar: String,
+        /// The rule's place in the file, from 1.
+        index: usize,
+        /// The rule it breaks.
+        reason: String,
+    },
+    /// The rules together break a cross-key rule when applied over the bar.
+    #[error("bar \"{bar}\": the rules together are invalid: {reason}")]
+    RuleInvalidMerged {
+        /// The bar.
+        bar: String,
+        /// The rule it breaks.
+        reason: String,
+    },
     /// `[root]` and `[bar.*]` are both present.
     #[error("[root] cannot be mixed with [bar.*]; run cranky config migrate")]
     RootWithBars,

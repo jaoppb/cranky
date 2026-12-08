@@ -7,11 +7,13 @@ use super::fixtures::{
 };
 use crate::app::state::AppError;
 use crate::app::test_fakes::{FakeDisplayServer, FakeRegistry, FakeSni};
-use cranky_config::domain::Config;
-use cranky_events::signals::{HyprlandState, SignalHub};
+use cranky_config::domain::{
+    BarConfig, BarOverrides, BarRule, BarSize, BarsConfig, Config, MonitorPatterns,
+};
+use cranky_events::signals::{HyprlandState, SignalHub, SignalKind};
 use cranky_module_runtime::ports::{LayoutEvent, RegistryLoadError};
 use cranky_primitives::geometry::{Scale, Size};
-use cranky_primitives::{ModuleId, ModuleName, MonitorId};
+use cranky_primitives::{ModuleId, ModuleName, MonitorFocus, MonitorId};
 use cranky_render::layout_engine::domain::DisplayCommand;
 use cranky_wayland::ports::DisplayServerError;
 use std::sync::Arc;
@@ -150,4 +152,40 @@ fn test_new_app_reads_the_configuration_it_starts_with() {
             2500
         );
     });
+}
+
+/// A config whose one bar has a rule on `focused`, or only on its monitor.
+fn config_with_rule(focused: Option<MonitorFocus>) -> Config {
+    let monitors = MonitorPatterns::new(vec!["eDP-1".to_string()]);
+    let overrides = BarOverrides::default().with_size(BarSize::Pixels(20));
+    let rule = BarRule::new(monitors.filter(|_| focused.is_none()), focused, overrides)
+        .expect("a rule with a condition");
+    let bar = BarConfig::default().with_rules(vec![rule]);
+    Config::default().with_bars(BarsConfig::new(vec![bar]))
+}
+
+/// A bar with a `focused` rule counts as a subscription to Hyprland, so the adapter starts even
+/// when no module subscribes to it, and keeps the subscriptions the modules ask for.
+#[test]
+fn test_a_focused_rule_starts_the_hyprland_adapter() {
+    let mut registry = FakeRegistry::default();
+    registry.subscribe_to(SignalKind::Time);
+    let config = config_with_rule(Some(MonitorFocus::Unfocused));
+
+    let signals = harness(config, registry).app.active_signals();
+
+    assert!(signals.contains(&SignalKind::Hyprland));
+    assert!(signals.contains(&SignalKind::Time));
+}
+
+/// A bar with no `focused` rule, a rule on its monitor alone included, does not start Hyprland.
+#[test]
+fn test_a_monitor_only_rule_does_not_start_the_hyprland_adapter() {
+    for config in [Config::default(), config_with_rule(None)] {
+        let signals = harness(config, FakeRegistry::default())
+            .app
+            .active_signals();
+
+        assert!(!signals.contains(&SignalKind::Hyprland));
+    }
 }

@@ -1,9 +1,13 @@
 //! Tests of the `bar` global: Lua and Rhai scripts see the same bar, the one `init` was given
 //! outside of `render` and the one the render context names inside it.
 
-use cranky_config::domain::{Config, ModuleConfig};
+use cranky_config::domain::{
+    BarConfig, BarOverrides, BarRule, BarSize, Config, ModuleConfig, MonitorPatterns,
+};
 use cranky_module_runtime::ports::{AnyModulePort, BarView, InitContext, RenderContext};
-use cranky_primitives::{BarName, Edge, FunctionName, ModuleName, ModuleOptions, MonitorId};
+use cranky_primitives::{
+    BarName, Edge, FunctionName, ModuleName, ModuleOptions, MonitorFocus, MonitorId,
+};
 use cranky_render::vdom::domain::VNodeKind;
 use cranky_scripting::adapters::{LuaEngineAdapter, RhaiEngineAdapter};
 use cranky_scripting::ports::ScriptEnginePort;
@@ -122,5 +126,45 @@ fn test_an_unmeasured_size_reads_zero_in_both_engines() {
     let bar = view("main", Edge::Top, 0);
     for module in both_in(&bar) {
         assert_eq!(rendered(module.as_ref(), &bar), "main|top|horizontal|0");
+    }
+}
+
+/// A bar `side` on the right edge, 40 thick, whose one rule moves it to the left edge, 26 thick,
+/// on DP-1 while DP-1 has no focus.
+fn side_bar_with_a_rule() -> BarConfig {
+    let overrides = BarOverrides::default()
+        .with_edge(Edge::Left)
+        .with_size(BarSize::Pixels(26));
+    let rule = BarRule::new(
+        MonitorPatterns::new(vec!["DP-1".to_string()]),
+        Some(MonitorFocus::Unfocused),
+        overrides,
+    )
+    .unwrap();
+    BarConfig::named(BarName::new("side").unwrap())
+        .with_edge(Edge::Right)
+        .with_size(BarSize::Pixels(40))
+        .with_rules(vec![rule])
+}
+
+#[test]
+fn test_render_sees_the_bar_a_rule_resolves_for_its_monitor_in_both_engines() {
+    let bar = side_bar_with_a_rule();
+    let monitor = MonitorId::new("DP-1");
+    let unfocused = BarView::on_monitor(&bar, &monitor, MonitorFocus::Unfocused);
+    let focused = BarView::on_monitor(&bar, &monitor, MonitorFocus::Focused);
+    for mut module in both_in(&BarView::from_config(&bar)) {
+        assert_eq!(
+            rendered(module.as_ref(), &unfocused),
+            "side|left|vertical|26"
+        );
+        assert_eq!(
+            rendered(module.as_ref(), &focused),
+            "side|right|vertical|40"
+        );
+        assert!(
+            seen_by_handler(module.as_mut()).contains("side|right|vertical|40"),
+            "a handler sees the base bar, not the rule's"
+        );
     }
 }

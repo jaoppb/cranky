@@ -3,6 +3,7 @@ use super::bar_geometry::BarGeometry;
 use super::floating_anchor::ChildPlacement;
 use crate::adapters::shm::ShmBuffer;
 use crate::composite::CompositeLayers;
+use cranky_config::domain::BarLayer;
 use cranky_primitives::geometry::{Position, Size};
 use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::{BarName, ModuleId};
@@ -90,6 +91,10 @@ pub(crate) struct WaylandBar {
     pub(crate) width: u32,
     pub(crate) height: u32,
     pub(super) geometry: BarGeometry,
+    /// The layer the surface is on now, which a rule can change.
+    pub(super) layer: BarLayer,
+    /// The rules last left out of this bar for breaking a cross-key rule, so each is reported once.
+    pub(super) skipped_rules: Vec<usize>,
     pub(crate) scale: i32,
     pub(crate) module_surfaces: HashMap<ModuleId, ModuleSurface>,
     pub(crate) configure: ConfigureGate,

@@ -1,14 +1,16 @@
 use super::bar_geometry::BarGeometry;
+use super::bar_setup::layer_of;
+use super::focus::monitor_focus;
 use super::state::WaylandState;
 use super::types::WaylandBar;
 use crate::ports::AppReadModel;
-use cranky_config::domain::{BarConfig, RootConfig};
+use cranky_config::domain::{BarLayer, ResolvedBar};
 use cranky_events::signals::SignalHub;
 use cranky_module_runtime::ports::LayoutSender;
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::{ChildBounds, ModuleId, MonitorId, SizeConstraint};
 use std::collections::HashMap;
-use tracing::{debug, info_span};
+use tracing::{debug, info_span, warn};
 
 /// Each module's layout bounds, per monitor.
 type LayoutsByModule = HashMap<ModuleId, HashMap<MonitorId, ChildBounds>>;
@@ -55,9 +57,9 @@ fn log_unconfigured_bar(bar: &WaylandBar) {
     debug!("Skipping render for unconfigured bar: {}", bar.output_name);
 }
 
-/// Brings `bar` to its own config as its monitor's focus shows it, hot-reloading its geometry
-/// when it differs, and returns the size its root lays out at; `None`, leaving the bar as is,
-/// while it is not configured or the config no longer has it.
+/// Brings `bar` to its own config as its output's focus shows it, hot-reloading its geometry and
+/// layer when they differ, and returns the size its root lays out at; `None`, leaving the bar as
+/// is, while it is not configured or the config no longer has it.
 fn fit_bar_to_config(
     bar: &mut WaylandBar,
     hub: &SignalHub,
@@ -68,28 +70,46 @@ fn fit_bar_to_config(
         return None;
     }
     let config = read_model.config().bars().get(&bar.bar_name)?;
-    let root_config = focused_root_config(hub, config, &bar.output_name);
-    let geometry = BarGeometry::from_bar(config, &root_config, bar.geometry.shell_version());
+    let focus = monitor_focus(hub, &bar.output_name);
+    let resolved = config.resolve(&bar.output_name, focus);
+    report_skipped_rules(bar, &resolved);
+    let geometry = BarGeometry::from_bar(resolved.bar(), bar.geometry.shell_version());
     if bar.geometry != geometry {
         reload_bar_geometry(bar, geometry);
+    }
+    if bar.layer != resolved.bar().layer() {
+        move_bar_to_layer(bar, resolved.bar().layer());
     }
     Some(Size::new(bar.width, bar.height))
 }
 
-/// The root config of `bar` for `output_name`: as is on the focused monitor, with its unfocused
-/// overrides anywhere else.
-fn focused_root_config(hub: &SignalHub, bar: &BarConfig, output_name: &str) -> RootConfig {
-    let is_focused = hub
-        .hyprland_rx()
-        .borrow()
-        .focused_monitor()
-        .is_some_and(|name| name.as_str() == output_name);
-    let root_config = bar.as_root();
-    if is_focused {
-        root_config
-    } else {
-        root_config.as_unfocused()
+/// Logs the rules `resolved` left out of `bar` when they differ from the ones last reported, so
+/// a rule that stays skipped is reported once.
+fn report_skipped_rules(bar: &mut WaylandBar, resolved: &ResolvedBar) {
+    if bar.skipped_rules == resolved.skipped() {
+        return;
     }
+    bar.skipped_rules = resolved.skipped().to_vec();
+    if !bar.skipped_rules.is_empty() {
+        log_skipped_rules(bar);
+    }
+}
+
+/// Logs that rules of `bar` are left out on its output for breaking a cross-key rule.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_skipped_rules(bar: &WaylandBar) {
+    let places: Vec<String> = bar
+        .skipped_rules
+        .iter()
+        .map(|index| index.saturating_add(1).to_string())
+        .collect();
+    warn!(
+        "bar \"{}\" on {}: rules {} are skipped, applying them would leave the bar invalid",
+        bar.bar_name.as_str(),
+        bar.output_name,
+        places.join(", ")
+    );
 }
 
 /// Hot-reloads `bar` to `geometry`.
@@ -97,6 +117,17 @@ fn reload_bar_geometry(bar: &mut WaylandBar, geometry: BarGeometry) {
     debug!("Hot-reloading bar geometry for output: {}", bar.output_name);
     bar.geometry = geometry;
     geometry.apply(&bar.layer_surface);
+    bar.surface.commit();
+}
+
+/// Moves `bar` to `layer`.
+fn move_bar_to_layer(bar: &mut WaylandBar, layer: BarLayer) {
+    debug!(
+        "Moving bar on output {} to layer {layer:?}",
+        bar.output_name
+    );
+    bar.layer = layer;
+    bar.layer_surface.set_layer(layer_of(layer));
     bar.surface.commit();
 }
 
@@ -134,15 +165,15 @@ mod tests {
     use crate::ports::AppReadModel;
     use crate::ports::DisplayServerPort;
     use cranky_config::domain::{
-        AxisMargins, BarConfig, BarName, BarSize, BarsConfig, Config,
-        CreatePartialRootConfigCommand, Edge, MarginConfig, MarginOffset, PartialRootConfig,
-        PopupEmbed, RootConfig,
+        AxisMargins, BarConfig, BarLayer, BarName, BarOverrides, BarRule, BarSize, BarsConfig,
+        Config, DismissTrigger, Edge, KeyboardMode, MarginConfig, MarginOffset, MonitorPatterns,
+        PopupEmbed,
     };
     use cranky_events::signals::HyprlandState;
     use cranky_events::state::workspaces::MonitorName;
     use cranky_module_runtime::ports::LayoutSender;
-    use cranky_primitives::geometry::{BarHeight, Position, Rect, Size};
-    use cranky_primitives::{ChildBounds, ModuleId, MonitorId, SizeConstraint};
+    use cranky_primitives::geometry::{Position, Rect, Size};
+    use cranky_primitives::{ChildBounds, ModuleId, MonitorFocus, MonitorId, SizeConstraint};
     use std::collections::BTreeMap;
     use std::collections::HashMap;
     use std::sync::Arc;
@@ -247,7 +278,7 @@ mod tests {
         root: Option<ModuleId>,
     ) -> Vec<HashMap<MonitorId, ChildBounds>> {
         let module = ModuleId::new(1);
-        let read_model = AppReadModel::new(config_of(unfocused_root()), main_root(root));
+        let read_model = AppReadModel::new(unfocused_config(), main_root(root));
         let senders = HashMap::from([(module, RecordingSender::default())]);
         render_outputs(state, &read_model, &senders);
         senders[&module].sent.lock().unwrap().clone()
@@ -275,19 +306,17 @@ mod tests {
         bar
     }
 
-    /// A config whose one bar, `main`, is what `root` stands for.
-    fn config_of(root: RootConfig) -> Config {
-        Config::default().with_bars(BarsConfig::new(vec![BarConfig::from_root(root)]))
+    /// A config whose one bar, `main`, is 30 thick, and 20 on a monitor without focus.
+    fn unfocused_config() -> Config {
+        let overrides = BarOverrides::default().with_size(BarSize::Pixels(20));
+        let rule = BarRule::new(None, Some(MonitorFocus::Unfocused), overrides).expect("a rule");
+        let bar = BarConfig::default().with_rules(vec![rule]);
+        Config::default().with_bars(BarsConfig::new(vec![bar]))
     }
 
-    /// A root 30 high, 20 on an unfocused monitor.
-    fn unfocused_root() -> RootConfig {
-        let unfocused = PartialRootConfig::new(CreatePartialRootConfigCommand::new(
-            Some(BarHeight::new(20)),
-            None,
-            None,
-        ));
-        RootConfig::default().with_unfocused(Some(unfocused))
+    /// The geometry of a bar `height` thick on the top edge.
+    fn geometry_of_height(height: u32) -> BarGeometry {
+        BarGeometry::from_bar(&BarConfig::default().with_size(BarSize::Pixels(height)), 5)
     }
 
     fn focus(state: &WaylandState, monitor: &str) {
@@ -315,12 +344,10 @@ mod tests {
         focus(&state, "DP-1");
         let layouts = root_layouts(&mut state, Some(ModuleId::new(1)));
         let geometries: Vec<BarGeometry> = state.bars.iter().map(|bar| bar.geometry).collect();
-        let config = config_of(unfocused_root());
-        let of_height = |height| {
-            let root = RootConfig::default().with_height(BarHeight::new(height));
-            BarGeometry::from_bar(config.bars().running(), &root, 5)
-        };
-        assert_eq!(geometries, vec![of_height(30), of_height(20)]);
+        assert_eq!(
+            geometries,
+            vec![geometry_of_height(30), geometry_of_height(20)]
+        );
         let expected = HashMap::from([
             (MonitorId::new("DP-1"), full_bar_bounds(800, 7)),
             (MonitorId::new("HDMI-A-1"), full_bar_bounds(640, 7)),
@@ -336,17 +363,13 @@ mod tests {
         let mut bar = fake.bar("DP-1", 1);
         let offset = MarginOffset::new(3);
         let margins = AxisMargins::new(offset, offset);
-        let root = RootConfig::default()
-            .with_height(BarHeight::new(30))
-            .with_margin(MarginConfig::new(margins, margins));
-        bar.geometry = BarGeometry::from_bar(&BarConfig::default(), &root, 5);
+        let margined = BarConfig::default().with_margin(MarginConfig::new(margins, margins));
+        bar.geometry = BarGeometry::from_bar(&margined, 5);
         let layer_surface = id(&bar.layer_surface);
         state.bars.push(bar);
         fake.requests();
         layouts_sent(&mut state, Some(ModuleId::new(1)));
-        let unfocused = unfocused_root().as_unfocused();
-        let reloaded = BarGeometry::from_bar(&BarConfig::default(), &unfocused, 5);
-        assert_eq!(state.bars[0].geometry, reloaded);
+        assert_eq!(state.bars[0].geometry, geometry_of_height(30));
         let margins_set: Vec<[u32; 4]> = fake
             .requests()
             .iter()
@@ -401,9 +424,7 @@ mod tests {
         let mut state = fake.state(PopupEmbed::Composite);
         state.bars.push(fake.bar("DP-1", 1));
         assert_eq!(layouts_sent(&mut state, None), 0);
-        let reloaded =
-            BarGeometry::from_bar(&BarConfig::default(), &unfocused_root().as_unfocused(), 5);
-        assert_eq!(state.bars[0].geometry, reloaded);
+        assert_eq!(state.bars[0].geometry, geometry_of_height(30));
     }
 
     /// A state with a bar `main` 800 wide, `side` 40 wide and `gone` 10 wide on DP-1.
@@ -461,5 +482,152 @@ mod tests {
             .iter()
             .any(|request| request.object == layer_surface);
         assert!(!resized);
+    }
+
+    /// A rule on `monitors` and `focus` laying `overrides` over the base.
+    fn rule(monitors: &[&str], focus: Option<MonitorFocus>, overrides: BarOverrides) -> BarRule {
+        let patterns =
+            MonitorPatterns::new(monitors.iter().map(|name| (*name).to_string()).collect());
+        BarRule::new(patterns, focus, overrides).expect("a rule with a condition")
+    }
+
+    /// A config whose one bar, `main`, carries `rules`.
+    fn config_with_rules(rules: Vec<BarRule>) -> Config {
+        let bar = BarConfig::default().with_rules(rules);
+        Config::default().with_bars(BarsConfig::new(vec![bar]))
+    }
+
+    /// Renders `state` once against `config`, with `main` rooted at module 1.
+    fn render_with(state: &mut WaylandState, config: Config) {
+        let read_model = AppReadModel::new(config, main_root(Some(ModuleId::new(1))));
+        let senders = HashMap::from([(ModuleId::new(1), RecordingSender::default())]);
+        render_outputs(state, &read_model, &senders);
+    }
+
+    /// The thickness of each bar's geometry, in bar order.
+    fn geometries(state: &WaylandState) -> Vec<BarGeometry> {
+        state.bars.iter().map(|bar| bar.geometry).collect()
+    }
+
+    /// Without any focus information every monitor counts as focused, so an unfocused rule never
+    /// applies on a guess.
+    #[test]
+    fn without_focus_information_every_monitor_is_focused() {
+        let fake = Fake::new();
+        let mut state = fake.state(PopupEmbed::Composite);
+        state.bars.push(fake.bar("DP-1", 1));
+        state.bars.push(fake.bar("HDMI-A-1", 1));
+
+        render_with(&mut state, unfocused_config());
+
+        assert_eq!(
+            geometries(&state),
+            vec![geometry_of_height(30), geometry_of_height(30)]
+        );
+    }
+
+    /// Moving the focus applies the unfocused rule to the monitor that lost it and removes it from
+    /// the one that gained it, on the running bars.
+    #[test]
+    fn moving_the_focus_applies_and_removes_the_rule() {
+        let fake = Fake::new();
+        let mut state = fake.state(PopupEmbed::Composite);
+        state.bars.push(wide_bar(&fake, "DP-1", 800));
+        state.bars.push(wide_bar(&fake, "HDMI-A-1", 640));
+
+        focus(&state, "DP-1");
+        render_with(&mut state, unfocused_config());
+        assert_eq!(
+            geometries(&state),
+            vec![geometry_of_height(30), geometry_of_height(20)]
+        );
+
+        focus(&state, "HDMI-A-1");
+        render_with(&mut state, unfocused_config());
+        assert_eq!(
+            geometries(&state),
+            vec![geometry_of_height(20), geometry_of_height(30)]
+        );
+    }
+
+    /// A rule on one monitor moves only that monitor's bar to another edge.
+    #[test]
+    fn a_monitor_rule_moves_only_that_monitors_bar_to_another_edge() {
+        let fake = Fake::new();
+        let mut state = fake.state(PopupEmbed::Composite);
+        state.bars.push(fake.bar("eDP-1", 1));
+        state.bars.push(fake.bar("DP-2", 1));
+        let bottom = BarOverrides::default()
+            .with_edge(Edge::Bottom)
+            .with_size(BarSize::Pixels(26));
+
+        render_with(
+            &mut state,
+            config_with_rules(vec![rule(&["eDP-1"], None, bottom)]),
+        );
+
+        let bottom_bar = BarConfig::default()
+            .with_edge(Edge::Bottom)
+            .with_size(BarSize::Pixels(26));
+        assert_eq!(
+            geometries(&state),
+            vec![
+                BarGeometry::from_bar(&bottom_bar, 5),
+                BarGeometry::from_bar(&BarConfig::default(), 5)
+            ]
+        );
+    }
+
+    /// A rule that changes the layer moves the live surface with `set_layer`, once.
+    #[test]
+    fn a_rule_that_changes_the_layer_moves_the_live_surface() {
+        const SET_LAYER: u16 = 8;
+        let fake = Fake::new();
+        let mut state = fake.state(PopupEmbed::Composite);
+        let bar = fake.bar("DP-1", 1);
+        let layer_surface = id(&bar.layer_surface);
+        state.bars.push(bar);
+        let overlay = BarOverrides::default().with_layer(BarLayer::Overlay);
+        let config = config_with_rules(vec![rule(&["DP-1"], None, overlay)]);
+        fake.requests();
+
+        render_with(&mut state, config.clone());
+        render_with(&mut state, config);
+
+        let moves = fake
+            .requests()
+            .iter()
+            .filter(|request| request.object == layer_surface && request.opcode == SET_LAYER)
+            .count();
+        assert_eq!((state.bars[0].layer, moves), (BarLayer::Overlay, 1));
+    }
+
+    /// A rule that is valid alone and over the whole file but breaks a cross-key rule on one
+    /// monitor is left out and reported once, not on every render.
+    #[test]
+    fn a_rule_that_breaks_a_cross_key_rule_is_skipped_and_reported_once() {
+        let fake = Fake::new();
+        let mut state = fake.state(PopupEmbed::Composite);
+        state.bars.push(fake.bar("eDP-1", 1));
+        let on_demand = BarOverrides::default()
+            .with_keyboard(KeyboardMode::OnDemand)
+            .with_dismiss(vec![DismissTrigger::FocusLost]);
+        let exclusive = BarOverrides::default().with_keyboard(KeyboardMode::Exclusive);
+        let bar = BarConfig::default()
+            .with_keyboard(KeyboardMode::Exclusive)
+            .with_dismiss(vec![DismissTrigger::Escape])
+            .with_rules(vec![
+                rule(&["eDP-1"], None, on_demand),
+                rule(&[], Some(MonitorFocus::Focused), exclusive),
+            ]);
+        let config = Config::default().with_bars(BarsConfig::new(vec![bar]));
+
+        let logs = cranky_test_utils::capture_logs(|| {
+            render_with(&mut state, config.clone());
+            render_with(&mut state, config.clone());
+        });
+
+        assert_eq!(logs.matches("rules 2 are skipped").count(), 1, "{logs}");
+        assert_eq!(state.bars[0].skipped_rules, vec![1]);
     }
 }

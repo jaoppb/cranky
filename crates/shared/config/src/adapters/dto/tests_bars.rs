@@ -1,6 +1,6 @@
 //! Tests that `[bar.<name>]` tables and the `[root]` alias reach the domain bars, and that every
 //! rule they break is reported.
-use cranky_primitives::DynamicValue;
+use cranky_primitives::{DynamicValue, MonitorFocus};
 use cranky_test_utils::capture_logs;
 
 use super::*;
@@ -160,6 +160,7 @@ fn test_the_sub_tables_of_a_bar_reach_their_getters() {
         Some(&DynamicValue::String("slide".into()))
     );
     assert_eq!(bar.rules().len(), 1);
+    assert_eq!(bar.rules()[0].focused(), Some(MonitorFocus::Focused));
 }
 
 #[test]
@@ -381,7 +382,11 @@ fn test_root_alone_keeps_the_running_bar_exactly_as_before() {
         root.vertical_alignment(),
         crate::domain::VerticalAlignment::Bottom
     );
-    assert_eq!(root.as_unfocused().height().value(), 24);
+    let unfocused = config
+        .bars()
+        .running()
+        .resolve("DP-1", MonitorFocus::Unfocused);
+    assert_eq!(unfocused.bar().as_root().height().value(), 24);
 }
 
 #[test]

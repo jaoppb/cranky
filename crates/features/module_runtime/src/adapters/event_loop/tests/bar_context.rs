@@ -4,14 +4,18 @@ use super::fixture::{ChannelEventLoop, Wiring, hub_with_dp1, wired_event_loop};
 use crate::domain::RenderServices;
 use crate::ports::BarView;
 use crate::test_support::{MockCanvasFactory, PortLog, RecordingModulePort};
-use cranky_config::domain::{BarConfig, BarSize, BarsConfig, Config};
-use cranky_primitives::{BarName, Edge, MonitorId};
+use cranky_config::domain::{
+    BarConfig, BarOverrides, BarRule, BarSize, BarsConfig, Config, MonitorPatterns,
+};
+use cranky_events::signals::HyprlandState;
+use cranky_events::state::workspaces::MonitorName;
+use cranky_primitives::{BarName, Edge, MonitorFocus, MonitorId};
 use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use cranky_render::styling::domain::{ComputedStyle, ElementQuery, InheritedStyle, PseudoClass};
 use cranky_render::styling::ports::StyleResolverPort;
 use cranky_render::vdom::adapters::DefaultVdomDiffAdapter;
 use cranky_render::vdom::domain::{ElementSelectors, Interactions, VNode};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 
 /// Records the bar pseudo-classes of every element it resolves.
@@ -60,8 +64,13 @@ struct Harness {
 impl Harness {
     /// A module of the bar the hub's configuration puts on `edge`.
     fn on_edge(edge: Edge) -> Self {
+        Self::with_config(config_with_main_on(edge, 42))
+    }
+
+    /// A module of the bar `main` of `config`.
+    fn with_config(config: Config) -> Self {
         let hub = hub_with_dp1(1.0);
-        hub.config_tx().send_replace(config_with_main_on(edge, 42));
+        hub.config_tx().send_replace(config);
         let rect = VNode::new_rect(ElementSelectors::default(), Interactions::default());
         let port = RecordingModulePort::new(rect, Vec::new());
         let log = port.log();
@@ -89,6 +98,16 @@ impl Harness {
             contexts: self.log.lock().unwrap().rendered().to_vec(),
             pseudo_classes: std::mem::take(&mut *self.resolver.seen.lock().unwrap()),
         }
+    }
+
+    /// Tells the hub that Hyprland focuses `monitor`.
+    fn focus(&self, monitor: &str) {
+        let state = HyprlandState::new(
+            BTreeMap::new(),
+            BTreeMap::new(),
+            Some(MonitorName::new(monitor)),
+        );
+        self.wiring.hub.hyprland_tx().send_replace(state);
     }
 
     /// Moves the hub's `main` bar to `edge`, as a reloaded configuration would.
@@ -144,4 +163,69 @@ fn test_a_bar_moved_to_another_edge_renders_and_styles_accordingly() {
     assert!(after.pseudo_classes.iter().all(|classes| {
         classes.contains(&PseudoClass::Edge(Edge::Left)) && classes.contains(&PseudoClass::Vertical)
     }));
+}
+
+/// A bar 42 thick on the top edge whose one rule moves it to the left edge, 30 thick, on the
+/// monitors `monitors` names while they have `focus`.
+fn config_with_left_rule(monitors: &[&str], focus: Option<MonitorFocus>) -> Config {
+    let overrides = BarOverrides::default()
+        .with_edge(Edge::Left)
+        .with_size(BarSize::Pixels(30));
+    let patterns = MonitorPatterns::new(monitors.iter().map(|name| (*name).to_string()).collect());
+    let rule = BarRule::new(patterns, focus, overrides).unwrap();
+    let main = BarConfig::named(BarName::main())
+        .with_size(BarSize::Pixels(42))
+        .with_rules(vec![rule]);
+    Config::default().with_bars(BarsConfig::new(vec![main]))
+}
+
+#[test]
+fn test_a_monitor_rule_gives_the_script_and_the_stylesheet_the_resolved_bar() {
+    let mut harness = Harness::with_config(config_with_left_rule(&["DP-1"], None));
+
+    let rendered = harness.render();
+
+    assert_eq!(
+        rendered.contexts,
+        [(
+            MonitorId::new("DP-1"),
+            BarView::new(BarName::main(), Edge::Left, 30)
+        )]
+    );
+    assert_ne!(rendered.pseudo_classes.len(), 0);
+    for classes in rendered.pseudo_classes {
+        assert!(classes.contains(&PseudoClass::Vertical), "{classes:?}");
+        assert!(
+            classes.contains(&PseudoClass::Edge(Edge::Left)),
+            "{classes:?}"
+        );
+    }
+}
+
+#[test]
+fn test_a_rule_for_another_monitor_leaves_the_bar_as_configured() {
+    let mut harness = Harness::with_config(config_with_left_rule(&["HDMI-A-1"], None));
+
+    let rendered = harness.render();
+
+    assert_eq!(
+        rendered.contexts[0].1,
+        BarView::new(BarName::main(), Edge::Top, 42)
+    );
+    for classes in rendered.pseudo_classes {
+        assert!(classes.contains(&PseudoClass::Horizontal), "{classes:?}");
+    }
+}
+
+#[test]
+fn test_a_focus_rule_applies_while_the_monitor_loses_the_focus_and_lifts_when_it_gains_it() {
+    let mut harness =
+        Harness::with_config(config_with_left_rule(&[], Some(MonitorFocus::Unfocused)));
+    let before = harness.render().contexts[0].1.edge();
+    harness.focus("HDMI-A-1");
+    let away = harness.render().contexts[0].1.edge();
+    harness.focus("DP-1");
+    let back = harness.render().contexts[0].1.edge();
+
+    assert_eq!((before, away, back), (Edge::Top, Edge::Left, Edge::Top));
 }

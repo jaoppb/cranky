@@ -12,8 +12,9 @@ use cranky_primitives::ModuleName;
 
 use super::margin::MarginConfigDto;
 use super::root::json_map_to_options;
+use super::rule::{RuleDto, rules_of};
 
-type Table = HashMap<String, serde_json::Value>;
+pub(super) type Table = HashMap<String, serde_json::Value>;
 
 /// A `size` or `length` as written: a number, or text such as `"auto"` or `"60%"`.
 #[derive(Debug, Deserialize)]
@@ -59,7 +60,7 @@ pub(super) struct BarConfigDto {
     #[serde(default)]
     animation: Table,
     #[serde(default)]
-    rule: Vec<Table>,
+    rule: Vec<RuleDto>,
 }
 
 impl BarConfigDto {
@@ -74,7 +75,6 @@ impl BarConfigDto {
             ("modules", !self.modules.is_empty()),
             ("popup", !self.popup.is_empty()),
             ("animation", !self.animation.is_empty()),
-            ("rule", !self.rule.is_empty()),
         ]
         .into_iter()
         .filter_map(|(key, set)| set.then_some(key))
@@ -86,11 +86,12 @@ impl BarConfigDto {
     /// # Errors
     ///
     /// Every rule the table breaks, not only the first.
-    pub(super) fn into_domain(self, name: &str) -> Result<BarConfig, Vec<BarConfigError>> {
+    pub(super) fn into_domain(mut self, name: &str) -> Result<BarConfig, Vec<BarConfigError>> {
         let mut errors = Vec::new();
         let size = size_of(self.size.as_ref(), name, &mut errors);
         let length = length_of(self.length.as_ref(), name, &mut errors);
         let monitors = monitors_of(self.monitors.clone(), name, &mut errors);
+        let rules = rules_of(std::mem::take(&mut self.rule), name, &mut errors);
         let valid_name = BarName::new(name)
             .inspect_err(|error| errors.push(error.clone().into()))
             .ok();
@@ -102,8 +103,9 @@ impl BarConfigDto {
             .with_length(length)
             .with_monitors(monitors);
         let bar = self.placement(bar);
-        let bar = self.content(bar);
+        let bar = self.content(bar).with_rules(rules);
         errors.extend(bar.validate());
+        errors.extend(bar.validate_rules());
         if errors.is_empty() {
             Ok(bar)
         } else {
@@ -144,7 +146,6 @@ impl BarConfigDto {
             .with_modules(modules)
             .with_popup(json_map_to_options(self.popup))
             .with_animation(json_map_to_options(self.animation))
-            .with_rules(self.rule.into_iter().map(json_map_to_options).collect())
             .with_margin(self.margin.unwrap_or_default().into_domain());
         match self.module {
             Some(module) => bar.with_module(ModuleName::new(module)),
@@ -154,7 +155,11 @@ impl BarConfigDto {
 }
 
 /// The thickness `size` asks for, recording what is wrong with it.
-fn size_of(size: Option<&SizeDto>, bar: &str, errors: &mut Vec<BarConfigError>) -> BarSize {
+pub(super) fn size_of(
+    size: Option<&SizeDto>,
+    bar: &str,
+    errors: &mut Vec<BarConfigError>,
+) -> BarSize {
     let bar = bar.to_string();
     match size {
         None => BarSize::default(),
@@ -175,7 +180,11 @@ fn size_of(size: Option<&SizeDto>, bar: &str, errors: &mut Vec<BarConfigError>) 
 }
 
 /// The extent `length` asks for, recording what is wrong with it.
-fn length_of(length: Option<&SizeDto>, bar: &str, errors: &mut Vec<BarConfigError>) -> BarLength {
+pub(super) fn length_of(
+    length: Option<&SizeDto>,
+    bar: &str,
+    errors: &mut Vec<BarConfigError>,
+) -> BarLength {
     let bar = bar.to_string();
     match length {
         None => BarLength::Fill,
@@ -211,7 +220,7 @@ fn percent_of(text: &str, bar: String, errors: &mut Vec<BarConfigError>) -> BarL
 }
 
 /// The output patterns of `monitors`, recording an empty list.
-fn monitors_of(
+pub(super) fn monitors_of(
     monitors: Option<Vec<String>>,
     bar: &str,
     errors: &mut Vec<BarConfigError>,

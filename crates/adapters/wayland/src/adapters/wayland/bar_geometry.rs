@@ -1,8 +1,6 @@
 //! Where a bar's layer surface sits on its output and what it reserves there, worked out from the
 //! bar's config alone so every edge, length and alignment is testable without a compositor.
-use cranky_config::domain::{
-    BarAlign, BarConfig, BarLength, Edge, Exclusivity, MarginConfig, RootConfig,
-};
+use cranky_config::domain::{BarAlign, BarConfig, BarLength, Edge, Exclusivity, MarginConfig};
 use cranky_primitives::geometry::Size;
 use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::{
     Anchor, ZwlrLayerSurfaceV1,
@@ -39,9 +37,9 @@ pub(super) struct BarGeometry {
 }
 
 impl BarGeometry {
-    /// The geometry of `bar` at the thickness and margin `root` gives it, on a layer shell of
-    /// `shell_version`.
-    pub(super) fn from_bar(bar: &BarConfig, root: &RootConfig, shell_version: u32) -> Self {
+    /// The geometry of `bar`, as resolved for its output, on a layer shell of `shell_version`.
+    pub(super) fn from_bar(bar: &BarConfig, shell_version: u32) -> Self {
+        let root = bar.as_root();
         let thickness = root.height().value();
         let margin = *root.margin();
         let (width, height) = match edge_axis(bar.edge()) {
@@ -188,7 +186,6 @@ fn exclusive_edge(bar: &BarConfig, zone: i32, shell_version: u32) -> ExclusiveEd
 mod tests {
     use super::*;
     use cranky_config::domain::{AxisMargins, BarName, BarSize, MarginConfig, MarginOffset};
-    use cranky_primitives::geometry::BarHeight;
 
     const THICKNESS: u32 = 30;
 
@@ -201,8 +198,7 @@ mod tests {
     }
 
     fn geometry_of(bar: &BarConfig, version: u32) -> BarGeometry {
-        let root = RootConfig::default().with_height(BarHeight::new(THICKNESS));
-        BarGeometry::from_bar(bar, &root, version)
+        BarGeometry::from_bar(bar, version)
     }
 
     fn fill(edge: Edge) -> BarGeometry {
@@ -298,11 +294,9 @@ mod tests {
             AxisMargins::new(MarginOffset::new(1), MarginOffset::new(2)),
             AxisMargins::new(MarginOffset::new(10), MarginOffset::new(20)),
         );
-        let root = RootConfig::default()
-            .with_height(BarHeight::new(THICKNESS))
-            .with_margin(margin);
         let zone_of = |edge| {
-            BarGeometry::from_bar(&bar(edge, BarLength::Fill, BarAlign::Center), &root, 5).zone
+            let bar = bar(edge, BarLength::Fill, BarAlign::Center).with_margin(margin);
+            BarGeometry::from_bar(&bar, 5).zone
         };
         assert_eq!(zone_of(Edge::Top), 33);
         assert_eq!(zone_of(Edge::Bottom), 33);

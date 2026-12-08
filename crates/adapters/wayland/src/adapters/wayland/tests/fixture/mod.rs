@@ -18,8 +18,7 @@ use crate::adapters::wayland::bar_geometry::BarGeometry;
 use crate::adapters::wayland::state::WaylandState;
 use crate::adapters::wayland::types::{ConfigureGate, FloatingSurface, WaylandBar};
 use crate::composite::CompositeLayers;
-use cranky_config::domain::{BarConfig, RootConfig};
-use cranky_primitives::geometry::BarHeight;
+use cranky_config::domain::{BarConfig, BarLayer, BarSize};
 use cranky_primitives::geometry::Size;
 use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::{BarName, ModuleId, MonitorId};
@@ -153,8 +152,7 @@ impl Fake {
     /// A configured bar on output `name` with buffer scale `scale`.
     /// The geometry of a bar one pixel thick, which no test config asks for.
     pub(in crate::adapters::wayland) fn bar_geometry() -> BarGeometry {
-        let root = RootConfig::default().with_height(BarHeight::new(1));
-        BarGeometry::from_bar(&BarConfig::default(), &root, 5)
+        BarGeometry::from_bar(&BarConfig::default().with_size(BarSize::Pixels(1)), 5)
     }
 
     pub(crate) fn bar(&self, name: &str, scale: i32) -> WaylandBar {
@@ -182,6 +180,8 @@ impl Fake {
             width: 1,
             height: 1,
             geometry: Self::bar_geometry(),
+            layer: BarLayer::Top,
+            skipped_rules: Vec::new(),
             scale,
             module_surfaces: HashMap::new(),
             configure: ConfigureGate::Configured,

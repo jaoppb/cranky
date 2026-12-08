@@ -27,10 +27,26 @@
 #
 # [bar.main.modules.clock]       # options for this bar's clock, merged over [modules.clock]
 # format = "%H:%M"
+#
+# A bar varies by monitor and by focus with [[bar.<name>.rule]], in the order written: every rule
+# whose conditions hold is merged over the bar, so a later rule wins (tables such as `margin`
+# merge key by key, anything else replaces). A rule needs `monitors` (the same globs as the bar's
+# own), `focused` (whether Hyprland reports the monitor as focused; every monitor counts as
+# focused until it reports one), or both. It may set edge, size, length, align, margin, layer,
+# order, exclusive, keyboard, dismiss, popup and animation, never visible, module, options or
+# modules.
+#
+# [[bar.main.rule]]
+# focused = false
+# size = 24
+#
+# [[bar.main.rule]]
+# monitors = ["eDP-1"]
+# edge = "bottom"
 
 # [root] still works: it loads as [bar.main] (name -> module, height -> size, every other key ->
-# options) and logs a deprecation warning. It cannot be mixed with [bar.*]; `cranky config
-# migrate` will rewrite it.
+# options) and logs a deprecation warning. Its [root.unfocused] table loads as a `focused = false`
+# rule. It cannot be mixed with [bar.*]; `cranky config migrate` will rewrite it.
 [root]
 name = "bar"
 height = 40
