@@ -25,6 +25,9 @@ pub(crate) const OUTPUT: &str = "HEADLESS-1";
 /// Width of that output in pixels.
 const OUTPUT_WIDTH: u32 = 1280;
 
+/// Height of that output in pixels.
+pub(crate) const OUTPUT_HEIGHT: u32 = 720;
+
 pub(crate) struct Bar {
     adapter: WaylandAdapter,
     manager: WaylandSurfaceManager,
@@ -49,11 +52,16 @@ fn environment_at(dir: PathBuf) -> Arc<AppEnvironment> {
 impl Bar {
     /// Connects through the environment, exactly as `main` does.
     pub(crate) fn connect() -> Outcome<Self> {
+        Self::connect_with(Config::default())
+    }
+
+    /// Connects as `connect` does, with `config` as the configuration.
+    pub(crate) fn connect_with(config: Config) -> Outcome<Self> {
         let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR")
             .map(PathBuf::from)
             .context("XDG_RUNTIME_DIR is not set")?;
         let env = environment_at(runtime_dir);
-        let hub = Arc::new(SignalHub::new(Config::default()));
+        let hub = Arc::new(SignalHub::new(config));
         let (sender, commands) = mpsc::channel(64);
         let (adapter, manager) =
             WaylandAdapter::new(Arc::clone(&hub), sender, env).context("connect to sway")?;
@@ -135,8 +143,12 @@ impl Bar {
     /// Submits a bar-sized buffer of one colour, as the root module would.
     /// Only the notify channel tells the loop about it: no socket traffic.
     pub(crate) fn paint(&self, colour: Rgb) -> Outcome {
+        self.paint_sized(colour, Size::new(OUTPUT_WIDTH, Self::height()))
+    }
+
+    /// Submits a buffer of `size` and one colour, as the root module would.
+    pub(crate) fn paint_sized(&self, colour: Rgb, size: Size) -> Outcome {
         let [red, green, blue] = colour;
-        let size = Size::new(OUTPUT_WIDTH, Self::height());
         let pixels = size
             .width()
             .checked_mul(size.height())
@@ -161,6 +173,34 @@ impl Bar {
             self.screenshots_until(colour),
         )
         .await?
+    }
+
+    /// Runs the loop until a screenshot shows `colour` down a bar `thickness`
+    /// pixels wide at the left edge, and not beside it.
+    pub(crate) async fn until_side_bar_on_screen(
+        &mut self,
+        colour: Rgb,
+        thickness: usize,
+    ) -> Outcome {
+        within(
+            "the side bar colour to be on screen",
+            self.side_screenshots_until(colour, thickness),
+        )
+        .await?
+    }
+
+    /// Takes screenshots until one shows `colour` on the side bar.
+    async fn side_screenshots_until(&mut self, colour: Rgb, thickness: usize) -> Outcome {
+        while !self.side_screenshot_shows(colour, thickness).await? {}
+        Ok(())
+    }
+
+    /// Takes one screenshot and reports whether it shows `colour` on the side bar.
+    async fn side_screenshot_shows(&mut self, colour: Rgb, thickness: usize) -> Outcome<bool> {
+        let shot = std::pin::pin!(Screenshot::take());
+        self.while_taking(shot)
+            .await?
+            .shows_side_bar(colour, thickness)
     }
 
     /// Takes screenshots, one after the other, until one shows `colour` on the bar.
