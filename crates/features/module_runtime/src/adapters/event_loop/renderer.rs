@@ -16,9 +16,8 @@ use std::time::Instant;
 
 /// What every monitor of one render pass is rendered with: the bounds the parent gives the
 /// module on each monitor, the failures of its own children, and each monitor's bar-tree layout
-/// engine, and the bar the module sits in.
+/// engine.
 struct RenderPass<'a, E> {
-    bar_view: BarView,
     layouts: &'a HashMap<MonitorId, ChildBounds>,
     child_errors: &'a HashMap<ModuleKey, String>,
     layout_engines: &'a mut HashMap<MonitorId, E>,
@@ -42,7 +41,6 @@ impl<
 
         let child_errors = self.child_errors();
         let mut pass = RenderPass {
-            bar_view: self.bar_view(),
             layouts: &layouts,
             child_errors: &child_errors,
             layout_engines,
@@ -111,7 +109,7 @@ impl<
     ) -> Option<RenderOutcome> {
         let current = pass.layouts.get(monitor_id).copied();
         let module_sizes_guard = self.ctx.hub().module_sizes_rx().borrow().clone();
-        let interaction_context = self.interaction_on(monitor_id, pass.bar_view.edge());
+        let bar_view = self.bar_view_on(monitor_id);
         // Fresh per render, never cached: popup/panel content doesn't
         // need incremental diffing the way the bar tree does, and two
         // separate instances keep an open popup and an open panel from
@@ -120,7 +118,7 @@ impl<
             [E::default(), E::default(), E::default()];
         let layout_ctx = LayoutContext {
             monitor_id,
-            bar_view: &pass.bar_view,
+            bar_view: &bar_view,
             scale: self.monitor_scale(monitor_id),
             style_resolver: self.services.style_resolver.as_ref(),
             child_errors: pass.child_errors,
@@ -128,7 +126,7 @@ impl<
             current_constraint: current
                 .map_or(SizeConstraint::none(), |bounds| bounds.constraint()),
             current_child_sizes: module_sizes_guard.get(monitor_id),
-            interaction_context: Some(interaction_context),
+            interaction_context: Some(self.interaction_on(monitor_id, bar_view.edge())),
             canvas_factory: &mut self.services.canvas_factory,
             layout_engine: pass.layout_engines.entry(monitor_id.clone()).or_default(),
             popup_layout_engine: &mut popup_engine,
@@ -140,10 +138,19 @@ impl<
         self.render_pipeline.layout_and_paint(diff, layout_ctx)
     }
 
-    /// The bar this module sits in as the configuration holds it now, which the script's `bar`
+    /// The bar this module sits in as `monitor_id` shows it now: the configuration's bar with the
+    /// rules that match the monitor and its focus merged over it, which the script's `bar`
     /// describes while it renders.
-    fn bar_view(&self) -> BarView {
-        BarView::in_config(&self.ctx.hub().config_rx().borrow(), self.ctx.bar())
+    fn bar_view_on(&self, monitor_id: &MonitorId) -> BarView {
+        let hub = self.ctx.hub();
+        let focus = hub.hyprland_rx().borrow().focus_of(monitor_id.as_str());
+        let config_rx = hub.config_rx();
+        let config = config_rx.borrow();
+        let name = self.ctx.bar();
+        config.bars().get(name).map_or_else(
+            || BarView::in_config(&config, name),
+            |bar| BarView::on_monitor(bar, monitor_id, focus),
+        )
     }
 
     /// The hovered, pressed and focused nodes on `monitor_id`, whether Hyprland focuses it, and the

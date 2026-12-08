@@ -1,6 +1,6 @@
 //! What a module may know about the bar it sits in, and what one render call is made for.
 use cranky_config::domain::{BarConfig, BarSize, Config};
-use cranky_primitives::{BarName, Edge, MonitorId, Orientation};
+use cranky_primitives::{BarName, Edge, MonitorFocus, MonitorId, Orientation};
 
 /// The bar a module sits in as its script sees it: the bar's name, the edge it sits on, and its
 /// thickness in pixels, `0` while the thickness is not a measured number of pixels.
@@ -44,6 +44,13 @@ impl BarView {
             || Self::new(name.clone(), Edge::default(), 0),
             Self::from_config,
         )
+    }
+
+    /// The view of `bar` as the output `monitor` shows it while it has `focus`: the bar with every
+    /// rule that matches the monitor and its focus merged over it.
+    #[must_use]
+    pub fn on_monitor(bar: &BarConfig, monitor: &MonitorId, focus: MonitorFocus) -> Self {
+        Self::from_config(bar.resolve(monitor.as_str(), focus).bar())
     }
 
     /// The bar's name.
@@ -129,6 +136,7 @@ impl<'a> RenderContext<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cranky_config::domain::{BarOverrides, BarRule, MonitorPatterns};
 
     #[test]
     fn test_view_of_a_pixel_bar_reads_its_edge_and_thickness() {
@@ -174,5 +182,31 @@ mod tests {
         let ctx = RenderContext::new(&monitor, &bar);
         assert_eq!(ctx.monitor(), &monitor);
         assert_eq!(ctx.bar(), &bar);
+    }
+
+    #[test]
+    fn test_view_on_a_monitor_applies_the_rules_that_match_it() {
+        let bottom = BarOverrides::default()
+            .with_edge(Edge::Bottom)
+            .with_size(BarSize::Pixels(26));
+        let rule = BarRule::new(
+            MonitorPatterns::new(vec!["eDP-1".to_string()]),
+            Some(MonitorFocus::Unfocused),
+            bottom,
+        )
+        .unwrap();
+        let bar = BarConfig::named(BarName::main())
+            .with_size(BarSize::Pixels(40))
+            .with_rules(vec![rule]);
+        let laptop = MonitorId::new("eDP-1");
+        let desk = MonitorId::new("DP-2");
+
+        let unfocused = BarView::on_monitor(&bar, &laptop, MonitorFocus::Unfocused);
+        let focused = BarView::on_monitor(&bar, &laptop, MonitorFocus::Focused);
+        let elsewhere = BarView::on_monitor(&bar, &desk, MonitorFocus::Unfocused);
+
+        assert_eq!(unfocused, BarView::new(BarName::main(), Edge::Bottom, 26));
+        assert_eq!(focused, BarView::new(BarName::main(), Edge::Top, 40));
+        assert_eq!(elsewhere, focused);
     }
 }

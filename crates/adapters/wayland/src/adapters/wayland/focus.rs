@@ -6,15 +6,10 @@ use cranky_render::layout_engine::domain::DisplayCommand;
 use std::sync::Arc;
 use tokio::sync::mpsc::Sender;
 
-/// Whether `output` has the focus: it does when Hyprland says so, and also while no focused
-/// monitor is known (before Hyprland reports, or without Hyprland), so a `focused = false` rule
-/// never applies on a guess.
+/// The focus `output` has for the `focused` conditions of a bar's rules; a monitor counts as
+/// focused while Hyprland reports none (see `HyprlandState::focus_of`).
 pub(super) fn monitor_focus(hub: &SignalHub, output: &str) -> MonitorFocus {
-    let state = hub.hyprland_rx().borrow().clone();
-    let focused = state
-        .focused_monitor()
-        .is_none_or(|name| name.as_str() == output);
-    MonitorFocus::from(focused)
+    hub.hyprland_rx().borrow().focus_of(output)
 }
 
 /// The monitor Hyprland reports as focused, if it reports one.

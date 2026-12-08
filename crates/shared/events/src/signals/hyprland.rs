@@ -66,6 +66,18 @@ impl HyprlandState {
         self.focused_monitor.as_ref()
     }
 
+    /// The focus of `output` as a bar's `focused` rule sees it: focused when Hyprland says so, and
+    /// also while no focused monitor is known (before Hyprland reports, or without Hyprland), so
+    /// that a rule never takes effect on a guess.
+    #[must_use]
+    pub fn focus_of(&self, output: &str) -> cranky_primitives::MonitorFocus {
+        let focused = self
+            .focused_monitor
+            .as_ref()
+            .is_none_or(|name| name.as_str() == output);
+        cranky_primitives::MonitorFocus::from(focused)
+    }
+
     #[must_use]
     pub(crate) fn effective_focused_monitor(&self) -> Option<MonitorName> {
         if let Some(focused) = &self.focused_monitor {
@@ -211,5 +223,35 @@ fn place_workspace(
                 unknown.insert(Workspace::new(id, ws_name.clone(), monitor));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod focus_of_tests {
+    use super::*;
+    use cranky_primitives::MonitorFocus;
+
+    fn focused_on(monitor: Option<&str>) -> HyprlandState {
+        HyprlandState::new(
+            BTreeMap::new(),
+            BTreeMap::new(),
+            monitor.map(MonitorName::new),
+        )
+    }
+
+    #[test]
+    fn test_every_monitor_is_focused_while_no_focused_monitor_is_known() {
+        let state = focused_on(None);
+
+        assert_eq!(state.focus_of("DP-1"), MonitorFocus::Focused);
+        assert_eq!(state.focus_of("HDMI-A-1"), MonitorFocus::Focused);
+    }
+
+    #[test]
+    fn test_only_the_reported_monitor_is_focused_once_one_is_known() {
+        let state = focused_on(Some("DP-1"));
+
+        assert_eq!(state.focus_of("DP-1"), MonitorFocus::Focused);
+        assert_eq!(state.focus_of("HDMI-A-1"), MonitorFocus::Unfocused);
     }
 }
