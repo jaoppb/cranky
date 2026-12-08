@@ -105,6 +105,22 @@ pub(super) struct PopupConfigDto {
     embed: PopupEmbedDto,
 }
 
+/// The `[bar.<name>.popup]` table: closed to `offset` and `embed`, so a typo is caught.
+#[derive(Debug, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub(super) struct PopupOverrideDto {
+    offset: Option<cranky_primitives::PopupOffset>,
+    embed: Option<PopupEmbedDto>,
+}
+
+impl PopupOverrideDto {
+    /// The override this table describes.
+    #[must_use]
+    pub(super) fn into_domain(self) -> domain::PopupOverride {
+        domain::PopupOverride::new(self.offset, self.embed.map(PopupEmbedDto::into_domain))
+    }
+}
+
 #[derive(Debug, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 enum PopupEmbedDto {

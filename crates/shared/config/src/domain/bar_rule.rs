@@ -8,6 +8,7 @@ use super::bar_types::{
     MonitorPatterns, accepts_output,
 };
 use super::margin::PartialMarginConfig;
+use super::style::PopupOverride;
 
 /// The keys of a bar a rule may override, each `None` when the rule leaves it alone.
 ///
@@ -25,7 +26,7 @@ pub struct BarOverrides {
     exclusive: Option<Exclusivity>,
     keyboard: Option<KeyboardMode>,
     dismiss: Option<Vec<DismissTrigger>>,
-    popup: ModuleOptions,
+    popup: PopupOverride,
     animation: ModuleOptions,
 }
 
@@ -91,9 +92,9 @@ impl BarOverrides {
         self.dismiss = Some(dismiss);
         self
     }
-    /// These overrides laying `popup` key by key over the bar's popup table.
+    /// These overrides laying the `offset` and `embed` `popup` sets over the bar's own.
     #[must_use]
-    pub fn with_popup(mut self, popup: ModuleOptions) -> Self {
+    pub const fn with_popup(mut self, popup: PopupOverride) -> Self {
         self.popup = popup;
         self
     }
@@ -116,7 +117,7 @@ impl BarOverrides {
             || *bar.margin(),
             |partial| bar.margin().with_partial_overrides(partial),
         );
-        let popup = self.popup.merged_over(bar.popup());
+        let popup = bar.popup().overridden_by(&self.popup);
         let animation = self.animation.merged_over(bar.animation());
         bar.with_margin(margin)
             .with_popup(popup)

@@ -1,6 +1,6 @@
 //! Tests that a bar resolves for an output and a focus state by merging the matching rules over
 //! it in file order, and that a rule which would break a cross-key rule is skipped.
-use cranky_primitives::{DynamicValue, ModuleOptions, MonitorFocus};
+use cranky_primitives::{MonitorFocus, PopupOffset};
 
 use super::*;
 
@@ -21,12 +21,6 @@ fn bar_with(rules: Vec<BarRule>) -> BarConfig {
     BarConfig::default()
         .with_size(BarSize::Pixels(40))
         .with_rules(rules)
-}
-
-fn table(key: &str, value: &str) -> ModuleOptions {
-    ModuleOptions::new(
-        std::iter::once((key.to_string(), DynamicValue::String(value.to_string()))).collect(),
-    )
 }
 
 #[test]
@@ -132,9 +126,10 @@ fn merging_bar() -> BarConfig {
     );
     let first = BarOverrides::default()
         .with_margin(partial)
-        .with_popup(table("embed", "inline"))
+        .with_popup(PopupOverride::new(None, Some(PopupEmbed::Subsurface)))
         .with_dismiss(vec![DismissTrigger::Escape]);
-    let second = BarOverrides::default().with_popup(table("offset", "4"));
+    let second =
+        BarOverrides::default().with_popup(PopupOverride::new(Some(PopupOffset::new(0, 4)), None));
     let margin = MarginConfig::new(
         AxisMargins::new(MarginOffset::new(1), MarginOffset::new(2)),
         AxisMargins::new(MarginOffset::new(3), MarginOffset::new(4)),
@@ -157,8 +152,9 @@ fn test_tables_merge_key_by_key_and_scalars_and_lists_replace() {
         [margin.top(), margin.bottom(), margin.left(), margin.right()].map(MarginOffset::value),
         [7, 2, 3, 4]
     );
-    assert!(resolved.bar().popup().get("embed").is_some());
-    assert!(resolved.bar().popup().get("offset").is_some());
+    let popup = resolved.bar().popup();
+    assert_eq!(popup.embed(), Some(PopupEmbed::Subsurface));
+    assert_eq!(popup.offset(), Some(PopupOffset::new(0, 4)));
     assert_eq!(resolved.bar().dismiss(), [DismissTrigger::Escape]);
 }
 
@@ -241,4 +237,26 @@ fn test_rules_are_not_validated_over_a_bar_that_is_itself_invalid() {
 
     assert_eq!(bar.validate_rules(), []);
     assert_eq!(bar.validate().len(), 1);
+}
+
+#[test]
+fn test_a_rules_popup_override_wins_over_the_bars_own_for_the_keys_it_sets_only() {
+    let own = PopupOverride::new(Some(PopupOffset::new(0, 20)), Some(PopupEmbed::Composite));
+    let rule_popup = PopupOverride::new(Some(PopupOffset::new(0, 2)), None);
+    let rules = vec![rule(
+        &[],
+        Some(MonitorFocus::Focused),
+        BarOverrides::default().with_popup(rule_popup),
+    )];
+    let bar = bar_with(rules).with_popup(own);
+
+    let focused = bar.resolve("eDP-1", MonitorFocus::Focused);
+    assert_eq!(focused.bar().popup().offset(), Some(PopupOffset::new(0, 2)));
+    assert_eq!(focused.bar().popup().embed(), Some(PopupEmbed::Composite));
+
+    let unfocused = bar.resolve("eDP-1", MonitorFocus::Unfocused);
+    assert_eq!(
+        unfocused.bar().popup().offset(),
+        Some(PopupOffset::new(0, 20))
+    );
 }

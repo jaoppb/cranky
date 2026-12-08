@@ -11,6 +11,7 @@ use super::bar_types::{
 };
 use super::margin::MarginConfig;
 use super::root::RootConfig;
+use super::style::PopupOverride;
 
 /// A persistent bar or a drawer: one entity, told apart only by its values.
 ///
@@ -35,7 +36,7 @@ pub struct BarConfig {
     monitors: Option<MonitorPatterns>,
     options: ModuleOptions,
     modules: BTreeMap<String, ModuleOptions>,
-    popup: ModuleOptions,
+    popup: PopupOverride,
     animation: ModuleOptions,
     rules: Vec<BarRule>,
     legacy_root: Option<RootConfig>,
@@ -68,7 +69,7 @@ impl BarConfig {
             monitors: None,
             options: ModuleOptions::default(),
             modules: BTreeMap::new(),
-            popup: ModuleOptions::default(),
+            popup: PopupOverride::default(),
             animation: ModuleOptions::default(),
             rules: Vec::new(),
             legacy_root: None,
@@ -147,7 +148,7 @@ impl BarConfig {
         self.modules = modules;
         self
     }
-    pub(crate) fn with_popup(mut self, popup: ModuleOptions) -> Self {
+    pub(crate) const fn with_popup(mut self, popup: PopupOverride) -> Self {
         self.popup = popup;
         self
     }
@@ -301,9 +302,9 @@ impl BarConfig {
     pub fn module_options(&self, module: &str) -> Option<&ModuleOptions> {
         self.modules.get(module)
     }
-    /// The `[bar.<name>.popup]` overrides, untyped until #230.
+    /// The `[bar.<name>.popup]` overrides of `[popup]`.
     #[must_use]
-    pub const fn popup(&self) -> &ModuleOptions {
+    pub const fn popup(&self) -> &PopupOverride {
         &self.popup
     }
     /// The `[bar.<name>.animation]` table, untyped until #231.

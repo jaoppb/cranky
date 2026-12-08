@@ -2,7 +2,7 @@
 use std::collections::HashMap;
 
 use cranky_primitives::ModuleName;
-use cranky_primitives::ModuleOptions;
+use cranky_primitives::{ModuleOptions, PopupOffset};
 
 use super::*;
 
@@ -180,4 +180,32 @@ fn test_tooltip_config_builder_sets_the_font_and_box() {
 fn popup_embed_defaults_to_composite() {
     assert_eq!(PopupEmbed::default(), PopupEmbed::Composite);
     assert_eq!(PopupConfig::default().embed(), PopupEmbed::Composite);
+}
+
+#[test]
+fn test_a_popup_override_replaces_only_the_offset_and_embed_it_sets() {
+    let global = PopupConfig::new(
+        PopupBehavior::PerModule,
+        PopupOffset::new(1, 8),
+        PopupEmbed::Composite,
+    );
+
+    let none = global.overridden_by(&PopupOverride::default());
+    assert_eq!(none, global);
+
+    let offset = global.overridden_by(&PopupOverride::new(Some(PopupOffset::new(3, 4)), None));
+    assert_eq!(
+        (offset.behavior(), offset.offset(), offset.embed()),
+        (
+            PopupBehavior::PerModule,
+            PopupOffset::new(3, 4),
+            PopupEmbed::Composite
+        )
+    );
+
+    let embed = global.overridden_by(&PopupOverride::new(None, Some(PopupEmbed::Subsurface)));
+    assert_eq!(
+        (embed.offset(), embed.embed()),
+        (PopupOffset::new(1, 8), PopupEmbed::Subsurface)
+    );
 }

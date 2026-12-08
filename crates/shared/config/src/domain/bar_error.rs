@@ -108,6 +108,20 @@ pub enum BarConfigError {
         /// The rule it breaks.
         reason: String,
     },
+    /// `behavior` is set under `[bar.<name>.popup]`, though it is an exclusivity rule across bars.
+    #[error("bar \"{bar}\": popup.behavior is global and cannot be set per bar")]
+    PopupBehaviorOverridden {
+        /// The bar.
+        bar: String,
+    },
+    /// `[bar.<name>.popup]` has a key other than `offset` or `embed`, or a value of the wrong kind.
+    #[error("bar \"{bar}\": invalid popup table: {reason}")]
+    InvalidPopup {
+        /// The bar.
+        bar: String,
+        /// What is wrong with the table.
+        reason: String,
+    },
     /// `[root]` and `[bar.*]` are both present.
     #[error("[root] cannot be mixed with [bar.*]; run cranky config migrate")]
     RootWithBars,

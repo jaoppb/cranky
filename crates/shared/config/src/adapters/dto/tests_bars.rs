@@ -1,12 +1,12 @@
 //! Tests that `[bar.<name>]` tables and the `[root]` alias reach the domain bars, and that every
 //! rule they break is reported.
-use cranky_primitives::{DynamicValue, MonitorFocus};
+use cranky_primitives::{DynamicValue, MonitorFocus, PopupOffset};
 use cranky_test_utils::capture_logs;
 
 use super::*;
 use crate::domain::{
     BarAlign, BarConfigError, BarLayer, BarLength, BarName, BarSize, DismissTrigger, Edge,
-    Exclusivity, KeyboardMode, MarginOffset, Visibility,
+    Exclusivity, KeyboardMode, MarginOffset, PopupEmbed, Visibility,
 };
 
 struct AnyFamily;
@@ -154,7 +154,7 @@ fn test_the_sub_tables_of_a_bar_reach_their_getters() {
         .and_then(|options| options.get("format"));
     assert_eq!(clock, Some(&DynamicValue::String("%H".into())));
     assert!(bar.options().get("left").is_some());
-    assert!(bar.popup().get("offset").is_some());
+    assert_eq!(bar.popup().offset(), Some(PopupOffset::new(0, 4)));
     assert_eq!(
         bar.animation().get("kind"),
         Some(&DynamicValue::String("slide".into()))
@@ -456,4 +456,64 @@ fn test_a_config_that_sets_no_ignored_key_logs_nothing_about_bars() {
     });
 
     assert!(!logs.contains("no effect"), "{logs}");
+}
+
+#[test]
+fn test_a_bar_popup_table_sets_only_what_it_names() {
+    let config = load("[bar.main.popup]\nembed = \"subsurface\"\n").unwrap();
+    let popup = config.bars().running().popup();
+    assert_eq!(
+        (popup.offset(), popup.embed()),
+        (None, Some(PopupEmbed::Subsurface))
+    );
+
+    let none = default_bar();
+    assert_eq!((none.popup().offset(), none.popup().embed()), (None, None));
+}
+
+#[test]
+fn test_behavior_under_a_bar_popup_table_is_an_error_naming_the_bar() {
+    let errors = errors_of("[bar.side.popup]\nbehavior = \"per_module\"\n");
+
+    assert_eq!(
+        errors,
+        [BarConfigError::PopupBehaviorOverridden { bar: "side".into() }]
+    );
+    assert_eq!(
+        errors[0].to_string(),
+        "bar \"side\": popup.behavior is global and cannot be set per bar"
+    );
+}
+
+#[test]
+fn test_an_unknown_or_ill_typed_key_in_a_bar_popup_table_is_an_error() {
+    for table in ["margin = 4", "embed = \"floating\"", "offset = \"far\""] {
+        let errors = errors_of(&format!("[bar.main.popup]\n{table}\n"));
+        assert!(
+            matches!(errors.as_slice(), [BarConfigError::InvalidPopup { bar, .. }] if bar == "main"),
+            "{table}: {errors:?}"
+        );
+    }
+}
+
+#[test]
+fn test_a_bar_popup_table_logs_no_ignored_key() {
+    let logs = capture_logs(|| {
+        let _ = load("[bar.main.popup]\noffset = [0, 2]\n");
+    });
+    assert!(!logs.contains("no effect"), "{logs}");
+}
+
+#[test]
+fn test_a_rules_popup_table_is_typed_like_the_bars_and_refuses_behavior() {
+    let ok = load("[[bar.main.rule]]\nfocused = false\n[bar.main.rule.popup]\noffset = [0, 2]\n");
+    assert!(ok.is_ok(), "{ok:?}");
+
+    let errors = errors_of(
+        "[[bar.main.rule]]\nfocused = false\n[bar.main.rule.popup]\nbehavior = \"global\"\n",
+    );
+    assert!(
+        errors.contains(&BarConfigError::PopupBehaviorOverridden { bar: "main".into() }),
+        "{errors:?}"
+    );
 }
