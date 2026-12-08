@@ -9,7 +9,7 @@ use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_events::signals::SignalHub;
 use cranky_primitives::geometry::{Rect, Scale};
 use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
-use cranky_primitives::{LayoutSurface, ModuleId, MonitorId, PopupOffset};
+use cranky_primitives::{BarName, LayoutSurface, ModuleId, MonitorId, PopupOffset};
 use cranky_render::layout_engine::domain::{
     DisplayCommand, DisplayCommandSender, FloatingKind, PopupTarget, RenderNode, ShowFloating,
 };
@@ -86,21 +86,11 @@ pub(super) fn discover_monitors<V>(
 /// life) plus the monitor being rendered — a popup/panel's `FloatingKind`
 /// needs both `parent_id` and `monitor_id` to name the exact floating
 /// surface this child lives inside.
-pub(super) fn surface_parent_for(
-    parent_id: ModuleId,
-    surface: LayoutSurface,
-    monitor_id: &MonitorId,
-) -> SurfaceParent {
+pub(super) fn surface_parent_for(owner: PopupTarget, surface: LayoutSurface) -> SurfaceParent {
     match surface {
         LayoutSurface::Bar => SurfaceParent::Bar,
-        LayoutSurface::Popup => SurfaceParent::Floating(FloatingKind::Popup(PopupTarget::new(
-            parent_id,
-            monitor_id.clone(),
-        ))),
-        LayoutSurface::Panel => SurfaceParent::Floating(FloatingKind::Panel(PopupTarget::new(
-            parent_id,
-            monitor_id.clone(),
-        ))),
+        LayoutSurface::Popup => SurfaceParent::Floating(FloatingKind::Popup(owner)),
+        LayoutSurface::Panel => SurfaceParent::Floating(FloatingKind::Panel(owner)),
         LayoutSurface::Tooltip => SurfaceParent::Floating(FloatingKind::Tooltip),
     }
 }
@@ -152,19 +142,25 @@ impl<
         }
     }
 
+    /// The popup or panel `parent_id` owns on `monitor_id`, in this module's bar.
+    fn parent_target(&self, parent_id: ModuleId, monitor_id: &MonitorId) -> PopupTarget {
+        PopupTarget::new(parent_id, monitor_id.clone()).with_bar(self.ctx.bar().clone())
+    }
+
     pub(super) fn dispatch_outcome_buffer(&self, monitor_id: &MonitorId, outcome: &RenderOutcome) {
         if let Some((buffer, position)) = outcome.buffer().cloned() {
             let surface = self.ctx.surface();
             let parent = self
                 .ctx
                 .parent_id()
-                .map(|pid| surface_parent_for(pid, surface, monitor_id));
+                .map(|pid| surface_parent_for(self.parent_target(pid, monitor_id), surface));
             self.ctx.surface_manager().submit_child_buffer(
                 ModuleFrame::new(
                     self.ctx.id(),
                     monitor_id.clone(),
                     PlacedBuffer::new(position, buffer),
-                ),
+                )
+                .with_bar(self.ctx.bar().clone()),
                 parent,
             );
         }
@@ -191,13 +187,14 @@ impl<
         // subsurface, since a module opening its own popup while itself
         // embedded in someone else's is exactly what nests a popup.
         let floating_parent = self.ctx.parent_id().and_then(|pid| {
-            match surface_parent_for(pid, self.ctx.surface(), monitor_id) {
+            match surface_parent_for(self.parent_target(pid, monitor_id), self.ctx.surface()) {
                 SurfaceParent::Bar => None,
                 SurfaceParent::Floating(kind) => Some(kind),
             }
         });
         let mut floating = FloatingDispatcher {
             display_sender: self.ctx.display_sender(),
+            bar: self.ctx.bar(),
             module_id: self.ctx.id(),
             canvas_factory: &mut self.services.canvas_factory,
             scale: outcome.scale(),
@@ -227,6 +224,8 @@ struct FloatingRequest<'a> {
 /// one render.
 pub(super) struct FloatingDispatcher<'a, DS: DisplayCommandSender, F: CanvasFactory> {
     pub(super) display_sender: &'a DS,
+    /// The bar the module belongs to, which its popups and panels open from.
+    pub(super) bar: &'a BarName,
     /// The module whose popup and panel these are, which names their surfaces.
     pub(super) module_id: ModuleId,
     pub(super) canvas_factory: &'a mut F,
@@ -238,6 +237,11 @@ pub(super) struct FloatingDispatcher<'a, DS: DisplayCommandSender, F: CanvasFact
 }
 
 impl<DS: DisplayCommandSender, F: CanvasFactory> FloatingDispatcher<'_, DS, F> {
+    /// The popup or panel this module owns on this monitor.
+    fn target(&self) -> PopupTarget {
+        PopupTarget::new(self.module_id, self.monitor_id.clone()).with_bar(self.bar.clone())
+    }
+
     /// Shows, updates or hides one floating kind for one monitor.
     ///
     /// `trees` is this module's own cache of what it last showed for `kind` on
@@ -308,7 +312,7 @@ impl<DS: DisplayCommandSender, F: CanvasFactory> FloatingDispatcher<'_, DS, F> {
     pub(super) fn popups(&mut self, trees: &mut FloatingTrees, outcome: &RenderOutcome) {
         let popup_layout = outcome.popup_layout();
         let request = FloatingRequest {
-            kind: FloatingKind::Popup(PopupTarget::new(self.module_id, self.monitor_id.clone())),
+            kind: FloatingKind::Popup(self.target()),
             node: popup_layout.map(PopupRenderLayout::node),
             anchor_rect: popup_layout.map(PopupRenderLayout::anchor_rect),
             offset: popup_layout.and_then(PopupRenderLayout::offset),
@@ -319,7 +323,7 @@ impl<DS: DisplayCommandSender, F: CanvasFactory> FloatingDispatcher<'_, DS, F> {
 
     pub(super) fn panels(&mut self, trees: &mut FloatingTrees, outcome: &RenderOutcome) {
         let request = FloatingRequest {
-            kind: FloatingKind::Panel(PopupTarget::new(self.module_id, self.monitor_id.clone())),
+            kind: FloatingKind::Panel(self.target()),
             node: outcome.panel_layout(),
             anchor_rect: None,
             offset: None,

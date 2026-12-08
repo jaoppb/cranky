@@ -2,7 +2,7 @@
 //! places it on a module's surface.
 use crate::binary::BinaryData;
 use crate::geometry::{Position, Size};
-use crate::{ModuleId, MonitorId};
+use crate::{BarName, ModuleId, MonitorId};
 
 /// Pixels painted for one module on one monitor, sized in physical pixels, ready to copy into a shm
 /// buffer.
@@ -67,20 +67,36 @@ impl PlacedBuffer {
 /// latest one per module and monitor, and a popup composites one per embedded child.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModuleFrame {
+    bar: BarName,
     module_id: ModuleId,
     monitor_id: MonitorId,
     placed: PlacedBuffer,
 }
 
 impl ModuleFrame {
-    /// The frame `module_id` painted for `monitor_id`.
+    /// The frame `module_id` painted for `monitor_id`, for the bar `main` until
+    /// [`with_bar`](Self::with_bar) names another.
     #[must_use]
-    pub const fn new(module_id: ModuleId, monitor_id: MonitorId, placed: PlacedBuffer) -> Self {
+    pub fn new(module_id: ModuleId, monitor_id: MonitorId, placed: PlacedBuffer) -> Self {
         Self {
+            bar: BarName::main(),
             module_id,
             monitor_id,
             placed,
         }
+    }
+
+    /// Names the bar the module belongs to, whose surface on the monitor the frame is shown on.
+    #[must_use]
+    pub fn with_bar(mut self, bar: BarName) -> Self {
+        self.bar = bar;
+        self
+    }
+
+    /// The bar of the module that painted this frame.
+    #[must_use]
+    pub const fn bar(&self) -> &BarName {
+        &self.bar
     }
 
     /// The module that painted this frame: its frames replace each other under this id.

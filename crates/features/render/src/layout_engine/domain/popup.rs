@@ -6,7 +6,7 @@ use crate::vdom::domain::{ExclusiveZone, KeyboardInteractivity, PanelAnchor, Pan
 #[cfg(test)]
 use cranky_config::domain::MarginConfig;
 use cranky_primitives::geometry::Rect;
-use cranky_primitives::{ModuleId, MonitorId};
+use cranky_primitives::{BarName, ModuleId, MonitorId};
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
 use std::collections::HashSet;
@@ -15,18 +15,34 @@ use thiserror::Error;
 /// Identifies an open popup or panel by the module that owns it and the monitor it shows on.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct PopupTarget {
+    bar: BarName,
     module_id: ModuleId,
     monitor_id: MonitorId,
 }
 
 impl PopupTarget {
-    /// The target of the popup or panel `module_id` owns on `monitor_id`.
+    /// The target of the popup or panel `module_id` owns on `monitor_id`, in the bar `main` until
+    /// [`with_bar`](Self::with_bar) names another.
     #[must_use]
-    pub const fn new(module_id: ModuleId, monitor_id: MonitorId) -> Self {
+    pub fn new(module_id: ModuleId, monitor_id: MonitorId) -> Self {
         Self {
+            bar: BarName::main(),
             module_id,
             monitor_id,
         }
+    }
+
+    /// Names the bar the owner belongs to, whose surface on the monitor the popup opens from.
+    #[must_use]
+    pub fn with_bar(mut self, bar: BarName) -> Self {
+        self.bar = bar;
+        self
+    }
+
+    /// The bar of the module that owns the popup or panel.
+    #[must_use]
+    pub const fn bar(&self) -> &BarName {
+        &self.bar
     }
 
     /// The module that owns the popup or panel.
