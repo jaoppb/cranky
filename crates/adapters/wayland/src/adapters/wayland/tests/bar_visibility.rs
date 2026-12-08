@@ -1,0 +1,296 @@
+//! Hiding and showing bars: what the surface, the popups and the frames of a bar do when the bar
+//! states change, and which state a new bar starts in.
+
+use crate::adapters::wayland::command::SurfaceCommand;
+use crate::adapters::wayland::state::WaylandState;
+use crate::adapters::wayland::surface_handler::handle_cmd;
+use crate::adapters::wayland::tests::fixture::wire::{Request, id};
+use crate::adapters::wayland::tests::fixture::{Fake, solid};
+use crate::adapters::wayland::types::{ConfigureGate, Resume};
+use cranky_config::domain::{BarConfig, BarsConfig, Config, PopupEmbed, Visibility};
+use cranky_events::signals::{BarSite, BarState, BarStatesMap};
+use cranky_primitives::geometry::{Position, Size};
+use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
+use cranky_primitives::{BarName, ModuleId, MonitorId};
+use cranky_render::layout_engine::domain::{FloatingKind, PopupTarget};
+
+/// `wl_surface.{attach,commit}`.
+const ATTACH: u16 = 1;
+const COMMIT: u16 = 6;
+
+fn side() -> BarName {
+    BarName::new("side").expect("a valid bar name")
+}
+
+fn site(bar: &BarName) -> BarSite {
+    BarSite::new(bar.clone(), MonitorId::new("DP-1"))
+}
+
+fn states(entries: &[(&BarName, Visibility)]) -> BarStatesMap {
+    entries
+        .iter()
+        .map(|(bar, visibility)| (site(bar), BarState::new(*visibility)))
+        .collect()
+}
+
+/// A state with the shown bars `main` and `side` on DP-1.
+fn with_two_bars(fake: &Fake) -> WaylandState {
+    let mut state = fake.state(PopupEmbed::Composite);
+    state.bars.push(fake.bar_of((BarName::main(), "DP-1"), 1));
+    state.bars.push(fake.bar_of((side(), "DP-1"), 1));
+    state
+}
+
+fn frame_of(bar: &BarName, module: u32) -> SurfaceCommand {
+    let frame = ModuleFrame::new(
+        ModuleId::new(module),
+        MonitorId::new("DP-1"),
+        PlacedBuffer::new(Position::new(0, 0), solid(3, 2, [1; 4])),
+    );
+    SurfaceCommand::new(frame.with_bar(bar.clone()), None)
+}
+
+fn sent_to(requests: &[Request], surface: u32, opcode: u16) -> usize {
+    requests
+        .iter()
+        .filter(|request| request.object == surface && request.opcode == opcode)
+        .count()
+}
+
+/// Hiding unmaps the bar with an empty commit and leaves the other bar alone.
+#[test]
+fn hiding_a_bar_unmaps_only_that_bar() {
+    let fake = Fake::new();
+    let mut state = with_two_bars(&fake);
+    let (main_surface, side_surface) = (id(&state.bars[0].surface), id(&state.bars[1].surface));
+    fake.requests();
+
+    state.apply_bar_states(&states(&[(&side(), Visibility::Hidden)]));
+
+    let requests = fake.requests();
+    assert_eq!(state.bars[1].visibility, Visibility::Hidden);
+    assert_eq!(state.bars[0].visibility, Visibility::Shown);
+    let attach = requests
+        .iter()
+        .find(|request| request.object == side_surface && request.opcode == ATTACH)
+        .expect("an attach to the hidden bar");
+    assert_eq!(attach.arg, 0, "a null buffer unmaps the surface");
+    assert_eq!(sent_to(&requests, side_surface, COMMIT), 1);
+    assert_eq!(sent_to(&requests, main_surface, ATTACH), 0);
+    assert_eq!(sent_to(&requests, main_surface, COMMIT), 0);
+}
+
+/// Asking again for the state a bar is in does nothing.
+#[test]
+fn a_state_the_bar_is_already_in_sends_nothing() {
+    let fake = Fake::new();
+    let mut state = with_two_bars(&fake);
+    state.apply_bar_states(&states(&[(&side(), Visibility::Hidden)]));
+    fake.requests();
+
+    state.apply_bar_states(&states(&[(&side(), Visibility::Hidden)]));
+    state.apply_bar_states(&states(&[(&BarName::main(), Visibility::Shown)]));
+
+    assert_eq!(fake.requests().len(), 0);
+}
+
+/// Hiding closes the popups the bar owns and keeps those of other bars.
+#[test]
+fn hiding_a_bar_closes_its_popups_and_keeps_the_others() {
+    let fake = Fake::new();
+    let mut state = with_two_bars(&fake);
+    let popup_of = |bar: &BarName, module: u32| {
+        let target = PopupTarget::new(ModuleId::new(module), MonitorId::new("DP-1"));
+        FloatingKind::Popup(target.with_bar(bar.clone()))
+    };
+    for (bar, module) in [(side(), 5), (BarName::main(), 6)] {
+        let floating = fake.floating(Size::new(2, 2), solid(2, 2, [0; 4]));
+        state
+            .floating_surfaces
+            .insert(popup_of(&bar, module), floating);
+    }
+
+    state.apply_bar_states(&states(&[(&side(), Visibility::Hidden)]));
+
+    assert!(!state.floating_surfaces.contains_key(&popup_of(&side(), 5)));
+    assert!(
+        state
+            .floating_surfaces
+            .contains_key(&popup_of(&BarName::main(), 6))
+    );
+}
+
+/// A hidden bar takes no frame: the newest one of each module is held, not attached.
+#[test]
+fn a_hidden_bar_holds_the_newest_frame_of_each_module_instead_of_attaching_it() {
+    let fake = Fake::new();
+    let mut state = with_two_bars(&fake);
+    state.apply_bar_states(&states(&[(&side(), Visibility::Hidden)]));
+    let surface = id(&state.bars[1].surface);
+    fake.requests();
+
+    handle_cmd(&mut state, &fake.queue_handle, &frame_of(&side(), 2)).expect("held");
+    handle_cmd(&mut state, &fake.queue_handle, &frame_of(&side(), 2)).expect("held");
+    handle_cmd(&mut state, &fake.queue_handle, &frame_of(&side(), 3)).expect("held");
+
+    assert_eq!(state.bars[1].held.len(), 2);
+    assert_eq!(sent_to(&fake.requests(), surface, ATTACH), 0);
+    assert_eq!(
+        state.bars[1].shm_buffer.width(),
+        1,
+        "no buffer was made for it"
+    );
+}
+
+/// A state with `main` hidden after it was painted once, and what it held while hidden shown
+/// again but not yet configured.
+fn shown_again_awaiting_configure(fake: &Fake) -> (WaylandState, u32) {
+    let mut state = fake.state(PopupEmbed::Composite);
+    state.bars.push(fake.bar_of((BarName::main(), "DP-1"), 1));
+    let surface = id(&state.bars[0].surface);
+    let main = BarName::main();
+    state.apply_bar_states(&states(&[(&main, Visibility::Hidden)]));
+    handle_cmd(&mut state, &fake.queue_handle, &frame_of(&main, 2)).expect("held");
+    state.apply_bar_states(&states(&[(&main, Visibility::Shown)]));
+    (state, surface)
+}
+
+/// Showing waits for the compositor's configure, which attaches what the modules painted while
+/// the bar was hidden.
+#[test]
+fn showing_a_bar_attaches_nothing_before_its_configure() {
+    let fake = Fake::new();
+    let (mut state, surface) = shown_again_awaiting_configure(&fake);
+    let requests = fake.requests();
+
+    assert_eq!(state.bars[0].visibility, Visibility::Shown);
+    assert_eq!(state.bars[0].configure, ConfigureGate::Pending);
+    assert_eq!(
+        sent_to(&requests, surface, ATTACH),
+        1,
+        "only the unmapping attach"
+    );
+    handle_cmd(
+        &mut state,
+        &fake.queue_handle,
+        &frame_of(&BarName::main(), 3),
+    )
+    .expect("held");
+    assert_eq!(
+        state.bars[0].held.len(),
+        2,
+        "a frame before the configure is held too"
+    );
+    assert_eq!(sent_to(&fake.requests(), surface, ATTACH), 0);
+}
+
+/// Once configured, the bar shows the frame from before the hide and then the held ones.
+#[test]
+fn a_configured_bar_attaches_the_held_frames_after_the_old_one() {
+    let fake = Fake::new();
+    let (mut state, surface) = shown_again_awaiting_configure(&fake);
+    handle_cmd(
+        &mut state,
+        &fake.queue_handle,
+        &frame_of(&BarName::main(), 3),
+    )
+    .expect("held");
+    fake.requests();
+
+    fake.configure_bar(&mut state, Size::new(0, 0));
+
+    assert_eq!(state.bars[0].configure, ConfigureGate::Configured);
+    assert!(state.bars[0].held.is_empty());
+    assert_eq!(sent_to(&fake.requests(), surface, ATTACH), 3);
+    assert_eq!(state.bars[0].shm_buffer.width(), 3);
+    assert_eq!(state.bars[0].resume, Resume::Nothing);
+}
+
+/// Nothing repaints a bar whose modules did not change while it was hidden, so the frame it
+/// showed before is put back when it is configured again.
+#[test]
+fn showing_a_bar_puts_back_the_frame_it_showed_before_it_was_hidden() {
+    let fake = Fake::new();
+    let mut state = fake.state(PopupEmbed::Composite);
+    state.bars.push(fake.bar_of((BarName::main(), "DP-1"), 1));
+    let surface = id(&state.bars[0].surface);
+    handle_cmd(
+        &mut state,
+        &fake.queue_handle,
+        &frame_of(&BarName::main(), 2),
+    )
+    .expect("painted");
+    state.apply_bar_states(&states(&[(&BarName::main(), Visibility::Hidden)]));
+    state.apply_bar_states(&states(&[(&BarName::main(), Visibility::Shown)]));
+    fake.requests();
+
+    fake.configure_bar(&mut state, Size::new(0, 0));
+
+    let requests = fake.requests();
+    assert_eq!(sent_to(&requests, surface, ATTACH), 1);
+    assert_eq!(sent_to(&requests, surface, COMMIT), 1);
+}
+
+/// A bar that was never hidden puts nothing back when it is first configured.
+#[test]
+fn a_bar_that_was_never_hidden_attaches_nothing_when_configured() {
+    let fake = Fake::new();
+    let mut state = fake.state(PopupEmbed::Composite);
+    let mut bar = fake.bar_of((BarName::main(), "DP-1"), 1);
+    bar.configure = ConfigureGate::Pending;
+    let surface = id(&bar.surface);
+    state.bars.push(bar);
+    fake.requests();
+
+    fake.configure_bar(&mut state, Size::new(0, 0));
+
+    assert_eq!(sent_to(&fake.requests(), surface, ATTACH), 0);
+}
+
+fn config_with(bar: BarConfig) -> Config {
+    Config::default().with_bars(BarsConfig::new(vec![bar]))
+}
+
+/// A new bar starts as its config says, and hidden stays unmapped through its first configure.
+#[test]
+fn a_bar_configured_hidden_is_created_hidden_and_stays_unmapped() {
+    let fake = Fake::new();
+    let mut state = fake.state(PopupEmbed::Composite);
+    let hidden = BarConfig::named(side()).with_visible(Visibility::Hidden);
+    state
+        .hub
+        .config_tx()
+        .send(config_with(hidden))
+        .expect("config");
+    state.outputs.push(fake.output_info(7, "DP-1"));
+
+    state.create_bars(&fake.queue_handle).expect("created");
+    handle_cmd(&mut state, &fake.queue_handle, &frame_of(&side(), 2)).expect("held");
+
+    assert_eq!(state.bars[0].visibility, Visibility::Hidden);
+    assert_eq!(state.bars[0].held.len(), 1);
+}
+
+/// The published state wins over the config when a bar is created, which is how a reload keeps
+/// what a command did; with no entry the config decides.
+#[test]
+fn a_new_bar_takes_the_published_state_over_its_config() {
+    let fake = Fake::new();
+    let mut state = fake.state(PopupEmbed::Composite);
+    let hidden = BarConfig::named(side()).with_visible(Visibility::Hidden);
+    state
+        .hub
+        .config_tx()
+        .send(config_with(hidden))
+        .expect("config");
+    state.outputs.push(fake.output_info(7, "DP-1"));
+    state
+        .hub
+        .bars_tx()
+        .send(states(&[(&side(), Visibility::Shown)]))
+        .expect("states");
+
+    state.create_bars(&fake.queue_handle).expect("created");
+
+    assert_eq!(state.bars[0].visibility, Visibility::Shown);
+}

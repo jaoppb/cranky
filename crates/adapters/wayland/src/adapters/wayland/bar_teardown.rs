@@ -27,6 +27,23 @@ impl WaylandState {
     /// Destroys the bar at `index`: the popups and panels it owns on its output, the tooltip,
     /// then its module surfaces and its layer surface; its pointer routes go with it.
     fn destroy_bar_at(&mut self, index: usize) {
+        if self.bars.get(index).is_none() {
+            return;
+        }
+        self.close_floating_of(index);
+        let mut bar = self.bars.remove(index);
+        self.surface_to_id.remove(&bar.surface);
+        for (_, module_surface) in bar.module_surfaces.drain() {
+            self.surface_to_id.remove(&module_surface.surface);
+            module_surface.subsurface.destroy();
+            module_surface.surface.destroy();
+        }
+        bar.layer_surface.destroy();
+        bar.surface.destroy();
+    }
+
+    /// Closes the popups and panels the bar at `index` owns on its output, and the tooltip.
+    pub(super) fn close_floating_of(&mut self, index: usize) {
         let Some(bar) = self.bars.get(index) else {
             return;
         };
@@ -40,15 +57,6 @@ impl WaylandState {
             teardown_floating(self, &kind, TeardownCause::OwnerClosed);
         }
         teardown_floating(self, &FloatingKind::Tooltip, TeardownCause::OwnerClosed);
-        let mut bar = self.bars.remove(index);
-        self.surface_to_id.remove(&bar.surface);
-        for (_, module_surface) in bar.module_surfaces.drain() {
-            self.surface_to_id.remove(&module_surface.surface);
-            module_surface.subsurface.destroy();
-            module_surface.surface.destroy();
-        }
-        bar.layer_surface.destroy();
-        bar.surface.destroy();
     }
 }
 

@@ -1,5 +1,6 @@
 //! Tests of the Wayland adapter, sharing the compositor-less fixture in `fixture`.
 mod adapter;
+mod bar_visibility;
 mod create_bar;
 pub mod fixture;
 mod floating_anchor_popup;

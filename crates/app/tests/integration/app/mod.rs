@@ -34,6 +34,33 @@ impl RunningApp {
         Ok(Self { process, log })
     }
 
+    /// Runs `cranky <args>` against this app, as a user's keybind would, and returns its exit
+    /// status; it finds the app through the environment of the case, which is the sandbox's.
+    pub(crate) async fn command(&self, args: &[&str]) -> Outcome<std::process::ExitStatus> {
+        Command::new(env!("CARGO_BIN_EXE_cranky"))
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .await
+            .context("run a cranky command")
+    }
+
+    /// Waits until a screenshot no longer shows the app's bar: it is unmapped.
+    pub(crate) async fn until_bar_is_gone(&mut self, colour: Rgb, height: usize) -> Outcome {
+        within(
+            "the bar to leave the screen",
+            self.screenshots_until_gone(colour, height),
+        )
+        .await?
+    }
+
+    async fn screenshots_until_gone(&mut self, colour: Rgb, height: usize) -> Outcome {
+        while self.screenshot_shows(colour, height).await? {}
+        Ok(())
+    }
+
     /// Fails, with what the app logged, if it has already exited.
     fn ensure_running(&mut self) -> Outcome {
         let status = self.process.try_wait().context("poll the app")?;

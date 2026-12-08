@@ -5,6 +5,7 @@ use cranky_primitives::geometry::Position;
 use cranky_primitives::render::{ModuleFrame, RenderBuffer};
 use cranky_primitives::{BarName, ModuleId, MonitorId};
 
+#[derive(Clone)]
 pub(crate) struct SurfaceCommand {
     frame: ModuleFrame,
     parent: Option<SurfaceParent>,

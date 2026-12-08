@@ -8,7 +8,7 @@ use crate::composite::PointerTarget;
 use crate::ports::DisplayServerError;
 use cranky_env::domain::AppEnvironment;
 use cranky_events::core::SurfaceKind;
-use cranky_events::signals::SignalHub;
+use cranky_events::signals::{BarStatesMap, SignalHub};
 use cranky_primitives::geometry::{Scale, Size};
 use cranky_primitives::{BarName, ModuleId, MonitorId};
 use cranky_render::layout_engine::domain::{DisplayCommand, FloatingKind};
@@ -32,6 +32,8 @@ pub struct WaylandState {
     pub(crate) shm: Option<WlShm>,
     pub(crate) outputs: Vec<WaylandOutputInfo>,
     pub(crate) bars: Vec<WaylandBar>,
+    /// Follows the state of every bar, which the bars are mapped and unmapped to match.
+    pub(crate) bars_rx: tokio::sync::watch::Receiver<BarStatesMap>,
     pub(crate) seat: Option<WlSeat>,
     pub(crate) pointer: Option<WlPointer>,
     pub(crate) keyboard: KeyboardInput,
@@ -74,6 +76,7 @@ impl WaylandState {
         app_env: Arc<AppEnvironment>,
     ) -> Self {
         Self {
+            bars_rx: hub.bars_rx(),
             hub,
             compositor: None,
             subcompositor: None,

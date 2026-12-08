@@ -3,10 +3,10 @@
 use super::bar_geometry::{BarGeometry, ExclusiveEdge};
 use super::focus::monitor_focus;
 use super::state::{WaylandState, allocate_buffer, bound_global};
-use super::types::{ConfigureGate, WaylandBar, WaylandOutputInfo};
+use super::types::{ConfigureGate, Resume, WaylandBar, WaylandOutputInfo};
 use crate::adapters::shm::ShmSource;
 use crate::ports::DisplayServerError;
-use cranky_config::domain::{BarConfig, BarLayer, BarLength, BarSize, accepts_output};
+use cranky_config::domain::{BarConfig, BarLayer, BarLength, BarSize, Visibility, accepts_output};
 use std::collections::HashMap;
 use tracing::{debug, warn};
 use wayland_client::protocol::{
@@ -27,6 +27,7 @@ struct BarSpec {
     scale: i32,
     layer: Layer,
     geometry: BarGeometry,
+    visibility: Visibility,
     deferred: Vec<&'static str>,
 }
 
@@ -57,7 +58,6 @@ impl WaylandState {
     /// The bars that outputs accept and have not got, in the order they are opened.
     fn missing_bars(&self) -> Vec<BarSpec> {
         let config = self.hub.config_rx().borrow().clone();
-        let version = self.layer_shell.as_ref().map_or(0, Proxy::version);
         let named = self.outputs.iter().filter(|info| !info.name.is_empty());
         named
             .flat_map(|info| {
@@ -66,10 +66,18 @@ impl WaylandState {
                 bars.into_iter()
                     .filter(|bar| self.is_missing(bar, info))
                     .map(|bar| bar.resolve(&info.name, focus))
-                    .map(|resolved| BarSpec::new(resolved.bar(), info, version))
+                    .map(|resolved| self.spec_for(resolved.bar(), info))
                     .collect::<Vec<_>>()
             })
             .collect()
+    }
+
+    /// The surface `bar` gets on `info`'s output, starting in the state the bar states ask for.
+    fn spec_for(&self, bar: &BarConfig, info: &WaylandOutputInfo) -> BarSpec {
+        let version = self.layer_shell.as_ref().map_or(0, Proxy::version);
+        let mut spec = BarSpec::new(bar, info, version);
+        spec.visibility = self.desired_visibility(bar, &info.name);
+        spec
     }
 
     /// Whether `bar` accepts `info`'s output and has no surface on it yet.
@@ -100,6 +108,7 @@ impl BarSpec {
             scale: info.scale,
             layer: layer_of(bar.layer()),
             geometry: BarGeometry::from_bar(bar, shell_version),
+            visibility: bar.visible(),
             deferred: deferred_keys(bar),
         }
     }
@@ -129,6 +138,9 @@ impl BarGlobals<'_> {
             scale: spec.scale,
             module_surfaces: HashMap::new(),
             configure: ConfigureGate::Pending,
+            visibility: spec.visibility,
+            held: HashMap::new(),
+            resume: Resume::Nothing,
         })
     }
 

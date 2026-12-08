@@ -4,6 +4,7 @@ mod adapter;
 mod bar_geometry;
 mod bar_setup;
 mod bar_teardown;
+mod bar_visibility;
 pub mod command;
 mod dispatch_output;
 mod dispatch_pointer;
