@@ -1,6 +1,7 @@
 //! The wayland-client display server and its surface manager: the adapter that owns the connection
 //! and event queue, and the cloneable handle render pipelines submit buffers through.
 use super::command::SurfaceCommand;
+use super::focus::spawn_focus_watcher;
 use super::state::WaylandState;
 use crate::ports::DisplayServerError;
 use cranky_config::domain::Config;
@@ -59,6 +60,7 @@ impl WaylandAdapter {
         let socket = readiness_socket(&connection).map_err(|error| connection_failed(&error))?;
 
         let config_rx = hub.config_rx();
+        spawn_focus_watcher(hub.clone(), command_tx.clone());
         let state = WaylandState::new(hub, command_tx, app_env);
 
         let pending_surfaces = Arc::new(Mutex::new(HashMap::new()));

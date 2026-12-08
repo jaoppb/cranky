@@ -4,10 +4,10 @@ use std::collections::{BTreeMap, HashMap};
 
 use serde::Deserialize;
 
-use crate::domain::{self, CreatePartialRootConfigCommand};
+use crate::domain::{self, BarOverrides, BarRule, BarSize};
 use crate::ports::FontValidatorPort;
 use cranky_primitives::geometry::BarHeight;
-use cranky_primitives::{DynamicValue, ModuleName, ModuleOptions};
+use cranky_primitives::{DynamicValue, ModuleName, ModuleOptions, MonitorFocus};
 
 use super::bar::BarConfigDto;
 use super::bars::into_bars;
@@ -96,7 +96,6 @@ impl RootConfigDto {
             .with_height(BarHeight::new(self.height))
             .with_vertical_alignment(self.vertical_alignment.into_domain())
             .with_margin(self.margin.into_domain())
-            .with_unfocused(self.unfocused.map(PartialRootConfigDto::into_domain))
             .with_options(json_map_to_options(self.options))
     }
 }
@@ -121,25 +120,29 @@ impl VerticalAlignmentDto {
     }
 }
 
+/// The `[root.unfocused]` table. Its `vertical_alignment`, which nothing ever read, is still
+/// accepted and ignored so an old file loads.
 #[derive(Debug, Deserialize, Default)]
 struct PartialRootConfigDto {
     #[serde(default)]
     height: Option<u32>,
     #[serde(default)]
-    vertical_alignment: Option<VerticalAlignmentDto>,
-    #[serde(default)]
     margin: Option<PartialMarginConfigDto>,
 }
 
-impl PartialRootConfigDto {
-    #[must_use]
-    pub(crate) fn into_domain(self) -> domain::PartialRootConfig {
-        domain::PartialRootConfig::new(CreatePartialRootConfigCommand::new(
-            self.height.map(BarHeight::new),
-            self.vertical_alignment
-                .map(VerticalAlignmentDto::into_domain),
-            self.margin.map(PartialMarginConfigDto::into_domain),
-        ))
+impl RootConfigDto {
+    /// The rule `[root.unfocused]` stands for: its height as the bar's size and its margin, for a
+    /// monitor without focus. `None` when the file has no such table.
+    pub(super) fn unfocused_rule(&mut self) -> Option<BarRule> {
+        let unfocused = self.unfocused.take()?;
+        let mut overrides = BarOverrides::default();
+        if let Some(height) = unfocused.height {
+            overrides = overrides.with_size(BarSize::Pixels(height));
+        }
+        if let Some(margin) = unfocused.margin {
+            overrides = overrides.with_margin(margin.into_domain());
+        }
+        BarRule::new(None, Some(MonitorFocus::Unfocused), overrides)
     }
 }
 

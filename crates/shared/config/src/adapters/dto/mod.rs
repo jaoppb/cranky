@@ -4,6 +4,7 @@ mod bars;
 mod margin;
 mod module;
 pub mod root;
+mod rule;
 mod style;
 #[cfg(test)]
 mod tests;
@@ -13,6 +14,8 @@ mod tests_bars;
 mod tests_config;
 #[cfg(test)]
 mod tests_defaults;
+#[cfg(test)]
+mod tests_rules;
 
 #[cfg(test)]
 use margin::*;

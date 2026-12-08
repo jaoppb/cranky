@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use cranky_primitives::geometry::BarHeight;
 use cranky_primitives::{ModuleName, ModuleOptions};
 
+use super::bar_rule::BarRule;
 use super::bar_types::{
     BarAlign, BarLayer, BarLength, BarName, BarSize, DismissTrigger, Edge, Exclusivity,
     KeyboardMode, MonitorPatterns, Visibility,
@@ -36,7 +37,7 @@ pub struct BarConfig {
     modules: BTreeMap<String, ModuleOptions>,
     popup: ModuleOptions,
     animation: ModuleOptions,
-    rules: Vec<ModuleOptions>,
+    rules: Vec<BarRule>,
     legacy_root: Option<RootConfig>,
 }
 
@@ -114,7 +115,9 @@ impl BarConfig {
         self.module = module;
         self
     }
-    pub(crate) const fn with_margin(mut self, margin: MarginConfig) -> Self {
+    /// This bar with `margin` around its surface.
+    #[must_use]
+    pub const fn with_margin(mut self, margin: MarginConfig) -> Self {
         self.margin = margin;
         self
     }
@@ -122,11 +125,15 @@ impl BarConfig {
         self.visible = visible;
         self
     }
-    pub(crate) const fn with_keyboard(mut self, keyboard: KeyboardMode) -> Self {
+    /// This bar taking keyboard focus as `keyboard` says.
+    #[must_use]
+    pub const fn with_keyboard(mut self, keyboard: KeyboardMode) -> Self {
         self.keyboard = keyboard;
         self
     }
-    pub(crate) fn with_dismiss(mut self, dismiss: Vec<DismissTrigger>) -> Self {
+    /// This bar closed by `dismiss`.
+    #[must_use]
+    pub fn with_dismiss(mut self, dismiss: Vec<DismissTrigger>) -> Self {
         self.dismiss = dismiss;
         self
     }
@@ -146,7 +153,9 @@ impl BarConfig {
         self.animation = animation;
         self
     }
-    pub(crate) fn with_rules(mut self, rules: Vec<ModuleOptions>) -> Self {
+    /// This bar with `rules` as its `[[bar.<name>.rule]]` entries, in file order.
+    #[must_use]
+    pub fn with_rules(mut self, rules: Vec<BarRule>) -> Self {
         self.rules = rules;
         self
     }
@@ -300,9 +309,9 @@ impl BarConfig {
     pub const fn animation(&self) -> &ModuleOptions {
         &self.animation
     }
-    /// The `[[bar.<name>.rule]]` tables in file order, untyped until #226.
+    /// The `[[bar.<name>.rule]]` entries in file order.
     #[must_use]
-    pub fn rules(&self) -> &[ModuleOptions] {
+    pub fn rules(&self) -> &[BarRule] {
         &self.rules
     }
 }

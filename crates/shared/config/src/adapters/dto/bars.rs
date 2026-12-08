@@ -19,7 +19,7 @@ pub(super) fn into_bars(
     root: Option<RootConfigDto>,
     bars: BTreeMap<String, BarConfigDto>,
 ) -> Result<BarsConfig, Vec<BarConfigError>> {
-    let Some(root) = root else {
+    let Some(mut root) = root else {
         return declared_bars(bars);
     };
     if !bars.is_empty() {
@@ -28,9 +28,10 @@ pub(super) fn into_bars(
         return Err(errors);
     }
     log_root_deprecated();
-    Ok(BarsConfig::new(vec![BarConfig::from_root(
-        root.into_domain(),
-    )]))
+    let rules = root.unfocused_rule().into_iter().collect();
+    Ok(BarsConfig::new(vec![
+        BarConfig::from_root(root.into_domain()).with_rules(rules),
+    ]))
 }
 
 /// The bars of the `[bar.<name>]` tables, every error of every table collected.

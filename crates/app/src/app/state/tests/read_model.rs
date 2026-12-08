@@ -1,10 +1,12 @@
 //! How the read model lays out the bar's slots.
 
 use cranky_config::domain::{
-    Config, CreatePartialRootConfigCommand, PartialRootConfig, RootConfig,
+    BarConfig, BarOverrides, BarRule, BarSize, BarsConfig, Config, RootConfig,
 };
-use cranky_primitives::geometry::{BarHeight, BarWidth, Size};
-use cranky_primitives::{DynamicValue, ModuleId, ModuleName, ModuleOptions, MonitorId};
+use cranky_primitives::geometry::{BarWidth, Size};
+use cranky_primitives::{
+    DynamicValue, ModuleId, ModuleName, ModuleOptions, MonitorFocus, MonitorId,
+};
 use cranky_wayland::domain::AppReadModel;
 use cranky_wayland::ports::MonitorBar;
 use std::collections::HashMap;
@@ -56,15 +58,11 @@ fn read_model_with(config: Config, modules: &[(&str, u32, Size)]) -> AppReadMode
 
 #[test]
 fn test_calculate_layout_unfocused() {
-    let unfocused = PartialRootConfig::new(CreatePartialRootConfigCommand::new(
-        Some(BarHeight::new(20)),
-        None,
-        None,
-    ));
-    let root_config = RootConfig::default()
-        .with_unfocused(Some(unfocused))
-        .with_options(slots(&[("center", &["clock"])]));
-    let config = Config::default().with_root(root_config);
+    let overrides = BarOverrides::default().with_size(BarSize::Pixels(20));
+    let rule = BarRule::new(None, Some(MonitorFocus::Unfocused), overrides).expect("a rule");
+    let root_config = RootConfig::default().with_options(slots(&[("center", &["clock"])]));
+    let bar_config = BarConfig::from_root(root_config).with_rules(vec![rule]);
+    let config = Config::default().with_bars(BarsConfig::new(vec![bar_config.clone()]));
     let read_model = read_model_with(config.clone(), &[("clock", 1, Size::new(50, 10))]);
     let bar = MonitorBar::new(MonitorId::new("DP-1"), BarWidth::new(1920));
 
@@ -74,8 +72,9 @@ fn test_calculate_layout_unfocused() {
     // height 30, available height = 30, module height = 10, y should be (30 - 10) / 2 = 10
     assert_eq!(layouts_focused[0].bounds().position().y(), 10);
 
-    // 2. Calculate with unfocused config
-    let layouts_unfocused = read_model.calculate_layout(&bar, &config.root().as_unfocused());
+    // 2. Calculate with the config the unfocused rule gives the bar
+    let unfocused = bar_config.resolve("DP-1", MonitorFocus::Unfocused);
+    let layouts_unfocused = read_model.calculate_layout(&bar, &unfocused.bar().as_root());
     assert_eq!(layouts_unfocused.len(), 1);
     // height 20, available height = 20, module height = 10, y should be (20 - 10) / 2 = 5
     assert_eq!(layouts_unfocused[0].bounds().position().y(), 5);

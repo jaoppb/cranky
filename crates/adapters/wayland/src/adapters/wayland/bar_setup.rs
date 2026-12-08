@@ -1,6 +1,7 @@
 //! A bar's layer surface: which outputs get one, how it is opened, and the
 //! geometry it reserves on its output.
 use super::bar_geometry::{BarGeometry, ExclusiveEdge};
+use super::focus::monitor_focus;
 use super::state::{WaylandState, allocate_buffer, bound_global};
 use super::types::{ConfigureGate, WaylandBar, WaylandOutputInfo};
 use crate::adapters::shm::ShmSource;
@@ -61,9 +62,11 @@ impl WaylandState {
         named
             .flat_map(|info| {
                 let bars = config.bars().in_creation_order();
+                let focus = monitor_focus(&self.hub, &info.name);
                 bars.into_iter()
                     .filter(|bar| self.is_missing(bar, info))
-                    .map(|bar| BarSpec::new(bar, info, version))
+                    .map(|bar| bar.resolve(&info.name, focus))
+                    .map(|resolved| BarSpec::new(resolved.bar(), info, version))
                     .collect::<Vec<_>>()
             })
             .collect()
@@ -95,8 +98,8 @@ impl BarSpec {
             output: info.output.clone(),
             name: info.name.clone(),
             scale: info.scale,
-            layer: layer_of(bar),
-            geometry: BarGeometry::from_bar(bar, &bar.as_root(), shell_version),
+            layer: layer_of(bar.layer()),
+            geometry: BarGeometry::from_bar(bar, shell_version),
             deferred: deferred_keys(bar),
         }
     }
@@ -121,6 +124,8 @@ impl BarGlobals<'_> {
             width: size.width(),
             height: size.height(),
             geometry: spec.geometry,
+            layer: spec.bar.layer(),
+            skipped_rules: Vec::new(),
             scale: spec.scale,
             module_surfaces: HashMap::new(),
             configure: ConfigureGate::Pending,
@@ -150,9 +155,9 @@ impl BarGlobals<'_> {
     }
 }
 
-/// The layer-shell layer `bar` is drawn on.
-const fn layer_of(bar: &BarConfig) -> Layer {
-    match bar.layer() {
+/// The layer-shell layer a bar on `layer` is drawn on.
+pub(super) const fn layer_of(layer: BarLayer) -> Layer {
+    match layer {
         BarLayer::Background => Layer::Background,
         BarLayer::Bottom => Layer::Bottom,
         BarLayer::Top => Layer::Top,

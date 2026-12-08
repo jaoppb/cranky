@@ -86,9 +86,12 @@ fn config_dto_carries_every_table_into_the_domain() {
 fn config_dto_carries_the_unfocused_root_table_into_the_domain() {
     let config = parse_config(FULL_CONFIG).unwrap();
 
-    let unfocused = config.root().as_unfocused();
-    assert_eq!(unfocused.height().value(), 24);
-    assert_eq!(sides(unfocused.margin()), [5, 6, 7, 8]);
+    let resolved = config
+        .bars()
+        .running()
+        .resolve("DP-1", cranky_primitives::MonitorFocus::Unfocused);
+    assert_eq!(resolved.bar().as_root().height().value(), 24);
+    assert_eq!(sides(resolved.bar().as_root().margin()), [5, 6, 7, 8]);
 }
 
 #[test]

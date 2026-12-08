@@ -14,6 +14,7 @@ mod display_server;
 mod floating_anchor;
 mod floating_lifecycle;
 mod floating_surface;
+mod focus;
 mod input_region;
 pub mod keyboard;
 pub mod pointer_grab;

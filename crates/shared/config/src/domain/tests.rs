@@ -64,9 +64,6 @@ fn test_root_config_defaults() {
     assert_eq!(root.name().as_str(), "bar");
     assert_eq!(root.height().value(), 30);
     assert_eq!(root.vertical_alignment(), VerticalAlignment::Center);
-
-    let unfocused = root.as_unfocused();
-    assert_eq!(unfocused.height().value(), 30);
 }
 
 #[test]
