@@ -197,9 +197,9 @@ fn test_a_module_without_a_script_and_an_unknown_engine_are_problems() {
 
     assert_eq!(
         subjects(&problems),
-        [("module", "clock"), ("module", "ghost")]
+        [("module", "ghost"), ("module", "clock")]
     );
-    assert_eq!(problems[1]["message"], "no script found");
+    assert_eq!(problems[0]["message"], "no script found");
 }
 
 #[test]
@@ -345,7 +345,7 @@ fn test_a_text_line_names_kind_subject_message_and_file_and_json_has_a_null_path
 }
 
 #[test]
-fn test_the_modules_checked_are_the_root_then_the_enabled_ones_by_name_then_section_names() {
+fn test_the_modules_checked_are_the_root_then_the_section_names_then_the_unplaced_enabled_ones() {
     let home = TestHome::new("check-configured");
     write(
         &user_file(&home, "config.toml"),
@@ -360,5 +360,5 @@ fn test_the_modules_checked_are_the_root_then_the_enabled_ones_by_name_then_sect
         .map(|module| module.name().as_str().to_owned())
         .collect();
 
-    assert_eq!(names, ["top", "alpha", "zeta", "off", "beta"]);
+    assert_eq!(names, ["top", "zeta", "off", "beta", "alpha"]);
 }

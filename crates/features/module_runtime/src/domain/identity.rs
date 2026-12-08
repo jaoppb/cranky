@@ -1,6 +1,7 @@
 //! Who a module actor is: its `ModuleId`, the parent that embedded it, its instance id and the
 //! surface it was embedded on.
-use cranky_primitives::{LayoutSurface, ModuleId, ModuleInstanceId};
+use cranky_config::domain::MonitorPatterns;
+use cranky_primitives::{BarName, LayoutSurface, ModuleId, ModuleInstanceId};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ModuleIdentity {
@@ -13,16 +14,22 @@ pub(crate) struct ModuleIdentity {
     /// the actor's whole life: identity is per embedding site (decision 5),
     /// so a site never changes which surface it belongs to.
     surface: LayoutSurface,
+    /// The bar the module belongs to: the key of every module it embeds names it too.
+    bar: BarName,
+    /// The outputs the module's bar accepts; `None` accepts every output.
+    monitors: Option<MonitorPatterns>,
 }
 
 impl ModuleIdentity {
     #[must_use]
-    pub(crate) const fn new(id: ModuleId) -> Self {
+    pub(crate) fn new(id: ModuleId) -> Self {
         Self {
             id,
             parent_id: None,
             instance_id: None,
             surface: LayoutSurface::Bar,
+            bar: BarName::main(),
+            monitors: None,
         }
     }
 
@@ -43,6 +50,28 @@ impl ModuleIdentity {
     pub(crate) const fn with_surface(mut self, surface: LayoutSurface) -> Self {
         self.surface = surface;
         self
+    }
+
+    #[must_use]
+    pub(crate) fn with_bar(mut self, bar: BarName) -> Self {
+        self.bar = bar;
+        self
+    }
+
+    #[must_use]
+    pub(crate) fn with_monitors(mut self, monitors: Option<MonitorPatterns>) -> Self {
+        self.monitors = monitors;
+        self
+    }
+
+    #[must_use]
+    pub(crate) const fn bar(&self) -> &BarName {
+        &self.bar
+    }
+
+    #[must_use]
+    pub(crate) const fn monitors(&self) -> Option<&MonitorPatterns> {
+        self.monitors.as_ref()
     }
 
     #[must_use]

@@ -13,7 +13,8 @@ use cranky_primitives::geometry::{Position, Size};
 use cranky_primitives::{ChildModuleLayout, ChildReport, MonitorId};
 use cranky_render::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode, StyledNode};
 use cranky_render::layout_engine::ports::LayoutEnginePort;
-use cranky_render::vdom::domain::VNode;
+use cranky_render::vdom::domain::styling_bridge::StylePass;
+use cranky_render::vdom::domain::{VNode, substitute_failed_modules};
 
 /// Records what this layout reports to its embedder and returns the change,
 /// if any: the unpinned size, not the pinned one (the embedder sizes the host
@@ -81,12 +82,13 @@ fn resolve_styles<F: CanvasFactory, E: LayoutEnginePort>(
     vdom: &VNode,
     ctx: &LayoutContext<'_, F, E>,
 ) -> StyledNode {
+    let pass = StylePass::new(ctx.style_resolver, ctx.bar)
+        .with_interaction(ctx.interaction_context.as_ref());
     if ctx.child_errors.is_empty() {
-        vdom.resolve_styles(ctx.style_resolver, ctx.interaction_context.as_ref())
+        vdom.resolve_styles(&pass)
     } else {
-        let substituted =
-            cranky_render::vdom::domain::substitute_failed_modules(vdom, ctx.child_errors);
-        substituted.resolve_styles(ctx.style_resolver, ctx.interaction_context.as_ref())
+        let substituted = substitute_failed_modules(vdom, ctx.bar, ctx.child_errors);
+        substituted.resolve_styles(&pass)
     }
 }
 

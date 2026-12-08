@@ -146,11 +146,9 @@ impl<M: TextMeasurer> TextMeasurer for ModuleSizeMeasurer<'_, M> {
     }
 
     fn measure_module(&self, key: &ModuleKey) -> Option<Size> {
-        let size = self.child_sizes.and_then(|sizes| {
-            sizes
-                .get_by_name_or_key(key.name(), key.instance_id())
-                .copied()
-        });
+        let size = self
+            .child_sizes
+            .and_then(|sizes| sizes.get_by_key_or_bare(key).copied());
         tracing::trace!(
             ?key,
             ?size,

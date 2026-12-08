@@ -88,6 +88,13 @@ impl ModuleConfig {
         self
     }
 
+    /// This entry with `options` in place of its own.
+    #[must_use]
+    pub fn with_options(mut self, options: ModuleOptions) -> Self {
+        self.options = options;
+        self
+    }
+
     /// The module's name.
     #[must_use]
     pub const fn name(&self) -> &ModuleName {

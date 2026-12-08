@@ -148,8 +148,8 @@ pub trait ModuleRegistryPort<
         setup: ModuleSetup<'_, Fact, LS, DS, US>,
     ) -> Result<std::collections::HashMap<ModuleId, Snd>, RegistryLoadError>;
 
-    /// The module the bar itself runs as, if one is loaded.
-    fn root_module(&self) -> Option<ModuleId>;
+    /// The module each bar itself runs as, by bar name.
+    fn root_modules(&self) -> &std::collections::BTreeMap<cranky_primitives::BarName, ModuleId>;
     /// The id of every loaded module.
     fn module_ids(&self) -> &[ModuleId];
     /// Derived on the fly from each site's `ModuleKey` — there is no

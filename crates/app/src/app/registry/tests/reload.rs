@@ -7,7 +7,7 @@ use super::{
 use cranky_config::domain::{Config, EngineId, EngineSelection, ModuleConfig};
 use cranky_events::signals::SignalKind;
 use cranky_module_runtime::ports::{LazySite, ModuleRegistryPort, ModuleSetup, RegistryLoadError};
-use cranky_primitives::{LayoutSurface, ModuleId, ModuleKey, ModuleName, ModuleOptions};
+use cranky_primitives::{LayoutSurface, ModuleId, ModuleName, ModuleOptions};
 use cranky_render::styling::domain::StyleSheetName;
 
 /// Bug A regression: `reload_module` used to rebuild a reloaded
@@ -70,7 +70,7 @@ fn a_reload_rebuilds_each_site_of_the_module_and_records_its_styles_and_signals(
         let clock = ModuleName::new("clock");
         // A second site of the same module, embedded lazily under the first one.
         let configured = registry.name_to_ids[&clock][0];
-        let nested = LazySite::new(configured, ModuleKey::from_name(clock.clone()));
+        let nested = LazySite::new(configured, crate::app::test_fakes::main_key(clock.clone()));
         registry
             .spawn_module(nested, ModuleSetup::new(&config, &deps))
             .unwrap();

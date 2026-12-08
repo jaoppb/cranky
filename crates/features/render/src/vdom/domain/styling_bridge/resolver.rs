@@ -9,6 +9,7 @@ use crate::styling::domain::{
 };
 use crate::styling::ports::StyleResolverPort;
 use crate::vdom::domain::{InteractionContext, NodePath, SurfaceSpace, VNode, VNodeKind};
+use cranky_primitives::BarName;
 
 /// One surface tree's styling pass: the resolver every node's CSS comes from, the raw
 /// interaction context (so a floating child can re-resolve its own `ResolvedInteraction` against
@@ -17,6 +18,7 @@ use crate::vdom::domain::{InteractionContext, NodePath, SurfaceSpace, VNode, VNo
 #[derive(Clone, Copy)]
 struct SurfacePass<'a> {
     resolver: &'a dyn StyleResolverPort,
+    bar: &'a BarName,
     ctx: Option<&'a InteractionContext>,
     resolved: Option<&'a ResolvedInteraction>,
 }
@@ -47,19 +49,64 @@ struct ParentSite<'a> {
     inherited: &'a InheritedStyle,
 }
 
-impl VNode {
-    /// Resolves the style of this node and everything under it with `resolver`.
+/// What one module's styling pass resolves with.
+///
+/// The resolver its CSS comes from, the bar the module belongs to (every module node it embeds is
+/// keyed with it) and, when there is one, the pointer interaction that drives pseudo-classes.
+#[derive(Clone, Copy)]
+pub struct StylePass<'a> {
+    resolver: &'a dyn StyleResolverPort,
+    bar: &'a BarName,
+    interaction: Option<&'a InteractionContext>,
+}
+
+impl std::fmt::Debug for StylePass<'_> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("StylePass")
+            .field("bar", &self.bar)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<'a> StylePass<'a> {
+    /// A pass for a module of `bar` whose CSS `resolver` resolves, with no interaction.
     #[must_use]
-    pub fn resolve_styles(
-        &self,
-        resolver: &dyn StyleResolverPort,
-        interaction: Option<&InteractionContext>,
-    ) -> StyledNode {
+    pub const fn new(resolver: &'a dyn StyleResolverPort, bar: &'a BarName) -> Self {
+        Self {
+            resolver,
+            bar,
+            interaction: None,
+        }
+    }
+
+    /// A pass for a module of the `main` bar, which is what a test of the styling alone needs.
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn for_main_bar(resolver: &'a dyn StyleResolverPort) -> Self {
+        static MAIN: std::sync::LazyLock<BarName> = std::sync::LazyLock::new(BarName::main);
+        Self::new(resolver, &MAIN)
+    }
+
+    /// This pass with the pointer `interaction` that drives `:hover`, `:active` and `:focus`.
+    #[must_use]
+    pub const fn with_interaction(mut self, interaction: Option<&'a InteractionContext>) -> Self {
+        self.interaction = interaction;
+        self
+    }
+}
+
+impl VNode {
+    /// Resolves the style of this node and everything under it as `pass` says.
+    #[must_use]
+    pub fn resolve_styles(&self, pass: &StylePass<'_>) -> StyledNode {
+        let interaction = pass.interaction;
         let resolved_interaction =
             interaction.map(|ctx| ResolvedInteraction::resolve(self, SurfaceSpace::Bar, ctx));
         self.resolve_styles_recursive(
             SurfacePass {
-                resolver,
+                resolver: pass.resolver,
+                bar: pass.bar,
                 ctx: interaction,
                 resolved: resolved_interaction.as_ref(),
             },
@@ -89,6 +136,7 @@ impl VNode {
             self,
             site.path,
             StyledParts {
+                bar: pass.bar,
                 style,
                 floating,
                 children,

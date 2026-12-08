@@ -1,3 +1,4 @@
+use super::StylePass;
 use crate::layout_engine::domain::StyledNode;
 use crate::styling::domain::{ElementQuery, InheritedStyle};
 use crate::styling::ports::StyleResolverPort;
@@ -53,7 +54,8 @@ fn test_resolve_styles_interaction_propagation() {
         MonitorFocus::Focused,
     );
 
-    let styled = root.resolve_styles(&resolver, Some(&interaction));
+    let styled = root
+        .resolve_styles(&StylePass::for_main_bar(&resolver).with_interaction(Some(&interaction)));
     assert_eq!(styled.path(), &NodePath::root_in(SurfaceSpace::Bar));
 
     let StyledNode::Flex { children, .. } = styled else {
@@ -84,7 +86,7 @@ fn test_vnode_with_popup_and_style_resolution() {
     assert_eq!(button.popup().unwrap().content(), &popup_content);
 
     let resolver = MockResolver;
-    let styled = button.resolve_styles(&resolver, None);
+    let styled = button.resolve_styles(&StylePass::for_main_bar(&resolver));
     assert!(styled.popup().is_some());
 }
 
@@ -101,7 +103,7 @@ fn test_vnode_grid_creation_and_resolution() {
     assert_eq!(shape, (NodeTag::Grid, true, 2));
 
     let resolver = MockResolver;
-    let styled = grid_node.resolve_styles(&resolver, None);
+    let styled = grid_node.resolve_styles(&StylePass::for_main_bar(&resolver));
     let StyledNode::Grid {
         children, style, ..
     } = styled

@@ -86,7 +86,7 @@ fn module(name: &str) -> VNode {
 
 /// The hub's entry for a failed child `name` embedded by module `parent`.
 fn failed_child(parent: u32, name: &str) -> (ModuleSite, String) {
-    let key = ModuleKey::from_name(ModuleName::new(name));
+    let key = ModuleKey::from_name(cranky_primitives::BarName::main(), ModuleName::new(name));
     let site = ModuleSite::new(Some(ModuleId::new(parent)), key);
     (site, "failed".to_string())
 }

@@ -59,7 +59,7 @@ type ParentLookup = Box<dyn Fn(ModuleId) -> Option<ModuleId> + Send + Sync>;
 /// from `style_users`. `calls` keeps every `clear`, `load`, `spawn_all` and
 /// `reload <name>` call, in order.
 pub(super) struct FakeRegistry {
-    pub(crate) root_module: Option<ModuleId>,
+    pub(crate) root_modules: std::collections::BTreeMap<cranky_primitives::BarName, ModuleId>,
     pub(crate) module_ids: Vec<ModuleId>,
     pub(crate) module_names: HashMap<ModuleId, ModuleName>,
     pub(crate) name_to_ids: HashMap<ModuleName, Vec<ModuleId>>,
@@ -80,7 +80,7 @@ pub(super) struct FakeRegistry {
 impl Default for FakeRegistry {
     fn default() -> Self {
         Self {
-            root_module: None,
+            root_modules: std::collections::BTreeMap::new(),
             module_ids: Vec::new(),
             module_names: HashMap::new(),
             name_to_ids: HashMap::new(),
@@ -152,8 +152,8 @@ impl
             .collect())
     }
 
-    fn root_module(&self) -> Option<ModuleId> {
-        self.root_module
+    fn root_modules(&self) -> &std::collections::BTreeMap<cranky_primitives::BarName, ModuleId> {
+        &self.root_modules
     }
 
     fn module_ids(&self) -> &[ModuleId] {
@@ -288,4 +288,9 @@ impl SniPort for FakeSni {
     ) -> Result<(), SniPortError> {
         Ok(())
     }
+}
+
+/// The key of the only instance of the module `name` in the `main` bar.
+pub(super) fn main_key(name: impl Into<ModuleName>) -> ModuleKey {
+    ModuleKey::from_name(cranky_primitives::BarName::main(), name)
 }

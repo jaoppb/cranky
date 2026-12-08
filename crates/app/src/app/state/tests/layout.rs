@@ -12,7 +12,7 @@ use cranky_events::signals::SignalHub;
 use cranky_module_runtime::ports::LayoutEvent;
 use cranky_primitives::geometry::{Scale, Size};
 use cranky_primitives::layout::ChildSizesMap;
-use cranky_primitives::{ChildReport, LayoutSurface, ModuleId, ModuleKey, ModuleName, MonitorId};
+use cranky_primitives::{ChildReport, LayoutSurface, ModuleId, ModuleName, MonitorId};
 use cranky_test_utils::capture_logs;
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
@@ -170,7 +170,10 @@ fn test_handle_container_layouts_suspends_child_whose_site_closed() {
 /// A registry that knows `clock` as module `id`, by its key.
 fn keyed_clock(id: ModuleId) -> FakeRegistry {
     let mut registry = FakeRegistry::default();
-    registry.module_keys = HashMap::from([(id, ModuleKey::from_name(ModuleName::new("clock")))]);
+    registry.module_keys = HashMap::from([(
+        id,
+        crate::app::test_fakes::main_key(ModuleName::new("clock")),
+    )]);
     registry
 }
 
@@ -179,7 +182,7 @@ fn reported_clock(hub: &SignalHub, monitor: &str) -> Option<ChildReport> {
     let sizes = hub.module_sizes_rx().borrow().clone();
     let on_monitor = sizes.get(&MonitorId::new(monitor))?;
     on_monitor
-        .report_by_name_or_key(&ModuleName::new("clock"), None)
+        .report_by_key_or_bare(&crate::app::test_fakes::main_key(ModuleName::new("clock")))
         .copied()
 }
 

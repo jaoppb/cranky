@@ -187,7 +187,7 @@ impl<
     /// The read model of the modules `registry` just loaded from `config`, with no size reported
     /// and no layout computed yet.
     fn read_model_of(registry: &R, config: Config) -> AppReadModel {
-        let mut model = AppReadModel::new(config, registry.root_module());
+        let mut model = AppReadModel::new(config, registry.root_modules().clone());
         model.set_module_ids(registry.module_ids().to_vec());
         model.set_module_names(registry.module_names());
         model.set_name_to_ids(registry.name_to_ids().clone());
@@ -702,7 +702,8 @@ impl<
     /// Takes the registry's root module and module lists into the read model after it reloaded,
     /// and spawns every module again.
     fn adopt_reloaded_registry(&mut self) {
-        self.read_model.set_root_module(self.registry.root_module());
+        self.read_model
+            .set_root_modules(self.registry.root_modules().clone());
         self.refresh_module_lists();
         self.layout_senders = self.registry.spawn_all(&self.deps);
     }

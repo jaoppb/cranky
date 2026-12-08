@@ -641,6 +641,7 @@ fn bench_scripting(criterion: &mut Criterion) {
 /// monitor, the differ and a resolver that gives every node the same style.
 struct PipelineFixture {
     monitor_id: MonitorId,
+    bar: cranky_primitives::BarName,
     module: BenchMockModule,
     vdom_diff: DefaultVdomDiffAdapter,
     style_resolver: StaticStyleResolver,
@@ -654,6 +655,7 @@ impl PipelineFixture {
         computed_style.set_align_items(AlignItems::Center);
         Self {
             monitor_id: MonitorId::new("DP-1"),
+            bar: cranky_primitives::BarName::main(),
             module: BenchMockModule {
                 vnode: create_test_vnode_tree(2, 3, "pipe"),
             },
@@ -693,6 +695,7 @@ macro_rules! layout_context {
     ($fixture:expr, $child_errors:expr, $canvas_factory:expr, $engines:expr) => {
         LayoutContext {
             monitor_id: &$fixture.monitor_id,
+            bar: &$fixture.bar,
             scale: Scale::new(1.0),
             style_resolver: &$fixture.style_resolver,
             child_errors: $child_errors,

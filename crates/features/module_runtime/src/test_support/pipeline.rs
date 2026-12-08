@@ -59,6 +59,10 @@ impl cranky_render::styling::ports::StyleResolverPort for MockStyleResolver {
     }
 }
 
+/// The bar every fixture context belongs to.
+static MAIN_BAR: std::sync::LazyLock<cranky_primitives::BarName> =
+    std::sync::LazyLock::new(cranky_primitives::BarName::main);
+
 /// Owns everything a `LayoutContext` borrows, so a test builds one per render in one call:
 /// scale 1, no bounds, constraint, child sizes or interaction, which the test then sets.
 #[derive(Debug, Default)]
@@ -80,6 +84,7 @@ impl<E: cranky_render::layout_engine::ports::LayoutEnginePort> PipelineFixture<E
     ) -> crate::domain::LayoutContext<'a, MockCanvasFactory, E> {
         crate::domain::LayoutContext {
             monitor_id,
+            bar: &MAIN_BAR,
             scale: Scale::new(1.0),
             style_resolver: &self.resolver,
             child_errors: &self.child_errors,

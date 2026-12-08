@@ -4,7 +4,8 @@
 use super::*;
 use cranky_config::domain::{Config, EngineId, EngineSelection, ModuleConfig};
 use cranky_events::signals::{SignalHub, SignalKind};
-use cranky_primitives::{FunctionName, ModuleOptions, MonitorId};
+use cranky_primitives::{BarName, FunctionName, ModuleOptions, MonitorId};
+use cranky_render::vdom::domain::styling_bridge::StylePass;
 use cranky_render::vdom::domain::{NodeTag, VNode, VNodeKind};
 use cranky_test_utils::TestHome;
 use std::fs;
@@ -731,7 +732,8 @@ fn lay_out_calendar(
     // 2026-10-15T12:00:00Z
     refresh_time(cal.as_mut(), 1_792_065_600);
 
-    let styled = render_on(cal.as_ref(), "DP-1").resolve_styles(resolver, None);
+    let styled =
+        render_on(cal.as_ref(), "DP-1").resolve_styles(&StylePass::new(resolver, &BarName::main()));
     let mut engine = TaffyLayoutAdapter::new();
     engine
         .calculate_layout(

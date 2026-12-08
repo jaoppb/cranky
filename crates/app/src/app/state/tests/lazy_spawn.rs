@@ -29,7 +29,7 @@ fn test_ensure_lazy_spawn_refreshes_the_module_lists_of_the_read_model() {
             app.registry.module_names = HashMap::from([(ModuleId::new(7), calendar.clone())]);
             app.registry.name_to_ids = HashMap::from([(calendar.clone(), vec![ModuleId::new(7)])]);
             app.registry.module_keys =
-                HashMap::from([(ModuleId::new(7), ModuleKey::from_name(calendar))]);
+                HashMap::from([(ModuleId::new(7), crate::app::test_fakes::main_key(calendar))]);
 
             let site = laid_out(key("calendar"), 0, LayoutSurface::Bar);
             app.handle_container_layouts(
@@ -46,7 +46,7 @@ fn test_ensure_lazy_spawn_refreshes_the_module_lists_of_the_read_model() {
 
     assert_eq!(
         logs.lines().collect::<Vec<_>>(),
-        [" INFO cranky::app::state: Lazily spawned module module=calendar parent=1 id=7"]
+        [" INFO cranky::app::state: Lazily spawned module module=main/calendar parent=1 id=7"]
     );
 }
 
@@ -68,7 +68,7 @@ fn test_ensure_lazy_spawn_logs_a_failed_spawn() {
     assert_eq!(
         logs.lines().collect::<Vec<_>>(),
         [
-            " WARN cranky::app::state: Lazy module spawn failed module=calendarr parent=1 err=Module not found: calendarr"
+            " WARN cranky::app::state: Lazy module spawn failed module=main/calendarr parent=1 err=Module not found: calendarr"
         ]
     );
 }
@@ -173,6 +173,7 @@ fn test_ensure_lazy_spawn_passes_the_site_options_and_surface_to_the_registry() 
         let requests = registry.spawn_requests.clone();
         let (mut app, _hub) = app_over(Config::default(), registry);
         let cal_2 = ModuleKey::new(
+            cranky_primitives::BarName::main(),
             ModuleName::new("calendar"),
             Some(ModuleInstanceId::new("cal-2")),
         );
@@ -195,7 +196,11 @@ fn test_ensure_lazy_spawn_passes_the_site_options_and_surface_to_the_registry() 
 
 /// The key of the instance `instance` of the module called `name`.
 fn instance_key(name: &str, instance: &str) -> ModuleKey {
-    ModuleKey::new(ModuleName::new(name), Some(ModuleInstanceId::new(instance)))
+    ModuleKey::new(
+        cranky_primitives::BarName::main(),
+        ModuleName::new(name),
+        Some(ModuleInstanceId::new(instance)),
+    )
 }
 
 /// Bug: `would_cycle` compared ancestors by bare `ModuleName`, so two

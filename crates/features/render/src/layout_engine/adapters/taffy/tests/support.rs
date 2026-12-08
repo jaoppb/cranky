@@ -108,7 +108,7 @@ pub(super) fn module_node(path: NodePath, name: &str, style: ComputedStyle) -> S
     StyledNode::Module {
         path,
         node_key: None,
-        key: ModuleKey::from_name(ModuleName::new(name)),
+        key: ModuleKey::from_name(cranky_primitives::BarName::main(), ModuleName::new(name)),
         options: ModuleOptions::default(),
         style,
         on_click: None,

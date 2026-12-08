@@ -34,7 +34,7 @@ fn read_model_with(config: Config, modules: &[(&str, u32, Size)]) -> AppReadMode
     let sizes = modules
         .iter()
         .map(|(_, id, size)| (ModuleId::new(*id), *size));
-    let mut model = AppReadModel::new(config, None);
+    let mut model = AppReadModel::new(config, std::collections::BTreeMap::new());
     model.set_module_ids(ids.collect());
     model.set_module_names(
         modules

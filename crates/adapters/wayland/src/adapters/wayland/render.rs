@@ -31,7 +31,7 @@ pub(super) fn render_outputs<Snd: LayoutSender>(
         let Some(size) = fit_bar_to_config(bar, &state.hub, read_model) else {
             continue;
         };
-        if let Some(root_id) = read_model.root_module() {
+        if let Some(root_id) = read_model.shown_root() {
             all_layouts_by_module.entry(root_id).or_default().insert(
                 MonitorId::new(&bar.output_name),
                 root_bounds(size.width(), size.height()),
@@ -182,7 +182,7 @@ mod tests {
         ];
         state.bars.push(bar);
         let root = ModuleId::new(1);
-        let mut read_model = AppReadModel::new(Config::default(), Some(root));
+        let mut read_model = AppReadModel::new(Config::default(), main_root(Some(root)));
         read_model.set_module_ids(vec![root]);
         let senders = HashMap::from([(root, RecordingSender::default())]);
         fake.requests();
@@ -198,6 +198,15 @@ mod tests {
 
     /// `render_all` sends the bar's resize to the compositor itself: nothing
     /// else flushes the connection before the next event wait.
+    /// The roots map of a model whose only bar, `main`, runs `root`.
+    fn main_root(
+        root: Option<ModuleId>,
+    ) -> std::collections::BTreeMap<cranky_primitives::BarName, ModuleId> {
+        root.map(|id| (cranky_primitives::BarName::main(), id))
+            .into_iter()
+            .collect()
+    }
+
     #[test]
     fn render_all_flushes_the_bar_resize() {
         cranky_test_utils::block_on(async {
@@ -217,7 +226,7 @@ mod tests {
                 config_rx,
             };
             fake.requests();
-            let read_model = AppReadModel::new(Config::default(), None);
+            let read_model = AppReadModel::new(Config::default(), main_root(None));
             let senders: HashMap<ModuleId, RecordingSender> = HashMap::new();
 
             adapter.render_all(&read_model, &senders).expect("rendered");
@@ -242,7 +251,10 @@ mod tests {
         root: Option<ModuleId>,
     ) -> Vec<HashMap<MonitorId, ChildBounds>> {
         let module = ModuleId::new(1);
-        let read_model = AppReadModel::new(Config::default().with_root(unfocused_root()), root);
+        let read_model = AppReadModel::new(
+            Config::default().with_root(unfocused_root()),
+            main_root(root),
+        );
         let senders = HashMap::from([(module, RecordingSender::default())]);
         render_outputs(state, &read_model, &senders);
         senders[&module].sent.lock().unwrap().clone()
@@ -366,7 +378,7 @@ mod tests {
         bar.height = 600;
         let layer_surface = id(&bar.layer_surface);
         state.bars.push(bar);
-        let read_model = AppReadModel::new(left_bar_config(), Some(ModuleId::new(1)));
+        let read_model = AppReadModel::new(left_bar_config(), main_root(Some(ModuleId::new(1))));
         let module = ModuleId::new(1);
         let senders = HashMap::from([(module, RecordingSender::default())]);
         fake.requests();

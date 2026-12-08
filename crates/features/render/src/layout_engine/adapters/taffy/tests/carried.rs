@@ -105,7 +105,7 @@ fn module_kind(parts: Floating) -> StyledNode {
     StyledNode::Module {
         path: root_path(),
         node_key: parts.node_key,
-        key: ModuleKey::from_name(ModuleName::new("clock")),
+        key: ModuleKey::from_name(cranky_primitives::BarName::main(), ModuleName::new("clock")),
         options: ModuleOptions::default(),
         style: ComputedStyle::default(),
         on_click: parts.on_click,

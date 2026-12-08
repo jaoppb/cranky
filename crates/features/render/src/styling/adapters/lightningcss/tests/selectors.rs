@@ -162,10 +162,12 @@ fn test_empty_pseudo_class_follows_the_vnode_children() {
             ElementSelectors::new(Some(ClassNameList::parse("x").unwrap()), None),
             Interactions::default(),
         );
-        node.resolve_styles(&resolver, None)
-            .style()
-            .opacity()
-            .map(Opacity::value)
+        node.resolve_styles(
+            &crate::vdom::domain::styling_bridge::StylePass::for_main_bar(&resolver),
+        )
+        .style()
+        .opacity()
+        .map(Opacity::value)
     };
     assert_eq!(opacity(Vec::new()), Some(0.5));
     let child = VNode::new_rect(ElementSelectors::default(), Interactions::default());

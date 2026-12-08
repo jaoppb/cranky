@@ -423,9 +423,10 @@ mod tests {
             path: NodePath::new(SurfaceSpace::Bar, vec![0]),
             node_key: None,
             rect,
-            key: cranky_primitives::ModuleKey::from_name(cranky_primitives::ModuleName::new(
-                "calendar",
-            )),
+            key: cranky_primitives::ModuleKey::from_name(
+                cranky_primitives::BarName::main(),
+                cranky_primitives::ModuleName::new("calendar"),
+            ),
             options: cranky_primitives::ModuleOptions::default(),
             style,
             on_click: None,

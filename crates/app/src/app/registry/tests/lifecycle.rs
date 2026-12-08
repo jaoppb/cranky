@@ -95,7 +95,7 @@ fn test_spawn_module_lazy_mints_a_working_site() {
         let id = bar.spawn(site).unwrap();
 
         assert_ne!(id, bar.root);
-        let key = ModuleKey::from_name(ModuleName::new("calendar"));
+        let key = crate::app::test_fakes::main_key(ModuleName::new("calendar"));
         assert_eq!(
             TestRegistryPort::resolve_site(&bar.registry, Some(bar.root), &key),
             Some(id)
@@ -173,6 +173,7 @@ fn test_spawn_module_keeps_the_site_options_key_parent_and_surface() {
     cranky_test_utils::block_on(async {
         let mut bar = LoadedBar::new();
         let key = ModuleKey::new(
+            cranky_primitives::BarName::main(),
             ModuleName::new("calendar"),
             Some(ModuleInstanceId::new("cal-2")),
         );

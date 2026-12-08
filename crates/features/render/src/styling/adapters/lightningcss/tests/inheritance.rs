@@ -26,7 +26,8 @@ fn text_child_style(css: &str) -> ComputedStyle {
         Interactions::default(),
     );
 
-    let styled = root.resolve_styles(&resolver, None);
+    let styled = root
+        .resolve_styles(&crate::vdom::domain::styling_bridge::StylePass::for_main_bar(&resolver));
     let StyledNode::Flex { children, .. } = &styled else {
         panic!("expected a Flex root");
     };

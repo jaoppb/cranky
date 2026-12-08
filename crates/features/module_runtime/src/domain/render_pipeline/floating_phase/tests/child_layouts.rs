@@ -36,7 +36,10 @@ impl LayoutEnginePort for ModuleEngine {
             path: NodePath::root_in(root.node().path().surface()),
             node_key: None,
             rect: Rect::new(Position::new(0, 0), Size::new(30, 12)),
-            key: ModuleKey::from_name(ModuleName::new(self.name)),
+            key: ModuleKey::from_name(
+                cranky_primitives::BarName::main(),
+                ModuleName::new(self.name),
+            ),
             options: ModuleOptions::default(),
             style: ComputedStyle::default(),
             on_click: None,

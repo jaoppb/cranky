@@ -5,10 +5,11 @@ use crate::domain::{ModuleIdentity, RenderServices};
 use crate::ports::DynSurfaceManager;
 use crate::ports::{AnyModulePort, LayoutEventSender, ModuleHandles};
 use cranky_canvas::ports::canvas::CanvasFactory;
+use cranky_config::domain::MonitorPatterns;
 use cranky_events::signals::SignalHub;
 #[cfg(test)]
 use cranky_primitives::ModuleInstanceId;
-use cranky_primitives::{ChildBounds, LayoutSurface, ModuleId, MonitorId};
+use cranky_primitives::{BarName, ChildBounds, LayoutSurface, ModuleId, MonitorId};
 use cranky_render::layout_engine::domain::DisplayCommandSender;
 use cranky_render::vdom::domain::UiCommandSender;
 use std::collections::HashMap;
@@ -82,6 +83,33 @@ impl<
     pub fn with_surface(mut self, surface: LayoutSurface) -> Self {
         self.identity = self.identity.with_surface(surface);
         self
+    }
+
+    /// This context for a module of `bar`.
+    #[must_use]
+    pub fn with_bar(mut self, bar: BarName) -> Self {
+        self.identity = self.identity.with_bar(bar);
+        self
+    }
+
+    /// This context for a module that renders only on the outputs `monitors` accepts, every
+    /// output when it is `None`.
+    #[must_use]
+    pub fn with_monitors(mut self, monitors: Option<MonitorPatterns>) -> Self {
+        self.identity = self.identity.with_monitors(monitors);
+        self
+    }
+
+    /// The bar the module belongs to.
+    #[must_use]
+    pub const fn bar(&self) -> &BarName {
+        self.identity.bar()
+    }
+
+    /// The patterns of the outputs the module renders on; `None` stands for every output.
+    #[must_use]
+    pub const fn monitors(&self) -> Option<&MonitorPatterns> {
+        self.identity.monitors()
     }
 
     /// The module's id.
@@ -395,6 +423,34 @@ mod tests {
         let _ = rx1.borrow();
     }
 
+    #[test]
+    fn test_module_context_names_its_bar_and_outputs() {
+        let hub = Arc::new(SignalHub::new(Config::default()));
+        let (_layout_tx, layout_rx) = watch::channel(HashMap::new());
+        let handles = ModuleHandles::new(
+            hub,
+            Arc::new(MockSurfaceManager),
+            ModuleSenders::new(
+                Arc::new(MockLayoutSender),
+                Arc::new(MockDisplaySender),
+                Arc::new(MockUiSender),
+            ),
+        );
+        let ctx = ModuleContext::new(ModuleId::new(1), handles, layout_rx);
+        assert_eq!(ctx.bar(), &BarName::main());
+        assert!(ctx.monitors().is_none());
+
+        let side = BarName::new("side").unwrap();
+        let ctx = ctx
+            .with_bar(side.clone())
+            .with_monitors(MonitorPatterns::new(vec!["DP-*".to_string()]));
+        assert_eq!(ctx.bar(), &side);
+        assert!(
+            ctx.monitors()
+                .is_some_and(|patterns| patterns.accepts("DP-1"))
+        );
+    }
+
     const ALL_SUBS: [SignalKind; 4] = [
         SignalKind::Time,
         SignalKind::Hyprland,
@@ -647,7 +703,10 @@ mod tests {
     fn clock_sizes() -> HashMap<MonitorId, cranky_primitives::ChildSizesMap> {
         let mut mon_map = cranky_primitives::ChildSizesMap::new();
         mon_map.insert(
-            cranky_primitives::ModuleKey::from_name(cranky_primitives::ModuleName::new("clock")),
+            cranky_primitives::ModuleKey::from_name(
+                cranky_primitives::BarName::main(),
+                cranky_primitives::ModuleName::new("clock"),
+            ),
             Size::new(80, 24),
         );
         HashMap::from([(MonitorId::new("DP-1"), mon_map)])

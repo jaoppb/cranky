@@ -7,11 +7,12 @@ use crate::vdom::domain::{
     ClickHandlers, NodeKey, NodePath, SurfaceSpace, TextContent, UiAction, VNode, VNodeKind,
 };
 use cranky_primitives::geometry::Size;
-use cranky_primitives::{BinaryData, ModuleKey, ModuleOptions};
+use cranky_primitives::{BarName, BinaryData, ModuleKey, ModuleOptions};
 
 /// What the styling pass resolved for one node, beside what the node itself carries: its computed
 /// style, its styled tooltip, popup and panel, and its styled children.
-pub(super) struct StyledParts {
+pub(super) struct StyledParts<'a> {
+    pub(super) bar: &'a BarName,
     pub(super) style: ComputedStyle,
     pub(super) floating: StyledFloating,
     pub(super) children: Vec<StyledNode>,
@@ -40,7 +41,12 @@ struct NodeShell {
 /// Builds the styled node for `vnode` at `path` from what the styling pass resolved for it, as the
 /// `StyledNode` variant of its kind.
 #[must_use]
-pub(super) fn map_to_styled_node(vnode: &VNode, path: &NodePath, parts: StyledParts) -> StyledNode {
+pub(super) fn map_to_styled_node(
+    vnode: &VNode,
+    path: &NodePath,
+    parts: StyledParts<'_>,
+) -> StyledNode {
+    let bar = parts.bar;
     let (shell, children) = NodeShell::split(vnode, path, parts);
     match vnode.kind() {
         VNodeKind::Flex { .. } => shell.into_flex(children),
@@ -54,7 +60,7 @@ pub(super) fn map_to_styled_node(vnode: &VNode, path: &NodePath, parts: StyledPa
             instance_id,
             options,
         } => shell.into_module(
-            ModuleKey::new(name.clone(), instance_id.clone()),
+            ModuleKey::new(bar.clone(), name.clone(), instance_id.clone()),
             options.clone(),
         ),
     }
@@ -62,8 +68,9 @@ pub(super) fn map_to_styled_node(vnode: &VNode, path: &NodePath, parts: StyledPa
 
 impl NodeShell {
     /// Splits `parts` into the shell of `vnode` at `path` and its styled children.
-    fn split(vnode: &VNode, path: &NodePath, parts: StyledParts) -> (Self, Vec<StyledNode>) {
+    fn split(vnode: &VNode, path: &NodePath, parts: StyledParts<'_>) -> (Self, Vec<StyledNode>) {
         let StyledParts {
+            bar: _,
             style,
             floating:
                 StyledFloating {

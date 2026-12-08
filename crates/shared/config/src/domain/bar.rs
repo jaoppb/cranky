@@ -279,6 +279,10 @@ impl BarConfig {
     pub const fn options(&self) -> &ModuleOptions {
         &self.options
     }
+    /// The names of the modules this bar configures under `[bar.<name>.modules]`, sorted.
+    pub fn module_names(&self) -> impl Iterator<Item = &str> {
+        self.modules.keys().map(String::as_str)
+    }
     /// The options of this bar's instance of `module`, to merge over `[modules.<module>]`.
     #[must_use]
     pub fn module_options(&self, module: &str) -> Option<&ModuleOptions> {

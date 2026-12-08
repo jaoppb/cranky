@@ -3,6 +3,7 @@
 //! style is laid over the kind's default.
 #[cfg(test)]
 mod tests {
+    use super::super::StylePass;
     use crate::styling::domain::{
         ClassNameList, ComputedStyle, DisplayMode, ElementId, ElementQuery, GridAutoFlow,
         InheritedStyle,
@@ -140,7 +141,7 @@ mod tests {
             ("first".to_string(), colored("#0000ff")),
         ]);
         let resolver = ProbeResolver::new(matched);
-        let _ = fixture().resolve_styles(&resolver, None);
+        let _ = fixture().resolve_styles(&StylePass::for_main_bar(&resolver));
         resolver
     }
 
@@ -224,7 +225,7 @@ mod tests {
         let root = VNode::new_flex(vec![owner], selectors("root"), Interactions::default());
         let resolver =
             ProbeResolver::new(HashMap::from([("root".to_string(), colored("#ff0000"))]));
-        let _ = root.resolve_styles(&resolver, None);
+        let _ = root.resolve_styles(&StylePass::for_main_bar(&resolver));
         let inherited = project(&resolver, |probe| probe.inherited_color.clone());
         let expected: Vec<(String, Option<DrawingColor>)> = [
             ("root", None),
@@ -269,7 +270,7 @@ mod tests {
         let resolver = ProbeResolver::new(matched);
         let grid = VNode::new_grid(Vec::new(), selectors("grid"), Interactions::default());
         let root = VNode::new_flex(vec![grid], selectors("root"), Interactions::default());
-        let styled = root.resolve_styles(&resolver, None);
+        let styled = root.resolve_styles(&StylePass::for_main_bar(&resolver));
 
         let mut expected_root = ComputedStyle::default_for_flex();
         expected_root.set_color(color("#ff0000"));

@@ -6,7 +6,7 @@
 use crate::domain::Change;
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_primitives::geometry::{Rect, Scale};
-use cranky_primitives::{ChildSizesMap, ModuleKey, MonitorId, SizeConstraint};
+use cranky_primitives::{BarName, ChildSizesMap, ModuleKey, MonitorId, SizeConstraint};
 use cranky_render::layout_engine::ports::LayoutEnginePort;
 use cranky_render::styling::ports::StyleResolverPort;
 use cranky_render::vdom::domain::{InteractionContext, VNode};
@@ -23,6 +23,8 @@ pub struct LayoutContext<'a, F: CanvasFactory, E: LayoutEnginePort> {
     pub monitor_id: &'a MonitorId,
     /// The monitor's output scale, used to measure text and to size the painted buffer.
     pub scale: Scale,
+    /// The bar the module belongs to, which keys every module its tree embeds.
+    pub bar: &'a BarName,
     /// Resolves the module's stylesheets against each node of its tree.
     pub style_resolver: &'a dyn StyleResolverPort,
     /// Terminal lazy-spawn failures for this module's own children, keyed by

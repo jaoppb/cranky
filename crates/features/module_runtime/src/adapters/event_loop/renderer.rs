@@ -117,6 +117,7 @@ impl<
             [E::default(), E::default(), E::default()];
         let layout_ctx = LayoutContext {
             monitor_id,
+            bar: self.ctx.bar(),
             scale: self.monitor_scale(monitor_id),
             style_resolver: self.services.style_resolver.as_ref(),
             child_errors: pass.child_errors,

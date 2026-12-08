@@ -71,7 +71,8 @@ fn test_shipped_clock_css_gives_the_calendar_embed_a_280_wide_host() {
     // shipped sheets against a real Module node and lay it out with the
     // child reporting its own 240 default.
     let resolver = shipped_clock_resolver();
-    let styled = calendar_embed().resolve_styles(&resolver, None);
+    let styled = calendar_embed()
+        .resolve_styles(&crate::vdom::domain::styling_bridge::StylePass::for_main_bar(&resolver));
     assert_eq!(styled.style().min_width(), Some(CssLength::Pixels(280.0)));
 
     let mut engine = crate::layout_engine::adapters::taffy::TaffyLayoutAdapter::new();

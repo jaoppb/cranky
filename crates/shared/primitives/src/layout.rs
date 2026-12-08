@@ -8,6 +8,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use super::bar::BarName;
 use super::geometry::{Rect, Size};
 use super::ids::{ModuleId, ModuleInstanceId, ModuleName};
 use super::options::ModuleOptions;
@@ -135,52 +136,62 @@ impl ChildSizesMap {
         self.0.get(key).map(ChildReport::size)
     }
 
-    /// The size `name` last reported, falling back to the report of its instance-less key.
+    /// The size `key` last reported, falling back to the report of the same module's
+    /// instance-less key in the same bar.
     #[must_use]
-    pub fn get_by_name_or_key(
-        &self,
-        name: &ModuleName,
-        instance_id: Option<&ModuleInstanceId>,
-    ) -> Option<&Size> {
-        self.report_by_name_or_key(name, instance_id)
-            .map(ChildReport::size)
+    pub fn get_by_key_or_bare(&self, key: &ModuleKey) -> Option<&Size> {
+        self.report_by_key_or_bare(key).map(ChildReport::size)
     }
 
-    /// The full report `name` last sent, falling back to the report of its instance-less key.
+    /// The full report `key` last sent, falling back to the report of the same module's
+    /// instance-less key in the same bar.
     #[must_use]
-    pub fn report_by_name_or_key(
-        &self,
-        name: &ModuleName,
-        instance_id: Option<&ModuleInstanceId>,
-    ) -> Option<&ChildReport> {
-        let key = ModuleKey::new(name.clone(), instance_id.cloned());
-        self.0
-            .get(&key)
-            .or_else(|| instance_id.and_then(|_| self.0.get(&ModuleKey::new(name.clone(), None))))
+    pub fn report_by_key_or_bare(&self, key: &ModuleKey) -> Option<&ChildReport> {
+        self.0.get(key).or_else(|| {
+            key.instance_id()?;
+            self.0
+                .get(&ModuleKey::new(key.bar().clone(), key.name().clone(), None))
+        })
     }
 }
 
 /// Strongly-typed key identifying a module invocation (name + optional instance ID)
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ModuleKey {
+    bar: BarName,
     name: ModuleName,
     instance_id: Option<ModuleInstanceId>,
 }
 
 impl ModuleKey {
-    /// Names a module, and optionally the instance of it that is embedded.
+    /// Names a module of `bar`, and optionally the instance of it that is embedded.
     #[must_use]
-    pub const fn new(name: ModuleName, instance_id: Option<ModuleInstanceId>) -> Self {
-        Self { name, instance_id }
+    pub const fn new(
+        bar: BarName,
+        name: ModuleName,
+        instance_id: Option<ModuleInstanceId>,
+    ) -> Self {
+        Self {
+            bar,
+            name,
+            instance_id,
+        }
     }
 
-    /// The key of a module's only instance, named `name`.
+    /// The key of a module's only instance in `bar`, named `name`.
     #[must_use]
-    pub fn from_name(name: impl Into<ModuleName>) -> Self {
+    pub fn from_name(bar: BarName, name: impl Into<ModuleName>) -> Self {
         Self {
+            bar,
             name: name.into(),
             instance_id: None,
         }
+    }
+
+    /// The bar the module instance belongs to.
+    #[must_use]
+    pub const fn bar(&self) -> &BarName {
+        &self.bar
     }
 
     /// The name of the module's script.
@@ -199,9 +210,9 @@ impl ModuleKey {
 impl fmt::Display for ModuleKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(id) = &self.instance_id {
-            write!(f, "{}:{id}", self.name)
+            write!(f, "{}/{}:{id}", self.bar, self.name)
         } else {
-            write!(f, "{}", self.name)
+            write!(f, "{}/{}", self.bar, self.name)
         }
     }
 }

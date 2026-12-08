@@ -92,7 +92,7 @@ impl BarConfigDto {
         let length = length_of(self.length.as_ref(), name, &mut errors);
         let monitors = monitors_of(self.monitors.clone(), name, &mut errors);
         let valid_name = BarName::new(name)
-            .inspect_err(|error| errors.push(error.clone()))
+            .inspect_err(|error| errors.push(error.clone().into()))
             .ok();
         let Some(valid_name) = valid_name else {
             return Err(errors);

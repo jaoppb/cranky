@@ -1,4 +1,4 @@
-use super::fixture::{empty_hub, wired_event_loop};
+use super::fixture::{embed, empty_hub, on_outputs, wired_event_loop};
 use crate::adapters::event_loop::dispatch::{Embedding, discover_monitors};
 use crate::test_support::TestModulePort;
 use cranky_config::domain::Config;
@@ -120,4 +120,79 @@ fn test_discover_monitors_embedded_keeps_seen_monitor_with_a_live_layout() {
 
     let discovered = discover_monitors(&hub, &layouts, Embedding::Embedded { seen: &seen });
     assert_eq!(discovered, vec![MonitorId::new("DP-1")]);
+}
+
+/// A hub on which Wayland reports `outputs`.
+fn hub_with(outputs: &[&str]) -> Arc<SignalHub> {
+    let hub = empty_hub();
+    let scales = outputs
+        .iter()
+        .map(|output| (MonitorId::new(*output), Scale::new(1.0)))
+        .collect();
+    hub.monitor_scales_tx().send_replace(scales);
+    hub
+}
+
+fn sorted(mut monitors: Vec<MonitorId>) -> Vec<String> {
+    monitors.sort_by(|left, right| left.as_str().cmp(right.as_str()));
+    monitors
+        .iter()
+        .map(|monitor| monitor.as_str().to_string())
+        .collect()
+}
+
+fn rect_loop(hub: Arc<SignalHub>) -> super::fixture::ChannelEventLoop {
+    let rect = VNode::new_rect(ElementSelectors::default(), Interactions::default());
+    wired_event_loop(TestModulePort::new(rect), hub).0
+}
+
+#[test]
+fn a_bar_renders_only_on_the_outputs_its_monitors_accept() {
+    let hub = hub_with(&["DP-1", "DP-3", "HDMI-A-1"]);
+    let event_loop = on_outputs(rect_loop(hub), &["DP-*", "!DP-3"]);
+
+    let found = event_loop.discover_monitors(&HashMap::<MonitorId, ChildBounds>::new());
+
+    assert_eq!(sorted(found), ["DP-1"]);
+}
+
+#[test]
+fn a_bar_with_no_monitors_key_renders_on_every_output() {
+    let event_loop = rect_loop(hub_with(&["DP-1", "HDMI-A-1"]));
+
+    let found = event_loop.discover_monitors(&HashMap::<MonitorId, ChildBounds>::new());
+
+    assert_eq!(sorted(found), ["DP-1", "HDMI-A-1"]);
+}
+
+#[test]
+fn an_output_plugged_in_later_is_judged_by_the_same_patterns() {
+    let hub = hub_with(&["DP-1"]);
+    let event_loop = on_outputs(rect_loop(hub.clone()), &["DP-*", "!DP-3"]);
+    let none = HashMap::<MonitorId, ChildBounds>::new();
+    assert_eq!(sorted(event_loop.discover_monitors(&none)), ["DP-1"]);
+
+    hub.monitor_scales_tx().send_replace(HashMap::from([
+        (MonitorId::new("DP-1"), Scale::new(1.0)),
+        (MonitorId::new("DP-2"), Scale::new(1.0)),
+        (MonitorId::new("DP-3"), Scale::new(1.0)),
+    ]));
+
+    assert_eq!(
+        sorted(event_loop.discover_monitors(&none)),
+        ["DP-1", "DP-2"]
+    );
+}
+
+#[test]
+fn an_embedded_module_bootstraps_only_on_its_bars_outputs() {
+    let hub = hub_with(&["DP-1", "HDMI-A-1"]);
+    let embedded = embed(
+        on_outputs(rect_loop(hub), &["HDMI-*"]),
+        cranky_primitives::LayoutSurface::Bar,
+    );
+
+    let found = embedded.discover_monitors(&HashMap::<MonitorId, ChildBounds>::new());
+
+    assert_eq!(sorted(found), ["HDMI-A-1"]);
 }

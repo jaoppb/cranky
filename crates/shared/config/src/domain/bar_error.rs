@@ -74,3 +74,11 @@ pub enum BarConfigError {
     #[error("[root] cannot be mixed with [bar.*]; run cranky config migrate")]
     RootWithBars,
 }
+
+impl From<cranky_primitives::InvalidBarName> for BarConfigError {
+    fn from(error: cranky_primitives::InvalidBarName) -> Self {
+        Self::InvalidName {
+            name: error.name().to_string(),
+        }
+    }
+}

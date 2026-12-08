@@ -1,12 +1,16 @@
-use cranky_config::domain::ModuleConfig;
+use cranky_config::domain::{BarConfig, ModuleConfig, MonitorPatterns};
 
 use cranky_module_runtime::ports::{AnyModulePort, ModuleRegistryPort};
 
-use cranky_primitives::{DynamicValue, ModuleId, ModuleOptions};
+use cranky_primitives::{BarName, ModuleId, ModuleOptions};
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::app::builtins;
+
+mod bars;
+use bars::BarScope;
+pub(in crate::app) use bars::bar_modules;
 
 use cranky_render::styling::adapters::fs_loader::{CompositeStyleResolver, FsStyleLoader};
 use cranky_render::styling::adapters::lightningcss::LightningCssAdapter;
@@ -28,16 +32,23 @@ struct ModuleSiteInfo {
     key: cranky_primitives::ModuleKey,
     parent: Option<ModuleId>,
     surface: cranky_primitives::LayoutSurface,
+    /// The outputs the site's bar accepts; `None` accepts every output.
+    monitors: Option<MonitorPatterns>,
 }
 
 impl ModuleSiteInfo {
-    /// The site of a module the configuration declares: keyed by its name
-    /// alone, in its parent's bar tree.
-    const fn configured(name: cranky_primitives::ModuleName, parent: Option<ModuleId>) -> Self {
+    /// The site of a module of `bar` the configuration declares: keyed by its name alone, in its
+    /// parent's bar tree, on the outputs `bar` accepts.
+    fn configured(
+        bar: &BarConfig,
+        name: cranky_primitives::ModuleName,
+        parent: Option<ModuleId>,
+    ) -> Self {
         Self {
-            key: cranky_primitives::ModuleKey::new(name, None),
+            key: cranky_primitives::ModuleKey::from_name(bar.name().clone(), name),
             parent,
             surface: cranky_primitives::LayoutSurface::Bar,
+            monitors: bar.monitors().cloned(),
         }
     }
 
@@ -63,7 +74,8 @@ struct LoadedModule {
 pub(super) struct ModuleRegistry {
     modules: HashMap<ModuleId, Box<dyn AnyModulePort>>,
     module_configs: HashMap<ModuleId, ModuleConfig>,
-    root_module: Option<ModuleId>,
+    /// The root of every bar, by bar name.
+    root_modules: std::collections::BTreeMap<BarName, ModuleId>,
     module_ids: Vec<ModuleId>,
     name_to_ids: HashMap<cranky_primitives::ModuleName, Vec<ModuleId>>,
     /// Every module site's durable facts, keyed by its `ModuleId`. The
@@ -104,7 +116,7 @@ impl ModuleRegistry {
         Self {
             modules: HashMap::new(),
             module_configs: HashMap::new(),
-            root_module: None,
+            root_modules: std::collections::BTreeMap::new(),
             module_ids: Vec::new(),
             name_to_ids: HashMap::new(),
             sites: HashMap::new(),
@@ -131,7 +143,7 @@ impl ModuleRegistry {
 
         self.modules.clear();
         self.module_configs.clear();
-        self.root_module = None;
+        self.root_modules.clear();
         self.module_ids.clear();
         self.name_to_ids.clear();
         self.sites.clear();
@@ -304,8 +316,12 @@ impl ModuleRegistry {
         cranky_module_runtime::ports::RegistryLoadError,
     > {
         let (parent, surface) = (site.parent(), site.surface());
+        let monitors = self
+            .sites
+            .get(&parent)
+            .and_then(|info| info.monitors.clone());
         let (key, options) = site.into_key_and_options();
-        let cfg = ModuleConfig::new(key.name().clone(), options);
+        let cfg = lazy_module_config(setup.config(), &key, &options);
         let loaded = self.load_single_module(&cfg, setup.config())?;
         let (id, parent) = (loaded.id, Some(parent));
         self.record_site(
@@ -314,6 +330,7 @@ impl ModuleRegistry {
                 key,
                 parent,
                 surface,
+                monitors,
             },
         );
 
@@ -388,49 +405,55 @@ impl ModuleRegistry {
             site_info.surface
         });
 
+        let bar = site.map_or_else(BarName::main, |site_info| site_info.key.bar().clone());
+        let monitors = site.and_then(|site_info| site_info.monitors.clone());
+
         let ctx = cranky_module_runtime::application::ModuleContext::new(
             id,
             deps.handles().clone(),
             layout_rx,
         )
         .with_parent(parent_id)
-        .with_surface(surface);
+        .with_surface(surface)
+        .with_bar(bar)
+        .with_monitors(monitors);
         (ctx, WatchLayoutSender { tx: layout_tx })
     }
 
-    /// Loads the root module on the bar with no parent, and makes it the registry's root.
-    fn load_root(
+    /// Loads `scope`'s bar: its root, then the modules it places, as the sites of that bar.
+    fn load_bar(
         &mut self,
-        root_cfg: &ModuleConfig,
-        config: &cranky_config::domain::Config,
+        scope: &BarScope<'_>,
     ) -> Result<(), cranky_module_runtime::ports::RegistryLoadError> {
-        let LoadedModule {
-            id: root_id,
-            module: root_module,
-        } = self.load_single_module(root_cfg, config)?;
-        self.record_site(
-            root_id,
-            ModuleSiteInfo::configured(root_cfg.name().clone(), None),
-        );
-        self.modules.insert(root_id, root_module);
-        self.root_module = Some(root_id);
+        let (root, children) = scope.modules();
+        let root_id = self.load_root(scope, &root)?;
+        for child in &children {
+            let LoadedModule { id, module } = self.load_single_module(child, scope.config())?;
+            let site = ModuleSiteInfo::configured(scope.bar(), child.name().clone(), Some(root_id));
+            self.record_site(id, site);
+            self.modules.insert(id, module);
+        }
         Ok(())
     }
 
-    /// Loads the module `cfg` names on the bar under the root `load_root`
-    /// set, into the pool `spawn_all` spawns.
-    fn load_child(
+    /// Loads the root module of `scope`'s bar with no parent, and records it as the bar's root.
+    fn load_root(
         &mut self,
-        cfg: &ModuleConfig,
-        config: &cranky_config::domain::Config,
-    ) -> Result<(), cranky_module_runtime::ports::RegistryLoadError> {
-        let LoadedModule { id, module } = self.load_single_module(cfg, config)?;
+        scope: &BarScope<'_>,
+        root_cfg: &ModuleConfig,
+    ) -> Result<ModuleId, cranky_module_runtime::ports::RegistryLoadError> {
+        let LoadedModule {
+            id: root_id,
+            module: root_module,
+        } = self.load_single_module(root_cfg, scope.config())?;
+        let bar = scope.bar();
         self.record_site(
-            id,
-            ModuleSiteInfo::configured(cfg.name().clone(), self.root_module),
+            root_id,
+            ModuleSiteInfo::configured(bar, root_cfg.name().clone(), None),
         );
-        self.modules.insert(id, module);
-        Ok(())
+        self.modules.insert(root_id, root_module);
+        self.root_modules.insert(bar.name().clone(), root_id);
+        Ok(root_id)
     }
 
     /// Every site whose module is configured under `name`, with that
@@ -442,6 +465,19 @@ impl ModuleRegistry {
             .map(|(id, cfg)| (*id, cfg.clone()))
             .collect()
     }
+}
+
+/// The module a lazy spawn of `key` loads: the options `call` passed, over the configuration of
+/// the bar the key names.
+fn lazy_module_config(
+    config: &cranky_config::domain::Config,
+    key: &cranky_primitives::ModuleKey,
+    call: &ModuleOptions,
+) -> ModuleConfig {
+    config.bars().get(key.bar()).map_or_else(
+        || ModuleConfig::new(key.name().clone(), call.clone()),
+        |bar| BarScope::new(config, bar).module(key.name(), call),
+    )
 }
 
 /// The sheet `name`, read by `loader` and parsed by `parser`, or `None` if
@@ -488,55 +524,6 @@ fn log_style_dependencies(config: &ModuleConfig, id: ModuleId, mod_styles: &[Sty
     );
 }
 
-/// The modules the bar loads: the root, configured under `[modules.<root>]` or else from the
-/// `[root]` options; then, as its children, every enabled `[modules.*]` entry, by name; then the
-/// modules the root's `left`, `center` and `right` name that are not loaded yet, with default
-/// options. `config check` validates this same set.
-pub(in crate::app) fn bar_modules(
-    config: &cranky_config::domain::Config,
-) -> (ModuleConfig, Vec<ModuleConfig>) {
-    let root_name = config.root().name();
-    let root =
-        config.modules().get(root_name).cloned().unwrap_or_else(|| {
-            ModuleConfig::new(root_name.clone(), config.root().options().clone())
-        });
-    let mut children: Vec<ModuleConfig> = config
-        .modules()
-        .modules()
-        .values()
-        .filter(|module| module.is_enabled() && module.name() != root_name)
-        .cloned()
-        .collect();
-    children.sort_by(|left, right| left.name().as_str().cmp(right.name().as_str()));
-    let mut loaded: HashSet<cranky_primitives::ModuleName> = children
-        .iter()
-        .map(|module| module.name().clone())
-        .collect();
-    loaded.insert(root_name.clone());
-    let sections = root_section_module_names(config)
-        .filter(|name| loaded.insert(name.clone()))
-        .map(|name| ModuleConfig::new(name, ModuleOptions::default()));
-    children.extend(sections);
-    (root, children)
-}
-
-/// The module names, in order, listed in the root's `left`, `center` and
-/// `right` sections, skipping a section that is not a list and an item
-/// that is not a string.
-fn root_section_module_names(
-    config: &cranky_config::domain::Config,
-) -> impl Iterator<Item = cranky_primitives::ModuleName> + '_ {
-    let check_sections = ["left", "center", "right"];
-    check_sections
-        .into_iter()
-        .filter_map(|sec| match config.root().options().get(sec) {
-            Some(DynamicValue::Array(arr)) => Some(arr),
-            _ => None,
-        })
-        .flatten()
-        .filter_map(|item| item.as_str().map(cranky_primitives::ModuleName::new))
-}
-
 pub(super) struct WatchLayoutSender {
     tx: tokio::sync::watch::Sender<
         std::collections::HashMap<cranky_primitives::MonitorId, cranky_primitives::ChildBounds>,
@@ -575,8 +562,8 @@ impl<
     US: cranky_render::vdom::domain::UiCommandSender + 'static,
 > ModuleRegistryPort<Fact, LS, DS, US, WatchLayoutSender> for ModuleRegistry
 {
-    fn root_module(&self) -> Option<ModuleId> {
-        self.root_module
+    fn root_modules(&self) -> &std::collections::BTreeMap<BarName, ModuleId> {
+        &self.root_modules
     }
 
     fn module_ids(&self) -> &[ModuleId] {
@@ -632,10 +619,8 @@ impl<
     ) -> Result<(), cranky_module_runtime::ports::RegistryLoadError> {
         self.clear();
 
-        let (root, children) = bar_modules(config);
-        self.load_root(&root, config)?;
-        for child in &children {
-            self.load_child(child, config)?;
+        for bar in config.bars().iter() {
+            self.load_bar(&BarScope::new(config, bar))?;
         }
 
         Ok(())

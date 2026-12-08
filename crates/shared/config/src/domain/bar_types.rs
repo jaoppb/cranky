@@ -1,47 +1,7 @@
 //! The closed vocabularies of a `[bar.<name>]` table and the values built from them.
 use serde::Deserialize;
 
-use super::bar_error::BarConfigError;
-
-/// Name of a bar, the `<name>` of `[bar.<name>]`; a CLI argument, a protocol value and a key of
-/// `signals.bars`.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct BarName(String);
-
-impl BarName {
-    /// The name of the bar a config without `[bar.*]` gets.
-    #[must_use]
-    pub fn main() -> Self {
-        Self("main".to_string())
-    }
-
-    /// Wraps `name` when it is 1 to 32 characters of `[A-Za-z0-9_-]` starting with a letter or
-    /// digit.
-    ///
-    /// # Errors
-    ///
-    /// Returns `BarConfigError::InvalidName` otherwise.
-    pub fn new(name: &str) -> Result<Self, BarConfigError> {
-        let allowed =
-            |character: char| character.is_ascii_alphanumeric() || "_-".contains(character);
-        let starts_well = name
-            .chars()
-            .next()
-            .is_some_and(|first| first.is_ascii_alphanumeric());
-        if starts_well && name.len() <= 32 && name.chars().all(allowed) {
-            return Ok(Self(name.to_string()));
-        }
-        Err(BarConfigError::InvalidName {
-            name: name.to_string(),
-        })
-    }
-
-    /// The name as written.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
+pub use cranky_primitives::BarName;
 
 /// The screen edge a bar sits on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
@@ -182,5 +142,104 @@ impl MonitorPatterns {
     #[must_use]
     pub fn as_slice(&self) -> &[String] {
         &self.0
+    }
+
+    /// Whether the output called `output` passes: no `!` pattern matches it, and either there is
+    /// no positive pattern or one matches. `*` stands for any run of characters and `?` for
+    /// exactly one; everything else is literal and case-sensitive.
+    #[must_use]
+    pub fn accepts(&self, output: &str) -> bool {
+        let name: Vec<char> = output.chars().collect();
+        let matches = |pattern: &str| glob_matches(&pattern.chars().collect::<Vec<_>>(), &name);
+        let (negated, positive): (Vec<&String>, Vec<&String>) =
+            self.0.iter().partition(|pattern| pattern.starts_with('!'));
+        let vetoed = negated
+            .iter()
+            .any(|pattern| matches(pattern.trim_start_matches('!')));
+        !vetoed && (positive.is_empty() || positive.iter().any(|pattern| matches(pattern)))
+    }
+}
+
+/// Whether `output` passes a bar's `monitors`; `None`, the key left unset, accepts every output.
+#[must_use]
+pub fn accepts_output(patterns: Option<&MonitorPatterns>, output: &str) -> bool {
+    patterns.is_none_or(|monitors| monitors.accepts(output))
+}
+
+/// Whether `pattern`, with `*` and `?` wildcards, matches the whole of `text`.
+fn glob_matches(pattern: &[char], text: &[char]) -> bool {
+    match pattern.split_first() {
+        None => text.is_empty(),
+        Some(('*', rest)) => {
+            glob_matches(rest, text)
+                || text
+                    .split_first()
+                    .is_some_and(|(_, tail)| glob_matches(pattern, tail))
+        }
+        Some((expected, rest)) => text.split_first().is_some_and(|(actual, tail)| {
+            (*expected == '?' || expected == actual) && glob_matches(rest, tail)
+        }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn patterns(list: &[&str]) -> MonitorPatterns {
+        MonitorPatterns::new(list.iter().map(|pattern| (*pattern).to_string()).collect())
+            .expect("not empty")
+    }
+
+    #[test]
+    fn a_glob_picks_the_outputs_it_names() {
+        let monitors = patterns(&["DP-*"]);
+        assert!(monitors.accepts("DP-1"));
+        assert!(monitors.accepts("DP-"));
+        assert!(!monitors.accepts("eDP-1"));
+        assert!(!monitors.accepts("HDMI-A-1"));
+    }
+
+    #[test]
+    fn a_negation_vetoes_an_output_a_positive_pattern_accepts() {
+        let monitors = patterns(&["DP-*", "!DP-3"]);
+        assert!(monitors.accepts("DP-1"));
+        assert!(!monitors.accepts("DP-3"));
+    }
+
+    #[test]
+    fn only_negations_accept_every_other_output() {
+        let monitors = patterns(&["!eDP-1"]);
+        assert!(!monitors.accepts("eDP-1"));
+        assert!(monitors.accepts("DP-1"));
+    }
+
+    #[test]
+    fn a_question_mark_is_exactly_one_character() {
+        let monitors = patterns(&["DP-?"]);
+        assert!(monitors.accepts("DP-1"));
+        assert!(!monitors.accepts("DP-"));
+        assert!(!monitors.accepts("DP-12"));
+    }
+
+    #[test]
+    fn matching_is_literal_and_case_sensitive() {
+        let monitors = patterns(&["dp-1", "a.c"]);
+        assert!(!monitors.accepts("DP-1"));
+        assert!(monitors.accepts("a.c"));
+        assert!(!monitors.accepts("abc"));
+    }
+
+    #[test]
+    fn a_star_in_the_middle_backtracks() {
+        let monitors = patterns(&["*-A-*"]);
+        assert!(monitors.accepts("HDMI-A-2"));
+        assert!(!monitors.accepts("HDMI-B-2"));
+    }
+
+    #[test]
+    fn unset_monitors_accept_every_output() {
+        assert!(accepts_output(None, "anything"));
+        assert!(!accepts_output(Some(&patterns(&["DP-1"])), "DP-2"));
     }
 }

@@ -16,6 +16,13 @@ mod tests {
         ))
     }
 
+    fn calendar_key() -> ModuleKey {
+        ModuleKey::from_name(
+            cranky_primitives::BarName::main(),
+            ModuleName::new("calendar"),
+        )
+    }
+
     /// Only the sizes embedded children reported changed: the diff says so and
     /// nothing else, and the layout phase lays the tree out again and records
     /// them, so the same sizes on the next render are no change at all.
@@ -27,7 +34,7 @@ mod tests {
         let mut fixture = PipelineFixture::<MockLayoutEngine>::default();
         let mut sizes = ChildSizesMap::new();
         let report = ChildReport::new(Size::new(5, 5), None);
-        sizes.insert_report(ModuleKey::from_name(ModuleName::new("calendar")), report);
+        sizes.insert_report(calendar_key(), report);
 
         let mut ctx = fixture.ctx(&mon);
         let first = pipeline.diff(&port, ctx.diff_input(&MockVdomDiff));
