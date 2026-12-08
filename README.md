@@ -149,8 +149,9 @@ A running bar listens on a Unix socket, `$XDG_RUNTIME_DIR/cranky/<instance>.sock
 | --- | --- |
 | `cranky module reload [<name>]` | Reloads one module, or every module when no name is given. |
 | `cranky style reload [<name>]` | Reloads one style sheet (`base` reloads every module), or every module when no name is given. |
+| `cranky bar hide\|show\|toggle [<name>...] [--monitor <output>]...` | Hides, shows or toggles named bars, on every output or only on the `--monitor` ones; with no name, the bars configured `visible = true`. |
 
-A command prints nothing when the bar accepted it: the bar checks the name, queues the reload and answers, and does not make the command wait for the reload itself. Exit codes: `0` accepted, `1` the bar refused it (an unknown module or style, for example) or the command failed, `2` a usage error, `3` no bar is listening on the instance's socket.
+A command prints nothing when the bar accepted it: the bar checks the name, queues the reload and answers, and does not make the command wait for the reload itself. Exit codes: `0` accepted, `1` the bar refused it (an unknown module, style, bar or output, for example) or the command failed, `2` a usage error, `3` no bar is listening on the instance's socket.
 
 Only one bar can own a name. Starting a second `cranky` under a name in use stops with an error that suggests `--instance`; a socket a crashed bar left behind is replaced by the next start. `just run` starts the bar as the instance `dev`, so a repo build runs next to your installed bar: reach it with `CRANKY_INSTANCE=dev cranky module reload`.
 
