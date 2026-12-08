@@ -57,6 +57,36 @@ pub(crate) async fn set_scale(output: &str, scale: u8) -> Outcome {
         .map(|_| ())
 }
 
+/// The names of the outputs sway has.
+async fn output_names() -> Outcome<Vec<String>> {
+    let reply = output_of("swaymsg", &["-t", "get_outputs", "-r"]).await?;
+    let outputs: Value = serde_json::from_slice(&reply).context("swaymsg JSON")?;
+    let names = outputs.as_array().context("swaymsg reported no outputs")?;
+    Ok(names
+        .iter()
+        .filter_map(|output| output.get("name").and_then(Value::as_str))
+        .map(str::to_string)
+        .collect())
+}
+
+/// Plugs in a headless output, as a monitor being connected, and returns its name.
+pub(crate) async fn create_output() -> Outcome<String> {
+    let before = output_names().await?;
+    output_of("swaymsg", &["create_output"]).await?;
+    output_names()
+        .await?
+        .into_iter()
+        .find(|name| !before.contains(name))
+        .context("sway created no new output")
+}
+
+/// Unplugs `output`, as a monitor being disconnected.
+pub(crate) async fn unplug(output: &str) -> Outcome {
+    output_of("swaymsg", &["output", output, "unplug"])
+        .await
+        .map(|_| ())
+}
+
 /// A screenshot of the whole output, taken through sway by `grim`.
 pub(crate) struct Screenshot {
     width: usize,
@@ -84,6 +114,14 @@ impl Screenshot {
         let pixels = rest.get(1..)?.to_vec();
         let expected = width.checked_mul(height)?.checked_mul(3)?;
         (maximum == 255 && pixels.len() == expected).then_some(Self { width, pixels })
+    }
+
+    /// Whether the pixel at `point`, as `(x, y)`, is `colour`.
+    pub(crate) fn shows_at(&self, point: (usize, usize), colour: Rgb) -> Outcome<bool> {
+        let pixel = self
+            .pixel(point.0, point.1)
+            .context("the screenshot is smaller than the probe")?;
+        Ok(pixel == colour)
     }
 
     /// Whether the bar, `bar_height` pixels tall, is `colour` from edge to

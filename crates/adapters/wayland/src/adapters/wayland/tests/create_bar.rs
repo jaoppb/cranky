@@ -1,4 +1,4 @@
-//! `WaylandState::create_bar`: which outputs get a bar, the globals and memory
+//! `WaylandState::create_bars`: which outputs get which bars, in which order, the globals and memory
 //! it needs, and the layer surface and scale a new bar gets.
 
 use crate::adapters::wayland::state::WaylandState;
@@ -8,11 +8,10 @@ use crate::adapters::wayland::types::ConfigureGate;
 use crate::ports::DisplayServerError;
 use cranky_config::domain::{
     BarAlign, BarConfig, BarLayer, BarLength, BarName, BarSize, BarsConfig, Config, Edge,
-    Exclusivity, PopupEmbed,
+    Exclusivity, MonitorPatterns, PopupEmbed,
 };
 use cranky_primitives::MonitorId;
 use cranky_primitives::geometry::Scale;
-use wayland_client::protocol::wl_output::WlOutput;
 
 /// `zwlr_layer_surface_v1.{set_size,set_anchor,set_exclusive_zone,set_margin}`.
 const SET_SIZE: u16 = 0;
@@ -26,20 +25,13 @@ const GET_LAYER_SURFACE: u16 = 0;
 const COMMIT: u16 = 6;
 const SET_BUFFER_SCALE: u16 = 8;
 
-/// Adds `output`'s global id and name to `state` and returns its `wl_output`.
-fn with_output(fake: &Fake, state: &mut WaylandState, output: (u32, &str)) -> WlOutput {
-    let info = fake.output_info(output.0, output.1);
-    let wl_output = info.output.clone();
-    state.outputs.push(info);
-    wl_output
+/// Adds `output`'s global id and name to `state`.
+fn with_output(fake: &Fake, state: &mut WaylandState, output: (u32, &str)) {
+    state.outputs.push(fake.output_info(output.0, output.1));
 }
 
-fn create(
-    fake: &Fake,
-    state: &mut WaylandState,
-    output: &WlOutput,
-) -> Result<(), DisplayServerError> {
-    state.create_bar(output, &fake.queue_handle)
+fn create(fake: &Fake, state: &mut WaylandState) -> Result<(), DisplayServerError> {
+    state.create_bars(&fake.queue_handle)
 }
 
 /// Unbinds what a bar needs from a state.
@@ -52,28 +44,17 @@ fn reason(result: Result<(), DisplayServerError>) -> String {
     }
 }
 
-#[test]
-fn output_the_state_does_not_know_fails() {
-    let fake = Fake::new();
-    let mut state = fake.state(PopupEmbed::Composite);
-    let output = fake.output_info(7, "DP-1").output;
-    assert_eq!(
-        reason(create(&fake, &mut state, &output)),
-        "Output not found"
-    );
-}
-
 /// An unnamed output waits for its name, and an output keeps its one bar.
 #[test]
 fn unnamed_output_or_one_with_a_bar_gets_no_new_bar() {
     let fake = Fake::new();
     let mut state = fake.state(PopupEmbed::Composite);
-    let unnamed = with_output(&fake, &mut state, (7, ""));
-    create(&fake, &mut state, &unnamed).expect("unnamed output skipped");
+    with_output(&fake, &mut state, (7, ""));
+    create(&fake, &mut state).expect("unnamed output skipped");
     assert!(state.bars.is_empty());
-    let named = with_output(&fake, &mut state, (8, "DP-1"));
+    with_output(&fake, &mut state, (8, "DP-1"));
     state.bars.push(fake.bar("DP-1", 1));
-    create(&fake, &mut state, &named).expect("existing bar kept");
+    create(&fake, &mut state).expect("existing bar kept");
     assert_eq!(state.bars.len(), 1);
     assert_eq!(state.bars[0].width, 1);
 }
@@ -94,15 +75,15 @@ fn missing_globals_or_memory_fail_without_a_bar() {
     ];
     for (unbind, expected) in unbinds {
         let mut state = fake.state(PopupEmbed::Composite);
-        let output = with_output(&fake, &mut state, (7, "DP-1"));
+        with_output(&fake, &mut state, (7, "DP-1"));
         unbind(&mut state);
-        assert_eq!(reason(create(&fake, &mut state, &output)), expected);
+        assert_eq!(reason(create(&fake, &mut state)), expected);
         assert!(state.bars.is_empty());
     }
     let mut state = fake.state(PopupEmbed::Composite);
-    let output = with_output(&fake, &mut state, (7, "DP-1"));
+    with_output(&fake, &mut state, (7, "DP-1"));
     lose_runtime_dir(&mut state);
-    let result = create(&fake, &mut state, &output);
+    let result = create(&fake, &mut state);
     assert!(matches!(result, Err(DisplayServerError::Internal(_))));
     assert!(state.bars.is_empty());
 }
@@ -113,10 +94,10 @@ fn missing_globals_or_memory_fail_without_a_bar() {
 fn new_bar_is_anchored_sized_and_publishes_its_scale() {
     let fake = Fake::new();
     let mut state = fake.state(PopupEmbed::Composite);
-    let output = with_output(&fake, &mut state, (7, "DP-1"));
+    with_output(&fake, &mut state, (7, "DP-1"));
     state.outputs[0].scale = 2;
     fake.requests();
-    create(&fake, &mut state, &output).expect("bar created");
+    create(&fake, &mut state).expect("bar created");
     let bar = &state.bars[0];
     let geometry = (bar.output_name.as_str(), bar.width, bar.height, bar.scale);
     assert_eq!(geometry, ("DP-1", 1920, 30, 2));
@@ -157,11 +138,11 @@ fn bar_on(name: &str, edge: Edge) -> BarConfig {
 /// surface, and the layer `get_layer_surface` asked for.
 fn open(fake: &Fake, bars: Vec<BarConfig>) -> (Vec<(u16, [u32; 4])>, u32) {
     let mut state = fake.state(PopupEmbed::Composite);
-    let output = with_output(fake, &mut state, (7, "DP-1"));
+    with_output(fake, &mut state, (7, "DP-1"));
     let config = Config::default().with_bars(BarsConfig::new(bars));
     state.hub.config_tx().send(config).expect("config");
     fake.requests();
-    create(fake, &mut state, &output).expect("bar created");
+    create(fake, &mut state).expect("bar created");
     let layer_surface = id(&state.bars[0].layer_surface);
     let requests = fake.requests();
     let layer = requests
@@ -224,17 +205,92 @@ fn free_overlay_bar_is_created_on_its_layer_and_reserves_nothing() {
     assert_eq!(sent.len(), 4, "no exclusive edge for a zone of 0");
 }
 
-/// With several bars the surface follows the first by order, then name.
+/// A state with `outputs` (named DP-1... by their order of the global ids) and `bars` configured.
+fn state_with(fake: &Fake, outputs: &[&str], bars: Vec<BarConfig>) -> WaylandState {
+    let mut state = fake.state(PopupEmbed::Composite);
+    for (global, name) in (7..).zip(outputs) {
+        with_output(fake, &mut state, (global, name));
+    }
+    let config = Config::default().with_bars(BarsConfig::new(bars));
+    state.hub.config_tx().send(config).expect("config");
+    state
+}
+
+/// The `(bar, output)` of every bar `state` has, in creation order.
+fn opened(state: &WaylandState) -> Vec<(&str, &str)> {
+    state
+        .bars
+        .iter()
+        .map(|bar| (bar.bar_name.as_str(), bar.output_name.as_str()))
+        .collect()
+}
+
+/// With several bars on one output each gets its own surface, opened by ascending order, then
+/// name.
 #[test]
-fn the_surface_follows_the_first_bar_by_order_then_name() {
+fn every_bar_gets_its_own_surface_opened_by_order_then_name() {
     let fake = Fake::new();
     let bars = vec![
         bar_on("aaa", Edge::Top).with_order(1),
         bar_on("zzz", Edge::Right).with_order(0),
         bar_on("yyy", Edge::Bottom).with_order(0),
     ];
-    let (sent, _) = open(&fake, bars);
-    assert_eq!(sent[0], (SET_ANCHOR, [BOTTOM | LEFT | RIGHT, 0, 0, 0]));
+    let mut state = state_with(&fake, &["DP-1"], bars);
+
+    create(&fake, &mut state).expect("bars created");
+
+    let expected = vec![("yyy", "DP-1"), ("zzz", "DP-1"), ("aaa", "DP-1")];
+    assert_eq!(opened(&state), expected);
+}
+
+/// A bar's `monitors` patterns pick the outputs it opens on; an output a bar rejects gets none
+/// of it, and an unset `monitors` means every output.
+#[test]
+fn monitor_patterns_select_the_outputs_of_each_bar() {
+    let fake = Fake::new();
+    let matching = |name: &str, patterns: &[&str]| {
+        let patterns = patterns.iter().map(|pattern| (*pattern).to_string());
+        bar_on(name, Edge::Top).with_monitors(MonitorPatterns::new(patterns.collect()))
+    };
+    let bars = vec![
+        matching("dps", &["DP-*", "!DP-2"]),
+        matching("not_hdmi", &["!HDMI-A-1"]),
+        bar_on("everywhere", Edge::Bottom),
+    ];
+    let mut state = state_with(&fake, &["DP-1", "DP-2", "HDMI-A-1"], bars);
+
+    create(&fake, &mut state).expect("bars created");
+
+    let mut sites = opened(&state);
+    sites.sort_unstable();
+    let expected = vec![
+        ("dps", "DP-1"),
+        ("everywhere", "DP-1"),
+        ("everywhere", "DP-2"),
+        ("everywhere", "HDMI-A-1"),
+        ("not_hdmi", "DP-1"),
+        ("not_hdmi", "DP-2"),
+    ];
+    assert_eq!(sites, expected);
+}
+
+/// Creating again opens only what is missing: a bar already on an output is not doubled, an output
+/// that appears later gets its bars.
+#[test]
+fn a_later_output_gets_its_bars_and_an_open_bar_is_not_doubled() {
+    let fake = Fake::new();
+    let bars = vec![bar_on("one", Edge::Top), bar_on("two", Edge::Bottom)];
+    let mut state = state_with(&fake, &["DP-1"], bars);
+    create(&fake, &mut state).expect("first output");
+    assert_eq!(state.bars.len(), 2);
+
+    with_output(&fake, &mut state, (8, "DP-2"));
+    create(&fake, &mut state).expect("second output");
+
+    assert_eq!(state.bars.len(), 4);
+    let two = BarName::new("two").expect("valid name");
+    assert_eq!(state.bar_position(&two, "DP-2"), Some(3));
+    assert_eq!(state.bar_position(&two, "DP-1"), Some(1));
 }
 
 /// Below layer-shell 5 the corner anchors are kept, no edge is named, and a

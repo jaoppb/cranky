@@ -34,10 +34,10 @@ impl Dispatch<WlOutput, ()> for WaylandState {
     }
 }
 
-/// Gives the bar on output `name`, if any, buffer scale `scale`, and
-/// publishes it as that monitor's scale.
+/// Gives every bar on output `name` buffer scale `scale`, and publishes it
+/// as that monitor's scale.
 fn apply_output_scale(state: &mut WaylandState, name: &str, scale: i32) {
-    if let Some(bar) = state.bars.iter_mut().find(|bar| bar.output_name == name) {
+    for bar in state.bars.iter_mut().filter(|bar| bar.output_name == name) {
         bar.scale = scale;
         bar.surface.set_buffer_scale(scale);
     }

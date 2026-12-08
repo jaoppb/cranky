@@ -2,7 +2,7 @@ use super::bar_geometry::BarGeometry;
 use super::state::WaylandState;
 use super::types::WaylandBar;
 use crate::ports::AppReadModel;
-use cranky_config::domain::RootConfig;
+use cranky_config::domain::{BarConfig, RootConfig};
 use cranky_events::signals::SignalHub;
 use cranky_module_runtime::ports::LayoutSender;
 use cranky_primitives::geometry::{Position, Rect, Size};
@@ -31,8 +31,8 @@ pub(super) fn render_outputs<Snd: LayoutSender>(
         let Some(size) = fit_bar_to_config(bar, &state.hub, read_model) else {
             continue;
         };
-        if let Some(root_id) = read_model.shown_root() {
-            all_layouts_by_module.entry(root_id).or_default().insert(
+        if let Some(root_id) = read_model.root_modules().get(&bar.bar_name) {
+            all_layouts_by_module.entry(*root_id).or_default().insert(
                 MonitorId::new(&bar.output_name),
                 root_bounds(size.width(), size.height()),
             );
@@ -55,9 +55,9 @@ fn log_unconfigured_bar(bar: &WaylandBar) {
     debug!("Skipping render for unconfigured bar: {}", bar.output_name);
 }
 
-/// Brings `bar` to the root config of its monitor's focus, hot-reloading
-/// its geometry when it differs, and returns the size its root
-/// lays out at; `None`, leaving the bar as is, while it is not configured.
+/// Brings `bar` to its own config as its monitor's focus shows it, hot-reloading its geometry
+/// when it differs, and returns the size its root lays out at; `None`, leaving the bar as is,
+/// while it is not configured or the config no longer has it.
 fn fit_bar_to_config(
     bar: &mut WaylandBar,
     hub: &SignalHub,
@@ -67,28 +67,24 @@ fn fit_bar_to_config(
         log_unconfigured_bar(bar);
         return None;
     }
-    let root_config = focused_root_config(hub, read_model, &bar.output_name);
-    let running = read_model.config().bars().running();
-    let geometry = BarGeometry::from_bar(running, &root_config, bar.geometry.shell_version());
+    let config = read_model.config().bars().get(&bar.bar_name)?;
+    let root_config = focused_root_config(hub, config, &bar.output_name);
+    let geometry = BarGeometry::from_bar(config, &root_config, bar.geometry.shell_version());
     if bar.geometry != geometry {
         reload_bar_geometry(bar, geometry);
     }
     Some(Size::new(bar.width, bar.height))
 }
 
-/// The root config for `output_name`: as is on the focused monitor, with
-/// its unfocused overrides anywhere else.
-fn focused_root_config(
-    hub: &SignalHub,
-    read_model: &AppReadModel,
-    output_name: &str,
-) -> RootConfig {
+/// The root config of `bar` for `output_name`: as is on the focused monitor, with its unfocused
+/// overrides anywhere else.
+fn focused_root_config(hub: &SignalHub, bar: &BarConfig, output_name: &str) -> RootConfig {
     let is_focused = hub
         .hyprland_rx()
         .borrow()
         .focused_monitor()
         .is_some_and(|name| name.as_str() == output_name);
-    let root_config = read_model.config().root().clone();
+    let root_config = bar.as_root();
     if is_focused {
         root_config
     } else {
@@ -251,10 +247,7 @@ mod tests {
         root: Option<ModuleId>,
     ) -> Vec<HashMap<MonitorId, ChildBounds>> {
         let module = ModuleId::new(1);
-        let read_model = AppReadModel::new(
-            Config::default().with_root(unfocused_root()),
-            main_root(root),
-        );
+        let read_model = AppReadModel::new(config_of(unfocused_root()), main_root(root));
         let senders = HashMap::from([(module, RecordingSender::default())]);
         render_outputs(state, &read_model, &senders);
         senders[&module].sent.lock().unwrap().clone()
@@ -280,6 +273,11 @@ mod tests {
         bar.width = width;
         bar.height = 7;
         bar
+    }
+
+    /// A config whose one bar, `main`, is what `root` stands for.
+    fn config_of(root: RootConfig) -> Config {
+        Config::default().with_bars(BarsConfig::new(vec![BarConfig::from_root(root)]))
     }
 
     /// A root 30 high, 20 on an unfocused monitor.
@@ -317,7 +315,7 @@ mod tests {
         focus(&state, "DP-1");
         let layouts = root_layouts(&mut state, Some(ModuleId::new(1)));
         let geometries: Vec<BarGeometry> = state.bars.iter().map(|bar| bar.geometry).collect();
-        let config = Config::default().with_root(unfocused_root());
+        let config = config_of(unfocused_root());
         let of_height = |height| {
             let root = RootConfig::default().with_height(BarHeight::new(height));
             BarGeometry::from_bar(config.bars().running(), &root, 5)
@@ -406,6 +404,46 @@ mod tests {
         let reloaded =
             BarGeometry::from_bar(&BarConfig::default(), &unfocused_root().as_unfocused(), 5);
         assert_eq!(state.bars[0].geometry, reloaded);
+    }
+
+    /// A state with a bar `main` 800 wide, `side` 40 wide and `gone` 10 wide on DP-1.
+    fn three_bars(fake: &Fake) -> WaylandState {
+        let mut state = fake.state(PopupEmbed::Composite);
+        for (name, width) in [("main", 800), ("side", 40), ("gone", 10)] {
+            let mut bar = wide_bar(fake, "DP-1", width);
+            bar.bar_name = BarName::new(name).expect("valid name");
+            state.bars.push(bar);
+        }
+        state
+    }
+
+    /// Two bars on one output each send their own layout to their own root, at their own size; a
+    /// bar the config no longer has is left alone.
+    #[test]
+    fn every_bar_lays_out_its_own_root() {
+        let fake = Fake::new();
+        let mut state = three_bars(&fake);
+        let named = |name: &str| BarName::new(name).expect("valid name");
+        let bars = BarsConfig::new(vec![
+            BarConfig::named(named("main")),
+            BarConfig::named(named("side")),
+        ]);
+        let roots = std::collections::BTreeMap::from([
+            (named("main"), ModuleId::new(1)),
+            (named("side"), ModuleId::new(2)),
+        ]);
+        let read_model = AppReadModel::new(Config::default().with_bars(bars), roots);
+        let senders = HashMap::from([
+            (ModuleId::new(1), RecordingSender::default()),
+            (ModuleId::new(2), RecordingSender::default()),
+        ]);
+
+        render_outputs(&mut state, &read_model, &senders);
+
+        let sent = |id: u32| senders[&ModuleId::new(id)].sent.lock().unwrap().clone();
+        let on_dp1 = |width| HashMap::from([(MonitorId::new("DP-1"), full_bar_bounds(width, 7))]);
+        assert_eq!(sent(1), vec![on_dp1(800)]);
+        assert_eq!(sent(2), vec![on_dp1(40)]);
     }
 
     /// A bar already at the root's height and margin is not resized again.

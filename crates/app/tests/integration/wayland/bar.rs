@@ -11,7 +11,7 @@ use cranky_events::signals::SignalHub;
 use cranky_module_runtime::ports::SurfaceManagerPort;
 use cranky_primitives::geometry::{Position, Scale, Size};
 use cranky_primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
-use cranky_primitives::{ModuleId, MonitorId};
+use cranky_primitives::{BarName, ModuleId, MonitorId};
 use cranky_render::layout_engine::domain::DisplayCommand;
 use cranky_wayland::adapters::wayland::{WaylandAdapter, WaylandSurfaceManager};
 use cranky_wayland::ports::DisplayServerPort;
@@ -23,10 +23,31 @@ use tokio::sync::mpsc;
 pub(crate) const OUTPUT: &str = "HEADLESS-1";
 
 /// Width of that output in pixels.
-const OUTPUT_WIDTH: u32 = 1280;
+pub(crate) const OUTPUT_WIDTH: u32 = 1280;
 
 /// Height of that output in pixels.
 pub(crate) const OUTPUT_HEIGHT: u32 = 720;
+
+/// One pixel a screenshot must show: its `(x, y)` and its colour.
+pub(crate) type Probe = ((usize, usize), Rgb);
+
+/// Where a root module paints: the bar it is the root of and the output.
+pub(crate) struct Frame {
+    bar: BarName,
+    module: ModuleId,
+    output: &'static str,
+}
+
+impl Frame {
+    /// The root `module` of `bar`, painting on the sandbox's output.
+    pub(crate) const fn root(bar: BarName, module: ModuleId) -> Self {
+        Self {
+            bar,
+            module,
+            output: OUTPUT,
+        }
+    }
+}
 
 pub(crate) struct Bar {
     adapter: WaylandAdapter,
@@ -90,10 +111,15 @@ impl Bar {
 
     /// The scale the adapter published for the output, once it knows it.
     pub(crate) fn scale(&self) -> Option<Scale> {
+        self.scale_on(OUTPUT)
+    }
+
+    /// The scale the adapter published for `output`, while it has bars there.
+    pub(crate) fn scale_on(&self, output: &str) -> Option<Scale> {
         self.hub
             .monitor_scales_rx()
             .borrow()
-            .get(&MonitorId::new(OUTPUT))
+            .get(&MonitorId::new(output))
             .copied()
     }
 
@@ -148,7 +174,13 @@ impl Bar {
 
     /// Submits a buffer of `size` and one colour, as the root module would.
     pub(crate) fn paint_sized(&self, colour: Rgb, size: Size) -> Outcome {
-        let [red, green, blue] = colour;
+        let main = Frame::root(BarName::main(), ModuleId::new(1));
+        self.paint_frame(&main, (colour, size))
+    }
+
+    /// Submits a buffer of `size` and one colour, as the root of `frame`'s bar would.
+    pub(crate) fn paint_frame(&self, frame: &Frame, paint: (Rgb, Size)) -> Outcome {
+        let ([red, green, blue], size) = paint;
         let pixels = size
             .width()
             .checked_mul(size.height())
@@ -156,11 +188,10 @@ impl Bar {
             .context("the buffer size overflows")?;
         // Premultiplied ARGB8888, little endian.
         let buffer = RenderBuffer::new([blue, green, red, 255].repeat(pixels), size);
-        self.manager.submit_buffer(ModuleFrame::new(
-            ModuleId::new(1),
-            MonitorId::new(OUTPUT),
-            PlacedBuffer::new(Position::new(0, 0), buffer),
-        ));
+        let placed = PlacedBuffer::new(Position::new(0, 0), buffer);
+        let painted = ModuleFrame::new(frame.module, MonitorId::new(frame.output), placed);
+        self.manager
+            .submit_buffer(painted.with_bar(frame.bar.clone()));
         Ok(())
     }
 
@@ -187,6 +218,32 @@ impl Bar {
             self.side_screenshots_until(colour, thickness),
         )
         .await?
+    }
+
+    /// Runs the loop until a screenshot has every `((x, y), colour)` probe on screen.
+    pub(crate) async fn until_probes_on_screen(&mut self, probes: &[Probe]) -> Outcome {
+        within(
+            "the probes to be on screen",
+            self.screenshots_until_probes(probes),
+        )
+        .await?
+    }
+
+    /// Takes screenshots until one matches every probe.
+    async fn screenshots_until_probes(&mut self, probes: &[Probe]) -> Outcome {
+        while !self.screenshot_matches(probes).await? {}
+        Ok(())
+    }
+
+    /// Takes one screenshot and reports whether it matches every probe.
+    async fn screenshot_matches(&mut self, probes: &[Probe]) -> Outcome<bool> {
+        let shot = std::pin::pin!(Screenshot::take());
+        let taken = self.while_taking(shot).await?;
+        let shown = probes
+            .iter()
+            .map(|&(point, colour)| taken.shows_at(point, colour))
+            .collect::<Outcome<Vec<bool>>>()?;
+        Ok(shown.into_iter().all(|matched| matched))
     }
 
     /// Takes screenshots until one shows `colour` on the side bar.

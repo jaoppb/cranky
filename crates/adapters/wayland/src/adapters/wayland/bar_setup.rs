@@ -2,10 +2,10 @@
 //! geometry it reserves on its output.
 use super::bar_geometry::{BarGeometry, ExclusiveEdge};
 use super::state::{WaylandState, allocate_buffer, bound_global};
-use super::types::{ConfigureGate, WaylandBar};
+use super::types::{ConfigureGate, WaylandBar, WaylandOutputInfo};
 use crate::adapters::shm::ShmSource;
 use crate::ports::DisplayServerError;
-use cranky_config::domain::{BarConfig, BarLayer, BarLength, BarSize};
+use cranky_config::domain::{BarConfig, BarLayer, BarLength, BarSize, accepts_output};
 use std::collections::HashMap;
 use tracing::{debug, warn};
 use wayland_client::protocol::{
@@ -17,11 +17,11 @@ use wayland_protocols_wlr::layer_shell::v1::client::{
     zwlr_layer_surface_v1::ZwlrLayerSurfaceV1,
 };
 
-/// The bar an output is about to get: the output, its name and scale, the
-/// layer it is on and its geometry, and the settings it asks for that are not
-/// supported yet.
-struct BarSpec<'a> {
-    output: &'a WlOutput,
+/// The bar an output is about to get: the bar and the output, its name and scale, the layer it is
+/// on and its geometry, and the settings it asks for that are not supported yet.
+struct BarSpec {
+    bar: BarConfig,
+    output: WlOutput,
     name: String,
     scale: i32,
     layer: Layer,
@@ -37,59 +37,42 @@ struct BarGlobals<'a> {
 }
 
 impl WaylandState {
-    pub(crate) fn create_bar(
+    /// Opens every bar an output accepts and has not got yet, outputs in turn, each output's bars
+    /// by ascending `order` then name, so the compositor reserves their zones in that order.
+    pub(crate) fn create_bars(
         &mut self,
-        output: &WlOutput,
         queue_handle: &QueueHandle<Self>,
     ) -> Result<(), DisplayServerError> {
-        let Some(spec) = self.bar_spec(output)? else {
-            return Ok(());
-        };
-        log_creating(&spec);
-        let bar = self.bar_globals()?.open_bar(&spec, queue_handle)?;
-        log_caveats(&spec);
-        self.bars.push(bar);
-        self.publish_scale(&spec.name, spec.scale);
+        for spec in self.missing_bars() {
+            log_creating(&spec);
+            let opened = self.bar_globals()?.open_bar(&spec, queue_handle)?;
+            log_caveats(&spec);
+            self.bars.push(opened);
+            self.publish_scale(&spec.name, spec.scale);
+        }
         Ok(())
     }
 
-    /// Every named output without a bar.
-    pub(super) fn outputs_without_bars(&self) -> Vec<WlOutput> {
-        self.outputs
-            .iter()
-            .filter(|info| !info.name.is_empty())
-            .filter(|info| !self.bars.iter().any(|bar| bar.output_name == info.name))
-            .map(|info| info.output.clone())
+    /// The bars that outputs accept and have not got, in the order they are opened.
+    fn missing_bars(&self) -> Vec<BarSpec> {
+        let config = self.hub.config_rx().borrow().clone();
+        let version = self.layer_shell.as_ref().map_or(0, Proxy::version);
+        let named = self.outputs.iter().filter(|info| !info.name.is_empty());
+        named
+            .flat_map(|info| {
+                let bars = config.bars().in_creation_order();
+                bars.into_iter()
+                    .filter(|bar| self.is_missing(bar, info))
+                    .map(|bar| BarSpec::new(bar, info, version))
+                    .collect::<Vec<_>>()
+            })
             .collect()
     }
 
-    /// The bar `output` should get, or `None` while it has no name or once
-    /// it has a bar.
-    fn bar_spec<'a>(
-        &self,
-        output: &'a WlOutput,
-    ) -> Result<Option<BarSpec<'a>>, DisplayServerError> {
-        let info = self
-            .outputs
-            .iter()
-            .find(|info| &info.output == output)
-            .ok_or_else(|| DisplayServerError::ConnectionFailed {
-                reason: "Output not found".to_string(),
-            })?;
-        if info.name.is_empty() || self.bars.iter().any(|bar| bar.output_name == info.name) {
-            return Ok(None);
-        }
-        let config = self.hub.config_rx().borrow().clone();
-        let bar = config.bars().running();
-        let version = self.layer_shell.as_ref().map_or(0, Proxy::version);
-        Ok(Some(BarSpec {
-            output,
-            name: info.name.clone(),
-            scale: info.scale,
-            layer: layer_of(bar),
-            geometry: BarGeometry::from_bar(bar, config.root(), version),
-            deferred: deferred_keys(bar),
-        }))
+    /// Whether `bar` accepts `info`'s output and has no surface on it yet.
+    fn is_missing(&self, bar: &BarConfig, info: &WaylandOutputInfo) -> bool {
+        accepts_output(bar.monitors(), &info.name)
+            && self.bar_position(bar.name(), &info.name).is_none()
     }
 
     fn bar_globals(&self) -> Result<BarGlobals<'_>, DisplayServerError> {
@@ -104,17 +87,33 @@ impl WaylandState {
     }
 }
 
+impl BarSpec {
+    /// The surface `bar` gets on `info`'s output, on a layer shell of `shell_version`.
+    fn new(bar: &BarConfig, info: &WaylandOutputInfo, shell_version: u32) -> Self {
+        Self {
+            bar: bar.clone(),
+            output: info.output.clone(),
+            name: info.name.clone(),
+            scale: info.scale,
+            layer: layer_of(bar),
+            geometry: BarGeometry::from_bar(bar, &bar.as_root(), shell_version),
+            deferred: deferred_keys(bar),
+        }
+    }
+}
+
 impl BarGlobals<'_> {
     /// Opens `spec`'s bar, not configured yet.
     fn open_bar(
         &self,
-        spec: &BarSpec<'_>,
+        spec: &BarSpec,
         queue_handle: &QueueHandle<WaylandState>,
     ) -> Result<WaylandBar, DisplayServerError> {
         let (surface, layer_surface) = self.open_layer_surface(spec, queue_handle);
         let size = spec.geometry.initial_size();
         let shm_buffer = allocate_buffer(self.shm, size, queue_handle)?;
         Ok(WaylandBar {
+            bar_name: spec.bar.name().clone(),
             output_name: spec.name.clone(),
             surface,
             layer_surface,
@@ -132,14 +131,14 @@ impl BarGlobals<'_> {
     /// placed and sized as its geometry says, and committed.
     fn open_layer_surface(
         &self,
-        spec: &BarSpec<'_>,
+        spec: &BarSpec,
         queue_handle: &QueueHandle<WaylandState>,
     ) -> (WlSurface, ZwlrLayerSurfaceV1) {
         let surface = self.compositor.create_surface(queue_handle, ());
         surface.set_buffer_scale(spec.scale);
         let layer_surface = self.layer_shell.get_layer_surface(
             &surface,
-            Some(spec.output),
+            Some(&spec.output),
             spec.layer,
             "cranky".to_string(),
             queue_handle,
@@ -176,17 +175,20 @@ fn deferred_keys(bar: &BarConfig) -> Vec<&'static str> {
 /// Logs the bar about to be opened on `spec`'s output.
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
-fn log_creating(spec: &BarSpec<'_>) {
+fn log_creating(spec: &BarSpec) {
     debug!(
-        "Creating bar for output: {} (scale: {}, geometry: {:?})",
-        spec.name, spec.scale, spec.geometry
+        "Creating bar {} for output: {} (scale: {}, geometry: {:?})",
+        spec.bar.name().as_str(),
+        spec.name,
+        spec.scale,
+        spec.geometry
     );
 }
 
 /// Warns about what `spec`'s bar asks for and cannot have yet: settings that
 /// fall back until #228, and an exclusive zone a layer shell older than
 /// version 5 cannot place.
-fn log_caveats(spec: &BarSpec<'_>) {
+fn log_caveats(spec: &BarSpec) {
     for key in &spec.deferred {
         log_deferred_key(&spec.name, key);
     }
@@ -206,7 +208,7 @@ fn log_deferred_key(output: &str, key: &str) {
 /// needs a layer shell of version 5.
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
-fn log_unreserved_zone(spec: &BarSpec<'_>) {
+fn log_unreserved_zone(spec: &BarSpec) {
     warn!(
         "bar on {} reserves no space: aligning to a corner needs zwlr_layer_shell_v1 version 5, found {}",
         spec.name,
