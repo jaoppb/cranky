@@ -1,22 +1,7 @@
 //! The closed vocabularies of a `[bar.<name>]` table and the values built from them.
 use serde::Deserialize;
 
-pub use cranky_primitives::BarName;
-
-/// The screen edge a bar sits on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Edge {
-    /// The top edge; the default.
-    #[default]
-    Top,
-    /// The bottom edge.
-    Bottom,
-    /// The left edge.
-    Left,
-    /// The right edge.
-    Right,
-}
+pub use cranky_primitives::{BarName, Edge};
 
 /// Where a bar shorter than its edge sits along it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
