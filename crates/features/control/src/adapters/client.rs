@@ -1,6 +1,7 @@
 use super::error::ClientError;
 use super::paths::ControlPaths;
 use crate::domain::{ControlCommand, MAX_LINE_BYTES, decode_reply, encode_request};
+use crate::instances::Answer;
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
@@ -17,6 +18,16 @@ const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
 /// [`ClientError::Rejected`] when the bar refuses the command, and another [`ClientError`] when
 /// the conversation fails.
 pub fn send(paths: &ControlPaths, command: &ControlCommand) -> Result<(), ClientError> {
+    request(paths, command).map(|_answer| ())
+}
+
+/// Sends `command` like [`send`] and returns what the bar answered it with, such as the module
+/// instances a query asked for.
+///
+/// # Errors
+///
+/// The same as [`send`].
+pub fn request(paths: &ControlPaths, command: &ControlCommand) -> Result<Answer, ClientError> {
     let io_error = |source| ClientError::Conversation {
         path: paths.socket().to_path_buf(),
         source,
@@ -33,7 +44,7 @@ pub fn send(paths: &ControlPaths, command: &ControlCommand) -> Result<(), Client
         .map_err(io_error)?;
     let line = read_reply_line(stream).map_err(io_error)?;
     match decode_reply(&line) {
-        Some(Ok(())) => Ok(()),
+        Some(Ok(answer)) => Ok(answer),
         Some(Err(reply)) => Err(ClientError::Rejected(reply)),
         None => Err(ClientError::BadReply {
             path: paths.socket().to_path_buf(),

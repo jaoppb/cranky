@@ -101,7 +101,7 @@ fn render(entries: &[Entry], layout: (&str, &[&str]), format: Format) -> String 
 }
 
 /// `rows` with every column but the last padded to its widest cell, one row per line.
-fn table(rows: &[Vec<String>]) -> String {
+pub(in crate::app::cli) fn table(rows: &[Vec<String>]) -> String {
     let columns = rows.first().map_or(0, Vec::len);
     let widths: Vec<usize> = (0..columns)
         .map(|column| {

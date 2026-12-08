@@ -8,13 +8,14 @@ mod secondary;
 mod tracing_setup;
 mod watchers;
 
-use crate::app::cli::{Cli, Command, Eject, Format, Inspect, Report};
+use crate::app::cli::{Cli, Command, Eject, Format, Inspect, Report, render_instances};
 use crate::app::commands::SystemCommand;
 use crate::app::state::CrankyApp;
 use channels::BootChannels;
 use cranky_canvas::adapters::font::CosmicFontValidatorAdapter;
 use cranky_config::adapters::ConfigAdapter;
 use cranky_control::domain::ControlCommand;
+use cranky_control::instances::Answer;
 use cranky_env::domain::AppEnvironment;
 use cranky_env::ports::EnvironmentPort;
 use cranky_events::signals::SignalHub;
@@ -57,6 +58,7 @@ pub fn run() -> Result<(), BootError> {
     match cli.command() {
         Command::Run => run_bar(&cli),
         Command::Control(command) => send_control_command(&cli, command),
+        Command::Instances(format) => run_instances(&cli, *format),
         Command::Inspect(inspect) => run_inspect(&cli, *inspect),
         Command::Eject(eject) => run_eject(&cli, eject),
         Command::Check(format) => run_check(&cli, *format),
@@ -73,6 +75,22 @@ fn send_control_command(cli: &Cli, command: &ControlCommand) -> Result<(), BootE
     let env_adapter = cranky_env::adapters::OsEnvironmentAdapter;
     let app_env = cli.apply(env_adapter.read_environment()?)?;
     control::send_command(&app_env, command)
+}
+
+/// Asks the running bar for its module instances and prints them as `format` says.
+///
+/// # Errors
+///
+/// Returns a [`BootError`] when the environment cannot be read, no bar listens on the instance's
+/// socket, or the bar refuses the query.
+fn run_instances(cli: &Cli, format: Format) -> Result<(), BootError> {
+    let env_adapter = cranky_env::adapters::OsEnvironmentAdapter;
+    let app_env = cli.apply(env_adapter.read_environment()?)?;
+    let answer = control::request_answer(&app_env, &ControlCommand::ModuleInstances)?;
+    let Answer::Instances(instances) = answer else {
+        return Ok(());
+    };
+    print_output(&render_instances(&instances, format))
 }
 
 /// Runs the bar with the environment the command line `cli` adjusts.

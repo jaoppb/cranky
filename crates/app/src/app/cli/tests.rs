@@ -225,6 +225,26 @@ fn test_apply_puts_the_assets_dir_into_the_environment() {
 }
 
 #[test]
+fn test_module_instances_parses_with_and_without_json_and_module_list_stays_the_catalogue() {
+    assert_eq!(
+        parse(&["module", "instances"]).command(),
+        &Command::Instances(inspect::Format::Text)
+    );
+    assert_eq!(
+        parse(&["module", "instances", "--json"]).command(),
+        &Command::Instances(inspect::Format::Json)
+    );
+    assert_eq!(
+        parse(&["module", "list"]).command(),
+        &Command::Inspect(inspect::Inspect::ModuleList(inspect::Format::Text))
+    );
+    assert_eq!(
+        usage_error(&["module", "instances", "clock"]).exit_code(),
+        2
+    );
+}
+
+#[test]
 fn test_the_inspection_commands_parse_with_and_without_json() {
     use inspect::{Format::*, Inspect::*};
     for (args, expected) in [

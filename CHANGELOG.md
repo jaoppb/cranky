@@ -8,6 +8,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Added
 
+- `cranky module instances [--json]` asks the running bar for its module instances, one per bar and module, named `<bar>/<module>` with the outputs each renders on and whether it is the bar's root. `cranky module list` is unchanged: it lists the module scripts that can be loaded.
 - `[bar.<name>]` tables declare named bars: `module`, `edge`, `size`, `length`, `align`, `margin`, `layer`, `order`, `exclusive`, `visible`, `keyboard`, `dismiss` and `monitors`, with `options`, `modules`, `popup`, `animation` and `[[rule]]` sub-tables. The table is closed, so an unknown key is an error, and `cranky config check` reports every rule a bar breaks (a size below 1, a percentage outside 1 to 100, `monitors = []`, `dismiss` without a keyboard mode, `focus_lost` without `on_demand`, `exclusive` without `escape`, a bad name). Only `main` (else the first bar by name) is drawn, as today, and keys that do nothing yet are logged once at load.
 
 - `[metrics]` keys `temperature_sensor` (the label of the sensor to read, such as `k10temp Tctl`), `network_interfaces` (the interfaces whose traffic counts) and `disk_mount` (the mount point the metrics widget shows, `/` by default).

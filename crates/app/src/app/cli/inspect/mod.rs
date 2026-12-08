@@ -10,6 +10,7 @@ mod paths;
 
 use super::{Cli, CliError};
 use cranky_env::domain::AppEnvironment;
+pub(super) use list::table;
 pub(super) use paths::PathOrigins;
 
 /// How a command prints its result.

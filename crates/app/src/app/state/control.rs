@@ -3,7 +3,8 @@
 use super::CrankyApp;
 use crate::app::commands::SystemCommand;
 use cranky_control::domain::{ControlCommand, ControlRequest, ErrorCode, ErrorReply};
-use cranky_primitives::ModuleName;
+use cranky_control::instances::{Answer, ModuleInstance, ModuleRole};
+use cranky_primitives::{ModuleId, ModuleKey, ModuleName};
 use cranky_render::styling::domain::StyleSheetName;
 use cranky_wayland::ports::DisplayServerPort;
 use std::collections::HashSet;
@@ -34,8 +35,17 @@ impl<
         display: &mut impl DisplayServerPort,
     ) {
         let (command, reply) = request.into_parts();
+        if command == ControlCommand::ModuleInstances {
+            let _ = reply.send(Ok(Answer::Instances(self.module_instances())));
+            return;
+        }
         let planned = self.plan_control(&command);
-        let _ = reply.send(planned.as_ref().map(|_commands| ()).map_err(Clone::clone));
+        let _ = reply.send(
+            planned
+                .as_ref()
+                .map(|_commands| Answer::Done)
+                .map_err(Clone::clone),
+        );
         let Ok(commands) = planned else {
             return;
         };
@@ -52,11 +62,42 @@ impl<
     /// The system commands that carry out `command`, or the reason it names nothing loaded.
     fn plan_control(&self, command: &ControlCommand) -> Result<Vec<SystemCommand>, ErrorReply> {
         match command {
+            ControlCommand::ModuleInstances => Ok(Vec::new()),
             ControlCommand::ModuleReload(None) => Ok(self.reload_every_module_commands()),
             ControlCommand::ModuleReload(Some(name)) => self.reload_module_commands(name),
             ControlCommand::StyleReload(None) => self.reload_style_commands(BASE_SHEET),
             ControlCommand::StyleReload(Some(name)) => self.reload_style_commands(name),
         }
+    }
+
+    /// Every running module instance, with the outputs it has a size on, by bar then module.
+    fn module_instances(&self) -> Vec<ModuleInstance> {
+        let mut instances: Vec<ModuleInstance> = self
+            .read_model
+            .module_keys()
+            .iter()
+            .map(|(id, key)| self.module_instance(*id, key))
+            .collect();
+        instances.sort_by_key(|instance| (instance.name(), instance.outputs().to_vec()));
+        instances
+    }
+
+    /// The instance the module `id`, known by `key`, runs as.
+    fn module_instance(&self, id: ModuleId, key: &ModuleKey) -> ModuleInstance {
+        let model = &self.read_model;
+        let mut outputs: Vec<String> = model
+            .module_sizes()
+            .iter()
+            .filter(|(_monitor, sizes)| sizes.contains_key(&id))
+            .map(|(monitor, _sizes)| monitor.as_str().to_owned())
+            .collect();
+        outputs.sort();
+        let role = if model.root_modules().get(key.bar()) == Some(&id) {
+            ModuleRole::Root
+        } else {
+            ModuleRole::Placed
+        };
+        ModuleInstance::new(key.bar().as_str(), key.name().as_str(), role).rendered_on(outputs)
     }
 
     /// One reload per distinct loaded module name.
