@@ -1,7 +1,7 @@
 //! The Wayland dispatch state: bound globals, outputs, bars, input devices and floating surfaces.
 use super::keyboard::KeyboardInput;
 use super::pointer_grab::PointerGrab;
-use super::types::{FloatingSurface, WaylandBar, WaylandOutputInfo};
+use super::types::{FloatingSurface, OutputList, WaylandBar};
 use crate::adapters::shm::{ShmBuffer, ShmSource};
 use crate::composite::CompositeLayers;
 use crate::composite::PointerTarget;
@@ -32,7 +32,7 @@ pub struct WaylandState {
     pub(crate) layer_shell: Option<ZwlrLayerShellV1>,
     pub(crate) xdg_wm_base: Option<XdgWmBase>,
     pub(crate) shm: Option<WlShm>,
-    pub(crate) outputs: Vec<WaylandOutputInfo>,
+    pub(crate) outputs: OutputList,
     pub(crate) bars: Vec<WaylandBar>,
     /// Follows the state of every bar, which the bars are mapped and unmapped to match.
     pub(crate) bars_rx: tokio::sync::watch::Receiver<BarStatesMap>,
@@ -88,7 +88,7 @@ impl WaylandState {
             layer_shell: None,
             xdg_wm_base: None,
             shm: None,
-            outputs: Vec::new(),
+            outputs: OutputList::default(),
             bars: Vec::new(),
             seat: None,
             pointer: None,

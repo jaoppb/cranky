@@ -8,8 +8,9 @@
 # [bar.main]
 # module = "bar"                 # the root module's script
 # edge = "top"                   # "top", "bottom", "left" or "right"
-# size = 30                      # thickness in pixels (1 or more), or "auto"
-# length = "fill"                # "fill", pixels (1 or more) or a percentage such as "60%"
+# size = 30                      # thickness in pixels (1 or more), or "auto" to fit the content
+# length = "fill"                # "fill", pixels (1 or more) or a share of the output such as "60%"
+#                                # (less the margins along the edge)
 # align = "center"               # "start", "center" or "end", for a bar shorter than its edge
 # margin = { top = 0, right = 0, bottom = 0, left = 0 }
 # layer = "top"                  # "background", "bottom", "top" or "overlay"

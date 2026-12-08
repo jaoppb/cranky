@@ -1,10 +1,10 @@
 use super::state::WaylandState;
-use super::types::WaylandBar;
+use super::types::{WaylandBar, WaylandOutputInfo};
 use crate::adapters::shm::{ShmBuffer, ShmSource};
 use cranky_primitives::geometry::Size;
 use tracing::debug;
 use wayland_client::protocol::wl_output::{self, WlOutput};
-use wayland_client::{Connection, Dispatch, QueueHandle};
+use wayland_client::{Connection, Dispatch, QueueHandle, WEnum};
 use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::{
     self, ZwlrLayerSurfaceV1,
 };
@@ -24,6 +24,16 @@ impl Dispatch<WlOutput, ()> for WaylandState {
         match event {
             wl_output::Event::Name { name } => info.name = name,
             wl_output::Event::Scale { factor } => info.scale = factor,
+            wl_output::Event::Mode {
+                flags,
+                width,
+                height,
+                ..
+            } => {
+                note_mode(info, flags, (width, height));
+                state.request_render();
+                return;
+            }
             _ => return,
         }
         if info.name.is_empty() {
@@ -31,6 +41,22 @@ impl Dispatch<WlOutput, ()> for WaylandState {
         }
         let (name, scale) = (info.name.clone(), info.scale);
         apply_output_scale(state, &name, scale);
+    }
+}
+
+/// Records the mode of `info` when it is the current one, which sizes the output where the
+/// compositor reports no logical size.
+fn note_mode(
+    info: &mut WaylandOutputInfo,
+    flags: WEnum<wl_output::Mode>,
+    (width, height): (i32, i32),
+) {
+    let is_current = matches!(flags, WEnum::Value(mode) if mode.contains(wl_output::Mode::Current));
+    let (Ok(width), Ok(height)) = (u32::try_from(width), u32::try_from(height)) else {
+        return;
+    };
+    if is_current {
+        info.extent.set_mode(Size::new(width, height));
     }
 }
 
@@ -101,6 +127,7 @@ fn open_gate(
         .position(|bar| &bar.layer_surface == configure.layer_surface)?;
     let bar = state.bars.get_mut(index)?;
     bar.configure.mark_configured();
+    bar.pending_resize = None;
     let (width, height) = (configure.size.width(), configure.size.height());
     if width == 0 || height == 0 {
         return Some(index);
