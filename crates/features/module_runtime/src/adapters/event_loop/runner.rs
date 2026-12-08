@@ -5,6 +5,7 @@ use crate::application::ModuleContext;
 use crate::domain::{PointerHandler, RenderPipeline, RenderServices};
 use crate::ports::{AnyModulePort, LayoutEventSender};
 use cranky_canvas::ports::canvas::CanvasFactory;
+use cranky_config::domain::accepts_output;
 use cranky_events::core::PointerMessage;
 use cranky_events::signals::SignalKind;
 use cranky_primitives::geometry::Rect;
@@ -107,7 +108,11 @@ impl<
         } else {
             Embedding::TopLevel
         };
+        let patterns = self.ctx.monitors();
         discover_monitors(self.ctx.hub(), layouts, embedding)
+            .into_iter()
+            .filter(|monitor| accepts_output(patterns, monitor.as_str()))
+            .collect()
     }
 
     pub(crate) async fn run(mut self) {

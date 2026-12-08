@@ -113,7 +113,7 @@ pub(super) fn bus_with<S>(hub: &Arc<SignalHub>, systray: S) -> BusAdapters<S> {
 
 /// The key of the module called `name`, with no instance id.
 pub(super) fn key(name: &str) -> ModuleKey {
-    ModuleKey::from_name(ModuleName::new(name))
+    crate::app::test_fakes::main_key(ModuleName::new(name))
 }
 
 /// `module` on `monitor`.
@@ -174,7 +174,8 @@ pub(super) async fn send_all<T>(tx: &mpsc::Sender<T>, items: impl IntoIterator<I
 pub(super) fn bar_embedding_clock() -> FakeRegistry {
     let mut registry = FakeRegistry::default();
     let (bar, clock) = (ModuleName::new("bar"), ModuleName::new("clock"));
-    registry.root_module = Some(ModuleId::new(0));
+    registry.root_modules =
+        std::collections::BTreeMap::from([(cranky_primitives::BarName::main(), ModuleId::new(0))]);
     registry.module_ids = vec![ModuleId::new(0), ModuleId::new(1)];
     registry.module_names = HashMap::from([
         (ModuleId::new(0), bar.clone()),

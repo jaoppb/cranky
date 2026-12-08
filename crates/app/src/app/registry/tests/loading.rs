@@ -2,10 +2,10 @@
 //! name, each at its own site.
 use super::super::{ModuleRegistry, ModuleSiteInfo};
 use super::{FAILING_INIT, TestRegistryPort, config_from, env_at, loaded, write_user_module};
-use cranky_config::domain::ModuleConfig;
+use cranky_config::domain::{BarConfig, ModuleConfig};
 use cranky_events::signals::SignalKind;
 use cranky_module_runtime::ports::RegistryLoadError;
-use cranky_primitives::{LayoutSurface, ModuleId, ModuleKey, ModuleName, ModuleOptions};
+use cranky_primitives::{BarName, LayoutSurface, ModuleId, ModuleName, ModuleOptions};
 use cranky_render::styling::domain::StyleSheetName;
 
 #[test]
@@ -20,7 +20,7 @@ fn test_module_registry_load() {
         "#,
     );
     assert_eq!(TestRegistryPort::module_ids(&registry).len(), 2);
-    assert!(TestRegistryPort::root_module(&registry).is_some());
+    assert!(!TestRegistryPort::root_modules(&registry).is_empty());
 }
 
 /// The root sits on the bar with no parent, and every child it loads, whether configured
@@ -31,15 +31,19 @@ fn test_module_registry_load_places_children_under_the_root() {
     let (registry, _config) = loaded(
         home.env(),
         r#"
-            [root]
-            name = "bar"
+            [bar.main]
+            module = "bar"
+
+            [bar.main.options]
             left = ["clock"]
 
-            [modules.calendar]
+            [bar.main.modules.calendar]
         "#,
     );
 
-    let root = TestRegistryPort::root_module(&registry).unwrap();
+    let root = *TestRegistryPort::root_modules(&registry)
+        .get(&BarName::main())
+        .unwrap();
     assert_eq!(TestRegistryPort::parent_of(&registry, root), None);
     for name in ["clock", "calendar"] {
         assert_child_of_root(&registry, root, &ModuleName::new(name));
@@ -52,7 +56,7 @@ fn assert_child_of_root(registry: &ModuleRegistry, root: ModuleId, name: &Module
         panic!("expected one {name} module");
     };
     assert_eq!(TestRegistryPort::parent_of(registry, *child), Some(root));
-    let key = ModuleKey::from_name(name.clone());
+    let key = crate::app::test_fakes::main_key(name.clone());
     assert_eq!(
         TestRegistryPort::resolve_site(registry, Some(root), &key),
         Some(*child)
@@ -69,10 +73,11 @@ fn test_per_site_module_identity() {
     let config = config_from("[root]\nname = \"bar\"");
     let calendar = ModuleConfig::new(ModuleName::new("calendar"), ModuleOptions::default());
     let (parent_a, parent_b) = (ModuleId::new(100), ModuleId::new(200));
+    let bar = BarConfig::default();
 
     let mut load_under = |parent: ModuleId| {
         let id = registry.load_single_module(&calendar, &config).unwrap().id;
-        let site = ModuleSiteInfo::configured(calendar.name().clone(), Some(parent));
+        let site = ModuleSiteInfo::configured(&bar, calendar.name().clone(), Some(parent));
         registry.record_site(id, site);
         id
     };
@@ -83,7 +88,7 @@ fn test_per_site_module_identity() {
 
     // Each site resolves to its own actor, keyed by its own parent —
     // never to the other parent's child of the same name.
-    let key = ModuleKey::from_name(ModuleName::new("calendar"));
+    let key = crate::app::test_fakes::main_key(ModuleName::new("calendar"));
     let resolve =
         |parent: u32| TestRegistryPort::resolve_site(&registry, Some(ModuleId::new(parent)), &key);
     assert_eq!(
@@ -145,7 +150,10 @@ fn the_root_configured_under_modules_is_loaded_once_with_those_options() {
             registry.name_to_ids[&bar]
         );
     };
-    assert_eq!(TestRegistryPort::root_module(&registry), Some(*root));
+    assert_eq!(
+        TestRegistryPort::root_modules(&registry).get(&BarName::main()),
+        Some(root)
+    );
     let root_options = registry.module_configs.get(root).map(ModuleConfig::options);
     assert_eq!(
         root_options,
@@ -158,7 +166,9 @@ fn the_root_configured_under_modules_is_loaded_once_with_those_options() {
 fn the_root_without_a_modules_entry_takes_the_root_options() {
     let home = cranky_test_utils::TestHome::new("registry");
     let (registry, config) = loaded(home.env(), "[root]\nname = \"bar\"\nlabel = \"x\"");
-    let root = TestRegistryPort::root_module(&registry).unwrap();
+    let root = *TestRegistryPort::root_modules(&registry)
+        .get(&BarName::main())
+        .unwrap();
     let root_options = registry
         .module_configs
         .get(&root)
@@ -193,7 +203,7 @@ fn a_section_module_already_loaded_is_not_loaded_again() {
 fn an_unsupported_engine_is_reported_with_the_engine_and_module() {
     let home = cranky_test_utils::TestHome::new("registry");
     let mut registry = ModuleRegistry::new(home.env());
-    let toml = "[root]\nname = \"bar\"\n[modules.clock]\nengine = \"python\"";
+    let toml = "[root]\nname = \"bar\"\nleft = [\"clock\"]\n[modules.clock]\nengine = \"python\"";
     let result = TestRegistryPort::load(&mut registry, &config_from(toml));
     assert_eq!(
         result,

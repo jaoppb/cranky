@@ -21,6 +21,23 @@ pub enum DynamicValue {
 }
 
 impl DynamicValue {
+    /// This value laid over `base`: two tables merge key by key, recursively, and anything else
+    /// (a list, a scalar, a null) replaces `base` outright.
+    #[must_use]
+    pub fn merged_over(&self, base: &Self) -> Self {
+        let (Self::Map(top), Self::Map(under)) = (self, base) else {
+            return self.clone();
+        };
+        let mut merged = under.clone();
+        for (key, value) in top {
+            let layered = under
+                .get(key)
+                .map_or_else(|| value.clone(), |lower| value.merged_over(lower));
+            merged.insert(key.clone(), layered);
+        }
+        Self::Map(merged)
+    }
+
     /// The text of a string value, or `None` for any other kind of value.
     #[must_use]
     pub fn as_str(&self) -> Option<&str> {

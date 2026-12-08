@@ -1,7 +1,7 @@
 #[cfg(test)]
 use crate::geometry::Size;
 use crate::{
-    ChildSizesMap, DynamicValue, ModuleInstanceId, ModuleKey, ModuleName, ModuleOptions,
+    BarName, ChildSizesMap, DynamicValue, ModuleInstanceId, ModuleKey, ModuleName, ModuleOptions,
     ScriptWorkspaceId,
 };
 use std::collections::HashMap;
@@ -26,69 +26,70 @@ fn test_dynamic_value_and_module_options() {
     assert!(!options.is_empty());
 }
 
+fn key(bar: &str, name: &str, instance: Option<&str>) -> ModuleKey {
+    ModuleKey::new(
+        BarName::new(bar).unwrap(),
+        ModuleName::new(name),
+        instance.map(ModuleInstanceId::new),
+    )
+}
+
 #[test]
 fn test_module_key_and_child_sizes() {
-    let key1 = ModuleKey::new(
-        ModuleName::new("workspace"),
-        Some(ModuleInstanceId::new("ws1")),
-    );
-    let key2 = ModuleKey::from_name("clock");
+    let key1 = key("main", "workspace", Some("ws1"));
+    let key2 = ModuleKey::from_name(BarName::main(), "clock");
 
-    assert_eq!(key1.to_string(), "workspace:ws1");
-    assert_eq!(key2.to_string(), "clock");
+    assert_eq!(key1.to_string(), "main/workspace:ws1");
+    assert_eq!(key2.to_string(), "main/clock");
 
     let mut sizes = ChildSizesMap::new();
     sizes.insert(key1.clone(), Size::new(100, 30));
-    sizes.insert(key2, Size::new(80, 25));
+    sizes.insert(key2.clone(), Size::new(80, 25));
 
     assert_eq!(sizes.get(&key1), Some(&Size::new(100, 30)));
-    assert_eq!(
-        sizes.get_by_name_or_key(&ModuleName::new("clock"), None),
-        Some(&Size::new(80, 25))
-    );
-    assert_eq!(
-        sizes.get_by_name_or_key(
-            &ModuleName::new("workspace"),
-            Some(&ModuleInstanceId::new("ws1"))
-        ),
-        Some(&Size::new(100, 30))
-    );
+    assert_eq!(sizes.get_by_key_or_bare(&key2), Some(&Size::new(80, 25)));
+    assert_eq!(sizes.get_by_key_or_bare(&key1), Some(&Size::new(100, 30)));
+}
+
+#[test]
+fn test_keys_of_the_same_module_in_two_bars_differ() {
+    let top = key("top", "clock", None);
+    let side = key("side", "clock", None);
+    assert_ne!(top, side);
+
+    let mut sizes = ChildSizesMap::new();
+    sizes.insert(top.clone(), Size::new(80, 25));
+    assert_eq!(sizes.get_by_key_or_bare(&side), None);
+    assert_eq!(sizes.get_by_key_or_bare(&top), Some(&Size::new(80, 25)));
 }
 
 #[test]
 fn test_child_sizes_fall_back_to_the_name_only_key_for_an_unknown_instance() {
     let mut sizes = ChildSizesMap::new();
-    sizes.insert(ModuleKey::from_name("clock"), Size::new(80, 25));
+    sizes.insert(key("main", "clock", None), Size::new(80, 25));
 
     assert_eq!(
-        sizes.get_by_name_or_key(
-            &ModuleName::new("clock"),
-            Some(&ModuleInstanceId::new("other"))
-        ),
+        sizes.get_by_key_or_bare(&key("main", "clock", Some("other"))),
         Some(&Size::new(80, 25))
     );
     assert_eq!(
-        sizes.get_by_name_or_key(
-            &ModuleName::new("battery"),
-            Some(&ModuleInstanceId::new("b1"))
-        ),
+        sizes.get_by_key_or_bare(&key("main", "battery", Some("b1"))),
         None
+    );
+    assert_eq!(
+        sizes.get_by_key_or_bare(&key("side", "clock", Some("other"))),
+        None,
+        "the fallback stays inside the bar"
     );
 }
 
 #[test]
 fn test_child_sizes_never_fall_back_from_a_name_only_lookup() {
     let mut sizes = ChildSizesMap::new();
-    sizes.insert(
-        ModuleKey::new(
-            ModuleName::new("workspace"),
-            Some(ModuleInstanceId::new("ws1")),
-        ),
-        Size::new(100, 30),
-    );
+    sizes.insert(key("main", "workspace", Some("ws1")), Size::new(100, 30));
 
     assert_eq!(
-        sizes.get_by_name_or_key(&ModuleName::new("workspace"), None),
+        sizes.get_by_key_or_bare(&key("main", "workspace", None)),
         None
     );
 }

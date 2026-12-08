@@ -30,7 +30,8 @@ fn test_structural_pseudo_classes_follow_the_vnode_sibling_position() {
         Interactions::default(),
     );
 
-    let styled = parent.resolve_styles(&resolver, None);
+    let styled = parent
+        .resolve_styles(&crate::vdom::domain::styling_bridge::StylePass::for_main_bar(&resolver));
 
     let StyledNode::Flex { children, .. } = styled else {
         panic!("a flex resolves to a styled flex");

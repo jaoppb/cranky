@@ -323,8 +323,8 @@ fn test_a_bar_name_is_one_to_thirty_two_characters_starting_with_a_letter_or_dig
     }
     for name in ["", "_x", "-x", "a b", "a.b", "é", &"a".repeat(33)] {
         assert_eq!(
-            BarName::new(name),
-            Err(BarConfigError::InvalidName { name: name.into() }),
+            errors_of(&format!("[bar.\"{name}\"]\n")),
+            vec![BarConfigError::InvalidName { name: name.into() }],
             "{name}"
         );
     }

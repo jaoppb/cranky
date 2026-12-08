@@ -76,7 +76,10 @@ fn a_failed_child_is_laid_out_as_a_placeholder_instead_of_a_module() {
     assert_eq!(names, ["calendar", "clock"]);
 
     let errors = HashMap::from([(
-        ModuleKey::from_name(ModuleName::new("calendar")),
+        ModuleKey::from_name(
+            cranky_primitives::BarName::main(),
+            ModuleName::new("calendar"),
+        ),
         "not found".to_string(),
     )]);
     let mut ctx = fixture.ctx(&mon);

@@ -379,7 +379,10 @@ mod tests {
 
         let mut sizes = ChildSizesMap::new();
         sizes.insert_report(
-            ModuleKey::from_name(ModuleName::new("calendar")),
+            ModuleKey::from_name(
+                cranky_primitives::BarName::main(),
+                ModuleName::new("calendar"),
+            ),
             ChildReport::new(Size::new(240, 215), Some(280)),
         );
         layouts.lay_out(&content, Some(&sizes));

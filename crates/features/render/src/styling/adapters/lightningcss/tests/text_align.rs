@@ -47,7 +47,9 @@ fn child_align(
         ),
         Interactions::default(),
     );
-    let StyledNode::Flex { children, .. } = root.resolve_styles(&resolver(css), None) else {
+    let StyledNode::Flex { children, .. } = root.resolve_styles(
+        &crate::vdom::domain::styling_bridge::StylePass::for_main_bar(&resolver(css)),
+    ) else {
         panic!("expected a Flex root");
     };
     children
@@ -149,7 +151,8 @@ fn paint_calendar() -> Vec<(String, TextAlignment)> {
         env!("CARGO_MANIFEST_DIR"),
         "/../../../assets/styles/calendar.css"
     )));
-    let styled = calendar_tree().resolve_styles(&resolver, None);
+    let styled = calendar_tree()
+        .resolve_styles(&crate::vdom::domain::styling_bridge::StylePass::for_main_bar(&resolver));
     let laid_out = TaffyLayoutAdapter::new()
         .calculate_layout(
             LayoutRoot::new(

@@ -1,5 +1,6 @@
 //! Tests for `ModuleRegistry`: loading a configuration, spawning and lazily spawning actors,
 //! reloading a module, and the style resolver each actor gets.
+mod bars;
 mod lifecycle;
 mod loading;
 mod reload;
@@ -19,7 +20,7 @@ use cranky_module_runtime::ports::{
 use cranky_module_runtime::test_support::{
     MockDisplaySender, MockLayoutSender, MockSurfaceManager, MockUiSender,
 };
-use cranky_primitives::{ModuleId, ModuleKey, ModuleName};
+use cranky_primitives::{BarName, ModuleId, ModuleName};
 use std::sync::Arc;
 
 /// Accepts every font family, so a configuration parses without a font lookup.
@@ -107,7 +108,9 @@ pub(super) struct LoadedBar {
 impl LoadedBar {
     pub(super) fn new() -> Self {
         let (registry, config) = loaded(env_at(std::path::Path::new("/tmp")), BAR_ONLY);
-        let root = TestRegistryPort::root_module(&registry).unwrap();
+        let root = *TestRegistryPort::root_modules(&registry)
+            .get(&BarName::main())
+            .unwrap();
         let deps = test_deps(&config);
         Self {
             registry,
@@ -119,7 +122,10 @@ impl LoadedBar {
 
     /// The site of the module `name` embedded under the root, by name alone.
     pub(super) fn site_named(&self, name: &str) -> LazySite {
-        LazySite::new(self.root, ModuleKey::from_name(ModuleName::new(name)))
+        LazySite::new(
+            self.root,
+            crate::app::test_fakes::main_key(ModuleName::new(name)),
+        )
     }
 
     /// Spawns `site` lazily and returns the id it was given.

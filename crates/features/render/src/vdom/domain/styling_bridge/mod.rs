@@ -3,6 +3,7 @@
 pub mod anchor;
 pub mod mapper;
 mod resolver;
+pub use resolver::StylePass;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

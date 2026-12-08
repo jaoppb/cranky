@@ -1,5 +1,6 @@
 #[cfg(test)]
 mod tests {
+    use super::super::StylePass;
     use crate::styling::domain::{ElementId, ElementQuery, InheritedStyle, PseudoClass};
     use crate::styling::ports::StyleResolverPort;
     use crate::vdom::domain::{
@@ -86,7 +87,9 @@ mod tests {
             MonitorFocus::Unfocused,
         );
         let resolver = RecordingResolver::new();
-        let _ = root.resolve_styles(&resolver, Some(&interaction));
+        let _ = root.resolve_styles(
+            &StylePass::for_main_bar(&resolver).with_interaction(Some(&interaction)),
+        );
         resolver
     }
 
@@ -279,8 +282,8 @@ mod tests {
     fn test_floating_specs_keep_their_placement_through_style_resolution() {
         use crate::vdom::domain::{AnchorDirection, PopupOffset};
 
-        let styled =
-            button_with_every_floating_kind().resolve_styles(&RecordingResolver::new(), None);
+        let styled = button_with_every_floating_kind()
+            .resolve_styles(&StylePass::for_main_bar(&RecordingResolver::new()));
 
         let tooltip = styled.tooltip().unwrap();
         assert_eq!(*tooltip.path(), NodePath::root_in(SurfaceSpace::Tooltip));
@@ -298,8 +301,8 @@ mod tests {
     fn test_panel_keeps_its_placement_through_style_resolution() {
         use crate::vdom::domain::{ExclusiveZone, KeyboardInteractivity, PanelAnchor, PanelLayer};
 
-        let styled =
-            button_with_every_floating_kind().resolve_styles(&RecordingResolver::new(), None);
+        let styled = button_with_every_floating_kind()
+            .resolve_styles(&StylePass::for_main_bar(&RecordingResolver::new()));
 
         let panel = styled.panel().unwrap();
         let panel_root = NodePath::root_in(SurfaceSpace::Panel);

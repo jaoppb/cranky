@@ -1,5 +1,6 @@
 //! Value types shared by every layer: geometry, ids, colors, monitors, layout results and render
 //! buffers.
+mod bar;
 mod binary;
 pub mod color;
 pub mod dynamic;
@@ -15,6 +16,7 @@ pub mod render;
 mod tests;
 mod text_align;
 
+pub use bar::{BarName, InvalidBarName};
 pub use binary::BinaryData;
 pub use color::{Color, DrawingColor};
 pub use dynamic::DynamicValue;

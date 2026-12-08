@@ -14,7 +14,7 @@ use cranky_render::layout_engine::domain::DisplayCommand;
 
 fn clock_layout() -> ChildModuleLayout {
     ChildModuleLayout::new(
-        ModuleKey::from_name(ModuleName::new("clock")),
+        ModuleKey::from_name(cranky_primitives::BarName::main(), ModuleName::new("clock")),
         ChildBounds::new(
             Rect::new(Position::new(3, 1), Size::new(40, 18)),
             SizeConstraint::new(Some(40), None),

@@ -65,7 +65,7 @@ fn module(style: ComputedStyle) -> StyledNode {
     StyledNode::Module {
         path: NodePath::root_in(SurfaceSpace::Bar),
         node_key: None,
-        key: ModuleKey::from_name(ModuleName::new("clock")),
+        key: ModuleKey::from_name(cranky_primitives::BarName::main(), ModuleName::new("clock")),
         options: ModuleOptions::default(),
         style,
         on_click: None,

@@ -16,9 +16,7 @@ pub(super) const MAX_HOLD_ROUNDS: u8 = 4;
 fn is_unsettled(node: &RenderNode, sizes: Option<&ChildSizesMap>) -> bool {
     node.collect_module_layouts().iter().any(|layout| {
         let host_width = layout.bounds().rect().width();
-        let report = sizes.and_then(|child_sizes| {
-            child_sizes.report_by_name_or_key(layout.key().name(), layout.key().instance_id())
-        });
+        let report = sizes.and_then(|child_sizes| child_sizes.report_by_key_or_bare(layout.key()));
         report.is_none_or(|size_report| {
             host_width > 0 && size_report.settled_width() != Some(host_width)
         })
@@ -91,7 +89,10 @@ mod tests {
     use std::collections::HashMap;
 
     fn calendar_key() -> ModuleKey {
-        ModuleKey::from_name(ModuleName::new("calendar"))
+        ModuleKey::from_name(
+            cranky_primitives::BarName::main(),
+            ModuleName::new("calendar"),
+        )
     }
 
     fn host(width: u32) -> RenderNode {

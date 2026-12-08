@@ -120,6 +120,21 @@ pub(in super::super) fn embed(
     event_loop
 }
 
+/// `event_loop` of a bar that renders only on the outputs `patterns` accept.
+pub(in super::super) fn on_outputs(
+    mut event_loop: ChannelEventLoop,
+    patterns: &[&str],
+) -> ChannelEventLoop {
+    let patterns = patterns
+        .iter()
+        .map(|pattern| (*pattern).to_string())
+        .collect();
+    event_loop.ctx = event_loop
+        .ctx
+        .with_monitors(cranky_config::domain::MonitorPatterns::new(patterns));
+    event_loop
+}
+
 /// A hub on which Wayland reports no monitor.
 pub(in super::super) fn empty_hub() -> Arc<SignalHub> {
     Arc::new(SignalHub::new(Config::default()))

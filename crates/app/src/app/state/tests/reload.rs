@@ -11,7 +11,7 @@ use crate::app::registry::WatchLayoutSender;
 use crate::app::test_fakes::FakeRegistry;
 use cranky_config::domain::Config;
 use cranky_primitives::geometry::Size;
-use cranky_primitives::{ModuleId, ModuleKey, ModuleName, MonitorId};
+use cranky_primitives::{ModuleId, ModuleName, MonitorId};
 use cranky_render::styling::domain::StyleSheetName;
 use cranky_test_utils::capture_logs;
 use std::collections::{HashMap, HashSet};
@@ -199,11 +199,13 @@ fn sizes_with(monitor: &str, module: ModuleId) -> HashMap<MonitorId, HashMap<Mod
 /// (id 5) and the sender `spawn_all` hands out for it.
 fn replace_modules(registry: &mut FakeRegistry) {
     let panel = ModuleName::new("panel");
-    registry.root_module = Some(ModuleId::new(5));
+    registry.root_modules =
+        std::collections::BTreeMap::from([(cranky_primitives::BarName::main(), ModuleId::new(5))]);
     registry.module_ids = vec![ModuleId::new(5)];
     registry.module_names = HashMap::from([(ModuleId::new(5), panel.clone())]);
     registry.name_to_ids = HashMap::from([(panel.clone(), vec![ModuleId::new(5)])]);
-    registry.module_keys = HashMap::from([(ModuleId::new(5), ModuleKey::from_name(panel))]);
+    registry.module_keys =
+        HashMap::from([(ModuleId::new(5), crate::app::test_fakes::main_key(panel))]);
     registry.senders = HashMap::from([(ModuleId::new(5), layout_channel().0)]);
 }
 
@@ -233,7 +235,7 @@ fn test_handle_config_changed_reloads_the_registry_and_respawns_the_modules() {
             let model = &app.read_model;
             assert_eq!(model.config().metrics().update_interval_ms().value(), 2500);
             assert!(model.module_sizes().is_empty());
-            assert_eq!(model.root_module(), Some(ModuleId::new(5)));
+            assert_eq!(model.shown_root(), Some(ModuleId::new(5)));
             assert_eq!(model.module_ids(), [ModuleId::new(5)]);
             assert_eq!(model.module_names(), &app.registry.module_names);
             assert_eq!(model.name_to_ids(), &app.registry.name_to_ids);
@@ -256,7 +258,10 @@ fn test_handle_config_changed_keeps_the_modules_when_the_registry_fails_to_load(
     let logs = capture_logs(|| {
         cranky_test_utils::block_on(async {
             let mut registry = bar_and_clock();
-            registry.root_module = Some(ModuleId::new(0));
+            registry.root_modules = std::collections::BTreeMap::from([(
+                cranky_primitives::BarName::main(),
+                ModuleId::new(0),
+            )]);
             let (mut app, calls) = app_with_a_changed_registry(registry);
             app.layout_senders
                 .insert(ModuleId::new(1), layout_channel().0);
@@ -268,7 +273,7 @@ fn test_handle_config_changed_keeps_the_modules_when_the_registry_fails_to_load(
             let model = &app.read_model;
             assert_eq!(model.config().metrics().update_interval_ms().value(), 2500);
             assert!(model.module_sizes().is_empty());
-            assert_eq!(model.root_module(), Some(ModuleId::new(0)));
+            assert_eq!(model.shown_root(), Some(ModuleId::new(0)));
             assert_eq!(model.module_ids(), Vec::<ModuleId>::new());
             assert_eq!(model.module_names(), &bar_and_clock().module_names);
             assert_eq!(sender_ids(&app.layout_senders), [ModuleId::new(1)]);

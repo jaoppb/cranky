@@ -2,6 +2,7 @@
 //! carries (key, click and hover actions, tooltip, popup, panel) in its own slot.
 #[cfg(test)]
 mod tests {
+    use super::super::StylePass;
     use crate::layout_engine::domain::{StyledNode, StyledPanel, StyledPopup};
     use crate::styling::domain::{
         ComputedStyle, ElementQuery, InheritedStyle, Orientation, ProgressValue,
@@ -70,7 +71,7 @@ mod tests {
         node.with_key(key())
             .with_popup(popup)
             .with_panel(panel_spec())
-            .resolve_styles(&PlainResolver, None)
+            .resolve_styles(&StylePass::for_main_bar(&PlainResolver))
     }
 
     /// The styled node `plain_text(label)` resolves to at `path`.
@@ -239,7 +240,7 @@ mod tests {
         let expected = StyledNode::Module {
             path: bar_root(),
             node_key: Some(key()),
-            key: ModuleKey::new(name, Some(instance)),
+            key: ModuleKey::new(cranky_primitives::BarName::main(), name, Some(instance)),
             options: ModuleOptions::default(),
             style: ComputedStyle::default(),
             on_click: Some(click()),

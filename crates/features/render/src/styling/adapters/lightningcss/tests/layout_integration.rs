@@ -61,7 +61,8 @@ fn test_arbitrary_style_name_and_progress_rendering() {
         ElementSelectors::new(Some(ClassNameList::parse("clock-label").unwrap()), None),
         Interactions::default(),
     );
-    let styled_clock = clock_node.resolve_styles(&resolver, None);
+    let styled_clock = clock_node
+        .resolve_styles(&crate::vdom::domain::styling_bridge::StylePass::for_main_bar(&resolver));
     assert!((styled_clock.style().font_size().unwrap().value() - 16.0).abs() < f32::EPSILON);
 
     let h_prog = VNode::new_progress(
@@ -69,7 +70,8 @@ fn test_arbitrary_style_name_and_progress_rendering() {
         ElementSelectors::new(Some(ClassNameList::parse("battery").unwrap()), None),
         Interactions::default(),
     );
-    let styled_h = h_prog.resolve_styles(&resolver, None);
+    let styled_h = h_prog
+        .resolve_styles(&crate::vdom::domain::styling_bridge::StylePass::for_main_bar(&resolver));
 
     let render_h = lay_out(styled_h, &mut DummyMeasurer);
     let mut canvas = RecordingCanvas::default();
@@ -93,7 +95,8 @@ fn test_width_height_parsing_and_layout() {
         None,
     );
 
-    let styled_img = img_node.resolve_styles(&resolver, None);
+    let styled_img = img_node
+        .resolve_styles(&crate::vdom::domain::styling_bridge::StylePass::for_main_bar(&resolver));
     assert_eq!(styled_img.style().width(), Some(CssLength::Pixels(20.0)));
     assert_eq!(styled_img.style().height(), Some(CssLength::Pixels(20.0)));
 

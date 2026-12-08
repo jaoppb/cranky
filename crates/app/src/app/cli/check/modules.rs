@@ -30,10 +30,34 @@ impl Outcome {
     }
 }
 
-/// The modules the bar loads, the root first.
+/// The modules every bar loads, each bar's root first, then the enabled `[modules.*]` entries no
+/// bar places, by name, so that a script that only waits to be embedded is checked too; a module
+/// two bars load the same way is listed once.
 pub(super) fn configured(config: &Config) -> Vec<ModuleConfig> {
-    let (root, children) = bar_modules(config);
-    std::iter::once(root).chain(children).collect()
+    let mut modules: Vec<ModuleConfig> = Vec::new();
+    for bar in config.bars().iter() {
+        let (root, children) = bar_modules(config, bar);
+        extend_unique(&mut modules, std::iter::once(root).chain(children));
+    }
+    let mut unplaced: Vec<&ModuleConfig> = config
+        .modules()
+        .modules()
+        .values()
+        .filter(|module| module.is_enabled())
+        .filter(|module| modules.iter().all(|placed| placed.name() != module.name()))
+        .collect();
+    unplaced.sort_by(|left, right| left.name().as_str().cmp(right.name().as_str()));
+    modules.extend(unplaced.into_iter().cloned());
+    modules
+}
+
+/// Adds each of `candidates` to `modules` unless an equal module is already there.
+fn extend_unique(modules: &mut Vec<ModuleConfig>, candidates: impl Iterator<Item = ModuleConfig>) {
+    for candidate in candidates {
+        if !modules.contains(&candidate) {
+            modules.push(candidate);
+        }
+    }
 }
 
 /// Loads the scripts of `module` as the bar does, and reports each one that fails, whether or
