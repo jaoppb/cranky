@@ -63,15 +63,10 @@ pub(super) struct BarConfigDto {
 }
 
 impl BarConfigDto {
-    /// The keys this table sets that nothing reads yet; `size` and `module` are read already.
+    /// The keys this table sets that nothing reads yet; `module`, `size` and the surface keys
+    /// (`edge`, `length`, `align`, `layer`, `order`, `exclusive`) are read already.
     pub(super) fn keys_without_effect(&self) -> Vec<&'static str> {
         [
-            ("edge", self.edge.is_some()),
-            ("length", self.length.is_some()),
-            ("align", self.align.is_some()),
-            ("layer", self.layer.is_some()),
-            ("order", self.order.is_some()),
-            ("exclusive", self.exclusive.is_some()),
             ("visible", self.visible.is_some()),
             ("keyboard", self.keyboard.is_some()),
             ("dismiss", self.dismiss.is_some()),

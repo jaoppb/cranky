@@ -1,4 +1,4 @@
-use super::bar_setup::apply_bar_geometry;
+use super::bar_geometry::BarGeometry;
 use super::state::WaylandState;
 use super::types::WaylandBar;
 use crate::ports::AppReadModel;
@@ -56,7 +56,7 @@ fn log_unconfigured_bar(bar: &WaylandBar) {
 }
 
 /// Brings `bar` to the root config of its monitor's focus, hot-reloading
-/// its height and margin when they differ, and returns the size its root
+/// its geometry when it differs, and returns the size its root
 /// lays out at; `None`, leaving the bar as is, while it is not configured.
 fn fit_bar_to_config(
     bar: &mut WaylandBar,
@@ -68,12 +68,12 @@ fn fit_bar_to_config(
         return None;
     }
     let root_config = focused_root_config(hub, read_model, &bar.output_name);
-    if bar.config_height != root_config.height().value()
-        || bar.config_margin != *root_config.margin()
-    {
-        reload_bar_geometry(bar, &root_config);
+    let running = read_model.config().bars().running();
+    let geometry = BarGeometry::from_bar(running, &root_config, bar.geometry.shell_version());
+    if bar.geometry != geometry {
+        reload_bar_geometry(bar, geometry);
     }
-    Some(Size::new(bar.width, bar.config_height))
+    Some(Size::new(bar.width, bar.height))
 }
 
 /// The root config for `output_name`: as is on the focused monitor, with
@@ -96,15 +96,11 @@ fn focused_root_config(
     }
 }
 
-/// Hot-reloads `bar`'s height and margin to `root_config`'s.
-fn reload_bar_geometry(bar: &mut WaylandBar, root_config: &RootConfig) {
-    debug!(
-        "Hot-reloading bar height/margin for output: {}",
-        bar.output_name
-    );
-    bar.config_height = root_config.height().value();
-    bar.config_margin = *root_config.margin();
-    apply_bar_geometry(&bar.layer_surface, bar.config_height, root_config.margin());
+/// Hot-reloads `bar` to `geometry`.
+fn reload_bar_geometry(bar: &mut WaylandBar, geometry: BarGeometry) {
+    debug!("Hot-reloading bar geometry for output: {}", bar.output_name);
+    bar.geometry = geometry;
+    geometry.apply(&bar.layer_surface);
     bar.surface.commit();
 }
 
@@ -134,6 +130,7 @@ fn send_layouts<Snd: LayoutSender>(
 mod tests {
     use super::render_outputs;
     use crate::adapters::wayland::adapter::{WaylandAdapter, readiness_socket};
+    use crate::adapters::wayland::bar_geometry::BarGeometry;
     use crate::adapters::wayland::state::WaylandState;
     use crate::adapters::wayland::tests::fixture::Fake;
     use crate::adapters::wayland::tests::fixture::wire::id;
@@ -141,8 +138,9 @@ mod tests {
     use crate::ports::AppReadModel;
     use crate::ports::DisplayServerPort;
     use cranky_config::domain::{
-        AxisMargins, Config, CreatePartialRootConfigCommand, MarginConfig, MarginOffset,
-        PartialRootConfig, PopupEmbed, RootConfig,
+        AxisMargins, BarConfig, BarName, BarSize, BarsConfig, Config,
+        CreatePartialRootConfigCommand, Edge, MarginConfig, MarginOffset, PartialRootConfig,
+        PopupEmbed, RootConfig,
     };
     use cranky_events::signals::HyprlandState;
     use cranky_events::state::workspaces::MonitorName;
@@ -296,8 +294,8 @@ mod tests {
     }
 
     /// The focused monitor's bar takes the root height, any other bar the
-    /// unfocused one, and the root lays out at each bar's width and config
-    /// height, whatever its surface's height.
+    /// unfocused one, and the root lays out at each bar's configured width and
+    /// height, whatever the config says.
     #[test]
     fn bar_height_follows_the_monitor_focus() {
         let fake = Fake::new();
@@ -306,11 +304,16 @@ mod tests {
         state.bars.push(wide_bar(&fake, "HDMI-A-1", 640));
         focus(&state, "DP-1");
         let layouts = root_layouts(&mut state, Some(ModuleId::new(1)));
-        let heights: Vec<u32> = state.bars.iter().map(|bar| bar.config_height).collect();
-        assert_eq!(heights, vec![30, 20]);
+        let geometries: Vec<BarGeometry> = state.bars.iter().map(|bar| bar.geometry).collect();
+        let config = Config::default().with_root(unfocused_root());
+        let of_height = |height| {
+            let root = RootConfig::default().with_height(BarHeight::new(height));
+            BarGeometry::from_bar(config.bars().running(), &root, 5)
+        };
+        assert_eq!(geometries, vec![of_height(30), of_height(20)]);
         let expected = HashMap::from([
-            (MonitorId::new("DP-1"), full_bar_bounds(800, 30)),
-            (MonitorId::new("HDMI-A-1"), full_bar_bounds(640, 20)),
+            (MonitorId::new("DP-1"), full_bar_bounds(800, 7)),
+            (MonitorId::new("HDMI-A-1"), full_bar_bounds(640, 7)),
         ]);
         assert_eq!(layouts, vec![expected]);
     }
@@ -321,15 +324,19 @@ mod tests {
         let fake = Fake::new();
         let mut state = fake.state(PopupEmbed::Composite);
         let mut bar = fake.bar("DP-1", 1);
-        bar.config_height = 20;
         let offset = MarginOffset::new(3);
         let margins = AxisMargins::new(offset, offset);
-        bar.config_margin = MarginConfig::new(margins, margins);
+        let root = RootConfig::default()
+            .with_height(BarHeight::new(30))
+            .with_margin(MarginConfig::new(margins, margins));
+        bar.geometry = BarGeometry::from_bar(&BarConfig::default(), &root, 5);
         let layer_surface = id(&bar.layer_surface);
         state.bars.push(bar);
         fake.requests();
         layouts_sent(&mut state, Some(ModuleId::new(1)));
-        assert_eq!(state.bars[0].config_margin, MarginConfig::default());
+        let unfocused = unfocused_root().as_unfocused();
+        let reloaded = BarGeometry::from_bar(&BarConfig::default(), &unfocused, 5);
+        assert_eq!(state.bars[0].geometry, reloaded);
         let margins_set: Vec<[u32; 4]> = fake
             .requests()
             .iter()
@@ -339,6 +346,44 @@ mod tests {
         assert_eq!(margins_set, vec![[0; 4]]);
     }
 
+    /// A config whose bar is 30 thick on the left edge.
+    fn left_bar_config() -> Config {
+        let left = BarConfig::named(BarName::main())
+            .with_edge(Edge::Left)
+            .with_size(BarSize::Pixels(30));
+        Config::default().with_bars(BarsConfig::new(vec![left]))
+    }
+
+    /// A config that moves the bar to another edge anchors the layer surface
+    /// there on the next render, and a vertical bar lays out at the width and
+    /// height its configure gave it.
+    #[test]
+    fn edge_change_reloads_the_anchors_and_lays_out_at_the_configured_size() {
+        const SET_ANCHOR: u16 = 1;
+        let fake = Fake::new();
+        let mut state = fake.state(PopupEmbed::Composite);
+        let mut bar = wide_bar(&fake, "DP-1", 30);
+        bar.height = 600;
+        let layer_surface = id(&bar.layer_surface);
+        state.bars.push(bar);
+        let read_model = AppReadModel::new(left_bar_config(), Some(ModuleId::new(1)));
+        let module = ModuleId::new(1);
+        let senders = HashMap::from([(module, RecordingSender::default())]);
+        fake.requests();
+        render_outputs(&mut state, &read_model, &senders);
+        let anchors: Vec<u32> = fake
+            .requests()
+            .iter()
+            .filter(|request| request.object == layer_surface && request.opcode == SET_ANCHOR)
+            .map(|request| request.args[0])
+            .collect();
+        let left_edge_and_both_ends = 4 | 1 | 2;
+        assert_eq!(anchors, vec![left_edge_and_both_ends]);
+        let sent = senders[&module].sent.lock().unwrap().clone();
+        let expected = HashMap::from([(MonitorId::new("DP-1"), full_bar_bounds(30, 600))]);
+        assert_eq!(sent, vec![expected]);
+    }
+
     /// Without a root module no layout is sent, but the bar is still resized.
     #[test]
     fn without_a_root_module_the_bar_is_resized_but_not_laid_out() {
@@ -346,7 +391,9 @@ mod tests {
         let mut state = fake.state(PopupEmbed::Composite);
         state.bars.push(fake.bar("DP-1", 1));
         assert_eq!(layouts_sent(&mut state, None), 0);
-        assert_eq!(state.bars[0].config_height, 20);
+        let reloaded =
+            BarGeometry::from_bar(&BarConfig::default(), &unfocused_root().as_unfocused(), 5);
+        assert_eq!(state.bars[0].geometry, reloaded);
     }
 
     /// A bar already at the root's height and margin is not resized again.

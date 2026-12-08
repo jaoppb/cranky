@@ -14,7 +14,8 @@ use super::root::RootConfig;
 /// A persistent bar or a drawer: one entity, told apart only by its values.
 ///
 /// Until the issues that give each key its behaviour land, only `module`, `size`, `margin` and
-/// the options reach the running bar, through [`BarConfig::as_root`].
+/// the options reach the running bar's root module, through [`BarConfig::as_root`]; its `edge`,
+/// `length`, `align`, `layer` and `exclusive` shape its layer surface.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BarConfig {
     name: BarName,
@@ -113,36 +114,8 @@ impl BarConfig {
         self.module = module;
         self
     }
-    pub(crate) const fn with_edge(mut self, edge: Edge) -> Self {
-        self.edge = edge;
-        self
-    }
-    pub(crate) const fn with_size(mut self, size: BarSize) -> Self {
-        self.size = size;
-        self
-    }
-    pub(crate) const fn with_length(mut self, length: BarLength) -> Self {
-        self.length = length;
-        self
-    }
-    pub(crate) const fn with_align(mut self, align: BarAlign) -> Self {
-        self.align = align;
-        self
-    }
     pub(crate) const fn with_margin(mut self, margin: MarginConfig) -> Self {
         self.margin = margin;
-        self
-    }
-    pub(crate) const fn with_layer(mut self, layer: BarLayer) -> Self {
-        self.layer = layer;
-        self
-    }
-    pub(crate) const fn with_order(mut self, order: i32) -> Self {
-        self.order = order;
-        self
-    }
-    pub(crate) const fn with_exclusive(mut self, exclusive: Exclusivity) -> Self {
-        self.exclusive = exclusive;
         self
     }
     pub(crate) const fn with_visible(mut self, visible: Visibility) -> Self {
@@ -179,6 +152,52 @@ impl BarConfig {
     }
     pub(crate) fn with_rules(mut self, rules: Vec<ModuleOptions>) -> Self {
         self.rules = rules;
+        self
+    }
+}
+
+/// Builders for the keys that shape the surface, for the callers that build a bar by hand.
+impl BarConfig {
+    /// This bar on `edge`.
+    #[must_use]
+    pub const fn with_edge(mut self, edge: Edge) -> Self {
+        self.edge = edge;
+        self
+    }
+    /// This bar `size` thick.
+    #[must_use]
+    pub const fn with_size(mut self, size: BarSize) -> Self {
+        self.size = size;
+        self
+    }
+    /// This bar extending `length` along its edge.
+    #[must_use]
+    pub const fn with_length(mut self, length: BarLength) -> Self {
+        self.length = length;
+        self
+    }
+    /// This bar aligned at `align` along its edge.
+    #[must_use]
+    pub const fn with_align(mut self, align: BarAlign) -> Self {
+        self.align = align;
+        self
+    }
+    /// This bar drawn on `layer`.
+    #[must_use]
+    pub const fn with_layer(mut self, layer: BarLayer) -> Self {
+        self.layer = layer;
+        self
+    }
+    /// This bar placed at `order` inside its layer.
+    #[must_use]
+    pub const fn with_order(mut self, order: i32) -> Self {
+        self.order = order;
+        self
+    }
+    /// This bar reserving its space as `exclusive` says.
+    #[must_use]
+    pub const fn with_exclusive(mut self, exclusive: Exclusivity) -> Self {
+        self.exclusive = exclusive;
         self
     }
 }

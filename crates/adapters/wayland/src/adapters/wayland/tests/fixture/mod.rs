@@ -14,10 +14,12 @@ mod subsurface;
 pub mod wire;
 
 use crate::adapters::shm::{ShmBuffer, ShmSource};
+use crate::adapters::wayland::bar_geometry::BarGeometry;
 use crate::adapters::wayland::state::WaylandState;
 use crate::adapters::wayland::types::{ConfigureGate, FloatingSurface, WaylandBar};
 use crate::composite::CompositeLayers;
-use cranky_config::domain::MarginConfig;
+use cranky_config::domain::{BarConfig, RootConfig};
+use cranky_primitives::geometry::BarHeight;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::{ModuleId, MonitorId};
@@ -51,6 +53,11 @@ pub(crate) struct Fake {
 
 impl Fake {
     pub(crate) fn new() -> Self {
+        Self::with_layer_shell_version(5)
+    }
+
+    /// A fixture whose compositor announces `zwlr_layer_shell_v1` at `version`.
+    pub(crate) fn with_layer_shell_version(version: u32) -> Self {
         let (client, server) = UnixStream::pair().expect("socket pair");
         let connection = Connection::from_backend(Backend::connect(client).expect("backend"));
         let queue = connection.new_event_queue::<WaylandState>();
@@ -61,7 +68,7 @@ impl Fake {
         let subcompositor = registry.bind(2, 1, &queue_handle, ());
         let shm = registry.bind(3, 1, &queue_handle, ());
         let xdg_wm_base = registry.bind(4, 3, &queue_handle, ());
-        let layer_shell = registry.bind(5, 1, &queue_handle, ());
+        let layer_shell = registry.bind(5, version, &queue_handle, ());
         Self {
             server,
             connection,
@@ -73,6 +80,11 @@ impl Fake {
             xdg_wm_base,
             layer_shell,
         }
+    }
+
+    /// The wire id of the layer-shell global, the target of `get_layer_surface`.
+    pub(crate) fn layer_shell_id(&self) -> u32 {
+        wire::id(&self.layer_shell)
     }
 
     pub(crate) fn shm_buffer(&self, size: Size) -> ShmBuffer {
@@ -139,6 +151,12 @@ impl Fake {
     }
 
     /// A configured bar on output `name` with buffer scale `scale`.
+    /// The geometry of a bar one pixel thick, which no test config asks for.
+    pub(in crate::adapters::wayland) fn bar_geometry() -> BarGeometry {
+        let root = RootConfig::default().with_height(BarHeight::new(1));
+        BarGeometry::from_bar(&BarConfig::default(), &root, 5)
+    }
+
     pub(crate) fn bar(&self, name: &str, scale: i32) -> WaylandBar {
         let surface = self.compositor.create_surface(&self.queue_handle, ());
         let layer_surface = self.layer_shell.get_layer_surface(
@@ -156,8 +174,7 @@ impl Fake {
             shm_buffer: self.shm_buffer(Size::new(1, 1)),
             width: 1,
             height: 1,
-            config_height: 1,
-            config_margin: MarginConfig::default(),
+            geometry: Self::bar_geometry(),
             scale,
             module_surfaces: HashMap::new(),
             configure: ConfigureGate::Configured,

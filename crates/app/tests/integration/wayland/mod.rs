@@ -6,9 +6,10 @@ pub mod bar;
 pub mod sway;
 
 use crate::cases::{Case, case};
-use crate::support::{Outcome, ensure, ensure_eq};
+use crate::support::{Context, Outcome, ensure, ensure_eq};
 use bar::Bar;
-use cranky_primitives::geometry::Scale;
+use cranky_config::domain::{BarConfig, BarName, BarSize, BarsConfig, Config, Edge};
+use cranky_primitives::geometry::{Scale, Size};
 use sway::Rgb;
 
 const RED: Rgb = [255, 0, 0];
@@ -22,6 +23,7 @@ pub(crate) fn cases() -> Vec<Case> {
     vec![
         case!(wayland::binds_the_output),
         case!(wayland::reserves_its_exclusive_zone_once_configured),
+        case!(wayland::reserves_its_width_on_a_left_edge),
         case!(wayland::shows_each_submitted_buffer),
         case!(wayland::keeps_reading_the_socket_across_many_wakes),
     ]
@@ -52,6 +54,27 @@ async fn reserves_its_exclusive_zone_once_configured() -> Outcome {
         &sway::workspace_top().await?,
         &i64::from(Bar::height()),
     )
+}
+
+/// A bar on the left edge is sized by its width, and its zone takes room from
+/// the left of the workspace, not from the top.
+async fn reserves_its_width_on_a_left_edge() -> Outcome {
+    const THICKNESS: u32 = 48;
+    let side = BarConfig::named(BarName::main())
+        .with_edge(Edge::Left)
+        .with_size(BarSize::Pixels(THICKNESS));
+    let config = Config::default().with_bars(BarsConfig::new(vec![side]));
+    let mut bar = Bar::connect_with(config)?;
+    bar.until_configured().await?;
+    bar.paint_sized(RED, Size::new(THICKNESS, bar::OUTPUT_HEIGHT))?;
+    bar.until_side_bar_on_screen(RED, usize::try_from(THICKNESS).context("thickness")?)
+        .await?;
+    ensure_eq(
+        "left of the workspace beside the bar",
+        &sway::workspace_left().await?,
+        &i64::from(THICKNESS),
+    )?;
+    ensure_eq("top of the workspace", &sway::workspace_top().await?, &0)
 }
 
 /// Each buffer replaces the one before it, edge to edge and no further.

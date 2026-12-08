@@ -6,7 +6,10 @@ use crate::adapters::wayland::tests::fixture::wire::id;
 use crate::adapters::wayland::tests::fixture::{Fake, lose_runtime_dir};
 use crate::adapters::wayland::types::ConfigureGate;
 use crate::ports::DisplayServerError;
-use cranky_config::domain::PopupEmbed;
+use cranky_config::domain::{
+    BarAlign, BarConfig, BarLayer, BarLength, BarName, BarSize, BarsConfig, Config, Edge,
+    Exclusivity, PopupEmbed,
+};
 use cranky_primitives::MonitorId;
 use cranky_primitives::geometry::Scale;
 use wayland_client::protocol::wl_output::WlOutput;
@@ -16,6 +19,9 @@ const SET_SIZE: u16 = 0;
 const SET_ANCHOR: u16 = 1;
 const SET_EXCLUSIVE_ZONE: u16 = 2;
 const SET_MARGIN: u16 = 3;
+const SET_EXCLUSIVE_EDGE: u16 = 9;
+/// `zwlr_layer_shell_v1.get_layer_surface`.
+const GET_LAYER_SURFACE: u16 = 0;
 /// `wl_surface.{commit,set_buffer_scale}`.
 const COMMIT: u16 = 6;
 const SET_BUFFER_SCALE: u16 = 8;
@@ -137,4 +143,130 @@ fn sent_to(fake: &Fake, objects: [u32; 2]) -> Vec<(u32, u16, [u32; 4])> {
         .filter(|request| objects.contains(&request.object))
         .map(|request| (request.object, request.opcode, request.args))
         .collect()
+}
+
+/// A bar called `name` on `edge`, 30 thick.
+fn bar_on(name: &str, edge: Edge) -> BarConfig {
+    let name = BarName::new(name).expect("valid name");
+    BarConfig::named(name)
+        .with_edge(edge)
+        .with_size(BarSize::Pixels(30))
+}
+
+/// What opening `bars` on `fake` sends: the requests to the new layer
+/// surface, and the layer `get_layer_surface` asked for.
+fn open(fake: &Fake, bars: Vec<BarConfig>) -> (Vec<(u16, [u32; 4])>, u32) {
+    let mut state = fake.state(PopupEmbed::Composite);
+    let output = with_output(fake, &mut state, (7, "DP-1"));
+    let config = Config::default().with_bars(BarsConfig::new(bars));
+    state.hub.config_tx().send(config).expect("config");
+    fake.requests();
+    create(fake, &mut state, &output).expect("bar created");
+    let layer_surface = id(&state.bars[0].layer_surface);
+    let requests = fake.requests();
+    let layer = requests
+        .iter()
+        .find(|request| {
+            request.object == fake.layer_shell_id() && request.opcode == GET_LAYER_SURFACE
+        })
+        .map(|request| request.args[3])
+        .expect("get_layer_surface");
+    let sent = requests
+        .iter()
+        .filter(|request| request.object == layer_surface)
+        .map(|request| (request.opcode, request.args))
+        .collect();
+    (sent, layer)
+}
+
+const TOP: u32 = 1;
+const BOTTOM: u32 = 2;
+const LEFT: u32 = 4;
+const RIGHT: u32 = 8;
+const LAYER_TOP: u32 = 2;
+const LAYER_OVERLAY: u32 = 3;
+
+/// A left bar 200 long aligned to the start is anchored to the left edge and
+/// the top corner, sized by its width, and bound to the left edge for its zone.
+#[test]
+fn vertical_bar_with_a_start_aligned_length_names_its_exclusive_edge() {
+    let fake = Fake::new();
+    let bar = bar_on("side", Edge::Left)
+        .with_length(BarLength::Pixels(200))
+        .with_align(BarAlign::Start);
+    let (sent, layer) = open(&fake, vec![bar]);
+    assert_eq!(layer, LAYER_TOP);
+    assert_eq!(
+        sent,
+        vec![
+            (SET_ANCHOR, [LEFT | TOP, 0, 0, 0]),
+            (SET_SIZE, [30, 200, 0, 0]),
+            (SET_MARGIN, [0; 4]),
+            (SET_EXCLUSIVE_ZONE, [30, 0, 0, 0]),
+            (SET_EXCLUSIVE_EDGE, [LEFT, 0, 0, 0]),
+        ]
+    );
+}
+
+/// A bar that is not exclusive, on the overlay layer at the bottom, is
+/// created on that layer anchored to the bottom edge, and reserves nothing.
+#[test]
+fn free_overlay_bar_is_created_on_its_layer_and_reserves_nothing() {
+    let fake = Fake::new();
+    let bar = bar_on("float", Edge::Bottom)
+        .with_layer(BarLayer::Overlay)
+        .with_exclusive(Exclusivity::Free);
+    let (sent, layer) = open(&fake, vec![bar]);
+    assert_eq!(layer, LAYER_OVERLAY);
+    assert_eq!(sent[0], (SET_ANCHOR, [BOTTOM | LEFT | RIGHT, 0, 0, 0]));
+    assert_eq!(sent[1], (SET_SIZE, [0, 30, 0, 0]));
+    assert_eq!(sent[3], (SET_EXCLUSIVE_ZONE, [0; 4]));
+    assert_eq!(sent.len(), 4, "no exclusive edge for a zone of 0");
+}
+
+/// With several bars the surface follows the first by order, then name.
+#[test]
+fn the_surface_follows_the_first_bar_by_order_then_name() {
+    let fake = Fake::new();
+    let bars = vec![
+        bar_on("aaa", Edge::Top).with_order(1),
+        bar_on("zzz", Edge::Right).with_order(0),
+        bar_on("yyy", Edge::Bottom).with_order(0),
+    ];
+    let (sent, _) = open(&fake, bars);
+    assert_eq!(sent[0], (SET_ANCHOR, [BOTTOM | LEFT | RIGHT, 0, 0, 0]));
+}
+
+/// Below layer-shell 5 the corner anchors are kept, no edge is named, and a
+/// warning says the zone is not reserved.
+#[test]
+fn old_layer_shell_keeps_the_anchors_and_warns_about_the_zone() {
+    let fake = Fake::with_layer_shell_version(4);
+    let bar = bar_on("end", Edge::Top)
+        .with_length(BarLength::Pixels(200))
+        .with_align(BarAlign::End);
+    let logs = cranky_test_utils::capture_logs(|| {
+        let (sent, _) = open(&fake, vec![bar]);
+        assert_eq!(sent[0], (SET_ANCHOR, [TOP | RIGHT, 0, 0, 0]));
+        assert!(sent.iter().all(|(opcode, _)| *opcode != SET_EXCLUSIVE_EDGE));
+    });
+    assert!(logs.contains("reserves no space"), "{logs}");
+    assert!(logs.contains("version 5, found 4"), "{logs}");
+}
+
+/// `size = "auto"` and a percentage length are #228: the bar still opens, 30
+/// thick and filling its edge, with a warning for each.
+#[test]
+fn auto_size_and_percentage_length_fall_back_with_a_warning() {
+    let fake = Fake::new();
+    let logs = cranky_test_utils::capture_logs(|| {
+        let bar = bar_on("later", Edge::Top)
+            .with_size(BarSize::Auto)
+            .with_length(BarLength::Percent(50.0));
+        let (sent, _) = open(&fake, vec![bar]);
+        assert_eq!(sent[0], (SET_ANCHOR, [TOP | LEFT | RIGHT, 0, 0, 0]));
+        assert_eq!(sent[1], (SET_SIZE, [0, 30, 0, 0]));
+    });
+    assert!(logs.contains("size = \"auto\""), "{logs}");
+    assert!(logs.contains("a percentage length"), "{logs}");
 }

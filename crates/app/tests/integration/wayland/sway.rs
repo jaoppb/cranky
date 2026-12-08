@@ -29,14 +29,24 @@ pub(crate) async fn output_of(program: &str, args: &[&str]) -> Outcome<Vec<u8>> 
 
 /// The top edge of the first workspace: how much room layer surfaces took.
 pub(crate) async fn workspace_top() -> Outcome<i64> {
+    workspace_rect("y").await
+}
+
+/// The left edge of the first workspace: how much room layer surfaces took.
+pub(crate) async fn workspace_left() -> Outcome<i64> {
+    workspace_rect("x").await
+}
+
+/// `field` of the first workspace's rect.
+async fn workspace_rect(field: &str) -> Outcome<i64> {
     let reply = output_of("swaymsg", &["-t", "get_workspaces", "-r"]).await?;
     let workspaces: Value = serde_json::from_slice(&reply).context("swaymsg JSON")?;
     workspaces
         .get(0)
         .and_then(|workspace| workspace.get("rect"))
-        .and_then(|rect| rect.get("y"))
+        .and_then(|rect| rect.get(field))
         .and_then(Value::as_i64)
-        .context("swaymsg reported no workspace rect.y")
+        .context(&format!("swaymsg reported no workspace rect.{field}"))
 }
 
 /// Sets the scale of `output`, which sway announces to every client.
@@ -88,6 +98,26 @@ impl Screenshot {
         ensure(
             || below != colour,
             || format!("{colour:?} also covers the output below the bar"),
+        )?;
+        Ok(true)
+    }
+
+    /// Whether the left edge of the output is `colour` for `thickness` pixels
+    /// and the output beside it is not.
+    pub(crate) fn shows_side_bar(&self, colour: Rgb, thickness: usize) -> Outcome<bool> {
+        let edge = self.pixel(0, 0).context("the screenshot is empty")?;
+        let inner = self
+            .pixel(thickness.saturating_sub(1), 0)
+            .context("the screenshot is narrower than the bar")?;
+        if edge != colour || inner != colour {
+            return Ok(false);
+        }
+        let beside = self
+            .pixel(thickness, 0)
+            .context("the screenshot ends at the bar")?;
+        ensure(
+            || beside != colour,
+            || format!("{colour:?} also covers the output beside the bar"),
         )?;
         Ok(true)
     }

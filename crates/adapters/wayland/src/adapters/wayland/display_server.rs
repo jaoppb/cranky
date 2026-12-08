@@ -182,7 +182,7 @@ mod tests {
             .state
             .bars
             .iter()
-            .map(|bar| (bar.output_name.as_str(), bar.config_height))
+            .map(|bar| (bar.output_name.as_str(), bar.height))
             .collect()
     }
 
