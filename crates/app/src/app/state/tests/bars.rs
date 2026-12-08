@@ -1,0 +1,329 @@
+//! Which bars a `cranky bar` command targets, and how the bar states follow the config and the
+//! outputs.
+
+use super::fakes::RecordingDisplay;
+use super::fixtures::{TestApp, app_over, harness};
+use super::reload::bar_and_clock;
+use crate::app::state::bars::BarWorld;
+use cranky_config::adapters::dto::ConfigDto;
+use cranky_config::domain::{Config, Visibility};
+use cranky_config::ports::FontValidatorPort;
+use cranky_control::domain::{
+    BarSelector, BarVerb, ControlCommand, ControlRequest, ErrorReply, Reply,
+};
+use cranky_events::signals::{BarSite, BarState, BarStatesMap, SignalHub};
+use cranky_primitives::geometry::Scale;
+use cranky_primitives::{BarName, MonitorId};
+use std::collections::HashMap;
+use std::sync::Arc;
+use tokio::sync::oneshot;
+
+struct AnyFont;
+
+impl FontValidatorPort for AnyFont {
+    fn is_valid_family(&self, _family: &str) -> bool {
+        true
+    }
+}
+
+/// `main` and `side` shown, `drawer` hidden at start, `edge` only on DP-2.
+fn config() -> Config {
+    let toml = r#"
+        [bar.main]
+        module = "bar"
+        [bar.side]
+        module = "bar"
+        edge = "left"
+        [bar.drawer]
+        module = "bar"
+        visible = false
+        exclusive = false
+        layer = "overlay"
+        [bar.edge]
+        module = "bar"
+        edge = "bottom"
+        monitors = ["DP-2"]
+    "#;
+    toml::from_str::<ConfigDto>(toml)
+        .unwrap()
+        .into_domain(&AnyFont)
+        .unwrap()
+}
+
+fn outputs() -> Vec<MonitorId> {
+    vec![MonitorId::new("DP-1"), MonitorId::new("DP-2")]
+}
+
+fn site(bar: &str, output: &str) -> BarSite {
+    BarSite::new(BarName::new(bar).unwrap(), MonitorId::new(output))
+}
+
+fn state(visibility: Visibility) -> BarState {
+    BarState::new(visibility)
+}
+
+fn selector(names: &[&str], monitors: &[&str]) -> BarSelector {
+    let owned = |list: &[&str]| list.iter().map(|item| (*item).to_owned()).collect();
+    BarSelector::new(owned(names), owned(monitors))
+}
+
+/// The states the config alone gives on `outputs()`.
+fn seeded() -> BarStatesMap {
+    BarWorld::new(&config(), &outputs(), &HashMap::new()).reconcile()
+}
+
+fn plan(
+    current: &BarStatesMap,
+    verb: BarVerb,
+    chosen: &BarSelector,
+) -> Result<BarStatesMap, ErrorReply> {
+    BarWorld::new(&config(), &outputs(), current).plan(verb, chosen)
+}
+
+#[test]
+fn test_the_states_are_seeded_from_the_configured_visibility_where_a_bar_is_placed() {
+    let states = seeded();
+
+    assert_eq!(states.len(), 7);
+    assert_eq!(states[&site("main", "DP-1")], state(Visibility::Shown));
+    assert_eq!(states[&site("drawer", "DP-2")], state(Visibility::Hidden));
+    assert!(states.contains_key(&site("edge", "DP-2")));
+    assert!(
+        !states.contains_key(&site("edge", "DP-1")),
+        "a bar is not placed on an output its monitors exclude"
+    );
+}
+
+#[test]
+fn test_reconciling_keeps_what_a_bar_is_doing_and_drops_what_is_gone() {
+    let mut current = seeded();
+    current.insert(site("drawer", "DP-1"), state(Visibility::Shown));
+    current.insert(site("main", "DP-1"), state(Visibility::Hidden));
+    current.insert(site("gone", "DP-1"), state(Visibility::Shown));
+    current.insert(site("main", "DP-9"), state(Visibility::Hidden));
+
+    let states = BarWorld::new(&config(), &outputs(), &current).reconcile();
+
+    assert_eq!(states[&site("drawer", "DP-1")], state(Visibility::Shown));
+    assert_eq!(states[&site("main", "DP-1")], state(Visibility::Hidden));
+    assert!(!states.contains_key(&site("gone", "DP-1")));
+    assert!(
+        !states.contains_key(&site("main", "DP-9")),
+        "an output that disappeared is forgotten"
+    );
+    assert_eq!(states[&site("main", "DP-2")], state(Visibility::Shown));
+}
+
+#[test]
+fn test_an_output_that_appears_starts_from_the_configured_value() {
+    let two = outputs();
+    let mut three = outputs();
+    three.push(MonitorId::new("DP-3"));
+    let before = BarWorld::new(&config(), &two, &HashMap::new()).reconcile();
+
+    let after = BarWorld::new(&config(), &three, &before).reconcile();
+
+    assert_eq!(after[&site("main", "DP-3")], state(Visibility::Shown));
+    assert_eq!(after[&site("drawer", "DP-3")], state(Visibility::Hidden));
+}
+
+#[test]
+fn test_hiding_with_no_name_targets_only_the_bars_configured_shown() {
+    let planned = plan(&seeded(), BarVerb::Hide, &selector(&[], &[])).unwrap();
+
+    assert_eq!(planned[&site("main", "DP-1")], state(Visibility::Hidden));
+    assert_eq!(planned[&site("side", "DP-2")], state(Visibility::Hidden));
+    assert_eq!(planned[&site("edge", "DP-2")], state(Visibility::Hidden));
+    assert_eq!(planned[&site("drawer", "DP-1")], state(Visibility::Hidden));
+}
+
+#[test]
+fn test_showing_with_no_name_never_opens_a_bar_meant_to_open_on_demand() {
+    let hidden = plan(&seeded(), BarVerb::Hide, &selector(&[], &[])).unwrap();
+
+    let planned = plan(&hidden, BarVerb::Show, &selector(&[], &[])).unwrap();
+
+    assert_eq!(planned[&site("main", "DP-1")], state(Visibility::Shown));
+    assert_eq!(planned[&site("drawer", "DP-1")], state(Visibility::Hidden));
+}
+
+#[test]
+fn test_a_bar_that_starts_hidden_is_reached_by_name_and_only_on_the_named_output() {
+    let planned = plan(&seeded(), BarVerb::Show, &selector(&["drawer"], &["DP-2"])).unwrap();
+
+    assert_eq!(planned[&site("drawer", "DP-2")], state(Visibility::Shown));
+    assert_eq!(planned[&site("drawer", "DP-1")], state(Visibility::Hidden));
+    assert_eq!(planned[&site("main", "DP-2")], state(Visibility::Shown));
+}
+
+#[test]
+fn test_hiding_or_showing_a_bar_already_there_changes_nothing() {
+    let current = seeded();
+
+    assert_eq!(
+        plan(&current, BarVerb::Show, &selector(&["main"], &[])).unwrap(),
+        current
+    );
+    assert_eq!(
+        plan(&current, BarVerb::Hide, &selector(&["drawer"], &[])).unwrap(),
+        current
+    );
+}
+
+#[test]
+fn test_a_named_bar_is_skipped_on_an_output_its_monitors_exclude() {
+    let planned = plan(&seeded(), BarVerb::Hide, &selector(&["edge"], &[])).unwrap();
+
+    assert_eq!(planned[&site("edge", "DP-2")], state(Visibility::Hidden));
+    assert!(!planned.contains_key(&site("edge", "DP-1")));
+    let alone = plan(&seeded(), BarVerb::Hide, &selector(&["edge"], &["DP-1"])).unwrap();
+    assert_eq!(
+        alone,
+        seeded(),
+        "nothing to do on the excluded output is not an error"
+    );
+}
+
+#[test]
+fn test_toggle_hides_every_target_when_any_is_shown() {
+    let mut current = seeded();
+    current.insert(site("main", "DP-1"), state(Visibility::Hidden));
+
+    let planned = plan(&current, BarVerb::Toggle, &selector(&["main"], &[])).unwrap();
+
+    assert_eq!(planned[&site("main", "DP-1")], state(Visibility::Hidden));
+    assert_eq!(planned[&site("main", "DP-2")], state(Visibility::Hidden));
+}
+
+#[test]
+fn test_toggle_shows_every_target_when_none_is_shown() {
+    let mut current = seeded();
+    current.insert(site("main", "DP-1"), state(Visibility::Hidden));
+    current.insert(site("main", "DP-2"), state(Visibility::Hidden));
+
+    let planned = plan(
+        &current,
+        BarVerb::Toggle,
+        &selector(&["main", "drawer"], &[]),
+    )
+    .unwrap();
+
+    for output in ["DP-1", "DP-2"] {
+        assert_eq!(planned[&site("main", output)], state(Visibility::Shown));
+        assert_eq!(planned[&site("drawer", output)], state(Visibility::Shown));
+    }
+}
+
+#[test]
+fn test_an_unknown_bar_rejects_the_whole_command() {
+    let error = plan(&seeded(), BarVerb::Hide, &selector(&["main", "nope"], &[])).unwrap_err();
+
+    assert_eq!(error.code(), "unknown_bar");
+    assert!(error.message().contains("nope"), "{}", error.message());
+    let invalid = plan(&seeded(), BarVerb::Hide, &selector(&["not valid!"], &[])).unwrap_err();
+    assert_eq!(invalid.code(), "unknown_bar");
+}
+
+#[test]
+fn test_an_unknown_output_rejects_the_whole_command() {
+    let error = plan(
+        &seeded(),
+        BarVerb::Hide,
+        &selector(&["main"], &["DP-1", "DP-9"]),
+    )
+    .unwrap_err();
+
+    assert_eq!(error.code(), "unknown_monitor");
+    assert!(error.message().contains("DP-9"), "{}", error.message());
+}
+
+/// Sends `command` to an app whose hub knows `outputs()` and holds `seeded()`, and returns the
+/// reply with the states left on the hub.
+fn send(command: ControlCommand) -> (Reply, BarStatesMap, bool) {
+    cranky_test_utils::block_on(async {
+        let mut app = harness(config(), bar_and_clock()).app;
+        let hub = app.hub().clone();
+        hub.monitor_scales_tx().send(scales()).unwrap();
+        app.reconcile_bar_states();
+        let mut changes = hub.bars_rx();
+        changes.borrow_and_update();
+        let (reply_tx, mut reply_rx) = oneshot::channel();
+
+        app.handle_control_request(
+            ControlRequest::new(command, reply_tx),
+            &mut RecordingDisplay::new(),
+        );
+
+        let published = changes.has_changed().unwrap();
+        let states = hub.bars_rx().borrow().clone();
+        (reply_rx.try_recv().unwrap(), states, published)
+    })
+}
+
+#[test]
+fn test_a_bar_command_is_answered_and_published_on_the_hub() {
+    let command = ControlCommand::Bar(BarVerb::Show, selector(&["drawer"], &["DP-1"]));
+
+    let (reply, states, published) = send(command);
+
+    assert!(reply.is_ok());
+    assert!(published);
+    assert_eq!(states[&site("drawer", "DP-1")], state(Visibility::Shown));
+    assert_eq!(states[&site("drawer", "DP-2")], state(Visibility::Hidden));
+}
+
+#[test]
+fn test_a_rejected_bar_command_leaves_the_hub_untouched() {
+    let command = ControlCommand::Bar(BarVerb::Hide, selector(&["main", "nope"], &[]));
+
+    let (reply, states, published) = send(command);
+
+    assert_eq!(reply.unwrap_err().code(), "unknown_bar");
+    assert!(!published);
+    assert_eq!(states[&site("main", "DP-1")], state(Visibility::Shown));
+}
+
+#[test]
+fn test_a_command_that_changes_nothing_does_not_wake_the_readers() {
+    let (reply, _states, published) =
+        send(ControlCommand::Bar(BarVerb::Show, selector(&["main"], &[])));
+
+    assert!(reply.is_ok());
+    assert!(!published);
+}
+
+/// An app that knows `outputs()` and has been told to show `drawer`.
+fn app_with_drawer_shown() -> (TestApp, Arc<SignalHub>) {
+    let (mut app, hub) = app_over(config(), bar_and_clock());
+    hub.monitor_scales_tx().send(scales()).unwrap();
+    app.reconcile_bar_states();
+    let (reply_tx, _reply_rx) = oneshot::channel();
+    let command = ControlCommand::Bar(BarVerb::Show, selector(&["drawer"], &[]));
+    let request = ControlRequest::new(command, reply_tx);
+    app.handle_control_request(request, &mut RecordingDisplay::new());
+    (app, hub)
+}
+
+fn scales() -> HashMap<MonitorId, Scale> {
+    let known = outputs().into_iter();
+    known.map(|output| (output, Scale::new(1.0))).collect()
+}
+
+#[test]
+fn test_a_config_reload_keeps_what_the_bars_were_told_even_when_visible_changed() {
+    cranky_test_utils::block_on(async {
+        let (mut app, hub) = app_with_drawer_shown();
+        let toml =
+            "[bar.main]\nmodule = \"bar\"\n[bar.drawer]\nmodule = \"bar\"\nvisible = false\n";
+        let reloaded = toml::from_str::<ConfigDto>(toml).unwrap();
+
+        app.handle_config_changed(reloaded.into_domain(&AnyFont).unwrap());
+
+        let states = hub.bars_rx().borrow().clone();
+        assert_eq!(states[&site("drawer", "DP-1")], state(Visibility::Shown));
+        assert!(
+            !states.contains_key(&site("side", "DP-1")),
+            "a removed bar is forgotten"
+        );
+    });
+}

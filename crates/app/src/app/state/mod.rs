@@ -18,6 +18,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
+mod bars;
 mod control;
 mod run_loop;
 
@@ -695,6 +696,7 @@ impl<
     fn handle_config_changed(&mut self, new_config: Config) {
         log_config_reloading();
         self.read_model.set_config(new_config);
+        self.reconcile_bar_states();
         self.read_model.module_sizes_mut().clear();
 
         self.registry.clear();
@@ -741,6 +743,7 @@ impl<
     /// `workspace.lua` rendering — and re-triggering the empty-container
     /// crash path — for a monitor with no surface left.
     fn prune_removed_monitors(&mut self) {
+        self.reconcile_bar_states();
         let live: std::collections::HashSet<MonitorId> = self
             .hub()
             .monitor_scales_rx()
