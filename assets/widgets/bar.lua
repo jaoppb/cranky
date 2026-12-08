@@ -3,7 +3,7 @@ local center = {}
 local right = {}
 
 function init()
-	local options = config.module or config.options or {}
+	local options = config.options or {}
 	if options.left then
 		left = options.left
 	end

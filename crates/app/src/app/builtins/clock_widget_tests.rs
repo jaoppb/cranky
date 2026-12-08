@@ -1,0 +1,159 @@
+//! Tests of the built-in clock widget and its calendar popup, each one run against both the Lua
+//! and the Rhai script so the two stay mirrored.
+
+use super::tests::{get_test_env, init_builtin, refresh_time, render_on};
+use super::*;
+use cranky_primitives::{FunctionName, ModuleOptions};
+use cranky_render::vdom::domain::{NodeTag, VNodeKind};
+use cranky_test_utils::TestHome;
+
+#[test]
+fn test_find_module_clock_rhai_format() {
+    let env = get_test_env();
+    let options = ModuleOptions::new(std::collections::HashMap::from([(
+        "format".to_string(),
+        cranky_primitives::DynamicValue::String("%H:%M".to_string()),
+    )]));
+    let mut clock_mod = init_builtin(&env, ("clock", "rhai"), options);
+    // 2026-07-28T14:30:45Z
+    refresh_time(clock_mod.as_mut(), 1_785_249_045);
+    let node = render_on(clock_mod.as_ref(), "DP-1");
+    assert_eq!(node.tag(), NodeTag::Text);
+    if let VNodeKind::Text { text } = node.kind() {
+        assert_eq!(text.as_str(), "14:30");
+    } else {
+        panic!("Expected Text node");
+    }
+}
+
+/// The built-in clock for `engine_name`, initialised and refreshed to 2026-09-01T12:00:00Z.
+fn noon_clock(env: &TestHome, engine_name: &str) -> Box<dyn AnyModulePort> {
+    let mut clock_mod = init_builtin(env, ("clock", engine_name), ModuleOptions::default());
+    // 2026-09-01T12:00:00Z
+    refresh_time(clock_mod.as_mut(), 1_788_264_000);
+    clock_mod
+}
+
+/// Calls `function` of `module`, failing the test with `failure` when the call errors.
+fn call(module: &mut dyn AnyModulePort, function: &str, failure: &str) {
+    module
+        .call_function(&FunctionName::new(function))
+        .expect(failure);
+}
+
+#[test]
+fn test_clock_popup_toggle_lua_and_rhai() {
+    let env = get_test_env();
+
+    for engine_name in ["lua", "rhai"] {
+        let mut clock_mod = noon_clock(&env, engine_name);
+
+        // Initial state: popup is None
+        let node_before = render_on(clock_mod.as_ref(), "DP-1");
+        assert!(
+            node_before.popup().is_none(),
+            "Popup should initially be None for {engine_name}"
+        );
+
+        assert_toggle_opens_the_calendar(clock_mod.as_mut(), engine_name);
+        assert_dismiss_reopen_and_close(clock_mod.as_mut(), engine_name);
+    }
+}
+
+/// Checks that toggling the popup of `clock_mod` opens one embedding the calendar module.
+fn assert_toggle_opens_the_calendar(clock_mod: &mut dyn AnyModulePort, engine_name: &str) {
+    // Toggle popup on
+    call(clock_mod, "toggle_popup", "Failed to call toggle_popup");
+    let node_after_toggle_on = render_on(clock_mod, "DP-1");
+    assert!(
+        node_after_toggle_on.popup().is_some(),
+        "Popup should be Some after toggle_popup on {engine_name}"
+    );
+    let popup = node_after_toggle_on.popup().unwrap();
+    assert_eq!(
+        popup.content().tag(),
+        NodeTag::Module,
+        "Popup content should be a Module node for {engine_name}"
+    );
+    let VNodeKind::Module { name, .. } = popup.content().kind() else {
+        panic!("Popup content should be a Module node for {engine_name}");
+    };
+    assert_eq!(
+        name.as_str(),
+        "calendar",
+        "Popup should embed the calendar module for {engine_name}"
+    );
+}
+
+/// The calls that close, reopen and close again an open clock popup: the function, the
+/// failure message, whether the popup is open afterwards, and that state in words.
+const DISMISS_REOPEN_CLOSE: [(&str, &str, bool, &str); 3] = [
+    // Dismiss popup via on_popup_dismiss
+    (
+        "on_popup_dismiss",
+        "Failed to call on_popup_dismiss",
+        false,
+        "None after on_popup_dismiss",
+    ),
+    // Re-open popup
+    (
+        "toggle_popup",
+        "Failed to call toggle_popup after dismiss",
+        true,
+        "Some after re-opening",
+    ),
+    // Toggle popup off
+    (
+        "toggle_popup",
+        "Failed to call toggle_popup second time",
+        false,
+        "None after toggle_popup off",
+    ),
+];
+
+/// Checks that the open popup of `clock_mod` closes on dismiss, reopens on toggle and
+/// closes on a second toggle.
+fn assert_dismiss_reopen_and_close(clock_mod: &mut dyn AnyModulePort, engine_name: &str) {
+    for (function, failure, open, state) in DISMISS_REOPEN_CLOSE {
+        call(clock_mod, function, failure);
+        assert_eq!(
+            render_on(clock_mod, "DP-1").popup().is_some(),
+            open,
+            "Popup should be {state} on {engine_name}"
+        );
+    }
+}
+
+#[test]
+fn test_clock_popup_multi_monitor_isolation() {
+    let env = get_test_env();
+
+    for engine_name in ["lua", "rhai"] {
+        let mut clock_mod = noon_clock(&env, engine_name);
+
+        // Multi-monitor per-monitor popup test
+        clock_mod
+            .call_function_with_args(&FunctionName::new("toggle_popup"), &["DP-1"])
+            .expect("Failed to call toggle_popup for DP-1");
+        let node_dp1 = render_on(clock_mod.as_ref(), "DP-1");
+        let node_dp2 = render_on(clock_mod.as_ref(), "DP-2");
+        assert!(
+            node_dp1.popup().is_some(),
+            "DP-1 should have popup on {engine_name}"
+        );
+        assert!(
+            node_dp2.popup().is_none(),
+            "DP-2 should NOT have popup on {engine_name}"
+        );
+
+        // Dismiss DP-1
+        clock_mod
+            .call_function_with_args(&FunctionName::new("on_popup_dismiss"), &["DP-1"])
+            .expect("Failed to call on_popup_dismiss for DP-1");
+        let node_dp1_dismissed = render_on(clock_mod.as_ref(), "DP-1");
+        assert!(
+            node_dp1_dismissed.popup().is_none(),
+            "DP-1 popup should be None after dismiss on {engine_name}"
+        );
+    }
+}
