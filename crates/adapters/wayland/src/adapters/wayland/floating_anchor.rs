@@ -124,7 +124,9 @@ fn popup_placement(
 ) -> PopupPlacement {
     match anchor_extent(request) {
         AnchorExtent::Exact => PopupPlacement::top(),
-        AnchorExtent::BarColumn => PopupPlacement::new(state.bar_edge(target.bar())),
+        AnchorExtent::BarColumn => {
+            PopupPlacement::new(state.bar_edge(target.bar(), target.monitor_id()))
+        }
     }
 }
 

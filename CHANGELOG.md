@@ -37,6 +37,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Fixed
 
+- Popups and tooltips of a bar that a `[[bar.<name>.rule]]` moves to another edge open away from the edge it sits on, on the monitors and while the focus the rule matches, instead of from the edge the bar declares.
 - The bundled `config.toml` sets the `[metrics]` keys cranky reads (`cpu`, `memory`, `swap`, `disk`, …) instead of `cpu_mode`, `temp_fahrenheit` and others that were silently ignored, so the default bar now shows the disk usage of `/`.
 - Sensor readings outside -40 to 150 °C, such as the -128 °C placeholder, no longer distort the temperature.
 - The metrics widget shows the disk mounted on `disk_mount` instead of whichever disk the OS listed first.

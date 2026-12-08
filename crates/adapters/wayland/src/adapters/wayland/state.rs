@@ -6,7 +6,7 @@ use crate::adapters::shm::{ShmBuffer, ShmSource};
 use crate::composite::CompositeLayers;
 use crate::composite::PointerTarget;
 use crate::ports::DisplayServerError;
-use cranky_config::domain::{BarConfig, Edge, PopupConfig};
+use cranky_config::domain::{Edge, PopupConfig};
 use cranky_env::domain::AppEnvironment;
 use cranky_events::core::SurfaceKind;
 use cranky_events::signals::{BarStatesMap, SignalHub};
@@ -115,14 +115,15 @@ impl WaylandState {
             .and_then(|index| self.bars.get(index))
     }
 
-    /// The edge bar `bar` sits on, top while the config has no such bar.
-    pub(crate) fn bar_edge(&self, bar: &BarName) -> Edge {
-        self.hub
-            .config_rx()
-            .borrow()
-            .bars()
-            .get(bar)
-            .map_or_else(Edge::default, BarConfig::edge)
+    /// The edge bar `bar` sits on `output` while that output has its focus: the edge its matching
+    /// rules resolve, top while the config has no such bar.
+    pub(crate) fn bar_edge(&self, bar: &BarName, output: &MonitorId) -> Edge {
+        let focus = self.hub.hyprland_rx().borrow().focus_of(output.as_str());
+        let rx = self.hub.config_rx();
+        let config = rx.borrow();
+        config.bars().get(bar).map_or_else(Edge::default, |found| {
+            found.resolve(output.as_str(), focus).bar().edge()
+        })
     }
 
     /// The `[popup]` settings for popups of bar `bar` on `output`: its `[bar.<name>.popup]` and the

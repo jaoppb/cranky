@@ -94,7 +94,9 @@ fn bar_tooltip_parent(
         bar_height: bar.height,
         child_x,
         child_y,
-        placement: PopupPlacement::new(state.bar_edge(&bar.bar_name)),
+        placement: PopupPlacement::new(
+            state.bar_edge(&bar.bar_name, &MonitorId::new(&bar.output_name)),
+        ),
     })
 }
 
