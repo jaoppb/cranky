@@ -4,6 +4,7 @@
 //! errors, so the parser is built with clap's builder API. Clap types stay in this module; the
 //! rest of the app sees plain paths and names through [`AppEnvironment`].
 
+use bar::{BAR, bar_command, bar_group};
 pub(in crate::app) use check::Report;
 use clap::builder::{OsStringValueParser, TypedValueParser};
 use clap::error::ErrorKind;
@@ -24,6 +25,7 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use thiserror::Error;
 
+mod bar;
 mod check;
 mod eject;
 mod inspect;
@@ -103,6 +105,7 @@ fn parser() -> ClapCommand {
         .arg(instance_arg())
         .subcommand(ClapCommand::new(RUN).about("Starts the bar; what `cranky` does by default"))
         .subcommand(module_group())
+        .subcommand(bar_group())
         .subcommand(style_group())
         .subcommand(config_group())
 }
@@ -414,6 +417,10 @@ fn command_of(matches: &ArgMatches) -> Result<Command, clap::Error> {
     }
     let unknown = |name: &str| clap::Error::raw(ErrorKind::InvalidSubcommand, name.to_owned());
     let (verb, leaf) = matches.subcommand().ok_or_else(|| unknown(group))?;
+    if group == BAR {
+        let command = bar_command(verb, leaf).ok_or_else(|| unknown(&format!("{group} {verb}")))?;
+        return command.map(Command::Control);
+    }
     match (group, verb) {
         (MODULE, RELOAD) => reload_command(leaf, ControlCommand::ModuleReload),
         (STYLE, RELOAD) => reload_command(leaf, ControlCommand::StyleReload),
