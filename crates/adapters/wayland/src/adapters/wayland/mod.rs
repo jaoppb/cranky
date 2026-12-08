@@ -19,6 +19,7 @@ mod focus;
 mod input_region;
 pub mod keyboard;
 pub mod pointer_grab;
+mod popup_placement;
 mod render;
 pub mod state;
 mod surface_handler;

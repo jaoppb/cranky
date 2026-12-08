@@ -70,7 +70,8 @@ impl RunningApp {
         )
     }
 
-    fn logged(&self) -> String {
+    /// What the app has logged so far, for a case to show when it fails.
+    pub(crate) fn logged(&self) -> String {
         std::fs::read_to_string(&self.log).unwrap_or_default()
     }
 
@@ -86,6 +87,20 @@ impl RunningApp {
 
     async fn screenshots_until(&mut self, colour: Rgb, height: usize) -> Outcome {
         while !self.screenshot_shows(colour, height).await? {}
+        Ok(())
+    }
+
+    /// Waits until a screenshot shows the app's bar on the left edge, `thickness` pixels wide, in
+    /// `colour`.
+    pub(crate) async fn until_side_bar_shows(&mut self, colour: Rgb, thickness: u32) -> Outcome {
+        let thickness = usize::try_from(thickness).map_err(|_| Failure::new("thickness"))?;
+        self.ensure_running()?;
+        while !Screenshot::take()
+            .await?
+            .shows_side_bar(colour, thickness)?
+        {
+            self.ensure_running()?;
+        }
         Ok(())
     }
 

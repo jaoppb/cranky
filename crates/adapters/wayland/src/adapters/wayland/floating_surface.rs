@@ -21,9 +21,7 @@ use wayland_client::QueueHandle;
 use wayland_client::protocol::wl_compositor::WlCompositor;
 use wayland_client::protocol::wl_surface::WlSurface;
 use wayland_protocols::xdg::shell::client::xdg_popup::XdgPopup;
-use wayland_protocols::xdg::shell::client::xdg_positioner::{
-    Anchor as XdgAnchor, ConstraintAdjustment, Gravity as XdgGravity, XdgPositioner,
-};
+use wayland_protocols::xdg::shell::client::xdg_positioner::XdgPositioner;
 use wayland_protocols::xdg::shell::client::xdg_surface::XdgSurface;
 use wayland_protocols::xdg::shell::client::xdg_wm_base::XdgWmBase;
 
@@ -88,12 +86,13 @@ fn floating_placement(
     request: &ShowFloating,
     anchor: AnchorInfo,
 ) -> FloatingPlacement {
-    let effective_offset = match request.kind() {
-        FloatingKind::Popup(_) => request
+    let configured = match request.kind() {
+        FloatingKind::Popup(target) => request
             .offset()
-            .unwrap_or_else(|| state.hub.config_rx().borrow().popup().offset()),
+            .unwrap_or_else(|| state.popup_config_for(target.bar()).offset()),
         _ => request.offset().unwrap_or_default(),
     };
+    let effective_offset = anchor.placement.offset(configured);
     FloatingPlacement {
         anchor,
         text_w: i32::try_from(request.logical_size().width()).unwrap_or(1),
@@ -214,8 +213,8 @@ pub(super) fn repaint(floating: &mut FloatingSurface, bar_scale: i32) {
     }
 }
 
-/// A positioner for `placement`: its logical size, below its anchor rect,
-/// shifted by its offset.
+/// A positioner for `placement`: its logical size, on the side of its anchor rect its anchor's
+/// placement names (below it for a top bar), shifted by its offset.
 pub(super) fn create_positioner(
     xdg_wm_base: &XdgWmBase,
     queue_handle: &QueueHandle<WaylandState>,
@@ -230,12 +229,10 @@ pub(super) fn create_positioner(
         anchor_info.anchor_w.max(1),
         anchor_info.anchor_h.max(1),
     );
-    positioner.set_anchor(XdgAnchor::Bottom);
-    positioner.set_gravity(XdgGravity::Bottom);
+    positioner.set_anchor(anchor_info.placement.anchor());
+    positioner.set_gravity(anchor_info.placement.gravity());
     positioner.set_offset(offset.dx(), offset.dy());
-    positioner.set_constraint_adjustment(
-        ConstraintAdjustment::SlideX | ConstraintAdjustment::SlideY | ConstraintAdjustment::FlipY,
-    );
+    positioner.set_constraint_adjustment(anchor_info.placement.adjustment());
     positioner
 }
 
@@ -246,6 +243,7 @@ mod floating_composite_tests {
     use crate::adapters::wayland::floating_lifecycle::{
         create_new_floating, update_existing_floating,
     };
+    use crate::adapters::wayland::popup_placement::PopupPlacement;
     use crate::adapters::wayland::state::WaylandState;
     use crate::adapters::wayland::tests::fixture::{Fake, committed_bytes, popup_kind, solid};
     use crate::composite::CompositeLayers;
@@ -278,6 +276,7 @@ mod floating_composite_tests {
             anchor_w: 1,
             anchor_h: 1,
             target_monitor_id: MonitorId::new("DP-1"),
+            placement: PopupPlacement::top(),
         };
         let placement = FloatingPlacement {
             anchor,
@@ -476,6 +475,7 @@ mod floating_composite_tests {
 mod floating_render_tests {
     use super::*;
     use crate::adapters::wayland::floating_anchor::{AnchorInfo, FloatingParentRole};
+    use crate::adapters::wayland::popup_placement::PopupPlacement;
     use crate::adapters::wayland::tests::fixture::Fake;
     use cranky_config::domain::PopupEmbed;
     use cranky_primitives::{MonitorId, PopupOffset};
@@ -498,6 +498,7 @@ mod floating_render_tests {
             anchor_w: 0,
             anchor_h: 7,
             target_monitor_id: MonitorId::new("DP-1"),
+            placement: PopupPlacement::top(),
         };
         fake.requests();
         let placement = FloatingPlacement {
@@ -508,9 +509,8 @@ mod floating_render_tests {
         };
         let positioner = create_positioner(xdg_wm_base, &fake.queue_handle, &placement);
         let object = positioner.id().protocol_id();
-        fake.requests()
-            .into_iter()
-            .filter(|request| request.object == object)
+        let sent = fake.requests().into_iter();
+        sent.filter(|request| request.object == object)
             .map(|request| (request.opcode, request.args))
             .collect()
     }

@@ -160,6 +160,25 @@ impl Screenshot {
         Ok(true)
     }
 
+    /// The smallest box, as `(left, top, right, bottom)`, holding every pixel that is `colour`,
+    /// or `None` when no pixel is.
+    pub(crate) fn bounds_of(&self, colour: Rgb) -> Option<(usize, usize, usize, usize)> {
+        let rows = self.pixels.len().checked_div(self.width.checked_mul(3)?)?;
+        let hits = (0..rows)
+            .flat_map(|y| (0..self.width).map(move |x| (x, y)))
+            .filter(|&(x, y)| self.pixel(x, y) == Some(colour));
+        hits.fold(None, |found, (x, y)| {
+            let (left, top, right, bottom) = found.unwrap_or((x, y, x, y));
+            Some((left.min(x), top.min(y), right.max(x), bottom.max(y)))
+        })
+    }
+
+    /// Whether some pixel of the `width` by `height` box at the top left corner is not `colour`:
+    /// something is painted over the bar's own colour.
+    pub(crate) fn paints_over(&self, colour: Rgb, size: (usize, usize)) -> bool {
+        (0..size.1).any(|y| (0..size.0).any(|x| self.pixel(x, y).is_some_and(|px| px != colour)))
+    }
+
     /// Whether all four corners of the bar are `colour`; fails at the first
     /// corner the screenshot does not reach, unless one before it is off.
     fn corners_show(&self, colour: Rgb, bar_height: usize) -> Outcome<bool> {

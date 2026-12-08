@@ -16,6 +16,11 @@ impl Fake {
         let popup = PopupConfig::default();
         let config =
             Config::default().with_popup(PopupConfig::new(popup.behavior(), popup.offset(), embed));
+        self.state_with(config)
+    }
+
+    /// A `WaylandState` with every global bound, reading `config`.
+    pub(crate) fn state_with(&self, config: Config) -> WaylandState {
         let app_env = environment_with_runtime_dir(PathBuf::from("/tmp"));
         let (command_tx, _command_rx) = tokio::sync::mpsc::channel(1);
         let mut state = WaylandState::new(Arc::new(SignalHub::new(config)), command_tx, app_env);

@@ -4,6 +4,7 @@ use crate::adapters::wayland::command::SurfaceCommand;
 use crate::adapters::wayland::floating_anchor::{AnchorInfo, FloatingParentRole};
 use crate::adapters::wayland::floating_lifecycle::create_new_floating;
 use crate::adapters::wayland::floating_surface::{FloatingFrame, FloatingPlacement};
+use crate::adapters::wayland::popup_placement::PopupPlacement;
 use crate::adapters::wayland::state::WaylandState;
 use crate::adapters::wayland::surface_handler::handle_cmd;
 use crate::adapters::wayland::tests::fixture::wire::{
@@ -21,6 +22,16 @@ fn panel_kind() -> FloatingKind {
     FloatingKind::Panel(PopupTarget::new(ModuleId::new(1), MonitorId::new("DP-1")))
 }
 
+/// A 10 by 10 placement at `anchor`, with no offset.
+fn ten_by_ten(anchor: AnchorInfo) -> FloatingPlacement {
+    FloatingPlacement {
+        anchor,
+        text_w: 10,
+        text_h: 10,
+        offset: PopupOffset::default(),
+    }
+}
+
 /// Opens `kind` over a bar on DP-1 and returns its surface's wire id.
 fn open(fake: &Fake, state: &mut WaylandState, kind: &FloatingKind) -> u32 {
     let bar = fake.bar("DP-1", 1);
@@ -32,19 +43,14 @@ fn open(fake: &Fake, state: &mut WaylandState, kind: &FloatingKind) -> u32 {
         anchor_w: 1,
         anchor_h: 1,
         target_monitor_id: MonitorId::new("DP-1"),
+        placement: PopupPlacement::top(),
     };
     state.bars.push(bar);
-    let placement = FloatingPlacement {
-        anchor,
-        text_w: 10,
-        text_h: 10,
-        offset: PopupOffset::default(),
-    };
     let frame = FloatingFrame {
         kind: kind.clone(),
         parent: None,
         buffer: solid(10, 10, [1; 4]),
-        placement,
+        placement: ten_by_ten(anchor),
     };
     create_new_floating(state, &fake.queue_handle, frame).expect("create floating");
     id(&state.floating_surfaces[kind].surface)

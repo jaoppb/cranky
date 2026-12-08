@@ -148,10 +148,6 @@ impl BarConfig {
         self.modules = modules;
         self
     }
-    pub(crate) const fn with_popup(mut self, popup: PopupOverride) -> Self {
-        self.popup = popup;
-        self
-    }
     pub(crate) fn with_animation(mut self, animation: ModuleOptions) -> Self {
         self.animation = animation;
         self
@@ -194,6 +190,12 @@ impl BarConfig {
     #[must_use]
     pub const fn with_layer(mut self, layer: BarLayer) -> Self {
         self.layer = layer;
+        self
+    }
+    /// This bar's popups using `popup` over the `[popup]` settings.
+    #[must_use]
+    pub const fn with_popup(mut self, popup: PopupOverride) -> Self {
+        self.popup = popup;
         self
     }
     /// This bar opened only on the outputs `monitors` accepts, on every output when `None`.

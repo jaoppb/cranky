@@ -283,6 +283,7 @@ mod floating_setup_tests {
     use super::*;
     use crate::adapters::wayland::floating_anchor::AnchorInfo;
     use crate::adapters::wayland::floating_surface::FloatingPlacement;
+    use crate::adapters::wayland::popup_placement::PopupPlacement;
     use crate::adapters::wayland::state::WaylandState;
     use crate::adapters::wayland::tests::fixture::wire::{Request, id};
     use crate::adapters::wayland::tests::fixture::{Fake, lose_runtime_dir, popup_kind, solid};
@@ -304,6 +305,7 @@ mod floating_setup_tests {
             anchor_w: 1,
             anchor_h: 1,
             target_monitor_id: MonitorId::new("DP-1"),
+            placement: PopupPlacement::top(),
         }
     }
 
@@ -654,6 +656,7 @@ mod floating_update_tests {
     use super::*;
     use crate::adapters::wayland::floating_anchor::{AnchorInfo, FloatingParentRole};
     use crate::adapters::wayland::floating_surface::FloatingPlacement;
+    use crate::adapters::wayland::popup_placement::PopupPlacement;
     use crate::adapters::wayland::tests::fixture::wire::damage_of;
     use crate::adapters::wayland::tests::fixture::{Fake, lose_runtime_dir, popup_kind, solid};
     use cranky_config::domain::PopupEmbed;
@@ -676,6 +679,7 @@ mod floating_update_tests {
             anchor_w: 1,
             anchor_h: 1,
             target_monitor_id: MonitorId::new("DP-1"),
+            placement: PopupPlacement::top(),
         };
         let placement = FloatingPlacement {
             anchor,

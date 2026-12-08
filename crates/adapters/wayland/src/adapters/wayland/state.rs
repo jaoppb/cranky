@@ -6,6 +6,7 @@ use crate::adapters::shm::{ShmBuffer, ShmSource};
 use crate::composite::CompositeLayers;
 use crate::composite::PointerTarget;
 use crate::ports::DisplayServerError;
+use cranky_config::domain::{BarConfig, Edge, PopupConfig};
 use cranky_env::domain::AppEnvironment;
 use cranky_events::core::SurfaceKind;
 use cranky_events::signals::{BarStatesMap, SignalHub};
@@ -112,6 +113,28 @@ impl WaylandState {
     pub(crate) fn bar_on(&self, bar: &BarName, output: &MonitorId) -> Option<&WaylandBar> {
         self.bar_position(bar, output.as_str())
             .and_then(|index| self.bars.get(index))
+    }
+
+    /// The edge bar `bar` sits on, top while the config has no such bar.
+    pub(crate) fn bar_edge(&self, bar: &BarName) -> Edge {
+        self.hub
+            .config_rx()
+            .borrow()
+            .bars()
+            .get(bar)
+            .map_or_else(Edge::default, BarConfig::edge)
+    }
+
+    /// The `[popup]` settings for popups of bar `bar`: its `[bar.<name>.popup]` `offset` and
+    /// `embed` over the global ones, whose `behavior` stays.
+    pub(crate) fn popup_config_for(&self, bar: &BarName) -> PopupConfig {
+        let rx = self.hub.config_rx();
+        let config = rx.borrow();
+        let global = config.popup();
+        config
+            .bars()
+            .get(bar)
+            .map_or(*global, |found| global.overridden_by(found.popup()))
     }
 
     /// Asks the app for a render, without waiting for it to be queued.

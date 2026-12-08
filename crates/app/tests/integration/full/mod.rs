@@ -11,7 +11,7 @@ use crate::client::state::State;
 use crate::client::{APP_ID, SecondClient, focus};
 use crate::input::{Devices, KEY_ESCAPE};
 use crate::support::{Outcome, ensure, ensure_eq, within};
-use crate::wayland::sway::{self, Rgb};
+use crate::wayland::sway::{self, Rgb, Screenshot};
 use std::path::Path;
 use std::time::Duration;
 
@@ -34,6 +34,7 @@ pub(crate) fn cases() -> Vec<Case> {
         case!(full::ends_on_sigterm),
         case!(full::focuses_a_second_client),
         case!(full::delivers_a_key_to_the_focused_client),
+        case!(full::opens_the_calendar_beside_a_left_bar),
     ]
 }
 
@@ -151,4 +152,74 @@ async fn delivers_a_key_to_the_focused_client() -> Outcome {
         &client.keys().first().map(|key| key.code),
         &Some(KEY_ESCAPE),
     )
+}
+
+/// The colour of the calendar's background, from `assets/styles/calendar.css`.
+const CALENDAR: Rgb = [0x1a, 0x1b, 0x26];
+
+/// The width of the left bar the calendar opens from.
+const LEFT_BAR_WIDTH: u32 = 100;
+
+/// A click on the clock of a left bar opens its calendar beside the bar, not below it, and the
+/// whole popup stays inside the output.
+async fn opens_the_calendar_beside_a_left_bar() -> Outcome {
+    sway::set_scale(crate::wayland::bar::OUTPUT, 1).await?;
+    let mut devices = Devices::connect(OUTPUT_WIDTH, OUTPUT_HEIGHT)?;
+    let config = ConfigDir::create_with_clock_on_the_left(PROBE, LEFT_BAR_WIDTH)?;
+    let mut app = RunningApp::start(&config)?;
+    within(
+        "the left bar to show",
+        app.until_side_bar_shows(PROBE, LEFT_BAR_WIDTH),
+    )
+    .await??;
+    // The clock is a module of its own: click it only once its text is over the bar.
+    within("the clock to be painted", clock_painted()).await??;
+    devices.move_pointer(LEFT_BAR_WIDTH / 4, 8)?;
+    devices.click()?;
+    let opened = within("the calendar to open", calendar_bounds()).await;
+    let bounds = opened
+        .and_then(|found| found)
+        .map_err(|failure| crate::support::Failure::new(format!("{failure}\n{}", app.logged())))?;
+    ensure_beside_the_bar(bounds)?;
+    app.stop().await
+}
+
+/// Fails unless `bounds`, the calendar's box, is right of the left bar and inside the output.
+fn ensure_beside_the_bar(bounds: (usize, usize, usize, usize)) -> Outcome {
+    let (left, top, right, bottom) = bounds;
+    let (width, height) = (pixels(OUTPUT_WIDTH)?, pixels(OUTPUT_HEIGHT)?);
+    let bar = pixels(LEFT_BAR_WIDTH)?;
+    ensure(
+        || left >= bar,
+        || format!("the calendar starts at x {left}, inside the {bar} wide bar"),
+    )?;
+    ensure(
+        || right < width && bottom < height && top < bottom,
+        || format!("the calendar {bounds:?} is not inside the {width}x{height} output"),
+    )
+}
+
+/// Waits until something is painted over the top of the left bar, where the clock sits.
+async fn clock_painted() -> Outcome {
+    let corner = (pixels(LEFT_BAR_WIDTH)?, 16);
+    while !Screenshot::take().await?.paints_over(PROBE, corner) {
+        tokio::time::sleep(LOOK).await;
+    }
+    Ok(())
+}
+
+/// `value` as a count of pixels.
+fn pixels(value: u32) -> Outcome<usize> {
+    usize::try_from(value).map_err(|_| crate::support::Failure::new("a size beyond usize"))
+}
+
+/// The box of the calendar's background on screen, once it is there.
+async fn calendar_bounds() -> Outcome<(usize, usize, usize, usize)> {
+    loop {
+        let bounds = Screenshot::take().await?.bounds_of(CALENDAR);
+        if let Some(found) = bounds {
+            return Ok(found);
+        }
+        tokio::time::sleep(LOOK).await;
+    }
 }
