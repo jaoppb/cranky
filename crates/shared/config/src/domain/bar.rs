@@ -148,7 +148,9 @@ impl BarConfig {
         self.modules = modules;
         self
     }
-    pub(crate) fn with_animation(mut self, animation: ModuleOptions) -> Self {
+    /// This bar moving as the animation table `animation` says when it is shown and hidden.
+    #[must_use]
+    pub fn with_animation(mut self, animation: ModuleOptions) -> Self {
         self.animation = animation;
         self
     }
@@ -309,7 +311,8 @@ impl BarConfig {
     pub const fn popup(&self) -> &PopupOverride {
         &self.popup
     }
-    /// The `[bar.<name>.animation]` table, untyped until #231.
+    /// The animation table: `[animation]`, then `[bar.<name>.animation]`, then the matching rules,
+    /// merged key by key and read by [`BarConfig::resolved_animation`].
     #[must_use]
     pub const fn animation(&self) -> &ModuleOptions {
         &self.animation

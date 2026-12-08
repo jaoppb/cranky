@@ -122,6 +122,17 @@ pub enum BarConfigError {
         /// What is wrong with the table.
         reason: String,
     },
+    /// The animation tables, laid over each other for this bar, are invalid.
+    #[error("bar \"{bar}\": invalid animation: {error}")]
+    InvalidAnimation {
+        /// The bar.
+        bar: String,
+        /// What is wrong with the table.
+        error: super::animation::AnimationError,
+    },
+    /// The top-level `[animation]` table is invalid.
+    #[error("[animation]: {0}")]
+    InvalidRootAnimation(super::animation::AnimationError),
     /// `[root]` and `[bar.*]` are both present.
     #[error("[root] cannot be mixed with [bar.*]; run cranky config migrate")]
     RootWithBars,

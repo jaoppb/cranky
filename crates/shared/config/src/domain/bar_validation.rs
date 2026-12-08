@@ -1,4 +1,5 @@
 //! The rules between the keys of one bar, which no single key can check.
+use super::animation::{AnimationConfig, AnimationError};
 use super::bar::BarConfig;
 use super::bar_error::BarConfigError;
 use super::bar_types::{DismissTrigger, KeyboardMode};
@@ -21,6 +22,20 @@ impl BarConfig {
         if keyboard == KeyboardMode::Exclusive && !dismiss.contains(&DismissTrigger::Escape) {
             errors.push(BarConfigError::ExclusiveNeedsEscape { bar: bar() });
         }
+        if let Err(error) = self.resolved_animation() {
+            errors.push(BarConfigError::InvalidAnimation { bar: bar(), error });
+        }
         errors
+    }
+}
+
+impl BarConfig {
+    /// The animation this bar has, its `[animation]` layers merged and read.
+    ///
+    /// # Errors
+    ///
+    /// The first thing wrong with the merged table.
+    pub fn resolved_animation(&self) -> Result<AnimationConfig, AnimationError> {
+        AnimationConfig::from_options(self.animation())
     }
 }

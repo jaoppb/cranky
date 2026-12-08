@@ -10,7 +10,7 @@ use cranky_primitives::geometry::BarHeight;
 use cranky_primitives::{DynamicValue, ModuleName, ModuleOptions, MonitorFocus};
 
 use super::bar::BarConfigDto;
-use super::bars::into_bars;
+use super::bars::{into_bars, root_animation_error};
 use super::margin::{MarginConfigDto, PartialMarginConfigDto};
 use super::module::ModulesConfigDto;
 use super::style::{PopupConfigDto, RenderingModeDto, TooltipConfigDto};
@@ -31,6 +31,8 @@ pub struct ConfigDto {
     tooltip: TooltipConfigDto,
     #[serde(default)]
     popup: PopupConfigDto,
+    #[serde(default)]
+    animation: HashMap<String, serde_json::Value>,
 }
 
 impl ConfigDto {
@@ -43,7 +45,14 @@ impl ConfigDto {
         self,
         _validator: &V,
     ) -> Result<domain::Config, Vec<domain::BarConfigError>> {
-        let bars = into_bars(self.root, self.bar)?;
+        let animation = json_map_to_options(self.animation);
+        let bars = into_bars(self.root, self.bar, &animation).map_err(|mut errors| {
+            errors.extend(root_animation_error(&animation));
+            errors
+        })?;
+        if let Some(error) = root_animation_error(&animation) {
+            return Err(vec![error]);
+        }
         let modules = self.modules.into_domain();
         let rendering = self.rendering.into_domain();
         let tooltip = self.tooltip.into_domain();

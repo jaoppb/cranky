@@ -74,7 +74,6 @@ impl BarConfigDto {
             ("dismiss", self.dismiss.is_some()),
             ("monitors", self.monitors.is_some()),
             ("modules", !self.modules.is_empty()),
-            ("animation", !self.animation.is_empty()),
         ]
         .into_iter()
         .filter_map(|(key, set)| set.then_some(key))

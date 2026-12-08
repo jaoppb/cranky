@@ -9,6 +9,8 @@ mod style;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_animation;
+#[cfg(test)]
 mod tests_bars;
 #[cfg(test)]
 mod tests_config;
