@@ -385,14 +385,14 @@ fn test_root_alone_keeps_the_running_bar_exactly_as_before() {
 }
 
 #[test]
-fn test_the_running_bar_is_main_else_the_first_by_name() {
-    let with_main =
+fn test_the_running_bar_is_the_first_by_order_then_name() {
+    let by_name =
         load("[bar.zeta]\nsize = 10\n[bar.main]\nsize = 50\n[bar.alpha]\nsize = 20\n").unwrap();
-    assert_eq!(with_main.root().height().value(), 50);
+    assert_eq!(by_name.root().height().value(), 20);
+    assert_eq!(by_name.bars().iter().count(), 3);
 
-    let without = load("[bar.zeta]\nsize = 10\n[bar.alpha]\nsize = 20\n").unwrap();
-    assert_eq!(without.root().height().value(), 20);
-    assert_eq!(without.bars().iter().count(), 2);
+    let by_order = load("[bar.alpha]\nsize = 20\n[bar.main]\nsize = 50\norder = -1\n").unwrap();
+    assert_eq!(by_order.root().height().value(), 50);
 }
 
 #[test]
@@ -421,12 +421,14 @@ fn test_root_logs_one_deprecation_naming_the_migrate_command() {
 #[test]
 fn test_bars_do_not_log_a_deprecation_and_log_only_the_keys_a_file_sets() {
     let logs = capture_logs(|| {
-        load("[bar.main]\nsize = 40\nedge = \"left\"\nvisible = false\n").unwrap();
+        load("[bar.main]\nsize = 40\nedge = \"left\"\nkeyboard = \"on_demand\"\nvisible = false\n")
+            .unwrap();
     });
 
     assert!(!logs.contains("deprecated"), "{logs}");
-    assert!(logs.contains("edge, visible"), "{logs}");
+    assert!(logs.contains("visible, keyboard"), "{logs}");
     assert!(!logs.contains("size"), "{logs}");
+    assert!(!logs.contains("edge"), "{logs}");
 }
 
 #[test]

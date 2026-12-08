@@ -60,7 +60,7 @@ impl RootConfig {
 
     /// These settings with the margins replaced.
     #[must_use]
-    pub(crate) const fn with_margin(mut self, margin: MarginConfig) -> Self {
+    pub const fn with_margin(mut self, margin: MarginConfig) -> Self {
         self.margin = margin;
         self
     }

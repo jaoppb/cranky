@@ -34,8 +34,8 @@ impl BarsConfig {
             return Self::default();
         }
         let running = bars
-            .get(&BarName::main())
-            .or_else(|| bars.values().next())
+            .values()
+            .min_by_key(|bar| bar.order())
             .cloned()
             .unwrap_or_default();
         Self { bars, running }
@@ -52,10 +52,40 @@ impl BarsConfig {
         self.bars.values()
     }
 
-    /// The bar the running surface is built from until bars run side by side: `main`, else the
-    /// first by name.
+    /// The bar the running surface is built from until bars run side by side: the first by
+    /// `order`, then by name.
     #[must_use]
     pub const fn running(&self) -> &BarConfig {
         &self.running
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn bar(name: &str, order: i32) -> BarConfig {
+        BarConfig::named(BarName::new(name).expect("valid name")).with_order(order)
+    }
+
+    fn running_of(bars: Vec<BarConfig>) -> String {
+        BarsConfig::new(bars).running().name().as_str().to_string()
+    }
+
+    #[test]
+    fn test_running_is_the_lowest_order() {
+        let bars = vec![bar("aaa", 2), bar("main", 1), bar("zzz", 0)];
+        assert_eq!(running_of(bars), "zzz");
+    }
+
+    #[test]
+    fn test_running_breaks_an_order_tie_by_name() {
+        let bars = vec![bar("zeta", 0), bar("main", 0), bar("alpha", 0)];
+        assert_eq!(running_of(bars), "alpha");
+    }
+
+    #[test]
+    fn test_running_is_main_for_the_default_config() {
+        assert_eq!(BarsConfig::default().running().name(), &BarName::main());
     }
 }
