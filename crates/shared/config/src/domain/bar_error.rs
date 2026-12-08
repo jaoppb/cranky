@@ -58,9 +58,9 @@ pub enum BarConfigError {
         /// The bar.
         bar: String,
     },
-    /// `focus_lost` without `keyboard = "on_demand"`: under `exclusive` focus never leaves.
-    #[error("bar \"{bar}\": focus_lost needs keyboard = \"on_demand\"")]
-    FocusLostNeedsOnDemand {
+    /// `focus_lost` in `dismiss`: compositors do not report a click away reliably yet.
+    #[error("bar \"{bar}\": dismiss = [\"focus_lost\"] is not supported yet, see #256")]
+    FocusLostNotSupported {
         /// The bar.
         bar: String,
     },

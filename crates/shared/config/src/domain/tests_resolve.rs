@@ -140,7 +140,7 @@ fn merging_bar() -> BarConfig {
     ])
     .with_margin(margin)
     .with_keyboard(KeyboardMode::OnDemand)
-    .with_dismiss(vec![DismissTrigger::FocusLost])
+    .with_dismiss(vec![])
 }
 
 #[test]
@@ -159,7 +159,7 @@ fn test_tables_merge_key_by_key_and_scalars_and_lists_replace() {
 }
 
 /// A bar on a keyboard that needs `escape`, with two rules that are valid alone and invalid
-/// together: the first drops `escape` for `focus_lost`, the second asks for an exclusive keyboard.
+/// together: the first drops `escape`, the second asks for an exclusive keyboard.
 fn conflicting_bar() -> BarConfig {
     bar_with(vec![
         rule(
@@ -167,7 +167,7 @@ fn conflicting_bar() -> BarConfig {
             None,
             BarOverrides::default()
                 .with_keyboard(KeyboardMode::OnDemand)
-                .with_dismiss(vec![DismissTrigger::FocusLost]),
+                .with_dismiss(vec![]),
         ),
         rule(
             &[],
@@ -203,7 +203,7 @@ fn test_rules_valid_alone_but_invalid_together_are_an_error_at_load() {
             .all(|error| matches!(error, BarConfigError::RuleInvalidMerged { .. })),
         "{errors:?}"
     );
-    assert_eq!(errors.len(), 2);
+    assert_eq!(errors.len(), 1);
 }
 
 #[test]

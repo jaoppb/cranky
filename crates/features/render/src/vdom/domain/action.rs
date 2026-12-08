@@ -23,7 +23,7 @@ pub enum UiAction {
     ScriptCall(cranky_primitives::FunctionName),
 }
 
-/// What a click on a tray item or an `exec` action asks the app loop to do.
+/// What a click on a tray item, an `exec` action or a dismissal key asks the app loop to do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UiCommand {
     /// Runs a shell command.
@@ -37,6 +37,9 @@ pub enum UiCommand {
         /// Where the pointer was, when the action needs it.
         pos: Option<Position>,
     },
+    /// Hides the bar at the site, as `cranky bar hide` does: a key the bar's `dismiss` lists asked
+    /// for it.
+    HideBar(cranky_events::signals::BarSite),
 }
 
 /// Where a module sends the commands the app loop runs for it.

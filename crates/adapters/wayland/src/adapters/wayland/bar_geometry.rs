@@ -1,13 +1,18 @@
 //! Where a bar's layer surface sits on its output and what it reserves there, worked out from the
 //! bar's config alone so every edge, length and alignment is testable without a compositor.
-use cranky_config::domain::{BarAlign, BarConfig, BarLength, Edge, Exclusivity, MarginConfig};
+use cranky_config::domain::{
+    BarAlign, BarConfig, BarLength, Edge, Exclusivity, KeyboardMode, MarginConfig,
+};
 use cranky_primitives::geometry::Size;
 use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::{
-    Anchor, ZwlrLayerSurfaceV1,
+    Anchor, KeyboardInteractivity, ZwlrLayerSurfaceV1,
 };
 
 /// The first `zwlr_layer_shell_v1` version that has `set_exclusive_edge`.
 const EXCLUSIVE_EDGE_VERSION: u32 = 5;
+
+/// The first `zwlr_layer_shell_v1` version that has `on_demand` keyboard interactivity.
+pub(super) const ON_DEMAND_VERSION: u32 = 4;
 
 /// The length a bar's buffer starts at along an edge it fills, until its first configure.
 const INITIAL_LENGTH: u32 = 1920;
@@ -33,6 +38,7 @@ pub(super) struct BarGeometry {
     margin: MarginConfig,
     zone: i32,
     exclusive_edge: ExclusiveEdge,
+    keyboard: KeyboardMode,
     shell_version: u32,
 }
 
@@ -55,6 +61,7 @@ impl BarGeometry {
             margin,
             zone,
             exclusive_edge: exclusive_edge(bar, zone, shell_version),
+            keyboard: effective_keyboard(bar.keyboard(), shell_version),
             shell_version,
         }
     }
@@ -62,6 +69,11 @@ impl BarGeometry {
     /// The layer-shell version this geometry was worked out for.
     pub(super) const fn shell_version(&self) -> u32 {
         self.shell_version
+    }
+
+    /// Whether the bar asks for `on_demand` keyboard focus on a layer shell that cannot give it.
+    pub(super) fn keyboard_fell_back(bar: &BarConfig, shell_version: u32) -> bool {
+        bar.keyboard() != effective_keyboard(bar.keyboard(), shell_version)
     }
 
     /// How the zone's edge is named, or why it cannot be.
@@ -86,6 +98,11 @@ impl BarGeometry {
             self.margin.left().value(),
         );
         layer_surface.set_exclusive_zone(self.zone);
+        layer_surface.set_keyboard_interactivity(match self.keyboard {
+            KeyboardMode::None => KeyboardInteractivity::None,
+            KeyboardMode::OnDemand => KeyboardInteractivity::OnDemand,
+            KeyboardMode::Exclusive => KeyboardInteractivity::Exclusive,
+        });
         if let ExclusiveEdge::Named(edge) = self.exclusive_edge {
             layer_surface.set_exclusive_edge(edge);
         }
@@ -214,6 +231,14 @@ fn zone(bar: &BarConfig, thickness: u32, margin: &MarginConfig) -> i32 {
     i32::try_from(thickness)
         .unwrap_or(i32::MAX)
         .saturating_add(across)
+}
+
+/// `keyboard` as a layer shell of `shell_version` can give it.
+const fn effective_keyboard(keyboard: KeyboardMode, shell_version: u32) -> KeyboardMode {
+    match keyboard {
+        KeyboardMode::OnDemand if shell_version < ON_DEMAND_VERSION => KeyboardMode::None,
+        other => other,
+    }
 }
 
 fn exclusive_edge(bar: &BarConfig, zone: i32, shell_version: u32) -> ExclusiveEdge {
@@ -364,5 +389,54 @@ mod tests {
         assert_eq!(fill(Edge::Left).initial_size(), Size::new(30, 1920));
         let sized = geometry_of(&bar(Edge::Top, BarLength::Pixels(400), BarAlign::Center), 5);
         assert_eq!(sized.initial_size(), Size::new(400, 30));
+    }
+
+    /// `zwlr_layer_surface_v1.set_keyboard_interactivity`.
+    const SET_KEYBOARD_INTERACTIVITY: u16 = 4;
+
+    /// What `apply` asks the compositor for as keyboard interactivity (0 none, 1 exclusive, 2 on
+    /// demand) for a bar with `keyboard` on a layer shell of `version`.
+    fn interactivity(keyboard: KeyboardMode, version: u32) -> u32 {
+        use crate::adapters::wayland::tests::fixture::Fake;
+        use crate::adapters::wayland::tests::fixture::wire::id;
+        let fake = Fake::new();
+        let bar_fixture = fake.bar("DP-1", 1);
+        let layer_surface = bar_fixture.layer_surface.clone();
+        let config = bar(Edge::Top, BarLength::Fill, BarAlign::Center).with_keyboard(keyboard);
+        fake.requests();
+        geometry_of(&config, version).apply(&layer_surface);
+        let requests = fake.requests();
+        let request = requests
+            .iter()
+            .find(|request| {
+                request.object == id(&layer_surface) && request.opcode == SET_KEYBOARD_INTERACTIVITY
+            })
+            .expect("a keyboard interactivity request");
+        request.arg
+    }
+
+    #[test]
+    fn test_each_keyboard_mode_reaches_the_layer_surface() {
+        assert_eq!(interactivity(KeyboardMode::None, 5), 0);
+        assert_eq!(interactivity(KeyboardMode::Exclusive, 5), 1);
+        assert_eq!(interactivity(KeyboardMode::OnDemand, 5), 2);
+        assert_eq!(interactivity(KeyboardMode::OnDemand, 4), 2);
+    }
+
+    #[test]
+    fn test_on_demand_is_never_requested_below_layer_shell_version_4() {
+        assert_eq!(interactivity(KeyboardMode::OnDemand, 3), 0);
+        assert_eq!(interactivity(KeyboardMode::Exclusive, 3), 1);
+        assert_eq!(interactivity(KeyboardMode::None, 3), 0);
+    }
+
+    #[test]
+    fn test_only_on_demand_below_version_4_is_a_fallback() {
+        let on_demand =
+            bar(Edge::Top, BarLength::Fill, BarAlign::Center).with_keyboard(KeyboardMode::OnDemand);
+        assert!(BarGeometry::keyboard_fell_back(&on_demand, 3));
+        assert!(!BarGeometry::keyboard_fell_back(&on_demand, 4));
+        let exclusive = on_demand.with_keyboard(KeyboardMode::Exclusive);
+        assert!(!BarGeometry::keyboard_fell_back(&exclusive, 3));
     }
 }

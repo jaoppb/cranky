@@ -31,6 +31,7 @@ pub(crate) fn cases() -> Vec<Case> {
         case!(full::shows_a_script_module),
         case!(full::runs_the_click_action_of_a_module),
         case!(full::hides_and_shows_a_bar_by_command),
+        case!(full::hides_a_bar_on_escape),
         case!(full::ends_on_sigterm),
         case!(full::focuses_a_second_client),
         case!(full::delivers_a_key_to_the_focused_client),
@@ -115,6 +116,24 @@ async fn file_exists(path: &Path) {
     while !path.exists() {
         tokio::time::sleep(LOOK).await;
     }
+}
+
+/// A bar with an exclusive keyboard that lists `escape` takes the keyboard when it is shown, and
+/// Escape unmaps it; shown again by command it is mapped once more.
+async fn hides_a_bar_on_escape() -> Outcome {
+    sway::set_scale(crate::wayland::bar::OUTPUT, 1).await?;
+    let mut devices = Devices::connect(OUTPUT_WIDTH, OUTPUT_HEIGHT)?;
+    let config = ConfigDir::create_drawer(PROBE, PROBE_HEIGHT)?;
+    let mut app = RunningApp::start(&config)?;
+    app.until_bar_shows(PROBE, probe_height()?).await?;
+    devices.press_key(KEY_ESCAPE)?;
+    within(
+        "Escape to hide the bar",
+        app.until_bar_is_gone(PROBE, probe_height()?),
+    )
+    .await??;
+    shown_by(&mut app, &["bar", "show"]).await?;
+    app.stop().await
 }
 
 async fn ends_on_sigterm() -> Outcome {

@@ -84,7 +84,7 @@ const DRAWER: &str = r#"
     exclusive = false
     visible = false
     keyboard = "on_demand"
-    dismiss = ["escape", "focus_lost"]
+    dismiss = ["escape"]
     monitors = ["DP-*", "!DP-3"]
 
     [bar.drawer.options]
@@ -137,10 +137,7 @@ fn test_the_keyboard_and_monitor_keys_of_a_bar_reach_their_getters() {
 
     let bar = config.bars().get(&bar_name("drawer")).unwrap();
     assert_eq!(bar.keyboard(), KeyboardMode::OnDemand);
-    assert_eq!(
-        bar.dismiss(),
-        [DismissTrigger::Escape, DismissTrigger::FocusLost]
-    );
+    assert_eq!(bar.dismiss(), [DismissTrigger::Escape]);
     assert_eq!(bar.monitors().unwrap().as_slice(), ["DP-*", "!DP-3"]);
 }
 
@@ -281,15 +278,18 @@ fn test_dismiss_with_no_keyboard_is_an_error() {
 }
 
 #[test]
-fn test_focus_lost_needs_on_demand_keyboard() {
-    let exclusive =
-        errors_of("[bar.main]\nkeyboard = \"exclusive\"\ndismiss = [\"escape\", \"focus_lost\"]\n");
-    assert_eq!(
-        exclusive,
-        [BarConfigError::FocusLostNeedsOnDemand { bar: "main".into() }]
-    );
-
-    assert!(load("[bar.main]\nkeyboard = \"on_demand\"\ndismiss = [\"focus_lost\"]\n").is_ok());
+fn test_focus_lost_is_not_supported_yet_with_any_keyboard_mode() {
+    for keyboard in ["on_demand", "exclusive"] {
+        let errors = errors_of(&format!(
+            "[bar.main]\nkeyboard = \"{keyboard}\"\ndismiss = [\"escape\", \"focus_lost\"]\n"
+        ));
+        assert_eq!(
+            errors,
+            [BarConfigError::FocusLostNotSupported { bar: "main".into() }]
+        );
+    }
+    let message = BarConfigError::FocusLostNotSupported { bar: "main".into() }.to_string();
+    assert!(message.contains("#256"), "{message}");
 }
 
 #[test]

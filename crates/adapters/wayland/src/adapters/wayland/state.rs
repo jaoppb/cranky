@@ -6,13 +6,14 @@ use crate::adapters::shm::{ShmBuffer, ShmSource};
 use crate::composite::CompositeLayers;
 use crate::composite::PointerTarget;
 use crate::ports::DisplayServerError;
-use cranky_config::domain::{Edge, PopupConfig};
+use cranky_config::domain::{DismissTrigger, Edge, PopupConfig};
 use cranky_env::domain::AppEnvironment;
 use cranky_events::core::SurfaceKind;
 use cranky_events::signals::{BarStatesMap, SignalHub};
 use cranky_primitives::geometry::{Scale, Size};
 use cranky_primitives::{BarName, ModuleId, MonitorId};
 use cranky_render::layout_engine::domain::{DisplayCommand, FloatingKind};
+use cranky_render::vdom::domain::UiCommand;
 use std::collections::HashMap;
 use std::sync::Arc;
 use wayland_client::QueueHandle;
@@ -40,6 +41,9 @@ pub struct WaylandState {
     pub(crate) keyboard: KeyboardInput,
 
     pub(crate) command_tx: tokio::sync::mpsc::Sender<DisplayCommand>,
+    /// Where a key that dismisses a bar asks the app to hide it; none until the adapter is given
+    /// one, and then Escape only closes popups.
+    pub(crate) ui_tx: Option<tokio::sync::mpsc::Sender<UiCommand>>,
 
     pub(crate) surface_to_id: HashMap<WlSurface, (ModuleId, MonitorId, SurfaceKind)>,
     pub(crate) pointer_surface: Option<WlSurface>,
@@ -90,6 +94,7 @@ impl WaylandState {
             pointer: None,
             keyboard: KeyboardInput::default(),
             command_tx,
+            ui_tx: None,
             surface_to_id: HashMap::new(),
             pointer_surface: None,
             pointer_pos: (0.0, 0.0),
@@ -137,6 +142,21 @@ impl WaylandState {
         config.bars().get(bar).map_or(*global, |found| {
             let resolved = found.resolve(output.as_str(), focus);
             global.overridden_by(resolved.bar().popup())
+        })
+    }
+
+    /// Whether bar `bar` on `output` lists `escape` in its `dismiss`, as its matching rules resolve
+    /// it while that output has its focus.
+    pub(crate) fn dismisses_on_escape(&self, bar: &BarName, output: &MonitorId) -> bool {
+        let focus = self.hub.hyprland_rx().borrow().focus_of(output.as_str());
+        let rx = self.hub.config_rx();
+        let config = rx.borrow();
+        config.bars().get(bar).is_some_and(|found| {
+            found
+                .resolve(output.as_str(), focus)
+                .bar()
+                .dismiss()
+                .contains(&DismissTrigger::Escape)
         })
     }
 

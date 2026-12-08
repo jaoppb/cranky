@@ -61,7 +61,7 @@ impl WaylandState {
 }
 
 /// Whether `kind` is a popup or panel owned by a module of `bar`, on `bar`'s output.
-fn is_owned_by(kind: &FloatingKind, bar: &WaylandBar) -> bool {
+pub(super) fn is_owned_by(kind: &FloatingKind, bar: &WaylandBar) -> bool {
     let (FloatingKind::Popup(target) | FloatingKind::Panel(target)) = kind else {
         return false;
     };

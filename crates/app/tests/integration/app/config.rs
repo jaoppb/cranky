@@ -40,6 +40,15 @@ impl ConfigDir {
         Self::write(colour, &toml, SCRIPT)
     }
 
+    /// Writes a configuration whose bar, `height` pixels tall and `colour`, takes the keyboard
+    /// while shown and is dismissed by Escape.
+    pub(crate) fn create_drawer(colour: Rgb, height: u32) -> Outcome<Self> {
+        let toml = format!(
+            "[bar.main]\nmodule = \"{PROBE}\"\nsize = {height}\nkeyboard = \"exclusive\"\ndismiss = [\"escape\"]\n"
+        );
+        Self::write(colour, &toml, SCRIPT)
+    }
+
     /// Writes a configuration whose bar sits on the left edge, `thickness` pixels wide and
     /// `colour`, hosting the built-in clock.
     pub(crate) fn create_with_clock_on_the_left(colour: Rgb, thickness: u32) -> Outcome<Self> {

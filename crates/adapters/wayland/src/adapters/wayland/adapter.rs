@@ -11,6 +11,7 @@ use cranky_module_runtime::ports::{SurfaceManagerPort, SurfaceParent};
 use cranky_primitives::render::ModuleFrame;
 use cranky_primitives::{ModuleId, MonitorId};
 use cranky_render::layout_engine::domain::DisplayCommand;
+use cranky_render::vdom::domain::UiCommand;
 use std::collections::HashMap;
 use std::os::unix::io::AsFd;
 use std::os::unix::net::UnixStream as StdUnixStream;
@@ -43,6 +44,13 @@ impl std::fmt::Debug for WaylandAdapter {
 }
 
 impl WaylandAdapter {
+    /// This adapter, with `ui_tx` as where a key that dismisses a bar asks the app to hide it.
+    #[must_use]
+    pub fn with_ui_commands(mut self, ui_tx: tokio::sync::mpsc::Sender<UiCommand>) -> Self {
+        self.state.ui_tx = Some(ui_tx);
+        self
+    }
+
     /// # Errors
     ///
     /// Returns `DisplayServerError::ConnectionFailed` if connecting to Wayland environment fails.

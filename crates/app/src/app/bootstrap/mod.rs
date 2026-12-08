@@ -241,6 +241,7 @@ fn build_core(
     let channels = BootChannels::new();
     let (wayland_adapter, surface_manager) =
         WaylandAdapter::new(hub.clone(), channels.display_tx().clone(), app_env.clone())?;
+    let wayland_adapter = wayland_adapter.with_ui_commands(channels.ui_tx().clone());
     let registry = Box::new(crate::app::registry::ModuleRegistry::new(app_env.clone()));
     let (deps, state_channels, system_tx) = channels.into_app_parts(hub, Arc::new(surface_manager));
     // The app starts from the configuration the hub holds, the initial one: it must be built

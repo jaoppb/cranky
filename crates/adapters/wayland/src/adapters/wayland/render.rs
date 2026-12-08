@@ -611,7 +611,7 @@ mod tests {
         state.bars.push(fake.bar("eDP-1", 1));
         let on_demand = BarOverrides::default()
             .with_keyboard(KeyboardMode::OnDemand)
-            .with_dismiss(vec![DismissTrigger::FocusLost]);
+            .with_dismiss(vec![]);
         let exclusive = BarOverrides::default().with_keyboard(KeyboardMode::Exclusive);
         let bar = BarConfig::default()
             .with_keyboard(KeyboardMode::Exclusive)
