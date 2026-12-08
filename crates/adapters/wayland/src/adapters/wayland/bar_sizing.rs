@@ -55,6 +55,11 @@ impl BarSizing {
         }
     }
 
+    /// This sizing as it is before anything is measured: the same output, no thickness.
+    pub(super) const fn unmeasured(&self) -> Self {
+        Self::new(None, self.output)
+    }
+
     /// The logical pixels `bar` is thick: its pixels, or for `auto` what its content measured
     /// (the default thickness until it did), kept between 1 pixel and the output's extent.
     pub(super) fn thickness(&self, bar: &BarConfig) -> u32 {

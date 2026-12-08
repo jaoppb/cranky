@@ -2,9 +2,8 @@
 //! for, and the bound that stops a resize loop. A resize re-tiles every window on the output, so
 //! it goes out once per render pass, and a bar that keeps resizing keeps its last size.
 use super::bar_geometry::BarGeometry;
-use super::bar_sizing::is_runtime_sized;
 use super::types::WaylandBar;
-use cranky_config::domain::{BarConfig, Visibility};
+use cranky_config::domain::Visibility;
 use tracing::{debug, warn};
 
 /// How many size changes in a row a bar makes before it keeps the size it has.
@@ -35,9 +34,22 @@ pub(super) enum BudgetState {
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(super) struct ResizeBudget {
     consecutive: u32,
+    basis: Option<BarGeometry>,
 }
 
 impl ResizeBudget {
+    /// Notes the geometry the bar would have with nothing measured, which moves when its config
+    /// or its output does, and gives the budget back when it has: a bar that stopped following
+    /// its content takes such a change at once.
+    pub(super) fn rebase(&mut self, basis: BarGeometry) {
+        if self.basis != Some(basis) {
+            *self = Self {
+                consecutive: 0,
+                basis: Some(basis),
+            };
+        }
+    }
+
     /// Records one render pass, and says whether the bar may change its size in it.
     pub(super) fn record(&mut self, change: SizeChange) -> BudgetState {
         if change == SizeChange::Unchanged {
@@ -53,13 +65,18 @@ impl ResizeBudget {
     }
 }
 
-/// Moves `bar` to `wanted`, the geometry its `config` and its measures ask for, unless it has
-/// it, is hidden (it takes the change when it is shown, which measures it again), or a bar of a
-/// runtime-dependent size has changed size too many times in a row. A bar that bound refuses
-/// stays as it is until a pass asks for what it has, so it does not follow a config edit that
-/// moves its size in the meantime.
-pub(super) fn adopt_geometry(bar: &mut WaylandBar, wanted: BarGeometry, config: &BarConfig) {
+/// Moves `bar` to `wanted`, the geometry its config and its measures ask for, unless it has it,
+/// or it is hidden (it takes the change when it is shown, which measures it again). A bar whose
+/// size depends on runtime (`basis` is the geometry it would have with nothing measured) is
+/// bounded in how many times in a row it changes size; a change of its config, its output or its
+/// visibility gives the bound back.
+pub(super) fn adopt_geometry(
+    bar: &mut WaylandBar,
+    wanted: BarGeometry,
+    basis: Option<BarGeometry>,
+) {
     if bar.visibility == Visibility::Hidden {
+        bar.budget = ResizeBudget::default();
         return;
     }
     let change = if bar.geometry == wanted {
@@ -67,10 +84,12 @@ pub(super) fn adopt_geometry(bar: &mut WaylandBar, wanted: BarGeometry, config: 
     } else {
         SizeChange::Changed
     };
-    let state = if is_runtime_sized(config) {
-        bar.budget.record(change)
-    } else {
-        BudgetState::Within
+    let state = match basis {
+        Some(basis) => {
+            bar.budget.rebase(basis);
+            bar.budget.record(change)
+        }
+        None => BudgetState::Within,
     };
     match (change, state) {
         (SizeChange::Unchanged, _) | (_, BudgetState::Held) => {}

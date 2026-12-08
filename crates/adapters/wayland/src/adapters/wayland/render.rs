@@ -1,7 +1,7 @@
 use super::bar_geometry::BarGeometry;
 use super::bar_resize::adopt_geometry;
 use super::bar_setup::layer_of;
-use super::bar_sizing::{Axis, BarSizing, edge_axis};
+use super::bar_sizing::{Axis, BarSizing, edge_axis, is_runtime_sized};
 use super::focus::monitor_focus;
 use super::state::WaylandState;
 use super::types::{WaylandBar, WaylandOutputInfo};
@@ -112,9 +112,11 @@ fn fit_bar_to_config(bar: &mut WaylandBar, inputs: &RenderInputs<'_>) -> Option<
     let resolved = config.resolve(&bar.output_name, focus);
     report_skipped_rules(bar, &resolved);
     let sizing = inputs.sizing_of(bar, resolved.bar());
-    let geometry =
-        BarGeometry::from_bar_sized(resolved.bar(), bar.geometry.shell_version(), &sizing);
-    adopt_geometry(bar, geometry, resolved.bar());
+    let version = bar.geometry.shell_version();
+    let geometry = BarGeometry::from_bar_sized(resolved.bar(), version, &sizing);
+    let basis = is_runtime_sized(resolved.bar())
+        .then(|| BarGeometry::from_bar_sized(resolved.bar(), version, &sizing.unmeasured()));
+    adopt_geometry(bar, geometry, basis);
     if bar.layer != resolved.bar().layer() {
         move_bar_to_layer(bar, resolved.bar().layer());
     }

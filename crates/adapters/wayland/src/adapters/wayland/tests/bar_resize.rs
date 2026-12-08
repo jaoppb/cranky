@@ -10,7 +10,8 @@ use crate::adapters::wayland::tests::fixture::Fake;
 use crate::adapters::wayland::tests::fixture::wire::{Request, id};
 use crate::ports::AppReadModel;
 use cranky_config::domain::{
-    BarConfig, BarLength, BarName, BarSize, BarsConfig, Config, Edge, PopupEmbed, Visibility,
+    AxisMargins, BarConfig, BarLength, BarName, BarSize, BarsConfig, Config, Edge, MarginConfig,
+    MarginOffset, PopupEmbed, Visibility,
 };
 use cranky_module_runtime::ports::LayoutSender;
 use cranky_primitives::geometry::Size;
@@ -249,4 +250,56 @@ fn a_percentage_length_follows_a_mode_and_scale_change() {
     state.outputs[0].scale = 2;
     pass(&mut state, &config, None);
     assert_eq!(state.bars[0].geometry.requested_size(), Size::new(960, 30));
+}
+
+/// Runs content that answers the bar's size with another until the bound trips, and checks that
+/// the bar is held at 60 thick, past the bound.
+fn trip(state: &mut WaylandState, config: &Config) {
+    for _ in 0..20 {
+        let thickness = state.bars[0].geometry.requested_size().height();
+        pass(state, config, Some(Size::new(1000, answer(thickness))));
+    }
+    assert_eq!(state.bars[0].geometry.requested_size().height(), 60);
+}
+
+/// A config edit after the bound tripped is applied at once, not held until the content settles.
+#[test]
+fn a_config_edit_after_the_bound_is_applied_at_once() {
+    let fake = Fake::new();
+    let bar = auto_bar(Edge::Top);
+    let (mut state, config) = with_bar(&fake, &bar);
+    trip(&mut state, &config);
+    let margin = MarginOffset::new(5);
+    let axes = AxisMargins::new(margin, margin);
+    let edited = bar.with_margin(MarginConfig::new(axes, axes));
+    let edited_config = Config::default().with_bars(BarsConfig::new(vec![edited]));
+    pass(&mut state, &edited_config, Some(Size::new(1000, 40)));
+    assert_eq!(state.bars[0].geometry.rest_margin(), [5; 4]);
+    assert_eq!(state.bars[0].geometry.requested_size().height(), 40);
+}
+
+/// A change of the output's size or scale after the bound tripped is applied at once.
+#[test]
+fn an_output_change_after_the_bound_is_applied_at_once() {
+    let fake = Fake::new();
+    let bar = auto_bar(Edge::Top).with_length(BarLength::Percent(50.0));
+    let (mut state, config) = with_bar(&fake, &bar);
+    trip(&mut state, &config);
+    assert_eq!(state.bars[0].geometry.requested_size().width(), 500);
+    state.outputs[0].extent.set_logical(Size::new(2000, 800));
+    pass(&mut state, &config, Some(Size::new(1000, 40)));
+    assert_eq!(state.bars[0].geometry.requested_size(), Size::new(1000, 40));
+}
+
+/// Showing a hidden bar after the bound tripped measures it afresh and applies the size at once.
+#[test]
+fn showing_a_bar_after_the_bound_applies_its_size_at_once() {
+    let fake = Fake::new();
+    let (mut state, config) = with_bar(&fake, &auto_bar(Edge::Top));
+    trip(&mut state, &config);
+    state.bars[0].visibility = Visibility::Hidden;
+    pass(&mut state, &config, Some(Size::new(1000, 40)));
+    state.bars[0].visibility = Visibility::Shown;
+    pass(&mut state, &config, Some(Size::new(1000, 40)));
+    assert_eq!(state.bars[0].geometry.requested_size().height(), 40);
 }
