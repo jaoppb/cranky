@@ -3,7 +3,7 @@ let center = [];
 let right = [];
 
 fn init() {
-    let options = if "options" in config { config.options } else if "module" in config { config["module"] } else { config };
+    let options = config.options;
     if "left" in options { left = options.left; }
     if "center" in options { center = options.center; }
     if "right" in options { right = options.right; }
