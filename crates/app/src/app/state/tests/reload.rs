@@ -235,7 +235,7 @@ fn test_handle_config_changed_reloads_the_registry_and_respawns_the_modules() {
             let model = &app.read_model;
             assert_eq!(model.config().metrics().update_interval_ms().value(), 2500);
             assert!(model.module_sizes().is_empty());
-            assert_eq!(model.shown_root(), Some(ModuleId::new(5)));
+            assert_eq!(main_root(model), Some(ModuleId::new(5)));
             assert_eq!(model.module_ids(), [ModuleId::new(5)]);
             assert_eq!(model.module_names(), &app.registry.module_names);
             assert_eq!(model.name_to_ids(), &app.registry.name_to_ids);
@@ -248,6 +248,12 @@ fn test_handle_config_changed_reloads_the_registry_and_respawns_the_modules() {
         logs.lines().collect::<Vec<_>>(),
         [" INFO cranky::app::state: Config hot-reload triggered in App"]
     );
+}
+
+/// The root of the bar `main` in `model`.
+fn main_root(model: &cranky_wayland::ports::AppReadModel) -> Option<ModuleId> {
+    let main = cranky_primitives::BarName::main();
+    model.root_modules().get(&main).copied()
 }
 
 /// When the registry fails to load the new configuration, the failure is logged and the app
@@ -273,7 +279,7 @@ fn test_handle_config_changed_keeps_the_modules_when_the_registry_fails_to_load(
             let model = &app.read_model;
             assert_eq!(model.config().metrics().update_interval_ms().value(), 2500);
             assert!(model.module_sizes().is_empty());
-            assert_eq!(model.shown_root(), Some(ModuleId::new(0)));
+            assert_eq!(main_root(model), Some(ModuleId::new(0)));
             assert_eq!(model.module_ids(), Vec::<ModuleId>::new());
             assert_eq!(model.module_names(), &bar_and_clock().module_names);
             assert_eq!(sender_ids(&app.layout_senders), [ModuleId::new(1)]);

@@ -34,6 +34,7 @@ impl ModuleLayout {
 /// The bar a test lays out modules on: the monitor it is on and its width.
 #[derive(Debug)]
 pub struct MonitorBar {
+    bar: BarName,
     monitor: MonitorId,
     width: BarWidth,
 }
@@ -41,8 +42,19 @@ pub struct MonitorBar {
 impl MonitorBar {
     /// The bar on `monitor`, `width` logical pixels wide.
     #[must_use]
-    pub const fn new(monitor: MonitorId, width: BarWidth) -> Self {
-        Self { monitor, width }
+    pub fn new(monitor: MonitorId, width: BarWidth) -> Self {
+        Self {
+            bar: BarName::main(),
+            monitor,
+            width,
+        }
+    }
+
+    /// This bar as the bar called `bar`, `main` unless named.
+    #[must_use]
+    pub fn named(mut self, bar: BarName) -> Self {
+        self.bar = bar;
+        self
     }
 }
 
@@ -92,21 +104,9 @@ impl AppReadModel {
         &self.root_modules
     }
 
-    /// The root of the bar that is drawn, if one is loaded; the other bars run but are not shown
-    /// until each gets a surface of its own.
-    #[must_use]
-    pub fn shown_root(&self) -> Option<ModuleId> {
-        self.root_modules
-            .get(self.config.bars().running().name())
-            .copied()
-    }
-
-    /// Whether the module `id` belongs to the bar that is drawn; a module whose key is unknown is
-    /// taken to.
-    fn is_in_shown_bar(&self, id: ModuleId) -> bool {
-        self.module_keys
-            .get(&id)
-            .is_none_or(|key| key.bar() == self.config.bars().running().name())
+    /// Whether the module `id` belongs to `bar`; a module whose key is unknown is taken to.
+    fn is_in_bar(&self, id: ModuleId, bar: &BarName) -> bool {
+        self.module_keys.get(&id).is_none_or(|key| key.bar() == bar)
     }
 
     /// The ids of every loaded module.
@@ -202,62 +202,50 @@ impl AppReadModel {
         let bar_height = root_config.height().value();
         let bar_width = bar.width.value();
         let root_size = Size::new(bar_width, bar_height);
-        let mut layouts: Vec<ModuleLayout> = self.root_layout(root_size).into_iter().collect();
-        if let Some(computed) = self.computed_layouts_on(&bar.monitor) {
+        let mut layouts: Vec<ModuleLayout> =
+            self.root_layout(&bar.bar, root_size).into_iter().collect();
+        if let Some(computed) = self.computed_layouts_on(bar) {
             layouts.extend(computed);
             return layouts;
         }
 
         let row = SlotRow {
             model: self,
+            bar: &bar.bar,
+            root_config,
             monitor: &bar.monitor,
             height: i32::try_from(bar_height).unwrap_or(0),
             width: i32::try_from(bar_width).unwrap_or(0),
         };
-        layouts.extend(row.pack_left(self.slot_module_ids(root_config, "left")));
-        layouts.extend(row.pack_right(self.slot_module_ids(root_config, "right")));
-        layouts.extend(row.pack_center(self.slot_module_ids(root_config, "center")));
+        layouts.extend(row.pack_left(row.slot_module_ids("left")));
+        layouts.extend(row.pack_right(row.slot_module_ids("right")));
+        layouts.extend(row.pack_center(row.slot_module_ids("center")));
         layouts
     }
 
-    /// The root module over the whole `size` bar, if there is a root.
+    /// The root of `bar` over the whole `size` bar, if it has a root.
     #[must_use]
-    pub fn root_layout(&self, size: Size) -> Option<ModuleLayout> {
-        self.shown_root().map(|id| ModuleLayout {
+    pub fn root_layout(&self, bar: &BarName, size: Size) -> Option<ModuleLayout> {
+        self.root_modules.get(bar).map(|&id| ModuleLayout {
             id,
             bounds: Rect::new(Position::new(0, 0), size),
         })
     }
 
-    /// Every module but the root laid out on `monitor`, if layouts were
-    /// computed for it.
+    /// Every module of `bar` but its root laid out on its monitor, if layouts were computed for
+    /// it.
     #[must_use]
-    pub fn computed_layouts_on(&self, monitor: &MonitorId) -> Option<Vec<ModuleLayout>> {
-        let mon_layouts = self.computed_layouts.get(monitor)?;
+    pub fn computed_layouts_on(&self, bar: &MonitorBar) -> Option<Vec<ModuleLayout>> {
+        let mon_layouts = self.computed_layouts.get(&bar.monitor)?;
+        let root = self.root_modules.get(&bar.bar);
         let layouts = mon_layouts
             .iter()
-            .filter(|&(&id, _)| Some(id) != self.shown_root() && self.is_in_shown_bar(id))
+            .filter(|&(id, _)| Some(id) != root && self.is_in_bar(*id, &bar.bar))
             .map(|(&id, &bounds)| ModuleLayout {
                 id,
                 bounds: bounds.rect(),
             });
         Some(layouts.collect())
-    }
-
-    /// The modules named in the root option `key`, in order, each name
-    /// standing for every module instance it has.
-    pub fn slot_module_ids(&self, root_config: &RootConfig, key: &str) -> Vec<ModuleId> {
-        let Some(DynamicValue::Array(values)) = root_config.options().get(key) else {
-            return Vec::new();
-        };
-        values
-            .iter()
-            .filter_map(DynamicValue::as_str)
-            .filter_map(|name| self.name_to_ids.get(&ModuleName::new(name)))
-            .flatten()
-            .copied()
-            .filter(|&id| self.is_in_shown_bar(id))
-            .collect()
     }
 }
 
@@ -265,6 +253,8 @@ impl AppReadModel {
 /// the right and in the centre, each centred vertically.
 struct SlotRow<'a> {
     model: &'a AppReadModel,
+    bar: &'a BarName,
+    root_config: &'a RootConfig,
     monitor: &'a MonitorId,
     height: i32,
     width: i32,
@@ -273,6 +263,22 @@ struct SlotRow<'a> {
 impl SlotRow<'_> {
     const GAP: i32 = 8;
     const PADDING: i32 = 8;
+
+    /// The modules named in the root option `key`, in order, each name standing for every
+    /// instance it has in this row's bar.
+    fn slot_module_ids(&self, key: &str) -> Vec<ModuleId> {
+        let Some(DynamicValue::Array(values)) = self.root_config.options().get(key) else {
+            return Vec::new();
+        };
+        values
+            .iter()
+            .filter_map(DynamicValue::as_str)
+            .filter_map(|name| self.model.name_to_ids.get(&ModuleName::new(name)))
+            .flatten()
+            .copied()
+            .filter(|&id| self.model.is_in_bar(id, self.bar))
+            .collect()
+    }
 
     /// `id`'s size on this row's monitor, zero when it reported none.
     fn size_of(&self, id: ModuleId) -> Size {
@@ -490,20 +496,24 @@ mod tests {
     }
 
     #[test]
-    fn only_the_root_of_the_shown_bar_is_the_shown_root() {
+    fn each_bar_lays_out_its_own_root() {
         let mut read_model = model(&[], &[]);
         let side = BarName::new("side").unwrap();
         read_model.root_modules = BTreeMap::from([
-            (side, ModuleId::new(4)),
+            (side.clone(), ModuleId::new(4)),
             (BarName::main(), ModuleId::new(9)),
         ]);
+        let full = Size::new(BAR_WIDTH, BAR_HEIGHT);
 
-        assert_eq!(read_model.shown_root(), Some(ModuleId::new(9)));
-        assert_eq!(read_model.root_modules().len(), 2);
+        let root_of = |bar| read_model.root_layout(&bar, full).map(|layout| layout.id());
+
+        assert_eq!(root_of(BarName::main()), Some(ModuleId::new(9)));
+        assert_eq!(root_of(side), Some(ModuleId::new(4)));
+        assert_eq!(root_of(BarName::new("other").unwrap()), None);
     }
 
     #[test]
-    fn a_slot_name_stands_only_for_the_instances_of_the_shown_bar() {
+    fn a_slot_name_stands_only_for_the_instances_of_its_bar() {
         let mut read_model = model(&[("left", &["clock"])], &[Size::new(50, 10)]);
         let clock = ModuleName::new("clock");
         let side = BarName::new("side").unwrap();
@@ -518,13 +528,22 @@ mod tests {
             ),
         ]);
 
-        let ids = read_model.slot_module_ids(read_model.config().root(), "left");
+        let layout_of = |bar: BarName| {
+            let monitor_bar = MonitorBar::new(MonitorId::new("DP-1"), BarWidth::new(BAR_WIDTH));
+            let monitor_bar = monitor_bar.named(bar);
+            let layouts = read_model.calculate_layout(&monitor_bar, read_model.config().root());
+            layouts.iter().map(ModuleLayout::id).collect::<Vec<_>>()
+        };
 
-        assert_eq!(ids, vec![ModuleId::new(1)]);
+        assert_eq!(layout_of(BarName::main()), vec![ModuleId::new(1)]);
+        assert_eq!(
+            layout_of(BarName::new("side").unwrap()),
+            vec![ModuleId::new(7)]
+        );
     }
 
     #[test]
-    fn the_computed_layouts_of_another_bar_are_not_laid_out_on_the_shown_one() {
+    fn the_computed_layouts_of_another_bar_are_not_laid_out_on_this_one() {
         let mut read_model = model(&[], &[]);
         let side = BarName::new("side").unwrap();
         let (own, other) = (ModuleId::new(1), ModuleId::new(2));
@@ -542,7 +561,10 @@ mod tests {
         );
 
         let ids: Vec<ModuleId> = read_model
-            .computed_layouts_on(&MonitorId::new("DP-1"))
+            .computed_layouts_on(&MonitorBar::new(
+                MonitorId::new("DP-1"),
+                BarWidth::new(BAR_WIDTH),
+            ))
             .unwrap()
             .iter()
             .map(ModuleLayout::id)

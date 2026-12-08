@@ -61,12 +61,9 @@ pub(super) fn handle_cmd(
     }
 }
 
-/// The index of the bar on `cmd`'s monitor, if that monitor has one.
+/// The index of `cmd`'s bar on its monitor, if that monitor has it.
 fn bar_index(state: &WaylandState, cmd: &SurfaceCommand) -> Option<usize> {
-    state
-        .bars
-        .iter()
-        .position(|bar| bar.output_name == cmd.monitor_id().as_str())
+    state.bar_position(cmd.bar(), cmd.monitor_id().as_str())
 }
 
 /// The root module paints its own layer-surface buffer directly — no

@@ -24,16 +24,13 @@ fn f64_to_i32(val: f64) -> i32 {
     i32::try_from(cranky_primitives::numeric::f64_to_i64(val)).unwrap_or(0)
 }
 
-/// The scale of the bar on `kind`'s target monitor, 1 when there is none.
+/// The scale of the bar `kind`'s owner is in, on its target monitor; 1 when there is none.
 fn floating_scale(state: &WaylandState, kind: &FloatingKind) -> i32 {
-    let monitor = match kind {
-        FloatingKind::Popup(target) | FloatingKind::Panel(target) => target.monitor_id(),
-        FloatingKind::Tooltip => return 1,
+    let (FloatingKind::Popup(target) | FloatingKind::Panel(target)) = kind else {
+        return 1;
     };
     state
-        .bars
-        .iter()
-        .find(|bar| bar.output_name == monitor.as_str())
+        .bar_on(target.bar(), target.monitor_id())
         .map_or(1, |bar| bar.scale)
 }
 

@@ -12,7 +12,6 @@ use std::collections::HashMap;
 use tokio::io::Interest;
 use tokio::net::UnixStream;
 use wayland_client::backend::{ReadEventsGuard, WaylandError};
-use wayland_client::protocol::wl_output::WlOutput;
 
 #[async_trait]
 impl DisplayServerPort for WaylandAdapter {
@@ -39,9 +38,7 @@ impl DisplayServerPort for WaylandAdapter {
         self.event_queue
             .dispatch_pending(&mut self.state)
             .map_err(|error| connection_failed(&error))?;
-        for output in self.state.outputs_without_bars() {
-            self.create_bar_or_defer(&output);
-        }
+        self.create_bars_or_defer();
         Ok(())
     }
 
@@ -124,24 +121,17 @@ impl WaylandAdapter {
         self.recreate_bars();
     }
 
-    /// Drops every bar and pointer route, then creates a bar per output.
+    /// Drops every bar and pointer route, then creates every bar of the new config on each output
+    /// that accepts it.
     fn recreate_bars(&mut self) {
-        self.state.bars.clear();
+        self.state.destroy_all_bars();
         self.state.surface_to_id.clear();
-        let outputs: Vec<_> = self
-            .state
-            .outputs
-            .iter()
-            .map(|info| info.output.clone())
-            .collect();
-        for output in outputs {
-            let _ = self.state.create_bar(&output, &self.event_queue.handle());
-        }
+        self.create_bars_or_defer();
     }
 
-    /// Creates `output`'s bar, or logs why it has to wait.
-    fn create_bar_or_defer(&mut self, output: &WlOutput) {
-        let Err(error) = self.state.create_bar(output, &self.event_queue.handle()) else {
+    /// Creates the bars the outputs are missing, or logs why they have to wait.
+    fn create_bars_or_defer(&mut self) {
+        let Err(error) = self.state.create_bars(&self.event_queue.handle()) else {
             return;
         };
         tracing::debug!("Deferred bar creation: {}", error);
@@ -154,7 +144,7 @@ mod tests {
     use crate::adapters::wayland::state::WaylandState;
     use crate::adapters::wayland::tests::fixture::Fake;
     use crate::ports::DisplayServerPort;
-    use cranky_config::domain::{Config, PopupEmbed, RootConfig};
+    use cranky_config::domain::{BarConfig, BarsConfig, Config, PopupEmbed, RootConfig};
     use cranky_events::core::SurfaceKind;
     use cranky_primitives::geometry::BarHeight;
     use cranky_primitives::{ModuleId, MonitorId};
@@ -202,8 +192,9 @@ mod tests {
             let config_tx = state.hub.config_tx();
             let mut adapter = adapter_over(&fake, state);
             let root = RootConfig::default().with_height(BarHeight::new(40));
+            let bars = BarsConfig::new(vec![BarConfig::from_root(root)]);
             config_tx
-                .send(Config::default().with_root(root))
+                .send(Config::default().with_bars(bars))
                 .expect("config");
 
             adapter.dispatch_pending().expect("dispatched");

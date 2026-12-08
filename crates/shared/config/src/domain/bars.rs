@@ -52,6 +52,14 @@ impl BarsConfig {
         self.bars.values()
     }
 
+    /// The bars in the order they are opened on an output: ascending `order`, ties by name.
+    #[must_use]
+    pub fn in_creation_order(&self) -> Vec<&BarConfig> {
+        let mut bars: Vec<&BarConfig> = self.bars.values().collect();
+        bars.sort_by_key(|bar| bar.order());
+        bars
+    }
+
     /// The bar the running surface is built from until bars run side by side: the first by
     /// `order`, then by name.
     #[must_use]
@@ -82,6 +90,22 @@ mod tests {
     fn test_running_breaks_an_order_tie_by_name() {
         let bars = vec![bar("zeta", 0), bar("main", 0), bar("alpha", 0)];
         assert_eq!(running_of(bars), "alpha");
+    }
+
+    #[test]
+    fn test_creation_order_is_ascending_order_then_name() {
+        let config = BarsConfig::new(vec![
+            bar("zeta", 0),
+            bar("alpha", 1),
+            bar("beta", 0),
+            bar("low", -1),
+        ]);
+        let names: Vec<&str> = config
+            .in_creation_order()
+            .iter()
+            .map(|bar| bar.name().as_str())
+            .collect();
+        assert_eq!(names, ["low", "beta", "zeta", "alpha"]);
     }
 
     #[test]

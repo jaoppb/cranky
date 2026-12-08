@@ -77,17 +77,14 @@ pub(super) fn resolve_anchor(state: &WaylandState, request: &ShowFloating) -> Op
 }
 
 /// Where a popup or panel owned by `target` anchors: on its module's place
-/// in the bar of `target`'s monitor, or in the floating surface it nests in.
+/// in the bar `target` names on its monitor, or in the floating surface it nests in.
 fn module_anchor(
     state: &WaylandState,
     request: &ShowFloating,
     target: &PopupTarget,
 ) -> Option<AnchorInfo> {
     let monitor = target.monitor_id();
-    let bar = state
-        .bars
-        .iter()
-        .find(|bar| bar.output_name == monitor.as_str())?;
+    let bar = state.bar_on(target.bar(), monitor)?;
     let (parent_role, placement) = match request.parent() {
         None => bar_parent(bar, target.module_id()),
         Some(parent_kind) => floating_parent(state, parent_kind, target.module_id())?,

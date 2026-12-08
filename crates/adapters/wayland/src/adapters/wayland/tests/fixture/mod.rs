@@ -22,7 +22,7 @@ use cranky_config::domain::{BarConfig, RootConfig};
 use cranky_primitives::geometry::BarHeight;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::render::RenderBuffer;
-use cranky_primitives::{ModuleId, MonitorId};
+use cranky_primitives::{BarName, ModuleId, MonitorId};
 use cranky_render::layout_engine::domain::{FloatingKind, PopupTarget};
 use std::collections::HashMap;
 use std::os::unix::net::UnixStream;
@@ -158,6 +158,12 @@ impl Fake {
     }
 
     pub(crate) fn bar(&self, name: &str, scale: i32) -> WaylandBar {
+        self.bar_of((BarName::main(), name), scale)
+    }
+
+    /// A configured bar on `(bar, output)` with buffer scale `scale`.
+    pub(crate) fn bar_of(&self, site: (BarName, &str), scale: i32) -> WaylandBar {
+        let (bar, name) = site;
         let surface = self.compositor.create_surface(&self.queue_handle, ());
         let layer_surface = self.layer_shell.get_layer_surface(
             &surface,
@@ -168,6 +174,7 @@ impl Fake {
             (),
         );
         WaylandBar {
+            bar_name: bar,
             output_name: name.to_string(),
             surface,
             layer_surface,

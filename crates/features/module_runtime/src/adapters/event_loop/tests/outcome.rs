@@ -70,3 +70,57 @@ fn a_top_level_module_submits_its_buffer_with_no_parent_and_nothing_without_one(
     assert_eq!(frames[0].0.module_id(), ModuleId::new(42));
     assert_eq!(frames[0].1, None);
 }
+
+/// `event_loop` as a module of `bar`.
+fn in_bar(mut event_loop: ChannelEventLoop, bar: &str) -> ChannelEventLoop {
+    let bar = cranky_primitives::BarName::new(bar).expect("a valid bar name");
+    event_loop.ctx = event_loop.ctx.with_bar(bar);
+    event_loop
+}
+
+#[test]
+fn a_frame_and_its_parent_site_name_the_bar_of_the_module() {
+    let monitor = MonitorId::new("DP-1");
+    let (event_loop, wiring) = plain_event_loop();
+    let mut event_loop = in_bar(embed(event_loop, LayoutSurface::Popup), "side");
+    let buffer = RenderBuffer::new(vec![0u8; 4], Size::new(1, 1));
+
+    event_loop.dispatch_render_outcome(&monitor, &painted(Some((buffer, Position::new(0, 0)))));
+
+    let frames = wiring.surfaces.take_frames();
+    let [(frame, parent)] = frames.as_slice() else {
+        panic!("expected one frame, got {}", frames.len());
+    };
+    let side = cranky_primitives::BarName::new("side").expect("a valid bar name");
+    assert_eq!(frame.bar(), &side);
+    let embedder = FloatingKind::Popup(PopupTarget::new(PARENT, monitor).with_bar(side));
+    assert_eq!(parent, &Some(SurfaceParent::Floating(embedder)));
+}
+
+#[test]
+fn a_popup_opened_by_a_module_is_owned_by_its_bar() {
+    use cranky_render::layout_engine::domain::DisplayCommand;
+    let monitor = MonitorId::new("DP-1");
+    let (event_loop, wiring) = plain_event_loop();
+    let mut event_loop = in_bar(event_loop, "side");
+    let outcome = RenderOutcome::new(
+        PipelineLayout::new(
+            make_test_rect_node(),
+            FloatingLayouts::new(None, Some(make_test_rect_node()), None),
+            EmbedReport::new(None, vec![]),
+        ),
+        None,
+        Scale::new(1.0),
+    );
+
+    event_loop.dispatch_render_outcome(&monitor, &outcome);
+
+    let Ok(DisplayCommand::ShowFloatingSurface(show)) = wiring.sent.display.try_recv() else {
+        panic!("expected the panel to be shown");
+    };
+    let FloatingKind::Panel(target) = show.kind() else {
+        panic!("expected a panel");
+    };
+    let side = cranky_primitives::BarName::new("side").expect("a valid bar name");
+    assert_eq!(target.bar(), &side);
+}

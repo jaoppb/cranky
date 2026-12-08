@@ -130,10 +130,6 @@ impl BarConfig {
         self.dismiss = dismiss;
         self
     }
-    pub(crate) fn with_monitors(mut self, monitors: Option<MonitorPatterns>) -> Self {
-        self.monitors = monitors;
-        self
-    }
     pub(crate) fn with_options(mut self, options: ModuleOptions) -> Self {
         self.options = options;
         self
@@ -186,6 +182,12 @@ impl BarConfig {
     #[must_use]
     pub const fn with_layer(mut self, layer: BarLayer) -> Self {
         self.layer = layer;
+        self
+    }
+    /// This bar opened only on the outputs `monitors` accepts, on every output when `None`.
+    #[must_use]
+    pub fn with_monitors(mut self, monitors: Option<MonitorPatterns>) -> Self {
+        self.monitors = monitors;
         self
     }
     /// This bar placed at `order` inside its layer.

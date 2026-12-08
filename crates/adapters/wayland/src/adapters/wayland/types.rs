@@ -3,9 +3,9 @@ use super::bar_geometry::BarGeometry;
 use super::floating_anchor::ChildPlacement;
 use crate::adapters::shm::ShmBuffer;
 use crate::composite::CompositeLayers;
-use cranky_primitives::ModuleId;
 use cranky_primitives::geometry::{Position, Size};
 use cranky_primitives::render::RenderBuffer;
+use cranky_primitives::{BarName, ModuleId};
 use std::collections::HashMap;
 use wayland_client::protocol::{
     wl_output::WlOutput, wl_subsurface::WlSubsurface, wl_surface::WlSurface,
@@ -81,6 +81,8 @@ pub(crate) struct WaylandOutputInfo {
 }
 
 pub(crate) struct WaylandBar {
+    /// The bar this surface belongs to; with `output_name` it addresses the surface.
+    pub(crate) bar_name: BarName,
     pub(crate) output_name: String,
     pub(crate) surface: WlSurface,
     pub(crate) layer_surface: ZwlrLayerSurfaceV1,

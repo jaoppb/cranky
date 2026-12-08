@@ -10,7 +10,7 @@ use cranky_env::domain::AppEnvironment;
 use cranky_events::core::SurfaceKind;
 use cranky_events::signals::SignalHub;
 use cranky_primitives::geometry::{Scale, Size};
-use cranky_primitives::{ModuleId, MonitorId};
+use cranky_primitives::{BarName, ModuleId, MonitorId};
 use cranky_render::layout_engine::domain::{DisplayCommand, FloatingKind};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -96,6 +96,19 @@ impl WaylandState {
             last_button_serial: None,
             app_env,
         }
+    }
+
+    /// The index of the bar `bar` has on output `output`, if it has one.
+    pub(crate) fn bar_position(&self, bar: &BarName, output: &str) -> Option<usize> {
+        self.bars
+            .iter()
+            .position(|candidate| &candidate.bar_name == bar && candidate.output_name == output)
+    }
+
+    /// The bar `bar` has on output `output`, if it has one.
+    pub(crate) fn bar_on(&self, bar: &BarName, output: &MonitorId) -> Option<&WaylandBar> {
+        self.bar_position(bar, output.as_str())
+            .and_then(|index| self.bars.get(index))
     }
 
     /// Asks the app for a render, without waiting for it to be queued.

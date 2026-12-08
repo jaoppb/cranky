@@ -94,10 +94,7 @@ fn floating_tooltip_parent(
             .x
     };
     let monitor_id = target.monitor_id();
-    let bar = state
-        .bars
-        .iter()
-        .find(|bar| bar.output_name == monitor_id.as_str());
+    let bar = state.bar_on(target.bar(), monitor_id);
     Some(TooltipParent {
         role: FloatingParentRole::Popup(floating.xdg_surface.clone()),
         monitor_id: monitor_id.clone(),

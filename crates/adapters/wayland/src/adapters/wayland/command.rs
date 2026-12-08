@@ -3,7 +3,7 @@
 use cranky_module_runtime::ports::SurfaceParent;
 use cranky_primitives::geometry::Position;
 use cranky_primitives::render::{ModuleFrame, RenderBuffer};
-use cranky_primitives::{ModuleId, MonitorId};
+use cranky_primitives::{BarName, ModuleId, MonitorId};
 
 pub(crate) struct SurfaceCommand {
     frame: ModuleFrame,
@@ -20,6 +20,12 @@ impl SurfaceCommand {
     #[must_use]
     pub(crate) const fn frame(&self) -> &ModuleFrame {
         &self.frame
+    }
+
+    /// The bar of the module that painted the frame.
+    #[must_use]
+    pub(crate) const fn bar(&self) -> &BarName {
+        self.frame.bar()
     }
 
     #[must_use]

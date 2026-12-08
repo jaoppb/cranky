@@ -7,8 +7,10 @@ pub mod sway;
 
 use crate::cases::{Case, case};
 use crate::support::{Context, Outcome, ensure, ensure_eq};
-use bar::Bar;
+use bar::{Bar, Frame};
+use cranky_config::domain::MonitorPatterns;
 use cranky_config::domain::{BarConfig, BarName, BarSize, BarsConfig, Config, Edge};
+use cranky_primitives::ModuleId;
 use cranky_primitives::geometry::{Scale, Size};
 use sway::Rgb;
 
@@ -25,6 +27,8 @@ pub(crate) fn cases() -> Vec<Case> {
         case!(wayland::reserves_its_exclusive_zone_once_configured),
         case!(wayland::reserves_its_width_on_a_left_edge),
         case!(wayland::shows_each_submitted_buffer),
+        case!(wayland::runs_two_bars_on_one_output),
+        case!(wayland::follows_an_output_plugged_in_and_out),
         case!(wayland::keeps_reading_the_socket_across_many_wakes),
     ]
 }
@@ -114,4 +118,100 @@ async fn keeps_reading_the_socket_across_many_wakes() -> Outcome {
     )?;
     bar.paint(BLUE)?;
     bar.until_on_screen(BLUE).await
+}
+
+/// The bars of `runs_two_bars_on_one_output`: `main` on top, `side` on the left, opened second.
+fn top_and_left(top_thickness: u32, side_thickness: u32) -> Outcome<Config> {
+    let side = BarName::new("side").context("bar name")?;
+    let top = BarConfig::named(BarName::main()).with_size(BarSize::Pixels(top_thickness));
+    let left = BarConfig::named(side)
+        .with_edge(Edge::Left)
+        .with_size(BarSize::Pixels(side_thickness))
+        .with_order(1);
+    Ok(Config::default().with_bars(BarsConfig::new(vec![top, left])))
+}
+
+/// Paints the root of `main` red along the top and the root of `side` green down the left.
+fn paint_roots(bar: &Bar, top_thickness: u32, side_thickness: u32) -> Outcome {
+    let main_root = Frame::root(BarName::main(), ModuleId::new(1));
+    let side_root = Frame::root(BarName::new("side").context("bar name")?, ModuleId::new(2));
+    let top = Size::new(bar::OUTPUT_WIDTH, top_thickness);
+    bar.paint_frame(&main_root, (RED, top))?;
+    bar.paint_frame(
+        &side_root,
+        (GREEN, Size::new(side_thickness, bar::OUTPUT_HEIGHT)),
+    )
+}
+
+/// A top bar and a left bar share the output: each shows its own root, and their zones meet at
+/// the corner, the first by `order` reserving its room first.
+async fn runs_two_bars_on_one_output() -> Outcome {
+    const TOP: u32 = 30;
+    const SIDE: u32 = 48;
+    let mut bar = Bar::connect_with(top_and_left(TOP, SIDE)?)?;
+    bar.drive_until("both bars to be configured", |bar| {
+        bar.renders_requested() >= 2
+    })
+    .await?;
+    paint_roots(&bar, TOP, SIDE)?;
+    // Beyond the side bar on the top row, and below the top bar on the left column.
+    let beyond_side = usize::try_from(SIDE).context("side")?.saturating_add(100);
+    bar.until_probes_on_screen(&[((beyond_side, 5), RED), ((5, 400), GREEN)])
+        .await?;
+    ensure_eq(
+        "top of the workspace",
+        &sway::workspace_top().await?,
+        &i64::from(TOP),
+    )?;
+    ensure_eq(
+        "left of the workspace",
+        &sway::workspace_left().await?,
+        &i64::from(SIDE),
+    )
+}
+
+/// A bar that accepts every output and one that accepts only a later one: the later output gets
+/// both once it is plugged in, and loses both once it is unplugged, with the first output's bar
+/// untouched.
+async fn follows_an_output_plugged_in_and_out() -> Outcome {
+    let everywhere = BarConfig::named(BarName::main());
+    let second = BarName::new("second").context("bar name")?;
+    let patterns = MonitorPatterns::new(vec!["!HEADLESS-1".to_string()]);
+    let only_later = BarConfig::named(second)
+        .with_monitors(patterns)
+        .with_order(1);
+    let config = Config::default().with_bars(BarsConfig::new(vec![everywhere, only_later]));
+    let mut bar = Bar::connect_with(config)?;
+    bar.until_configured().await?;
+    let configured_before = bar.renders_requested();
+
+    let plugged = sway::create_output().await?;
+    let outcome = plugged_output_lifecycle(&mut bar, &plugged, configured_before).await;
+    if outcome.is_err() {
+        // The sway is shared: the next case must not find the extra output.
+        let _ = sway::unplug(&plugged).await;
+    }
+    outcome
+}
+
+/// What a bar does while `plugged` comes and goes.
+async fn plugged_output_lifecycle(
+    bar: &mut Bar,
+    plugged: &str,
+    configured_before: usize,
+) -> Outcome {
+    bar.drive_until("the plugged output to get its bars", |bar| {
+        bar.scale_on(plugged).is_some()
+            && bar.renders_requested() >= configured_before.saturating_add(2)
+    })
+    .await?;
+    sway::unplug(plugged).await?;
+    bar.drive_until("the unplugged output to lose its bars", |bar| {
+        bar.scale_on(plugged).is_none()
+    })
+    .await?;
+    ensure(
+        || bar.scale().is_some(),
+        || "the first output lost its bar with the other one".to_string(),
+    )
 }

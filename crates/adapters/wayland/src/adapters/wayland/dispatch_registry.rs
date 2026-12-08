@@ -103,37 +103,18 @@ fn on_global(state: &mut WaylandState, interface: &str, global: &AnnouncedGlobal
 }
 
 /// Forgets the output that was global `name`, if it was one: destroys its
-/// bar, releases it, withdraws its scale and asks for a render.
+/// bars, releases it, withdraws its scale and asks for a render.
 fn on_global_remove(state: &mut WaylandState, name: u32) {
     let Some(pos) = state.outputs.iter().position(|info| info.global_id == name) else {
         return;
     };
     let info = state.outputs.remove(pos);
-    destroy_bar(state, &info.name);
+    state.destroy_bars_on(&info.name);
     info.output.release();
     if !info.name.is_empty() {
         state.forget_scale(&info.name);
     }
     state.request_render();
-}
-
-/// Destroys the bar on output `output_name`, if any, with its module
-/// surfaces.
-fn destroy_bar(state: &mut WaylandState, output_name: &str) {
-    let Some(bar_pos) = state
-        .bars
-        .iter()
-        .position(|bar| bar.output_name == output_name)
-    else {
-        return;
-    };
-    let mut bar = state.bars.remove(bar_pos);
-    for (_, module_surface) in bar.module_surfaces.drain() {
-        module_surface.subsurface.destroy();
-        module_surface.surface.destroy();
-    }
-    bar.layer_surface.destroy();
-    bar.surface.destroy();
 }
 
 impl Dispatch<WlCompositor, ()> for WaylandState {
