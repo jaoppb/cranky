@@ -2,6 +2,7 @@
 use crate::adapters::rhai::RhaiModule;
 use cranky_config::domain::{Config, ModuleConfig};
 use cranky_module_runtime::ports::{AnyModulePort, ModuleInitError};
+use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::{FunctionName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::{VNode, VNodeKind};
 
@@ -9,14 +10,16 @@ use cranky_render::vdom::domain::{VNode, VNodeKind};
 pub(super) fn init_module(name: &str, source: &str) -> RhaiModule {
     let mut module = RhaiModule::new(name.into(), source).unwrap();
     let mod_config = ModuleConfig::new(name.into(), ModuleOptions::default());
-    module.init(&mod_config, &Config::default()).unwrap();
+    module
+        .init_in_main_bar(&mod_config, &Config::default())
+        .unwrap();
     module
 }
 
 /// The node a Rhai module whose `render` body is `body` returns on DP-1.
 pub(super) fn render_body(body: &str) -> VNode {
     let source = format!("fn render(monitor) {{ {body} }}");
-    init_module("rendered", &source).render(&MonitorId::new("DP-1"))
+    init_module("rendered", &source).render_on(&MonitorId::new("DP-1"))
 }
 
 /// The text of the text node `node`.
@@ -29,7 +32,7 @@ pub(super) fn text_of(node: &VNode) -> String {
 
 /// The text `module` renders on `monitor`.
 pub(super) fn rendered_text(module: &RhaiModule, monitor: &str) -> String {
-    text_of(&module.render(&MonitorId::new(monitor)))
+    text_of(&module.render_on(&MonitorId::new(monitor)))
 }
 
 /// The class names of `node`, empty when it has none.

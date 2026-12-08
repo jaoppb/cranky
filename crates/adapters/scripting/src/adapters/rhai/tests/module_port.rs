@@ -5,6 +5,7 @@ use crate::adapters::rhai::RhaiModule;
 use crate::adapters::test_support::hub_with_monitors;
 use cranky_config::domain::{Config, ModuleConfig};
 use cranky_module_runtime::ports::AnyModulePort;
+use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::{DynamicValue, FunctionName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::NodeTag;
 
@@ -32,7 +33,7 @@ fn test_rhai_render_falls_back_to_an_empty_flex() {
         "fn render(monitor) { 42 }",
     ] {
         let module = init_module("fallback", source);
-        let node = module.render(&MonitorId::new("DP-1"));
+        let node = module.render_on(&MonitorId::new("DP-1"));
         assert_eq!(node.tag(), NodeTag::Flex, "{source}");
         assert!(
             node.children().is_empty() && node.class_names().is_none(),
@@ -108,7 +109,7 @@ fn test_rhai_config_holds_the_root_settings_and_the_module_options() {
     )]);
     let full_config = Config::default();
     let config = ModuleConfig::new("configured".into(), ModuleOptions::new(options));
-    module.init(&config, &full_config).unwrap();
+    module.init_in_main_bar(&config, &full_config).unwrap();
     let root = full_config.root();
     let expected = format!(
         "{}|{}|hi|hi|hi",

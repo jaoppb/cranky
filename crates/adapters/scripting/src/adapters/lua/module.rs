@@ -1,7 +1,9 @@
 //! The Lua module type and, in tests, a loader for the built-in Lua widgets.
 use super::api::register_vdom_dsl;
+use super::bar::set_bar;
 use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::SignalKind;
+use cranky_module_runtime::ports::BarView;
 use mlua::Lua;
 use std::sync::Mutex;
 
@@ -45,6 +47,8 @@ pub struct LuaModule {
     pub(crate) lua: Mutex<Lua>,
     pub(crate) source: String,
     pub(crate) name: String,
+    /// The base bar `bar` describes outside of `render`; set by `init`.
+    pub(crate) bar: BarView,
     pub(crate) cached_subs: Vec<SignalKind>,
     pub(crate) cached_dbus_subs: Vec<DBusSubscription>,
     pub(crate) cached_styles: Vec<cranky_render::styling::domain::StyleSheetName>,
@@ -57,10 +61,13 @@ impl LuaModule {
     pub fn new(name: String, source: String) -> Self {
         let lua = Lua::new();
         let _ = register_vdom_dsl(&lua);
+        let bar = BarView::default();
+        let _ = set_bar(&lua, &bar);
         Self {
             lua: Mutex::new(lua),
             source,
             name,
+            bar,
             cached_subs: Vec::new(),
             cached_dbus_subs: Vec::new(),
             cached_styles: Vec::new(),

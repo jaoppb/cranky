@@ -3,6 +3,7 @@
 
 use cranky_config::domain::{Config, ModuleConfig};
 use cranky_events::signals::{SignalHub, SignalKind};
+use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::{ModuleName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::VNodeKind;
 use cranky_scripting::adapters::{LuaEngineAdapter, RhaiEngineAdapter};
@@ -37,11 +38,13 @@ const RHAI_PROBE: &str = r#"
 fn probe_text(engine: &dyn ScriptEnginePort, source: &str, time: cranky_time::LocalTime) -> String {
     let mut module = engine.load_module("time_probe", source).unwrap();
     let config = ModuleConfig::new(ModuleName::new("time_probe"), ModuleOptions::default());
-    module.init(&config, &Config::default()).unwrap();
+    module
+        .init_in_main_bar(&config, &Config::default())
+        .unwrap();
     let hub = SignalHub::new(Config::default());
     hub.time_tx().send(time).unwrap();
     module.refresh(&hub, &[SignalKind::Time]);
-    let node = module.render(&MonitorId::new("DP-1"));
+    let node = module.render_on(&MonitorId::new("DP-1"));
     let VNodeKind::Text { text } = node.kind() else {
         panic!("Expected a text node, got {:?}", node.tag());
     };

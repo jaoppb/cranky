@@ -3,13 +3,14 @@
 //! It also holds the steps of its render: the monitor it gets, and the node its output becomes, or
 //! the empty node when that fails.
 use super::api::RhaiScript;
+use super::bar::set_bar;
 use super::helpers::monitor_info_to_rhai_map;
 use super::metadata::{evaluate_metadata, setup_config_maps};
 use super::module::RhaiModule;
 use super::sync::RhaiStateSynchronizer;
 use cranky_config::domain::ModuleConfig;
 use cranky_events::signals::{SignalHub, SignalKind};
-use cranky_module_runtime::ports::{AnyModulePort, ModuleInitError};
+use cranky_module_runtime::ports::{AnyModulePort, InitContext, ModuleInitError, RenderContext};
 use cranky_primitives::{MonitorId, ScriptMonitorInfo};
 use cranky_render::vdom::domain::{ElementSelectors, Interactions, VNode};
 use rhai::{Dynamic, Engine, EvalAltResult, Scope};
@@ -19,12 +20,14 @@ impl AnyModulePort for RhaiModule {
     fn init(
         &mut self,
         config: &ModuleConfig,
-        full_config: &cranky_config::domain::Config,
+        ctx: &InitContext<'_>,
     ) -> Result<(), ModuleInitError> {
+        self.bar = ctx.bar().clone();
         let (subs, dbus_subs, styles) = {
             let (mut scope, engine) = self.locked_state();
+            set_bar(&mut scope, ctx.bar());
             let mut script = RhaiScript::new(&engine, &mut scope, &self.ast);
-            setup_config_maps(&mut script, config, full_config)?;
+            setup_config_maps(&mut script, config, ctx.config())?;
 
             // Call init if it exists
             let (script_engine, script_scope, ast) = script.parts();
@@ -67,12 +70,14 @@ impl AnyModulePort for RhaiModule {
         self.cached_monitors = monitors;
     }
 
-    fn render(&self, monitor: &MonitorId) -> VNode {
-        let monitor_map = monitor_info_to_rhai_map(&self.monitor_for_render(monitor));
+    fn render(&self, ctx: &RenderContext<'_>) -> VNode {
+        let monitor_map = monitor_info_to_rhai_map(&self.monitor_for_render(ctx.monitor()));
 
         let call_res = {
             let (mut scope, engine) = self.locked_state();
+            set_bar(&mut scope, ctx.bar());
             let res = engine.call_fn::<Dynamic>(&mut scope, &self.ast, "render", (monitor_map,));
+            set_bar(&mut scope, &self.bar);
             drop(scope);
             drop(engine);
             res

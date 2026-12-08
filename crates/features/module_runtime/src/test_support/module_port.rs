@@ -1,7 +1,7 @@
 //! Module ports that render a fixed tree, and one that records what it was asked to do.
 
-use crate::ports::{AnyModulePort, ModuleInitError};
-use cranky_config::domain::{Config, ModuleConfig};
+use crate::ports::{AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext};
+use cranky_config::domain::ModuleConfig;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_primitives::{FunctionName, MonitorId};
 use cranky_render::vdom::domain::VNode;
@@ -34,7 +34,7 @@ impl AnyModulePort for TestModulePort {
     fn init(
         &mut self,
         _config: &ModuleConfig,
-        _full_config: &Config,
+        _ctx: &InitContext<'_>,
     ) -> Result<(), ModuleInitError> {
         Ok(())
     }
@@ -49,7 +49,7 @@ impl AnyModulePort for TestModulePort {
 
     fn refresh(&mut self, _hub: &SignalHub, _signals: &[SignalKind]) {}
 
-    fn render(&self, _monitor: &MonitorId) -> VNode {
+    fn render(&self, _ctx: &RenderContext<'_>) -> VNode {
         self.node.clone()
     }
 
@@ -71,6 +71,8 @@ pub struct PortLog {
     calls: Vec<(String, Vec<String>)>,
     /// How many trees were rendered.
     renders: usize,
+    /// The monitor and bar of each render, in order.
+    rendered: Vec<(MonitorId, BarView)>,
 }
 
 impl PortLog {
@@ -92,6 +94,12 @@ impl PortLog {
         self.renders
     }
 
+    /// The monitor and bar of each render, in order.
+    #[must_use]
+    pub fn rendered(&self) -> &[(MonitorId, BarView)] {
+        &self.rendered
+    }
+
     /// Hands over the recorded refreshes and forgets them.
     pub fn take_refreshes(&mut self) -> Vec<Vec<SignalKind>> {
         std::mem::take(&mut self.refreshes)
@@ -102,9 +110,10 @@ impl PortLog {
         std::mem::take(&mut self.calls)
     }
 
-    /// Starts counting renders from zero again.
-    pub const fn reset_renders(&mut self) {
+    /// Starts counting renders from zero again, forgetting the monitor and bar of those so far.
+    pub fn reset_renders(&mut self) {
         self.renders = 0;
+        self.rendered.clear();
     }
 }
 
@@ -148,7 +157,7 @@ impl AnyModulePort for RecordingModulePort {
     fn init(
         &mut self,
         _config: &ModuleConfig,
-        _full_config: &Config,
+        _ctx: &InitContext<'_>,
     ) -> Result<(), ModuleInitError> {
         Ok(())
     }
@@ -165,9 +174,11 @@ impl AnyModulePort for RecordingModulePort {
         locked(&self.log).refreshes.push(signals.to_vec());
     }
 
-    fn render(&self, _monitor: &MonitorId) -> VNode {
+    fn render(&self, ctx: &RenderContext<'_>) -> VNode {
         let mut log = locked(&self.log);
         log.renders = log.renders.saturating_add(1);
+        log.rendered
+            .push((ctx.monitor().clone(), ctx.bar().clone()));
         drop(log);
         self.node.clone()
     }

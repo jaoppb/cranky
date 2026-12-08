@@ -241,9 +241,13 @@ fn classes_match(step: &SelectorStep, query: &ElementQuery<'_>) -> bool {
 #[must_use]
 pub(crate) fn pseudo_matches(pseudo: &PseudoClass, query: &ElementQuery<'_>) -> bool {
     match pseudo {
-        PseudoClass::Hover | PseudoClass::Active | PseudoClass::Focused => {
-            query.pseudo_classes().contains(pseudo)
-        }
+        PseudoClass::Hover
+        | PseudoClass::Active
+        | PseudoClass::Focused
+        | PseudoClass::Horizontal
+        | PseudoClass::Vertical
+        | PseudoClass::Edge(_) => query.pseudo_classes().contains(pseudo),
+        PseudoClass::Never => false,
         PseudoClass::FirstChild => query.child_index() == 0,
         PseudoClass::LastChild => {
             query.total_children() > 0

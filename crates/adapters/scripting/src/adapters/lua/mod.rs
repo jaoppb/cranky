@@ -2,6 +2,7 @@
 //! functions.
 pub mod api;
 mod api_elements;
+mod bar;
 pub mod convert;
 mod dsl;
 mod metadata;

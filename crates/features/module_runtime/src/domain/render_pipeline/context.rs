@@ -4,9 +4,10 @@
 //! result the diff phase passes to the layout phase,
 //! the adapters injected when the actor is built, and the embedded-child settle state.
 use crate::domain::Change;
+use crate::ports::BarView;
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_primitives::geometry::{Rect, Scale};
-use cranky_primitives::{BarName, ChildSizesMap, ModuleKey, MonitorId, SizeConstraint};
+use cranky_primitives::{ChildSizesMap, ModuleKey, MonitorId, SizeConstraint};
 use cranky_render::layout_engine::ports::LayoutEnginePort;
 use cranky_render::styling::ports::StyleResolverPort;
 use cranky_render::vdom::domain::{InteractionContext, VNode};
@@ -23,8 +24,9 @@ pub struct LayoutContext<'a, F: CanvasFactory, E: LayoutEnginePort> {
     pub monitor_id: &'a MonitorId,
     /// The monitor's output scale, used to measure text and to size the painted buffer.
     pub scale: Scale,
-    /// The bar the module belongs to, which keys every module its tree embeds.
-    pub bar: &'a BarName,
+    /// The bar the module belongs to, which keys every module its tree embeds, as the module's
+    /// script sees it when it renders on this monitor.
+    pub bar_view: &'a BarView,
     /// Resolves the module's stylesheets against each node of its tree.
     pub style_resolver: &'a dyn StyleResolverPort,
     /// Terminal lazy-spawn failures for this module's own children, keyed by
@@ -84,6 +86,7 @@ impl<F: CanvasFactory, E: LayoutEnginePort> LayoutContext<'_, F, E> {
     pub(crate) fn diff_input<'b>(&'b self, vdom_diff: &'b dyn VdomDiffPort) -> DiffInput<'b> {
         DiffInput {
             monitor_id: self.monitor_id,
+            bar: self.bar_view,
             vdom_diff,
             bounds: self.current_bounds,
             child_sizes: self.current_child_sizes,
@@ -101,6 +104,8 @@ impl<F: CanvasFactory, E: LayoutEnginePort> LayoutContext<'_, F, E> {
 pub struct DiffInput<'a> {
     /// The monitor whose last render the inputs are compared with.
     pub monitor_id: &'a MonitorId,
+    /// The bar the script renders for on this monitor.
+    pub bar: &'a BarView,
     /// Compares the script's new tree with the one it rendered last on this monitor.
     pub vdom_diff: &'a dyn VdomDiffPort,
     /// Where the module is placed on this monitor now, if anywhere.

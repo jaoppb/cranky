@@ -82,12 +82,12 @@ fn resolve_styles<F: CanvasFactory, E: LayoutEnginePort>(
     vdom: &VNode,
     ctx: &LayoutContext<'_, F, E>,
 ) -> StyledNode {
-    let pass = StylePass::new(ctx.style_resolver, ctx.bar)
+    let pass = StylePass::new(ctx.style_resolver, ctx.bar_view.name())
         .with_interaction(ctx.interaction_context.as_ref());
     if ctx.child_errors.is_empty() {
         vdom.resolve_styles(&pass)
     } else {
-        let substituted = substitute_failed_modules(vdom, ctx.bar, ctx.child_errors);
+        let substituted = substitute_failed_modules(vdom, ctx.bar_view.name(), ctx.child_errors);
         substituted.resolve_styles(&pass)
     }
 }

@@ -3,7 +3,7 @@ mod tests {
     use crate::adapters::rhai::RhaiModule;
     use cranky_events::core::PointerButton;
     use cranky_events::state::systray::{SystrayActionName, SystrayId};
-    use cranky_module_runtime::ports::AnyModulePort;
+    use cranky_module_runtime::test_support::ModulePortExt;
     use cranky_primitives::{MonitorId, ScriptMonitorInfo};
     use cranky_render::vdom::domain::UiAction;
 
@@ -38,8 +38,8 @@ mod tests {
             cranky_primitives::ModuleOptions::default(),
         );
         let config = cranky_config::domain::Config::default();
-        assert!(module.init(&mod_config, &config).is_ok());
-        let node = module.render(&MonitorId::new("DP-1"));
+        assert!(module.init_in_main_bar(&mod_config, &config).is_ok());
+        let node = module.render_on(&MonitorId::new("DP-1"));
         assert_eq!(node.tag(), cranky_render::vdom::domain::NodeTag::Flex);
         assert_eq!(node.children().len(), 2);
     }
@@ -65,7 +65,7 @@ mod tests {
     #[test]
     fn test_rhai_ui_actions() {
         let module = RhaiModule::new("test_actions".into(), UI_ACTIONS_SOURCE).unwrap();
-        let node = module.render(&MonitorId::new("DP-1"));
+        let node = module.render_on(&MonitorId::new("DP-1"));
         assert_eq!(node.children().len(), 3);
 
         let click1 = node.children()[0].on_click().unwrap();
@@ -139,10 +139,10 @@ mod tests {
         let unfocused = ScriptMonitorInfo::from_id(&MonitorId::new("DP-2"));
         module.cached_monitors = vec![test_mon, unfocused];
 
-        let node = module.render(&MonitorId::new("DP-1"));
+        let node = module.render_on(&MonitorId::new("DP-1"));
         assert_eq!(node.tag(), cranky_render::vdom::domain::NodeTag::Text);
         // A failed assert renders an empty flex instead of the text.
-        let node = module.render(&MonitorId::new("DP-2"));
+        let node = module.render_on(&MonitorId::new("DP-2"));
         assert_eq!(node.tag(), cranky_render::vdom::domain::NodeTag::Text);
     }
 
@@ -159,7 +159,7 @@ mod tests {
         }
     "#;
         let module = RhaiModule::new("test_grid".into(), source).unwrap();
-        let render_node = module.render(&MonitorId::new("DP-1"));
+        let render_node = module.render_on(&MonitorId::new("DP-1"));
         assert_eq!(
             render_node.tag(),
             cranky_render::vdom::domain::NodeTag::Grid
@@ -198,7 +198,7 @@ mod tests {
     #[test]
     fn test_rhai_vnode_with_popup_and_panel() {
         let module = RhaiModule::new("test_pop_pan".into(), POPUP_AND_PANEL_SOURCE).unwrap();
-        let node = module.render(&MonitorId::new("DP-1"));
+        let node = module.render_on(&MonitorId::new("DP-1"));
         assert!(node.popup().is_some());
         let popup = node.popup().unwrap();
         assert_eq!(
@@ -240,7 +240,7 @@ mod tests {
         }
     "#;
         let module = RhaiModule::new("test_pop_none".into(), source).unwrap();
-        let node = module.render(&MonitorId::new("DP-1"));
+        let node = module.render_on(&MonitorId::new("DP-1"));
         assert!(node.popup().is_some());
         let popup = node.popup().unwrap();
         assert_eq!(popup.offset(), None);
@@ -263,7 +263,7 @@ mod tests {
         }
     "#;
         let module = RhaiModule::new("test_key".into(), source).unwrap();
-        let node = module.render(&MonitorId::new("DP-1"));
+        let node = module.render_on(&MonitorId::new("DP-1"));
         assert_eq!(
             node.key().map(cranky_render::vdom::domain::NodeKey::as_str),
             Some("ws-3")
@@ -285,7 +285,7 @@ mod tests {
         }
     "#;
         let module = RhaiModule::new("test_no_key".into(), source).unwrap();
-        let node = module.render(&MonitorId::new("DP-1"));
+        let node = module.render_on(&MonitorId::new("DP-1"));
         assert_eq!(node.key(), None);
     }
 }

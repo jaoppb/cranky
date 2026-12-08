@@ -6,7 +6,7 @@
 use super::context::{DiffInput, PipelineDiff};
 use super::pipeline::RenderPipeline;
 use crate::domain::Change;
-use crate::ports::AnyModulePort;
+use crate::ports::{AnyModulePort, RenderContext};
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_canvas::ports::draw::PaintTarget;
 use cranky_canvas::ports::text::Font;
@@ -26,7 +26,7 @@ pub(crate) fn diff_pipeline(
     input: DiffInput<'_>,
 ) -> Option<PipelineDiff> {
     let monitor_id = input.monitor_id;
-    let new_vdom = port.render(monitor_id);
+    let new_vdom = port.render(&RenderContext::new(monitor_id, input.bar));
     let diff = PipelineDiff {
         vdom: Change::from(vdom_dirty(pipeline, &input, &new_vdom)),
         bounds: Change::from(bounds_changed(pipeline, &input)),

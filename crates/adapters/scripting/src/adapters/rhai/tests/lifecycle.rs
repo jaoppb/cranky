@@ -1,6 +1,7 @@
 use crate::adapters::rhai::RhaiModule;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_module_runtime::ports::AnyModulePort;
+use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::{FunctionName, MonitorId};
 
 #[test]
@@ -18,7 +19,7 @@ fn test_rhai_module_lifecycle() {
         cranky_primitives::ModuleOptions::default(),
     );
     let config = cranky_config::domain::Config::default();
-    assert!(module.init(&mod_config, &config).is_ok());
+    assert!(module.init_in_main_bar(&mod_config, &config).is_ok());
 
     let subs = module.subscriptions();
     assert!(subs.contains(&SignalKind::Time));
@@ -28,7 +29,7 @@ fn test_rhai_module_lifecycle() {
     let hub = SignalHub::new(cranky_config::domain::Config::default());
     module.refresh(&hub, &[SignalKind::Time]);
 
-    let render_node = module.render(&MonitorId::new("DP-1"));
+    let render_node = module.render_on(&MonitorId::new("DP-1"));
     assert_eq!(
         render_node.tag(),
         cranky_render::vdom::domain::NodeTag::Flex
@@ -135,7 +136,7 @@ fn test_time_signal_is_whole_second_rfc_3339_with_a_numeric_offset() {
         cranky_primitives::ModuleOptions::default(),
     );
     let config = cranky_config::domain::Config::default();
-    assert!(module.init(&mod_config, &config).is_ok());
+    assert!(module.init_in_main_bar(&mod_config, &config).is_ok());
 
     let hub = SignalHub::new(cranky_config::domain::Config::default());
     // 2026-11-18T11:06:40Z
@@ -144,7 +145,7 @@ fn test_time_signal_is_whole_second_rfc_3339_with_a_numeric_offset() {
         .unwrap();
     module.refresh(&hub, &[SignalKind::Time]);
 
-    let node = module.render(&MonitorId::new("DP-1"));
+    let node = module.render_on(&MonitorId::new("DP-1"));
     let cranky_render::vdom::domain::VNodeKind::Text { text } = node.kind() else {
         panic!("Expected a text node, got {:?}", node.tag());
     };

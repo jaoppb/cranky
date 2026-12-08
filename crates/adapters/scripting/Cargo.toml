@@ -32,4 +32,5 @@ mlua.workspace = true
 rhai.workspace = true
 
 [dev-dependencies]
+cranky-module-runtime = { path = "../../features/module_runtime", features = ["test-doubles"] }
 cranky-test-utils = { path = "../../shared/test-utils" }

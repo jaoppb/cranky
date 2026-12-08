@@ -7,9 +7,11 @@
 mod canvas;
 mod module_port;
 mod pipeline;
+mod port_ext;
 mod senders;
 
 pub use canvas::*;
 pub use module_port::*;
 pub use pipeline::*;
+pub use port_ext::*;
 pub use senders::*;

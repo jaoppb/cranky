@@ -3,6 +3,7 @@
 
 use super::*;
 use cranky_config::domain::{EngineId, EngineSelection};
+use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::ModuleName;
 use cranky_test_utils::TestHome;
 use std::fs;
@@ -34,7 +35,7 @@ fn clock_text(home: &TestHome, selection: &EngineSelection) -> String {
     let mut module =
         BuiltinModules::find_module(&name, selection, home.assets_env().as_ref()).unwrap();
     module
-        .init(
+        .init_in_main_bar(
             &cranky_config::domain::ModuleConfig::new(
                 name,
                 cranky_primitives::ModuleOptions::default(),
@@ -42,7 +43,7 @@ fn clock_text(home: &TestHome, selection: &EngineSelection) -> String {
             &cranky_config::domain::Config::default(),
         )
         .unwrap();
-    let node = module.render(&cranky_primitives::MonitorId::new("DP-1"));
+    let node = module.render_on(&cranky_primitives::MonitorId::new("DP-1"));
     let cranky_render::vdom::domain::VNodeKind::Text { text } = node.kind() else {
         panic!("expected a text node, got {:?}", node.kind());
     };
@@ -73,8 +74,8 @@ fn test_a_module_missing_from_the_assets_dir_falls_back_to_the_embedded_one() {
     let monitor = cranky_primitives::MonitorId::new("DP-1");
 
     assert_eq!(
-        from_assets_env.render(&monitor).kind(),
-        embedded.render(&monitor).kind()
+        from_assets_env.render_on(&monitor).kind(),
+        embedded.render_on(&monitor).kind()
     );
 }
 
@@ -122,8 +123,8 @@ fn test_a_broken_assets_script_falls_through_to_the_embedded_one() {
         BuiltinModules::find_module(&ModuleName::new("clock"), &rhai, home.env().as_ref()).unwrap();
     let monitor = cranky_primitives::MonitorId::new("DP-1");
     assert_eq!(
-        module.render(&monitor).kind(),
-        embedded.render(&monitor).kind()
+        module.render_on(&monitor).kind(),
+        embedded.render_on(&monitor).kind()
     );
 }
 

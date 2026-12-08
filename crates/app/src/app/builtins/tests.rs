@@ -4,6 +4,7 @@
 use super::*;
 use cranky_config::domain::{Config, EngineId, EngineSelection, ModuleConfig};
 use cranky_events::signals::{SignalHub, SignalKind};
+use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::{BarName, FunctionName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::styling_bridge::StylePass;
 use cranky_render::vdom::domain::{NodeTag, VNode, VNodeKind};
@@ -31,7 +32,9 @@ pub(super) fn init_builtin(
     let mut module = find_builtin(env, name, engine);
     let config = ModuleConfig::new(cranky_primitives::ModuleName::new(name), options)
         .with_engine(EngineSelection::Explicit(EngineId::new(engine)));
-    module.init(&config, &Config::default()).unwrap();
+    module
+        .init_in_main_bar(&config, &Config::default())
+        .unwrap();
     module
 }
 
@@ -46,7 +49,7 @@ fn refresh_time(module: &mut dyn AnyModulePort, unix_seconds: i64) {
 
 /// What `module` renders on the monitor `monitor`.
 pub(super) fn render_on(module: &dyn AnyModulePort, monitor: &str) -> VNode {
-    module.render(&MonitorId::new(monitor))
+    module.render_on(&MonitorId::new(monitor))
 }
 
 /// Every builtin module loads from an empty home in both engines, and loading creates nothing
@@ -520,7 +523,7 @@ fn found_text(
     let mut module = BuiltinModules::find_module(&ModuleName::new(name), selection, home)
         .unwrap_or_else(|error| panic!("{name}: {error}"));
     module
-        .init(
+        .init_in_main_bar(
             &cranky_config::domain::ModuleConfig::new(
                 ModuleName::new(name),
                 cranky_primitives::ModuleOptions::default(),
@@ -528,7 +531,7 @@ fn found_text(
             &cranky_config::domain::Config::default(),
         )
         .unwrap();
-    let node = module.render(&cranky_primitives::MonitorId::new("DP-1"));
+    let node = module.render_on(&cranky_primitives::MonitorId::new("DP-1"));
     let cranky_render::vdom::domain::VNodeKind::Text { text } = node.kind() else {
         panic!("{name}: expected a text node, got {:?}", node.kind());
     };

@@ -2,7 +2,7 @@
 //! the state survives re-renders.
 use super::node_key::NodeKey;
 use super::node_path::NodePath;
-use cranky_primitives::MonitorFocus;
+use cranky_primitives::{Edge, MonitorFocus};
 
 /// One keyed level of a `NodeRef`'s anchor: the path from the previous
 /// keyed level (or the root) down to this keyed node, plus its key.
@@ -123,6 +123,7 @@ impl InteractedNodes {
 pub struct InteractionContext {
     nodes: InteractedNodes,
     monitor_focus: MonitorFocus,
+    bar_edge: Option<Edge>,
 }
 
 impl InteractionContext {
@@ -132,7 +133,22 @@ impl InteractionContext {
         Self {
             nodes,
             monitor_focus,
+            bar_edge: None,
         }
+    }
+
+    /// This context for a module in a bar on `edge`, which drives `:horizontal`, `:vertical` and
+    /// `:edge()` on every node of every surface of the bar.
+    #[must_use]
+    pub const fn with_bar_edge(mut self, edge: Edge) -> Self {
+        self.bar_edge = Some(edge);
+        self
+    }
+
+    /// The edge of the bar the module sits in, if the context was made for a bar.
+    #[must_use]
+    pub const fn bar_edge(&self) -> Option<Edge> {
+        self.bar_edge
     }
 
     /// The hovered node, if any.

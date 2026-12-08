@@ -10,6 +10,7 @@ use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_events::state::mpris::{MprisState, PlayerName};
 use cranky_events::state::workspaces::MonitorName;
 use cranky_module_runtime::ports::AnyModulePort;
+use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::MonitorId;
 use cranky_primitives::geometry::Scale;
 use std::collections::{BTreeMap, HashMap};
@@ -17,12 +18,14 @@ use std::collections::{BTreeMap, HashMap};
 fn init_module(name: &str, source: &str) -> RhaiModule {
     let mut module = RhaiModule::new(name.into(), source).unwrap();
     let mod_config = ModuleConfig::new(name.into(), cranky_primitives::ModuleOptions::default());
-    module.init(&mod_config, &Config::default()).unwrap();
+    module
+        .init_in_main_bar(&mod_config, &Config::default())
+        .unwrap();
     module
 }
 
 fn rendered_text(module: &RhaiModule, monitor: &str) -> String {
-    let node = module.render(&MonitorId::new(monitor));
+    let node = module.render_on(&MonitorId::new(monitor));
     let cranky_render::vdom::domain::VNodeKind::Text { text } = node.kind() else {
         panic!("Expected a text node, got {:?}", node.tag());
     };

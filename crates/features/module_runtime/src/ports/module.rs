@@ -1,20 +1,22 @@
 //! `AnyModulePort`, the one interface the runtime sees for a script module, whatever its engine.
+use super::bar::{InitContext, RenderContext};
 use super::errors::ModuleInitError;
 use async_trait::async_trait;
-use cranky_config::domain::{Config, ModuleConfig};
+use cranky_config::domain::ModuleConfig;
 use cranky_events::signals::{SignalHub, SignalKind};
-use cranky_primitives::MonitorId;
 
 /// The interface the runtime drives every script module through; the Lua and Rhai adapters both
 /// implement it.
 #[async_trait]
 pub trait AnyModulePort: Send + Sync {
-    /// Initialize module with configuration.
+    /// Initialize module with configuration; `ctx` holds the whole configuration and the base bar
+    /// the module sits in, which the script's `bar` describes outside of `render`.
     ///
     /// # Errors
     ///
     /// Returns `ModuleInitError` if module initialization fails.
-    fn init(&mut self, config: &ModuleConfig, full_config: &Config) -> Result<(), ModuleInitError>;
+    fn init(&mut self, config: &ModuleConfig, ctx: &InitContext<'_>)
+    -> Result<(), ModuleInitError>;
     /// Signals whose changes wake this module; it is never refreshed for any other.
     fn subscriptions(&self) -> &[SignalKind];
     /// `DBus` signals this module wants delivered, from its `metadata()`; none by default.
@@ -25,8 +27,9 @@ pub trait AnyModulePort: Send + Sync {
     fn styles(&self) -> &[cranky_render::styling::domain::StyleSheetName];
     /// Lets the script update its state from the hub after `changed_signals` fired.
     fn refresh(&mut self, hub: &SignalHub, changed_signals: &[SignalKind]);
-    /// Builds the module's `VNode` tree for one monitor, from the state the last `refresh` left.
-    fn render(&self, monitor: &MonitorId) -> cranky_render::vdom::domain::VNode;
+    /// Builds the module's `VNode` tree for the monitor and bar `ctx` names, from the state the
+    /// last `refresh` left; the script's `bar` describes `ctx`'s bar for the call.
+    fn render(&self, ctx: &RenderContext<'_>) -> cranky_render::vdom::domain::VNode;
 
     /// Invoke a named function on the script. Used by `ScriptCall` click actions.
     /// Returns `Ok(())` if the function exists and ran successfully.
