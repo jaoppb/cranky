@@ -2,9 +2,18 @@
 //! watches its directory, pushing every edit that parses into a config channel.
 pub mod dto;
 
-use crate::domain::Config;
+use crate::domain::{BarConfigError, Config};
 use cranky_env::domain::ConfigFile;
 use thiserror::Error;
+
+/// The messages of `errors`, separated by semicolons.
+fn join_errors(errors: &[BarConfigError]) -> String {
+    errors
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join("; ")
+}
 
 /// Why the configuration could not be loaded or watched.
 #[derive(Error, Debug)]
@@ -14,6 +23,12 @@ pub enum ConfigAdapterError {
     ConfigParseError {
         /// The read or parse error, as text.
         reason: String,
+    },
+    /// The file parses, but its bars break these rules, all of them listed.
+    #[error("Invalid bar configuration: {}", join_errors(.errors))]
+    InvalidBars {
+        /// Every rule broken, in bar-name order.
+        errors: Vec<BarConfigError>,
     },
     /// The configuration file that was named explicitly does not exist.
     #[error("Configuration file {path} does not exist")]
@@ -120,7 +135,8 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
             toml::from_str(content).map_err(|error| ConfigAdapterError::ConfigParseError {
                 reason: error.to_string(),
             })?;
-        Ok(dto.into_domain(self.validator.as_ref()))
+        dto.into_domain(self.validator.as_ref())
+            .map_err(|errors| ConfigAdapterError::InvalidBars { errors })
     }
 
     /// Watches the configuration directory for updates and broadcasts them through the given sender.
@@ -222,7 +238,9 @@ fn read_updated_config<V: FontValidatorPort>(path: &Path, validator: &V) -> Opti
     let dto = toml::from_str::<ConfigDto>(&content)
         .inspect_err(|error| error!("Failed to parse updated config: {error}"))
         .ok()?;
-    Some(dto.into_domain(validator))
+    dto.into_domain(validator)
+        .inspect_err(|errors| error!("Invalid updated config: {}", join_errors(errors)))
+        .ok()
 }
 
 #[cfg(test)]
@@ -500,6 +518,38 @@ mod tests {
             "a broken edit publishes nothing"
         );
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn test_config_reloader_ignores_a_modified_file_whose_bars_break_a_rule() {
+        let path = fresh_config_path("reloader-invalid-bars");
+        std::fs::write(&path, "[bar.main]\nsize = 0\n").unwrap();
+        let (config_tx, rx) = tokio::sync::watch::channel(Config::default());
+
+        reloader(path.clone(), &config_tx).handle(Ok(file_event(modified(), &path)));
+
+        assert!(!rx.has_changed().unwrap(), "invalid bars publish nothing");
+        assert_eq!(rx.borrow().root().height().value(), 30);
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn test_loading_a_config_with_broken_bars_lists_every_rule_in_the_error() {
+        let path = fresh_config_path("load-invalid-bars");
+        std::fs::write(&path, "[bar.one]\nsize = 0\n[bar.two]\nmonitors = []\n").unwrap();
+
+        let error = ConfigAdapter::with_path(path, MockValidator)
+            .load_initial()
+            .unwrap_err();
+
+        let text = error.to_string();
+        assert!(
+            text.contains("bar \"one\"") && text.contains("bar \"two\""),
+            "{text}"
+        );
+        assert!(
+            matches!(error, ConfigAdapterError::InvalidBars { ref errors } if errors.len() == 2)
+        );
     }
 
     #[test]

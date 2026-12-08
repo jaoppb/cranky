@@ -42,7 +42,13 @@ impl crate::ports::FontValidatorPort for AnyFamily {
 
 fn parse_config(toml_str: &str) -> Result<crate::domain::Config, toml::de::Error> {
     let dto: ConfigDto = toml::from_str(toml_str)?;
-    Ok(dto.into_domain(&AnyFamily))
+    Ok(valid(dto))
+}
+
+/// The configuration `dto` describes, which must break no rule.
+fn valid(dto: ConfigDto) -> crate::domain::Config {
+    dto.into_domain(&AnyFamily)
+        .unwrap_or_else(|errors| panic!("{errors:?}"))
 }
 
 /// The `[top, bottom, left, right]` offsets of `margin`.

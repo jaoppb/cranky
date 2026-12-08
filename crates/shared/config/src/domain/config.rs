@@ -1,4 +1,5 @@
 //! The whole parsed configuration, as published on the hub's config channel.
+use super::bars::BarsConfig;
 use super::module::ModulesConfig;
 use super::root::RootConfig;
 use super::style::{PopupConfig, TooltipConfig};
@@ -8,6 +9,7 @@ use super::types::RenderingMode;
 /// on every edit that parses.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Config {
+    bars: BarsConfig,
     root: RootConfig,
     modules: ModulesConfig,
     rendering: RenderingMode,
@@ -22,6 +24,15 @@ impl Config {
     #[must_use]
     pub fn with_root(mut self, root: RootConfig) -> Self {
         self.root = root;
+        self
+    }
+
+    /// This configuration with its named bars replaced, and the single-bar settings the running
+    /// bar reads taken from the one that runs ([`BarsConfig::running`]).
+    #[must_use]
+    pub fn with_bars(mut self, bars: BarsConfig) -> Self {
+        self.root = bars.running().as_root();
+        self.bars = bars;
         self
     }
 
@@ -60,7 +71,14 @@ impl Config {
         self
     }
 
-    /// Settings of the bar itself, from the `[root]` table.
+    /// The bars, from the `[bar.<name>]` tables or the `[root]` alias.
+    #[must_use]
+    pub const fn bars(&self) -> &BarsConfig {
+        &self.bars
+    }
+
+    /// Settings of the bar that runs, in the single-bar model: from `[root]`, or from the bar
+    /// `main` (else the first by name) of `[bar.<name>]`.
     #[must_use]
     pub const fn root(&self) -> &RootConfig {
         &self.root

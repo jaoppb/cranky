@@ -1,6 +1,6 @@
 //! Serde shape of the top level of `config.toml` and of its `[root]` table, converting into the
 //! domain `Config` and `RootConfig`, plus the defaults and JSON helpers the other DTOs share.
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde::Deserialize;
 
@@ -9,6 +9,8 @@ use crate::ports::FontValidatorPort;
 use cranky_primitives::geometry::BarHeight;
 use cranky_primitives::{DynamicValue, ModuleName, ModuleOptions};
 
+use super::bar::BarConfigDto;
+use super::bars::into_bars;
 use super::margin::{MarginConfigDto, PartialMarginConfigDto};
 use super::module::ModulesConfigDto;
 use super::style::{PopupConfigDto, RenderingModeDto, TooltipConfigDto};
@@ -16,8 +18,9 @@ use super::style::{PopupConfigDto, RenderingModeDto, TooltipConfigDto};
 /// The `config.toml` document as it is read, before it becomes a `Config`.
 #[derive(Debug, Deserialize, Default)]
 pub struct ConfigDto {
+    root: Option<RootConfigDto>,
     #[serde(default)]
-    root: RootConfigDto,
+    bar: BTreeMap<String, BarConfigDto>,
     #[serde(default)]
     modules: ModulesConfigDto,
     #[serde(default)]
@@ -32,21 +35,27 @@ pub struct ConfigDto {
 
 impl ConfigDto {
     /// The configuration this document describes, with every missing table at its default.
-    #[must_use]
-    pub fn into_domain<V: FontValidatorPort>(self, _validator: &V) -> domain::Config {
-        let root = self.root.into_domain();
+    ///
+    /// # Errors
+    ///
+    /// Every rule the bars break (see [`domain::BarConfigError`]), all of them, not the first.
+    pub fn into_domain<V: FontValidatorPort>(
+        self,
+        _validator: &V,
+    ) -> Result<domain::Config, Vec<domain::BarConfigError>> {
+        let bars = into_bars(self.root, self.bar)?;
         let modules = self.modules.into_domain();
         let rendering = self.rendering.into_domain();
         let tooltip = self.tooltip.into_domain();
         let popup = self.popup.into_domain();
 
-        domain::Config::default()
-            .with_root(root)
+        Ok(domain::Config::default()
+            .with_bars(bars)
             .with_modules(modules)
             .with_rendering(rendering)
             .with_metrics(self.metrics)
             .with_tooltip(tooltip)
-            .with_popup(popup)
+            .with_popup(popup))
     }
 }
 

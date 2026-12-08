@@ -13,7 +13,7 @@ mod styles;
 
 use super::{Cli, CliError};
 use cranky_canvas::adapters::font::CosmicFontValidatorAdapter;
-use cranky_config::adapters::ConfigAdapter;
+use cranky_config::adapters::{ConfigAdapter, ConfigAdapterError};
 use cranky_config::domain::Config;
 use cranky_env::domain::AppEnvironment;
 pub(in crate::app) use report::Report;
@@ -29,17 +29,24 @@ pub(super) fn run(cli: &Cli, env: AppEnvironment) -> Result<Report, CliError> {
     let env = cli.apply(env)?;
     Ok(Report::new(match load_config(&env) {
         Ok(config) => check_setup(&config, &env),
-        Err(problem) => vec![problem],
+        Err(problems) => problems,
     }))
 }
 
-/// The configuration, or the problem that stops it from loading.
-fn load_config(env: &AppEnvironment) -> Result<Config, Problem> {
+/// The configuration, or the problems that stop it from loading: one for each rule the bars
+/// break, one for anything else.
+fn load_config(env: &AppEnvironment) -> Result<Config, Vec<Problem>> {
     let adapter = ConfigAdapter::new(CosmicFontValidatorAdapter::new(), env);
     let file = env.config_file();
-    adapter.load_initial().map_err(|error| {
-        Problem::new(Kind::Config, "config", error.to_string())
-            .in_file(Some(file.path().to_path_buf()))
+    let problem = |message: String| {
+        Problem::new(Kind::Config, "config", message).in_file(Some(file.path().to_path_buf()))
+    };
+    adapter.load_initial().map_err(|error| match error {
+        ConfigAdapterError::InvalidBars { errors } => errors
+            .iter()
+            .map(|rule| problem(rule.to_string()))
+            .collect(),
+        other => vec![problem(other.to_string())],
     })
 }
 

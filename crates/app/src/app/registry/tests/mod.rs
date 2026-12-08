@@ -51,7 +51,7 @@ pub(super) type TestDeps = ModuleRuntimeDependencies<
 /// The configuration `toml` describes.
 pub(super) fn config_from(toml: &str) -> Config {
     let dto: ConfigDto = toml::from_str(toml).unwrap();
-    dto.into_domain(&MockValidator)
+    dto.into_domain(&MockValidator).unwrap()
 }
 
 /// An environment whose home, cache and runtime directories are all `home`.

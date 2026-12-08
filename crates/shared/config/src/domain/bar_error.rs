@@ -1,0 +1,76 @@
+//! The ways a `[bar.<name>]` table, or the mix of `[root]` and bars, can be invalid.
+use thiserror::Error;
+
+/// One validation rule a bar configuration broke; a load reports every one it finds.
+#[derive(Error, Debug, Clone, PartialEq)]
+pub enum BarConfigError {
+    /// The bar name is empty, too long, uses other characters or starts with `-` or `_`.
+    #[error(
+        "bar name \"{name}\" must be 1 to 32 characters of A-Z a-z 0-9 _ -, starting with a letter or digit"
+    )]
+    InvalidName {
+        /// The name as written.
+        name: String,
+    },
+    /// `size` is neither a whole number of pixels nor `"auto"`.
+    #[error("bar \"{bar}\": size must be a number of pixels or \"auto\", not {value}")]
+    InvalidSize {
+        /// The bar.
+        bar: String,
+        /// What `size` was set to, as written.
+        value: String,
+    },
+    /// `length` is neither `"fill"`, a number of pixels nor a percentage such as `"60%"`.
+    #[error(
+        "bar \"{bar}\": length must be \"fill\", a number of pixels or a percentage, not {value}"
+    )]
+    InvalidLength {
+        /// The bar.
+        bar: String,
+        /// What `length` was set to, as written.
+        value: String,
+    },
+    /// `size` or a pixel `length` is below 1.
+    #[error("bar \"{bar}\": {key} must be at least 1 pixel")]
+    BelowOnePixel {
+        /// The bar.
+        bar: String,
+        /// `size` or `length`.
+        key: &'static str,
+    },
+    /// A percentage `length` is outside 1 to 100.
+    #[error("bar \"{bar}\": a percentage length must be between 1% and 100%, not {percent}%")]
+    PercentOutOfRange {
+        /// The bar.
+        bar: String,
+        /// The percentage.
+        percent: f32,
+    },
+    /// `monitors` is an empty list, which no output could match.
+    #[error("bar \"{bar}\": monitors must not be empty; leave it unset to match every monitor")]
+    EmptyMonitors {
+        /// The bar.
+        bar: String,
+    },
+    /// `dismiss` is set while `keyboard = "none"`, so the bar never has keyboard focus to lose.
+    #[error("bar \"{bar}\": dismiss needs keyboard = \"on_demand\" or \"exclusive\"")]
+    DismissNeedsKeyboard {
+        /// The bar.
+        bar: String,
+    },
+    /// `focus_lost` without `keyboard = "on_demand"`: under `exclusive` focus never leaves.
+    #[error("bar \"{bar}\": focus_lost needs keyboard = \"on_demand\"")]
+    FocusLostNeedsOnDemand {
+        /// The bar.
+        bar: String,
+    },
+    /// `keyboard = "exclusive"` without `escape`: the bar would take every key with no way out.
+    #[error("bar \"{bar}\": keyboard = \"exclusive\" needs \"escape\" in dismiss")]
+    ExclusiveNeedsEscape {
+        /// The bar.
+        bar: String,
+    },
+    /// `[root]` and `[bar.*]` are both present.
+    #[error("[root] cannot be mixed with [bar.*]; run cranky config migrate")]
+    RootWithBars,
+}

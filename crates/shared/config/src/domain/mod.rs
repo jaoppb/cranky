@@ -1,4 +1,9 @@
 //! Configuration types the rest of the bar reads, independent of the TOML they were parsed from.
+pub mod bar;
+pub mod bar_error;
+pub mod bar_types;
+mod bar_validation;
+pub mod bars;
 pub mod config;
 pub mod margin;
 pub mod metrics;
@@ -13,6 +18,10 @@ pub mod tests;
 mod tests_root;
 pub mod types;
 
+pub use bar::*;
+pub use bar_error::*;
+pub use bar_types::*;
+pub use bars::*;
 pub use config::*;
 pub use margin::*;
 pub use metrics::*;

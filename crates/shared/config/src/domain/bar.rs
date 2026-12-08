@@ -1,0 +1,283 @@
+//! One named bar: the settings of a `[bar.<name>]` table.
+use std::collections::BTreeMap;
+
+use cranky_primitives::geometry::BarHeight;
+use cranky_primitives::{ModuleName, ModuleOptions};
+
+use super::bar_types::{
+    BarAlign, BarLayer, BarLength, BarName, BarSize, DismissTrigger, Edge, Exclusivity,
+    KeyboardMode, MonitorPatterns, Visibility,
+};
+use super::margin::MarginConfig;
+use super::root::RootConfig;
+
+/// A persistent bar or a drawer: one entity, told apart only by its values.
+///
+/// Until the issues that give each key its behaviour land, only `module`, `size`, `margin` and
+/// the options reach the running bar, through [`BarConfig::as_root`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct BarConfig {
+    name: BarName,
+    module: ModuleName,
+    edge: Edge,
+    size: BarSize,
+    length: BarLength,
+    align: BarAlign,
+    margin: MarginConfig,
+    layer: BarLayer,
+    order: i32,
+    exclusive: Exclusivity,
+    visible: Visibility,
+    keyboard: KeyboardMode,
+    dismiss: Vec<DismissTrigger>,
+    monitors: Option<MonitorPatterns>,
+    options: ModuleOptions,
+    modules: BTreeMap<String, ModuleOptions>,
+    popup: ModuleOptions,
+    animation: ModuleOptions,
+    rules: Vec<ModuleOptions>,
+    legacy_root: Option<RootConfig>,
+}
+
+impl Default for BarConfig {
+    fn default() -> Self {
+        Self::named(BarName::main())
+    }
+}
+
+impl BarConfig {
+    /// A bar called `name` with every key at its default.
+    #[must_use]
+    pub fn named(name: BarName) -> Self {
+        Self {
+            name,
+            module: ModuleName::new("bar"),
+            edge: Edge::default(),
+            size: BarSize::default(),
+            length: BarLength::default(),
+            align: BarAlign::default(),
+            margin: MarginConfig::default(),
+            layer: BarLayer::default(),
+            order: 0,
+            exclusive: Exclusivity::default(),
+            visible: Visibility::default(),
+            keyboard: KeyboardMode::default(),
+            dismiss: Vec::new(),
+            monitors: None,
+            options: ModuleOptions::default(),
+            modules: BTreeMap::new(),
+            popup: ModuleOptions::default(),
+            animation: ModuleOptions::default(),
+            rules: Vec::new(),
+            legacy_root: None,
+        }
+    }
+
+    /// The bar `[root]` stands for: `main`, with `root`'s script, height, margin and options, and
+    /// `root` itself kept so the running bar sees every `[root]` key as before.
+    #[must_use]
+    pub fn from_root(root: RootConfig) -> Self {
+        Self {
+            module: root.name().clone(),
+            size: BarSize::Pixels(root.height().value()),
+            margin: *root.margin(),
+            options: root.options().clone(),
+            legacy_root: Some(root),
+            ..Self::default()
+        }
+    }
+
+    /// The settings of the single-bar model the running bar still reads: the `[root]` this bar
+    /// came from when there was one, else the script, pixel height (30 for `"auto"`), margin and
+    /// options of this bar.
+    #[must_use]
+    pub fn as_root(&self) -> RootConfig {
+        let height = match self.size {
+            BarSize::Pixels(pixels) => pixels,
+            BarSize::Auto => BarSize::default_pixels(),
+        };
+        self.legacy_root
+            .clone()
+            .unwrap_or_default()
+            .with_name(self.module.clone())
+            .with_height(BarHeight::new(height))
+            .with_margin(self.margin)
+            .with_options(self.options.clone())
+    }
+}
+
+/// Setters used while a `[bar.<name>]` table is converted; every key is optional and defaults on
+/// its own, so each one is set on its own.
+impl BarConfig {
+    pub(crate) fn with_module(mut self, module: ModuleName) -> Self {
+        self.module = module;
+        self
+    }
+    pub(crate) const fn with_edge(mut self, edge: Edge) -> Self {
+        self.edge = edge;
+        self
+    }
+    pub(crate) const fn with_size(mut self, size: BarSize) -> Self {
+        self.size = size;
+        self
+    }
+    pub(crate) const fn with_length(mut self, length: BarLength) -> Self {
+        self.length = length;
+        self
+    }
+    pub(crate) const fn with_align(mut self, align: BarAlign) -> Self {
+        self.align = align;
+        self
+    }
+    pub(crate) const fn with_margin(mut self, margin: MarginConfig) -> Self {
+        self.margin = margin;
+        self
+    }
+    pub(crate) const fn with_layer(mut self, layer: BarLayer) -> Self {
+        self.layer = layer;
+        self
+    }
+    pub(crate) const fn with_order(mut self, order: i32) -> Self {
+        self.order = order;
+        self
+    }
+    pub(crate) const fn with_exclusive(mut self, exclusive: Exclusivity) -> Self {
+        self.exclusive = exclusive;
+        self
+    }
+    pub(crate) const fn with_visible(mut self, visible: Visibility) -> Self {
+        self.visible = visible;
+        self
+    }
+    pub(crate) const fn with_keyboard(mut self, keyboard: KeyboardMode) -> Self {
+        self.keyboard = keyboard;
+        self
+    }
+    pub(crate) fn with_dismiss(mut self, dismiss: Vec<DismissTrigger>) -> Self {
+        self.dismiss = dismiss;
+        self
+    }
+    pub(crate) fn with_monitors(mut self, monitors: Option<MonitorPatterns>) -> Self {
+        self.monitors = monitors;
+        self
+    }
+    pub(crate) fn with_options(mut self, options: ModuleOptions) -> Self {
+        self.options = options;
+        self
+    }
+    pub(crate) fn with_modules(mut self, modules: BTreeMap<String, ModuleOptions>) -> Self {
+        self.modules = modules;
+        self
+    }
+    pub(crate) fn with_popup(mut self, popup: ModuleOptions) -> Self {
+        self.popup = popup;
+        self
+    }
+    pub(crate) fn with_animation(mut self, animation: ModuleOptions) -> Self {
+        self.animation = animation;
+        self
+    }
+    pub(crate) fn with_rules(mut self, rules: Vec<ModuleOptions>) -> Self {
+        self.rules = rules;
+        self
+    }
+}
+
+/// Getters, one per key.
+impl BarConfig {
+    /// The bar's name.
+    #[must_use]
+    pub const fn name(&self) -> &BarName {
+        &self.name
+    }
+    /// The root module's script name, `bar` by default.
+    #[must_use]
+    pub const fn module(&self) -> &ModuleName {
+        &self.module
+    }
+    /// The edge the bar sits on.
+    #[must_use]
+    pub const fn edge(&self) -> Edge {
+        self.edge
+    }
+    /// The bar's thickness.
+    #[must_use]
+    pub const fn size(&self) -> BarSize {
+        self.size
+    }
+    /// The bar's extent along its edge.
+    #[must_use]
+    pub const fn length(&self) -> BarLength {
+        self.length
+    }
+    /// Where a shorter bar sits along its edge.
+    #[must_use]
+    pub const fn align(&self) -> BarAlign {
+        self.align
+    }
+    /// The margins of the bar's surface.
+    #[must_use]
+    pub const fn margin(&self) -> &MarginConfig {
+        &self.margin
+    }
+    /// The layer-shell layer.
+    #[must_use]
+    pub const fn layer(&self) -> BarLayer {
+        self.layer
+    }
+    /// The bar's place inside its layer; lower reserves its zone first.
+    #[must_use]
+    pub const fn order(&self) -> i32 {
+        self.order
+    }
+    /// Whether the bar reserves its space.
+    #[must_use]
+    pub const fn exclusive(&self) -> Exclusivity {
+        self.exclusive
+    }
+    /// Whether the bar is shown at start.
+    #[must_use]
+    pub const fn visible(&self) -> Visibility {
+        self.visible
+    }
+    /// How the bar takes keyboard focus.
+    #[must_use]
+    pub const fn keyboard(&self) -> KeyboardMode {
+        self.keyboard
+    }
+    /// What closes the bar.
+    #[must_use]
+    pub fn dismiss(&self) -> &[DismissTrigger] {
+        &self.dismiss
+    }
+    /// The output patterns the bar is limited to; `None` means every monitor.
+    #[must_use]
+    pub const fn monitors(&self) -> Option<&MonitorPatterns> {
+        self.monitors.as_ref()
+    }
+    /// The root module's options, slot lists included.
+    #[must_use]
+    pub const fn options(&self) -> &ModuleOptions {
+        &self.options
+    }
+    /// The options of this bar's instance of `module`, to merge over `[modules.<module>]`.
+    #[must_use]
+    pub fn module_options(&self, module: &str) -> Option<&ModuleOptions> {
+        self.modules.get(module)
+    }
+    /// The `[bar.<name>.popup]` overrides, untyped until #230.
+    #[must_use]
+    pub const fn popup(&self) -> &ModuleOptions {
+        &self.popup
+    }
+    /// The `[bar.<name>.animation]` table, untyped until #231.
+    #[must_use]
+    pub const fn animation(&self) -> &ModuleOptions {
+        &self.animation
+    }
+    /// The `[[bar.<name>.rule]]` tables in file order, untyped until #226.
+    #[must_use]
+    pub fn rules(&self) -> &[ModuleOptions] {
+        &self.rules
+    }
+}
