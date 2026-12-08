@@ -327,3 +327,38 @@ fn test_a_config_reload_keeps_what_the_bars_were_told_even_when_visible_changed(
         );
     });
 }
+
+/// Asks the app to hide `sites`, as the adapter does when Escape reaches a bar, and returns the
+/// states left on the hub.
+fn hide_at(sites: &[BarSite]) -> (BarStatesMap, bool) {
+    cranky_test_utils::block_on(async {
+        let (app, hub) = app_over(config(), bar_and_clock());
+        hub.monitor_scales_tx().send(scales()).unwrap();
+        app.reconcile_bar_states();
+        let mut changes = hub.bars_rx();
+        changes.borrow_and_update();
+
+        app.hide_bars_at(sites, &mut RecordingDisplay::new());
+
+        let published = changes.has_changed().unwrap();
+        (hub.bars_rx().borrow().clone(), published)
+    })
+}
+
+#[test]
+fn test_a_dismissal_hides_exactly_the_bar_on_the_output_that_asked() {
+    let (states, published) = hide_at(&[site("main", "DP-1")]);
+
+    assert!(published);
+    assert_eq!(states[&site("main", "DP-1")], state(Visibility::Hidden));
+    assert_eq!(states[&site("main", "DP-2")], state(Visibility::Shown));
+    assert_eq!(states[&site("side", "DP-1")], state(Visibility::Shown));
+}
+
+#[test]
+fn test_a_dismissal_of_a_bar_the_config_lacks_or_one_already_hidden_changes_nothing() {
+    let (states, published) = hide_at(&[site("gone", "DP-1"), site("drawer", "DP-1")]);
+
+    assert!(!published);
+    assert_eq!(states, seeded());
+}

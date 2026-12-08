@@ -165,7 +165,10 @@ impl<
             Queued::Layout(layout_event) => {
                 self.handle_layout_events(layout_event, display).await;
             }
-            Queued::Interface(ui_cmd) => self.handle_ui_commands(ui_cmd, sni).await,
+            Queued::Interface(ui_cmd) => {
+                let hides = self.handle_ui_commands(ui_cmd, sni).await;
+                self.hide_bars_at(&hides, display);
+            }
             Queued::System(sys_cmd) => {
                 self.handle_system_commands(sys_cmd, display);
                 self.ensure_active_adapters().await;

@@ -17,7 +17,7 @@
 # exclusive = true               # reserve the bar's space
 # visible = true                 # shown at start; false makes a bar `cranky bar show <name>` opens
 # keyboard = "none"              # "none", "on_demand" or "exclusive"
-# dismiss = []                   # "escape" and/or "focus_lost"; needs keyboard
+# dismiss = []                   # "escape"; needs keyboard ("focus_lost" is not supported yet, #256)
 # monitors = ["DP-*", "!DP-3"]   # output-name globs, "!" negates; unset means every monitor
 #
 # [bar.main.options]

@@ -18,6 +18,7 @@ const SET_SIZE: u16 = 0;
 const SET_ANCHOR: u16 = 1;
 const SET_EXCLUSIVE_ZONE: u16 = 2;
 const SET_MARGIN: u16 = 3;
+const SET_KEYBOARD_INTERACTIVITY: u16 = 4;
 const SET_EXCLUSIVE_EDGE: u16 = 9;
 /// `zwlr_layer_shell_v1.get_layer_surface`.
 const GET_LAYER_SURFACE: u16 = 0;
@@ -111,6 +112,7 @@ fn new_bar_is_anchored_sized_and_publishes_its_scale() {
         (layer_surface, SET_SIZE, [0, 30, 0, 0]),
         (layer_surface, SET_MARGIN, [0; 4]),
         (layer_surface, SET_EXCLUSIVE_ZONE, [30, 0, 0, 0]),
+        (layer_surface, SET_KEYBOARD_INTERACTIVITY, [0; 4]),
         (surface, COMMIT, [0; 4]),
     ];
     assert_eq!(sent_to(&fake, [surface, layer_surface]), expected);
@@ -184,6 +186,7 @@ fn vertical_bar_with_a_start_aligned_length_names_its_exclusive_edge() {
             (SET_SIZE, [30, 200, 0, 0]),
             (SET_MARGIN, [0; 4]),
             (SET_EXCLUSIVE_ZONE, [30, 0, 0, 0]),
+            (SET_KEYBOARD_INTERACTIVITY, [0; 4]),
             (SET_EXCLUSIVE_EDGE, [LEFT, 0, 0, 0]),
         ]
     );
@@ -202,7 +205,8 @@ fn free_overlay_bar_is_created_on_its_layer_and_reserves_nothing() {
     assert_eq!(sent[0], (SET_ANCHOR, [BOTTOM | LEFT | RIGHT, 0, 0, 0]));
     assert_eq!(sent[1], (SET_SIZE, [0, 30, 0, 0]));
     assert_eq!(sent[3], (SET_EXCLUSIVE_ZONE, [0; 4]));
-    assert_eq!(sent.len(), 4, "no exclusive edge for a zone of 0");
+    assert_eq!(sent[4], (SET_KEYBOARD_INTERACTIVITY, [0; 4]));
+    assert_eq!(sent.len(), 5, "no exclusive edge for a zone of 0");
 }
 
 /// A state with `outputs` (named DP-1... by their order of the global ids) and `bars` configured.

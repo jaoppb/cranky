@@ -213,6 +213,9 @@ fn log_caveats(spec: &BarSpec) {
     if spec.geometry.exclusive_edge() == ExclusiveEdge::Unsupported {
         log_unreserved_zone(spec);
     }
+    if BarGeometry::keyboard_fell_back(&spec.bar, spec.geometry.shell_version()) {
+        log_keyboard_fallback(spec);
+    }
 }
 
 /// Logs that the bar on `output` asks for `key`, which falls back until #228.
@@ -229,6 +232,18 @@ fn log_deferred_key(output: &str, key: &str) {
 fn log_unreserved_zone(spec: &BarSpec) {
     warn!(
         "bar on {} reserves no space: aligning to a corner needs zwlr_layer_shell_v1 version 5, found {}",
+        spec.name,
+        spec.geometry.shell_version()
+    );
+}
+
+/// Logs that `spec`'s bar asks for `keyboard = "on_demand"`, which a layer shell older than
+/// version 4 does not have, so the bar gets no keyboard focus.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_keyboard_fallback(spec: &BarSpec) {
+    warn!(
+        "bar on {} asks for keyboard = \"on_demand\", which needs zwlr_layer_shell_v1 version 4, found {}: using \"none\"",
         spec.name,
         spec.geometry.shell_version()
     );

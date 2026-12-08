@@ -3,8 +3,10 @@
 //!
 //! The only key acted on is Esc, which closes the popup holding keyboard focus, the same teardown
 //! a compositor `PopupDone` triggers, so its nested popups go with it. The compositor only focuses
-//! a popup that took an `xdg_popup` grab, so Esc works on exactly those; any other focus (the bar,
-//! a panel) is ignored.
+//! a popup that took an `xdg_popup` grab, so Esc closes those; when the bar holds the focus (or a
+//! panel), Esc closes the bar's popups and otherwise asks for the bar to be hidden
+//! (`bar_dismiss`). A keyboard `leave` is never acted on.
+use super::bar_dismiss::dismiss_bar_of;
 use super::dispatch_pointer::{
     handle_pointer_axis, handle_pointer_button, handle_pointer_enter, handle_pointer_leave,
     handle_pointer_motion, record_button_serial,
@@ -16,6 +18,7 @@ use cranky_render::layout_engine::domain::FloatingKind;
 use wayland_client::protocol::wl_keyboard::{KeyState, WlKeyboard};
 use wayland_client::protocol::wl_pointer::WlPointer;
 use wayland_client::protocol::wl_seat::WlSeat;
+use wayland_client::protocol::wl_surface::WlSurface;
 use wayland_client::protocol::{wl_keyboard, wl_pointer, wl_seat};
 use wayland_client::{Connection, Dispatch, QueueHandle, WEnum};
 
@@ -114,15 +117,21 @@ impl Dispatch<WlKeyboard, ()> for WaylandState {
     }
 }
 
-/// Closes the focused popup if `code` is Esc. Returns whether it did (the
-/// event handler ignores it; tests assert on it).
+/// Acts on `code` if it is Esc: closes the focused popup, else what the bar holding the focus
+/// closes or hides (see `bar_dismiss`). Returns whether it did anything (the event handler
+/// ignores it; tests assert on it).
 pub(super) fn handle_key(state: &mut WaylandState, code: u32) -> bool {
     if !state.keyboard.is_escape(code) {
         return false;
     }
-    let Some(focus) = state.keyboard.focus() else {
+    let Some(focus) = state.keyboard.focus().cloned() else {
         return false;
     };
+    close_focused_popup(state, &focus) || dismiss_bar_of(state, &focus)
+}
+
+/// Closes the popup `focus` is, if it is one. Returns whether it did.
+fn close_focused_popup(state: &mut WaylandState, focus: &WlSurface) -> bool {
     let popup = state
         .floating_surfaces
         .iter()
@@ -369,7 +378,7 @@ mod dispatch_keyboard_tests {
     }
 
     #[test]
-    fn esc_with_focus_on_a_panel_closes_nothing() {
+    fn esc_with_focus_on_a_panel_leaves_the_panel_open() {
         let fake = Fake::new();
         let mut state = nested(&fake);
         let panel =
@@ -378,8 +387,9 @@ mod dispatch_keyboard_tests {
         let surface = floating.surface.clone();
         state.floating_surfaces.insert(panel.clone(), floating);
         state.keyboard.set_focus(surface);
-        assert!(!handle_key(&mut state, ESC));
-        assert!(state.floating_surfaces.contains_key(&panel));
+        // The panel's bar closes the popups it has open; the panel is not one of them.
+        assert!(handle_key(&mut state, ESC));
+        assert_eq!(open(&state), vec![panel]);
     }
 
     #[test]

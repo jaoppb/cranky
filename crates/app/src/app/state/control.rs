@@ -7,7 +7,7 @@ use cranky_control::domain::{
     BarSelector, BarVerb, ControlCommand, ControlRequest, ErrorCode, ErrorReply, Reply,
 };
 use cranky_control::instances::{Answer, ModuleInstance, ModuleRole};
-use cranky_events::signals::BarStatesMap;
+use cranky_events::signals::{BarSite, BarStatesMap};
 use cranky_primitives::MonitorId;
 use cranky_primitives::{ModuleId, ModuleKey, ModuleName};
 use cranky_render::styling::domain::StyleSheetName;
@@ -55,6 +55,26 @@ impl<
                 let _ = planned.map(|commands| self.carry_out(commands, display));
             }
         }
+    }
+
+    /// Hides the bars at `sites`, as `cranky bar hide` would have: a key a bar's `dismiss` lists
+    /// asked for it. A site the config or the outputs no longer have changes nothing.
+    pub(super) fn hide_bars_at(&self, sites: &[BarSite], display: &mut impl DisplayServerPort) {
+        for site in sites {
+            self.hide_bar_at(site, display);
+        }
+    }
+
+    /// Hides the bar at `site`, if the config and the outputs still have it.
+    fn hide_bar_at(&self, site: &BarSite, display: &mut impl DisplayServerPort) {
+        let selector = BarSelector::new(
+            vec![site.bar().as_str().to_string()],
+            vec![site.output().as_str().to_string()],
+        );
+        let Ok(states) = self.plan_bars(BarVerb::Hide, &selector) else {
+            return;
+        };
+        self.apply_bar_states(states, display);
     }
 
     /// Runs `commands`, and renders once if any of them reloaded a module.

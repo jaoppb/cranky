@@ -61,6 +61,11 @@ impl BootChannels {
         &self.display_tx
     }
 
+    /// The sender of the UI channel, which the Wayland adapter also writes to.
+    pub(super) const fn ui_tx(&self) -> &mpsc::Sender<UiCommand> {
+        &self.ui_tx
+    }
+
     /// Hands the module senders, with `hub`, `surface_manager` and a tiny-skia canvas factory,
     /// to the module runtime and every receiver to the application, and gives back the system
     /// sender for the file watchers.
