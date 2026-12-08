@@ -1,0 +1,330 @@
+//! Where a bar's layer surface sits on its output and what it reserves there, worked out from the
+//! bar's config alone so every edge, length and alignment is testable without a compositor.
+use cranky_config::domain::{
+    BarAlign, BarConfig, BarLength, Edge, Exclusivity, MarginConfig, RootConfig,
+};
+use cranky_primitives::geometry::Size;
+use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::{
+    Anchor, ZwlrLayerSurfaceV1,
+};
+
+/// The first `zwlr_layer_shell_v1` version that has `set_exclusive_edge`.
+const EXCLUSIVE_EDGE_VERSION: u32 = 5;
+
+/// The length a bar's buffer starts at along an edge it fills, until its first configure.
+const INITIAL_LENGTH: u32 = 1920;
+
+/// How a bar tells the compositor which edge its exclusive zone belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ExclusiveEdge {
+    /// The anchors name one edge, or no zone is reserved, so the zone is unambiguous.
+    NotNeeded,
+    /// The zone belongs to this edge, named with `set_exclusive_edge`.
+    Named(Anchor),
+    /// The zone needs an edge named but the compositor's layer shell is older than version 5, so
+    /// it counts the zone as zero.
+    Unsupported,
+}
+
+/// The anchors, requested size, margins and exclusive zone of one bar's layer surface.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct BarGeometry {
+    anchor: Anchor,
+    width: u32,
+    height: u32,
+    margin: MarginConfig,
+    zone: i32,
+    exclusive_edge: ExclusiveEdge,
+    shell_version: u32,
+}
+
+impl BarGeometry {
+    /// The geometry of `bar` at the thickness and margin `root` gives it, on a layer shell of
+    /// `shell_version`.
+    pub(super) fn from_bar(bar: &BarConfig, root: &RootConfig, shell_version: u32) -> Self {
+        let thickness = root.height().value();
+        let margin = *root.margin();
+        let (width, height) = match edge_axis(bar.edge()) {
+            Axis::Horizontal => (extent(bar.length()), thickness),
+            Axis::Vertical => (thickness, extent(bar.length())),
+        };
+        let anchor = anchors(bar);
+        let zone = zone(bar, thickness, &margin);
+        Self {
+            anchor,
+            width,
+            height,
+            margin,
+            zone,
+            exclusive_edge: exclusive_edge(bar, zone, shell_version),
+            shell_version,
+        }
+    }
+
+    /// The layer-shell version this geometry was worked out for.
+    pub(super) const fn shell_version(&self) -> u32 {
+        self.shell_version
+    }
+
+    /// How the zone's edge is named, or why it cannot be.
+    pub(super) const fn exclusive_edge(&self) -> ExclusiveEdge {
+        self.exclusive_edge
+    }
+
+    /// The size a new buffer starts at: the requested size, with the axis the compositor sizes
+    /// at its initial length.
+    pub(super) const fn initial_size(&self) -> Size {
+        Size::new(initial(self.width), initial(self.height))
+    }
+
+    /// Anchors `layer_surface` and sizes it, with its margins and exclusive zone.
+    pub(super) fn apply(&self, layer_surface: &ZwlrLayerSurfaceV1) {
+        layer_surface.set_anchor(self.anchor);
+        layer_surface.set_size(self.width, self.height);
+        layer_surface.set_margin(
+            self.margin.top().value(),
+            self.margin.right().value(),
+            self.margin.bottom().value(),
+            self.margin.left().value(),
+        );
+        layer_surface.set_exclusive_zone(self.zone);
+        if let ExclusiveEdge::Named(edge) = self.exclusive_edge {
+            layer_surface.set_exclusive_edge(edge);
+        }
+    }
+}
+
+/// Which way a bar runs.
+enum Axis {
+    Horizontal,
+    Vertical,
+}
+
+const fn edge_axis(edge: Edge) -> Axis {
+    match edge {
+        Edge::Top | Edge::Bottom => Axis::Horizontal,
+        Edge::Left | Edge::Right => Axis::Vertical,
+    }
+}
+
+/// The size a bar asks for along its edge: its pixels, or 0 to let the compositor fill it. A
+/// percentage is #228 and fills like `"fill"` until then.
+const fn extent(length: BarLength) -> u32 {
+    match length {
+        BarLength::Pixels(pixels) => pixels,
+        BarLength::Fill | BarLength::Percent(_) => 0,
+    }
+}
+
+const fn initial(requested: u32) -> u32 {
+    if requested == 0 {
+        INITIAL_LENGTH
+    } else {
+        requested
+    }
+}
+
+const fn edge_anchor(edge: Edge) -> Anchor {
+    match edge {
+        Edge::Top => Anchor::Top,
+        Edge::Bottom => Anchor::Bottom,
+        Edge::Left => Anchor::Left,
+        Edge::Right => Anchor::Right,
+    }
+}
+
+/// The two ends of `edge`, in the order of its axis: left and right, or top and bottom.
+const fn ends(edge: Edge) -> (Anchor, Anchor) {
+    match edge_axis(edge) {
+        Axis::Horizontal => (Anchor::Left, Anchor::Right),
+        Axis::Vertical => (Anchor::Top, Anchor::Bottom),
+    }
+}
+
+/// The edge, plus both ends for a bar that fills it, or the one end a shorter bar aligns to.
+fn anchors(bar: &BarConfig) -> Anchor {
+    let edge = bar.edge();
+    let (start, end) = ends(edge);
+    let along = match (extent(bar.length()), bar.align()) {
+        (0, _) => start | end,
+        (_, BarAlign::Center) => Anchor::empty(),
+        (_, BarAlign::Start) => start,
+        (_, BarAlign::End) => end,
+    };
+    edge_anchor(edge) | along
+}
+
+/// Whether the anchors have a corner, so the zone's edge is ambiguous.
+fn is_cornered(bar: &BarConfig) -> bool {
+    extent(bar.length()) != 0 && bar.align() != BarAlign::Center
+}
+
+/// The thickness plus the margins on both sides across the edge, or 0 for a bar that reserves
+/// nothing.
+fn zone(bar: &BarConfig, thickness: u32, margin: &MarginConfig) -> i32 {
+    if bar.exclusive() == Exclusivity::Free {
+        return 0;
+    }
+    let across = match edge_axis(bar.edge()) {
+        Axis::Horizontal => margin.top().value().saturating_add(margin.bottom().value()),
+        Axis::Vertical => margin.left().value().saturating_add(margin.right().value()),
+    };
+    i32::try_from(thickness)
+        .unwrap_or(i32::MAX)
+        .saturating_add(across)
+}
+
+fn exclusive_edge(bar: &BarConfig, zone: i32, shell_version: u32) -> ExclusiveEdge {
+    if zone <= 0 || !is_cornered(bar) {
+        return ExclusiveEdge::NotNeeded;
+    }
+    if shell_version >= EXCLUSIVE_EDGE_VERSION {
+        return ExclusiveEdge::Named(edge_anchor(bar.edge()));
+    }
+    ExclusiveEdge::Unsupported
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cranky_config::domain::{AxisMargins, BarName, BarSize, MarginConfig, MarginOffset};
+    use cranky_primitives::geometry::BarHeight;
+
+    const THICKNESS: u32 = 30;
+
+    fn bar(edge: Edge, length: BarLength, align: BarAlign) -> BarConfig {
+        BarConfig::named(BarName::main())
+            .with_edge(edge)
+            .with_length(length)
+            .with_align(align)
+            .with_size(BarSize::Pixels(THICKNESS))
+    }
+
+    fn geometry_of(bar: &BarConfig, version: u32) -> BarGeometry {
+        let root = RootConfig::default().with_height(BarHeight::new(THICKNESS));
+        BarGeometry::from_bar(bar, &root, version)
+    }
+
+    fn fill(edge: Edge) -> BarGeometry {
+        geometry_of(&bar(edge, BarLength::Fill, BarAlign::Center), 5)
+    }
+
+    /// A horizontal bar anchors its edge and both ends, 30 high and left to the compositor along.
+    #[test]
+    fn test_a_filling_horizontal_bar_anchors_its_edge_and_both_ends() {
+        for (edge, edge_anchor) in [(Edge::Top, Anchor::Top), (Edge::Bottom, Anchor::Bottom)] {
+            let geometry = fill(edge);
+            assert_eq!(geometry.anchor, edge_anchor | Anchor::Left | Anchor::Right);
+            assert_eq!((geometry.width, geometry.height), (0, 30));
+            assert_eq!(geometry.zone, 30);
+            assert_eq!(geometry.exclusive_edge, ExclusiveEdge::NotNeeded);
+        }
+    }
+
+    /// A vertical bar anchors its edge and both ends, 30 wide and left to the compositor along.
+    #[test]
+    fn test_a_filling_vertical_bar_anchors_its_edge_and_both_ends() {
+        for (edge, edge_anchor) in [(Edge::Left, Anchor::Left), (Edge::Right, Anchor::Right)] {
+            let geometry = fill(edge);
+            assert_eq!(geometry.anchor, edge_anchor | Anchor::Top | Anchor::Bottom);
+            assert_eq!((geometry.width, geometry.height), (30, 0));
+            assert_eq!(geometry.zone, 30);
+            assert_eq!(geometry.exclusive_edge, ExclusiveEdge::NotNeeded);
+        }
+    }
+
+    /// A pixel length is the size along the edge, and `center` anchors the edge alone.
+    #[test]
+    fn test_a_centred_bar_anchors_only_its_edge() {
+        let horizontal = geometry_of(&bar(Edge::Top, BarLength::Pixels(400), BarAlign::Center), 5);
+        assert_eq!(horizontal.anchor, Anchor::Top);
+        assert_eq!((horizontal.width, horizontal.height), (400, 30));
+        let vertical = geometry_of(
+            &bar(Edge::Right, BarLength::Pixels(300), BarAlign::Center),
+            5,
+        );
+        assert_eq!(vertical.anchor, Anchor::Right);
+        assert_eq!((vertical.width, vertical.height), (30, 300));
+        assert_eq!(vertical.exclusive_edge, ExclusiveEdge::NotNeeded);
+    }
+
+    /// `start` is the left or top end of the edge, `end` the right or bottom one, and the zone
+    /// is then bound to the edge with `set_exclusive_edge`.
+    #[test]
+    fn test_start_and_end_anchor_a_corner_and_name_the_exclusive_edge() {
+        let cases = [
+            (Edge::Top, BarAlign::Start, Anchor::Top | Anchor::Left),
+            (Edge::Bottom, BarAlign::End, Anchor::Bottom | Anchor::Right),
+            (Edge::Left, BarAlign::Start, Anchor::Left | Anchor::Top),
+            (Edge::Right, BarAlign::End, Anchor::Right | Anchor::Bottom),
+        ];
+        for (edge, align, anchor) in cases {
+            let geometry = geometry_of(&bar(edge, BarLength::Pixels(200), align), 5);
+            assert_eq!(geometry.anchor, anchor, "{edge:?} {align:?}");
+            assert_eq!(geometry.zone, 30, "{edge:?} {align:?}");
+            let named = ExclusiveEdge::Named(edge_anchor(edge));
+            assert_eq!(geometry.exclusive_edge, named, "{edge:?} {align:?}");
+        }
+    }
+
+    /// Below layer-shell 5 the anchors stay as configured and the zone is flagged as not
+    /// reserved, rather than the bar moving.
+    #[test]
+    fn test_an_old_layer_shell_keeps_the_corner_and_flags_the_zone() {
+        let aligned = bar(Edge::Top, BarLength::Pixels(200), BarAlign::End);
+        let old = geometry_of(&aligned, 4);
+        assert_eq!(old.anchor, Anchor::Top | Anchor::Right);
+        assert_eq!(old.exclusive_edge, ExclusiveEdge::Unsupported);
+        assert_eq!(old.shell_version(), 4);
+        let free = geometry_of(&aligned.with_exclusive(Exclusivity::Free), 4);
+        assert_eq!(free.exclusive_edge, ExclusiveEdge::NotNeeded);
+    }
+
+    /// A bar that is not exclusive reserves nothing and needs no edge named.
+    #[test]
+    fn test_a_free_bar_reserves_no_zone() {
+        let free = bar(Edge::Left, BarLength::Pixels(200), BarAlign::Start)
+            .with_exclusive(Exclusivity::Free);
+        let geometry = geometry_of(&free, 5);
+        assert_eq!(geometry.zone, 0);
+        assert_eq!(geometry.exclusive_edge, ExclusiveEdge::NotNeeded);
+    }
+
+    /// The zone adds the margins across the edge: top and bottom for a horizontal bar, left and
+    /// right for a vertical one.
+    #[test]
+    fn test_the_zone_counts_the_margins_across_the_edge() {
+        let margin = MarginConfig::new(
+            AxisMargins::new(MarginOffset::new(1), MarginOffset::new(2)),
+            AxisMargins::new(MarginOffset::new(10), MarginOffset::new(20)),
+        );
+        let root = RootConfig::default()
+            .with_height(BarHeight::new(THICKNESS))
+            .with_margin(margin);
+        let zone_of = |edge| {
+            BarGeometry::from_bar(&bar(edge, BarLength::Fill, BarAlign::Center), &root, 5).zone
+        };
+        assert_eq!(zone_of(Edge::Top), 33);
+        assert_eq!(zone_of(Edge::Bottom), 33);
+        assert_eq!(zone_of(Edge::Left), 60);
+        assert_eq!(zone_of(Edge::Right), 60);
+    }
+
+    /// A percentage is #228: it fills until then.
+    #[test]
+    fn test_a_percentage_length_fills_until_it_is_supported() {
+        let percent = geometry_of(&bar(Edge::Top, BarLength::Percent(50.0), BarAlign::End), 5);
+        assert_eq!(percent.anchor, fill(Edge::Top).anchor);
+        assert_eq!(percent.width, 0);
+        assert_eq!(percent.exclusive_edge, ExclusiveEdge::NotNeeded);
+    }
+
+    /// The axis the compositor sizes starts at the initial length; the other keeps its size.
+    #[test]
+    fn test_the_initial_size_fills_only_the_unsized_axis() {
+        assert_eq!(fill(Edge::Top).initial_size(), Size::new(1920, 30));
+        assert_eq!(fill(Edge::Left).initial_size(), Size::new(30, 1920));
+        let sized = geometry_of(&bar(Edge::Top, BarLength::Pixels(400), BarAlign::Center), 5);
+        assert_eq!(sized.initial_size(), Size::new(400, 30));
+    }
+}

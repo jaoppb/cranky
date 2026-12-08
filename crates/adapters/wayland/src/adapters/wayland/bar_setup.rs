@@ -1,33 +1,32 @@
 //! A bar's layer surface: which outputs get one, how it is opened, and the
 //! geometry it reserves on its output.
+use super::bar_geometry::{BarGeometry, ExclusiveEdge};
 use super::state::{WaylandState, allocate_buffer, bound_global};
 use super::types::{ConfigureGate, WaylandBar};
 use crate::adapters::shm::ShmSource;
 use crate::ports::DisplayServerError;
-use cranky_config::domain::MarginConfig;
-use cranky_primitives::geometry::Size;
+use cranky_config::domain::{BarConfig, BarLayer, BarLength, BarSize};
 use std::collections::HashMap;
-use tracing::debug;
-use wayland_client::QueueHandle;
+use tracing::{debug, warn};
 use wayland_client::protocol::{
     wl_compositor::WlCompositor, wl_output::WlOutput, wl_surface::WlSurface,
 };
+use wayland_client::{Proxy, QueueHandle};
 use wayland_protocols_wlr::layer_shell::v1::client::{
     zwlr_layer_shell_v1::{Layer, ZwlrLayerShellV1},
-    zwlr_layer_surface_v1::{Anchor, ZwlrLayerSurfaceV1},
+    zwlr_layer_surface_v1::ZwlrLayerSurfaceV1,
 };
 
-/// The width a new bar's buffer starts at, until its first configure.
-const INITIAL_WIDTH: u32 = 1920;
-
-/// The bar an output is about to get: the output, its name and scale, and
-/// the configured height and margin.
+/// The bar an output is about to get: the output, its name and scale, the
+/// layer it is on and its geometry, and the settings it asks for that are not
+/// supported yet.
 struct BarSpec<'a> {
     output: &'a WlOutput,
     name: String,
     scale: i32,
-    height: u32,
-    margin: MarginConfig,
+    layer: Layer,
+    geometry: BarGeometry,
+    deferred: Vec<&'static str>,
 }
 
 /// The globals a bar is opened from.
@@ -46,11 +45,9 @@ impl WaylandState {
         let Some(spec) = self.bar_spec(output)? else {
             return Ok(());
         };
-        debug!(
-            "Creating bar for output: {} (height: {}, scale: {})",
-            spec.name, spec.height, spec.scale
-        );
+        log_creating(&spec);
         let bar = self.bar_globals()?.open_bar(&spec, queue_handle)?;
+        log_caveats(&spec);
         self.bars.push(bar);
         self.publish_scale(&spec.name, spec.scale);
         Ok(())
@@ -82,13 +79,16 @@ impl WaylandState {
         if info.name.is_empty() || self.bars.iter().any(|bar| bar.output_name == info.name) {
             return Ok(None);
         }
-        let root_config = self.hub.config_rx().borrow().root().clone();
+        let config = self.hub.config_rx().borrow().clone();
+        let bar = config.bars().running();
+        let version = self.layer_shell.as_ref().map_or(0, Proxy::version);
         Ok(Some(BarSpec {
             output,
             name: info.name.clone(),
             scale: info.scale,
-            height: root_config.height().value(),
-            margin: *root_config.margin(),
+            layer: layer_of(bar),
+            geometry: BarGeometry::from_bar(bar, config.root(), version),
+            deferred: deferred_keys(bar),
         }))
     }
 
@@ -112,25 +112,24 @@ impl BarGlobals<'_> {
         queue_handle: &QueueHandle<WaylandState>,
     ) -> Result<WaylandBar, DisplayServerError> {
         let (surface, layer_surface) = self.open_layer_surface(spec, queue_handle);
-        let size = Size::new(INITIAL_WIDTH, spec.height);
+        let size = spec.geometry.initial_size();
         let shm_buffer = allocate_buffer(self.shm, size, queue_handle)?;
         Ok(WaylandBar {
             output_name: spec.name.clone(),
             surface,
             layer_surface,
             shm_buffer,
-            width: INITIAL_WIDTH,
-            height: spec.height,
-            config_height: spec.height,
-            config_margin: spec.margin,
+            width: size.width(),
+            height: size.height(),
+            geometry: spec.geometry,
             scale: spec.scale,
             module_surfaces: HashMap::new(),
             configure: ConfigureGate::Pending,
         })
     }
 
-    /// A surface at `spec`'s scale with a top-layer surface anchored to the
-    /// top edge of `spec`'s output, sized and committed.
+    /// A surface at `spec`'s scale with a layer surface on `spec`'s layer,
+    /// placed and sized as its geometry says, and committed.
     fn open_layer_surface(
         &self,
         spec: &BarSpec<'_>,
@@ -141,35 +140,76 @@ impl BarGlobals<'_> {
         let layer_surface = self.layer_shell.get_layer_surface(
             &surface,
             Some(spec.output),
-            Layer::Top,
+            spec.layer,
             "cranky".to_string(),
             queue_handle,
             (),
         );
-        layer_surface.set_anchor(Anchor::Top | Anchor::Left | Anchor::Right);
-        apply_bar_geometry(&layer_surface, spec.height, &spec.margin);
+        spec.geometry.apply(&layer_surface);
         surface.commit();
         (surface, layer_surface)
     }
 }
 
-/// Sizes `layer_surface` to `height` with `margin` around it, and reserves
-/// both as its exclusive zone.
-pub(super) fn apply_bar_geometry(
-    layer_surface: &ZwlrLayerSurfaceV1,
-    height: u32,
-    margin: &MarginConfig,
-) {
-    layer_surface.set_size(0, height);
-    layer_surface.set_margin(
-        margin.top().value(),
-        margin.right().value(),
-        margin.bottom().value(),
-        margin.left().value(),
+/// The layer-shell layer `bar` is drawn on.
+const fn layer_of(bar: &BarConfig) -> Layer {
+    match bar.layer() {
+        BarLayer::Background => Layer::Background,
+        BarLayer::Bottom => Layer::Bottom,
+        BarLayer::Top => Layer::Top,
+        BarLayer::Overlay => Layer::Overlay,
+    }
+}
+
+/// The settings of `bar` that ask for what #228 adds and that fall back until then.
+fn deferred_keys(bar: &BarConfig) -> Vec<&'static str> {
+    let mut keys = Vec::new();
+    if bar.size() == BarSize::Auto {
+        keys.push("size = \"auto\" (drawn 30 pixels thick)");
+    }
+    if matches!(bar.length(), BarLength::Percent(_)) {
+        keys.push("a percentage length (drawn as \"fill\")");
+    }
+    keys
+}
+
+/// Logs the bar about to be opened on `spec`'s output.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_creating(spec: &BarSpec<'_>) {
+    debug!(
+        "Creating bar for output: {} (scale: {}, geometry: {:?})",
+        spec.name, spec.scale, spec.geometry
     );
-    let height_i32 = i32::try_from(height).unwrap_or(0);
-    let zone = height_i32
-        .saturating_add(margin.top().value())
-        .saturating_add(margin.bottom().value());
-    layer_surface.set_exclusive_zone(zone);
+}
+
+/// Warns about what `spec`'s bar asks for and cannot have yet: settings that
+/// fall back until #228, and an exclusive zone a layer shell older than
+/// version 5 cannot place.
+fn log_caveats(spec: &BarSpec<'_>) {
+    for key in &spec.deferred {
+        log_deferred_key(&spec.name, key);
+    }
+    if spec.geometry.exclusive_edge() == ExclusiveEdge::Unsupported {
+        log_unreserved_zone(spec);
+    }
+}
+
+/// Logs that the bar on `output` asks for `key`, which falls back until #228.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_deferred_key(output: &str, key: &str) {
+    warn!("bar on {output} uses {key}: not supported until #228");
+}
+
+/// Logs that `spec`'s bar reserves no space, because its corner alignment
+/// needs a layer shell of version 5.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_unreserved_zone(spec: &BarSpec<'_>) {
+    warn!(
+        "bar on {} reserves no space: aligning to a corner needs zwlr_layer_shell_v1 version 5, found {}",
+        spec.name,
+        spec.geometry.shell_version()
+    );
 }
