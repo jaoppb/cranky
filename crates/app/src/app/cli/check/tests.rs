@@ -85,6 +85,28 @@ fn test_a_broken_config_is_the_only_problem_reported() {
 }
 
 #[test]
+fn test_every_rule_the_bars_break_is_its_own_config_problem() {
+    let home = TestHome::new("check-bar-rules");
+    write(
+        &user_file(&home, "config.toml"),
+        "[bar.one]\nsize = 0\n[bar.two]\nkeyboard = \"exclusive\"\n",
+    );
+
+    let problems = problems(&home, &[]);
+
+    assert_eq!(
+        subjects(&problems),
+        [("config", "config"), ("config", "config")]
+    );
+    let messages: Vec<&str> = problems
+        .iter()
+        .map(|problem| problem["message"].as_str().unwrap())
+        .collect();
+    assert!(messages[0].contains("bar \"one\": size must be at least 1 pixel"));
+    assert!(messages[1].contains("bar \"two\": keyboard = \"exclusive\" needs \"escape\""));
+}
+
+#[test]
 fn test_a_config_named_with_the_option_that_is_missing_is_a_problem() {
     let home = TestHome::new("check-missing-config");
     let missing = home.path().join("nowhere.toml");
