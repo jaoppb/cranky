@@ -191,8 +191,14 @@ mod assets_dir_tests;
 #[cfg(test)]
 mod bar_tests;
 #[cfg(test)]
+mod calendar_widget_tests;
+#[cfg(test)]
+mod clock_widget_tests;
+#[cfg(test)]
 mod metrics_widget_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod time_table_tests;
+#[cfg(test)]
+mod workspace_widget_tests;

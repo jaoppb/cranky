@@ -1,7 +1,7 @@
 //! Tests of the built-in metrics widget, each one run against both the Lua and the Rhai script
 //! so the two stay mirrored.
 
-use super::tests::{get_test_env, init_builtin, render_on};
+use super::tests::{collect_texts, find_builtin, get_test_env, init_builtin, render_on};
 use cranky_config::domain::Config;
 use cranky_config::domain::MetricsConfig;
 use cranky_events::signals::{SignalHub, SignalKind};
@@ -9,7 +9,7 @@ use cranky_events::state::metrics::{
     DiskMetric, DiskName, DiskSpace, MemoryBytes, MetricsState, MountPoint, NetworkSpeed,
 };
 use cranky_primitives::ModuleOptions;
-use cranky_render::vdom::domain::{VNode, VNodeKind};
+use cranky_render::vdom::domain::{NodeTag, VNode, VNodeKind};
 
 /// What one item of the widget shows after its label.
 #[derive(Debug, PartialEq)]
@@ -207,5 +207,88 @@ fn test_numbers_round_to_one_decimal_lua_and_rhai() {
         let items = items_for(engine, state);
         assert_eq!(shown(&items, "RAM"), Some(&text("1.6 KB")), "{engine}");
         assert_eq!(shown(&items, "TMP"), Some(&text("45.1°C")), "{engine}");
+    }
+}
+
+/// Metrics at 50% CPU, 1 KiB of 2 KiB of memory used, no swap, disk or traffic, and 45 °C.
+fn sample_metrics_state() -> cranky_events::state::metrics::MetricsState {
+    use cranky_config::domain::{MetricsConfig, TemperatureMode};
+    use cranky_events::state::metrics::{
+        CpuMetrics, CpuUsage, CreateMetricsCommand, DeviceMetrics, MemoryBytes, MemoryMetrics,
+        MemoryUsage, MetricsState, NetworkMetrics, NetworkSpeed, RawSensor, SystemMetrics,
+        ThermalReadings,
+    };
+    let memory = MemoryMetrics::new(
+        MemoryUsage::new(MemoryBytes::new(1024), MemoryBytes::new(2048)),
+        MemoryUsage::new(MemoryBytes::new(0), MemoryBytes::new(0)),
+    );
+    let system = SystemMetrics::new(CpuMetrics::new(CpuUsage::new(50.0), vec![]), memory);
+    let network = NetworkMetrics::new(NetworkSpeed::new(0), NetworkSpeed::new(0));
+    let sensors = [RawSensor::new("k10temp Tctl", Some(45.0))];
+    let thermal = ThermalReadings::from_sensors(sensors, None, &TemperatureMode::Celsius);
+    let devices = DeviceMetrics::new(vec![], network, thermal);
+    MetricsState::new(CreateMetricsCommand::new(
+        system,
+        devices,
+        MetricsConfig::default(),
+    ))
+}
+
+#[test]
+fn test_find_module_systray_and_metrics_rhai() {
+    let env = get_test_env();
+    let systray_mod = find_builtin(&env, "systray", "rhai");
+    let mut metrics_mod = find_builtin(&env, "metrics", "rhai");
+    let hub = SignalHub::new(Config::default());
+    hub.metrics_tx().send(sample_metrics_state()).unwrap();
+    metrics_mod.refresh(&hub, &[SignalKind::Metrics]);
+
+    let _ = render_on(systray_mod.as_ref(), "DP-1");
+    let metrics_node = render_on(metrics_mod.as_ref(), "DP-1");
+    assert_eq!(metrics_node.tag(), NodeTag::Flex);
+}
+
+/// Renders the built-in metrics widget of `engine` with temperature on in Celsius and
+/// `temperature` as the sampled value, and returns every text it shows.
+fn render_metrics_texts(
+    engine: &str,
+    temperature: Option<cranky_events::state::metrics::Temperature>,
+) -> Vec<String> {
+    use cranky_config::domain::MetricsConfig;
+    use cranky_events::state::metrics::MetricsState;
+    let env = get_test_env();
+    let mut metrics_mod = init_builtin(&env, ("metrics", engine), ModuleOptions::default());
+    let hub = SignalHub::new(Config::default());
+    let config: MetricsConfig =
+        serde_json::from_value(serde_json::json!({ "temperature": "celsius" })).unwrap();
+    let metrics_state = MetricsState::default()
+        .with_temperature(temperature)
+        .with_config(config);
+    hub.metrics_tx().send(metrics_state).unwrap();
+    metrics_mod.refresh(&hub, &[SignalKind::Metrics]);
+
+    let mut texts = Vec::new();
+    collect_texts(&render_on(metrics_mod.as_ref(), "DP-1"), &mut texts);
+    texts
+}
+
+#[test]
+fn test_metrics_widget_shows_the_temperature_lua_and_rhai() {
+    for engine in ["lua", "rhai"] {
+        let texts = render_metrics_texts(
+            engine,
+            Some(cranky_events::state::metrics::Temperature::new(45.0)),
+        );
+        assert!(texts.contains(&"TMP".to_string()), "{engine}: {texts:?}");
+        assert!(texts.contains(&"45.0°C".to_string()), "{engine}: {texts:?}");
+    }
+}
+
+#[test]
+fn test_metrics_widget_shows_dashes_without_a_temperature_lua_and_rhai() {
+    for engine in ["lua", "rhai"] {
+        let texts = render_metrics_texts(engine, None);
+        assert!(texts.contains(&"TMP".to_string()), "{engine}: {texts:?}");
+        assert!(texts.contains(&"--°C".to_string()), "{engine}: {texts:?}");
     }
 }
