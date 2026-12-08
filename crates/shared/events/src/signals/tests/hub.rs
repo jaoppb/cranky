@@ -18,6 +18,35 @@ mod tests {
     use cranky_primitives::{ModuleId, MonitorId};
 
     #[test]
+    fn test_signal_hub_bars_propagation() {
+        use crate::signals::{BarSite, BarState};
+        use cranky_config::domain::Visibility;
+        use cranky_primitives::BarName;
+        let hub = SignalHub::new(Config::default());
+        let bars_rx = hub.bars_rx();
+        assert!(bars_rx.borrow().is_empty());
+        let site = BarSite::new(BarName::new("main").unwrap(), MonitorId::new("DP-1"));
+        let state = BarState::new(Visibility::Hidden);
+        hub.bars_tx()
+            .send(HashMap::from([(site.clone(), state)]))
+            .unwrap();
+        assert!(bars_rx.has_changed().unwrap());
+        assert_eq!(bars_rx.borrow().get(&site), Some(&state));
+    }
+
+    #[test]
+    fn test_bar_state_with_visibility_changes_only_visibility() {
+        use crate::signals::BarState;
+        use cranky_config::domain::Visibility;
+        let shown = BarState::new(Visibility::Shown);
+        assert_eq!(shown.visibility(), Visibility::Shown);
+        assert_eq!(
+            shown.with_visibility(Visibility::Hidden),
+            BarState::new(Visibility::Hidden)
+        );
+    }
+
+    #[test]
     fn test_signal_hub_config_propagation() {
         cranky_test_utils::block_on(async {
             let hub = SignalHub::new(Config::default());

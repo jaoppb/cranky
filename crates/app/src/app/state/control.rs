@@ -1,14 +1,19 @@
 //! What the application does with a command a client sent over the control socket.
 
 use super::CrankyApp;
+use super::bars::BarWorld;
 use crate::app::commands::SystemCommand;
-use cranky_control::domain::{ControlCommand, ControlRequest, ErrorCode, ErrorReply};
+use cranky_control::domain::{
+    BarSelector, BarVerb, ControlCommand, ControlRequest, ErrorCode, ErrorReply, Reply,
+};
 use cranky_control::instances::{Answer, ModuleInstance, ModuleRole};
+use cranky_events::signals::BarStatesMap;
+use cranky_primitives::MonitorId;
 use cranky_primitives::{ModuleId, ModuleKey, ModuleName};
 use cranky_render::styling::domain::StyleSheetName;
 use cranky_wayland::ports::DisplayServerPort;
 use std::collections::HashSet;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 
 /// The style sheet every module depends on; reloading it reloads every module.
 const BASE_SHEET: &str = "base";
@@ -35,20 +40,25 @@ impl<
         display: &mut impl DisplayServerPort,
     ) {
         let (command, reply) = request.into_parts();
-        if command == ControlCommand::ModuleInstances {
-            let _ = reply.send(Ok(Answer::Instances(self.module_instances())));
-            return;
+        match &command {
+            ControlCommand::ModuleInstances => {
+                let _ = reply.send(Ok(Answer::Instances(self.module_instances())));
+            }
+            ControlCommand::Bar(verb, selector) => {
+                let planned = self.plan_bars(*verb, selector);
+                answer(reply, &planned);
+                let _ = planned.map(|states| self.apply_bar_states(states, display));
+            }
+            _ => {
+                let planned = self.plan_control(&command);
+                answer(reply, &planned);
+                let _ = planned.map(|commands| self.carry_out(commands, display));
+            }
         }
-        let planned = self.plan_control(&command);
-        let _ = reply.send(
-            planned
-                .as_ref()
-                .map(|_commands| Answer::Done)
-                .map_err(Clone::clone),
-        );
-        let Ok(commands) = planned else {
-            return;
-        };
+    }
+
+    /// Runs `commands`, and renders once if any of them reloaded a module.
+    fn carry_out(&mut self, commands: Vec<SystemCommand>, display: &mut impl DisplayServerPort) {
         let deps = self.deps.clone();
         let mut needs_render = false;
         for system_command in commands {
@@ -59,10 +69,54 @@ impl<
         }
     }
 
+    /// Publishes `states` and lets the display server map and unmap the bars at once.
+    fn apply_bar_states(&self, states: BarStatesMap, display: &mut impl DisplayServerPort) {
+        self.publish_bar_states(states);
+        let _ = display.dispatch_pending();
+        let _ = display.flush();
+    }
+
+    /// The outputs Wayland announced, sorted so a plan does not depend on the map order.
+    fn known_outputs(&self) -> Vec<MonitorId> {
+        let mut outputs: Vec<MonitorId> = self
+            .hub()
+            .monitor_scales_rx()
+            .borrow()
+            .keys()
+            .cloned()
+            .collect();
+        outputs.sort_by(|left, right| left.as_str().cmp(right.as_str()));
+        outputs
+    }
+
+    /// What `verb` does to the bars `selector` names, or why it names nothing.
+    fn plan_bars(&self, verb: BarVerb, selector: &BarSelector) -> Result<BarStatesMap, ErrorReply> {
+        let outputs = self.known_outputs();
+        let current = self.hub().bars_rx().borrow().clone();
+        BarWorld::new(self.read_model.config(), &outputs, &current).plan(verb, selector)
+    }
+
+    /// Brings the published bar states in line with the config and the outputs that exist.
+    pub(super) fn reconcile_bar_states(&self) {
+        let outputs = self.known_outputs();
+        let current = self.hub().bars_rx().borrow().clone();
+        let states = BarWorld::new(self.read_model.config(), &outputs, &current).reconcile();
+        self.publish_bar_states(states);
+    }
+
+    /// Publishes `states` as the state of every bar, waking the readers only when it changed.
+    ///
+    /// Every change to which bars are shown goes through here.
+    fn publish_bar_states(&self, states: BarStatesMap) {
+        self.hub()
+            .bars_tx()
+            .send_if_modified(|published| replace_if_different(published, states));
+    }
+
     /// The system commands that carry out `command`, or the reason it names nothing loaded.
     fn plan_control(&self, command: &ControlCommand) -> Result<Vec<SystemCommand>, ErrorReply> {
         match command {
-            ControlCommand::ModuleInstances => Ok(Vec::new()),
+            ControlCommand::ModuleInstances | ControlCommand::Bar(..) => Ok(Vec::new()),
             ControlCommand::ModuleReload(None) => Ok(self.reload_every_module_commands()),
             ControlCommand::ModuleReload(Some(name)) => self.reload_module_commands(name),
             ControlCommand::StyleReload(None) => self.reload_style_commands(BASE_SHEET),
@@ -91,7 +145,7 @@ impl<
             .filter(|(_monitor, sizes)| sizes.contains_key(&id))
             .map(|(monitor, _sizes)| monitor.as_str().to_owned())
             .collect();
-        outputs.sort();
+        outputs.sort_by(|left, right| left.as_str().cmp(right.as_str()));
         let role = if model.root_modules().get(key.bar()) == Some(&id) {
             ModuleRole::Root
         } else {
@@ -142,4 +196,23 @@ impl<
         }
         Ok(vec![SystemCommand::ReloadStyle(sheet)])
     }
+}
+
+/// Answers the client with `Done` when `planned` stands, else with its error.
+fn answer<T>(reply: oneshot::Sender<Reply>, planned: &Result<T, ErrorReply>) {
+    let _ = reply.send(
+        planned
+            .as_ref()
+            .map(|_planned| Answer::Done)
+            .map_err(Clone::clone),
+    );
+}
+
+/// Makes `published` equal `states`, and says whether that changed it.
+fn replace_if_different(published: &mut BarStatesMap, states: BarStatesMap) -> bool {
+    if *published == states {
+        return false;
+    }
+    *published = states;
+    true
 }

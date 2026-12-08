@@ -16,9 +16,9 @@ pub mod wire;
 use crate::adapters::shm::{ShmBuffer, ShmSource};
 use crate::adapters::wayland::bar_geometry::BarGeometry;
 use crate::adapters::wayland::state::WaylandState;
-use crate::adapters::wayland::types::{ConfigureGate, FloatingSurface, WaylandBar};
+use crate::adapters::wayland::types::{ConfigureGate, FloatingSurface, Resume, WaylandBar};
 use crate::composite::CompositeLayers;
-use cranky_config::domain::{BarConfig, BarLayer, BarSize};
+use cranky_config::domain::{BarConfig, BarLayer, BarSize, Visibility};
 use cranky_primitives::geometry::Size;
 use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::{BarName, ModuleId, MonitorId};
@@ -37,6 +37,7 @@ use wayland_protocols::xdg::shell::client::xdg_wm_base::XdgWmBase;
 use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_shell_v1::{
     Layer, ZwlrLayerShellV1,
 };
+use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::ZwlrLayerSurfaceV1;
 
 pub(crate) struct Fake {
     server: UnixStream,
@@ -163,14 +164,7 @@ impl Fake {
     pub(crate) fn bar_of(&self, site: (BarName, &str), scale: i32) -> WaylandBar {
         let (bar, name) = site;
         let surface = self.compositor.create_surface(&self.queue_handle, ());
-        let layer_surface = self.layer_shell.get_layer_surface(
-            &surface,
-            None,
-            Layer::Top,
-            "cranky".to_string(),
-            &self.queue_handle,
-            (),
-        );
+        let layer_surface = self.layer_surface_of(&surface);
         WaylandBar {
             bar_name: bar,
             output_name: name.to_string(),
@@ -185,7 +179,18 @@ impl Fake {
             scale,
             module_surfaces: HashMap::new(),
             configure: ConfigureGate::Configured,
+            visibility: Visibility::Shown,
+            held: HashMap::new(),
+            resume: Resume::Nothing,
         }
+    }
+
+    /// A layer surface on the top layer for `surface`, on no particular output.
+    fn layer_surface_of(&self, surface: &WlSurface) -> ZwlrLayerSurfaceV1 {
+        let namespace = "cranky".to_string();
+        let layer = Layer::Top;
+        let shell = &self.layer_shell;
+        shell.get_layer_surface(surface, None, layer, namespace, &self.queue_handle, ())
     }
 }
 

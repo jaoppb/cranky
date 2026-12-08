@@ -20,6 +20,60 @@ pub enum ControlCommand {
     StyleReload(Option<String>),
     /// `cranky module instances`; answered with the instances the bar runs.
     ModuleInstances,
+    /// `cranky bar hide|show|toggle [<name>...] [--monitor <output>]...`.
+    Bar(BarVerb, BarSelector),
+}
+
+/// What a `cranky bar` command does to the bars it selects.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BarVerb {
+    /// Unmaps the selected bars.
+    Hide,
+    /// Maps the selected bars.
+    Show,
+    /// Hides every selected bar if any is shown, otherwise shows them all.
+    Toggle,
+}
+
+impl BarVerb {
+    /// The verb as the command line and the wire spell it.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Hide => "hide",
+            Self::Show => "show",
+            Self::Toggle => "toggle",
+        }
+    }
+}
+
+/// The bars and outputs a `cranky bar` command targets.
+///
+/// No name means the bars configured to be shown; no output means every output.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BarSelector {
+    names: Vec<String>,
+    monitors: Vec<String>,
+}
+
+impl BarSelector {
+    /// A selector of the bars `names` on the outputs `monitors`.
+    #[must_use]
+    pub const fn new(names: Vec<String>, monitors: Vec<String>) -> Self {
+        Self { names, monitors }
+    }
+
+    /// The bar names; empty when none was given.
+    #[must_use]
+    pub fn names(&self) -> &[String] {
+        &self.names
+    }
+
+    /// The output names; empty when none was given.
+    #[must_use]
+    pub fn monitors(&self) -> &[String] {
+        &self.monitors
+    }
 }
 
 impl ControlCommand {
@@ -30,14 +84,21 @@ impl ControlCommand {
             Self::ModuleReload(_) => "module.reload",
             Self::StyleReload(_) => "style.reload",
             Self::ModuleInstances => "module.instances",
+            Self::Bar(BarVerb::Hide, _) => "bar.hide",
+            Self::Bar(BarVerb::Show, _) => "bar.show",
+            Self::Bar(BarVerb::Toggle, _) => "bar.toggle",
         }
     }
 
-    /// The command that goes by the wire name `cmd`, with the target `name` from the request's
-    /// arguments; `None` when `cmd` is not a command this version knows.
+    /// The command that goes by the wire name `cmd`, with the target `name` and the bar
+    /// `selector` from the request's arguments; `None` when `cmd` is not a command this version
+    /// knows.
     #[must_use]
-    pub fn from_wire(cmd: &str, name: Option<String>) -> Option<Self> {
+    pub fn from_wire(cmd: &str, name: Option<String>, selector: BarSelector) -> Option<Self> {
         match cmd {
+            "bar.hide" => Some(Self::Bar(BarVerb::Hide, selector)),
+            "bar.show" => Some(Self::Bar(BarVerb::Show, selector)),
+            "bar.toggle" => Some(Self::Bar(BarVerb::Toggle, selector)),
             "module.reload" => Some(Self::ModuleReload(name)),
             "style.reload" => Some(Self::StyleReload(name)),
             "module.instances" => Some(Self::ModuleInstances),
@@ -50,7 +111,7 @@ impl ControlCommand {
     pub fn name(&self) -> Option<&str> {
         match self {
             Self::ModuleReload(name) | Self::StyleReload(name) => name.as_deref(),
-            Self::ModuleInstances => None,
+            Self::ModuleInstances | Self::Bar(..) => None,
         }
     }
 }
@@ -99,6 +160,10 @@ pub enum ErrorCode {
     UnknownModule,
     /// The named style sheet is not used by any loaded module.
     UnknownStyle,
+    /// The named bar is not configured.
+    UnknownBar,
+    /// The named output is not one the bar knows.
+    UnknownMonitor,
     /// The system command queue is full, or the bar is shutting down.
     Busy,
 }
@@ -113,6 +178,8 @@ impl ErrorCode {
             Self::UnknownCommand => "unknown_command",
             Self::UnknownModule => "unknown_module",
             Self::UnknownStyle => "unknown_style",
+            Self::UnknownBar => "unknown_bar",
+            Self::UnknownMonitor => "unknown_monitor",
             Self::Busy => "busy",
         }
     }
@@ -184,16 +251,35 @@ struct RawRequest {
 #[derive(Deserialize, Default)]
 struct RawArgs {
     name: Option<String>,
+    #[serde(default)]
+    names: Vec<String>,
+    #[serde(default)]
+    monitors: Vec<String>,
 }
 
 /// The request line for `command`, newline included.
 #[must_use]
 pub fn encode_request(command: &ControlCommand) -> String {
-    let args = command
-        .name()
-        .map_or_else(|| json!({}), |name| json!({ "name": name }));
+    let args = match command {
+        ControlCommand::Bar(_, selector) => bar_args(selector),
+        _ => command
+            .name()
+            .map_or_else(|| json!({}), |name| json!({ "name": name })),
+    };
     let request = json!({ "v": VERSION, "cmd": command.wire_name(), "args": args });
     format!("{request}\n")
+}
+
+/// The arguments of a bar command: the lists the selector holds, left out when empty.
+fn bar_args(selector: &BarSelector) -> Value {
+    let mut args = serde_json::Map::new();
+    if !selector.names().is_empty() {
+        args.insert("names".to_owned(), json!(selector.names()));
+    }
+    if !selector.monitors().is_empty() {
+        args.insert("monitors".to_owned(), json!(selector.monitors()));
+    }
+    Value::Object(args)
 }
 
 /// The command a request line carries.
@@ -217,7 +303,8 @@ pub fn decode_request(line: &[u8]) -> Result<ControlCommand, ErrorReply> {
     }
     let request = RawRequest::deserialize(value)
         .map_err(|error| ErrorReply::new(ErrorCode::BadRequest, format!("bad request: {error}")))?;
-    ControlCommand::from_wire(&request.cmd, request.args.name).ok_or_else(|| {
+    let selector = BarSelector::new(request.args.names, request.args.monitors);
+    ControlCommand::from_wire(&request.cmd, request.args.name, selector).ok_or_else(|| {
         ErrorReply::new(
             ErrorCode::UnknownCommand,
             format!("unknown command {:?}", request.cmd),
@@ -261,17 +348,24 @@ mod command_tests {
     #[test]
     fn test_a_wire_name_maps_back_to_its_command() {
         let command = ControlCommand::StyleReload(Some("bar".to_string()));
-        let parsed = ControlCommand::from_wire(command.wire_name(), Some("bar".to_string()));
+        let parsed = ControlCommand::from_wire(
+            command.wire_name(),
+            Some("bar".to_string()),
+            BarSelector::default(),
+        );
         assert_eq!(parsed, Some(command));
         assert_eq!(
-            ControlCommand::from_wire("module.reload", None),
+            ControlCommand::from_wire("module.reload", None, BarSelector::default()),
             Some(ControlCommand::ModuleReload(None))
         );
     }
 
     #[test]
     fn test_an_unknown_wire_name_is_no_command() {
-        assert_eq!(ControlCommand::from_wire("bar.hide", None), None);
+        assert_eq!(
+            ControlCommand::from_wire("drawer.hide", None, BarSelector::default()),
+            None
+        );
     }
 
     #[test]
@@ -354,7 +448,7 @@ mod wire_tests {
 
     #[test]
     fn test_a_command_from_a_later_version_is_unknown() {
-        assert_eq!(code_of(r#"{"v":1,"cmd":"bar.hide"}"#), "unknown_command");
+        assert_eq!(code_of(r#"{"v":1,"cmd":"drawer.hide"}"#), "unknown_command");
     }
 
     #[test]
@@ -403,10 +497,73 @@ mod wire_tests {
 
     #[test]
     fn test_a_reply_with_a_code_from_a_newer_bar_is_kept() {
-        let line = br#"{"ok":false,"error":{"code":"unknown_drawer","message":"no drawer"}}"#;
+        let line = br#"{"ok":false,"error":{"code":"unknown_gadget","message":"no gadget"}}"#;
         let reply = decode_reply(line).unwrap().unwrap_err();
-        assert_eq!(reply.code(), "unknown_drawer");
-        assert_eq!(reply.message(), "no drawer");
+        assert_eq!(reply.code(), "unknown_gadget");
+        assert_eq!(reply.message(), "no gadget");
+    }
+
+    #[test]
+    fn test_the_bar_error_codes_go_by_their_wire_names() {
+        for (code, wire) in [
+            (ErrorCode::UnknownBar, "unknown_bar"),
+            (ErrorCode::UnknownMonitor, "unknown_monitor"),
+        ] {
+            let reply: Reply = Err(ErrorReply::new(code, "nothing"));
+            let line = encode_reply(&reply);
+            assert!(line.contains(wire), "{line}");
+            assert_eq!(decode_reply(line.as_bytes()), Some(reply));
+        }
+    }
+
+    fn selector(names: &[&str], monitors: &[&str]) -> BarSelector {
+        let owned = |list: &[&str]| list.iter().map(|item| (*item).to_owned()).collect();
+        BarSelector::new(owned(names), owned(monitors))
+    }
+
+    #[test]
+    fn test_a_bar_request_round_trips_with_every_verb_and_selector() {
+        let selectors = [
+            selector(&[], &[]),
+            selector(&["drawer"], &[]),
+            selector(&[], &["DP-1", "HDMI-A-1"]),
+            selector(&["main", "drawer"], &["DP-1"]),
+        ];
+        let verbs = [BarVerb::Hide, BarVerb::Show, BarVerb::Toggle];
+        let commands = verbs.iter().flat_map(|verb| {
+            selectors
+                .iter()
+                .map(|chosen| ControlCommand::Bar(*verb, chosen.clone()))
+        });
+        for command in commands {
+            let line = encode_request(&command);
+            assert_eq!(decode_request(line.trim_end().as_bytes()), Ok(command));
+        }
+    }
+
+    #[test]
+    fn test_a_bar_request_has_the_documented_shape() {
+        let command = ControlCommand::Bar(BarVerb::Toggle, selector(&["drawer"], &["DP-1"]));
+        let value: Value = serde_json::from_str(&encode_request(&command)).unwrap();
+        assert_eq!(
+            value,
+            json!({"v": 1, "cmd": "bar.toggle", "args": {"names": ["drawer"], "monitors": ["DP-1"]}})
+        );
+        let bare = ControlCommand::Bar(BarVerb::Hide, BarSelector::default());
+        let value: Value = serde_json::from_str(&encode_request(&bare)).unwrap();
+        assert_eq!(value, json!({"v": 1, "cmd": "bar.hide", "args": {}}));
+    }
+
+    #[test]
+    fn test_a_bar_request_without_args_selects_nothing_in_particular() {
+        assert_eq!(
+            decode_request(br#"{"v":1,"cmd":"bar.show"}"#),
+            Ok(ControlCommand::Bar(BarVerb::Show, BarSelector::default()))
+        );
+        assert_eq!(
+            code_of(r#"{"v":1,"cmd":"bar.show","args":{"names":"main"}}"#),
+            "bad_request"
+        );
     }
 
     #[test]

@@ -567,7 +567,7 @@ mod server_tests {
             .await;
             assert_answers(
                 &paths,
-                b"{\"v\":1,\"cmd\":\"bar.hide\"}\n",
+                b"{\"v\":1,\"cmd\":\"drawer.hide\"}\n",
                 "unknown_command",
             )
             .await;

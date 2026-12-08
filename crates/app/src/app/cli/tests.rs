@@ -1,5 +1,6 @@
 use super::*;
 use clap::error::ErrorKind;
+use cranky_control::domain::{BarSelector, BarVerb};
 use std::path::Path;
 
 fn parse(args: &[&str]) -> Cli {
@@ -35,6 +36,55 @@ fn test_reload_commands_name_their_target_or_none() {
         parse(&["style", "reload", "base"]).command(),
         &control(ControlCommand::StyleReload(Some("base".to_string())))
     );
+}
+
+fn bar_command(verb: BarVerb, names: &[&str], monitors: &[&str]) -> Command {
+    let owned = |list: &[&str]| list.iter().map(|item| (*item).to_owned()).collect();
+    Command::Control(ControlCommand::Bar(
+        verb,
+        BarSelector::new(owned(names), owned(monitors)),
+    ))
+}
+
+#[test]
+fn test_bar_commands_carry_their_verb_and_names() {
+    assert_eq!(
+        parse(&["bar", "hide"]).command(),
+        &bar_command(BarVerb::Hide, &[], &[])
+    );
+    assert_eq!(
+        parse(&["bar", "show", "drawer"]).command(),
+        &bar_command(BarVerb::Show, &["drawer"], &[])
+    );
+}
+
+#[test]
+fn test_bar_commands_carry_their_repeatable_outputs() {
+    let args = [
+        "bar",
+        "toggle",
+        "main",
+        "drawer",
+        "--monitor",
+        "DP-1",
+        "--monitor",
+        "HDMI-A-1",
+    ];
+    assert_eq!(
+        parse(&args).command(),
+        &bar_command(BarVerb::Toggle, &["main", "drawer"], &["DP-1", "HDMI-A-1"])
+    );
+    assert_eq!(
+        parse(&["bar", "hide", "--monitor", "DP-1"]).command(),
+        &bar_command(BarVerb::Hide, &[], &["DP-1"])
+    );
+}
+
+#[test]
+fn test_there_is_no_drawer_group_and_a_bar_needs_its_verb() {
+    assert_eq!(usage_error(&["drawer", "hide"]).exit_code(), 2);
+    assert_eq!(usage_error(&["bar"]).exit_code(), 2);
+    assert_eq!(usage_error(&["bar", "fly"]).exit_code(), 2);
 }
 
 #[test]

@@ -77,23 +77,33 @@ impl Dispatch<ZwlrLayerSurfaceV1, ()> for WaylandState {
 
 /// Opens the configure gate of the bar `configure` is for; a size the
 /// compositor chose then becomes the bar's, with a buffer of that size, and
-/// asks for a render.
+/// asks for a render. The frames the bar held meanwhile are attached.
 fn on_layer_surface_configure(
     state: &mut WaylandState,
     configure: &LayerConfigure<'_>,
     queue_handle: &QueueHandle<WaylandState>,
 ) {
-    let Some(bar) = state
+    if let Some(index) = open_gate(state, configure, queue_handle) {
+        state.attach_held_frames(index, queue_handle);
+    }
+}
+
+/// Opens the gate of the bar `configure` is for and gives it the size it carries; the index of
+/// that bar, or `None` when no bar owns the layer surface.
+fn open_gate(
+    state: &mut WaylandState,
+    configure: &LayerConfigure<'_>,
+    queue_handle: &QueueHandle<WaylandState>,
+) -> Option<usize> {
+    let index = state
         .bars
-        .iter_mut()
-        .find(|bar| &bar.layer_surface == configure.layer_surface)
-    else {
-        return;
-    };
+        .iter()
+        .position(|bar| &bar.layer_surface == configure.layer_surface)?;
+    let bar = state.bars.get_mut(index)?;
     bar.configure.mark_configured();
     let (width, height) = (configure.size.width(), configure.size.height());
     if width == 0 || height == 0 {
-        return;
+        return Some(index);
     }
     let old_size = (bar.width, bar.height);
     (bar.width, bar.height) = (width, height);
@@ -106,6 +116,7 @@ fn on_layer_surface_configure(
         reallocate_bar_buffer(bar, source, queue_handle);
     }
     state.request_render();
+    Some(index)
 }
 
 /// Gives `bar` a buffer of its new size from `source`, keeping the old one

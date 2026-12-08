@@ -118,6 +118,23 @@ impl ShmBuffer {
         self.height
     }
 
+    /// The buffer holding the frame attached last, which stays intact until the next frame is
+    /// drawn into the other slot and handed over.
+    #[must_use]
+    pub(crate) fn front_buffer(&self) -> &wayland_client::protocol::wl_buffer::WlBuffer {
+        let front = 1usize.saturating_sub(self.back_index);
+        self.slots
+            .get(front)
+            .map_or_else(|| self.slots[0].buffer(), BufferSlot::buffer)
+    }
+
+    /// Holds the front buffer until the compositor releases it: it was attached again.
+    pub(crate) fn mark_front_busy(&self) {
+        if let Some(slot) = self.slots.get(1usize.saturating_sub(self.back_index)) {
+            slot.mark_busy();
+        }
+    }
+
     pub(crate) fn swap_buffers(&mut self) {
         if let Some(slot) = self.slots.get(self.back_index) {
             slot.mark_busy();

@@ -18,6 +18,7 @@ use cranky_dbus::domain::DBusState;
 use cranky_primitives::geometry::Scale;
 use cranky_primitives::{ChildSizesMap, ModuleSite, MonitorId};
 
+use super::bar_state::BarStatesMap;
 use super::hyprland::HyprlandState;
 
 pub(crate) type ModuleSizesMap = HashMap<MonitorId, ChildSizesMap>;
@@ -53,6 +54,7 @@ pub struct SignalHub {
         watch::Sender<ModuleErrorsMap>,
         watch::Receiver<ModuleErrorsMap>,
     ),
+    bars: (watch::Sender<BarStatesMap>, watch::Receiver<BarStatesMap>),
 }
 
 impl SignalHub {
@@ -78,7 +80,21 @@ impl SignalHub {
             module_sizes: watch::channel(HashMap::new()),
             monitor_scales: watch::channel(HashMap::new()),
             module_errors: watch::channel(HashMap::new()),
+            // What the bars are doing, per bar and output; empty until the app seeds it.
+            bars: watch::channel(HashMap::new()),
         }
+    }
+
+    /// A sender that replaces the state of every placed bar.
+    #[must_use]
+    pub fn bars_tx(&self) -> watch::Sender<BarStatesMap> {
+        self.bars.0.clone()
+    }
+
+    /// A receiver that follows the state of every placed bar.
+    #[must_use]
+    pub fn bars_rx(&self) -> watch::Receiver<BarStatesMap> {
+        self.bars.1.clone()
     }
 
     /// A sender that replaces the table of errors the modules reported.

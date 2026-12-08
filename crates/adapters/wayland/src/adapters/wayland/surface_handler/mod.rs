@@ -7,7 +7,7 @@ use super::floating_surface::repaint;
 use super::state::{WaylandState, allocate_buffer};
 use crate::adapters::shm::{ShmBuffer, ShmSource};
 use crate::ports::DisplayServerError;
-use cranky_config::domain::PopupEmbed;
+use cranky_config::domain::{PopupEmbed, Visibility};
 use cranky_events::core::SurfaceKind;
 use cranky_module_runtime::ports::SurfaceParent;
 use cranky_render::layout_engine::domain::FloatingKind;
@@ -46,7 +46,13 @@ pub(super) fn handle_cmd(
     queue_handle: &QueueHandle<WaylandState>,
     cmd: &SurfaceCommand,
 ) -> Result<(), DisplayServerError> {
-    if state.shm.is_none() || bar_index(state, cmd).is_none() {
+    if state.shm.is_none() {
+        return Ok(());
+    }
+    let Some(index) = bar_index(state, cmd) else {
+        return Ok(());
+    };
+    if hold_for_later(state, index, cmd) {
         return Ok(());
     }
 
@@ -59,6 +65,22 @@ pub(super) fn handle_cmd(
         }
         Some(_) => handle_module_surface(state, queue_handle, cmd),
     }
+}
+
+/// Keeps `cmd`, the bar's own or a bar-embedded module's frame, when the bar at `index` cannot
+/// take it yet because it is hidden or has not been configured; says whether `cmd` was
+/// consumed. A frame for a popup of such a bar is dropped: its popups are closed.
+fn hold_for_later(state: &mut WaylandState, index: usize, cmd: &SurfaceCommand) -> bool {
+    let Some(bar) = state.bars.get_mut(index) else {
+        return false;
+    };
+    if bar.visibility == Visibility::Shown && bar.configure.is_configured() {
+        return false;
+    }
+    if matches!(cmd.parent(), None | Some(SurfaceParent::Bar)) {
+        bar.held.insert(cmd.module_id(), cmd.clone());
+    }
+    true
 }
 
 /// The index of `cmd`'s bar on its monitor, if that monitor has it.

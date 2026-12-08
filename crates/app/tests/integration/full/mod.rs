@@ -30,6 +30,7 @@ pub(crate) fn cases() -> Vec<Case> {
     vec![
         case!(full::shows_a_script_module),
         case!(full::runs_the_click_action_of_a_module),
+        case!(full::hides_and_shows_a_bar_by_command),
         case!(full::ends_on_sigterm),
         case!(full::focuses_a_second_client),
         case!(full::delivers_a_key_to_the_focused_client),
@@ -67,6 +68,46 @@ async fn runs_the_click_action_of_a_module() -> Outcome {
     devices.click()?;
     within("the click action to run", file_exists(&marker)).await?;
     app.stop().await
+}
+
+/// `cranky bar hide` takes the bar off the screen and `cranky bar show` brings back its frame, and
+/// a command naming a bar that does not exist is refused and changes nothing.
+async fn hides_and_shows_a_bar_by_command() -> Outcome {
+    let (_devices, _config, mut app) = started().await?;
+    let refused = app.command(&["bar", "hide", "nope"]).await?;
+    ensure(
+        || !refused.success(),
+        || "an unknown bar was accepted".to_string(),
+    )?;
+    shown_by(&mut app, &["bar", "show"]).await?;
+    hidden_by(&mut app, &["bar", "hide"]).await?;
+    shown_by(&mut app, &["bar", "show"]).await?;
+    hidden_by(&mut app, &["bar", "toggle", "main"]).await?;
+    app.stop().await
+}
+
+/// Runs `args`, which must be accepted, and waits until the bar has left the screen.
+async fn hidden_by(app: &mut RunningApp, args: &[&str]) -> Outcome {
+    accepted(app, args).await?;
+    app.until_bar_is_gone(PROBE, probe_height()?).await
+}
+
+/// Runs `args`, which must be accepted, and waits until the bar's frame is on screen.
+async fn shown_by(app: &mut RunningApp, args: &[&str]) -> Outcome {
+    accepted(app, args).await?;
+    app.until_bar_shows(PROBE, probe_height()?).await
+}
+
+async fn accepted(app: &RunningApp, args: &[&str]) -> Outcome {
+    let status = app.command(args).await?;
+    ensure(
+        || status.success(),
+        || format!("{args:?} ended with {status}"),
+    )
+}
+
+fn probe_height() -> Outcome<usize> {
+    usize::try_from(PROBE_HEIGHT).map_err(|_| crate::support::Failure::new("height"))
 }
 
 async fn file_exists(path: &Path) {

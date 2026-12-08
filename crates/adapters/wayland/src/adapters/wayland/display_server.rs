@@ -39,6 +39,7 @@ impl DisplayServerPort for WaylandAdapter {
             .dispatch_pending(&mut self.state)
             .map_err(|error| connection_failed(&error))?;
         self.create_bars_or_defer();
+        self.apply_bar_states_if_changed();
         Ok(())
     }
 
@@ -119,6 +120,15 @@ impl WaylandAdapter {
         let _ = self.config_rx.borrow_and_update();
         tracing::debug!("WaylandAdapter detected config change, recreating bars...");
         self.recreate_bars();
+    }
+
+    /// Maps or unmaps the bars when the published bar states changed since the last look.
+    fn apply_bar_states_if_changed(&mut self) {
+        let Ok(true) = self.state.bars_rx.has_changed() else {
+            return;
+        };
+        let states = self.state.bars_rx.borrow_and_update().clone();
+        self.state.apply_bar_states(&states);
     }
 
     /// Drops every bar and pointer route, then creates every bar of the new config on each output

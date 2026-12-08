@@ -121,7 +121,9 @@ impl BarConfig {
         self.margin = margin;
         self
     }
-    pub(crate) const fn with_visible(mut self, visible: Visibility) -> Self {
+    /// This bar with `visible` as the state it starts in.
+    #[must_use]
+    pub const fn with_visible(mut self, visible: Visibility) -> Self {
         self.visible = visible;
         self
     }

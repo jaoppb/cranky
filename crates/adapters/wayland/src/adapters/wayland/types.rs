@@ -1,9 +1,10 @@
 //! The surfaces the Wayland state keeps per output: bars, module subsurfaces and floating popups.
 use super::bar_geometry::BarGeometry;
+use super::command::SurfaceCommand;
 use super::floating_anchor::ChildPlacement;
 use crate::adapters::shm::ShmBuffer;
 use crate::composite::CompositeLayers;
-use cranky_config::domain::BarLayer;
+use cranky_config::domain::{BarLayer, Visibility};
 use cranky_primitives::geometry::{Position, Size};
 use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::{BarName, ModuleId};
@@ -98,6 +99,23 @@ pub(crate) struct WaylandBar {
     pub(crate) scale: i32,
     pub(crate) module_surfaces: HashMap<ModuleId, ModuleSurface>,
     pub(crate) configure: ConfigureGate,
+    /// Whether the bar is mapped; a hidden bar keeps its layer surface, unmapped.
+    pub(crate) visibility: Visibility,
+    /// The newest frame each of the bar's modules painted while the bar could not take it
+    /// (hidden, or waiting for a configure), attached when it can.
+    pub(crate) held: HashMap<ModuleId, SurfaceCommand>,
+    /// What the next configure puts on the surface before the held frames.
+    pub(crate) resume: Resume,
+}
+
+/// What a bar shows again when it is configured after being hidden.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Resume {
+    /// Nothing: the bar has never been hidden, or it already showed again.
+    #[default]
+    Nothing,
+    /// The frame attached before it was hidden, which nothing repaints for.
+    LastFrame,
 }
 
 pub(crate) struct ModuleSurface {
