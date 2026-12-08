@@ -3,7 +3,7 @@
 use crate::args::Selection;
 use crate::sandbox::{self, Sandbox};
 use crate::support::{Context, Failure, Outcome, ensure, say, within_for};
-use crate::{dbus, systray, wayland};
+use crate::{dbus, full, systray, wayland};
 use futures::future::select_all;
 use std::future::Future;
 use std::pin::Pin;
@@ -50,6 +50,7 @@ fn all() -> Vec<Case> {
     let mut cases = dbus::cases();
     cases.extend(systray::cases());
     cases.extend(wayland::cases());
+    cases.extend(full::cases());
     cases
 }
 
