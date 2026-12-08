@@ -56,7 +56,7 @@ pub(super) fn handle_cmd(
         return Ok(());
     }
 
-    let embed = state.hub.config_rx().borrow().popup().embed();
+    let embed = state.popup_config_for(cmd.bar(), cmd.monitor_id()).embed();
     match cmd.parent() {
         None => handle_bar_surface(state, queue_handle, cmd),
         Some(SurfaceParent::Floating(kind)) if embed == PopupEmbed::Composite => {

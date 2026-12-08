@@ -61,6 +61,16 @@ impl PopupConfig {
         }
     }
 
+    /// This config with the `offset` and `embed` of `over` where it sets them; `behavior` is kept.
+    #[must_use]
+    pub fn overridden_by(&self, over: &PopupOverride) -> Self {
+        Self {
+            behavior: self.behavior,
+            offset: over.offset().unwrap_or(self.offset),
+            embed: over.embed().unwrap_or(self.embed),
+        }
+    }
+
     /// How popups are grouped.
     #[must_use]
     pub const fn behavior(&self) -> PopupBehavior {
@@ -76,6 +86,43 @@ impl PopupConfig {
     /// How a module embedded in a popup is rendered.
     #[must_use]
     pub const fn embed(&self) -> PopupEmbed {
+        self.embed
+    }
+}
+
+/// The `offset` and `embed` a bar sets in `[bar.<name>.popup]` to replace the `[popup]` ones for
+/// its own popups; `behavior` is an exclusivity rule across bars, so a bar cannot override it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PopupOverride {
+    offset: Option<PopupOffset>,
+    embed: Option<PopupEmbed>,
+}
+
+impl PopupOverride {
+    /// An override that replaces `offset` and `embed` wherever they are set.
+    #[must_use]
+    pub const fn new(offset: Option<PopupOffset>, embed: Option<PopupEmbed>) -> Self {
+        Self { offset, embed }
+    }
+
+    /// This override with the `offset` and `embed` that `over` sets laid on top of it.
+    #[must_use]
+    pub fn overridden_by(&self, over: &Self) -> Self {
+        Self {
+            offset: over.offset.or(self.offset),
+            embed: over.embed.or(self.embed),
+        }
+    }
+
+    /// The gap and shift this override replaces the global offset with, if set.
+    #[must_use]
+    pub const fn offset(&self) -> Option<PopupOffset> {
+        self.offset
+    }
+
+    /// How this override embeds modules in place of the global way, if set.
+    #[must_use]
+    pub const fn embed(&self) -> Option<PopupEmbed> {
         self.embed
     }
 }

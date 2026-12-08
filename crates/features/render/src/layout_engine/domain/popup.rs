@@ -350,7 +350,7 @@ impl<'a> ActivePanel<'a> {
 mod tests {
     use super::*;
     use cranky_config::domain::PopupBehavior;
-    use cranky_primitives::{ModuleId, MonitorId};
+    use cranky_primitives::{BarName, ModuleId, MonitorId};
 
     #[test]
     fn test_popup_target_and_exclusivity() {
@@ -377,6 +377,25 @@ mod tests {
         assert_eq!(conflicts(PopupBehavior::PerMonitor), vec![p2_1.clone()]);
         // 4. Global (all other active popups conflict)
         assert_eq!(conflicts(PopupBehavior::Global), vec![p1_2, p2_1, p2_2]);
+    }
+
+    #[test]
+    fn test_popups_of_every_bar_count_for_global_and_per_monitor_but_per_module_is_per_instance() {
+        // The same module placed in two bars is two instances, so two module ids.
+        let screen = MonitorId::new("DP-1");
+        let side = BarName::new("side").expect("a valid bar name");
+        let in_main = PopupTarget::new(ModuleId::new(1), screen.clone());
+        let in_side = PopupTarget::new(ModuleId::new(2), screen).with_bar(side);
+        let active = vec![in_side.clone()];
+        let conflicts = |behavior| {
+            PopupExclusivity::compute_conflicts(&active, OpeningPopup::new(&in_main, &[]), behavior)
+        };
+
+        assert_eq!(conflicts(PopupBehavior::Global), vec![in_side.clone()]);
+        assert_eq!(conflicts(PopupBehavior::PerMonitor), vec![in_side]);
+        let none = Vec::<PopupTarget>::new();
+        assert_eq!(conflicts(PopupBehavior::PerModule), none);
+        assert_eq!(conflicts(PopupBehavior::PerModuleAndMonitor), none);
     }
 
     #[test]

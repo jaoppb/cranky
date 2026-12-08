@@ -17,6 +17,15 @@ function render(monitor)
 end
 "#;
 
+/// The script of a bar that hosts the built-in clock, whose click opens its calendar popup.
+const CLOCK_SCRIPT: &str = r#"function init() end
+function metadata() return { subscriptions = {}, styles = { "probe" } } end
+function refresh() end
+function render(monitor)
+	return ui.flex({ class = "root", children = { ui.module("clock") } })
+end
+"#;
+
 /// A throwaway `XDG_CONFIG_HOME` holding the probe module, inside the sandbox's runtime directory
 /// and so removed with it.
 #[derive(Debug)]
@@ -27,6 +36,20 @@ pub(crate) struct ConfigDir {
 impl ConfigDir {
     /// Writes a configuration whose bar is `height` pixels tall and `colour` from edge to edge.
     pub(crate) fn create(colour: Rgb, height: u32) -> Outcome<Self> {
+        let toml = format!("[root]\nname = \"{PROBE}\"\nheight = {height}\n");
+        Self::write(colour, &toml, SCRIPT)
+    }
+
+    /// Writes a configuration whose bar sits on the left edge, `thickness` pixels wide and
+    /// `colour`, hosting the built-in clock.
+    pub(crate) fn create_with_clock_on_the_left(colour: Rgb, thickness: u32) -> Outcome<Self> {
+        let toml =
+            format!("[bar.main]\nmodule = \"{PROBE}\"\nedge = \"left\"\nsize = {thickness}\n");
+        Self::write(colour, &toml, CLOCK_SCRIPT)
+    }
+
+    /// Writes `toml`, the probe's `script` and a style sheet painting it `colour`.
+    fn write(colour: Rgb, toml: &str, script: &str) -> Outcome<Self> {
         let runtime = std::env::var_os("XDG_RUNTIME_DIR").context("XDG_RUNTIME_DIR is not set")?;
         let home = Path::new(&runtime).join(format!("config-{}", std::process::id()));
         let config = Self { home };
@@ -35,14 +58,13 @@ impl ConfigDir {
             std::fs::create_dir_all(dir.join(part))
                 .context("create the configuration directory")?;
         }
-        let toml = format!("[root]\nname = \"{PROBE}\"\nheight = {height}\n");
-        let script = SCRIPT.replace("{marker}", &config.marker().to_string_lossy());
+        let script = script.replace("{marker}", &config.marker().to_string_lossy());
         let [red, green, blue] = colour;
         let style = format!(
             ".root {{ width: 100%; height: 100%; background-color: #{red:02x}{green:02x}{blue:02x}; }}\n"
         );
         for (file, content) in [
-            ("config.toml".to_string(), toml),
+            ("config.toml".to_string(), toml.to_string()),
             (format!("modules/{PROBE}.lua"), script),
             (format!("styles/{PROBE}.css"), style),
         ] {

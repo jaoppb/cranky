@@ -1,9 +1,11 @@
 //! Where a floating surface anchors: the parent it hangs from, the module bounds it is placed
 //! against and the conflicts with the surfaces already shown.
 use super::floating_lifecycle::{TeardownCause, teardown_floating};
+use super::popup_placement::PopupPlacement;
 use super::state::WaylandState;
 use super::tooltip_anchor::resolve_tooltip_anchor;
 use super::types::{ModuleSurface, WaylandBar};
+use cranky_config::domain::Visibility;
 use cranky_primitives::geometry::{Rect, Size};
 use cranky_primitives::{ModuleId, MonitorId};
 use cranky_render::layout_engine::domain::{
@@ -32,6 +34,8 @@ pub(super) struct AnchorInfo {
     pub(crate) anchor_w: i32,
     pub(crate) anchor_h: i32,
     pub(crate) target_monitor_id: MonitorId,
+    /// Which way the surface opens from the bar, and how its offset reads on screen.
+    pub(super) placement: PopupPlacement,
 }
 
 pub(super) fn handle_conflicts(
@@ -77,21 +81,27 @@ pub(super) fn resolve_anchor(state: &WaylandState, request: &ShowFloating) -> Op
 }
 
 /// Where a popup or panel owned by `target` anchors: on its module's place
-/// in the bar `target` names on its monitor, or in the floating surface it nests in.
+/// in the bar `target` names on its monitor, which must be shown, or in the floating surface it nests in.
 fn module_anchor(
     state: &WaylandState,
     request: &ShowFloating,
     target: &PopupTarget,
 ) -> Option<AnchorInfo> {
     let monitor = target.monitor_id();
-    let bar = state.bar_on(target.bar(), monitor)?;
+    let bar = state
+        .bar_on(target.bar(), monitor)
+        .filter(|bar| bar.visibility == Visibility::Shown)?;
     let (parent_role, placement) = match request.parent() {
         None => bar_parent(bar, target.module_id()),
         Some(parent_kind) => floating_parent(state, parent_kind, target.module_id())?,
     };
-    let bar_height = to_i32(bar.height);
-    let bounds = compute_module_bounds(placement, request.anchor_rect(), bar_height)
-        .spanning(anchor_extent(request), bar_height);
+    let (bar_width, bar_height) = (to_i32(bar.width), to_i32(bar.height));
+    let popup_placement = popup_placement(state, request, target);
+    let bounds = compute_module_bounds(placement, request.anchor_rect(), bar_height);
+    let bounds = match anchor_extent(request) {
+        AnchorExtent::Exact => bounds,
+        AnchorExtent::BarColumn => popup_placement.column(bounds, (bar_width, bar_height)),
+    };
     Some(AnchorInfo {
         bar_scale: bar.scale,
         parent_role,
@@ -100,7 +110,22 @@ fn module_anchor(
         anchor_w: bounds.width,
         anchor_h: bounds.height,
         target_monitor_id: monitor.clone(),
+        placement: popup_placement,
     })
+}
+
+/// How `request`'s surface opens from its bar: away from the bar's edge for a popup owned by a
+/// module of the bar itself, and as below a top bar for a panel or a popup nested in another
+/// floating surface.
+fn popup_placement(
+    state: &WaylandState,
+    request: &ShowFloating,
+    target: &PopupTarget,
+) -> PopupPlacement {
+    match anchor_extent(request) {
+        AnchorExtent::Exact => PopupPlacement::top(),
+        AnchorExtent::BarColumn => PopupPlacement::new(state.bar_edge(target.bar())),
+    }
 }
 
 /// A top-level popup's parent, `bar`'s layer surface, and where `module_id`
@@ -162,6 +187,7 @@ impl ChildPlacement {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
 pub(super) struct ModuleAnchorBounds {
     pub(super) x: i32,
     pub(super) y: i32,
@@ -179,21 +205,6 @@ pub(super) enum AnchorExtent {
     /// The bar-popup convention: a fixed-height column spanning the whole bar
     /// regardless of click position.
     BarColumn,
-}
-
-impl ModuleAnchorBounds {
-    /// These bounds at `extent`: unchanged when exact, else stretched to the
-    /// whole `bar_height` column from the top.
-    pub(super) const fn spanning(self, extent: AnchorExtent, bar_height: i32) -> Self {
-        match extent {
-            AnchorExtent::Exact => self,
-            AnchorExtent::BarColumn => Self {
-                y: 0,
-                height: bar_height,
-                ..self
-            },
-        }
-    }
 }
 
 /// Where a floating surface anchors on its parent, exactly: the child's
@@ -250,21 +261,25 @@ impl ModuleAnchorBounds {
 
 #[cfg(test)]
 mod tests {
-    use super::{AnchorExtent, ChildPlacement, compute_module_bounds, to_i32};
+    use super::{ChildPlacement, ModuleAnchorBounds, compute_module_bounds, to_i32};
+    use crate::adapters::wayland::popup_placement::PopupPlacement;
     use cranky_primitives::geometry::{Position, Rect, Size};
+
+    /// `bounds` stretched across the whole 24-high column of a top bar.
+    fn column(bounds: ModuleAnchorBounds) -> ModuleAnchorBounds {
+        PopupPlacement::top().column(bounds, (0, 24))
+    }
 
     #[test]
     fn precise_bounds_offset_anchor_rect_by_child_origin() {
         let placement = ChildPlacement::new(30, 10, Size::new(4, 4));
         let rect = Rect::new(Position::new(2, 3), Size::new(5, 6));
-        let bounds = compute_module_bounds(Some(placement), Some(rect), 24)
-            .spanning(AnchorExtent::Exact, 24);
+        let bounds = compute_module_bounds(Some(placement), Some(rect), 24);
         assert_eq!(
             (bounds.x, bounds.y, bounds.width, bounds.height),
             (32, 13, 5, 6)
         );
-        let bounds =
-            compute_module_bounds(Some(placement), None, 24).spanning(AnchorExtent::Exact, 24);
+        let bounds = compute_module_bounds(Some(placement), None, 24);
         assert_eq!(
             (bounds.x, bounds.y, bounds.width, bounds.height),
             (30, 10, 4, 4)
@@ -274,8 +289,7 @@ mod tests {
     #[test]
     fn bar_bounds_span_bar_height_from_top() {
         let placement = ChildPlacement::new(30, 10, Size::new(4, 4));
-        let bounds =
-            compute_module_bounds(Some(placement), None, 24).spanning(AnchorExtent::BarColumn, 24);
+        let bounds = column(compute_module_bounds(Some(placement), None, 24));
         assert_eq!(
             (bounds.x, bounds.y, bounds.width, bounds.height),
             (30, 0, 4, 24)
@@ -286,8 +300,7 @@ mod tests {
     fn bar_bounds_with_anchor_rect_keep_rect_x_and_span_bar_height() {
         let placement = ChildPlacement::new(30, 10, Size::new(4, 4));
         let rect = Rect::new(Position::new(2, 3), Size::new(5, 6));
-        let bounds = compute_module_bounds(Some(placement), Some(rect), 24)
-            .spanning(AnchorExtent::BarColumn, 24);
+        let bounds = column(compute_module_bounds(Some(placement), Some(rect), 24));
         assert_eq!(
             (bounds.x, bounds.y, bounds.width, bounds.height),
             (32, 0, 5, 24)
@@ -297,13 +310,12 @@ mod tests {
     #[test]
     fn bounds_without_placement_use_the_anchor_rect_alone() {
         let rect = Rect::new(Position::new(2, 3), Size::new(5, 6));
-        let bounds = compute_module_bounds(None, Some(rect), 24).spanning(AnchorExtent::Exact, 24);
+        let bounds = compute_module_bounds(None, Some(rect), 24);
         assert_eq!(
             (bounds.x, bounds.y, bounds.width, bounds.height),
             (2, 3, 5, 6)
         );
-        let bounds =
-            compute_module_bounds(None, Some(rect), 24).spanning(AnchorExtent::BarColumn, 24);
+        let bounds = column(compute_module_bounds(None, Some(rect), 24));
         assert_eq!(
             (bounds.x, bounds.y, bounds.width, bounds.height),
             (2, 0, 5, 24)
@@ -312,8 +324,10 @@ mod tests {
 
     #[test]
     fn bounds_without_placement_or_rect_fall_back_to_a_thin_bar_column() {
-        for extent in [AnchorExtent::Exact, AnchorExtent::BarColumn] {
-            let bounds = compute_module_bounds(None, None, 24).spanning(extent, 24);
+        for bounds in [
+            compute_module_bounds(None, None, 24),
+            column(compute_module_bounds(None, None, 24)),
+        ] {
             assert_eq!(
                 (bounds.x, bounds.y, bounds.width, bounds.height),
                 (0, 0, 1, 24)

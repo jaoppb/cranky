@@ -137,6 +137,7 @@ mod tests {
     use crate::adapters::wayland::floating_anchor::{AnchorInfo, FloatingParentRole};
     use crate::adapters::wayland::floating_lifecycle::update_existing_floating;
     use crate::adapters::wayland::floating_surface::{FloatingFrame, FloatingPlacement, repaint};
+    use crate::adapters::wayland::popup_placement::PopupPlacement;
     use crate::adapters::wayland::state::WaylandState;
     use crate::adapters::wayland::tests::fixture::wire::id;
     use crate::adapters::wayland::tests::fixture::{Fake, committed_bytes, popup_kind, solid};
@@ -175,6 +176,7 @@ mod tests {
             anchor_w: 1,
             anchor_h: 1,
             target_monitor_id: MonitorId::new("DP-1"),
+            placement: PopupPlacement::top(),
         };
         let placement = FloatingPlacement {
             anchor,

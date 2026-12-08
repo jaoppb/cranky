@@ -1,5 +1,6 @@
 use super::floating_anchor::to_i32;
-use super::floating_anchor::{AnchorInfo, FloatingParentRole};
+use super::floating_anchor::{AnchorInfo, FloatingParentRole, ModuleAnchorBounds};
+use super::popup_placement::PopupPlacement;
 use super::state::WaylandState;
 use super::types::{FloatingSurface, WaylandBar};
 use cranky_primitives::MonitorId;
@@ -21,22 +22,23 @@ pub(super) fn resolve_tooltip_anchor(state: &WaylandState) -> Option<AnchorInfo>
     let parent = state
         .bars
         .iter()
-        .find_map(|bar| bar_tooltip_parent(bar, parent_surface))
+        .find_map(|bar| bar_tooltip_parent(state, bar, parent_surface))
         .or_else(|| {
             state
                 .floating_surfaces
                 .iter()
                 .find_map(|entry| floating_tooltip_parent(state, entry, parent_surface))
         })?;
-    let pointer_x = state.pointer_pos.0 + f64::from(parent.child_x);
+    let rect = parent.rect(state.pointer_pos);
     Some(AnchorInfo {
         bar_scale: parent.bar_scale,
         parent_role: parent.role,
-        anchor_x: i32::try_from(cranky_primitives::numeric::f64_to_i64(pointer_x)).unwrap_or(0),
-        anchor_y: to_i32(parent.bar_height),
-        anchor_w: 1,
-        anchor_h: 1,
+        anchor_x: rect.x,
+        anchor_y: rect.y,
+        anchor_w: rect.width,
+        anchor_h: rect.height,
         target_monitor_id: parent.monitor_id,
+        placement: parent.placement,
     })
 }
 
@@ -46,27 +48,53 @@ struct TooltipParent {
     role: FloatingParentRole,
     monitor_id: MonitorId,
     bar_scale: i32,
+    bar_width: u32,
     bar_height: u32,
     child_x: i32,
+    child_y: i32,
+    placement: PopupPlacement,
+}
+
+impl TooltipParent {
+    /// The rectangle a tooltip anchors on for a pointer at `pointer` on the hovered surface: at the
+    /// pointer's place along the bar, which is its x on a horizontal bar and its y on a vertical one.
+    fn rect(&self, pointer: (f64, f64)) -> ModuleAnchorBounds {
+        let along = if self.placement.follows_pointer_y() {
+            pointer.1 + f64::from(self.child_y)
+        } else {
+            pointer.0 + f64::from(self.child_x)
+        };
+        let along = i32::try_from(cranky_primitives::numeric::f64_to_i64(along)).unwrap_or(0);
+        let bar = (to_i32(self.bar_width), to_i32(self.bar_height));
+        self.placement.tooltip_rect(along, bar)
+    }
 }
 
 /// `bar` as the tooltip's parent when `hovered` is the bar itself or one of
-/// its module subsurfaces.
-fn bar_tooltip_parent(bar: &WaylandBar, hovered: &WlSurface) -> Option<TooltipParent> {
-    let child_x = if bar.surface == *hovered {
-        0
+/// its module subsurfaces; the tooltip opens away from the bar's edge.
+fn bar_tooltip_parent(
+    state: &WaylandState,
+    bar: &WaylandBar,
+    hovered: &WlSurface,
+) -> Option<TooltipParent> {
+    let (child_x, child_y) = if bar.surface == *hovered {
+        (0, 0)
     } else {
-        bar.module_surfaces
+        let child = bar
+            .module_surfaces
             .values()
-            .find(|child| child.surface == *hovered)?
-            .x
+            .find(|child| child.surface == *hovered)?;
+        (child.x, child.y)
     };
     Some(TooltipParent {
         role: FloatingParentRole::Layer(bar.layer_surface.clone()),
         monitor_id: MonitorId::new(&bar.output_name),
         bar_scale: bar.scale,
+        bar_width: bar.width,
         bar_height: bar.height,
         child_x,
+        child_y,
+        placement: PopupPlacement::new(state.bar_edge(&bar.bar_name)),
     })
 }
 
@@ -99,8 +127,11 @@ fn floating_tooltip_parent(
         role: FloatingParentRole::Popup(floating.xdg_surface.clone()),
         monitor_id: monitor_id.clone(),
         bar_scale: bar.map_or(1, |bar| bar.scale),
+        bar_width: bar.map_or(0, |bar| bar.width),
         bar_height: bar.map_or(0, |bar| bar.height),
         child_x,
+        child_y: 0,
+        placement: PopupPlacement::top(),
     })
 }
 

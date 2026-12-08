@@ -9,7 +9,7 @@ use crate::domain::{
 };
 use cranky_primitives::MonitorFocus;
 
-use super::bar::{SizeDto, Table, length_of, monitors_of, size_of};
+use super::bar::{SizeDto, Table, length_of, monitors_of, popup_of, size_of};
 use super::margin::PartialMarginConfigDto;
 use super::root::json_map_to_options;
 
@@ -124,7 +124,7 @@ impl RuleDto {
             .as_ref()
             .map(|length| length_of(Some(length), bar, errors));
         let overrides = BarOverrides::default()
-            .with_popup(json_map_to_options(self.popup))
+            .with_popup(popup_of(self.popup, bar, errors))
             .with_animation(json_map_to_options(self.animation));
         let overrides = set(overrides, self.edge, BarOverrides::with_edge);
         let overrides = set(overrides, size, BarOverrides::with_size);

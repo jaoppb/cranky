@@ -6,13 +6,14 @@ use serde::Deserialize;
 
 use crate::domain::{
     BarAlign, BarConfig, BarConfigError, BarLayer, BarLength, BarName, BarSize, DismissTrigger,
-    Edge, Exclusivity, KeyboardMode, MonitorPatterns, Visibility,
+    Edge, Exclusivity, KeyboardMode, MonitorPatterns, PopupOverride, Visibility,
 };
 use cranky_primitives::ModuleName;
 
 use super::margin::MarginConfigDto;
 use super::root::json_map_to_options;
 use super::rule::{RuleDto, rules_of};
+use super::style::PopupOverrideDto;
 
 pub(super) type Table = HashMap<String, serde_json::Value>;
 
@@ -73,7 +74,6 @@ impl BarConfigDto {
             ("dismiss", self.dismiss.is_some()),
             ("monitors", self.monitors.is_some()),
             ("modules", !self.modules.is_empty()),
-            ("popup", !self.popup.is_empty()),
             ("animation", !self.animation.is_empty()),
         ]
         .into_iter()
@@ -92,6 +92,7 @@ impl BarConfigDto {
         let length = length_of(self.length.as_ref(), name, &mut errors);
         let monitors = monitors_of(self.monitors.clone(), name, &mut errors);
         let rules = rules_of(std::mem::take(&mut self.rule), name, &mut errors);
+        let popup = popup_of(std::mem::take(&mut self.popup), name, &mut errors);
         let valid_name = BarName::new(name)
             .inspect_err(|error| errors.push(error.clone().into()))
             .ok();
@@ -103,7 +104,7 @@ impl BarConfigDto {
             .with_length(length)
             .with_monitors(monitors);
         let bar = self.placement(bar);
-        let bar = self.content(bar).with_rules(rules);
+        let bar = self.content(bar).with_rules(rules).with_popup(popup);
         errors.extend(bar.validate());
         errors.extend(bar.validate_rules());
         if errors.is_empty() {
@@ -144,7 +145,6 @@ impl BarConfigDto {
         let bar = bar
             .with_options(json_map_to_options(self.options))
             .with_modules(modules)
-            .with_popup(json_map_to_options(self.popup))
             .with_animation(json_map_to_options(self.animation))
             .with_margin(self.margin.unwrap_or_default().into_domain());
         match self.module {
@@ -215,6 +215,24 @@ fn percent_of(text: &str, bar: String, errors: &mut Vec<BarConfigError>) -> BarL
             let value = format!("\"{text}\"");
             errors.push(BarConfigError::InvalidLength { bar, value });
             BarLength::Fill
+        }
+    }
+}
+
+/// The overrides `table` sets, recording `behavior` and any key or value that is not allowed.
+pub(super) fn popup_of(table: Table, bar: &str, errors: &mut Vec<BarConfigError>) -> PopupOverride {
+    let bar = bar.to_string();
+    if table.contains_key("behavior") {
+        errors.push(BarConfigError::PopupBehaviorOverridden { bar });
+        return PopupOverride::default();
+    }
+    let value = serde_json::Value::Object(table.into_iter().collect());
+    match serde_json::from_value::<PopupOverrideDto>(value) {
+        Ok(parsed) => parsed.into_domain(),
+        Err(error) => {
+            let reason = error.to_string();
+            errors.push(BarConfigError::InvalidPopup { bar, reason });
+            PopupOverride::default()
         }
     }
 }
