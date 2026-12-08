@@ -506,8 +506,9 @@ fn test_a_bar_popup_table_logs_no_ignored_key() {
 
 #[test]
 fn test_a_rules_popup_table_is_typed_like_the_bars_and_refuses_behavior() {
-    let ok = load("[[bar.main.rule]]\nfocused = false\n[bar.main.rule.popup]\noffset = [0, 2]\n");
-    assert!(ok.is_ok(), "{ok:?}");
+    let loaded =
+        load("[[bar.main.rule]]\nfocused = false\n[bar.main.rule.popup]\noffset = [0, 2]\n");
+    assert!(loaded.is_ok(), "{loaded:?}");
 
     let errors = errors_of(
         "[[bar.main.rule]]\nfocused = false\n[bar.main.rule.popup]\nbehavior = \"global\"\n",

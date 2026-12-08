@@ -102,10 +102,9 @@ impl BarConfigDto {
         let bar = BarConfig::named(valid_name)
             .with_size(size)
             .with_length(length)
-            .with_monitors(monitors)
-            .with_popup(popup);
+            .with_monitors(monitors);
         let bar = self.placement(bar);
-        let bar = self.content(bar).with_rules(rules);
+        let bar = self.content(bar).with_rules(rules).with_popup(popup);
         errors.extend(bar.validate());
         errors.extend(bar.validate_rules());
         if errors.is_empty() {

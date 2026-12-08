@@ -125,16 +125,18 @@ impl WaylandState {
             .map_or_else(Edge::default, BarConfig::edge)
     }
 
-    /// The `[popup]` settings for popups of bar `bar`: its `[bar.<name>.popup]` `offset` and
-    /// `embed` over the global ones, whose `behavior` stays.
-    pub(crate) fn popup_config_for(&self, bar: &BarName) -> PopupConfig {
+    /// The `[popup]` settings for popups of bar `bar` on `output`: its `[bar.<name>.popup]` and the
+    /// popup overrides of the rules that match the output and its focus, over the global `offset`
+    /// and `embed`; the global `behavior` stays.
+    pub(crate) fn popup_config_for(&self, bar: &BarName, output: &MonitorId) -> PopupConfig {
+        let focus = self.hub.hyprland_rx().borrow().focus_of(output.as_str());
         let rx = self.hub.config_rx();
         let config = rx.borrow();
         let global = config.popup();
-        config
-            .bars()
-            .get(bar)
-            .map_or(*global, |found| global.overridden_by(found.popup()))
+        config.bars().get(bar).map_or(*global, |found| {
+            let resolved = found.resolve(output.as_str(), focus);
+            global.overridden_by(resolved.bar().popup())
+        })
     }
 
     /// Asks the app for a render, without waiting for it to be queued.

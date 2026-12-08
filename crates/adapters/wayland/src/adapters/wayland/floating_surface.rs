@@ -87,9 +87,11 @@ fn floating_placement(
     anchor: AnchorInfo,
 ) -> FloatingPlacement {
     let configured = match request.kind() {
-        FloatingKind::Popup(target) => request
-            .offset()
-            .unwrap_or_else(|| state.popup_config_for(target.bar()).offset()),
+        FloatingKind::Popup(target) => request.offset().unwrap_or_else(|| {
+            state
+                .popup_config_for(target.bar(), target.monitor_id())
+                .offset()
+        }),
         _ => request.offset().unwrap_or_default(),
     };
     let effective_offset = anchor.placement.offset(configured);

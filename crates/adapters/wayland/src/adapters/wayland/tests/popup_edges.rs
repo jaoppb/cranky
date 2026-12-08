@@ -11,11 +11,16 @@ use crate::adapters::wayland::tests::fixture::positioner::{
 use crate::adapters::wayland::tests::fixture::{Fake, show_request, solid};
 use crate::adapters::wayland::tooltip_anchor::resolve_tooltip_anchor;
 use cranky_config::domain::{
-    BarConfig, BarName, BarsConfig, Config, Edge, PopupConfig, PopupEmbed, PopupOverride,
+    BarConfig, BarName, BarOverrides, BarRule, BarsConfig, Config, Edge, MonitorPatterns,
+    PopupConfig, PopupEmbed, PopupOverride,
 };
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::{ModuleId, MonitorId, PopupOffset};
 use cranky_render::layout_engine::domain::{FloatingKind, PopupTarget};
+
+fn dp1() -> MonitorId {
+    MonitorId::new("DP-1")
+}
 
 const EDGES: [Edge; 4] = [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right];
 
@@ -200,20 +205,39 @@ fn a_bars_popup_override_replaces_the_embed_but_never_the_behavior() {
     let state = state_of(&fake, vec![BarConfig::named(name("main")), side]);
 
     assert_eq!(
-        state.popup_config_for(&name("side")).embed(),
+        state.popup_config_for(&name("side"), &dp1()).embed(),
         PopupEmbed::Subsurface
     );
     assert_eq!(
-        state.popup_config_for(&name("main")).embed(),
+        state.popup_config_for(&name("main"), &dp1()).embed(),
         PopupEmbed::Composite
     );
     let global = *state.hub.config_rx().borrow().popup();
     assert_eq!(
-        state.popup_config_for(&name("side")).behavior(),
+        state.popup_config_for(&name("side"), &dp1()).behavior(),
         global.behavior()
     );
     assert_eq!(
-        state.popup_config_for(&name("gone")),
+        state.popup_config_for(&name("gone"), &dp1()),
         PopupConfig::default()
     );
+}
+
+#[test]
+fn a_rules_popup_override_applies_on_the_outputs_it_matches_only() {
+    let fake = Fake::new();
+    let over =
+        BarOverrides::default().with_popup(PopupOverride::new(Some(PopupOffset::new(0, 3)), None));
+    let on_dp1 = MonitorPatterns::new(vec!["DP-1".to_string()]);
+    let rule = BarRule::new(on_dp1, None, over).expect("a rule with a condition");
+    let side = BarConfig::named(name("side")).with_rules(vec![rule]);
+    let state = state_of(&fake, vec![side]);
+
+    let offset = |output: &str| {
+        state
+            .popup_config_for(&name("side"), &MonitorId::new(output))
+            .offset()
+    };
+    assert_eq!(offset("DP-1"), PopupOffset::new(0, 3));
+    assert_eq!(offset("HDMI-A-1"), PopupConfig::default().offset());
 }
