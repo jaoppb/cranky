@@ -91,3 +91,38 @@ pub fn say(line: std::fmt::Arguments<'_>) {
 pub fn complain(line: std::fmt::Arguments<'_>) {
     let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!("{line}\n"));
 }
+
+/// An open, already unlinked file in the runtime directory, `length` bytes long: memory a client
+/// can hand the compositor by file descriptor, with no `unsafe` and nothing left on disk.
+pub(crate) fn unlinked_file(name: &str, length: u64) -> Outcome<std::fs::File> {
+    let runtime = std::env::var_os("XDG_RUNTIME_DIR").context("XDG_RUNTIME_DIR is not set")?;
+    let path = std::path::Path::new(&runtime).join(format!("{name}-{}", std::process::id()));
+    let file = std::fs::File::options()
+        .create_new(true)
+        .read(true)
+        .write(true)
+        .open(&path)
+        .context(&format!("create {name}"))?;
+    std::fs::remove_file(&path).context(&format!("unlink {name}"))?;
+    file.set_len(length).context(&format!("size {name}"))?;
+    Ok(file)
+}
+
+/// Implements `Dispatch` for protocol objects of the state `$state` whose events a client never
+/// looks at; `$data` is the user data of those objects.
+macro_rules! ignore_events {
+    ($state:ty, $data:ty: $($proxy:ty),+) => {$(
+        impl wayland_client::Dispatch<$proxy, $data> for $state {
+            fn event(
+                _state: &mut Self,
+                _proxy: &$proxy,
+                _event: <$proxy as wayland_client::Proxy>::Event,
+                _data: &$data,
+                _connection: &wayland_client::Connection,
+                _queue_handle: &wayland_client::QueueHandle<Self>,
+            ) {
+            }
+        }
+    )+};
+}
+pub(crate) use ignore_events;

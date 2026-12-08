@@ -7,7 +7,7 @@ use tokio::process::Command;
 /// One pixel of a screenshot, as red, green, blue.
 pub(crate) type Rgb = [u8; 3];
 
-async fn output_of(program: &str, args: &[&str]) -> Outcome<Vec<u8>> {
+pub(crate) async fn output_of(program: &str, args: &[&str]) -> Outcome<Vec<u8>> {
     let output = Command::new(program)
         .args(args)
         .kill_on_drop(true)

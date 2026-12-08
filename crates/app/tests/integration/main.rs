@@ -1,4 +1,4 @@
-//! Integration tests for the D-Bus and Wayland adapters (#35).
+//! Integration tests for the D-Bus and Wayland adapters (#35) and for the full app (#244).
 //!
 //! The adapters find their servers only through the process environment, so
 //! this binary never runs a case in the environment it was started in. The
@@ -6,10 +6,29 @@
 //! same binary again, once per case, with the environment pointing at them;
 //! a child refuses to run anywhere else. The developer's session bus and
 //! compositor are never contacted.
+//!
+//! What a case can use, besides the adapters:
+//!
+//! - [`app`]: the real `cranky` binary, run on the sandbox's compositor with a configuration the
+//!   case writes (a root module that is a Lua script of its own). Waiting for its first frame is a
+//!   bounded poll of `grim` screenshots until the module's colour is on screen, never a sleep.
+//!   It has no shutdown to ask for, so [`app::RunningApp::stop`] sends SIGTERM.
+//! - [`input`]: a virtual pointer and keyboard. The sandbox has no input device, so its seat has
+//!   neither, and `swaymsg` and `wtype` cannot reach a client through it; these devices must exist
+//!   before the clients that are to receive input connect.
+//! - [`client`]: a second window that takes keyboard focus, so the bar loses it, and records the
+//!   keys it receives.
+//!
+//! There is no Hyprland in the sandbox, so the workspace widget has no data and `focused` rules
+//! cannot be driven here; both stay unit-tested with fakes.
 
+pub mod app;
 pub mod args;
 pub mod cases;
+pub mod client;
 pub mod dbus;
+pub mod full;
+pub mod input;
 pub mod sandbox;
 pub mod support;
 pub mod systray;

@@ -96,7 +96,7 @@ test-unit:
     cargo test --workspace --lib --bins
     cargo test -p cranky --test architecture
 
-# Run the D-Bus and Wayland integration tests alone, optionally only the cases matching a name
+# Run the D-Bus, Wayland and full-app integration tests alone, optionally only the cases matching a name
 [group('test')]
 test-integration *args:
     cargo test -p cranky --test integration -- {{args}}
