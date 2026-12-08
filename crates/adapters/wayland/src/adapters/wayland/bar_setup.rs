@@ -1,12 +1,14 @@
 //! A bar's layer surface: which outputs get one, how it is opened, and the
 //! geometry it reserves on its output.
 use super::bar_geometry::{BarGeometry, ExclusiveEdge};
+use super::bar_resize::ResizeBudget;
+use super::bar_sizing::BarSizing;
 use super::focus::monitor_focus;
 use super::state::{WaylandState, allocate_buffer, bound_global};
 use super::types::{ConfigureGate, Resume, WaylandBar, WaylandOutputInfo};
 use crate::adapters::shm::ShmSource;
 use crate::ports::DisplayServerError;
-use cranky_config::domain::{BarConfig, BarLayer, BarLength, BarSize, Visibility, accepts_output};
+use cranky_config::domain::{BarConfig, BarLayer, Visibility, accepts_output};
 use std::collections::HashMap;
 use tracing::{debug, warn};
 use wayland_client::protocol::{
@@ -19,7 +21,7 @@ use wayland_protocols_wlr::layer_shell::v1::client::{
 };
 
 /// The bar an output is about to get: the bar and the output, its name and scale, the layer it is
-/// on and its geometry, and the settings it asks for that are not supported yet.
+/// on and its geometry.
 struct BarSpec {
     bar: BarConfig,
     output: WlOutput,
@@ -28,7 +30,6 @@ struct BarSpec {
     layer: Layer,
     geometry: BarGeometry,
     visibility: Visibility,
-    deferred: Vec<&'static str>,
 }
 
 /// The globals a bar is opened from.
@@ -107,9 +108,8 @@ impl BarSpec {
             name: info.name.clone(),
             scale: info.scale,
             layer: layer_of(bar.layer()),
-            geometry: BarGeometry::from_bar(bar, shell_version),
+            geometry: BarGeometry::from_bar_sized(bar, shell_version, &sizing_on(info)),
             visibility: bar.visible(),
-            deferred: deferred_keys(bar),
         }
     }
 }
@@ -142,6 +142,8 @@ impl BarGlobals<'_> {
             held: HashMap::new(),
             resume: Resume::Nothing,
             slide: None,
+            budget: ResizeBudget::default(),
+            pending_resize: None,
         })
     }
 
@@ -178,16 +180,10 @@ pub(super) const fn layer_of(layer: BarLayer) -> Layer {
     }
 }
 
-/// The settings of `bar` that ask for what #228 adds and that fall back until then.
-fn deferred_keys(bar: &BarConfig) -> Vec<&'static str> {
-    let mut keys = Vec::new();
-    if bar.size() == BarSize::Auto {
-        keys.push("size = \"auto\" (drawn 30 pixels thick)");
-    }
-    if matches!(bar.length(), BarLength::Percent(_)) {
-        keys.push("a percentage length (drawn as \"fill\")");
-    }
-    keys
+/// What `bar`'s size depends on while it opens on `info`'s output: the output's logical size,
+/// and no measure of its content yet.
+fn sizing_on(info: &WaylandOutputInfo) -> BarSizing {
+    BarSizing::new(None, info.extent.size(info.scale))
 }
 
 /// Logs the bar about to be opened on `spec`'s output.
@@ -203,26 +199,15 @@ fn log_creating(spec: &BarSpec) {
     );
 }
 
-/// Warns about what `spec`'s bar asks for and cannot have yet: settings that
-/// fall back until #228, and an exclusive zone a layer shell older than
-/// version 5 cannot place.
+/// Warns about what `spec`'s bar asks for and cannot have: an exclusive zone a layer shell older
+/// than version 5 cannot place, and keyboard focus one older than version 4 cannot give.
 fn log_caveats(spec: &BarSpec) {
-    for key in &spec.deferred {
-        log_deferred_key(&spec.name, key);
-    }
     if spec.geometry.exclusive_edge() == ExclusiveEdge::Unsupported {
         log_unreserved_zone(spec);
     }
     if BarGeometry::keyboard_fell_back(&spec.bar, spec.geometry.shell_version()) {
         log_keyboard_fallback(spec);
     }
-}
-
-/// Logs that the bar on `output` asks for `key`, which falls back until #228.
-///
-/// Kept out of line to keep its caller under `cognitive_complexity`.
-fn log_deferred_key(output: &str, key: &str) {
-    warn!("bar on {output} uses {key}: not supported until #228");
 }
 
 /// Logs that `spec`'s bar reserves no space, because its corner alignment

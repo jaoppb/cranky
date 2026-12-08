@@ -1,8 +1,9 @@
 //! The registry and the object events: binding the announced globals, removing a bar when its output
 //! goes away, ignoring the events of the objects that need no handling and marking a buffer free
 //! when the compositor releases it.
+use super::dispatch_xdg_output::MANAGER_VERSION;
 use super::state::WaylandState;
-use super::types::WaylandOutputInfo;
+use super::types::{OutputExtent, WaylandOutputInfo};
 use crate::adapters::shm::BufferUserData;
 use wayland_client::protocol::wl_buffer::WlBuffer;
 use wayland_client::protocol::wl_compositor::WlCompositor;
@@ -91,15 +92,21 @@ fn on_global(state: &mut WaylandState, interface: &str, global: &AnnouncedGlobal
         "zwlr_layer_shell_v1" => state.layer_shell = Some(global.bind()),
         "xdg_wm_base" => state.xdg_wm_base = Some(global.bind_at_most(5)),
         "wl_subcompositor" => state.subcompositor = Some(global.bind()),
+        "zxdg_output_manager_v1" => {
+            state.outputs.manager = Some(global.bind_at_most(MANAGER_VERSION));
+        }
         "wl_output" => state.outputs.push(WaylandOutputInfo {
             global_id: global.name,
             output: global.bind(),
             name: String::new(),
             scale: 1,
+            extent: OutputExtent::default(),
+            xdg_output: None,
         }),
         "wl_seat" => state.seat = Some(global.bind()),
-        _ => {}
+        _ => return,
     }
+    state.track_output_sizes(global.queue_handle);
 }
 
 /// Forgets the output that was global `name`, if it was one: destroys its
@@ -110,6 +117,9 @@ fn on_global_remove(state: &mut WaylandState, name: u32) {
     };
     let info = state.outputs.remove(pos);
     state.destroy_bars_on(&info.name);
+    if let Some(xdg_output) = info.xdg_output {
+        xdg_output.destroy();
+    }
     info.output.release();
     if !info.name.is_empty() {
         state.forget_scale(&info.name);

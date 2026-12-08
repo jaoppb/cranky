@@ -15,6 +15,7 @@ pub mod wire;
 
 use crate::adapters::shm::{ShmBuffer, ShmSource};
 use crate::adapters::wayland::bar_geometry::BarGeometry;
+use crate::adapters::wayland::bar_resize::ResizeBudget;
 use crate::adapters::wayland::state::WaylandState;
 use crate::adapters::wayland::types::{ConfigureGate, FloatingSurface, Resume, WaylandBar};
 use crate::composite::CompositeLayers;
@@ -183,6 +184,8 @@ impl Fake {
             held: HashMap::new(),
             resume: Resume::Nothing,
             slide: None,
+            budget: ResizeBudget::default(),
+            pending_resize: None,
         }
     }
 

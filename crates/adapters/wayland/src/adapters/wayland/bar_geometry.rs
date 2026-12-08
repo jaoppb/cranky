@@ -1,8 +1,7 @@
 //! Where a bar's layer surface sits on its output and what it reserves there, worked out from the
 //! bar's config alone so every edge, length and alignment is testable without a compositor.
-use cranky_config::domain::{
-    BarAlign, BarConfig, BarLength, Edge, Exclusivity, KeyboardMode, MarginConfig,
-};
+use super::bar_sizing::{Axis, BarSizing, edge_axis, rounded};
+use cranky_config::domain::{BarAlign, BarConfig, Edge, Exclusivity, KeyboardMode, MarginConfig};
 use cranky_primitives::geometry::Size;
 use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::{
     Anchor, KeyboardInteractivity, ZwlrLayerSurfaceV1,
@@ -43,16 +42,24 @@ pub(super) struct BarGeometry {
 }
 
 impl BarGeometry {
-    /// The geometry of `bar`, as resolved for its output, on a layer shell of `shell_version`.
+    /// The geometry of `bar`, as resolved for its output, on a layer shell of `shell_version`,
+    /// with nothing known yet about its content or its output.
+    #[cfg(test)]
     pub(super) fn from_bar(bar: &BarConfig, shell_version: u32) -> Self {
+        Self::from_bar_sized(bar, shell_version, &BarSizing::unknown())
+    }
+
+    /// The geometry of `bar` as above, with its thickness and length worked out from `sizing`.
+    pub(super) fn from_bar_sized(bar: &BarConfig, shell_version: u32, sizing: &BarSizing) -> Self {
         let root = bar.as_root();
-        let thickness = root.height().value();
+        let thickness = sizing.thickness(bar);
+        let length = sizing.length(bar);
         let margin = *root.margin();
         let (width, height) = match edge_axis(bar.edge()) {
-            Axis::Horizontal => (extent(bar.length()), thickness),
-            Axis::Vertical => (thickness, extent(bar.length())),
+            Axis::Horizontal => (length, thickness),
+            Axis::Vertical => (thickness, length),
         };
-        let anchor = anchors(bar);
+        let anchor = anchors(bar, length);
         let zone = zone(bar, thickness, &margin);
         Self {
             anchor,
@@ -60,7 +67,7 @@ impl BarGeometry {
             height,
             margin,
             zone,
-            exclusive_edge: exclusive_edge(bar, zone, shell_version),
+            exclusive_edge: exclusive_edge(bar, (length, zone), shell_version),
             keyboard: effective_keyboard(bar.keyboard(), shell_version),
             shell_version,
         }
@@ -79,6 +86,11 @@ impl BarGeometry {
     /// How the zone's edge is named, or why it cannot be.
     pub(super) const fn exclusive_edge(&self) -> ExclusiveEdge {
         self.exclusive_edge
+    }
+
+    /// The size the layer surface is asked for, 0 on an axis the compositor sizes.
+    pub(super) const fn requested_size(&self) -> Size {
+        Size::new(self.width, self.height)
     }
 
     /// The size a new buffer starts at: the requested size, with the axis the compositor sizes
@@ -148,33 +160,6 @@ impl BarGeometry {
     }
 }
 
-/// `value` rounded to the nearest whole pixel.
-fn rounded(value: f64) -> i32 {
-    format!("{value:.0}").parse().unwrap_or(0)
-}
-
-/// Which way a bar runs.
-enum Axis {
-    Horizontal,
-    Vertical,
-}
-
-const fn edge_axis(edge: Edge) -> Axis {
-    match edge {
-        Edge::Top | Edge::Bottom => Axis::Horizontal,
-        Edge::Left | Edge::Right => Axis::Vertical,
-    }
-}
-
-/// The size a bar asks for along its edge: its pixels, or 0 to let the compositor fill it. A
-/// percentage is #228 and fills like `"fill"` until then.
-const fn extent(length: BarLength) -> u32 {
-    match length {
-        BarLength::Pixels(pixels) => pixels,
-        BarLength::Fill | BarLength::Percent(_) => 0,
-    }
-}
-
 const fn initial(requested: u32) -> u32 {
     if requested == 0 {
         INITIAL_LENGTH
@@ -200,11 +185,12 @@ const fn ends(edge: Edge) -> (Anchor, Anchor) {
     }
 }
 
-/// The edge, plus both ends for a bar that fills it, or the one end a shorter bar aligns to.
-fn anchors(bar: &BarConfig) -> Anchor {
+/// The edge, plus both ends for a bar that fills it, or the one end a shorter bar of `length`
+/// pixels aligns to.
+fn anchors(bar: &BarConfig, length: u32) -> Anchor {
     let edge = bar.edge();
     let (start, end) = ends(edge);
-    let along = match (extent(bar.length()), bar.align()) {
+    let along = match (length, bar.align()) {
         (0, _) => start | end,
         (_, BarAlign::Center) => Anchor::empty(),
         (_, BarAlign::Start) => start,
@@ -213,9 +199,10 @@ fn anchors(bar: &BarConfig) -> Anchor {
     edge_anchor(edge) | along
 }
 
-/// Whether the anchors have a corner, so the zone's edge is ambiguous.
-fn is_cornered(bar: &BarConfig) -> bool {
-    extent(bar.length()) != 0 && bar.align() != BarAlign::Center
+/// Whether the anchors of a bar `length` pixels long have a corner, so the zone's edge is
+/// ambiguous.
+fn is_cornered(bar: &BarConfig, length: u32) -> bool {
+    length != 0 && bar.align() != BarAlign::Center
 }
 
 /// The thickness plus the margins on both sides across the edge, or 0 for a bar that reserves
@@ -241,8 +228,12 @@ const fn effective_keyboard(keyboard: KeyboardMode, shell_version: u32) -> Keybo
     }
 }
 
-fn exclusive_edge(bar: &BarConfig, zone: i32, shell_version: u32) -> ExclusiveEdge {
-    if zone <= 0 || !is_cornered(bar) {
+fn exclusive_edge(
+    bar: &BarConfig,
+    (length, zone): (u32, i32),
+    shell_version: u32,
+) -> ExclusiveEdge {
+    if zone <= 0 || !is_cornered(bar, length) {
         return ExclusiveEdge::NotNeeded;
     }
     if shell_version >= EXCLUSIVE_EDGE_VERSION {
@@ -254,7 +245,9 @@ fn exclusive_edge(bar: &BarConfig, zone: i32, shell_version: u32) -> ExclusiveEd
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cranky_config::domain::{AxisMargins, BarName, BarSize, MarginConfig, MarginOffset};
+    use cranky_config::domain::{
+        AxisMargins, BarLength, BarName, BarSize, MarginConfig, MarginOffset,
+    };
 
     const THICKNESS: u32 = 30;
 
@@ -373,13 +366,51 @@ mod tests {
         assert_eq!(zone_of(Edge::Right), 60);
     }
 
-    /// A percentage is #228: it fills until then.
+    /// A percentage with no output size known yet fills like `"fill"`.
     #[test]
-    fn test_a_percentage_length_fills_until_it_is_supported() {
+    fn test_a_percentage_length_fills_until_the_output_is_known() {
         let percent = geometry_of(&bar(Edge::Top, BarLength::Percent(50.0), BarAlign::End), 5);
         assert_eq!(percent.anchor, fill(Edge::Top).anchor);
         assert_eq!(percent.width, 0);
         assert_eq!(percent.exclusive_edge, ExclusiveEdge::NotNeeded);
+    }
+
+    fn sized(config: &BarConfig, measured: Option<u32>) -> BarGeometry {
+        let sizing = BarSizing::new(measured, Some(Size::new(1000, 800)));
+        BarGeometry::from_bar_sized(config, 5, &sizing)
+    }
+
+    /// A percentage on a known output asks for that many pixels, aligned like a pixel length, and
+    /// names the zone's edge because the anchors have a corner.
+    #[test]
+    fn test_a_percentage_length_is_a_pixel_extent_on_a_known_output() {
+        let percent = bar(Edge::Top, BarLength::Percent(50.0), BarAlign::End);
+        let geometry = sized(&percent, None);
+        assert_eq!((geometry.width, geometry.height), (500, THICKNESS));
+        assert_eq!(geometry.anchor, Anchor::Top | Anchor::Right);
+        assert_eq!(geometry.exclusive_edge, ExclusiveEdge::Named(Anchor::Top));
+        let vertical = sized(
+            &bar(Edge::Left, BarLength::Percent(50.0), BarAlign::Start),
+            None,
+        );
+        assert_eq!((vertical.width, vertical.height), (THICKNESS, 400));
+    }
+
+    /// An `auto` bar is as thick as its content measured, and its zone, requested size and the
+    /// travel of a slide off its edge follow.
+    #[test]
+    fn test_an_auto_bar_follows_its_measured_thickness() {
+        let auto = bar(Edge::Top, BarLength::Fill, BarAlign::Center).with_size(BarSize::Auto);
+        let geometry = sized(&auto, Some(48));
+        assert_eq!((geometry.width, geometry.height), (0, 48));
+        assert_eq!(geometry.zone, 48);
+        assert_eq!(geometry.requested_size(), Size::new(0, 48));
+        assert_eq!(geometry.slid_margin(Edge::Top, 1.0), [-48, 0, 0, 0]);
+        let taller = sized(&auto, Some(60));
+        assert_eq!(taller.zone, 60);
+        assert_eq!(taller.slid_margin(Edge::Top, 1.0), [-60, 0, 0, 0]);
+        let vertical = sized(&auto.with_edge(Edge::Left), Some(70));
+        assert_eq!((vertical.width, vertical.height), (70, 0));
     }
 
     /// The axis the compositor sizes starts at the initial length; the other keeps its size.

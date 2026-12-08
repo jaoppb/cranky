@@ -1,5 +1,6 @@
 //! The surfaces the Wayland state keeps per output: bars, module subsurfaces and floating popups.
 use super::bar_geometry::BarGeometry;
+use super::bar_resize::ResizeBudget;
 use super::bar_transition::BarSlide;
 use super::command::SurfaceCommand;
 use super::floating_anchor::ChildPlacement;
@@ -10,10 +11,14 @@ use cranky_primitives::geometry::{Position, Size};
 use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::{BarName, ModuleId};
 use std::collections::HashMap;
+use std::ops::{Deref, DerefMut};
 use wayland_client::protocol::{
     wl_output::WlOutput, wl_subsurface::WlSubsurface, wl_surface::WlSurface,
 };
 use wayland_protocols::xdg::shell::client::{xdg_popup::XdgPopup, xdg_surface::XdgSurface};
+use wayland_protocols::xdg::xdg_output::zv1::client::{
+    zxdg_output_manager_v1::ZxdgOutputManagerV1, zxdg_output_v1::ZxdgOutputV1,
+};
 use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::ZwlrLayerSurfaceV1;
 
 pub(crate) struct FloatingSurface {
@@ -81,6 +86,66 @@ pub(crate) struct WaylandOutputInfo {
     pub(crate) output: WlOutput,
     pub(crate) name: String,
     pub(crate) scale: i32,
+    /// How large the output is, as far as the compositor has said.
+    pub(crate) extent: OutputExtent,
+    /// The object that reports the output's logical size, when the compositor has the manager.
+    pub(crate) xdg_output: Option<ZxdgOutputV1>,
+}
+
+/// The outputs the compositor announced, and the manager that reports their logical size when
+/// it has one. It stands for the list of outputs.
+#[derive(Default)]
+pub(crate) struct OutputList {
+    infos: Vec<WaylandOutputInfo>,
+    /// Absent on a compositor without `zxdg_output_manager_v1`.
+    pub(crate) manager: Option<ZxdgOutputManagerV1>,
+}
+
+impl Deref for OutputList {
+    type Target = Vec<WaylandOutputInfo>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.infos
+    }
+}
+
+impl DerefMut for OutputList {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.infos
+    }
+}
+
+/// An output's size, from what the compositor reports: its logical size when
+/// `zxdg_output_v1` gives one, else its current mode divided by its scale.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct OutputExtent {
+    logical: Option<Size>,
+    mode: Option<Size>,
+}
+
+impl OutputExtent {
+    /// Records the logical size `zxdg_output_v1` reported.
+    pub(crate) const fn set_logical(&mut self, size: Size) {
+        self.logical = Some(size);
+    }
+
+    /// Records the current mode, in physical pixels.
+    pub(crate) const fn set_mode(&mut self, size: Size) {
+        self.mode = Some(size);
+    }
+
+    /// The output's size in logical pixels at `scale`: the reported logical size, else the mode
+    /// divided by the scale and rounded; `None` while the compositor has said neither.
+    pub(crate) fn size(&self, scale: i32) -> Option<Size> {
+        self.logical.or_else(|| {
+            let mode = self.mode?;
+            let divisor = u32::try_from(scale).ok().filter(|divisor| *divisor > 0)?;
+            let half = divisor.checked_div(2)?;
+            let width = mode.width().saturating_add(half).checked_div(divisor)?;
+            let height = mode.height().saturating_add(half).checked_div(divisor)?;
+            Some(Size::new(width, height))
+        })
+    }
 }
 
 pub(crate) struct WaylandBar {
@@ -109,6 +174,11 @@ pub(crate) struct WaylandBar {
     pub(crate) resume: Resume,
     /// The slide the bar is making, if it is making one.
     pub(super) slide: Option<BarSlide>,
+    /// How many size changes in a row the bar has made, which bounds a resize loop.
+    pub(super) budget: ResizeBudget,
+    /// The size last asked of the compositor that its configure has not confirmed, a zero axis
+    /// being one the compositor sizes; a newer resize replaces it.
+    pub(super) pending_resize: Option<Size>,
 }
 
 /// What a bar shows again when it is configured after being hidden.
@@ -179,5 +249,30 @@ impl Drop for WaylandBar {
         self.module_surfaces.clear();
         self.layer_surface.destroy();
         self.surface.destroy();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The reported logical size wins over the mode, whatever the scale.
+    #[test]
+    fn logical_size_wins_over_the_mode() {
+        let mut extent = OutputExtent::default();
+        extent.set_mode(Size::new(3840, 2160));
+        extent.set_logical(Size::new(2560, 1440));
+        assert_eq!(extent.size(2), Some(Size::new(2560, 1440)));
+    }
+
+    /// Without a logical size the mode is divided by the scale, rounding to the nearest pixel.
+    #[test]
+    fn mode_divided_by_scale_is_the_fallback() {
+        let mut extent = OutputExtent::default();
+        assert_eq!(extent.size(1), None);
+        extent.set_mode(Size::new(3840, 2161));
+        assert_eq!(extent.size(2), Some(Size::new(1920, 1081)));
+        assert_eq!(extent.size(1), Some(Size::new(3840, 2161)));
+        assert_eq!(extent.size(0), None);
     }
 }

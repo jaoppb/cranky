@@ -1,10 +1,12 @@
 use super::bar_geometry::BarGeometry;
+use super::bar_resize::adopt_geometry;
 use super::bar_setup::layer_of;
+use super::bar_sizing::{Axis, BarSizing, edge_axis};
 use super::focus::monitor_focus;
 use super::state::WaylandState;
-use super::types::WaylandBar;
+use super::types::{WaylandBar, WaylandOutputInfo};
 use crate::ports::AppReadModel;
-use cranky_config::domain::{BarLayer, ResolvedBar};
+use cranky_config::domain::{BarConfig, BarLayer, BarSize, ResolvedBar};
 use cranky_events::signals::SignalHub;
 use cranky_module_runtime::ports::LayoutSender;
 use cranky_primitives::geometry::{Position, Rect, Size};
@@ -28,16 +30,21 @@ pub(super) fn render_outputs<Snd: LayoutSender>(
         return;
     }
 
+    let inputs = RenderInputs {
+        hub: &state.hub,
+        read_model,
+        outputs: &state.outputs,
+    };
     let mut all_layouts_by_module = LayoutsByModule::new();
     for bar in &mut state.bars {
-        let Some(size) = fit_bar_to_config(bar, &state.hub, read_model) else {
+        let Some(bounds) = fit_bar_to_config(bar, &inputs) else {
             continue;
         };
         if let Some(root_id) = read_model.root_modules().get(&bar.bar_name) {
-            all_layouts_by_module.entry(*root_id).or_default().insert(
-                MonitorId::new(&bar.output_name),
-                root_bounds(size.width(), size.height()),
-            );
+            all_layouts_by_module
+                .entry(*root_id)
+                .or_default()
+                .insert(MonitorId::new(&bar.output_name), bounds);
         }
     }
     send_layouts(&all_layouts_by_module, layout_senders);
@@ -57,30 +64,64 @@ fn log_unconfigured_bar(bar: &WaylandBar) {
     debug!("Skipping render for unconfigured bar: {}", bar.output_name);
 }
 
+/// What a render pass reads besides the bar it brings up to date.
+struct RenderInputs<'a> {
+    hub: &'a SignalHub,
+    read_model: &'a AppReadModel,
+    outputs: &'a [WaylandOutputInfo],
+}
+
+impl RenderInputs<'_> {
+    /// What `bar`'s size depends on: the thickness its root measured on its last layout and the
+    /// logical size of its output.
+    fn sizing_of(&self, bar: &WaylandBar, config: &BarConfig) -> BarSizing {
+        let output = self
+            .outputs
+            .iter()
+            .find(|info| info.name == bar.output_name)
+            .and_then(|info| info.extent.size(info.scale));
+        let measured = self
+            .read_model
+            .root_modules()
+            .get(&bar.bar_name)
+            .and_then(|root| {
+                let sizes = self
+                    .read_model
+                    .module_sizes()
+                    .get(&MonitorId::new(&bar.output_name))?;
+                sizes.get(root)
+            })
+            .map(|size| match edge_axis(config.edge()) {
+                Axis::Horizontal => size.height(),
+                Axis::Vertical => size.width(),
+            });
+        BarSizing::new(measured, output)
+    }
+}
+
 /// Brings `bar` to its own config as its output's focus shows it, hot-reloading its geometry and
-/// layer when they differ, and returns the size its root lays out at; `None`, leaving the bar as
-/// is, while it is not configured or the config no longer has it.
-fn fit_bar_to_config(
-    bar: &mut WaylandBar,
-    hub: &SignalHub,
-    read_model: &AppReadModel,
-) -> Option<Size> {
+/// layer when they differ, and returns the bounds its root lays out in; `None`, leaving the bar
+/// as is, while it is not configured or the config no longer has it.
+fn fit_bar_to_config(bar: &mut WaylandBar, inputs: &RenderInputs<'_>) -> Option<ChildBounds> {
     if !bar.configure.is_configured() {
         log_unconfigured_bar(bar);
         return None;
     }
-    let config = read_model.config().bars().get(&bar.bar_name)?;
-    let focus = monitor_focus(hub, &bar.output_name);
+    let config = inputs.read_model.config().bars().get(&bar.bar_name)?;
+    let focus = monitor_focus(inputs.hub, &bar.output_name);
     let resolved = config.resolve(&bar.output_name, focus);
     report_skipped_rules(bar, &resolved);
-    let geometry = BarGeometry::from_bar(resolved.bar(), bar.geometry.shell_version());
-    if bar.geometry != geometry {
-        reload_bar_geometry(bar, geometry);
-    }
+    let sizing = inputs.sizing_of(bar, resolved.bar());
+    let geometry =
+        BarGeometry::from_bar_sized(resolved.bar(), bar.geometry.shell_version(), &sizing);
+    adopt_geometry(bar, geometry, resolved.bar());
     if bar.layer != resolved.bar().layer() {
         move_bar_to_layer(bar, resolved.bar().layer());
     }
-    Some(Size::new(bar.width, bar.height))
+    Some(root_bounds(
+        Size::new(bar.width, bar.height),
+        resolved.bar(),
+    ))
 }
 
 /// Logs the rules `resolved` left out of `bar` when they differ from the ones last reported, so
@@ -112,14 +153,6 @@ fn log_skipped_rules(bar: &WaylandBar) {
     );
 }
 
-/// Hot-reloads `bar` to `geometry`.
-fn reload_bar_geometry(bar: &mut WaylandBar, geometry: BarGeometry) {
-    debug!("Hot-reloading bar geometry for output: {}", bar.output_name);
-    bar.geometry = geometry;
-    geometry.apply(&bar.layer_surface);
-    bar.surface.commit();
-}
-
 /// Moves `bar` to `layer`.
 fn move_bar_to_layer(bar: &mut WaylandBar, layer: BarLayer) {
     debug!(
@@ -131,13 +164,17 @@ fn move_bar_to_layer(bar: &mut WaylandBar, layer: BarLayer) {
     bar.surface.commit();
 }
 
-/// The root module's bounds on a `width`×`height` bar.
-const fn root_bounds(width: u32, height: u32) -> ChildBounds {
-    let bar_rect = Rect::new(Position::new(0, 0), Size::new(width, height));
-    // The root always gets a full, two-axis pin matching its own
-    // layer-surface bounds — it has no parent to leave an axis free
-    // for, so this reproduces exactly the sizing it always had.
-    let constraint = SizeConstraint::new(Some(width), Some(height));
+/// The root module's bounds on a bar of `size`: the whole bar, pinned on both axes, except the
+/// thickness of an `auto` bar, which the root measures from its content. The measure is read on a
+/// later pass and never pins the layout that made it.
+const fn root_bounds(size: Size, bar: &BarConfig) -> ChildBounds {
+    let bar_rect = Rect::new(Position::new(0, 0), size);
+    let (width, height) = (Some(size.width()), Some(size.height()));
+    let constraint = match (bar.size(), edge_axis(bar.edge())) {
+        (BarSize::Pixels(_), _) => SizeConstraint::new(width, height),
+        (BarSize::Auto, Axis::Horizontal) => SizeConstraint::new(width, None),
+        (BarSize::Auto, Axis::Vertical) => SizeConstraint::new(None, height),
+    };
     ChildBounds::new(bar_rect, constraint)
 }
 

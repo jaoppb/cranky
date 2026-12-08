@@ -11,7 +11,7 @@ use cranky_config::domain::{
     Exclusivity, MonitorPatterns, PopupEmbed,
 };
 use cranky_primitives::MonitorId;
-use cranky_primitives::geometry::Scale;
+use cranky_primitives::geometry::{Scale, Size};
 
 /// `zwlr_layer_surface_v1.{set_size,set_anchor,set_exclusive_zone,set_margin}`.
 const SET_SIZE: u16 = 0;
@@ -314,10 +314,10 @@ fn old_layer_shell_keeps_the_anchors_and_warns_about_the_zone() {
     assert!(logs.contains("version 5, found 4"), "{logs}");
 }
 
-/// `size = "auto"` and a percentage length are #228: the bar still opens, 30
-/// thick and filling its edge, with a warning for each.
+/// An `auto` bar opens 30 thick and a percentage bar fills its edge until the output's size is
+/// known, with no warning: both follow once it is.
 #[test]
-fn auto_size_and_percentage_length_fall_back_with_a_warning() {
+fn auto_size_and_percentage_length_open_as_defaults_until_measured() {
     let fake = Fake::new();
     let logs = cranky_test_utils::capture_logs(|| {
         let bar = bar_on("later", Edge::Top)
@@ -327,6 +327,16 @@ fn auto_size_and_percentage_length_fall_back_with_a_warning() {
         assert_eq!(sent[0], (SET_ANCHOR, [TOP | LEFT | RIGHT, 0, 0, 0]));
         assert_eq!(sent[1], (SET_SIZE, [0, 30, 0, 0]));
     });
-    assert!(logs.contains("size = \"auto\""), "{logs}");
-    assert!(logs.contains("a percentage length"), "{logs}");
+    assert!(!logs.contains("not supported"), "{logs}");
+}
+
+/// A bar opened on an output whose logical size is known gets its percentage in pixels.
+#[test]
+fn percentage_length_opens_at_the_logical_size_of_its_output() {
+    let fake = Fake::new();
+    let bar = bar_on("later", Edge::Top).with_length(BarLength::Percent(50.0));
+    let mut state = state_with(&fake, &["DP-1"], vec![bar]);
+    state.outputs[0].extent.set_logical(Size::new(1000, 800));
+    create(&fake, &mut state).expect("bar created");
+    assert_eq!(state.bars[0].geometry.requested_size(), Size::new(500, 30));
 }
