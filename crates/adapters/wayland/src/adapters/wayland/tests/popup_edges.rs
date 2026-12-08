@@ -14,9 +14,12 @@ use cranky_config::domain::{
     BarConfig, BarName, BarOverrides, BarRule, BarsConfig, Config, Edge, MonitorPatterns,
     PopupConfig, PopupEmbed, PopupOverride, Visibility,
 };
+use cranky_events::signals::HyprlandState;
+use cranky_events::state::workspaces::MonitorName;
 use cranky_primitives::geometry::{Position, Rect, Size};
-use cranky_primitives::{ModuleId, MonitorId, PopupOffset};
+use cranky_primitives::{ModuleId, MonitorFocus, MonitorId, PopupOffset};
 use cranky_render::layout_engine::domain::{FloatingKind, PopupTarget};
+use std::collections::BTreeMap;
 
 fn dp1() -> MonitorId {
     MonitorId::new("DP-1")
@@ -253,4 +256,67 @@ fn a_hidden_bar_has_no_popup_anchor() {
         bar.visibility = Visibility::Hidden;
     }
     assert!(resolve_anchor(&state, &request).is_none());
+}
+
+/// A bar `side` on the top whose rule moves it to the bottom on DP-1, or while focused.
+fn moved_bar(fake: &Fake, rule: BarRule) -> WaylandState {
+    let side = BarConfig::named(name("side")).with_rules(vec![rule]);
+    state_of(fake, vec![side])
+}
+
+fn to_bottom() -> BarOverrides {
+    BarOverrides::default().with_edge(Edge::Bottom)
+}
+
+#[test]
+fn the_edge_of_a_bar_is_the_one_its_rule_resolves_on_the_output() {
+    let fake = Fake::new();
+    let on_dp1 = MonitorPatterns::new(vec!["DP-1".to_string()]);
+    let rule = BarRule::new(on_dp1, None, to_bottom()).expect("a rule with a condition");
+    let state = moved_bar(&fake, rule);
+    assert_eq!(state.bar_edge(&name("side"), &dp1()), Edge::Bottom);
+    assert_eq!(
+        state.bar_edge(&name("side"), &MonitorId::new("HDMI-A-1")),
+        Edge::Top
+    );
+    assert_eq!(state.bar_edge(&name("gone"), &dp1()), Edge::Top);
+
+    let request = show_request(popup_of("side"), solid(1, 1, [0; 4]), None);
+    let anchor = resolve_anchor(&state, &request).expect("anchor");
+    assert_eq!(anchor.placement, PopupPlacement::new(Edge::Bottom));
+}
+
+#[test]
+fn the_edge_of_a_bar_without_rules_is_its_own() {
+    let fake = Fake::new();
+    let state = one_bar(&fake, Edge::Left);
+    assert_eq!(state.bar_edge(&name("main"), &dp1()), Edge::Left);
+}
+
+#[test]
+fn a_tooltip_opens_away_from_the_resolved_edge() {
+    let fake = Fake::new();
+    let on_dp1 = MonitorPatterns::new(vec!["DP-1".to_string()]);
+    let rule = BarRule::new(on_dp1, None, to_bottom()).expect("a rule with a condition");
+    let mut state = moved_bar(&fake, rule);
+    state.pointer_surface = state.bars.first().map(|bar| bar.surface.clone());
+    let anchor = resolve_tooltip_anchor(&state).expect("tooltip anchor");
+    assert_eq!(anchor.placement, PopupPlacement::new(Edge::Bottom));
+}
+
+#[test]
+fn a_focus_rule_moves_the_edge_while_it_applies() {
+    let fake = Fake::new();
+    let rule = BarRule::new(None, Some(MonitorFocus::Focused), to_bottom())
+        .expect("a rule with a condition");
+    let state = moved_bar(&fake, rule);
+    let focus_on = |monitor: &str| {
+        let focused = Some(MonitorName::new(monitor));
+        let hyprland = HyprlandState::new(BTreeMap::new(), BTreeMap::new(), focused);
+        let _ = state.hub.hyprland_tx().send(hyprland);
+    };
+    focus_on("DP-1");
+    assert_eq!(state.bar_edge(&name("side"), &dp1()), Edge::Bottom);
+    focus_on("HDMI-A-1");
+    assert_eq!(state.bar_edge(&name("side"), &dp1()), Edge::Top);
 }
