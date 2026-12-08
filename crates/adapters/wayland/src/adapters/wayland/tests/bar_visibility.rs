@@ -65,7 +65,10 @@ fn hiding_a_bar_unmaps_only_that_bar() {
     let (main_surface, side_surface) = (id(&state.bars[0].surface), id(&state.bars[1].surface));
     fake.requests();
 
-    state.apply_bar_states(&states(&[(&side(), Visibility::Hidden)]));
+    state.apply_bar_states(
+        &states(&[(&side(), Visibility::Hidden)]),
+        &fake.queue_handle,
+    );
 
     let requests = fake.requests();
     assert_eq!(state.bars[1].visibility, Visibility::Hidden);
@@ -85,11 +88,20 @@ fn hiding_a_bar_unmaps_only_that_bar() {
 fn a_state_the_bar_is_already_in_sends_nothing() {
     let fake = Fake::new();
     let mut state = with_two_bars(&fake);
-    state.apply_bar_states(&states(&[(&side(), Visibility::Hidden)]));
+    state.apply_bar_states(
+        &states(&[(&side(), Visibility::Hidden)]),
+        &fake.queue_handle,
+    );
     fake.requests();
 
-    state.apply_bar_states(&states(&[(&side(), Visibility::Hidden)]));
-    state.apply_bar_states(&states(&[(&BarName::main(), Visibility::Shown)]));
+    state.apply_bar_states(
+        &states(&[(&side(), Visibility::Hidden)]),
+        &fake.queue_handle,
+    );
+    state.apply_bar_states(
+        &states(&[(&BarName::main(), Visibility::Shown)]),
+        &fake.queue_handle,
+    );
 
     assert_eq!(fake.requests().len(), 0);
 }
@@ -110,7 +122,10 @@ fn hiding_a_bar_closes_its_popups_and_keeps_the_others() {
             .insert(popup_of(&bar, module), floating);
     }
 
-    state.apply_bar_states(&states(&[(&side(), Visibility::Hidden)]));
+    state.apply_bar_states(
+        &states(&[(&side(), Visibility::Hidden)]),
+        &fake.queue_handle,
+    );
 
     assert!(!state.floating_surfaces.contains_key(&popup_of(&side(), 5)));
     assert!(
@@ -125,7 +140,10 @@ fn hiding_a_bar_closes_its_popups_and_keeps_the_others() {
 fn a_hidden_bar_holds_the_newest_frame_of_each_module_instead_of_attaching_it() {
     let fake = Fake::new();
     let mut state = with_two_bars(&fake);
-    state.apply_bar_states(&states(&[(&side(), Visibility::Hidden)]));
+    state.apply_bar_states(
+        &states(&[(&side(), Visibility::Hidden)]),
+        &fake.queue_handle,
+    );
     let surface = id(&state.bars[1].surface);
     fake.requests();
 
@@ -149,9 +167,9 @@ fn shown_again_awaiting_configure(fake: &Fake) -> (WaylandState, u32) {
     state.bars.push(fake.bar_of((BarName::main(), "DP-1"), 1));
     let surface = id(&state.bars[0].surface);
     let main = BarName::main();
-    state.apply_bar_states(&states(&[(&main, Visibility::Hidden)]));
+    state.apply_bar_states(&states(&[(&main, Visibility::Hidden)]), &fake.queue_handle);
     handle_cmd(&mut state, &fake.queue_handle, &frame_of(&main, 2)).expect("held");
-    state.apply_bar_states(&states(&[(&main, Visibility::Shown)]));
+    state.apply_bar_states(&states(&[(&main, Visibility::Shown)]), &fake.queue_handle);
     (state, surface)
 }
 
@@ -220,8 +238,14 @@ fn showing_a_bar_puts_back_the_frame_it_showed_before_it_was_hidden() {
         &frame_of(&BarName::main(), 2),
     )
     .expect("painted");
-    state.apply_bar_states(&states(&[(&BarName::main(), Visibility::Hidden)]));
-    state.apply_bar_states(&states(&[(&BarName::main(), Visibility::Shown)]));
+    state.apply_bar_states(
+        &states(&[(&BarName::main(), Visibility::Hidden)]),
+        &fake.queue_handle,
+    );
+    state.apply_bar_states(
+        &states(&[(&BarName::main(), Visibility::Shown)]),
+        &fake.queue_handle,
+    );
     fake.requests();
 
     fake.configure_bar(&mut state, Size::new(0, 0));

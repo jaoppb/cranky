@@ -92,6 +92,50 @@ impl BarGeometry {
     }
 }
 
+impl BarGeometry {
+    /// The margins (top, right, bottom, left) of a bar slid `hidden` of the way past `edge`: 0 at
+    /// rest, 1 with the bar entirely off its output.
+    pub(super) fn slid_margin(&self, edge: Edge, hidden: f64) -> [i32; 4] {
+        let thickness = i32::try_from(match edge_axis(edge) {
+            Axis::Horizontal => self.height,
+            Axis::Vertical => self.width,
+        })
+        .unwrap_or(i32::MAX);
+        let mut margin = self.rest_margin();
+        let side = match edge {
+            Edge::Top => 0,
+            Edge::Right => 1,
+            Edge::Bottom => 2,
+            Edge::Left => 3,
+        };
+        if let Some(value) = margin.get_mut(side) {
+            let travel = thickness.saturating_add(*value);
+            *value = value.saturating_sub(rounded(hidden * f64::from(travel)));
+        }
+        margin
+    }
+
+    /// The margins (top, right, bottom, left) the bar rests at.
+    pub(super) const fn rest_margin(&self) -> [i32; 4] {
+        [
+            self.margin.top().value(),
+            self.margin.right().value(),
+            self.margin.bottom().value(),
+            self.margin.left().value(),
+        ]
+    }
+
+    /// Gives back the exclusive zone, as a hide took it away.
+    pub(super) fn restore_zone(&self, layer_surface: &ZwlrLayerSurfaceV1) {
+        layer_surface.set_exclusive_zone(self.zone);
+    }
+}
+
+/// `value` rounded to the nearest whole pixel.
+fn rounded(value: f64) -> i32 {
+    format!("{value:.0}").parse().unwrap_or(0)
+}
+
 /// Which way a bar runs.
 enum Axis {
     Horizontal,

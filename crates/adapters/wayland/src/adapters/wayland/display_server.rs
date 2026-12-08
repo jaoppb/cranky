@@ -9,6 +9,7 @@ use cranky_module_runtime::ports::LayoutSender;
 use cranky_primitives::ModuleId;
 use cranky_render::layout_engine::domain::FloatingKind;
 use std::collections::HashMap;
+use std::time::Instant;
 use tokio::io::Interest;
 use tokio::net::UnixStream;
 use wayland_client::backend::{ReadEventsGuard, WaylandError};
@@ -17,8 +18,10 @@ use wayland_client::backend::{ReadEventsGuard, WaylandError};
 impl DisplayServerPort for WaylandAdapter {
     async fn wait_for_events(&mut self) -> Result<(), DisplayServerError> {
         let mut read_guard = self.event_queue.prepare_read();
+        let deadline = self.state.next_slide_deadline();
         if let Some(r_guard) = read_guard.take() {
             tokio::select! {
+                () = wait_until(deadline) => {}
                 result = self.socket.readable() => {
                     if result.is_ok() {
                         read_events(&self.socket, r_guard)?;
@@ -35,6 +38,7 @@ impl DisplayServerPort for WaylandAdapter {
 
     fn dispatch_pending(&mut self) -> Result<(), DisplayServerError> {
         self.recreate_bars_on_config_change();
+        self.state.expire_slides(Instant::now());
         self.event_queue
             .dispatch_pending(&mut self.state)
             .map_err(|error| connection_failed(&error))?;
@@ -72,6 +76,14 @@ impl DisplayServerPort for WaylandAdapter {
     fn hide_floating_surface(&mut self, kind: &FloatingKind) -> Result<(), DisplayServerError> {
         hide_floating(&mut self.state, kind);
         Ok(())
+    }
+}
+
+/// Waits until `deadline`, for ever when there is none.
+async fn wait_until(deadline: Option<Instant>) {
+    match deadline {
+        Some(deadline) => tokio::time::sleep_until(deadline.into()).await,
+        None => std::future::pending().await,
     }
 }
 
@@ -128,7 +140,8 @@ impl WaylandAdapter {
             return;
         };
         let states = self.state.bars_rx.borrow_and_update().clone();
-        self.state.apply_bar_states(&states);
+        let queue_handle = self.event_queue.handle();
+        self.state.apply_bar_states(&states, &queue_handle);
     }
 
     /// Drops every bar and pointer route, then creates every bar of the new config on each output
