@@ -2,7 +2,7 @@
 use super::support::text_of;
 use crate::adapters::lua::LuaModule;
 use cranky_config::domain::{Config, ModuleConfig};
-use cranky_module_runtime::ports::AnyModulePort;
+use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::{DynamicValue, ModuleOptions, MonitorId};
 
 const CONFIG_SOURCE: &str = r#"
@@ -24,30 +24,41 @@ fn labelled_config() -> ModuleConfig {
 fn test_lua_config_holds_the_root_settings_and_the_module_options() {
     let full_config = Config::default();
     let mut module = LuaModule::new("configured".to_string(), CONFIG_SOURCE.to_string());
-    module.init(&labelled_config(), &full_config).unwrap();
+    module
+        .init_in_main_bar(&labelled_config(), &full_config)
+        .unwrap();
     let expected = format!(
         "{}|{}|hi|hi|true",
         full_config.root().name().as_str(),
         full_config.root().height().value()
     );
-    assert_eq!(text_of(&module.render(&MonitorId::new("DP-1"))), expected);
+    assert_eq!(
+        text_of(&module.render_on(&MonitorId::new("DP-1"))),
+        expected
+    );
 }
 
 #[test]
 fn test_lua_config_is_created_again_when_the_script_removed_it() {
     let full_config = Config::default();
     let mut module = LuaModule::new("configured".to_string(), CONFIG_SOURCE.to_string());
-    module.init(&labelled_config(), &full_config).unwrap();
-    module.init(&labelled_config(), &full_config).unwrap();
-    let rendered = text_of(&module.render(&MonitorId::new("DP-1")));
+    module
+        .init_in_main_bar(&labelled_config(), &full_config)
+        .unwrap();
+    module
+        .init_in_main_bar(&labelled_config(), &full_config)
+        .unwrap();
+    let rendered = text_of(&module.render_on(&MonitorId::new("DP-1")));
     assert!(rendered.ends_with("|hi|hi|true"), "{rendered}");
 }
 
 #[test]
 fn test_lua_config_that_is_no_table_fails_the_next_init() {
     let mut module = LuaModule::new("configured".to_string(), "config = 5".to_string());
-    module.init(&labelled_config(), &Config::default()).unwrap();
-    let error = module.init(&labelled_config(), &Config::default());
+    module
+        .init_in_main_bar(&labelled_config(), &Config::default())
+        .unwrap();
+    let error = module.init_in_main_bar(&labelled_config(), &Config::default());
     assert!(
         matches!(&error, Err(cranky_module_runtime::ports::ModuleInitError::ScriptError(message)) if message.contains("integer to table")),
         "{error:?}"
@@ -63,9 +74,11 @@ fn test_lua_config_options_hold_a_null_option_as_nil() {
         function render(monitor) return ui.text(seen) end
     "#;
     let mut module = LuaModule::new("nulled".to_string(), source.to_string());
-    module.init(&config, &Config::default()).unwrap();
+    module
+        .init_in_main_bar(&config, &Config::default())
+        .unwrap();
     assert_eq!(
-        text_of(&module.render(&MonitorId::new("DP-1"))),
+        text_of(&module.render_on(&MonitorId::new("DP-1"))),
         "true|fallback"
     );
 }

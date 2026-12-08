@@ -7,7 +7,9 @@ use crate::vdom::domain::{
     ClickHandlers, NodeKey, NodePath, SurfaceSpace, TextContent, UiAction, VNode, VNodeKind,
 };
 use cranky_primitives::geometry::Size;
-use cranky_primitives::{BarName, BinaryData, ModuleKey, ModuleOptions};
+use cranky_primitives::{
+    BarName, BinaryData, Edge, ModuleKey, ModuleOptions, Orientation as BarOrientation,
+};
 
 /// What the styling pass resolved for one node, beside what the node itself carries: its computed
 /// style, its styled tooltip, popup and panel, and its styled children.
@@ -219,7 +221,21 @@ pub(crate) fn compute_pseudo_classes(
         pseudo_classes.push(PseudoClass::Focused);
     }
 
+    pseudo_classes.extend(bar_pseudo_classes(resolved.bar_edge()));
     pseudo_classes
+}
+
+/// `:horizontal` or `:vertical` and `:edge()` for a node of a bar on `edge`; none when the
+/// interaction was not made for a bar.
+fn bar_pseudo_classes(edge: Option<Edge>) -> Vec<PseudoClass> {
+    let Some(edge) = edge else {
+        return Vec::new();
+    };
+    let orientation = match edge.orientation() {
+        BarOrientation::Horizontal => PseudoClass::Horizontal,
+        BarOrientation::Vertical => PseudoClass::Vertical,
+    };
+    vec![orientation, PseudoClass::Edge(edge)]
 }
 
 #[cfg(test)]
@@ -317,6 +333,70 @@ mod tests {
         let bar_root = NodePath::root_in(SurfaceSpace::Bar);
         assert!(
             !compute_pseudo_classes(&bar_root, Some(&resolved)).contains(&PseudoClass::Focused)
+        );
+    }
+
+    /// The pseudo-classes of `path` in a tree whose interaction is `interaction`.
+    fn pseudo_classes_of(path: &NodePath, interaction: &InteractionContext) -> Vec<PseudoClass> {
+        let resolved = ResolvedInteraction::resolve(&empty_root(), path.surface(), interaction);
+        compute_pseudo_classes(path, Some(&resolved))
+    }
+
+    fn idle(edge: Edge) -> InteractionContext {
+        InteractionContext::new(
+            InteractedNodes::new(None, None, None),
+            MonitorFocus::Unfocused,
+        )
+        .with_bar_edge(edge)
+    }
+
+    #[test]
+    fn test_a_vertical_bar_marks_every_node_of_every_surface_vertical_and_with_its_edge() {
+        let interaction = idle(Edge::Right);
+        for surface in [SurfaceSpace::Bar, SurfaceSpace::Popup, SurfaceSpace::Panel] {
+            let path = NodePath::new(surface, vec![0, 1]);
+            assert_eq!(
+                pseudo_classes_of(&path, &interaction),
+                [PseudoClass::Vertical, PseudoClass::Edge(Edge::Right)],
+                "{surface:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_a_horizontal_bar_marks_its_nodes_horizontal() {
+        let path = NodePath::new(SurfaceSpace::Bar, vec![0]);
+        assert_eq!(
+            pseudo_classes_of(&path, &idle(Edge::Bottom)),
+            [PseudoClass::Horizontal, PseudoClass::Edge(Edge::Bottom)]
+        );
+    }
+
+    #[test]
+    fn test_an_interaction_made_for_no_bar_marks_no_orientation_or_edge() {
+        let interaction = InteractionContext::new(
+            InteractedNodes::new(None, None, None),
+            MonitorFocus::Unfocused,
+        );
+        let path = NodePath::new(SurfaceSpace::Bar, vec![0]);
+        assert_eq!(pseudo_classes_of(&path, &interaction), []);
+    }
+
+    #[test]
+    fn test_bar_pseudo_classes_come_with_the_interactive_ones() {
+        let path = NodePath::new(SurfaceSpace::Bar, vec![0]);
+        let interaction = InteractionContext::new(
+            InteractedNodes::new(Some(NodeRef::new(Vec::new(), path.clone())), None, None),
+            MonitorFocus::Unfocused,
+        )
+        .with_bar_edge(Edge::Left);
+        assert_eq!(
+            pseudo_classes_of(&path, &interaction),
+            [
+                PseudoClass::Hover,
+                PseudoClass::Vertical,
+                PseudoClass::Edge(Edge::Left)
+            ]
         );
     }
 

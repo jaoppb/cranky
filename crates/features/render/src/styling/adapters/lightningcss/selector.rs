@@ -1,6 +1,9 @@
 //! Compiles lightningcss selectors into the domain's `CompiledSelector` steps; components
 //! and pseudo-classes the matcher does not support are ignored.
+use super::bar_names;
 use crate::styling::domain::{Combinator, CompiledSelector, PseudoClass, SelectorStep};
+use cranky_primitives::Edge;
+use lightningcss::properties::custom::{Token, TokenList, TokenOrValue};
 use lightningcss::selector::{
     Combinator as LightningCombinator, Component, PseudoClass as LightningPseudoClass, Selector,
 };
@@ -54,8 +57,47 @@ pub(crate) fn compile_pseudo_class(pseudo: &LightningPseudoClass<'_>, step: &mut
         LightningPseudoClass::Custom { name } if name.as_ref() == "focused" => {
             step.pseudo_classes.push(PseudoClass::Focused);
         }
+        LightningPseudoClass::Custom { name } if name.as_ref() == bar_names::HORIZONTAL => {
+            step.pseudo_classes.push(PseudoClass::Horizontal);
+        }
+        LightningPseudoClass::Custom { name } if name.as_ref() == bar_names::VERTICAL => {
+            step.pseudo_classes.push(PseudoClass::Vertical);
+        }
+        LightningPseudoClass::CustomFunction { name, arguments }
+            if name.as_ref().eq_ignore_ascii_case("edge") =>
+        {
+            step.pseudo_classes.push(edge_pseudo_class(arguments));
+        }
         _ => {}
     }
+}
+
+/// The `:edge()` pseudo-class for the identifier in `arguments`, or [`PseudoClass::Never`] with a
+/// warning when it names no edge.
+fn edge_pseudo_class(arguments: &TokenList<'_>) -> PseudoClass {
+    let argument = arguments.0.iter().find_map(|token| match token {
+        TokenOrValue::Token(Token::Ident(ident)) => Some(ident.as_ref().to_ascii_lowercase()),
+        _ => None,
+    });
+    let edge = argument.as_deref().and_then(Edge::from_name);
+    edge.map_or_else(
+        || {
+            log_unknown_edge(argument.as_deref());
+            PseudoClass::Never
+        },
+        PseudoClass::Edge,
+    )
+}
+
+/// Logs that an `:edge()` selector names no edge (`argument` is its identifier, if it has one) and
+/// so matches nothing.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_unknown_edge(argument: Option<&str>) {
+    tracing::warn!(
+        argument = argument.unwrap_or_default(),
+        "`:edge()` names no edge (top, bottom, left or right); the selector matches nothing"
+    );
 }
 
 #[must_use]

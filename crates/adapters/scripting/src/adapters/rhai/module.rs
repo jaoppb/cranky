@@ -3,6 +3,7 @@ use super::api::register_rhai_cranky_api;
 use super::helpers::create_initial_scope;
 use crate::ports::ModuleError;
 use cranky_events::signals::SignalKind;
+use cranky_module_runtime::ports::BarView;
 use cranky_primitives::ScriptMonitorInfo;
 use rhai::{AST, Engine, Scope};
 use std::sync::Mutex;
@@ -15,6 +16,8 @@ pub struct RhaiModule {
     pub(crate) scope: Mutex<Scope<'static>>,
     pub(crate) ast: AST,
     pub(crate) name: String,
+    /// The base bar `bar` describes outside of `render`; set by `init`.
+    pub(crate) bar: BarView,
     pub(crate) cached_subs: Vec<SignalKind>,
     pub(crate) cached_dbus_subs: Vec<cranky_dbus::domain::DBusSubscription>,
     pub(crate) cached_styles: Vec<cranky_render::styling::domain::StyleSheetName>,
@@ -53,6 +56,7 @@ impl RhaiModule {
             scope: Mutex::new(scope),
             ast,
             name,
+            bar: BarView::default(),
             cached_subs: Vec::new(),
             cached_dbus_subs: Vec::new(),
             cached_styles: Vec::new(),

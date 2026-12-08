@@ -1,3 +1,5 @@
+use super::bar::set_bar;
+use cranky_module_runtime::ports::BarView;
 use cranky_primitives::{ScriptMonitorInfo, ScriptWorkspaceId};
 use rhai::{Dynamic, Scope};
 
@@ -77,6 +79,7 @@ pub(super) fn create_initial_scope() -> Scope<'static> {
     scope.push("signals", signals_map);
     scope.push("config", config_map);
     scope.push("sys", sys_map);
+    set_bar(&mut scope, &BarView::default());
 
     scope
 }

@@ -1,5 +1,6 @@
 //! Parses a stylesheet with lightningcss into rule entries, keeping each rule's normal and
 //! `!important` declarations, CSS-wide keywords, relative lengths and custom properties.
+use super::bar_names::rewrite_bar_pseudo_classes;
 use super::parsed_stylesheet::LightningParsedStyleSheet;
 use super::properties::{
     detect_custom_property_declarations, detect_inheritable_keywords,
@@ -67,7 +68,8 @@ impl CssParserPort for LightningCssAdapter {
         css_source: &str,
     ) -> Result<Box<dyn ParsedStyleSheetPort>, StylingError> {
         log_parsing(&name, css_source);
-        let stylesheet = StyleSheet::parse(css_source, ParserOptions::default())
+        let rewritten = rewrite_bar_pseudo_classes(css_source);
+        let stylesheet = StyleSheet::parse(&rewritten, ParserOptions::default())
             .map_err(|error| parse_failure(&name, &error))?;
 
         let mut rule_entries = Vec::new();

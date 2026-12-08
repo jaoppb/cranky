@@ -2,6 +2,7 @@
 //!
 //! It also holds the steps of its render: calling the script with its monitor, and the empty node
 //! when that fails.
+use super::bar::set_bar;
 use super::convert::LuaMonitor;
 use super::metadata::{evaluate_metadata, setup_config_tables};
 use super::module::LuaModule;
@@ -10,7 +11,9 @@ use super::vnode_parser::value_to_vnode;
 use cranky_config::domain::ModuleConfig;
 use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::{SignalHub, SignalKind};
-use cranky_module_runtime::ports::{AnyModulePort, ModuleInitError};
+use cranky_module_runtime::ports::{
+    AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext,
+};
 use cranky_primitives::{MonitorId, ScriptMonitorInfo};
 use cranky_render::vdom::domain::{ElementSelectors, Interactions, VNode};
 use mlua::Lua;
@@ -46,11 +49,13 @@ impl AnyModulePort for LuaModule {
     fn init(
         &mut self,
         config: &ModuleConfig,
-        full_config: &cranky_config::domain::Config,
+        ctx: &InitContext<'_>,
     ) -> Result<(), ModuleInitError> {
+        self.bar = ctx.bar().clone();
         let (subs, dbus_subs, styles) = {
             let lua = self.locked_state();
-            setup_config_tables(&lua, config, full_config)?;
+            publish_bar(&lua, &self.name, ctx.bar());
+            setup_config_tables(&lua, config, ctx.config())?;
             self.run_source_and_init(&lua)?;
             let meta = evaluate_metadata(&lua, &self.name);
             drop(lua);
@@ -86,11 +91,14 @@ impl AnyModulePort for LuaModule {
         }
     }
 
-    fn render(&self, monitor: &MonitorId) -> VNode {
+    fn render(&self, ctx: &RenderContext<'_>) -> VNode {
+        let monitor = ctx.monitor();
         let start = Instant::now();
         let render_result = {
             let lua = self.locked_state();
+            publish_bar(&lua, &self.name, ctx.bar());
             let res = call_render(&lua, monitor);
+            publish_bar(&lua, &self.name, &self.bar);
             drop(lua);
             res
         };
@@ -129,6 +137,20 @@ impl AnyModulePort for LuaModule {
             ModuleInitError::ScriptError(format!("Failed to call function '{name}': {error}"))
         })
     }
+}
+
+/// Makes `bar` what the script's `bar` global describes, logging a failure.
+fn publish_bar(lua: &Lua, module: &str, bar: &BarView) {
+    if let Err(error) = set_bar(lua, bar) {
+        log_bar_failed(module, &error);
+    }
+}
+
+/// Logs that the `bar` global of module `module` could not be set.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_bar_failed(module: &str, error: &mlua::Error) {
+    tracing::error!(module = %module, err = ?error, "Failed to set the Lua `bar` global");
 }
 
 /// Calls `func` with the first of `args`, or with no argument when `args` is empty.

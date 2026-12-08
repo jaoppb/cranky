@@ -6,7 +6,7 @@ use crate::app::registry::bar_modules;
 use cranky_assets::AssetOrigin;
 use cranky_config::domain::{Config, ModuleConfig};
 use cranky_env::domain::AppEnvironment;
-use cranky_module_runtime::ports::AnyModulePort;
+use cranky_module_runtime::ports::{AnyModulePort, BarView, InitContext};
 use cranky_primitives::ModuleName;
 use cranky_render::styling::domain::StyleSheetName;
 use std::path::Path;
@@ -117,9 +117,12 @@ fn init(
     origin: &AssetOrigin,
 ) -> Result<Vec<StyleSheetName>, Problem> {
     let (module, config) = configs;
-    loaded.init(module, config).map_err(|error| {
-        Problem::new(Kind::Module, module.name().as_str(), error.to_string())
-            .in_file(origin.path().map(Path::to_path_buf))
-    })?;
+    let bar = BarView::in_config(config, config.bars().running().name());
+    loaded
+        .init(module, &InitContext::new(config, &bar))
+        .map_err(|error| {
+            Problem::new(Kind::Module, module.name().as_str(), error.to_string())
+                .in_file(origin.path().map(Path::to_path_buf))
+        })?;
     Ok(loaded.styles().to_vec())
 }

@@ -1,0 +1,178 @@
+//! What a module may know about the bar it sits in, and what one render call is made for.
+use cranky_config::domain::{BarConfig, BarSize, Config};
+use cranky_primitives::{BarName, Edge, MonitorId, Orientation};
+
+/// The bar a module sits in as its script sees it: the bar's name, the edge it sits on, and its
+/// thickness in pixels, `0` while the thickness is not a measured number of pixels.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BarView {
+    name: BarName,
+    edge: Edge,
+    size: u32,
+}
+
+impl Default for BarView {
+    /// The `main` bar on the top edge, `0` pixels thick: what a module sees before its bar is known.
+    fn default() -> Self {
+        Self::new(BarName::main(), Edge::default(), 0)
+    }
+}
+
+impl BarView {
+    /// The view of the bar `name` on `edge`, `size` pixels thick.
+    #[must_use]
+    pub const fn new(name: BarName, edge: Edge, size: u32) -> Self {
+        Self { name, edge, size }
+    }
+
+    /// The view of `bar`: its edge, and its pixel size, `0` for `size = "auto"` until the bar is
+    /// measured.
+    #[must_use]
+    pub fn from_config(bar: &BarConfig) -> Self {
+        let size = match bar.size() {
+            BarSize::Pixels(pixels) => pixels,
+            BarSize::Auto => 0,
+        };
+        Self::new(bar.name().clone(), bar.edge(), size)
+    }
+
+    /// The view of the bar `name` in `config`; a bar the configuration does not hold, which only a
+    /// stale lazy spawn can name, gets the default edge and a thickness of `0`.
+    #[must_use]
+    pub fn in_config(config: &Config, name: &BarName) -> Self {
+        config.bars().get(name).map_or_else(
+            || Self::new(name.clone(), Edge::default(), 0),
+            Self::from_config,
+        )
+    }
+
+    /// The bar's name.
+    #[must_use]
+    pub const fn name(&self) -> &BarName {
+        &self.name
+    }
+
+    /// The edge the bar sits on.
+    #[must_use]
+    pub const fn edge(&self) -> Edge {
+        self.edge
+    }
+
+    /// The direction the bar runs, which follows its edge.
+    #[must_use]
+    pub const fn orientation(&self) -> Orientation {
+        self.edge.orientation()
+    }
+
+    /// The bar's thickness in pixels, `0` when it is not a measured number of pixels.
+    #[must_use]
+    pub const fn size(&self) -> u32 {
+        self.size
+    }
+}
+
+/// What `init` is given besides the module's own configuration: the whole configuration and the
+/// base bar the module sits in.
+#[derive(Debug, Clone, Copy)]
+pub struct InitContext<'a> {
+    config: &'a Config,
+    bar: &'a BarView,
+}
+
+impl<'a> InitContext<'a> {
+    /// The context of a module in the bar `bar` of `config`.
+    #[must_use]
+    pub const fn new(config: &'a Config, bar: &'a BarView) -> Self {
+        Self { config, bar }
+    }
+
+    /// The whole configuration, which the script's `config.root` reads.
+    #[must_use]
+    pub const fn config(&self) -> &'a Config {
+        self.config
+    }
+
+    /// The base bar the module sits in, which the script's `bar` describes outside of `render`.
+    #[must_use]
+    pub const fn bar(&self) -> &'a BarView {
+        self.bar
+    }
+}
+
+/// What one `render` call is for: the monitor, and the bar as it is resolved for that monitor.
+#[derive(Debug, Clone, Copy)]
+pub struct RenderContext<'a> {
+    monitor: &'a MonitorId,
+    bar: &'a BarView,
+}
+
+impl<'a> RenderContext<'a> {
+    /// The context of a render on `monitor` of the bar `bar`.
+    #[must_use]
+    pub const fn new(monitor: &'a MonitorId, bar: &'a BarView) -> Self {
+        Self { monitor, bar }
+    }
+
+    /// The monitor being rendered.
+    #[must_use]
+    pub const fn monitor(&self) -> &'a MonitorId {
+        self.monitor
+    }
+
+    /// The bar as resolved for the monitor being rendered.
+    #[must_use]
+    pub const fn bar(&self) -> &'a BarView {
+        self.bar
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_view_of_a_pixel_bar_reads_its_edge_and_thickness() {
+        let bar = BarConfig::named(BarName::main())
+            .with_edge(Edge::Left)
+            .with_size(BarSize::Pixels(42));
+        let view = BarView::from_config(&bar);
+        assert_eq!(view.edge(), Edge::Left);
+        assert_eq!(view.orientation(), Orientation::Vertical);
+        assert_eq!(view.size(), 42);
+        assert_eq!(view.name(), &BarName::main());
+    }
+
+    #[test]
+    fn test_auto_size_reads_zero_until_measured() {
+        let bar = BarConfig::named(BarName::main()).with_size(BarSize::Auto);
+        assert_eq!(BarView::from_config(&bar).size(), 0);
+    }
+
+    #[test]
+    fn test_view_of_an_unknown_bar_falls_back_to_the_default_edge() {
+        let name = BarName::new("ghost").unwrap();
+        let view = BarView::in_config(&Config::default(), &name);
+        assert_eq!(view, BarView::new(name, Edge::Top, 0));
+    }
+
+    #[test]
+    fn test_init_context_hands_back_what_it_was_made_with() {
+        let config = Config::default();
+        let bar = BarView::new(BarName::main(), Edge::Right, 12);
+        let ctx = InitContext::new(&config, &bar);
+        assert_eq!(ctx.bar(), &bar);
+        assert_eq!(
+            std::ptr::from_ref(ctx.config()),
+            std::ptr::from_ref(&config)
+        );
+    }
+
+    #[test]
+    fn test_render_context_hands_back_what_it_was_made_with() {
+        let monitor = MonitorId::new("DP-1");
+        let bar = BarView::new(BarName::main(), Edge::Bottom, 30);
+        let ctx = RenderContext::new(&monitor, &bar);
+        assert_eq!(ctx.monitor(), &monitor);
+        assert_eq!(ctx.bar(), &bar);
+    }
+}

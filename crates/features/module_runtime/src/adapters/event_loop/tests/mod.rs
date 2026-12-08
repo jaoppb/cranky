@@ -1,3 +1,4 @@
+mod bar_context;
 mod child_layouts;
 mod discover_monitors;
 mod dispatch;

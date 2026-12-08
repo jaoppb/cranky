@@ -1,4 +1,5 @@
 //! Value types for `display`, the grid properties and the supported pseudo-classes.
+use cranky_primitives::Edge;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -81,6 +82,14 @@ pub enum PseudoClass {
     LastChild,
     /// `:only-child`.
     OnlyChild,
+    /// `:horizontal`: the element belongs to a bar on the top or bottom edge.
+    Horizontal,
+    /// `:vertical`: the element belongs to a bar on the left or right edge.
+    Vertical,
+    /// `:edge(<edge>)`: the element belongs to a bar on that edge.
+    Edge(Edge),
+    /// A selector part that can never match, such as `:edge()` with an argument that names no edge.
+    Never,
     /// `:nth-child(An+B)`, counting siblings from 1 at the start.
     NthChild {
         /// The `A` coefficient: the step between matching positions; 0 matches only position `B`,

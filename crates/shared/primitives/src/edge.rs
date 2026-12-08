@@ -2,7 +2,7 @@
 use serde::Deserialize;
 
 /// The screen edge a bar sits on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Edge {
     /// The top edge; the default.

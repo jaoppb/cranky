@@ -15,7 +15,9 @@ use cranky_config::domain::{AxisMargins, Config, FontFamily, FontSize, ModuleCon
 use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_module_runtime::domain::render_pipeline::{DiffInput, LayoutContext, RenderPipeline};
-use cranky_module_runtime::ports::{AnyModulePort, ModuleInitError};
+use cranky_module_runtime::ports::{
+    AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext,
+};
 use cranky_primitives::color::{Color, DrawingColor};
 use cranky_primitives::geometry::{LogicalPx, Position, Rect, Scale, Size};
 use cranky_primitives::{FunctionName, ModuleOptions, MonitorId, SizeConstraint, TextAlignment};
@@ -154,7 +156,7 @@ impl AnyModulePort for BenchMockModule {
     fn init(
         &mut self,
         _config: &ModuleConfig,
-        _full_config: &Config,
+        _ctx: &InitContext<'_>,
     ) -> Result<(), ModuleInitError> {
         Ok(())
     }
@@ -173,7 +175,7 @@ impl AnyModulePort for BenchMockModule {
 
     fn refresh(&mut self, _hub: &SignalHub, _changed_signals: &[SignalKind]) {}
 
-    fn render(&self, _monitor: &MonitorId) -> VNode {
+    fn render(&self, _ctx: &RenderContext<'_>) -> VNode {
         self.vnode.clone()
     }
 
@@ -609,23 +611,24 @@ fn bench_scripting(criterion: &mut Criterion) {
     let module_config = ModuleConfig::new("test_bench".into(), ModuleOptions::default());
 
     let mut lua_mod = LuaModule::new("test_lua".to_string(), LUA_SOURCE.to_string());
-    let _ = lua_mod.init(&module_config, &config);
+    let bar_view = BarView::default();
+    let _ = lua_mod.init(&module_config, &InitContext::new(&config, &bar_view));
 
     let Ok(mut rhai_mod) = RhaiModule::new("test_rhai".to_string(), RHAI_SOURCE) else {
         return;
     };
-    let _ = rhai_mod.init(&module_config, &config);
+    let _ = rhai_mod.init(&module_config, &InitContext::new(&config, &bar_view));
 
     group.bench_function("lua_module_render", |bencher| {
         bencher.iter(|| {
-            let node = lua_mod.render(black_box(&monitor_id));
+            let node = lua_mod.render(black_box(&RenderContext::new(&monitor_id, &bar_view)));
             black_box(node);
         });
     });
 
     group.bench_function("rhai_module_render", |bencher| {
         bencher.iter(|| {
-            let node = rhai_mod.render(black_box(&monitor_id));
+            let node = rhai_mod.render(black_box(&RenderContext::new(&monitor_id, &bar_view)));
             black_box(node);
         });
     });
@@ -641,7 +644,7 @@ fn bench_scripting(criterion: &mut Criterion) {
 /// monitor, the differ and a resolver that gives every node the same style.
 struct PipelineFixture {
     monitor_id: MonitorId,
-    bar: cranky_primitives::BarName,
+    bar_view: BarView,
     module: BenchMockModule,
     vdom_diff: DefaultVdomDiffAdapter,
     style_resolver: StaticStyleResolver,
@@ -655,7 +658,7 @@ impl PipelineFixture {
         computed_style.set_align_items(AlignItems::Center);
         Self {
             monitor_id: MonitorId::new("DP-1"),
-            bar: cranky_primitives::BarName::main(),
+            bar_view: BarView::default(),
             module: BenchMockModule {
                 vnode: create_test_vnode_tree(2, 3, "pipe"),
             },
@@ -670,6 +673,7 @@ impl PipelineFixture {
     fn diff_input(&self) -> DiffInput<'_> {
         DiffInput {
             monitor_id: &self.monitor_id,
+            bar: &self.bar_view,
             vdom_diff: &self.vdom_diff,
             bounds: None,
             child_sizes: None,
@@ -695,7 +699,7 @@ macro_rules! layout_context {
     ($fixture:expr, $child_errors:expr, $canvas_factory:expr, $engines:expr) => {
         LayoutContext {
             monitor_id: &$fixture.monitor_id,
-            bar: &$fixture.bar,
+            bar_view: &$fixture.bar_view,
             scale: Scale::new(1.0),
             style_resolver: &$fixture.style_resolver,
             child_errors: $child_errors,

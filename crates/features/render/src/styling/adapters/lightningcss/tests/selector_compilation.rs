@@ -1,12 +1,16 @@
 //! Pins how `compile_selector` turns each lightningcss selector component into compiled steps.
+use crate::styling::adapters::lightningcss::bar_names::rewrite_bar_pseudo_classes;
 use crate::styling::adapters::lightningcss::selector::compile_selector;
 use crate::styling::domain::{Combinator, CompiledSelector, PseudoClass, SelectorStep};
+use cranky_primitives::Edge;
+use cranky_test_utils::capture_logs;
 use lightningcss::rules::CssRule;
 use lightningcss::stylesheet::{ParserOptions, StyleSheet};
 
 /// The debug form of every selector compiled from the selector list `selectors`.
 fn compiled(selectors: &str) -> Vec<String> {
     let css = format!("{selectors} {{ color: red; }}");
+    let css = rewrite_bar_pseudo_classes(&css);
     let sheet = StyleSheet::parse(&css, ParserOptions::default()).unwrap();
     let Some(CssRule::Style(rule)) = sheet.rules.0.first() else {
         panic!("{selectors} did not parse into a style rule");
@@ -183,4 +187,49 @@ fn each_selector_of_a_list_compiles_on_its_own() {
             expected(vec![tag_step("b", None)])
         ]
     );
+}
+
+#[test]
+fn bar_pseudo_classes_compile_to_their_own_variants() {
+    assert_pseudo_classes(&[
+        (":horizontal", PseudoClass::Horizontal),
+        (":vertical", PseudoClass::Vertical),
+        (":edge(right)", PseudoClass::Edge(Edge::Right)),
+        (":edge(top)", PseudoClass::Edge(Edge::Top)),
+        (":edge( Left )", PseudoClass::Edge(Edge::Left)),
+        (":EDGE(bottom)", PseudoClass::Edge(Edge::Bottom)),
+    ]);
+}
+
+#[test]
+fn a_bar_pseudo_class_combines_with_the_interactive_ones_in_one_step() {
+    let step = SelectorStep {
+        classes: vec!["root".to_owned()],
+        pseudo_classes: vec![PseudoClass::Vertical, PseudoClass::Hover],
+        ..SelectorStep::default()
+    };
+    assert_eq!(compiled(".root:vertical:hover"), [expected(vec![step])]);
+}
+
+#[test]
+fn an_edge_naming_no_edge_compiles_to_a_selector_that_never_matches_and_warns() {
+    let mut result = Vec::new();
+    let logs = capture_logs(|| result = compiled(":edge(middle)"));
+    assert_eq!(
+        result,
+        [expected(vec![pseudo_step(vec![PseudoClass::Never])])]
+    );
+    assert!(logs.contains("WARN"), "{logs}");
+    assert!(logs.contains("middle"), "{logs}");
+}
+
+#[test]
+fn an_edge_with_no_argument_never_matches_and_warns() {
+    let mut result = Vec::new();
+    let logs = capture_logs(|| result = compiled(":edge()"));
+    assert_eq!(
+        result,
+        [expected(vec![pseudo_step(vec![PseudoClass::Never])])]
+    );
+    assert!(logs.contains("WARN"), "{logs}");
 }

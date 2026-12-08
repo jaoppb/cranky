@@ -1,7 +1,8 @@
 use super::runner::EventLoop;
 use crate::domain::{LayoutContext, RenderOutcome};
-use crate::ports::LayoutEventSender;
+use crate::ports::{BarView, LayoutEventSender};
 use cranky_canvas::ports::canvas::CanvasFactory;
+use cranky_primitives::Edge;
 use cranky_primitives::geometry::Scale;
 use cranky_primitives::{
     ChildBounds, ModuleId, ModuleKey, MonitorFocus, MonitorId, SizeConstraint,
@@ -15,8 +16,9 @@ use std::time::Instant;
 
 /// What every monitor of one render pass is rendered with: the bounds the parent gives the
 /// module on each monitor, the failures of its own children, and each monitor's bar-tree layout
-/// engine.
+/// engine, and the bar the module sits in.
 struct RenderPass<'a, E> {
+    bar_view: BarView,
     layouts: &'a HashMap<MonitorId, ChildBounds>,
     child_errors: &'a HashMap<ModuleKey, String>,
     layout_engines: &'a mut HashMap<MonitorId, E>,
@@ -40,6 +42,7 @@ impl<
 
         let child_errors = self.child_errors();
         let mut pass = RenderPass {
+            bar_view: self.bar_view(),
             layouts: &layouts,
             child_errors: &child_errors,
             layout_engines,
@@ -108,7 +111,7 @@ impl<
     ) -> Option<RenderOutcome> {
         let current = pass.layouts.get(monitor_id).copied();
         let module_sizes_guard = self.ctx.hub().module_sizes_rx().borrow().clone();
-        let interaction_context = self.interaction_on(monitor_id);
+        let interaction_context = self.interaction_on(monitor_id, pass.bar_view.edge());
         // Fresh per render, never cached: popup/panel content doesn't
         // need incremental diffing the way the bar tree does, and two
         // separate instances keep an open popup and an open panel from
@@ -117,7 +120,7 @@ impl<
             [E::default(), E::default(), E::default()];
         let layout_ctx = LayoutContext {
             monitor_id,
-            bar: self.ctx.bar(),
+            bar_view: &pass.bar_view,
             scale: self.monitor_scale(monitor_id),
             style_resolver: self.services.style_resolver.as_ref(),
             child_errors: pass.child_errors,
@@ -137,8 +140,15 @@ impl<
         self.render_pipeline.layout_and_paint(diff, layout_ctx)
     }
 
-    /// The hovered, pressed and focused nodes on `monitor_id`, and whether Hyprland focuses it.
-    fn interaction_on(&self, monitor_id: &MonitorId) -> InteractionContext {
+    /// The bar this module sits in as the configuration holds it now, which the script's `bar`
+    /// describes while it renders.
+    fn bar_view(&self) -> BarView {
+        BarView::in_config(&self.ctx.hub().config_rx().borrow(), self.ctx.bar())
+    }
+
+    /// The hovered, pressed and focused nodes on `monitor_id`, whether Hyprland focuses it, and the
+    /// `edge` of the bar the module sits in.
+    fn interaction_on(&self, monitor_id: &MonitorId, edge: Edge) -> InteractionContext {
         let monitor_focus = MonitorFocus::from(
             self.ctx
                 .hub()
@@ -149,6 +159,7 @@ impl<
         );
         self.pointer_handler
             .interaction_context(monitor_id, monitor_focus)
+            .with_bar_edge(edge)
     }
 
     /// The scale Wayland reports for `monitor_id`, 1 when it reports none.

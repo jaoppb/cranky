@@ -5,6 +5,7 @@ use cranky_events::state::systray::{
     Destination, ObjectPath, SystrayId, SystrayItem, SystrayState, SystrayStatus, Title,
 };
 use cranky_module_runtime::ports::AnyModulePort;
+use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::MonitorId;
 use cranky_render::vdom::domain::{NodeTag, VNode, VNodeKind};
 
@@ -12,7 +13,9 @@ use cranky_render::vdom::domain::{NodeTag, VNode, VNodeKind};
 fn initialised(mut module: LuaModule, options: cranky_primitives::ModuleOptions) -> LuaModule {
     let module_config = ModuleConfig::new(module.name.as_str().into(), options);
     let config = cranky_config::domain::Config::default();
-    module.init(&module_config, &config).expect("Init failed");
+    module
+        .init_in_main_bar(&module_config, &config)
+        .expect("Init failed");
     module
 }
 
@@ -59,7 +62,7 @@ fn rendered_systray_item_tags(item: SystrayItem) -> Vec<NodeTag> {
     let subs = module.subscriptions().to_vec();
     module.refresh(&hub, &subs);
 
-    let layout = module.render(&MonitorId::new("DP-1"));
+    let layout = module.render_on(&MonitorId::new("DP-1"));
     assert_eq!(layout.tag(), NodeTag::Flex);
     assert_eq!(layout.children().len(), 1);
     let item_node = &layout.children()[0];
@@ -109,7 +112,7 @@ fn test_calendar_lua_config_monday() {
     let subs = module.subscriptions().to_vec();
     module.refresh(&hub, &subs);
 
-    let node = module.render(&MonitorId::new("DP-1"));
+    let node = module.render_on(&MonitorId::new("DP-1"));
     let weekdays = &node.children()[1];
     if let VNodeKind::Text { text } = weekdays.children()[0].kind() {
         assert_eq!(
@@ -147,7 +150,7 @@ fn test_time_signal_is_whole_second_rfc_3339_with_a_numeric_offset() {
         .unwrap();
     module.refresh(&hub, &[cranky_events::signals::SignalKind::Time]);
 
-    let node = module.render(&MonitorId::new("DP-1"));
+    let node = module.render_on(&MonitorId::new("DP-1"));
     let VNodeKind::Text { text } = node.kind() else {
         panic!("Expected a text node, got {:?}", node.tag());
     };

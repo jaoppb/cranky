@@ -5,6 +5,7 @@ use crate::adapters::lua::LuaModule;
 use crate::adapters::test_support::hub_with_monitors;
 use cranky_config::domain::{Config, ModuleConfig};
 use cranky_module_runtime::ports::{AnyModulePort, ModuleInitError};
+use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::{FunctionName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::{NodeTag, VNode};
 
@@ -12,7 +13,7 @@ use cranky_render::vdom::domain::{NodeTag, VNode};
 fn init_module(name: &str, source: &str) -> Result<LuaModule, ModuleInitError> {
     let mut module = LuaModule::new(name.to_string(), source.to_string());
     let config = ModuleConfig::new(name.into(), ModuleOptions::default());
-    module.init(&config, &Config::default())?;
+    module.init_in_main_bar(&config, &Config::default())?;
     Ok(module)
 }
 
@@ -48,7 +49,7 @@ fn test_lua_init_runs_the_script_then_its_init() {
     )
     .unwrap();
     assert_eq!(
-        text_of(&module.render(&MonitorId::new("DP-1"))),
+        text_of(&module.render_on(&MonitorId::new("DP-1"))),
         "load,init"
     );
 }
@@ -68,7 +69,10 @@ fn test_lua_render_gets_the_refreshed_monitor_or_one_from_its_id() {
         ("DP-2", "DP-2|1.5|false"),
         ("HDMI-A-1", "HDMI-A-1|1.0|false"),
     ] {
-        assert_eq!(text_of(&module.render(&MonitorId::new(monitor))), expected);
+        assert_eq!(
+            text_of(&module.render_on(&MonitorId::new(monitor))),
+            expected
+        );
     }
 }
 
@@ -80,7 +84,7 @@ fn test_lua_render_skips_raw_monitors_that_are_no_monitor() {
     let mut module = init_module("skipping", &source).unwrap();
     module.refresh(&hub_with_monitors(), &[]);
     assert_eq!(
-        text_of(&module.render(&MonitorId::new("DP-2"))),
+        text_of(&module.render_on(&MonitorId::new("DP-2"))),
         "DP-2|1.5|false"
     );
 }
@@ -93,7 +97,7 @@ fn test_lua_render_falls_back_to_an_empty_flex() {
         "function render(monitor) return 5 end",
     ] {
         let module = init_module("fallback", source).unwrap();
-        assert_empty_flex(&module.render(&MonitorId::new("DP-1")));
+        assert_empty_flex(&module.render_on(&MonitorId::new("DP-1")));
     }
 }
 
@@ -111,9 +115,9 @@ fn test_lua_call_function_passes_only_the_first_argument() {
     module
         .call_function_with_args(&remember, &["DP-1", "extra"])
         .unwrap();
-    assert_eq!(text_of(&module.render(&MonitorId::new("DP-1"))), "DP-1");
+    assert_eq!(text_of(&module.render_on(&MonitorId::new("DP-1"))), "DP-1");
     module.call_function(&remember).unwrap();
-    assert_eq!(text_of(&module.render(&MonitorId::new("DP-1"))), "nil");
+    assert_eq!(text_of(&module.render_on(&MonitorId::new("DP-1"))), "nil");
 }
 
 #[test]
@@ -143,7 +147,7 @@ fn test_lua_refresh_survives_a_failed_sync() {
     let mut module = init_module("read_only", source).unwrap();
     let hub = hub_with_monitors();
     module.refresh(&hub, &[cranky_events::signals::SignalKind::Time]);
-    assert_eq!(text_of(&module.render(&MonitorId::new("DP-1"))), "false");
+    assert_eq!(text_of(&module.render_on(&MonitorId::new("DP-1"))), "false");
     module.refresh(&hub, &[cranky_events::signals::SignalKind::Mpris]);
-    assert_eq!(text_of(&module.render(&MonitorId::new("DP-1"))), "true");
+    assert_eq!(text_of(&module.render_on(&MonitorId::new("DP-1"))), "true");
 }

@@ -5,6 +5,7 @@ use crate::styling::domain::{
     PseudoClass, StyleSheetName,
 };
 use crate::styling::ports::{CssParserPort, StyleResolverPort};
+use cranky_primitives::Edge;
 use cranky_primitives::color::{Color, DrawingColor};
 
 fn solid(style: &ComputedStyle) -> Color {
@@ -170,4 +171,60 @@ fn test_workspace_hover_wins_over_active_focused() {
     // #414868 (the hover color), not #565f89 (active+focused) — hovering an
     // active, focused workspace item must still show the hover highlight.
     assert_eq!(solid(&style), Color::rgb(65, 72, 104));
+}
+
+/// The background `selector` gives an element of the class `root` with `pseudo_classes`, over a
+/// black default, or black when it matches nothing.
+fn root_background(selector: &str, pseudo_classes: &[PseudoClass]) -> Color {
+    let css = format!(
+        ".root {{ background-color: #000000; }} {selector} {{ background-color: #ff0000; }}"
+    );
+    let parsed = LightningCssAdapter::new()
+        .parse_stylesheet(StyleSheetName::new("bar").unwrap(), &css)
+        .unwrap();
+    let classes = [ClassName::new("root").unwrap()];
+    let query = ElementQuery::new(
+        ElementIdentity::new("flex", None, &classes),
+        pseudo_classes,
+        None,
+    );
+    solid(&parsed.resolve_style(&query, &InheritedStyle::default()).0)
+}
+
+#[test]
+fn test_bar_pseudo_classes_style_only_elements_of_a_matching_bar() {
+    let red = Color::rgb(255, 0, 0);
+    let black = Color::rgb(0, 0, 0);
+    let vertical_right = [PseudoClass::Vertical, PseudoClass::Edge(Edge::Right)];
+    assert_eq!(root_background(".root:vertical", &vertical_right), red);
+    assert_eq!(
+        root_background(".root:vertical", &[PseudoClass::Horizontal]),
+        black
+    );
+    assert_eq!(
+        root_background(".root:horizontal", &[PseudoClass::Horizontal]),
+        red
+    );
+    assert_eq!(root_background(".root:edge(right)", &vertical_right), red);
+    assert_eq!(root_background(".root:edge(left)", &vertical_right), black);
+    assert_eq!(
+        root_background(".root:edge(sideways)", &vertical_right),
+        black
+    );
+}
+
+#[test]
+fn test_a_bar_pseudo_class_still_needs_the_interactive_one_beside_it() {
+    let red = Color::rgb(255, 0, 0);
+    let black = Color::rgb(0, 0, 0);
+    let both = [PseudoClass::Vertical, PseudoClass::Hover];
+    assert_eq!(root_background(".root:vertical:hover", &both), red);
+    assert_eq!(
+        root_background(".root:vertical:hover", &[PseudoClass::Vertical]),
+        black
+    );
+    assert_eq!(
+        root_background(".root:vertical:hover", &[PseudoClass::Hover]),
+        black
+    );
 }

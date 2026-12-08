@@ -1,6 +1,7 @@
 //! The Rhai engine: compiles a module script and runs its `init`, `metadata`, `refresh` and
 //! `render` functions.
 pub mod api;
+mod bar;
 mod dsl_elements;
 mod dsl_leaf;
 mod dsl_sys;

@@ -5,6 +5,7 @@ use cranky_config::domain::{Config, ModuleConfig};
 use cranky_dbus::domain::BusType;
 use cranky_events::signals::SignalKind;
 use cranky_module_runtime::ports::AnyModulePort;
+use cranky_module_runtime::test_support::ModulePortExt;
 
 const DBUS_SOURCE: &str = r#"
         function metadata()
@@ -36,7 +37,9 @@ fn test_lua_dbus_subscription_carries_every_field() {
 fn init_module(name: &str, source: &str) -> LuaModule {
     let mut module = LuaModule::new(name.to_string(), source.to_string());
     let mod_config = ModuleConfig::new(name.into(), cranky_primitives::ModuleOptions::default());
-    module.init(&mod_config, &Config::default()).unwrap();
+    module
+        .init_in_main_bar(&mod_config, &Config::default())
+        .unwrap();
     module
 }
 

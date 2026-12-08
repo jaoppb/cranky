@@ -2,7 +2,7 @@
 //! name, each at its own site.
 use super::super::{ModuleRegistry, ModuleSiteInfo};
 use super::{FAILING_INIT, TestRegistryPort, config_from, env_at, loaded, write_user_module};
-use cranky_config::domain::{BarConfig, ModuleConfig};
+use cranky_config::domain::{BarConfig, Config, ModuleConfig};
 use cranky_events::signals::SignalKind;
 use cranky_module_runtime::ports::RegistryLoadError;
 use cranky_primitives::{BarName, LayoutSurface, ModuleId, ModuleName, ModuleOptions};
@@ -67,6 +67,17 @@ fn assert_child_of_root(registry: &ModuleRegistry, root: ModuleId, name: &Module
     );
 }
 
+/// The id `registry` loads `module` under, as a module of the default bar of `config`.
+fn load_in_main_bar(
+    registry: &mut ModuleRegistry,
+    module: &ModuleConfig,
+    config: &Config,
+) -> Result<ModuleId, RegistryLoadError> {
+    registry
+        .load_single_module(module, (config, &BarName::main()))
+        .map(|loaded| loaded.id)
+}
+
 #[test]
 fn test_per_site_module_identity() {
     let mut registry = ModuleRegistry::new(env_at(std::path::Path::new("/tmp")));
@@ -74,9 +85,8 @@ fn test_per_site_module_identity() {
     let calendar = ModuleConfig::new(ModuleName::new("calendar"), ModuleOptions::default());
     let (parent_a, parent_b) = (ModuleId::new(100), ModuleId::new(200));
     let bar = BarConfig::default();
-
     let mut load_under = |parent: ModuleId| {
-        let id = registry.load_single_module(&calendar, &config).unwrap().id;
+        let id = load_in_main_bar(&mut registry, &calendar, &config).unwrap();
         let site = ModuleSiteInfo::configured(&bar, calendar.name().clone(), Some(parent));
         registry.record_site(id, site);
         id
@@ -269,15 +279,8 @@ fn a_failed_load_still_uses_up_an_id() {
     let mut registry = ModuleRegistry::new(env_at(std::path::Path::new("/tmp")));
     let config = config_from("[root]\nname = \"bar\"");
     let module = |name: &str| ModuleConfig::new(ModuleName::new(name), ModuleOptions::default());
-    assert!(
-        registry
-            .load_single_module(&module("does-not-exist"), &config)
-            .is_err()
-    );
-    let id = registry
-        .load_single_module(&module("calendar"), &config)
-        .unwrap()
-        .id;
+    assert!(load_in_main_bar(&mut registry, &module("does-not-exist"), &config).is_err());
+    let id = load_in_main_bar(&mut registry, &module("calendar"), &config).unwrap();
     assert_eq!(id, ModuleId::new(1));
 }
 

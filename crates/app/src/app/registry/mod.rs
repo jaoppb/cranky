@@ -2,6 +2,7 @@ use cranky_config::domain::{BarConfig, ModuleConfig, MonitorPatterns};
 
 use cranky_module_runtime::ports::{AnyModulePort, ModuleRegistryPort};
 
+use cranky_module_runtime::ports::{BarView, InitContext};
 use cranky_primitives::{BarName, ModuleId, ModuleOptions};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -200,10 +201,10 @@ impl ModuleRegistry {
     fn load_single_module(
         &mut self,
         config: &ModuleConfig,
-        full_config: &cranky_config::domain::Config,
+        home: (&cranky_config::domain::Config, &BarName),
     ) -> Result<LoadedModule, cranky_module_runtime::ports::RegistryLoadError> {
         let id = self.mint_module_id();
-        let module = self.instantiate_module(config, full_config)?;
+        let module = self.instantiate_module(config, home)?;
 
         self.record_dbus_subscriptions(module.as_ref());
         self.record_signal_subscriptions(id, module.as_ref());
@@ -234,18 +235,22 @@ impl ModuleRegistry {
     fn instantiate_module(
         &self,
         config: &ModuleConfig,
-        full_config: &cranky_config::domain::Config,
+        home: (&cranky_config::domain::Config, &BarName),
     ) -> Result<Box<dyn AnyModulePort>, cranky_module_runtime::ports::RegistryLoadError> {
         let mut module =
             builtins::BuiltinModules::find_module(config.name(), config.engine(), &self.app_env)
                 .map_err(registry_load_error)?;
 
-        module.init(config, full_config).map_err(|error| {
-            cranky_module_runtime::ports::RegistryLoadError::ModuleInit {
-                module_name: config.name().clone(),
-                source: error,
-            }
-        })?;
+        let (full_config, bar) = home;
+        let bar_view = BarView::in_config(full_config, bar);
+        module
+            .init(config, &InitContext::new(full_config, &bar_view))
+            .map_err(
+                |error| cranky_module_runtime::ports::RegistryLoadError::ModuleInit {
+                    module_name: config.name().clone(),
+                    source: error,
+                },
+            )?;
         Ok(module)
     }
 
@@ -322,7 +327,7 @@ impl ModuleRegistry {
             .and_then(|info| info.monitors.clone());
         let (key, options) = site.into_key_and_options();
         let cfg = lazy_module_config(setup.config(), &key, &options);
-        let loaded = self.load_single_module(&cfg, setup.config())?;
+        let loaded = self.load_single_module(&cfg, (setup.config(), key.bar()))?;
         let (id, parent) = (loaded.id, Some(parent));
         self.record_site(
             id,
@@ -428,7 +433,8 @@ impl ModuleRegistry {
         let (root, children) = scope.modules();
         let root_id = self.load_root(scope, &root)?;
         for child in &children {
-            let LoadedModule { id, module } = self.load_single_module(child, scope.config())?;
+            let LoadedModule { id, module } =
+                self.load_single_module(child, (scope.config(), scope.bar().name()))?;
             let site = ModuleSiteInfo::configured(scope.bar(), child.name().clone(), Some(root_id));
             self.record_site(id, site);
             self.modules.insert(id, module);
@@ -445,7 +451,7 @@ impl ModuleRegistry {
         let LoadedModule {
             id: root_id,
             module: root_module,
-        } = self.load_single_module(root_cfg, scope.config())?;
+        } = self.load_single_module(root_cfg, (scope.config(), scope.bar().name()))?;
         let bar = scope.bar();
         self.record_site(
             root_id,
@@ -655,7 +661,11 @@ impl<
             std::collections::HashMap::new();
 
         for (id, cfg) in self.configs_named(name) {
-            let module = self.instantiate_module(&cfg, config)?;
+            let bar = self
+                .sites
+                .get(&id)
+                .map_or_else(BarName::main, |site| site.key.bar().clone());
+            let module = self.instantiate_module(&cfg, (config, &bar))?;
             self.record_style_dependencies(cfg.name(), module.styles());
             self.record_signal_subscriptions(id, module.as_ref());
 
