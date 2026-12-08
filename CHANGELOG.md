@@ -8,6 +8,8 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Added
 
+- `[bar.<name>]` tables declare named bars: `module`, `edge`, `size`, `length`, `align`, `margin`, `layer`, `order`, `exclusive`, `visible`, `keyboard`, `dismiss` and `monitors`, with `options`, `modules`, `popup`, `animation` and `[[rule]]` sub-tables. The table is closed, so an unknown key is an error, and `cranky config check` reports every rule a bar breaks (a size below 1, a percentage outside 1 to 100, `monitors = []`, `dismiss` without a keyboard mode, `focus_lost` without `on_demand`, `exclusive` without `escape`, a bad name). Only `main` (else the first bar by name) is drawn, as today, and keys that do nothing yet are logged once at load.
+
 - `[metrics]` keys `temperature_sensor` (the label of the sensor to read, such as `k10temp Tctl`), `network_interfaces` (the interfaces whose traffic counts) and `disk_mount` (the mount point the metrics widget shows, `/` by default).
 - `signals.metrics.sensors` lists every sensor with a plausible reading as `{ label, temperature }`, in the configured scale, while temperature is on.
 - The metrics widget shows swap usage (`SWP`) the same way as RAM, unless the machine has no swap or `swap = "disabled"`.
@@ -19,6 +21,10 @@ Entries are written by hand and list only what a user or a script author sees; a
 - **Breaking:** `signals.metrics.network_tx` and `network_rx` are bytes per second over the time between two samples, counting only physical interfaces unless `network_interfaces` is set, instead of the raw bytes every interface (loopback and bridges included) moved since the previous sample. The metrics widget shows them with `/s`.
 - **Breaking:** `signals.metrics.temperature` is the CPU package sensor's reading (or the `temperature_sensor`'s), absent when that sensor is missing, instead of the average of every sensor on the machine.
 - Systray icon files (from an item's theme path, an absolute icon path or an icon theme) are decoded only as PNG, JPEG, GIF, WebP, BMP and ICO, plus SVG as before; EXR, HDR, DDS, Farbfeld, PNM, QOI, TGA and TIFF icons no longer load, which keeps the binary smaller.
+
+### Deprecated
+
+- `[root]` is a deprecated alias of `[bar.main]` (`name` becomes `module`, `height` becomes `size`, every other key moves to `options`). It keeps loading and logs a warning, and it is an error when mixed with `[bar.*]`.
 
 ### Fixed
 

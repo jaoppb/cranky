@@ -1,5 +1,36 @@
 # Cranky Configuration Example
 
+# Bars are declared as named [bar.<name>] tables; the one that runs today is `main`. The table is
+# closed: a key it does not know is an error, so the root module's options (the slot lists
+# included) go in [bar.<name>.options]. Most keys parse now and take effect with #224 and the
+# issues after it; cranky logs the ones that do nothing yet. Defaults are shown.
+#
+# [bar.main]
+# module = "bar"                 # the root module's script
+# edge = "top"                   # "top", "bottom", "left" or "right"
+# size = 30                      # thickness in pixels (1 or more), or "auto"
+# length = "fill"                # "fill", pixels (1 or more) or a percentage such as "60%"
+# align = "center"               # "start", "center" or "end", for a bar shorter than its edge
+# margin = { top = 0, right = 0, bottom = 0, left = 0 }
+# layer = "top"                  # "background", "bottom", "top" or "overlay"
+# order = 0                      # inside a layer, lower reserves its space first
+# exclusive = true               # reserve the bar's space
+# visible = true                 # shown at start; false makes a drawer
+# keyboard = "none"              # "none", "on_demand" or "exclusive"
+# dismiss = []                   # "escape" and/or "focus_lost"; needs keyboard
+# monitors = ["DP-*", "!DP-3"]   # output-name globs, "!" negates; unset means every monitor
+#
+# [bar.main.options]
+# left = ["workspace"]
+# center = ["clock"]
+# right = ["metrics", "systray"]
+#
+# [bar.main.modules.clock]       # options for this bar's clock, merged over [modules.clock]
+# format = "%H:%M"
+
+# [root] still works: it loads as [bar.main] (name -> module, height -> size, every other key ->
+# options) and logs a deprecation warning. It cannot be mixed with [bar.*]; `cranky config
+# migrate` will rewrite it.
 [root]
 name = "bar"
 height = 40
