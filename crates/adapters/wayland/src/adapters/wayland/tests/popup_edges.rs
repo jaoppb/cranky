@@ -12,7 +12,7 @@ use crate::adapters::wayland::tests::fixture::{Fake, show_request, solid};
 use crate::adapters::wayland::tooltip_anchor::resolve_tooltip_anchor;
 use cranky_config::domain::{
     BarConfig, BarName, BarOverrides, BarRule, BarsConfig, Config, Edge, MonitorPatterns,
-    PopupConfig, PopupEmbed, PopupOverride,
+    PopupConfig, PopupEmbed, PopupOverride, Visibility,
 };
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::{ModuleId, MonitorId, PopupOffset};
@@ -240,4 +240,17 @@ fn a_rules_popup_override_applies_on_the_outputs_it_matches_only() {
     };
     assert_eq!(offset("DP-1"), PopupOffset::new(0, 3));
     assert_eq!(offset("HDMI-A-1"), PopupConfig::default().offset());
+}
+
+#[test]
+fn a_hidden_bar_has_no_popup_anchor() {
+    let fake = Fake::new();
+    let mut state = one_bar(&fake, Edge::Left);
+    let request = show_request(popup_of("main"), solid(1, 1, [0; 4]), None);
+    assert!(resolve_anchor(&state, &request).is_some());
+
+    if let Some(bar) = state.bars.first_mut() {
+        bar.visibility = Visibility::Hidden;
+    }
+    assert!(resolve_anchor(&state, &request).is_none());
 }
