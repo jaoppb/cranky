@@ -1,6 +1,7 @@
 //! The Lua module type and, in tests, a loader for the built-in Lua widgets.
-use super::api::register_vdom_dsl;
+use super::api::{register_sys_bar, register_vdom_dsl};
 use super::bar::set_bar;
+use crate::adapters::bar_command::BarOutbox;
 use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::SignalKind;
 use cranky_module_runtime::ports::BarView;
@@ -49,6 +50,8 @@ pub struct LuaModule {
     pub(crate) name: String,
     /// The base bar `bar` describes outside of `render`; set by `init`.
     pub(crate) bar: BarView,
+    /// The bar commands `sys.bar` queued and the actor has not taken yet.
+    pub(super) bar_outbox: BarOutbox,
     pub(crate) cached_subs: Vec<SignalKind>,
     pub(crate) cached_dbus_subs: Vec<DBusSubscription>,
     pub(crate) cached_styles: Vec<cranky_render::styling::domain::StyleSheetName>,
@@ -61,6 +64,8 @@ impl LuaModule {
     pub fn new(name: String, source: String) -> Self {
         let lua = Lua::new();
         let _ = register_vdom_dsl(&lua);
+        let bar_outbox = BarOutbox::default();
+        let _ = register_sys_bar(&lua, &bar_outbox);
         let bar = BarView::default();
         let _ = set_bar(&lua, &bar);
         Self {
@@ -68,6 +73,7 @@ impl LuaModule {
             source,
             name,
             bar,
+            bar_outbox,
             cached_subs: Vec::new(),
             cached_dbus_subs: Vec::new(),
             cached_styles: Vec::new(),

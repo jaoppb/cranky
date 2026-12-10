@@ -31,7 +31,7 @@ pub enum BarVerb {
     Hide,
     /// Maps the selected bars.
     Show,
-    /// Hides every selected bar if any is shown, otherwise shows them all.
+    /// Shows every selected bar if any is hidden, otherwise hides them all.
     Toggle,
 }
 

@@ -6,7 +6,7 @@ use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_events::core::{InteractionEvent, PointerEvent, SurfaceKind, SurfaceLifecycleEvent};
 use cranky_primitives::{FunctionName, ModuleId, MonitorId};
 use cranky_render::layout_engine::domain::DisplayCommandSender;
-use cranky_render::vdom::domain::UiCommandSender;
+use cranky_render::vdom::domain::{UiCommand, UiCommandSender};
 
 impl<
     F: CanvasFactory + 'static,
@@ -107,7 +107,7 @@ impl<
         }
         if changed {
             let subs = self.port.subscriptions().to_vec();
-            self.port.refresh(self.ctx.hub(), &subs);
+            self.refresh_port(&subs);
         }
         changed || outcome.has_state_changed()
     }
@@ -121,6 +121,15 @@ impl<
             }
             PointerAction::SendUi(cmd) => {
                 self.ctx.ui_sender().send_ui_command(cmd.clone());
+                false
+            }
+            PointerAction::SendBar(command) => {
+                let origin = self.ctx.id();
+                let request = UiCommand::Bar {
+                    command: command.clone(),
+                    origin,
+                };
+                self.ctx.ui_sender().send_ui_command(request);
                 false
             }
         }
@@ -139,6 +148,7 @@ impl<
         } else {
             self.port.call_function(func_name)
         };
+        self.send_bar_commands();
         let Err(error) = res else {
             return true;
         };
@@ -179,7 +189,9 @@ mod tests {
     use crate::test_support::{PortLog, RecordingModulePort};
     use cranky_events::signals::SignalKind;
     use cranky_primitives::{FunctionName, MonitorId};
-    use cranky_render::vdom::domain::{ElementSelectors, Interactions, UiCommand, VNode};
+    use cranky_render::vdom::domain::{
+        BarCommand, BarMonitors, BarVerb, ElementSelectors, Interactions, UiCommand, VNode,
+    };
 
     /// A call that names no monitor runs the script function with no argument.
     #[test]
@@ -234,6 +246,45 @@ mod tests {
         let sent: Vec<UiCommand> = wiring.sent.ui_commands.try_iter().collect();
         assert_eq!(sent, [exec_command(), exec_command()]);
         assert_eq!(*log.lock().unwrap(), PortLog::default());
+    }
+
+    /// A click action on a bar is sent to the app as this module's command.
+    #[test]
+    fn a_bar_action_is_sent_with_this_module_as_its_origin() {
+        let rect = VNode::new_rect(ElementSelectors::default(), Interactions::default());
+        let (mut event_loop, wiring) =
+            wired_event_loop(RecordingModulePort::new(rect, vec![]), hub_with_dp1(1.0));
+        let command = BarCommand::new(BarVerb::Toggle, "quick".into(), None);
+        let action = PointerAction::SendBar(command.clone());
+
+        event_loop.execute_outcome(&PointerOutcome::new(vec![action], Change::Unchanged));
+
+        let origin = event_loop.ctx.id();
+        let sent: Vec<UiCommand> = wiring.sent.ui_commands.try_iter().collect();
+        assert_eq!(sent, [UiCommand::Bar { command, origin }]);
+    }
+
+    /// The bars a script queued while a function ran, or while it refreshed, reach the app.
+    #[test]
+    fn the_bar_commands_a_script_queued_are_sent_after_a_call_and_after_a_refresh() {
+        let rect = VNode::new_rect(ElementSelectors::default(), Interactions::default());
+        let hide = BarCommand::new(BarVerb::Hide, "quick".into(), Some(BarMonitors::All));
+        let port = RecordingModulePort::new(rect, vec![]).queueing_bars(vec![hide.clone()]);
+        let (mut event_loop, wiring) = wired_event_loop(port, hub_with_dp1(1.0));
+        let call = PointerAction::CallFunction(FunctionName::new("pick"), None);
+
+        event_loop.execute_outcome(&PointerOutcome::new(vec![call], Change::Unchanged));
+        event_loop.refresh_port(&[]);
+
+        let origin = event_loop.ctx.id();
+        let sent: Vec<UiCommand> = wiring.sent.ui_commands.try_iter().collect();
+        assert_eq!(
+            sent,
+            [UiCommand::Bar {
+                command: hide,
+                origin
+            }]
+        );
     }
 
     /// The command the tests' `SendUi` actions carry.

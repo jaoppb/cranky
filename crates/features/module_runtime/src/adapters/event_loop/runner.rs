@@ -12,7 +12,7 @@ use cranky_primitives::geometry::Rect;
 use cranky_primitives::{ModuleId, MonitorId};
 use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use cranky_render::layout_engine::domain::{DisplayCommandSender, RenderNode};
-use cranky_render::vdom::domain::UiCommandSender;
+use cranky_render::vdom::domain::{UiCommand, UiCommandSender};
 use futures_util::StreamExt;
 use futures_util::stream::{BoxStream, SelectAll};
 use std::collections::{HashMap, HashSet};
@@ -120,7 +120,7 @@ impl<
         let mut events_stream = self.ctx.hub().subscribe_streams(&subs);
         let mut layout_engines: HashMap<MonitorId, TaffyLayoutAdapter> = HashMap::new();
 
-        self.port.refresh(self.ctx.hub(), &subs);
+        self.refresh_port(&subs);
         self.render_all_monitors(&mut layout_engines);
 
         let mut module_sizes_rx = self.ctx.hub().module_sizes_rx();
@@ -145,7 +145,7 @@ impl<
             EventLoopEvent::Signals(sigs) => self.refresh_for(&sigs),
             EventLoopEvent::ModuleSizesChanged => self.child_sizes_changed(),
             EventLoopEvent::LayoutChanged => {
-                self.port.refresh(self.ctx.hub(), subs);
+                self.refresh_port(subs);
                 true
             }
             EventLoopEvent::Interaction(monitor_id, interaction) => {
@@ -160,8 +160,23 @@ impl<
         if sigs.is_empty() {
             return false;
         }
-        self.port.refresh(self.ctx.hub(), sigs);
+        self.refresh_port(sigs);
         true
+    }
+
+    /// Refreshes the script for `sigs`, then sends the bar commands it queued.
+    pub(super) fn refresh_port(&mut self, sigs: &[SignalKind]) {
+        self.port.refresh(self.ctx.hub(), sigs);
+        self.send_bar_commands();
+    }
+
+    /// Sends the app the bar commands the script queued, as this module.
+    pub(super) fn send_bar_commands(&mut self) {
+        let origin = self.ctx.id();
+        for command in self.port.take_bar_commands() {
+            let request = UiCommand::Bar { command, origin };
+            self.ctx.ui_sender().send_ui_command(request);
+        }
     }
 
     /// Whether the child sizes on the hub differ, on any monitor, from those its last render used.

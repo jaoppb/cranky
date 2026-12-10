@@ -2,10 +2,12 @@
 //!
 //! They read the signals named by a string in its `metadata()`, the bus a `DBus` subscription
 //! names and the style sheet a module falls back to, and publish the `signals.time` table.
+use cranky_config::domain::Visibility;
 use cranky_dbus::domain::BusType;
-use cranky_events::signals::SignalKind;
+use cranky_events::signals::{BarStatesMap, SignalKind};
 use cranky_render::styling::domain::StyleSheetName;
 use cranky_time::LocalTime;
+use std::collections::BTreeMap;
 
 /// The signal a subscription string names; `DBus` is subscribed with a table, never a name.
 pub(super) fn signal_kind_named(name: &str) -> Option<SignalKind> {
@@ -15,6 +17,7 @@ pub(super) fn signal_kind_named(name: &str) -> Option<SignalKind> {
         "systray" => Some(SignalKind::Systray),
         "metrics" => Some(SignalKind::Metrics),
         "mpris" => Some(SignalKind::Mpris),
+        "bars" => Some(SignalKind::Bars),
         _ => None,
     }
 }
@@ -39,6 +42,43 @@ pub(super) fn with_default_style(
         styles.push(default_sheet);
     }
     styles
+}
+
+/// The `signals.bars` table: `bars[name][output].visible`, the same in Lua and Rhai.
+///
+/// `visible` follows the state the app published, which changes when a transition starts.
+#[derive(Debug, serde::Serialize)]
+pub(super) struct BarsTable(BTreeMap<String, BTreeMap<String, BarEntry>>);
+
+/// One bar on one output, as a script sees it: a table holding `visible`.
+#[derive(Debug)]
+struct BarEntry {
+    visibility: Visibility,
+}
+
+impl serde::Serialize for BarEntry {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        let mut entry = serializer.serialize_struct("BarEntry", 1)?;
+        entry.serialize_field("visible", &(self.visibility == Visibility::Shown))?;
+        entry.end()
+    }
+}
+
+impl BarsTable {
+    /// The table for `states`.
+    pub(super) fn new(states: &BarStatesMap) -> Self {
+        let mut bars: BTreeMap<String, BTreeMap<String, BarEntry>> = BTreeMap::new();
+        for (site, state) in states {
+            let entry = BarEntry {
+                visibility: state.visibility(),
+            };
+            bars.entry(site.bar().as_str().to_string())
+                .or_default()
+                .insert(site.output().as_str().to_string(), entry);
+        }
+        Self(bars)
+    }
 }
 
 /// The `signals.time` table, serialised the same way into Lua and Rhai. `zone_name` is `None`

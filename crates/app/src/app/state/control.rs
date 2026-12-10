@@ -57,16 +57,9 @@ impl<
         }
     }
 
-    /// Hides the bars at `sites`, as `cranky bar hide` would have: a key a bar's `dismiss` lists
+    /// Hides the bar at `site`, as `cranky bar hide` would have: a key a bar's `dismiss` lists
     /// asked for it. A site the config or the outputs no longer have changes nothing.
-    pub(super) fn hide_bars_at(&self, sites: &[BarSite], display: &mut impl DisplayServerPort) {
-        for site in sites {
-            self.hide_bar_at(site, display);
-        }
-    }
-
-    /// Hides the bar at `site`, if the config and the outputs still have it.
-    fn hide_bar_at(&self, site: &BarSite, display: &mut impl DisplayServerPort) {
+    pub(super) fn hide_bar_at(&self, site: &BarSite, display: &mut impl DisplayServerPort) {
         let selector = BarSelector::new(
             vec![site.bar().as_str().to_string()],
             vec![site.output().as_str().to_string()],
@@ -90,7 +83,11 @@ impl<
     }
 
     /// Publishes `states` and lets the display server map and unmap the bars at once.
-    fn apply_bar_states(&self, states: BarStatesMap, display: &mut impl DisplayServerPort) {
+    pub(super) fn apply_bar_states(
+        &self,
+        states: BarStatesMap,
+        display: &mut impl DisplayServerPort,
+    ) {
         self.publish_bar_states(states);
         let _ = display.dispatch_pending();
         let _ = display.flush();
@@ -110,7 +107,11 @@ impl<
     }
 
     /// What `verb` does to the bars `selector` names, or why it names nothing.
-    fn plan_bars(&self, verb: BarVerb, selector: &BarSelector) -> Result<BarStatesMap, ErrorReply> {
+    pub(super) fn plan_bars(
+        &self,
+        verb: BarVerb,
+        selector: &BarSelector,
+    ) -> Result<BarStatesMap, ErrorReply> {
         let outputs = self.known_outputs();
         let current = self.hub().bars_rx().borrow().clone();
         BarWorld::new(self.read_model.config(), &outputs, &current).plan(verb, selector)

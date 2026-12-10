@@ -4,7 +4,6 @@
 use crate::app::commands::SystemCommand;
 use cranky_config::domain::Config;
 use cranky_control::domain::ControlRequest;
-use cranky_events::signals::BarSite;
 use cranky_events::signals::{HyprlandState, SignalHub};
 use cranky_module_runtime::ports::{
     LayoutEvent, LazySite, ModuleRuntimeDependencies, ModuleSetup, SpawnedModule,
@@ -22,6 +21,7 @@ use tokio::sync::mpsc;
 mod bars;
 mod control;
 mod run_loop;
+mod script_bars;
 
 use run_loop::{LoopPorts, SignalReceivers};
 
@@ -500,7 +500,7 @@ impl<
             .any(|id| module_keys.get(&id) == Some(key))
     }
 
-    fn record_module_error(&self, site: cranky_primitives::ModuleSite, reason: String) {
+    pub(super) fn record_module_error(&self, site: cranky_primitives::ModuleSite, reason: String) {
         let mut errors = self.hub().module_errors_rx().borrow().clone();
         errors.insert(site, reason);
         let _ = self.hub().module_errors_tx().send(errors);
@@ -543,31 +543,31 @@ impl<
         }
     }
 
-    /// Carries out `initial` and every UI command queued behind it, in order; the bars they ask
-    /// to hide are given back, for the caller that owns the display to hide.
+    /// Carries out `initial` and every UI command queued behind it, in order; the commands that
+    /// change which bars are shown are given back, for the caller that owns the display.
     async fn handle_ui_commands(
         &mut self,
         initial: UiCommand,
         sni: &impl cranky_systray::ports::SniPort,
-    ) -> Vec<BarSite> {
-        let mut hides = Vec::new();
+    ) -> Vec<UiCommand> {
+        let mut bar_commands = Vec::new();
         let mut next = Some(initial);
         while let Some(cmd) = next {
             match cmd {
-                UiCommand::HideBar(site) => hides.push(site),
+                bar @ (UiCommand::HideBar(_) | UiCommand::Bar { .. }) => bar_commands.push(bar),
                 other => Self::apply_ui_command(other, sni).await,
             }
             next = self.ui_rx.try_recv().ok();
         }
-        hides
+        bar_commands
     }
 
     /// Carries out one UI command: a shell command, or a systray item action; a request to hide a
-    /// bar is carried out by [`Self::hide_bars_at`].
+    /// bar is carried out by [`Self::run_bar_commands`].
     async fn apply_ui_command(cmd: UiCommand, sni: &impl cranky_systray::ports::SniPort) {
         match cmd {
             UiCommand::Exec(cmd_str) => Self::exec_in_shell(cmd_str),
-            UiCommand::HideBar(_) => {}
+            UiCommand::HideBar(_) | UiCommand::Bar { .. } => {}
             UiCommand::SystrayAction { id, action, pos } => {
                 log_systray_requested(&id, &action, pos);
                 let call = cranky_events::state::systray::SystrayActionCall::new(action, pos);

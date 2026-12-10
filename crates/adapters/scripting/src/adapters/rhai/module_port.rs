@@ -103,6 +103,10 @@ impl AnyModulePort for RhaiModule {
 
         res.or_else(|error| ignore_missing_function(&error, name))
     }
+
+    fn take_bar_commands(&mut self) -> Vec<cranky_render::vdom::domain::BarCommand> {
+        self.bar_outbox.take()
+    }
 }
 
 impl RhaiModule {

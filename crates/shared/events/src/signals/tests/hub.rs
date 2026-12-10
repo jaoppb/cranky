@@ -182,6 +182,7 @@ mod tests {
             SignalKind::Systray,
             SignalKind::Metrics,
             SignalKind::Mpris,
+            SignalKind::Bars,
         ];
 
         for kind in kinds {

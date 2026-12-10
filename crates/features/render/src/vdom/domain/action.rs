@@ -1,7 +1,7 @@
 //! What a node does when clicked or hovered, and the UI commands those actions send to the app.
 use cranky_events::core::PointerButton;
 use cranky_primitives::geometry::Position;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 /// What a script asked to happen when a node is clicked or hovered, as built with `ui.action`.
@@ -21,6 +21,81 @@ pub enum UiAction {
     },
     /// Calls the named function in the module's own script, with the monitor name as its argument.
     ScriptCall(cranky_primitives::FunctionName),
+    /// Shows, hides or toggles a bar, as `ui.action.bar` builds it.
+    Bar(BarCommand),
+}
+
+/// What a script does to a bar: show it, hide it, or flip it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BarVerb {
+    /// Maps the bar.
+    Show,
+    /// Unmaps the bar.
+    Hide,
+    /// Shows every targeted bar if any is hidden, otherwise hides them all.
+    Toggle,
+}
+
+/// The outputs a script's bar command acts on.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+pub enum BarMonitors {
+    /// Every output.
+    All,
+    /// The outputs with these names.
+    Named(Vec<String>),
+    /// The focused output, for a command that has no click to take an output from.
+    Focused,
+}
+
+/// A request to show, hide or toggle the bar called `name`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+pub struct BarCommand {
+    verb: BarVerb,
+    name: String,
+    /// `None` acts on the output the click happened on.
+    #[serde(default)]
+    monitors: Option<BarMonitors>,
+}
+
+impl BarCommand {
+    /// The command applying `verb` to the bar `name` on `monitors`.
+    #[must_use]
+    pub const fn new(verb: BarVerb, name: String, monitors: Option<BarMonitors>) -> Self {
+        Self {
+            verb,
+            name,
+            monitors,
+        }
+    }
+
+    /// What the command does to the bar.
+    #[must_use]
+    pub const fn verb(&self) -> BarVerb {
+        self.verb
+    }
+
+    /// The name of the bar.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The outputs it acts on; `None` is the output of the click.
+    #[must_use]
+    pub const fn monitors(&self) -> Option<&BarMonitors> {
+        self.monitors.as_ref()
+    }
+
+    /// This command acting on `monitors` when it named none.
+    #[must_use]
+    pub fn or_monitors(self, monitors: BarMonitors) -> Self {
+        let chosen = self.monitors.unwrap_or(monitors);
+        Self {
+            monitors: Some(chosen),
+            ..self
+        }
+    }
 }
 
 /// What a click on a tray item, an `exec` action or a dismissal key asks the app loop to do.
@@ -40,6 +115,13 @@ pub enum UiCommand {
     /// Hides the bar at the site, as `cranky bar hide` does: a key the bar's `dismiss` lists asked
     /// for it.
     HideBar(cranky_events::signals::BarSite),
+    /// A module asked to show, hide or toggle a bar, with every output it acts on named.
+    Bar {
+        /// What to do, to which bar and where.
+        command: BarCommand,
+        /// The module that asked, which a failure is reported on.
+        origin: cranky_primitives::ModuleId,
+    },
 }
 
 /// Where a module sends the commands the app loop runs for it.
@@ -222,6 +304,35 @@ mod tests {
     /// The `Exec` command for `command`, as a sender would receive it.
     fn exec(command: &str) -> UiCommand {
         UiCommand::Exec(command.to_string())
+    }
+
+    #[test]
+    fn test_bar_command_takes_the_default_monitors_only_when_it_names_none() {
+        let bare = BarCommand::new(BarVerb::Toggle, "quick".into(), None);
+        let focused = bare.clone().or_monitors(BarMonitors::Focused);
+        assert_eq!(focused.monitors(), Some(&BarMonitors::Focused));
+        let named = BarCommand::new(BarVerb::Show, "quick".into(), Some(BarMonitors::All));
+        let kept = named.or_monitors(BarMonitors::Focused);
+        assert_eq!(kept.monitors(), Some(&BarMonitors::All));
+        assert_eq!((bare.verb(), bare.name()), (BarVerb::Toggle, "quick"));
+    }
+
+    #[test]
+    fn test_bar_action_deserializes_from_a_script_table() {
+        let json = r#"{"Bar": {"verb": "hide", "name": "q", "monitors": {"Named": ["DP-1"]}}}"#;
+        let action: UiAction = serde_json::from_str(json).unwrap();
+        let expected = BarCommand::new(
+            BarVerb::Hide,
+            "q".into(),
+            Some(BarMonitors::Named(vec!["DP-1".into()])),
+        );
+        assert_eq!(action, UiAction::Bar(expected));
+        let bare: UiAction =
+            serde_json::from_str(r#"{"Bar": {"verb": "show", "name": "q"}}"#).unwrap();
+        assert_eq!(
+            bare,
+            UiAction::Bar(BarCommand::new(BarVerb::Show, "q".into(), None))
+        );
     }
 
     #[test]

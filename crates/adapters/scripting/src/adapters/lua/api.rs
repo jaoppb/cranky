@@ -1,7 +1,8 @@
 //! The globals a Lua module script sees: `ui`, `signals`, `config` and `sys`, and the `cranky`
 //! table holding them.
-use super::api_elements::{create_ui_action_table, create_ui_element_table};
+use super::api_elements::{bar_command, create_ui_action_table, create_ui_element_table};
 use super::convert::LuaMonitor;
+use crate::adapters::bar_command::BarOutbox;
 use mlua::Lua;
 
 /// Registers the `cranky`, `ui`, `signals`, `config`, and `sys` APIs in Lua globals.
@@ -162,4 +163,21 @@ fn local_hostname() -> String {
         |_| std::env::var("HOSTNAME").unwrap_or_else(|_| "localhost".to_string()),
         |contents| contents.trim().to_string(),
     )
+}
+
+/// Adds `sys.bar(verb, name [, opts])`, which queues the command in `outbox` for the module to
+/// hand to the app, acting on the focused monitor unless `opts.monitor` names others.
+///
+/// # Errors
+///
+/// Returns `mlua::Error` if the `sys` table is missing or the function cannot be set.
+pub(super) fn register_sys_bar(lua: &Lua, outbox: &BarOutbox) -> mlua::Result<()> {
+    let outbox = outbox.clone();
+    let queue = lua.create_function(
+        move |_, (verb, name, opts): (String, String, Option<mlua::Table>)| {
+            outbox.push(bar_command(&verb, name, opts.as_ref())?);
+            Ok(())
+        },
+    )?;
+    lua.globals().get::<mlua::Table>("sys")?.set("bar", queue)
 }

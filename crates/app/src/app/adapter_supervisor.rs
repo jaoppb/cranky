@@ -77,7 +77,7 @@ impl AdapterSupervisor {
             SignalKind::Metrics => self.start_metrics(),
             SignalKind::Hyprland => self.spawn_hyprland(),
             SignalKind::Time => self.spawn_time(),
-            SignalKind::Systray | SignalKind::DBus => {}
+            SignalKind::Systray | SignalKind::DBus | SignalKind::Bars => {}
         }
     }
 
