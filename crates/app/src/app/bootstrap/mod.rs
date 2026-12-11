@@ -8,7 +8,7 @@ mod secondary;
 mod tracing_setup;
 mod watchers;
 
-use crate::app::cli::{Cli, Command, Eject, Format, Inspect, Report, render_instances};
+use crate::app::cli::{Cli, Command, Eject, Format, Inspect, Migrate, Report, render_instances};
 use crate::app::commands::SystemCommand;
 use crate::app::state::CrankyApp;
 use channels::BootChannels;
@@ -62,6 +62,7 @@ pub fn run() -> Result<(), BootError> {
         Command::Inspect(inspect) => run_inspect(&cli, *inspect),
         Command::Eject(eject) => run_eject(&cli, eject),
         Command::Check(format) => run_check(&cli, *format),
+        Command::Migrate(migrate) => run_migrate(&cli, *migrate),
     }
 }
 
@@ -165,6 +166,20 @@ fn run_eject(cli: &Cli, eject: &Eject) -> Result<(), BootError> {
     print_output(&output)
 }
 
+/// Migrates `[root]` of the config file to `[bar.main]`: the text on stdout, the notes and the
+/// paths written on stderr; no runtime, no tracing, no Wayland.
+///
+/// # Errors
+///
+/// Returns a [`BootError`] when the environment cannot be read, the config cannot be read or
+/// migrated, or a write fails; nothing is changed then.
+fn run_migrate(cli: &Cli, migrate: Migrate) -> Result<(), BootError> {
+    let env_adapter = cranky_env::adapters::OsEnvironmentAdapter;
+    let outcome = cli.migrate(env_adapter.read_environment()?, migrate)?;
+    print_output(outcome.stdout())?;
+    print_notes(&outcome.stderr())
+}
+
 /// Checks the setup and prints what is wrong, or `ok`; no runtime, no tracing, no Wayland.
 ///
 /// # Errors
@@ -190,6 +205,16 @@ const fn check_result(report: &Report) -> Result<(), BootError> {
 /// Writes `output` to stdout; a closed pipe is not an error.
 fn print_output(output: &str) -> Result<(), BootError> {
     match std::io::stdout().lock().write_all(output.as_bytes()) {
+        Err(error) if error.kind() != std::io::ErrorKind::BrokenPipe => {
+            Err(BootError::Output(error))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Writes `notes` to stderr; a closed pipe is not an error.
+fn print_notes(notes: &str) -> Result<(), BootError> {
+    match std::io::stderr().lock().write_all(notes.as_bytes()) {
         Err(error) if error.kind() != std::io::ErrorKind::BrokenPipe => {
             Err(BootError::Output(error))
         }

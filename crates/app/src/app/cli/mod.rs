@@ -21,6 +21,8 @@ pub(in crate::app) use inspect::Format;
 pub(in crate::app) use inspect::Inspect;
 use inspect::{Origin, PathOrigins};
 pub(in crate::app) use instances::render as render_instances;
+pub(in crate::app) use migrate::{Migrate, MigrateError, Outcome};
+use migrate::{migrate_command, parse_migrate};
 use std::ffi::OsString;
 use std::path::PathBuf;
 use thiserror::Error;
@@ -30,6 +32,7 @@ mod check;
 mod eject;
 mod inspect;
 mod instances;
+mod migrate;
 
 const ASSETS_DIR: &str = "assets-dir";
 const CONFIG: &str = "config";
@@ -77,6 +80,8 @@ pub(super) enum Command {
     /// Validates the config, its modules and their style sheets and exits; needs no Wayland
     /// session.
     Check(Format),
+    /// Rewrites `[root]` of the config file as `[bar.main]`; needs no Wayland session.
+    Migrate(Migrate),
 }
 
 /// The parsed command line.
@@ -157,6 +162,7 @@ fn config_group() -> ClapCommand {
                 "Validates the config, the modules it names and their style sheets, and lists every problem",
             ),
             config_command(),
+            migrate_command(),
         ],
     )
 }
@@ -352,6 +358,20 @@ impl Cli {
         check::run(self, env)
     }
 
+    /// What `migrate` prints, and writes when asked to, against the environment `env` read at
+    /// startup.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrateError`] when the config cannot be read or migrated, or a write fails.
+    pub(super) fn migrate(
+        &self,
+        env: AppEnvironment,
+        migrate: Migrate,
+    ) -> Result<Outcome, MigrateError> {
+        migrate::run(self, env, migrate)
+    }
+
     /// The rules that picked the config file and the assets directory.
     fn path_origins(&self) -> Result<PathOrigins, CliError> {
         let config = match self.config_file()? {
@@ -425,15 +445,25 @@ fn command_of(matches: &ArgMatches) -> Result<Command, clap::Error> {
         (MODULE, RELOAD) => reload_command(leaf, ControlCommand::ModuleReload),
         (STYLE, RELOAD) => reload_command(leaf, ControlCommand::StyleReload),
         (MODULE, INSTANCES) => Ok(Command::Instances(format_of(leaf))),
-        (MODULE, LIST) => Ok(Command::Inspect(Inspect::ModuleList(format_of(leaf)))),
-        (STYLE, LIST) => Ok(Command::Inspect(Inspect::StyleList(format_of(leaf)))),
         (MODULE, EJECT) => Ok(Command::Eject(parse_module(leaf)?)),
         (STYLE, EJECT) => Ok(Command::Eject(parse_style(leaf)?)),
         (CONFIG_GROUP, EJECT) => Ok(Command::Eject(parse_config(leaf))),
         (CONFIG_GROUP, CHECK) => Ok(Command::Check(format_of(leaf))),
-        (CONFIG_GROUP, PATHS) => Ok(Command::Inspect(Inspect::ConfigPaths(format_of(leaf)))),
-        _ => Err(unknown(&format!("{group} {verb}"))),
+        (CONFIG_GROUP, migrate::NAME) => Ok(Command::Migrate(parse_migrate(leaf))),
+        _ => inspect_of(group, verb, leaf).ok_or_else(|| unknown(&format!("{group} {verb}"))),
     }
+}
+
+/// The `list` and `paths` command `verb` of `group` names, if it is one.
+fn inspect_of(group: &str, verb: &str, leaf: &ArgMatches) -> Option<Command> {
+    let format = format_of(leaf);
+    let inspect = match (group, verb) {
+        (MODULE, LIST) => Inspect::ModuleList(format),
+        (STYLE, LIST) => Inspect::StyleList(format),
+        (CONFIG_GROUP, PATHS) => Inspect::ConfigPaths(format),
+        _ => return None,
+    };
+    Some(Command::Inspect(inspect))
 }
 
 /// The output format a `list` or `paths` command asked for with `--json`.
