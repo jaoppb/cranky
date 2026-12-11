@@ -33,3 +33,9 @@
 .item.active.focused:hover {
     background-color: #414868;
 }
+
+/* A vertical bar stacks the workspace items in a column, each one centred on the bar. */
+.container:vertical {
+    flex-direction: column;
+    align-items: center;
+}

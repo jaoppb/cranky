@@ -102,3 +102,83 @@ fn test_workspace_widget_activates_the_regular_workspace_when_no_special_is_open
         assert!(!items[2].2.contains("active"), "{engine}: {:?}", items[2]);
     }
 }
+
+/// Renders the built-in workspace widget of `engine` on `DP-1` inside the bar `bar`.
+fn render_workspace_in_bar(
+    engine: &str,
+    state: cranky_events::signals::HyprlandState,
+    bar: &cranky_module_runtime::ports::BarView,
+) -> VNode {
+    use super::vertical_bar_helper_tests::{init_in_bar, render_in_bar};
+    let mut module = init_in_bar(("workspace", engine), ModuleOptions::default(), bar);
+    let hub = SignalHub::new(Config::default());
+    hub.hyprland_tx().send(state).unwrap();
+    module.refresh(&hub, &[SignalKind::Hyprland]);
+    render_in_bar(module.as_ref(), bar)
+}
+
+/// Checks the items of a vertical bar: the special labels are one character, the active state
+/// and the clicks are kept.
+fn assert_vertical_items(items: &[(String, String, String, String)], context: &str) {
+    let labels: Vec<_> = items.iter().map(|item| item.0.as_str()).collect();
+    assert_eq!(labels, ["7", "o", "m"], "{context}");
+    assert!(items[2].2.contains("active"), "{context}: {:?}", items[2]);
+    assert!(
+        items[2].3.contains("toggle_special(\\\"magic\\\")"),
+        "{context}: {:?}",
+        items[2]
+    );
+    assert!(items[0].3.contains("focus"), "{context}: {:?}", items[0]);
+}
+
+/// In a vertical bar a special workspace shows its first character, its click keeps the full
+/// name, the states are unchanged, and Lua and Rhai agree.
+#[test]
+fn test_a_vertical_bar_shortens_special_labels_and_keeps_states_and_clicks() {
+    use super::vertical_bar_helper_tests::vertical_bar;
+    use cranky_events::state::workspaces::WorkspaceId;
+    use cranky_primitives::Edge;
+    for edge in [Edge::Left, Edge::Right] {
+        let bar = vertical_bar(edge);
+        let mut shapes = Vec::new();
+        for engine in ["lua", "rhai"] {
+            let open = Some(WorkspaceId::special("special:magic"));
+            let state = state_with_special_workspaces(open);
+            let items = workspace_items(&render_workspace_in_bar(engine, state, &bar));
+            assert_vertical_items(&items, &format!("{engine} {edge:?}"));
+            shapes.push(
+                items
+                    .into_iter()
+                    .map(|item| (item.0, item.1, item.2))
+                    .collect::<Vec<_>>(),
+            );
+        }
+        assert_eq!(shapes[0], shapes[1], "Lua and Rhai differ on {edge:?}");
+    }
+}
+
+/// A horizontal bar keeps the full special labels.
+#[test]
+fn test_a_horizontal_bar_keeps_the_full_special_labels() {
+    use cranky_module_runtime::ports::BarView;
+    use cranky_primitives::{BarName, Edge};
+    let bar = BarView::new(BarName::new("top").unwrap(), Edge::Top, 30);
+    for engine in ["lua", "rhai"] {
+        let tree = render_workspace_in_bar(engine, state_with_special_workspaces(None), &bar);
+        let items = workspace_items(&tree);
+        let labels: Vec<_> = items.iter().map(|item| item.0.as_str()).collect();
+        assert_eq!(labels, ["7", "old", "magic"], "{engine}");
+    }
+}
+
+/// The shipped stylesheet turns the container into a column in a vertical bar only.
+#[test]
+fn test_the_workspace_stylesheet_stacks_the_container_only_in_a_vertical_bar() {
+    let css = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/styles/workspace.css"
+    ));
+    let (_, vertical) = css.split_once(".container:vertical").unwrap();
+    let rule = vertical.split('}').next().unwrap();
+    assert!(rule.contains("flex-direction: column"), "{rule}");
+}

@@ -123,9 +123,14 @@ fn render(monitor) {
                 ui.action.exec("hyprctl dispatch 'hl.dsp.focus({ workspace = \"" + ws.id.to_string() + "\"})'")
             };
             
+            // A narrow bar shows only the first character of a special workspace's name.
+            let shown = label;
+            if is_special && bar.orientation == "vertical" && label.len() > 0 {
+                shown = label.sub_string(0, 1);
+            }
             let text_node = ui.text(#{
                 class: "label",
-                text: label
+                text: shown
             });
             
             let tooltip_node = ui.flex(#{
