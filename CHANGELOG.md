@@ -27,6 +27,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 - `signals.metrics.sensors` lists every sensor with a plausible reading as `{ label, temperature }`, in the configured scale, while temperature is on.
 - The metrics widget shows swap usage (`SWP`) the same way as RAM, unless the machine has no swap or `swap = "disabled"`.
 
+- The clock stacks its time in a bar on the left or the right edge: the new `vertical_format` option (default `"%H\n%M"`) is shown one centred line per row there, and `format` everywhere else (`.time:vertical` in `clock.css`). A horizontal bar renders as before.
 - The built-in `bar` module lays its `left`, `center` and `right` slots out as a column, `left` at the top and `right` at the bottom, in a bar on the left or the right edge (`.root:vertical`, `.left:vertical`, `.center:vertical` and `.right:vertical` in `bar.css`). The slot lists are read from the bar's `options` only, as `[bar.<name>.options]` sets them; a bar on the top or bottom edge renders as before.
 
 ### Changed

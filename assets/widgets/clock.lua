@@ -1,5 +1,7 @@
 local format = "%H:%M:%S"
+local vertical_format = "%H\n%M"
 local time_str = ""
+local vertical_str = ""
 local on_click = nil
 local show_popups = {}
 
@@ -7,6 +9,9 @@ function init()
 	local options = config.module or config.options or {}
 	if options.format then
 		format = options.format
+	end
+	if options.vertical_format then
+		vertical_format = options.vertical_format
 	end
 	if options.on_click then
 		on_click = ui.action.exec(options.on_click)
@@ -64,9 +69,21 @@ function refresh()
 			sec = time.second,
 		})
 		time_str = os.date(format, ts)
+		vertical_str = os.date(vertical_format, ts)
 	else
 		time_str = os.date(format)
+		vertical_str = os.date(vertical_format)
 	end
+end
+
+-- One centred text per line of `vertical_str`, in a column.
+local function vertical_node(node)
+	local lines = {}
+	for line in (vertical_str .. "\n"):gmatch("(.-)\n") do
+		table.insert(lines, ui.text({ text = line }))
+	end
+	node.children = lines
+	return node
 end
 
 function render(monitor)
@@ -75,6 +92,10 @@ function render(monitor)
 		text = time_str,
 		on_click = on_click,
 	}
+	if bar.orientation == "vertical" then
+		node.text = nil
+		node = vertical_node(node)
+	end
 	local key = get_monitor_key(monitor)
 	local is_open = show_popups[key]
 	if is_open == nil then
@@ -85,6 +106,9 @@ function render(monitor)
 			content = ui.module({ name = "calendar", class = "calendar" }),
 			anchor = "bottom",
 		})
+	end
+	if bar.orientation == "vertical" then
+		return ui.flex(node)
 	end
 	return ui.text(node)
 end
