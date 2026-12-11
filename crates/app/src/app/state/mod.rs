@@ -213,15 +213,13 @@ impl<
     }
 
     /// The signals the secondary adapters must serve: those a loaded module subscribes to, and
-    /// Hyprland too when a bar has a `focused` rule, since the bar follows the focus itself.
+    /// Hyprland always, since the bar follows the focus itself (`:focus`, `focused` rules).
     #[must_use]
     pub(crate) fn active_signals(
         &self,
     ) -> std::collections::HashSet<cranky_events::signals::SignalKind> {
         let mut signals = self.registry.active_signal_subscriptions().clone();
-        if self.read_model.config().bars().watches_focus() {
-            signals.insert(cranky_events::signals::SignalKind::Hyprland);
-        }
+        signals.insert(cranky_events::signals::SignalKind::Hyprland);
         signals
     }
 

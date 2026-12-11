@@ -66,12 +66,6 @@ impl BarConfig {
             .fold(unruled, |resolved, (index, rule)| resolved.lay(index, rule))
     }
 
-    /// Whether a rule of this bar depends on which monitor has the focus.
-    #[must_use]
-    pub fn watches_focus(&self) -> bool {
-        self.rules().iter().any(|rule| rule.focused().is_some())
-    }
-
     /// Every cross-key rule broken by a rule laid over this bar alone, and by all of them laid
     /// over it together. Empty when the bar itself is invalid, since that is reported on its own.
     #[must_use]

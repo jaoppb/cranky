@@ -60,13 +60,6 @@ impl BarsConfig {
         bars
     }
 
-    /// Whether any bar has a rule that depends on which monitor has the focus, so the compositor's
-    /// focus must be followed.
-    #[must_use]
-    pub fn watches_focus(&self) -> bool {
-        self.bars.values().any(BarConfig::watches_focus)
-    }
-
     /// The bar the running surface is built from until bars run side by side: the first by
     /// `order`, then by name.
     #[must_use]

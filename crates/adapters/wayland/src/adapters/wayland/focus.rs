@@ -21,16 +21,15 @@ fn focused_name(hub: &SignalHub) -> Option<String> {
 }
 
 /// Starts following the focus on the current runtime, if there is one: whenever the focused
-/// monitor changes and some bar has a `focused` rule, it asks for a render, which resolves every
-/// bar again.
+/// monitor changes, it asks for a render, which resolves every bar again (a `focused` rule and the
+/// root's `:focus` look both follow it).
 pub(super) fn spawn_focus_watcher(hub: Arc<SignalHub>, command_tx: Sender<DisplayCommand>) {
     if let Ok(runtime) = tokio::runtime::Handle::try_current() {
         runtime.spawn(watch_focus(hub, command_tx));
     }
 }
 
-/// Asks for a render each time the focused monitor changes and a bar depends on it, until the
-/// hub is gone.
+/// Asks for a render each time the focused monitor changes, until the hub is gone.
 async fn watch_focus(hub: Arc<SignalHub>, command_tx: Sender<DisplayCommand>) {
     let mut changes = hub.hyprland_rx();
     let mut last = focused_name(&hub);
@@ -40,9 +39,7 @@ async fn watch_focus(hub: Arc<SignalHub>, command_tx: Sender<DisplayCommand>) {
             continue;
         }
         last = now;
-        if hub.config_rx().borrow().bars().watches_focus() {
-            let _ = command_tx.send(DisplayCommand::RequestRender).await;
-        }
+        let _ = command_tx.send(DisplayCommand::RequestRender).await;
     }
 }
 
@@ -100,7 +97,7 @@ mod tests {
     }
 
     #[test]
-    fn test_a_focus_move_asks_for_nothing_when_no_bar_looks_at_focus() {
+    fn test_a_focus_move_asks_for_a_render_without_a_focused_rule() {
         cranky_test_utils::block_on(async {
             let hub = Arc::new(SignalHub::new(Config::default()));
             let (command_tx, mut command_rx) = tokio::sync::mpsc::channel(4);
@@ -108,9 +105,9 @@ mod tests {
             tokio::task::yield_now().await;
 
             focus_on(&hub, "DP-1");
-            tokio::time::sleep(Duration::from_millis(100)).await;
 
-            assert!(command_rx.try_recv().is_err());
+            let command = tokio::time::timeout(Duration::from_secs(2), command_rx.recv()).await;
+            assert!(matches!(command, Ok(Some(DisplayCommand::RequestRender))));
         });
     }
 
