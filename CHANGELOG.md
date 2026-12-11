@@ -45,6 +45,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 ### Fixed
 
 - The bar on a monitor redraws when Hyprland's focus moves to or from it, with or without a `focused` rule, so the `:focus` look of the bar root follows the focus instead of staying highlighted.
+- A bar slide steps at most as often as the `[render]` frame limit allows: with an `Immediate` mode and an `fps_limit`, a frame callback that comes sooner than `1 / fps_limit` after the last step leaves the bar where it is, and the slide still ends on time. `Timebased` and an `Immediate` mode with no limit step on every callback, as before.
 - Popups and tooltips of a bar that a `[[bar.<name>.rule]]` moves to another edge open away from the edge it sits on, on the monitors and while the focus the rule matches, instead of from the edge the bar declares.
 - The bundled `config.toml` sets the `[metrics]` keys cranky reads (`cpu`, `memory`, `swap`, `disk`, …) instead of `cpu_mode`, `temp_fahrenheit` and others that were silently ignored, so the default bar now shows the disk usage of `/`.
 - Sensor readings outside -40 to 150 °C, such as the -128 °C placeholder, no longer distort the temperature.

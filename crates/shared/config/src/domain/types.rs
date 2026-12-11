@@ -1,6 +1,7 @@
 //! Value types the config domain is built from: fonts, borders, offsets, alignment, rendering
 //! mode and scripting engine selection.
 use serde::Deserialize;
+use std::time::Duration;
 
 /// Font family name handed to the text measurer and the canvas when shaping text.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -116,10 +117,19 @@ pub enum VerticalAlignment {
     Bottom,
 }
 
+/// How the bar paces its frames, from the `[rendering]` table.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum RenderingMode {
-    Immediate { fps_limit: Option<u32> },
-    Timebased { duration_ms: u64 },
+pub enum RenderingMode {
+    /// A frame per compositor callback, at most `fps_limit` a second when there is a limit.
+    Immediate {
+        /// The most frames a second, if capped.
+        fps_limit: Option<u32>,
+    },
+    /// Frames batched over a duration.
+    Timebased {
+        /// The batch length in milliseconds.
+        duration_ms: u64,
+    },
 }
 
 impl Default for RenderingMode {
@@ -132,6 +142,18 @@ impl RenderingMode {
     #[must_use]
     pub(crate) const fn new_immediate(fps_limit: Option<u32>) -> Self {
         Self::Immediate { fps_limit }
+    }
+
+    /// The shortest time between two frames of an animation: `1 / fps_limit` for an immediate
+    /// mode with a limit, none for an immediate mode without one and for a time-based mode.
+    #[must_use]
+    pub const fn min_step_interval(&self) -> Option<Duration> {
+        match self {
+            Self::Immediate {
+                fps_limit: Some(limit),
+            } => Duration::from_secs(1).checked_div(*limit),
+            Self::Immediate { .. } | Self::Timebased { .. } => None,
+        }
     }
 
     #[must_use]

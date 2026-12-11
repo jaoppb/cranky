@@ -45,7 +45,7 @@ impl Config {
 
     /// This configuration with its `[rendering]` table replaced.
     #[must_use]
-    pub(crate) const fn with_rendering(mut self, rendering: RenderingMode) -> Self {
+    pub const fn with_rendering(mut self, rendering: RenderingMode) -> Self {
         self.rendering = rendering;
         self
     }
@@ -88,6 +88,12 @@ impl Config {
     #[must_use]
     pub const fn modules(&self) -> &ModulesConfig {
         &self.modules
+    }
+
+    /// How frames are paced, from the `[rendering]` table.
+    #[must_use]
+    pub const fn rendering(&self) -> &RenderingMode {
+        &self.rendering
     }
 
     /// Settings of the system metrics sampler, from the `[metrics]` table.

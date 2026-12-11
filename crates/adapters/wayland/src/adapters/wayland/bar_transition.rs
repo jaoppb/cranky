@@ -121,6 +121,19 @@ pub(super) struct BarSlide {
     pub(super) transition: Transition,
     pub(super) edge: Edge,
     pub(super) pacing: Pacing,
+    /// When the bar last moved, none before its first step.
+    pub(super) last_step: Option<Instant>,
+}
+
+impl BarSlide {
+    /// Whether a step at `now` comes sooner than `interval` after the last one, so the bar waits
+    /// for a later frame callback; the first step of a slide is never held back.
+    pub(super) fn is_throttled(&self, now: Instant, interval: Option<Duration>) -> bool {
+        let (Some(last), Some(interval)) = (self.last_step, interval) else {
+            return false;
+        };
+        now.saturating_duration_since(last) < interval
+    }
 }
 
 #[cfg(test)]
