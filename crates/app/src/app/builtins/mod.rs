@@ -201,6 +201,8 @@ mod clock_widget_tests;
 #[cfg(test)]
 mod metrics_widget_tests;
 #[cfg(test)]
+mod mpris_widget_tests;
+#[cfg(test)]
 mod systray_widget_tests;
 #[cfg(test)]
 mod tests;

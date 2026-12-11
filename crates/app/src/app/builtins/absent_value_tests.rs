@@ -38,17 +38,22 @@ fn hub_with_player(track: Option<&str>, artist: Option<&str>) -> SignalHub {
 
 #[test]
 fn test_mpris_widget_renders_without_a_track_name_or_artist() {
-    // Lua only: the Rhai widget reads its `let` globals from functions, which Rhai scopes
-    // cannot do, so it renders nothing whatever the player holds.
-    let engine = "lua";
-    let texts = rendered_texts_after(&hub_with_player(None, None), ("mpris", engine));
-    assert!(texts.contains(&"Unknown".to_string()), "{texts:?}");
+    for engine in ["lua", "rhai"] {
+        let texts = rendered_texts_after(&hub_with_player(None, None), ("mpris", engine));
+        assert!(
+            texts.contains(&"Unknown".to_string()),
+            "{engine}: {texts:?}"
+        );
 
-    let texts = rendered_texts_after(&hub_with_player(Some("Song"), None), ("mpris", engine));
-    assert!(texts.contains(&"Song".to_string()), "{texts:?}");
+        let texts = rendered_texts_after(&hub_with_player(Some("Song"), None), ("mpris", engine));
+        assert!(texts.contains(&"Song".to_string()), "{engine}: {texts:?}");
 
-    let texts = rendered_texts_after(&hub_with_player(None, Some("Band")), ("mpris", engine));
-    assert!(texts.contains(&"Band — Unknown".to_string()), "{texts:?}");
+        let texts = rendered_texts_after(&hub_with_player(None, Some("Band")), ("mpris", engine));
+        assert!(
+            texts.contains(&"Band — Unknown".to_string()),
+            "{engine}: {texts:?}"
+        );
+    }
 }
 
 /// A hub with one tray item titled `title` and without an item id, or with `item_id` when set.
