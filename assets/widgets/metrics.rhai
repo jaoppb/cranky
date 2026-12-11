@@ -144,6 +144,7 @@ fn render(monitor) {
     }
 
     let children = [];
+    let orientation = if bar.orientation == "vertical" { "vertical" } else { "horizontal" };
 
     for w in widgets {
         let widget_children = [];
@@ -159,7 +160,7 @@ fn render(monitor) {
             widget_children.push(ui.progress(#{
                 class: get_progress_class(percent),
                 value: percent / 100.0,
-                orientation: "horizontal"
+                orientation: orientation
             }));
         } else if w.type == "text" {
             widget_children.push(ui.text(#{

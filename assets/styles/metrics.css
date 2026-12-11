@@ -29,3 +29,18 @@ progress.warning {
 progress.critical {
     accent-color: #f7768e;
 }
+
+/* A vertical bar stacks the metrics in a column, each one a label over its value, centred on the
+   bar. */
+.container:vertical {
+    flex-direction: column;
+}
+
+.item:vertical {
+    flex-direction: column;
+}
+
+progress:vertical {
+    width: 8px;
+    height: 40px;
+}

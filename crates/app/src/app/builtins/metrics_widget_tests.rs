@@ -2,13 +2,16 @@
 //! so the two stay mirrored.
 
 use super::tests::{collect_texts, find_builtin, get_test_env, init_builtin, render_on};
+use super::vertical_bar_helper_tests::{init_in_bar, render_in_bar, vertical_bar};
 use cranky_config::domain::Config;
 use cranky_config::domain::MetricsConfig;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_events::state::metrics::{
     DiskMetric, DiskName, DiskSpace, MemoryBytes, MetricsState, MountPoint, NetworkSpeed,
 };
-use cranky_primitives::ModuleOptions;
+use cranky_module_runtime::ports::BarView;
+use cranky_primitives::{BarName, Edge, ModuleOptions};
+use cranky_render::styling::domain::Orientation;
 use cranky_render::vdom::domain::{NodeTag, VNode, VNodeKind};
 
 /// What one item of the widget shows after its label.
@@ -291,4 +294,107 @@ fn test_metrics_widget_shows_dashes_without_a_temperature_lua_and_rhai() {
         assert!(texts.contains(&"TMP".to_string()), "{engine}: {texts:?}");
         assert!(texts.contains(&"--°C".to_string()), "{engine}: {texts:?}");
     }
+}
+
+/// The orientation of every progress bar under `node`, in order.
+fn orientations(node: &VNode) -> Vec<Orientation> {
+    let mut found = Vec::new();
+    if let VNodeKind::Progress { orientation, .. } = node.kind() {
+        found.push(*orientation);
+    }
+    for child in node.children() {
+        found.extend(orientations(child));
+    }
+    found
+}
+
+/// What the metrics widget of `engine` renders as a module of `bar` for the sample metrics.
+fn render_sample_in(engine: &str, bar: &BarView) -> VNode {
+    let mut module = init_in_bar(("metrics", engine), ModuleOptions::default(), bar);
+    let hub = SignalHub::new(Config::default());
+    hub.metrics_tx().send(sample_metrics_state()).unwrap();
+    module.refresh(&hub, &[SignalKind::Metrics]);
+    render_in_bar(module.as_ref(), bar)
+}
+
+/// The tag and classes of `tree` and of everything under it, ignoring node ids.
+fn shape(tree: &VNode) -> String {
+    let kids: Vec<_> = tree.children().iter().map(shape).collect();
+    format!("{:?}.{:?}.{kids:?}", tree.tag(), tree.class_names())
+}
+
+/// Asserts every progress bar the metrics widget of `engine` renders in `bar` has `expected`.
+fn assert_orientations(engine: &str, bar: &BarView, expected: Orientation) -> VNode {
+    let tree = render_sample_in(engine, bar);
+    let found = orientations(&tree);
+    assert!(!found.is_empty(), "{engine} {bar:?}");
+    assert!(
+        found.iter().all(|orientation| *orientation == expected),
+        "{engine} {bar:?}"
+    );
+    tree
+}
+
+/// A vertical bar gets vertical progress bars and a horizontal one horizontal ones, in both
+/// engines, with every metric still an item of the same label and value.
+#[test]
+fn test_the_progress_bars_follow_the_orientation_of_the_bar_lua_and_rhai() {
+    let top = BarView::new(BarName::new("top").unwrap(), Edge::Top, 30);
+    for engine in ["lua", "rhai"] {
+        let horizontal = assert_orientations(engine, &top, Orientation::Horizontal);
+        for edge in [Edge::Left, Edge::Right] {
+            let bar = vertical_bar(edge);
+            let vertical = assert_orientations(engine, &bar, Orientation::Vertical);
+            assert_eq!(shape(&vertical), shape(&horizontal), "{engine} {edge:?}");
+        }
+    }
+}
+
+/// Lua and Rhai render the same tree in a vertical bar.
+#[test]
+fn test_the_lua_and_the_rhai_metrics_render_the_same_tree_in_a_vertical_bar() {
+    for edge in [Edge::Left, Edge::Right] {
+        let bar = vertical_bar(edge);
+        let lua = render_sample_in("lua", &bar);
+        let rhai = render_sample_in("rhai", &bar);
+        assert_eq!(shape(&lua), shape(&rhai), "{edge:?}");
+        let (mut lua_texts, mut rhai_texts) = (Vec::new(), Vec::new());
+        collect_texts(&lua, &mut lua_texts);
+        collect_texts(&rhai, &mut rhai_texts);
+        assert_eq!(lua_texts, rhai_texts, "{edge:?}");
+    }
+}
+
+/// The text of the rule that follows `selector` in the shipped `metrics.css`.
+fn rule_after(selector: &str) -> String {
+    let css = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/styles/metrics.css"
+    ));
+    let (_, rest) = css.split_once(selector).unwrap();
+    rest.split('}').next().unwrap().to_string()
+}
+
+/// The stylesheet stacks the metrics, and each label over its value, and sizes the bar upright,
+/// in a vertical bar only.
+#[test]
+fn test_the_metrics_stylesheet_stacks_items_in_a_column_only_in_a_vertical_bar() {
+    for selector in [".container:vertical", ".item:vertical"] {
+        let rule = rule_after(selector);
+        assert!(
+            rule.contains("flex-direction: column"),
+            "{selector}: {rule}"
+        );
+    }
+    let bar = rule_after("progress:vertical");
+    assert!(
+        bar.contains("width: 8px") && bar.contains("height: 40px"),
+        "{bar}"
+    );
+    let css = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/styles/metrics.css"
+    ));
+    let plain = css.split(".container:vertical").next().unwrap();
+    assert!(!plain.contains("flex-direction"), "{plain}");
 }

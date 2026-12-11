@@ -147,6 +147,7 @@ function render(monitor)
 	end
 
 	local children = {}
+	local orientation = bar.orientation == "vertical" and "vertical" or "horizontal"
 
 	for i, w in ipairs(widgets) do
 		local widget_children = {}
@@ -166,7 +167,7 @@ function render(monitor)
 				ui.progress({
 					class = get_progress_class(percent),
 					value = percent / 100.0,
-					orientation = "horizontal",
+					orientation = orientation,
 				})
 			)
 		elseif w.type == "text" then
