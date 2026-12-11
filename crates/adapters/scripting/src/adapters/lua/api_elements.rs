@@ -1,4 +1,4 @@
-use super::convert::{LuaPanel, LuaPopup, LuaVNode};
+use super::convert::{LuaPanel, LuaPopup, LuaVNode, to_lua};
 use super::dsl::{
     parse_flex_node, parse_grid_node, parse_module_node, parse_progress_table, parse_rect_node,
     parse_text_node, progress_from_value,
@@ -6,6 +6,7 @@ use super::dsl::{
 use super::parser_props::{
     parse_common_props, parse_image_data_and_size, parse_panel_spec, parse_popup_spec,
 };
+use crate::adapters::bar_command::{MonitorOption, command_from};
 use cranky_render::vdom::domain::{ImageContent, VNode};
 use mlua::Lua;
 
@@ -30,6 +31,7 @@ pub(super) fn create_ui_action_table(lua: &Lua) -> mlua::Result<mlua::Table> {
         "func"
     );
     action_table.set("systray", lua.create_function(systray_action)?)?;
+    action_table.set("bar", lua.create_function(bar_action)?)?;
     Ok(action_table)
 }
 
@@ -61,6 +63,43 @@ fn systray_action(
     sub.set("action", action_str)?;
     table.set("SystrayAction", sub)?;
     Ok(table)
+}
+
+/// `ui.action.bar(verb, name [, opts])`: the action showing, hiding or toggling the bar `name`,
+/// on the clicked monitor unless `opts.monitor` names others.
+fn bar_action(
+    lua: &Lua,
+    (verb, name, opts): (String, String, Option<mlua::Table>),
+) -> mlua::Result<mlua::Table> {
+    let command = bar_command(&verb, name, opts.as_ref())?;
+    let table = lua.create_table()?;
+    table.set("Bar", to_lua(lua, &command)?)?;
+    Ok(table)
+}
+
+/// The command `verb`, `name` and the `monitor` of `opts` spell, or a script error.
+pub(super) fn bar_command(
+    verb: &str,
+    name: String,
+    opts: Option<&mlua::Table>,
+) -> mlua::Result<cranky_render::vdom::domain::BarCommand> {
+    let monitor = opts.map(monitor_option).transpose()?.flatten();
+    command_from(verb, name, monitor).map_err(mlua::Error::runtime)
+}
+
+/// The `monitor` an `opts` table holds: a string, or a list of strings.
+fn monitor_option(opts: &mlua::Table) -> mlua::Result<Option<MonitorOption>> {
+    match opts.get::<mlua::Value>("monitor")? {
+        mlua::Value::Nil => Ok(None),
+        mlua::Value::String(name) => Ok(Some(MonitorOption::One(name.to_str()?.to_string()))),
+        mlua::Value::Table(list) => {
+            let names = list.sequence_values::<String>().collect::<Result<_, _>>()?;
+            Ok(Some(MonitorOption::Many(names)))
+        }
+        _ => Err(mlua::Error::runtime(
+            "opts.monitor must be an output name, \"all\" or a list of output names",
+        )),
+    }
 }
 
 /// The tray item id a script passed: a string, or a number written out; empty otherwise.

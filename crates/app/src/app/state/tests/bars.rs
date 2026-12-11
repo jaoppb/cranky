@@ -11,9 +11,11 @@ use cranky_config::ports::FontValidatorPort;
 use cranky_control::domain::{
     BarSelector, BarVerb, ControlCommand, ControlRequest, ErrorReply, Reply,
 };
-use cranky_events::signals::{BarSite, BarState, BarStatesMap, SignalHub};
+use cranky_events::signals::{BarSite, BarState, BarStatesMap, HyprlandState, SignalHub};
 use cranky_primitives::geometry::Scale;
-use cranky_primitives::{BarName, MonitorId};
+use cranky_primitives::{BarName, ModuleId, ModuleSite, MonitorId};
+use cranky_render::vdom::domain::BarVerb as BarVerbForScript;
+use cranky_render::vdom::domain::{BarCommand, BarMonitors, UiCommand};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::oneshot;
@@ -185,33 +187,27 @@ fn test_a_named_bar_is_skipped_on_an_output_its_monitors_exclude() {
 }
 
 #[test]
-fn test_toggle_hides_every_target_when_any_is_shown() {
+fn test_toggle_shows_every_target_when_any_is_hidden() {
     let mut current = seeded();
     current.insert(site("main", "DP-1"), state(Visibility::Hidden));
+    current.insert(site("main", "DP-2"), state(Visibility::Shown));
+
+    let planned = plan(&current, BarVerb::Toggle, &selector(&["main"], &[])).unwrap();
+
+    assert_eq!(planned[&site("main", "DP-1")], state(Visibility::Shown));
+    assert_eq!(planned[&site("main", "DP-2")], state(Visibility::Shown));
+}
+
+#[test]
+fn test_toggle_hides_every_target_when_all_are_shown() {
+    let mut current = seeded();
+    current.insert(site("main", "DP-1"), state(Visibility::Shown));
+    current.insert(site("main", "DP-2"), state(Visibility::Shown));
 
     let planned = plan(&current, BarVerb::Toggle, &selector(&["main"], &[])).unwrap();
 
     assert_eq!(planned[&site("main", "DP-1")], state(Visibility::Hidden));
     assert_eq!(planned[&site("main", "DP-2")], state(Visibility::Hidden));
-}
-
-#[test]
-fn test_toggle_shows_every_target_when_none_is_shown() {
-    let mut current = seeded();
-    current.insert(site("main", "DP-1"), state(Visibility::Hidden));
-    current.insert(site("main", "DP-2"), state(Visibility::Hidden));
-
-    let planned = plan(
-        &current,
-        BarVerb::Toggle,
-        &selector(&["main", "drawer"], &[]),
-    )
-    .unwrap();
-
-    for output in ["DP-1", "DP-2"] {
-        assert_eq!(planned[&site("main", output)], state(Visibility::Shown));
-        assert_eq!(planned[&site("drawer", output)], state(Visibility::Shown));
-    }
 }
 
 #[test]
@@ -338,7 +334,8 @@ fn hide_at(sites: &[BarSite]) -> (BarStatesMap, bool) {
         let mut changes = hub.bars_rx();
         changes.borrow_and_update();
 
-        app.hide_bars_at(sites, &mut RecordingDisplay::new());
+        let hides = sites.iter().cloned().map(UiCommand::HideBar).collect();
+        app.run_bar_commands(hides, &mut RecordingDisplay::new());
 
         let published = changes.has_changed().unwrap();
         (hub.bars_rx().borrow().clone(), published)
@@ -360,5 +357,122 @@ fn test_a_dismissal_of_a_bar_the_config_lacks_or_one_already_hidden_changes_noth
     let (states, published) = hide_at(&[site("gone", "DP-1"), site("drawer", "DP-1")]);
 
     assert!(!published);
+    assert_eq!(states, seeded());
+}
+
+/// What `command`, sent by the module with id 7, leaves on the hub of an app that has the bars
+/// seeded on both outputs, with `focused` the focused output when given, and the errors of the
+/// modules.
+fn run_module_command(
+    command: BarCommand,
+    focused: Option<&str>,
+) -> (BarStatesMap, HashMap<ModuleSite, String>) {
+    cranky_test_utils::block_on(async {
+        let mut registry = bar_and_clock();
+        let clock_key = super::fixtures::key("clock");
+        registry.module_keys = HashMap::from([(ModuleId::new(7), clock_key)]);
+        let (app, hub) = app_over(config(), registry);
+        hub.monitor_scales_tx().send(scales()).unwrap();
+        if let Some(name) = focused {
+            focus(&hub, name);
+        }
+        app.reconcile_bar_states();
+        let request = UiCommand::Bar {
+            command,
+            origin: ModuleId::new(7),
+        };
+        app.run_bar_commands(vec![request], &mut RecordingDisplay::new());
+        let states = hub.bars_rx().borrow().clone();
+        let errors = hub.module_errors_rx().borrow().clone();
+        (states, errors)
+    })
+}
+
+/// Makes `name` the focused output of the Hyprland state on `hub`.
+fn focus(hub: &SignalHub, name: &str) {
+    use cranky_events::state::workspaces::{Monitor, MonitorName, WorkspaceId};
+    let monitor = Monitor::new(MonitorName::new(name), WorkspaceId::new(1), None);
+    let monitors = std::collections::BTreeMap::from([(MonitorName::new(name), monitor)]);
+    let state = HyprlandState::new(
+        std::collections::BTreeMap::new(),
+        monitors,
+        Some(MonitorName::new(name)),
+    );
+    hub.hyprland_tx().send(state).unwrap();
+}
+
+fn bar_command(verb: BarVerbForScript, name: &str, monitors: Option<BarMonitors>) -> BarCommand {
+    BarCommand::new(verb, name.to_string(), monitors)
+}
+
+#[test]
+fn test_a_module_shows_a_hidden_bar_only_on_the_outputs_it_names() {
+    let named = Some(BarMonitors::Named(vec!["DP-2".into()]));
+    let (states, errors) =
+        run_module_command(bar_command(BarVerbForScript::Show, "drawer", named), None);
+
+    assert!(errors.is_empty());
+    assert_eq!(states[&site("drawer", "DP-2")], state(Visibility::Shown));
+    assert_eq!(states[&site("drawer", "DP-1")], state(Visibility::Hidden));
+}
+
+#[test]
+fn test_a_module_command_for_all_outputs_acts_on_every_one() {
+    let all = Some(BarMonitors::All);
+    let (states, _errors) =
+        run_module_command(bar_command(BarVerbForScript::Show, "drawer", all), None);
+
+    assert_eq!(states[&site("drawer", "DP-1")], state(Visibility::Shown));
+    assert_eq!(states[&site("drawer", "DP-2")], state(Visibility::Shown));
+}
+
+#[test]
+fn test_a_module_command_without_outputs_acts_on_the_focused_one() {
+    let (states, _errors) = run_module_command(
+        bar_command(
+            BarVerbForScript::Toggle,
+            "drawer",
+            Some(BarMonitors::Focused),
+        ),
+        Some("DP-1"),
+    );
+
+    assert_eq!(states[&site("drawer", "DP-1")], state(Visibility::Shown));
+    assert_eq!(states[&site("drawer", "DP-2")], state(Visibility::Hidden));
+}
+
+#[test]
+fn test_a_focused_command_with_no_focused_output_changes_nothing() {
+    let (states, errors) = run_module_command(
+        bar_command(BarVerbForScript::Show, "drawer", Some(BarMonitors::Focused)),
+        None,
+    );
+
+    assert!(errors.is_empty());
+    assert_eq!(states, seeded());
+}
+
+#[test]
+fn test_a_bar_the_config_lacks_is_an_error_of_the_module_that_asked() {
+    let (states, errors) = run_module_command(
+        bar_command(BarVerbForScript::Show, "gone", Some(BarMonitors::All)),
+        None,
+    );
+
+    assert_eq!(states, seeded());
+    let origin = ModuleSite::new(None, super::fixtures::key("clock"));
+    assert_eq!(
+        errors.get(&origin).map(String::as_str),
+        Some("no bar called \"gone\" is configured")
+    );
+}
+
+#[test]
+fn test_a_configured_bar_missing_from_a_named_output_is_skipped_without_an_error() {
+    let named = Some(BarMonitors::Named(vec!["DP-1".into()]));
+    let (states, errors) =
+        run_module_command(bar_command(BarVerbForScript::Show, "edge", named), None);
+
+    assert!(errors.is_empty());
     assert_eq!(states, seeded());
 }

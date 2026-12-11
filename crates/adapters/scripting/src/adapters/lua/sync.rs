@@ -1,7 +1,7 @@
 //! Copies the signals the hub reports as changed into a Lua state's `signals` global.
 use super::convert::LuaMonitor;
 use super::convert::to_lua;
-use crate::adapters::subscriptions::TimeTable;
+use crate::adapters::subscriptions::{BarsTable, TimeTable};
 use cranky_events::signals::{SignalHub, SignalKind};
 use mlua::{Function, Lua};
 use std::time::Instant;
@@ -73,6 +73,9 @@ impl SignalsTable<'_> {
             SignalKind::Mpris => {
                 let _ = self.set_converted("mpris", &snapshot(&hub.mpris_rx()));
                 Ok(())
+            }
+            SignalKind::Bars => {
+                self.set_converted("bars", &BarsTable::new(&snapshot(&hub.bars_rx())))
             }
         }
     }

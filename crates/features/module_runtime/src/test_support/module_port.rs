@@ -4,7 +4,7 @@ use crate::ports::{AnyModulePort, BarView, InitContext, ModuleInitError, RenderC
 use cranky_config::domain::ModuleConfig;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_primitives::{FunctionName, MonitorId};
-use cranky_render::vdom::domain::VNode;
+use cranky_render::vdom::domain::{BarCommand, VNode};
 
 /// A module port that renders a fixed tree and subscribes to fixed signals, and does nothing else.
 #[derive(Debug)]
@@ -125,6 +125,7 @@ pub struct RecordingModulePort {
     subs: Vec<SignalKind>,
     log: std::sync::Arc<std::sync::Mutex<PortLog>>,
     call_error: Option<String>,
+    queued_bars: Vec<BarCommand>,
 }
 
 impl RecordingModulePort {
@@ -136,7 +137,16 @@ impl RecordingModulePort {
             subs,
             log: std::sync::Arc::default(),
             call_error: None,
+            queued_bars: Vec::new(),
         }
+    }
+
+    /// Makes the script hold `commands` as if it had queued them with `sys.bar`; the next
+    /// `take_bar_commands` hands them over.
+    #[must_use]
+    pub fn queueing_bars(mut self, commands: Vec<BarCommand>) -> Self {
+        self.queued_bars = commands;
+        self
     }
 
     /// Makes every function call fail with a script error reading `message`.
@@ -192,6 +202,10 @@ impl AnyModulePort for RecordingModulePort {
         self.call_error
             .clone()
             .map_or(Ok(()), |message| Err(ModuleInitError::ScriptError(message)))
+    }
+
+    fn take_bar_commands(&mut self) -> Vec<BarCommand> {
+        std::mem::take(&mut self.queued_bars)
     }
 }
 

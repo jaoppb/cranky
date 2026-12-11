@@ -240,6 +240,8 @@ pub enum SignalKind {
     Metrics,
     /// Media players over MPRIS.
     Mpris,
+    /// Whether each bar is shown or hidden, per output; wakes on every change, whoever made it.
+    Bars,
 }
 
 impl SignalHub {
@@ -262,6 +264,9 @@ impl SignalHub {
                 .boxed(),
             SignalKind::DBus => WatchStream::new(self.dbus_rx())
                 .map(|_| SignalKind::DBus)
+                .boxed(),
+            SignalKind::Bars => WatchStream::new(self.bars_rx())
+                .map(|_| SignalKind::Bars)
                 .boxed(),
         }
     }

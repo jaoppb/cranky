@@ -110,7 +110,7 @@ impl<'a> BarWorld<'a> {
             .collect()
     }
 
-    /// The visibility every target gets from `verb`; a toggle hides them all when any is shown.
+    /// The visibility every target gets from `verb`; a toggle shows them all when any is hidden.
     fn visibility_after(&self, verb: BarVerb, targets: &[BarSite]) -> Visibility {
         match verb {
             BarVerb::Hide => Visibility::Hidden,
@@ -119,13 +119,14 @@ impl<'a> BarWorld<'a> {
         }
     }
 
-    /// Hidden when any of `targets` is shown, otherwise shown.
+    /// Shown when any of `targets` is hidden, otherwise hidden, so a toggle over bars in mixed
+    /// states brings them all up.
     fn toggled(&self, targets: &[BarSite]) -> Visibility {
-        let shown = |site: &BarSite| self.visibility_of(site) == Visibility::Shown;
-        if targets.iter().any(shown) {
-            Visibility::Hidden
-        } else {
+        let hidden = |site: &BarSite| self.visibility_of(site) == Visibility::Hidden;
+        if targets.iter().any(hidden) {
             Visibility::Shown
+        } else {
+            Visibility::Hidden
         }
     }
 

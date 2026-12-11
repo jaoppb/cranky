@@ -6,8 +6,8 @@ use cranky_primitives::geometry::Position;
 use cranky_primitives::{FunctionName, MonitorFocus, MonitorId};
 use cranky_render::layout_engine::domain::RenderNode;
 use cranky_render::vdom::domain::{
-    AnchorSegment, InteractedNodes, InteractionContext, NodePath, NodeRef, SurfaceSpace, UiAction,
-    UiCommand,
+    AnchorSegment, BarCommand, BarMonitors, InteractedNodes, InteractionContext, NodePath, NodeRef,
+    SurfaceSpace, UiAction, UiCommand,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -116,6 +116,8 @@ pub(super) fn replace_node_ref(
 pub(crate) enum PointerAction {
     CallFunction(FunctionName, Option<MonitorId>),
     SendUi(UiCommand),
+    /// A bar command the actor sends as its own module, with the monitors already chosen.
+    SendBar(BarCommand),
 }
 
 impl PointerAction {
@@ -133,6 +135,11 @@ impl PointerAction {
                 pos: Some(pos),
             }),
             UiAction::Exec(cmd_str) => Self::SendUi(UiCommand::Exec(cmd_str.clone())),
+            UiAction::Bar(command) => Self::SendBar(
+                command
+                    .clone()
+                    .or_monitors(BarMonitors::Named(vec![monitor_id.as_str().to_string()])),
+            ),
         }
     }
 }
@@ -350,7 +357,9 @@ mod tests_actions {
     use cranky_primitives::{FunctionName, MonitorId};
     use cranky_render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
     use cranky_render::styling::domain::ComputedStyle;
-    use cranky_render::vdom::domain::{ClickHandlers, NodeRef, UiAction, UiCommand};
+    use cranky_render::vdom::domain::{
+        BarCommand, BarMonitors, BarVerb, ClickHandlers, NodeRef, UiAction, UiCommand,
+    };
 
     /// A 120x30 node at (5, 2) with the given hover and click actions.
     fn tree(on_hover: Option<UiAction>, on_click: Option<ClickHandlers>) -> RenderNode {
@@ -425,6 +434,26 @@ mod tests_actions {
                 "notify-send hi".into()
             ))]
         );
+    }
+
+    #[test]
+    fn a_bar_action_acts_on_the_clicked_monitor_unless_it_names_others() {
+        let mon = MonitorId::new("HDMI-A-1");
+        let bare = BarCommand::new(BarVerb::Toggle, "quick".into(), None);
+        let tree_bare = tree(Some(UiAction::Bar(bare.clone())), None);
+        let outcome = PointerHandler::new()
+            .handle_event(&motion(40, 11), PointerTarget::new(&mon, &tree_bare));
+        let clicked = bare.or_monitors(BarMonitors::Named(vec!["HDMI-A-1".into()]));
+        assert_eq!(
+            outcome.into_actions(),
+            vec![PointerAction::SendBar(clicked)]
+        );
+
+        let all = BarCommand::new(BarVerb::Show, "quick".into(), Some(BarMonitors::All));
+        let tree_all = tree(Some(UiAction::Bar(all.clone())), None);
+        let outcome = PointerHandler::new()
+            .handle_event(&motion(40, 11), PointerTarget::new(&mon, &tree_all));
+        assert_eq!(outcome.into_actions(), vec![PointerAction::SendBar(all)]);
     }
 
     /// The tray action `name` of nm-applet, sent with the pointer at `pos`.

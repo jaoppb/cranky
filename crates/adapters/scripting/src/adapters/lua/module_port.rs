@@ -137,6 +137,10 @@ impl AnyModulePort for LuaModule {
             ModuleInitError::ScriptError(format!("Failed to call function '{name}': {error}"))
         })
     }
+
+    fn take_bar_commands(&mut self) -> Vec<cranky_render::vdom::domain::BarCommand> {
+        self.bar_outbox.take()
+    }
 }
 
 /// Makes `bar` what the script's `bar` global describes, logging a failure.

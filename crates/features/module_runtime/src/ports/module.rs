@@ -54,4 +54,10 @@ pub trait AnyModulePort: Send + Sync {
         name: &cranky_primitives::FunctionName,
         args: &[&str],
     ) -> Result<(), ModuleInitError>;
+
+    /// The bar commands the script queued with `sys.bar` since the last call, in order, leaving
+    /// the queue empty; the actor sends them to the app after each `refresh` and script call.
+    fn take_bar_commands(&mut self) -> Vec<cranky_render::vdom::domain::BarCommand> {
+        Vec::new()
+    }
 }

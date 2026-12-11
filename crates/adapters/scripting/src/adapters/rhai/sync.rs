@@ -1,6 +1,6 @@
 use super::api::RhaiScript;
 use super::helpers::monitor_info_to_rhai_map;
-use crate::adapters::subscriptions::TimeTable;
+use crate::adapters::subscriptions::{BarsTable, TimeTable};
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_primitives::ScriptMonitorInfo;
 use rhai::{Dynamic, Engine};
@@ -8,13 +8,14 @@ use tokio::sync::watch;
 
 /// The signals a refresh can publish, in the order it publishes them; each one changed is
 /// published once.
-const PUBLISHED_SIGNALS: [SignalKind; 6] = [
+const PUBLISHED_SIGNALS: [SignalKind; 7] = [
     SignalKind::Time,
     SignalKind::Hyprland,
     SignalKind::Systray,
     SignalKind::Metrics,
     SignalKind::Mpris,
     SignalKind::DBus,
+    SignalKind::Bars,
 ];
 
 pub(super) struct RhaiStateSynchronizer;
@@ -91,6 +92,9 @@ impl SignalsMap<'_> {
             }
             SignalKind::Metrics => self.insert_converted("metrics", &snapshot(&hub.metrics_rx())),
             SignalKind::Mpris => self.insert_converted("mpris", &snapshot(&hub.mpris_rx())),
+            SignalKind::Bars => {
+                self.insert_converted("bars", &BarsTable::new(&snapshot(&hub.bars_rx())));
+            }
         }
     }
 

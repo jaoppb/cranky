@@ -1,6 +1,8 @@
 //! The Rhai module type: a compiled script and the scope it keeps between calls.
 use super::api::register_rhai_cranky_api;
+use super::dsl_bar::register_rhai_bar;
 use super::helpers::create_initial_scope;
+use crate::adapters::bar_command::BarOutbox;
 use crate::ports::ModuleError;
 use cranky_events::signals::SignalKind;
 use cranky_module_runtime::ports::BarView;
@@ -18,10 +20,21 @@ pub struct RhaiModule {
     pub(crate) name: String,
     /// The base bar `bar` describes outside of `render`; set by `init`.
     pub(crate) bar: BarView,
+    /// The bar commands `sys.bar` queued and the actor has not taken yet.
+    pub(super) bar_outbox: BarOutbox,
     pub(crate) cached_subs: Vec<SignalKind>,
     pub(crate) cached_dbus_subs: Vec<cranky_dbus::domain::DBusSubscription>,
     pub(crate) cached_styles: Vec<cranky_render::styling::domain::StyleSheetName>,
     pub(crate) cached_monitors: Vec<ScriptMonitorInfo>,
+}
+
+/// An engine with the module API registered, `sys.bar` queuing its commands in `outbox`.
+fn engine_with_api(outbox: &BarOutbox) -> Engine {
+    let mut engine = Engine::new();
+    engine.set_max_expr_depths(0, 0);
+    register_rhai_cranky_api(&mut engine);
+    register_rhai_bar(&mut engine, outbox);
+    engine
 }
 
 impl RhaiModule {
@@ -32,10 +45,8 @@ impl RhaiModule {
     ///
     /// Returns `ModuleError::Internal` if compiling or evaluating the script fails.
     pub fn new(name: String, source: &str) -> Result<Self, ModuleError> {
-        let mut engine = Engine::new();
-        engine.set_max_expr_depths(0, 0);
-
-        register_rhai_cranky_api(&mut engine);
+        let bar_outbox = BarOutbox::default();
+        let engine = engine_with_api(&bar_outbox);
 
         let ast = engine
             .compile(source)
@@ -57,6 +68,7 @@ impl RhaiModule {
             ast,
             name,
             bar: BarView::default(),
+            bar_outbox,
             cached_subs: Vec::new(),
             cached_dbus_subs: Vec::new(),
             cached_styles: Vec::new(),
