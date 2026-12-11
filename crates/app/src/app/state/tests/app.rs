@@ -164,8 +164,8 @@ fn config_with_rule(focused: Option<MonitorFocus>) -> Config {
     Config::default().with_bars(BarsConfig::new(vec![bar]))
 }
 
-/// A bar with a `focused` rule counts as a subscription to Hyprland, so the adapter starts even
-/// when no module subscribes to it, and keeps the subscriptions the modules ask for.
+/// A bar with a `focused` rule starts the Hyprland adapter and keeps the subscriptions the
+/// modules ask for.
 #[test]
 fn test_a_focused_rule_starts_the_hyprland_adapter() {
     let mut registry = FakeRegistry::default();
@@ -178,14 +178,15 @@ fn test_a_focused_rule_starts_the_hyprland_adapter() {
     assert!(signals.contains(&SignalKind::Time));
 }
 
-/// A bar with no `focused` rule, a rule on its monitor alone included, does not start Hyprland.
+/// Hyprland starts even with no `focused` rule and no module subscribed to it, since the bar
+/// root's `:focus` look follows the monitor focus.
 #[test]
-fn test_a_monitor_only_rule_does_not_start_the_hyprland_adapter() {
+fn test_the_hyprland_adapter_starts_without_a_focused_rule() {
     for config in [Config::default(), config_with_rule(None)] {
         let signals = harness(config, FakeRegistry::default())
             .app
             .active_signals();
 
-        assert!(!signals.contains(&SignalKind::Hyprland));
+        assert!(signals.contains(&SignalKind::Hyprland));
     }
 }
