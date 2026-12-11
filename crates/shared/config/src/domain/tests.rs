@@ -209,3 +209,19 @@ fn test_a_popup_override_replaces_only_the_offset_and_embed_it_sets() {
         (PopupOffset::new(1, 8), PopupEmbed::Subsurface)
     );
 }
+
+/// Only an immediate mode with a limit paces steps, one per `1 / fps_limit`.
+#[test]
+fn only_an_immediate_mode_with_a_limit_has_a_step_interval() {
+    use std::time::Duration;
+    assert_eq!(
+        RenderingMode::new_immediate(Some(50)).min_step_interval(),
+        Some(Duration::from_millis(20))
+    );
+    assert_eq!(
+        RenderingMode::new_immediate(Some(0)).min_step_interval(),
+        None
+    );
+    assert_eq!(RenderingMode::new_immediate(None).min_step_interval(), None);
+    assert_eq!(RenderingMode::new_timebased(100).min_step_interval(), None);
+}

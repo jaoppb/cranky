@@ -6,7 +6,7 @@ use super::state::WaylandState;
 use super::types::WaylandBar;
 use cranky_config::domain::AnimationConfig;
 use cranky_primitives::{BarName, MonitorId};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use wayland_client::protocol::wl_callback::{self, WlCallback};
 use wayland_client::{Connection, Dispatch, QueueHandle};
 
@@ -96,39 +96,51 @@ impl WaylandState {
                 transition: Transition::start(target, now, &animation),
                 edge,
                 pacing: Pacing::Idle,
+                last_step: None,
             },
             |slide| BarSlide {
                 transition: slide.transition.reversed(now),
+                last_step: None,
                 ..slide
             },
         ));
         self.step_slide(index, clock);
     }
 
+    /// The shortest time between two steps of a slide, as `[render]` limits the frame rate.
+    fn step_interval(&self) -> Option<Duration> {
+        self.hub
+            .config_rx()
+            .borrow()
+            .rendering()
+            .min_step_interval()
+    }
+
     /// Moves the bar at `index` to where its slide has it at `now`, and asks for the frame
-    /// callback of the next step; a slide that has run its duration ends instead.
+    /// callback of the next step; a slide that has run its duration ends instead. A step that
+    /// comes sooner than the `[render]` frame limit allows leaves the bar where it is and only
+    /// asks for the next callback (a callback is only delivered after a commit, which changes
+    /// nothing on screen).
     pub(super) fn step_slide(&mut self, index: usize, clock: &SlideClock<'_>) {
+        let interval = self.step_interval();
         let Some(bar) = self.bars.get_mut(index) else {
             return;
         };
         let Some(slide) = bar.slide.as_mut() else {
             return;
         };
-        if slide.transition.is_done_at(clock.now()) {
+        let now = clock.now();
+        if slide.transition.is_done_at(now) {
             self.finish_slide(index);
             return;
         }
-        let position = slide.transition.position_at(clock.now());
-        let [top, right, bottom, left] = bar.geometry.slid_margin(slide.edge, position);
-        bar.layer_surface.set_margin(top, right, bottom, left);
-        if !bar.configure.is_configured() {
-            return;
+        if !slide.is_throttled(now, interval) {
+            place(bar, now);
         }
-        if slide.pacing == Pacing::Idle {
-            slide.pacing = Pacing::Waiting;
-            bar.surface.frame(clock.queue, tick_of(bar));
+        if bar.configure.is_configured() {
+            request_next_frame(bar, clock.queue);
+            bar.surface.commit();
         }
-        bar.surface.commit();
     }
 
     /// Puts the bar at `index` at its end state: a hidden bar is unmapped at rest, a shown one
@@ -212,6 +224,28 @@ impl WaylandState {
             slide.pacing = Pacing::Idle;
         }
         self.step_slide(index, clock);
+    }
+}
+
+/// Moves `bar` to where its slide has it at `now`, and notes the step.
+fn place(bar: &mut WaylandBar, now: Instant) {
+    let Some(slide) = bar.slide.as_mut() else {
+        return;
+    };
+    slide.last_step = Some(now);
+    let position = slide.transition.position_at(now);
+    let [top, right, bottom, left] = bar.geometry.slid_margin(slide.edge, position);
+    bar.layer_surface.set_margin(top, right, bottom, left);
+}
+
+/// Asks for the frame callback of the next step of `bar`'s slide, unless one is outstanding.
+fn request_next_frame(bar: &mut WaylandBar, queue: &QueueHandle<WaylandState>) {
+    let Some(slide) = bar.slide.as_mut() else {
+        return;
+    };
+    if slide.pacing == Pacing::Idle {
+        slide.pacing = Pacing::Waiting;
+        bar.surface.frame(queue, tick_of(bar));
     }
 }
 

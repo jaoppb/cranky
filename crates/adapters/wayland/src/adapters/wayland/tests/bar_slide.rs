@@ -8,7 +8,7 @@ use crate::adapters::wayland::tests::fixture::Fake;
 use crate::adapters::wayland::tests::fixture::wire::{Request, SET_INPUT_REGION, id};
 use crate::adapters::wayland::types::ConfigureGate;
 use cranky_config::domain::{
-    BarConfig, BarName, BarSize, BarsConfig, Config, Edge, PopupEmbed, Visibility,
+    BarConfig, BarName, BarSize, BarsConfig, Config, Edge, PopupEmbed, RenderingMode, Visibility,
 };
 use cranky_events::signals::{BarSite, BarState, BarStatesMap};
 use cranky_primitives::geometry::Size;
@@ -288,4 +288,32 @@ fn a_bar_with_no_animation_unmaps_at_once() {
     let requests = fake.requests();
     assert_eq!(sent(&requests, surface, ATTACH)[0].arg, 0);
     assert!(state.bars[0].slide.is_none());
+}
+
+/// With a frame limit, callbacks that arrive sooner than `1 / fps_limit` leave the bar where it
+/// is and still ask for the next callback; the slide ends on time.
+#[test]
+fn callbacks_faster_than_the_frame_limit_do_not_move_the_bar() {
+    let fake = Fake::new();
+    let mut state = with_bar(&fake, Edge::Top);
+    let rendering = RenderingMode::Immediate {
+        fps_limit: Some(20),
+    };
+    state.hub.config_tx().send_modify(|config| {
+        *config = config.clone().with_rendering(rendering);
+    });
+    let layer = id(&state.bars[0].layer_surface);
+    let origin = Instant::now();
+    hide(&mut state, &fake, origin);
+    fake.requests();
+
+    for millis in [10, 20, 30, 40] {
+        state.step_slide(0, &clock(&fake, after(origin, millis)));
+    }
+    assert!(top_margins(&fake.requests(), layer).is_empty(), "held back");
+
+    state.step_slide(0, &clock(&fake, after(origin, 50)));
+    assert_eq!(top_margins(&fake.requests(), layer), [-10]);
+    state.step_slide(0, &clock(&fake, after(origin, 200)));
+    assert!(state.bars[0].slide.is_none(), "ended at the duration");
 }
