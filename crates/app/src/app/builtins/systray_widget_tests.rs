@@ -1,0 +1,113 @@
+//! Tests of the built-in systray widget in a vertical bar, run against the Lua and the Rhai
+//! script so the two stay mirrored.
+
+use super::tests::collect_texts;
+use super::vertical_bar_helper_tests::{init_in_bar, render_in_bar, vertical_bar};
+use cranky_config::domain::Config;
+use cranky_events::signals::SignalHub;
+use cranky_module_runtime::ports::BarView;
+use cranky_primitives::{BarName, Edge, ModuleOptions};
+use cranky_render::vdom::domain::{KeyedTree, VNode};
+
+/// A hub with one tray item titled `Chat`.
+fn hub_with_chat_item() -> SignalHub {
+    use cranky_events::state::systray::{
+        CreateSystrayItemCommand, Destination, ObjectPath, SystrayAddress, SystrayItem,
+        SystrayItemParams, SystrayState, Title,
+    };
+    let address = SystrayAddress::new(Destination::new(":1.1"), ObjectPath::new("/item"));
+    let command = CreateSystrayItemCommand::new(SystrayItemParams::new(
+        address.id(),
+        address,
+        Title::new("Chat"),
+    ));
+    let item = SystrayItem::new(command);
+    let hub = SignalHub::new(Config::default());
+    let items = std::collections::BTreeMap::from([(item.id().clone(), item)]);
+    hub.systray_tx().send(SystrayState::new(items)).unwrap();
+    hub
+}
+
+/// What the systray of `engine` renders in `bar` over `hub`.
+fn render_systray(engine: &str, hub: &SignalHub, bar: &BarView) -> VNode {
+    let mut module = init_in_bar(("systray", engine), ModuleOptions::default(), bar);
+    let signals = module.subscriptions().to_vec();
+    module.refresh(hub, &signals);
+    render_in_bar(module.as_ref(), bar)
+}
+
+/// The texts of `tree` in order.
+fn texts(tree: &VNode) -> Vec<String> {
+    let mut texts = Vec::new();
+    collect_texts(tree, &mut texts);
+    texts
+}
+
+/// The tag and classes of `tree` and of everything under it, ignoring the ids the nodes are given
+/// on every render.
+fn shape(tree: &VNode) -> String {
+    let kids: Vec<_> = tree.children().iter().map(shape).collect();
+    format!(
+        "{:?}.{:?}.{:?}.{kids:?}",
+        tree.tag(),
+        tree.class_names(),
+        tree.node_key()
+    )
+}
+
+/// Lua only (the Rhai sync never delivers tray items): the tree of a vertical bar is the one of a
+/// horizontal bar, so the layout comes from the stylesheet alone and a click still reaches the
+/// item.
+#[test]
+fn test_the_vertical_and_the_horizontal_tree_of_the_systray_are_the_same() {
+    let hub = hub_with_chat_item();
+    let top = BarView::new(BarName::new("top").unwrap(), Edge::Top, 30);
+    let horizontal = render_systray("lua", &hub, &top);
+    assert_eq!(texts(&horizontal), ["Chat"]);
+    assert_eq!(horizontal.children().len(), 1);
+    for edge in [Edge::Left, Edge::Right] {
+        let vertical = render_systray("lua", &hub, &vertical_bar(edge));
+        assert_eq!(texts(&vertical), texts(&horizontal), "{edge:?}");
+        assert_eq!(shape(&vertical), shape(&horizontal), "{edge:?}");
+    }
+}
+
+/// Lua and Rhai render the same empty-state tree in a vertical bar (the Rhai sync never delivers
+/// tray items, so the empty state is all Rhai can show).
+#[test]
+fn test_the_lua_and_the_rhai_systray_render_the_same_tree_in_a_vertical_bar() {
+    let hub = SignalHub::new(Config::default());
+    for edge in [Edge::Left, Edge::Right] {
+        let bar = vertical_bar(edge);
+        let lua = render_systray("lua", &hub, &bar);
+        let rhai = render_systray("rhai", &hub, &bar);
+        assert_eq!(texts(&lua), texts(&rhai), "{edge:?}");
+        assert_eq!(shape(&lua), shape(&rhai), "{edge:?}");
+    }
+}
+
+/// The text of the rule that follows `selector` in the shipped `systray.css`.
+fn rule_after(selector: &str) -> String {
+    let css = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/styles/systray.css"
+    ));
+    let (_, rest) = css.split_once(selector).unwrap();
+    rest.split('}').next().unwrap().to_string()
+}
+
+/// The shipped stylesheet stacks the icons and hides the titles in a vertical bar only.
+#[test]
+fn test_the_systray_stylesheet_stacks_icons_and_hides_titles_only_in_a_vertical_bar() {
+    let container = rule_after(".container:vertical");
+    assert!(container.contains("flex-direction: column"), "{container}");
+    let title = rule_after(".title:vertical");
+    assert!(title.contains("display: none"), "{title}");
+    let css = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/styles/systray.css"
+    ));
+    let plain = css.split(".container:vertical").next().unwrap();
+    assert!(!plain.contains("display: none"), "{plain}");
+    assert!(!plain.contains("flex-direction"), "{plain}");
+}
