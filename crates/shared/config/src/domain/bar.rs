@@ -90,6 +90,17 @@ impl BarConfig {
         }
     }
 
+    /// Whether `other` is the same bar, whichever way the file wrote it: `[root]` and the
+    /// `[bar.main]` that replaces it are the same bar, though only the first remembers its `[root]`.
+    #[must_use]
+    pub fn is_same_bar_as(&self, other: &Self) -> bool {
+        let bare = |bar: &Self| Self {
+            legacy_root: None,
+            ..bar.clone()
+        };
+        bare(self) == bare(other)
+    }
+
     /// The settings of the single-bar model the running bar still reads: the `[root]` this bar
     /// came from when there was one, else the script, pixel height (30 for `"auto"`), margin and
     /// options of this bar.

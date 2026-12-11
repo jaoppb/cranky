@@ -68,9 +68,24 @@ impl BarsConfig {
     }
 }
 
+impl BarsConfig {
+    /// Whether `other` declares the same bars, each one the same bar (see
+    /// [`BarConfig::is_same_bar_as`]).
+    #[must_use]
+    pub fn is_same_as(&self, other: &Self) -> bool {
+        self.bars.len() == other.bars.len()
+            && self
+                .iter()
+                .zip(other.iter())
+                .all(|(bar, twin)| bar.is_same_bar_as(twin))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::{BarSize, RootConfig};
+    use cranky_primitives::geometry::BarHeight;
 
     fn bar(name: &str, order: i32) -> BarConfig {
         BarConfig::named(BarName::new(name).expect("valid name")).with_order(order)
@@ -111,5 +126,21 @@ mod tests {
     #[test]
     fn test_running_is_main_for_the_default_config() {
         assert_eq!(BarsConfig::default().running().name(), &BarName::main());
+    }
+
+    #[test]
+    fn test_a_root_bar_is_the_same_as_its_bar_main_and_not_as_another() {
+        let root = RootConfig::default().with_height(BarHeight::new(40));
+        let from_root = BarsConfig::new(vec![BarConfig::from_root(root)]);
+        let declared = BarsConfig::new(vec![BarConfig::default().with_size(BarSize::Pixels(40))]);
+        let other = BarsConfig::new(vec![BarConfig::default().with_size(BarSize::Pixels(41))]);
+
+        assert_ne!(
+            from_root, declared,
+            "the legacy root is what tells them apart"
+        );
+        assert!(from_root.is_same_as(&declared));
+        assert!(!from_root.is_same_as(&other));
+        assert!(!from_root.is_same_as(&BarsConfig::new(vec![bar("main", 0), bar("side", 0)])));
     }
 }
