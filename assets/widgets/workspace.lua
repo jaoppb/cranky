@@ -116,9 +116,14 @@ function render(monitor)
 			-- A special workspace's name has a colon, which an element id cannot hold.
 			local item_id = "ws-" .. tostring(ws.id):gsub("[^%w_-]", "-")
 
+			-- A narrow bar shows only the first character of a special workspace's name.
+			local shown = label
+			if is_special and bar.orientation == "vertical" then
+				shown = label:sub(1, 1)
+			end
 			local text_node = ui.text({
 				class = "label",
-				text = label,
+				text = shown,
 			})
 
 			local classes = "item"
