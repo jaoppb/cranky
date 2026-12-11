@@ -9,3 +9,9 @@ text {
 .calendar {
     min-width: 280px;
 }
+
+/* A vertical bar stacks the clock's lines, each one centred on the bar. */
+.time:vertical {
+    flex-direction: column;
+    align-items: center;
+}

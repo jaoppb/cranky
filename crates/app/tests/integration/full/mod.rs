@@ -193,7 +193,8 @@ async fn opens_the_calendar_beside_a_left_bar() -> Outcome {
     .await??;
     // The clock is a module of its own: click it only once its text is over the bar.
     within("the clock to be painted", clock_painted()).await??;
-    devices.move_pointer(LEFT_BAR_WIDTH / 4, 8)?;
+    // A vertical bar stacks the clock's lines in a narrow column at the bar's start.
+    devices.move_pointer(8, 8)?;
     devices.click()?;
     let opened = within("the calendar to open", calendar_bounds()).await;
     let bounds = opened

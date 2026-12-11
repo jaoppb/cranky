@@ -157,3 +157,87 @@ fn test_clock_popup_multi_monitor_isolation() {
         );
     }
 }
+
+/// The lines of text a clock of `engine` renders at 2026-07-28T14:30:45Z as a module of `bar`,
+/// configured with `options`, and the tag of its root.
+fn clock_lines(
+    engine: &str,
+    options: ModuleOptions,
+    bar: &cranky_module_runtime::ports::BarView,
+) -> (NodeTag, Vec<String>) {
+    use super::vertical_bar_helper_tests::{init_in_bar, render_in_bar};
+    let mut clock_mod = init_in_bar(("clock", engine), options, bar);
+    refresh_time(clock_mod.as_mut(), 1_785_249_045);
+    let node = render_in_bar(clock_mod.as_ref(), bar);
+    let text_of = |node: &cranky_render::vdom::domain::VNode| match node.kind() {
+        VNodeKind::Text { text } => Some(text.as_str().to_string()),
+        _ => None,
+    };
+    let lines = if node.tag() == NodeTag::Text {
+        text_of(&node).into_iter().collect()
+    } else {
+        node.children().iter().filter_map(text_of).collect()
+    };
+    (node.tag(), lines)
+}
+
+fn option(key: &str, value: &str) -> ModuleOptions {
+    ModuleOptions::new(std::collections::HashMap::from([(
+        key.to_string(),
+        cranky_primitives::DynamicValue::String(value.to_string()),
+    )]))
+}
+
+#[test]
+fn test_a_vertical_bar_stacks_the_vertical_format_one_line_per_row() {
+    use super::vertical_bar_helper_tests::vertical_bar;
+    use cranky_primitives::Edge;
+    for engine in ["lua", "rhai"] {
+        for edge in [Edge::Left, Edge::Right] {
+            let bar = vertical_bar(edge);
+            let (tag, lines) = clock_lines(engine, ModuleOptions::default(), &bar);
+            assert_eq!(tag, NodeTag::Flex, "{engine} {edge:?}");
+            assert_eq!(lines, ["14", "30"], "{engine} {edge:?}");
+            let custom = option("vertical_format", "%H\n%M\n%S");
+            let (_, lines) = clock_lines(engine, custom, &bar);
+            assert_eq!(lines, ["14", "30", "45"], "{engine} {edge:?}");
+        }
+    }
+}
+
+#[test]
+fn test_a_vertical_bar_ignores_format_and_a_horizontal_one_ignores_vertical_format() {
+    use super::vertical_bar_helper_tests::vertical_bar;
+    use cranky_module_runtime::ports::BarView;
+    use cranky_primitives::{BarName, Edge};
+    for engine in ["lua", "rhai"] {
+        let (_, lines) = clock_lines(engine, option("format", "%H:%M"), &vertical_bar(Edge::Left));
+        assert_eq!(lines, ["14", "30"], "{engine}");
+        let top = BarView::new(BarName::new("top").unwrap(), Edge::Top, 30);
+        let options = option("vertical_format", "%S");
+        let (tag, lines) = clock_lines(engine, options, &top);
+        assert_eq!(tag, NodeTag::Text, "{engine}");
+        assert_eq!(lines, ["14:30:45"], "{engine}");
+    }
+}
+
+#[test]
+fn test_the_lua_and_the_rhai_clock_render_the_same_tree_in_a_vertical_bar() {
+    use super::vertical_bar_helper_tests::{init_in_bar, render_in_bar, vertical_bar};
+    use cranky_primitives::Edge;
+    let bar = vertical_bar(Edge::Left);
+    let shapes: Vec<String> = ["lua", "rhai"]
+        .map(|engine| {
+            let mut module = init_in_bar(("clock", engine), ModuleOptions::default(), &bar);
+            refresh_time(module.as_mut(), 1_785_249_045);
+            let node = render_in_bar(module.as_ref(), &bar);
+            let kids: Vec<_> = node
+                .children()
+                .iter()
+                .map(|kid| (kid.tag(), kid.class_names().cloned()))
+                .collect();
+            format!("{:?}.{:?}.{kids:?}", node.tag(), node.class_names())
+        })
+        .to_vec();
+    assert_eq!(shapes[0], shapes[1]);
+}
