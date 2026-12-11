@@ -1,5 +1,5 @@
 use crate::app::builtins::ScriptWatchError;
-use crate::app::cli::{CliError, EjectError};
+use crate::app::cli::{CliError, EjectError, MigrateError};
 use crate::app::state::AppError;
 use cranky_config::adapters::ConfigAdapterError;
 use cranky_control::adapters::{ClientError, EndpointError};
@@ -31,6 +31,9 @@ pub enum BootError {
     /// An eject command refused or failed to write.
     #[error(transparent)]
     Eject(#[from] EjectError),
+    /// `config migrate` refused or failed.
+    #[error(transparent)]
+    Migrate(#[from] MigrateError),
     /// `config check` found problems, which it has printed.
     #[error("The setup has {problems} problem(s)")]
     Check {

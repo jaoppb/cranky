@@ -52,6 +52,7 @@ futures-util.workspace = true
 taffy.workspace = true
 futures.workspace = true
 lightningcss.workspace = true
+toml_edit = "0.25"
 
 [dev-dependencies]
 cranky-module-runtime = { path = "../features/module_runtime", features = ["test-doubles"] }
