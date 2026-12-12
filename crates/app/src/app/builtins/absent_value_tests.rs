@@ -78,11 +78,11 @@ fn hub_with_tray_item(title: &str, item_id: Option<&str>) -> SignalHub {
 
 #[test]
 fn test_systray_widget_labels_an_untitled_item_without_an_id() {
-    // Lua only: the Rhai synchronizer parses the systray array as a JSON object, so a Rhai
-    // systray never receives items.
-    let texts = rendered_texts_after(&hub_with_tray_item("", None), ("systray", "lua"));
-    assert!(texts.contains(&"app".to_string()), "{texts:?}");
+    for engine in ["lua", "rhai"] {
+        let texts = rendered_texts_after(&hub_with_tray_item("", None), ("systray", engine));
+        assert!(texts.contains(&"app".to_string()), "{engine}: {texts:?}");
 
-    let texts = rendered_texts_after(&hub_with_tray_item("", Some("id")), ("systray", "lua"));
-    assert!(texts.contains(&"id".to_string()), "{texts:?}");
+        let texts = rendered_texts_after(&hub_with_tray_item("", Some("id")), ("systray", engine));
+        assert!(texts.contains(&"id".to_string()), "{engine}: {texts:?}");
+    }
 }
