@@ -387,3 +387,46 @@ fn test_config_eject_writes_the_file_the_config_option_names() {
     assert_eq!(ejected.status.code(), Some(0), "{}", stderr(&ejected));
     assert!(text.contains("[root]"), "{text}");
 }
+
+#[cfg(test)]
+/// Runs `cranky config check` on a copy of `examples/drawer/<language>` in the config directory.
+fn check_drawer_example(language: &str) -> Output {
+    let source = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/drawer")
+        .join(language);
+    let home =
+        std::env::temp_dir().join(format!("cranky-drawer-{language}-{}", std::process::id()));
+    let config = home.join("config/cranky");
+    std::fs::create_dir_all(&config).unwrap();
+    let copied = Command::new("cp")
+        .arg("-r")
+        .arg(source.join("."))
+        .arg(&config)
+        .status()
+        .unwrap();
+    assert!(copied.success());
+    let output = Command::new(env!("CARGO_BIN_EXE_cranky"))
+        .args(["config", "check"])
+        .env_clear()
+        .env("HOME", &home)
+        .env("XDG_RUNTIME_DIR", &home)
+        .env("XDG_CONFIG_HOME", home.join("config"))
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(&home).unwrap();
+    output
+}
+
+#[test]
+fn test_config_check_accepts_the_lua_drawer_example() {
+    let output = check_drawer_example("lua");
+
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+}
+
+#[test]
+fn test_config_check_accepts_the_rhai_drawer_example() {
+    let output = check_drawer_example("rhai");
+
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+}

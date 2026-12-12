@@ -1,0 +1,49 @@
+text {
+    color: #c0caf5;
+    font-size: 14px;
+}
+
+/* The top bar's button: blue, and violet while the drawer is shown. */
+.toggle {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background-color: #7aa2f7;
+}
+
+.toggle.pressed {
+    background-color: #bb9af7;
+}
+
+/* The drawer fills its bar. */
+.panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    height: 100%;
+    padding: 12px;
+    background-color: #24283b;
+    border-radius: 8px;
+    border: 2px solid #565f89;
+}
+
+.title {
+    font-size: 16px;
+}
+
+.entry {
+    display: flex;
+    align-items: center;
+    min-width: 180px;
+    padding: 8px;
+    border-radius: 6px;
+    background-color: #1a1b26;
+}
+
+.entry:hover {
+    background-color: #414868;
+}

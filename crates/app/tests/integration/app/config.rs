@@ -57,6 +57,19 @@ impl ConfigDir {
         Self::write(colour, &toml, CLOCK_SCRIPT)
     }
 
+    /// Copies the example configuration in `examples/drawer/<language>` of the repository, as a
+    /// user would copy it into their config directory.
+    pub(crate) fn from_example(language: &str) -> Outcome<Self> {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/drawer")
+            .join(language);
+        let runtime = std::env::var_os("XDG_RUNTIME_DIR").context("XDG_RUNTIME_DIR is not set")?;
+        let home = Path::new(&runtime).join(format!("config-{}", std::process::id()));
+        let config = Self { home };
+        copy_dir(&source, &config.cranky_dir())?;
+        Ok(config)
+    }
+
     /// Writes `toml`, the probe's `script` and a style sheet painting it `colour`.
     fn write(colour: Rgb, toml: &str, script: &str) -> Outcome<Self> {
         let runtime = std::env::var_os("XDG_RUNTIME_DIR").context("XDG_RUNTIME_DIR is not set")?;
@@ -95,4 +108,19 @@ impl ConfigDir {
     fn cranky_dir(&self) -> PathBuf {
         self.home.join("cranky")
     }
+}
+
+/// Copies the directory `source` and everything in it to `destination`.
+fn copy_dir(source: &Path, destination: &Path) -> Outcome {
+    std::fs::create_dir_all(destination).context("create a directory of the example")?;
+    for entry in std::fs::read_dir(source).context("read the example")? {
+        let entry = entry.context("read an entry of the example")?;
+        let target = destination.join(entry.file_name());
+        if entry.path().is_dir() {
+            copy_dir(&entry.path(), &target)?;
+        } else {
+            std::fs::copy(entry.path(), &target).context("copy a file of the example")?;
+        }
+    }
+    Ok(())
 }

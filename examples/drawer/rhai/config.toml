@@ -1,0 +1,33 @@
+# A quick-settings drawer: a button in the top bar opens a bar on the right edge, which slides in
+# over the windows and closes on Escape, on its own close button or on the same toggle.
+#
+# Copy this directory's files into your cranky config directory ($XDG_CONFIG_HOME/cranky, else
+# ~/.config/cranky), then run `cranky config check`.
+
+# The top bar: the built-in bar module with the toggle button in its right slot.
+[bar.main]
+size = 40
+
+[bar.main.options]
+left = ["workspace"]
+center = ["clock"]
+right = ["drawer_toggle"]
+
+# The drawer: hidden until a module or `cranky bar show drawer` shows it. It floats over the
+# windows (overlay, not exclusive), as thick as its content, below the top bar.
+[bar.drawer]
+module = "quick_settings"
+edge = "right"
+size = "auto"
+margin = { top = 48, right = 8, bottom = 8, left = 0 }
+layer = "overlay"
+exclusive = false
+visible = false
+# Escape needs the keyboard: the drawer takes it while it is shown.
+keyboard = "exclusive"
+dismiss = ["escape"]
+
+[bar.drawer.animation]
+kind = "slide"
+duration_ms = 180
+easing = "ease_out"

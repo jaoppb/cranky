@@ -4,6 +4,8 @@
 //! Hyprland is not in the sandbox, so what needs it (the workspace widget, `focused` rules) stays
 //! unit-tested with fakes.
 
+mod drawer;
+
 use crate::app::RunningApp;
 use crate::app::config::ConfigDir;
 use crate::cases::{Case, case};
@@ -27,7 +29,7 @@ const OUTPUT_HEIGHT: u32 = 720;
 const LOOK: Duration = Duration::from_millis(20);
 
 pub(crate) fn cases() -> Vec<Case> {
-    vec![
+    let mut cases = vec![
         case!(full::shows_a_script_module),
         case!(full::runs_the_click_action_of_a_module),
         case!(full::hides_and_shows_a_bar_by_command),
@@ -36,7 +38,9 @@ pub(crate) fn cases() -> Vec<Case> {
         case!(full::focuses_a_second_client),
         case!(full::delivers_a_key_to_the_focused_client),
         case!(full::opens_the_calendar_beside_a_left_bar),
-    ]
+    ];
+    cases.extend(drawer::cases());
+    cases
 }
 
 /// Starts the app on a probe configuration and waits for its first frame.
