@@ -45,11 +45,14 @@ Profiles can be recorded either by launching Cranky directly or by attaching to 
 # Record until Cranky exits or Ctrl+C is pressed (saved to scripts/profile.json.gz)
 just record-profile
 
-# Record for a fixed duration (e.g., 10 seconds)
-just record-profile -- -d 10
+# Record for a fixed duration (e.g., 10 seconds): samply's options go in SAMPLY_ARGS
+SAMPLY_ARGS='-d 10' just record-profile
 
-# Pass custom arguments to Cranky
-just record-profile -- -d 15 -- -c config.toml
+# Arguments after the recipe name go to Cranky, not samply
+just record-profile -c config.toml
+
+# Both together
+SAMPLY_ARGS='-d 15' just record-profile -c config.toml
 ```
 
 #### Option B: Attach to an Existing Cranky Process

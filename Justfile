@@ -122,11 +122,11 @@ bench *args:
 bench-check:
     cargo bench --workspace --no-run
 
-# Build the profiling profile (release with debug info) and record a performance profile of it with samply
+# Build the profiling profile (release with debug info) and record a performance profile of it with samply; SAMPLY_ARGS holds samply's options, the arguments go to cranky
 [group('profile')]
 record-profile *args:
     cargo build --profile profiling --locked
-    samply record --save-only -o scripts/profile.json.gz ./target/profiling/cranky {{args}}
+    samply record ${SAMPLY_ARGS:-} --save-only -o scripts/profile.json.gz ./target/profiling/cranky {{args}}
 
 # Analyze performance profile (JSON.GZ)
 [group('profile')]
