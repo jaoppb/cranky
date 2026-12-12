@@ -116,6 +116,24 @@ fn test_resolve_pixmap_data_rejects_the_closest_pixmap_when_malformed() {
 }
 
 #[test]
+fn test_resolve_pixmap_data_skips_negative_sizes_when_ranking() {
+    let valid = (1, 1, vec![1, 2, 3, 4]);
+    let expected = Size::new(1, 1);
+    let min_width = (i32::MIN, 1, vec![]);
+    let pixmaps = [min_width, valid.clone()];
+    assert_eq!(
+        resolve_pixmap_data(&pixmaps, 3.0).unwrap().size(),
+        &expected
+    );
+    let min_height = (72, i32::MIN, vec![]);
+    let pixmaps = [min_height, valid];
+    assert_eq!(
+        resolve_pixmap_data(&pixmaps, 3.0).unwrap().size(),
+        &expected
+    );
+}
+
+#[test]
 fn test_resolve_icon_prefers_the_theme_png_over_the_svg() {
     cranky_test_utils::block_on(async {
         let dir = TempIconDir::new("png-over-svg");
