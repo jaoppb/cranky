@@ -1,6 +1,7 @@
 //! Loads `config.toml` in the cranky config directory (or the bundled default when it is missing) and
 //! watches its directory, pushing every edit that parses into a config channel.
 pub mod dto;
+mod unknown_keys;
 
 use crate::domain::{BarConfigError, Config};
 use cranky_env::domain::ConfigFile;
@@ -44,7 +45,6 @@ pub enum ConfigAdapterError {
     },
 }
 
-use crate::adapters::dto::ConfigDto;
 use crate::ports::FontValidatorPort;
 use notify::{Event, RecursiveMode, Watcher};
 use std::path::{Path, PathBuf};
@@ -92,13 +92,26 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
     }
 
     /// Loads the initial configuration, falling back to the bundled placeholder if the default
-    /// file does not exist; a file named explicitly must exist.
+    /// file does not exist; a file named explicitly must exist. A key the schema does not know
+    /// is logged as a warning and ignored.
     ///
     /// # Errors
     ///
     /// Returns `ConfigAdapterError` if reading or parsing the configuration fails, or if an
     /// explicitly named file is missing.
     pub fn load_initial(&self) -> Result<Config, ConfigAdapterError> {
+        let (config, unknown) = self.load_with_unknown_keys()?;
+        unknown_keys::warn_all(&unknown, &self.config_file.path().display().to_string());
+        Ok(config)
+    }
+
+    /// Loads the configuration as [`Self::load_initial`] does, without logging, and returns with
+    /// it the full path of every key the schema does not know (for example `metrics.cpu_mode`).
+    ///
+    /// # Errors
+    ///
+    /// The same as [`Self::load_initial`].
+    pub fn load_with_unknown_keys(&self) -> Result<(Config, Vec<String>), ConfigAdapterError> {
         match &self.config_file {
             ConfigFile::Explicit(path) if !path.exists() => Err(ConfigAdapterError::NotFound {
                 path: path.display().to_string(),
@@ -110,7 +123,7 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
     }
 
     /// Loads the placeholder `config.toml` bundled in the binary, logging that the file is missing.
-    fn load_bundled_default(&self) -> Result<Config, ConfigAdapterError> {
+    fn load_bundled_default(&self) -> Result<(Config, Vec<String>), ConfigAdapterError> {
         info!(
             "Config not found at {:?}, using default placeholder config",
             self.config_file.path()
@@ -121,7 +134,7 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
         )))
     }
 
-    fn load_from_path(&self, path: &Path) -> Result<Config, ConfigAdapterError> {
+    fn load_from_path(&self, path: &Path) -> Result<(Config, Vec<String>), ConfigAdapterError> {
         let content = std::fs::read_to_string(path).map_err(|error| {
             ConfigAdapterError::ConfigParseError {
                 reason: format!("IO error: {error}"),
@@ -130,13 +143,15 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
         self.load_from_str(&content)
     }
 
-    fn load_from_str(&self, content: &str) -> Result<Config, ConfigAdapterError> {
-        let dto: ConfigDto =
-            toml::from_str(content).map_err(|error| ConfigAdapterError::ConfigParseError {
+    fn load_from_str(&self, content: &str) -> Result<(Config, Vec<String>), ConfigAdapterError> {
+        let (dto, unknown) =
+            unknown_keys::parse(content).map_err(|error| ConfigAdapterError::ConfigParseError {
                 reason: error.to_string(),
             })?;
-        dto.into_domain(self.validator.as_ref())
-            .map_err(|errors| ConfigAdapterError::InvalidBars { errors })
+        let config = dto
+            .into_domain(self.validator.as_ref())
+            .map_err(|errors| ConfigAdapterError::InvalidBars { errors })?;
+        Ok((config, unknown))
     }
 
     /// Watches the configuration directory for updates and broadcasts them through the given sender.
@@ -235,9 +250,10 @@ fn read_updated_config<V: FontValidatorPort>(path: &Path, validator: &V) -> Opti
     let content = std::fs::read_to_string(path)
         .inspect_err(|error| error!("Failed to read updated config file: {error}"))
         .ok()?;
-    let dto = toml::from_str::<ConfigDto>(&content)
+    let (dto, unknown) = unknown_keys::parse(&content)
         .inspect_err(|error| error!("Failed to parse updated config: {error}"))
         .ok()?;
+    unknown_keys::warn_all(&unknown, &path.display().to_string());
     dto.into_domain(validator)
         .inspect_err(|errors| error!("Invalid updated config: {}", join_errors(errors)))
         .ok()
@@ -598,5 +614,61 @@ mod tests {
 
             assert!(reaches_height(&mut rx, 60).await);
         });
+    }
+
+    #[test]
+    fn test_load_initial_warns_about_an_unknown_key_and_still_loads() {
+        let path = fresh_config_path("unknown_initial");
+        std::fs::write(&path, "[metrics]\ncpu_mode = \"x\"\n[root]\nheight = 50\n").unwrap();
+        let adapter = ConfigAdapter::with_path(path, MockValidator);
+
+        let mut loaded = None;
+        let logs = cranky_test_utils::capture_logs(|| loaded = Some(adapter.load_initial()));
+
+        assert_eq!(loaded.unwrap().unwrap().root().height().value(), 50);
+        assert!(logs.contains("WARN"), "{logs}");
+        assert!(logs.contains("metrics.cpu_mode"), "{logs}");
+    }
+
+    #[test]
+    fn test_load_initial_is_silent_for_a_known_key() {
+        let path = fresh_config_path("known_initial");
+        std::fs::write(&path, "[metrics]\ndisk_mount = \"/\"\n").unwrap();
+        let adapter = ConfigAdapter::with_path(path, MockValidator);
+
+        let logs = cranky_test_utils::capture_logs(|| {
+            adapter.load_initial().unwrap();
+        });
+
+        assert!(!logs.contains("Unknown key"), "{logs}");
+    }
+
+    #[test]
+    fn test_load_with_unknown_keys_returns_the_paths_without_logging() {
+        let path = fresh_config_path("unknown_paths");
+        std::fs::write(&path, "typo = 1\n[metrics]\ncpu_mode = \"x\"\n").unwrap();
+        let adapter = ConfigAdapter::with_path(path, MockValidator);
+
+        let mut loaded = None;
+        let logs =
+            cranky_test_utils::capture_logs(|| loaded = Some(adapter.load_with_unknown_keys()));
+
+        let (_config, unknown) = loaded.unwrap().unwrap();
+        assert_eq!(unknown, ["metrics.cpu_mode", "typo"]);
+        assert!(!logs.contains("Unknown key"), "{logs}");
+    }
+
+    #[test]
+    fn test_a_reload_warns_about_an_unknown_key_and_still_yields_the_config() {
+        let path = fresh_config_path("unknown_reload");
+        std::fs::write(&path, "[metrics]\ncpu_mode = \"x\"\n[root]\nheight = 60\n").unwrap();
+
+        let mut reloaded = None;
+        let logs = cranky_test_utils::capture_logs(|| {
+            reloaded = Some(read_updated_config(&path, &MockValidator));
+        });
+
+        assert_eq!(reloaded.unwrap().unwrap().root().height().value(), 60);
+        assert!(logs.contains("metrics.cpu_mode"), "{logs}");
     }
 }

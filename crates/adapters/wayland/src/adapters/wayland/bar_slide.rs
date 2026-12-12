@@ -107,7 +107,7 @@ impl WaylandState {
         self.step_slide(index, clock);
     }
 
-    /// The shortest time between two steps of a slide, as `[render]` limits the frame rate.
+    /// The shortest time between two steps of a slide, as `[rendering]` limits the frame rate.
     fn step_interval(&self) -> Option<Duration> {
         self.hub
             .config_rx()
@@ -118,7 +118,7 @@ impl WaylandState {
 
     /// Moves the bar at `index` to where its slide has it at `now`, and asks for the frame
     /// callback of the next step; a slide that has run its duration ends instead. A step that
-    /// comes sooner than the `[render]` frame limit allows leaves the bar where it is and only
+    /// comes sooner than the `[rendering]` frame limit allows leaves the bar where it is and only
     /// asks for the next callback (a callback is only delivered after a commit, which changes
     /// nothing on screen).
     pub(super) fn step_slide(&mut self, index: usize, clock: &SlideClock<'_>) {

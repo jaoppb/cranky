@@ -110,7 +110,7 @@ left = ["workspace"]
 center = ["clock"]
 right = ["metrics", "systray"]
 
-[render]
+[rendering]
 mode = "immediate"
 fps_limit = 30
 

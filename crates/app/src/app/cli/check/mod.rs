@@ -28,26 +28,37 @@ use report::{Kind, Problem};
 pub(super) fn run(cli: &Cli, env: AppEnvironment) -> Result<Report, CliError> {
     let env = cli.apply(env)?;
     Ok(Report::new(match load_config(&env) {
-        Ok(config) => check_setup(&config, &env),
+        Ok((config, mut problems)) => {
+            problems.extend(check_setup(&config, &env));
+            problems
+        }
         Err(problems) => problems,
     }))
 }
 
-/// The configuration, or the problems that stop it from loading: one for each rule the bars
-/// break, one for anything else.
-fn load_config(env: &AppEnvironment) -> Result<Config, Vec<Problem>> {
+/// The configuration with one problem for each key it holds that the schema does not know (the
+/// bar ignores those, but a typo is worth reporting), or the problems that stop it from
+/// loading: one for each rule the bars break, one for anything else.
+fn load_config(env: &AppEnvironment) -> Result<(Config, Vec<Problem>), Vec<Problem>> {
     let adapter = ConfigAdapter::new(CosmicFontValidatorAdapter::new(), env);
     let file = env.config_file();
     let problem = |message: String| {
         Problem::new(Kind::Config, "config", message).in_file(Some(file.path().to_path_buf()))
     };
-    adapter.load_initial().map_err(|error| match error {
-        ConfigAdapterError::InvalidBars { errors } => errors
-            .iter()
-            .map(|rule| problem(rule.to_string()))
-            .collect(),
-        other => vec![problem(other.to_string())],
-    })
+    let (config, unknown) = adapter
+        .load_with_unknown_keys()
+        .map_err(|error| match error {
+            ConfigAdapterError::InvalidBars { errors } => errors
+                .iter()
+                .map(|rule| problem(rule.to_string()))
+                .collect(),
+            other => vec![problem(other.to_string())],
+        })?;
+    let unknown = unknown
+        .iter()
+        .map(|key| problem(format!("unknown key `{key}`")))
+        .collect();
+    Ok((config, unknown))
 }
 
 /// The problems of the modules `config` names and of the sheets they declare.

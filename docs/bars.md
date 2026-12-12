@@ -125,7 +125,7 @@ easing = "ease_out"       # linear, ease_in, ease_out, ease_in_out or cubic_bezi
 
 A slide moves the bar through its own edge (up for a top bar, left for a left one), so no module repaints. The bar's space goes back to the windows when a hide starts and is taken again when a show starts. A toggle in the middle of a slide turns around from where the bar is. A sliding-out bar takes no pointer input and its popups close at once. Resolution, key by key: the defaults, `[animation]`, `[bar.<name>.animation]`, then a matching rule's `animation`. A `cubic_bezier` x value must be between 0 and 1.
 
-Separately, `[render]` still sets the frame limit; a slide steps no more often than `fps_limit` allows and still ends on time.
+Separately, `[rendering]` still sets the frame limit; a slide steps no more often than `fps_limit` allows and still ends on time.
 
 ### Controlling bars: `cranky bar`
 
