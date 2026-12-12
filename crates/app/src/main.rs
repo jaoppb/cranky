@@ -7,7 +7,7 @@ fn main() -> ExitCode {
     match cranky::app::run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            let _ = writeln!(std::io::stderr(), "Error: {error}");
+            let _ = writeln!(std::io::stderr(), "Error: {}", error.report());
             error.exit_code()
         }
     }

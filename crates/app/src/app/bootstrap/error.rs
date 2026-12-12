@@ -6,10 +6,11 @@ use cranky_control::adapters::{ClientError, EndpointError};
 use cranky_env::domain::InstanceNameError;
 use cranky_env::ports::EnvironmentError;
 use cranky_wayland::ports::DisplayServerError;
+use std::error::Error;
 use std::process::ExitCode;
 use thiserror::Error;
 
-/// A boot-fatal failure; `main` prints its `Display` text and exits with [`BootError::exit_code`].
+/// A boot-fatal failure; `main` prints its [`BootError::report`] and exits with [`BootError::exit_code`].
 #[derive(Error, Debug)]
 pub enum BootError {
     /// The Tokio runtime could not be built.
@@ -60,6 +61,13 @@ pub enum BootError {
 }
 
 impl BootError {
+    /// The failure as one line: its message, then each cause the chain of sources holds, joined
+    /// by `: `, so a boot failure says what failed and why.
+    #[must_use]
+    pub fn report(&self) -> String {
+        render_chain(self)
+    }
+
     /// The process exit code for this failure: 3 when a command found no bar listening, 1 for
     /// every other failure.
     pub fn exit_code(&self) -> ExitCode {
@@ -67,5 +75,54 @@ impl BootError {
             Self::Control(ClientError::NotListening { .. }) => ExitCode::from(3),
             _ => ExitCode::FAILURE,
         }
+    }
+}
+
+/// `error`'s message followed by each cause down its chain of sources, joined by `: `; a cause
+/// whose text already ends the message is not repeated.
+fn render_chain(error: &dyn Error) -> String {
+    let mut report = error.to_string();
+    let mut cause = error.source();
+    while let Some(source) = cause {
+        let text = source.to_string();
+        if !report.ends_with(&text) {
+            report.push_str(": ");
+            report.push_str(&text);
+        }
+        cause = source.source();
+    }
+    report
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Error, Debug)]
+    #[error("outer")]
+    struct Outer(#[source] Middle);
+
+    #[derive(Error, Debug)]
+    #[error("middle")]
+    struct Middle(#[source] std::io::Error);
+
+    #[test]
+    fn test_the_report_lists_the_message_then_each_cause() {
+        let root = std::io::Error::other("root cause");
+
+        let report = render_chain(&Outer(Middle(root)));
+
+        assert_eq!(report, "outer: middle: root cause");
+    }
+
+    #[derive(Error, Debug)]
+    #[error("Cannot read: {0}")]
+    struct Echo(#[source] std::io::Error);
+
+    #[test]
+    fn test_a_cause_the_message_already_ends_with_is_not_repeated() {
+        let report = render_chain(&Echo(std::io::Error::other("root cause")));
+
+        assert_eq!(report, "Cannot read: root cause");
     }
 }

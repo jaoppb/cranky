@@ -111,34 +111,56 @@ fn run_bar(cli: &Cli) -> Result<(), BootError> {
 
         info!("Starting Cranky bar (Hexagonal + Reactive)...");
 
-        // 1. Initial configuration and Core Hub
-        let (config_adapter, hub) = load_config(&app_env)?;
+        // What fails from here on is logged, so `cranky.log` keeps it when stderr goes nowhere.
+        let outcome = async {
+            // 1. Initial configuration and Core Hub
+            let (config_adapter, hub) = load_config(&app_env)?;
 
-        // Take the instance name before touching Wayland, so a second bar on the same name
-        // fails here, and starts serving once the application is built.
-        let control_endpoint = control::claim_instance(&app_env)?;
+            // Take the instance name before touching Wayland, so a second bar on the same name
+            // fails here, and starts serving once the application is built.
+            let control_endpoint = control::claim_instance(&app_env)?;
 
-        // 2. Initialize Wayland and Core App
-        let (wayland_adapter, mut app, system_tx) = build_core(&hub, &app_env)?;
+            // 2. Initialize Wayland and Core App
+            let (wayland_adapter, mut app, system_tx) = build_core(&hub, &app_env)?;
 
-        // 3. Initialize secondary adapters, and wire the supervisor in for
-        // later on-demand starts triggered by a lazily-spawned module. It
-        // reads its `[metrics]` settings from the hub, which still holds the
-        // initial configuration: the config watcher starts below.
-        let (bus, adapter_supervisor) =
-            init_secondary_adapters(&hub, &app_env, &app.active_signals()).await;
-        app.set_adapter_supervisor(adapter_supervisor);
-        app.set_control_requests(control::serve(control_endpoint));
+            // 3. Initialize secondary adapters, and wire the supervisor in for
+            // later on-demand starts triggered by a lazily-spawned module. It
+            // reads its `[metrics]` settings from the hub, which still holds the
+            // initial configuration: the config watcher starts below.
+            let (bus, adapter_supervisor) =
+                init_secondary_adapters(&hub, &app_env, &app.active_signals()).await;
+            app.set_adapter_supervisor(adapter_supervisor);
+            app.set_control_requests(control::serve(control_endpoint));
 
-        let _config_watcher = config_adapter.watch(hub.config_tx())?;
-        let _file_watchers = start_file_watchers(&app_env, system_tx)?;
+            let _config_watcher = config_adapter.watch(hub.config_tx())?;
+            let _file_watchers = start_file_watchers(&app_env, system_tx)?;
 
-        // 5. Start the Core App Orchestrator
-        info!("Cranky started successfully.");
-        app.run(wayland_adapter, bus).await?;
+            // 5. Start the Core App Orchestrator
+            info!("Cranky started successfully.");
+            app.run(wayland_adapter, bus).await?;
 
-        Ok(())
+            Ok(())
+        }
+        .await;
+        log_boot_failure(&outcome);
+        outcome
     })
+}
+
+/// Logs the boot failure `outcome` holds, if any, with its causes, so `cranky.log` keeps it when
+/// stderr goes nowhere, as under `exec-once`.
+fn log_boot_failure(outcome: &Result<(), BootError>) {
+    if let Err(error) = outcome {
+        log_failure_report(&error.report());
+    }
+}
+
+/// Logs `report`, the text of a boot failure, at error level under the `cranky::app::bootstrap`
+/// target.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_failure_report(report: &str) {
+    error!("Cranky failed: {report}");
 }
 
 /// Prints what `inspect` reports to stdout; no runtime, no tracing, no Wayland.
