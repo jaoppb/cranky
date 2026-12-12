@@ -36,7 +36,7 @@ Every recipe runs only inside the flake devShell (`nix develop`, or direnv with 
 | Workflows | `just workflows-check` (actionlint, with shellcheck, then `just actions-check`: the `uses:` pins against `[actions]` of `tools.toml`; needs the network) |
 | Coverage | `just coverage-check` (fails under 80% lines), `just coverage` (HTML report) |
 | Benchmarks | `just bench` (criterion, `crates/app/benches/benchmarks.rs`), `just bench-check` (compile only) |
-| Profiling | `just record-profile` (builds the `profiling` profile) then `just analyze-profile` (see the `analyze-profile` skill in `.agents/skills/`) |
+| Profiling | `just record-profile` (builds the `profiling` profile; samply's options go in `SAMPLY_ARGS`, as in `SAMPLY_ARGS='-d 10' just record-profile`, and the recipe's arguments go to cranky) then `just analyze-profile` (see the `analyze-profile` skill in `.agents/skills/`) |
 | GitHub audit | `just issues-check`, `just repo-check`, `just project-cards-check`, `just project-cards-sync`, `just project-settings-check`, `just project-settings-sync`, `just actions-check` (see `CONTRIBUTING.md`) |
 | Git hooks | `just setup` (lefthook) |
 | Tool pins | `just flake-update [input…]` (moves `flake.lock`, in a pull request of its own) |
