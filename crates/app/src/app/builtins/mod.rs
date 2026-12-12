@@ -1,4 +1,6 @@
 use cranky_module_runtime::ports::AnyModulePort;
+use cranky_render::styling::adapters::late_watcher::LateWatcher;
+use notify::Watcher;
 use std::path::Path;
 use thiserror::Error;
 
@@ -71,14 +73,23 @@ impl BuiltinModules {
         command_tx: std::sync::Arc<dyn crate::app::commands::SystemCommandSender>,
         app_env: &cranky_env::domain::AppEnvironment,
     ) -> Result<Box<dyn notify::Watcher>, ScriptWatchError> {
-        let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
-            reload_modified_scripts(res, command_tx.as_ref());
-        })
+        let mut watcher = LateWatcher::new(
+            move |res: notify::Result<notify::Event>| {
+                reload_modified_scripts(res, command_tx.as_ref());
+            },
+            notify::Config::default(),
+        )
         .map_err(|error| ScriptWatchError(error.to_string()))?;
 
-        watch_if_present(&mut watcher, &app_env.config_dir().modules_dir());
+        let _ = watcher.watch(
+            &app_env.config_dir().modules_dir(),
+            notify::RecursiveMode::NonRecursive,
+        );
         if let Some(assets_dir) = app_env.assets_dir() {
-            watch_if_present(&mut watcher, &assets_dir.widgets_dir());
+            let _ = watcher.watch(
+                &assets_dir.widgets_dir(),
+                notify::RecursiveMode::NonRecursive,
+            );
         }
 
         Ok(Box::new(watcher))
@@ -174,14 +185,6 @@ fn reload_script(path: &Path, command_tx: &dyn crate::app::commands::SystemComma
 /// Kept out of line to keep its caller under `cognitive_complexity`.
 fn log_script_modified(path: &Path) {
     tracing::debug!("Script modified: {path:?}");
-}
-
-/// Watches `dir`, without recursion, when it exists; a directory that cannot be watched is
-/// ignored.
-fn watch_if_present(watcher: &mut impl notify::Watcher, dir: &Path) {
-    if dir.exists() {
-        let _ = watcher.watch(dir, notify::RecursiveMode::NonRecursive);
-    }
 }
 
 #[cfg(test)]
