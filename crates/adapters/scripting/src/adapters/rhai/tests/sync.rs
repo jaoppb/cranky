@@ -74,3 +74,27 @@ fn test_rhai_refresh_publishes_none_as_unit_so_fallbacks_apply() {
     module.refresh(&hub, &[SignalKind::Mpris]);
     assert_eq!(rendered_text(&module, "DP-1"), "()|Unknown|()");
 }
+
+#[test]
+fn test_rhai_refresh_publishes_the_systray_items_as_an_array() {
+    use cranky_events::state::systray::{
+        CreateSystrayItemCommand, Destination, ObjectPath, SystrayAddress, SystrayItem,
+        SystrayItemParams, SystrayState, Title,
+    };
+    let mut module = init_module(
+        "tray",
+        r"fn render(monitor) { ui.text(`${type_of(signals.systray)}|${signals.systray.len()}|${signals.systray[0].title}`) }",
+    );
+    let address = SystrayAddress::new(Destination::new(":1.1"), ObjectPath::new("/item"));
+    let command = CreateSystrayItemCommand::new(SystrayItemParams::new(
+        address.id(),
+        address,
+        Title::new("Chat"),
+    ));
+    let item = SystrayItem::new(command);
+    let hub = SignalHub::new(Config::default());
+    let items = std::collections::BTreeMap::from([(item.id().clone(), item)]);
+    hub.systray_tx().send(SystrayState::new(items)).unwrap();
+    module.refresh(&hub, &[SignalKind::Systray]);
+    assert_eq!(rendered_text(&module, "DP-1"), "array|1|Chat");
+}

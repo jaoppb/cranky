@@ -3,7 +3,7 @@ use super::helpers::monitor_info_to_rhai_map;
 use crate::adapters::subscriptions::{BarsTable, TimeTable};
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_primitives::ScriptMonitorInfo;
-use rhai::{Dynamic, Engine};
+use rhai::Dynamic;
 use tokio::sync::watch;
 
 /// The signals a refresh can publish, in the order it publishes them; each one changed is
@@ -48,10 +48,7 @@ fn publish_signals(
         .scope_mut()
         .get_value::<rhai::Map>("signals")
         .unwrap_or_default();
-    let mut signals = SignalsMap {
-        engine: script.engine(),
-        map,
-    };
+    let mut signals = SignalsMap { map };
     for signal in PUBLISHED_SIGNALS {
         if changed.contains(&signal) {
             signals.publish(hub, signal);
@@ -65,13 +62,12 @@ fn snapshot<T: Clone>(receiver: &watch::Receiver<T>) -> T {
     receiver.borrow().clone()
 }
 
-/// A script's `signals` map, with the engine its values are parsed by.
-struct SignalsMap<'engine> {
-    engine: &'engine Engine,
+/// A script's `signals` map, which the signals are published into.
+struct SignalsMap {
     map: rhai::Map,
 }
 
-impl SignalsMap<'_> {
+impl SignalsMap {
     /// Publishes the `signal` state of `hub` under its key; a state that does not convert is
     /// skipped.
     fn publish(&mut self, hub: &SignalHub, signal: SignalKind) {
@@ -98,15 +94,23 @@ impl SignalsMap<'_> {
         }
     }
 
-    /// Inserts `value` under `key` as the map its JSON parses to, unless it does not parse to
-    /// one.
+    /// Inserts `value` under `key` as the Rhai value it serialises to (a map, an array or a
+    /// scalar); a value that does not convert is logged and left out.
     fn insert_converted(&mut self, key: &str, value: &impl serde::Serialize) {
-        if let Ok(json) = serde_json::to_string(value)
-            && let Ok(converted) = self.engine.parse_json(&json, true)
-        {
-            self.map.insert(key.into(), Dynamic::from(converted));
+        match rhai::serde::to_dynamic(value) {
+            Ok(converted) => {
+                self.map.insert(key.into(), converted);
+            }
+            Err(error) => log_conversion_failed(key, &error),
         }
     }
+}
+
+/// Logs the `signals.<key>` value that failed to convert to a Rhai value with `error`.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_conversion_failed(key: &str, error: &rhai::EvalAltResult) {
+    tracing::error!(signal = key, "Failed to convert a signal to Rhai: {error}");
 }
 
 /// Publishes `monitor_infos` as `sys.monitors._list`, keeping the rest of `sys`, and returns
