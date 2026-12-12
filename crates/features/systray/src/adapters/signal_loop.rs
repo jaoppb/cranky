@@ -1,30 +1,40 @@
 use super::sni_event::SniEvent;
-use super::sni_proxy::{
-    NewAttentionIconStream, NewIconStream, NewIconThemePathStream, NewMenuStream,
-    NewOverlayIconStream, NewStatusStream, NewTitleStream, NewToolTipStream,
-    StatusNotifierItemProxy,
-};
+use super::sni_proxy::StatusNotifierItemProxy;
 use super::tray_items::TrayItems;
 use cranky_events::state::systray::SystrayId;
 use std::ops::ControlFlow;
 use tokio_stream::{Stream, StreamExt};
 
+/// A change signal that carries nothing, boxed so tests can stand in for the D-Bus stream.
+pub(super) type Signal = Box<dyn Stream<Item = ()> + Unpin + Send>;
+
+/// The `NewStatus` signal, reduced to the status text it carried.
+pub(super) type StatusSignal = Box<dyn Stream<Item = String> + Unpin + Send>;
+
+/// Boxes `stream` as a [`Signal`], dropping what it carried.
+fn signal<S>(stream: S) -> Signal
+where
+    S: Stream + Unpin + Send + 'static,
+{
+    Box::new(stream.map(|_| ()))
+}
+
 /// The change signals of an item's title, icon, status and icon theme path, subscribed in that
 /// order.
-struct TitleIconStatusSignals {
-    title: NewTitleStream,
-    icon: NewIconStream,
-    status: NewStatusStream,
-    theme_path: NewIconThemePathStream,
+pub(super) struct TitleIconStatusSignals {
+    pub(super) title: Signal,
+    pub(super) icon: Signal,
+    pub(super) status: StatusSignal,
+    pub(super) theme_path: Signal,
 }
 
 /// The change signals of an item's attention icon, overlay icon, tool tip and menu, subscribed in
 /// that order, after [`TitleIconStatusSignals`].
-struct AttentionOverlayTipMenuSignals {
-    attention_icon: NewAttentionIconStream,
-    overlay_icon: NewOverlayIconStream,
-    tool_tip: NewToolTipStream,
-    menu: NewMenuStream,
+pub(super) struct AttentionOverlayTipMenuSignals {
+    pub(super) attention_icon: Signal,
+    pub(super) overlay_icon: Signal,
+    pub(super) tool_tip: Signal,
+    pub(super) menu: Signal,
 }
 
 /// The stream a subscription returned, or `None` after logging that it failed.
@@ -44,11 +54,12 @@ impl TitleIconStatusSignals {
         let status = subscribed(proxy.receive_new_status().await, "new_status", id)?;
         let theme_path = proxy.receive_new_icon_theme_path().await;
         let theme_path = subscribed(theme_path, "new_icon_theme_path", id)?;
+        let status = status.map(|sig| sig.args().map_or_default(|args| args.status().clone()));
         Some(Self {
-            title,
-            icon,
-            status,
-            theme_path,
+            title: signal(title),
+            icon: signal(icon),
+            status: Box::new(status),
+            theme_path: signal(theme_path),
         })
     }
 }
@@ -63,16 +74,16 @@ impl AttentionOverlayTipMenuSignals {
         let tool_tip = subscribed(proxy.receive_new_tool_tip().await, "new_tool_tip", id)?;
         let menu = subscribed(proxy.receive_new_menu().await, "new_menu", id)?;
         Some(Self {
-            attention_icon,
-            overlay_icon,
-            tool_tip,
-            menu,
+            attention_icon: signal(attention_icon),
+            overlay_icon: signal(overlay_icon),
+            tool_tip: signal(tool_tip),
+            menu: signal(menu),
         })
     }
 }
 
 /// One stream of the events every signal stands for, in arrival order.
-fn sni_events(
+pub(super) fn sni_events(
     TitleIconStatusSignals {
         title,
         icon,
@@ -87,18 +98,14 @@ fn sni_events(
     }: AttentionOverlayTipMenuSignals,
 ) -> impl Stream<Item = SniEvent> + Unpin + Send {
     title
-        .map(|_| SniEvent::Title)
-        .merge(
-            status.map(|sig| {
-                SniEvent::Status(sig.args().map_or_default(|args| args.status().clone()))
-            }),
-        )
-        .merge(icon.map(|_| SniEvent::Icon))
-        .merge(theme_path.map(|_| SniEvent::ThemePath))
-        .merge(attention_icon.map(|_| SniEvent::AttentionIcon))
-        .merge(overlay_icon.map(|_| SniEvent::OverlayIcon))
-        .merge(tool_tip.map(|_| SniEvent::ToolTip))
-        .merge(menu.map(|_| SniEvent::Menu))
+        .map(|()| SniEvent::Title)
+        .merge(status.map(SniEvent::Status))
+        .merge(icon.map(|()| SniEvent::Icon))
+        .merge(theme_path.map(|()| SniEvent::ThemePath))
+        .merge(attention_icon.map(|()| SniEvent::AttentionIcon))
+        .merge(overlay_icon.map(|()| SniEvent::OverlayIcon))
+        .merge(tool_tip.map(|()| SniEvent::ToolTip))
+        .merge(menu.map(|()| SniEvent::Menu))
 }
 
 /// Keeps one tracked item up to date with its signals.

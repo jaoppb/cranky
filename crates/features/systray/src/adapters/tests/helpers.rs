@@ -1,19 +1,6 @@
 use crate::adapters::cleaner::{RawTooltip, clean_sni_text, parse_raw_tooltip};
-use crate::adapters::sni_event::SniEvent;
 use cranky_events::state::systray::{IconImage, IconName};
 use zbus::Variant;
-
-#[test]
-fn test_sni_event_variants() {
-    let _events = [
-        SniEvent::Title,
-        SniEvent::Status("Active".to_string()),
-        SniEvent::Icon,
-        SniEvent::ThemePath,
-        SniEvent::AttentionIcon,
-        SniEvent::OverlayIcon,
-    ];
-}
 
 #[test]
 fn test_clean_sni_text_strips_html_and_converts_br() {
