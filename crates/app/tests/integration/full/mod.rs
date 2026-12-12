@@ -4,6 +4,7 @@
 //! Hyprland is not in the sandbox, so what needs it (the workspace widget, `focused` rules) stays
 //! unit-tested with fakes.
 
+mod bars;
 mod drawer;
 
 use crate::app::RunningApp;
@@ -40,6 +41,7 @@ pub(crate) fn cases() -> Vec<Case> {
         case!(full::opens_the_calendar_beside_a_left_bar),
     ];
     cases.extend(drawer::cases());
+    cases.extend(bars::cases());
     cases
 }
 

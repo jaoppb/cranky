@@ -1,0 +1,282 @@
+# Bars
+
+A bar is a named `[bar.<name>]` table of `config.toml`. It can sit on any edge of any monitor, several bars can share a monitor, and a bar that starts hidden is what other tools call a drawer or a sidebar panel: there is no separate kind. This guide is the reference for every key and command, then recipes, then the notes for moving an old config over.
+
+- [Reference](#reference)
+- [Recipes](#recipes)
+- [Migrating from `[root]`](#migrating-from-root)
+- [Known limits](#known-limits)
+
+## Reference
+
+### The bar table
+
+```toml
+[bar.main]
+module = "bar"                # the root module's script
+edge = "top"                  # "top", "bottom", "left" or "right"
+size = 30                     # thickness in pixels (1 or more), or "auto"
+length = "fill"               # "fill", pixels (1 or more) or a share such as "60%"
+align = "center"              # "start", "center" or "end", for a bar shorter than its edge
+margin = { top = 0, right = 0, bottom = 0, left = 0 }
+layer = "top"                 # "background", "bottom", "top" or "overlay"
+order = 0                     # inside a layer, lower reserves its space first
+exclusive = true              # reserve the bar's space, so windows do not cover it
+visible = true                # shown at start; false makes a bar you open by name
+keyboard = "none"             # "none", "on_demand" or "exclusive"
+dismiss = []                  # "escape"
+monitors = ["DP-*", "!DP-3"]  # output-name globs; unset means every monitor
+```
+
+Every key is optional and the values above are the defaults. The table is closed: an unknown key is an error, which is why the root module's own settings live in `options`. `cranky config check` reports every rule a bar breaks (a size below 1, a percentage outside 1 to 100, `monitors = []`, `dismiss` without a keyboard mode, a bad name) before you restart.
+
+A bar name is 1 to 32 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`. A config with no `[bar.*]` and no `[root]` gets one bar called `main`.
+
+| Key | Meaning |
+| --- | --- |
+| `module` | The script that is the bar's root, `bar` by default (the built-in one, which lays out `left`, `center` and `right`). Any module you place in `modules/` can be a root. |
+| `edge` | The screen edge the bar sits on. |
+| `size` | The thickness: the height of a top or bottom bar, the width of a left or right one. `"auto"` makes the bar as thick as its content and follows it as it changes (30 pixels until the first measure). |
+| `length` | The extent along the edge: `"fill"` takes the whole edge, a number is pixels, `"60%"` is that share of the output (less the margins along the edge). |
+| `align` | Where a bar shorter than its edge sits: `start`, `center` or `end`. `start` and `end` together with an exclusive zone need layer-shell version 5 on the compositor. |
+| `margin` | Space around the surface, `top`, `right`, `bottom` and `left`, in pixels. A negative value is allowed. The exclusive zone is the thickness plus the margins across the edge. |
+| `layer` | The layer-shell layer. See [Stacking](#stacking-layer-and-order). |
+| `order` | Order inside a layer. See [Stacking](#stacking-layer-and-order). |
+| `exclusive` | Whether the bar reserves its space. A drawer that floats over the windows sets it to `false`. |
+| `visible` | Whether the bar is shown at start. Runtime state (`cranky bar`, a module, Escape) is not stored in the file. |
+| `keyboard`, `dismiss` | See [Keyboard and dismissal](#keyboard-and-dismissal). |
+| `monitors` | Output-name patterns: globs (`DP-*`), and a leading `!` negates (`!DP-3`). A monitor that matches none of the bar's patterns gets no copy of it; unset means every monitor, including ones the config never mentions and ones plugged in later. |
+
+Output names are the ones your compositor shows (`hyprctl monitors`, `swaymsg -t get_outputs`).
+
+### Sub-tables
+
+```toml
+[bar.main.options]            # the root module's options: its `config.options`
+left = ["workspace"]
+center = ["clock"]
+right = ["metrics", "systray"]
+
+[bar.main.modules.clock]      # options for this bar's clock only
+format = "%H:%M"
+
+[bar.main.popup]              # popups opened from this bar
+offset = { x = 0, y = 4 }
+embed = "composite"
+
+[bar.main.animation]          # how this bar slides in and out
+kind = "slide"
+duration_ms = 180
+easing = "ease_out"
+```
+
+- **`options`** go to the bar's root module. For the built-in `bar` module they are the `left`, `center` and `right` slot lists.
+- **`modules.<module>`** holds the options of one module as placed in this bar. It is merged, key by key, over the global `[modules.<module>]`, so a bar overrides only what it names. Every bar has its own instance of each module it places (one per bar and module, serving all of that bar's outputs), so a clock in two bars is two actors. `cranky module instances` lists them.
+- **`popup`** overrides `offset` and `embed` of the global `[popup]` for this bar. Popups and tooltips open away from the bar's edge, and `[popup].offset` is the gap from that edge. `behavior` stays global.
+- **`animation`** overrides the global `[animation]`. See [Animation](#animation).
+
+### Rules by monitor and focus
+
+`[[bar.<name>.rule]]` varies one bar by monitor and by focus:
+
+```toml
+[[bar.main.rule]]
+focused = false      # the monitor Hyprland does not report as focused
+size = 24
+
+[[bar.main.rule]]
+monitors = ["eDP-1"] # the laptop panel
+edge = "bottom"
+```
+
+- A rule states `monitors` (the same globs as the bar's own), `focused`, or both. A rule with no condition is an error.
+- Every rule whose conditions hold is merged over the bar **in file order**, so a later rule wins. There is no specificity and no priority key.
+- `margin`, `popup` and `animation` merge key by key; every other key replaces.
+- A rule can set `edge`, `size`, `length`, `align`, `margin`, `layer`, `order`, `exclusive`, `keyboard`, `dismiss`, `popup` and `animation`. It cannot set `visible` (that is runtime state) or `module`, `options` and `modules` (a bar's content is the same on every monitor). Those are errors.
+- `focused` needs Hyprland. Until Hyprland reports a focused monitor, and without Hyprland, every monitor counts as focused. A bar with a `focused` rule starts the Hyprland adapter even when no module subscribes to it, and the surface follows the focus live: edge, size, length, align, margin, exclusive zone and layer change without a reload.
+- A rule, or rules together, that break a `keyboard` and `dismiss` rule are a `cranky config check` error. A combination that is only invalid on one monitor is logged once and that rule is skipped.
+
+### Stacking: layer and order
+
+`layer` is the guaranteed part. A bar on `overlay` covers a bar on `top`, which covers `bottom` and `background`. Windows sit between `bottom` and `top`.
+
+`order` acts inside one layer: a lower value reserves its exclusive zone first and owns the corner, a higher one is mapped later. Which of two bars in the same layer paints on top where they overlap is the compositor's choice, so treat `order` as best effort and use `layer` when it matters.
+
+### Keyboard and dismissal
+
+`keyboard` asks the compositor for keyboard focus on the bar's surface:
+
+- `none`: never takes the keyboard.
+- `on_demand`: takes it when the compositor decides (a click, a hover). It needs layer-shell version 4; below that the bar logs a warning and behaves as `none`.
+- `exclusive`: takes it as soon as the bar is shown and keeps it until the bar hides.
+
+`dismiss = ["escape"]` closes the popups the bar has open on Escape and, pressed again, hides the bar through the same path as `cranky bar hide`, with its slide and its exclusive zone. `dismiss` needs a `keyboard` other than `none`, and `keyboard = "exclusive"` needs `escape` in `dismiss`, so a bar cannot lock your keyboard with no way out.
+
+Per compositor: on Hyprland, `on_demand` focus arrives at once. On sway it only arrives after a hover or a click while a window is focused, so `on_demand` with `escape` does not catch the key right after the bar opens; use `exclusive` for a drawer. `dismiss = ["focus_lost"]` is not supported yet (see [Known limits](#known-limits)) and is a config error.
+
+### Animation
+
+```toml
+[animation]               # the default for every bar
+kind = "slide"            # "slide" or "none" (the default)
+duration_ms = 180         # 0 to 5000; 0 is "none"
+easing = "ease_out"       # linear, ease_in, ease_out, ease_in_out or cubic_bezier(x1, y1, x2, y2)
+```
+
+A slide moves the bar through its own edge (up for a top bar, left for a left one), so no module repaints. The bar's space goes back to the windows when a hide starts and is taken again when a show starts. A toggle in the middle of a slide turns around from where the bar is. A sliding-out bar takes no pointer input and its popups close at once. Resolution, key by key: the defaults, `[animation]`, `[bar.<name>.animation]`, then a matching rule's `animation`. A `cubic_bezier` x value must be between 0 and 1.
+
+Separately, `[render]` still sets the frame limit; a slide steps no more often than `fps_limit` allows and still ends on time.
+
+### Controlling bars: `cranky bar`
+
+```sh
+cranky bar show|hide|toggle [<name>...] [--monitor <output>]...
+```
+
+The command acts on a running bar, at once. A hidden bar unmaps and gives its space back to the windows.
+
+- With no name, it acts on the bars configured `visible = true`. A bar with `visible = false` is reached only by name.
+- `--monitor` may be repeated; without it, every output.
+- It is all or nothing: an unknown bar or output is refused (`unknown_bar` or `unknown_monitor`) before anything changes.
+- `toggle` treats its targets as a group: if any of them is shown, all are hidden; otherwise all are shown.
+- What each bar shows on each output survives a config reload. A reload otherwise rebuilds every bar and module, and a config that fails to load keeps the previous bars.
+
+`cranky module instances [--json]` lists the module instances of each bar and the outputs they render on.
+
+### Script API
+
+**`bar`** is a global in Lua and Rhai that tells a module where it is placed: `bar.name`, `bar.edge`, `bar.orientation` (`"horizontal"` or `"vertical"`) and `bar.size` (the thickness in pixels; `0` for `size = "auto"` until measured). On a monitor where a rule changes the edge, the module sees the bar as that rule resolves it.
+
+**`ui.action.bar(verb, name [, opts])`** is a click action; **`sys.bar(verb, name [, opts])`** does the same from code (a handler, a `refresh`). `verb` is `"show"`, `"hide"` or `"toggle"`. `opts.monitor` is an output name, a list of names or `"all"`; without it a click acts on the monitor clicked and `sys.bar` on the focused one. A name the config lacks shows up as an error of the module that sent it.
+
+```lua
+on_click = ui.action.bar("toggle", "drawer")
+```
+
+**`signals.bars`**: a module that lists `"bars"` in `metadata().subscriptions` is woken on every change, whoever made it (the CLI, a script, Escape), and reads `signals.bars[<bar>][<output>].visible`. `visible` changes when a transition starts.
+
+**CSS pseudo-classes**: any module's stylesheet can match the bar it sits in with `:horizontal`, `:vertical` and `:edge(<edge>)`, next to `:hover` and `:focus`:
+
+```css
+.root:vertical { flex-direction: column; }
+.label:edge(left) { font-size: 10px; }
+```
+
+An `:edge()` that names no edge matches nothing and is logged. The built-in `bar`, `clock`, `workspace`, `metrics`, `systray` and `mpris` modules already lay themselves out for a left or right bar (the clock stacks its time, with a `vertical_format` option; mpris shows one play/pause icon). The calendar only opens from the clock's popup.
+
+## Recipes
+
+Each recipe is a fragment of `config.toml`. Put the modules it uses in your `modules/` folder as usual and run `cranky config check`.
+
+### A bottom bar
+
+```toml
+[bar.main]
+edge = "bottom"
+size = 32
+
+[bar.main.options]
+left = ["workspace"]
+center = ["clock"]
+right = ["metrics", "systray"]
+```
+
+### A top bar plus a left sidebar
+
+Two bars on the same monitor, each with its own root and its own modules:
+
+```toml
+[bar.main]
+size = 32
+
+[bar.main.options]
+center = ["clock"]
+right = ["metrics"]
+
+[bar.side]
+edge = "left"
+size = 56
+order = 1                 # reserve its space after the top bar
+
+[bar.side.options]
+left = ["workspace"]
+right = ["systray"]
+```
+
+The side bar's slots stack as a column: `left` at the top, `right` at the bottom. With the corner shared by two exclusive bars, the lower `order` reserves first and owns it.
+
+### A different size and edge on the laptop panel
+
+```toml
+[bar.main]
+size = 32
+
+[[bar.main.rule]]
+monitors = ["eDP-1"]
+edge = "bottom"
+size = 40
+```
+
+Every other monitor keeps the top bar. To give the laptop panel a bar of its own instead, set `monitors = ["!eDP-1"]` on `main` and declare a second bar with `monitors = ["eDP-1"]`.
+
+### A bar toggled by a keybind
+
+A bar that starts hidden, shown and hidden from Hyprland:
+
+```toml
+[bar.panel]
+edge = "right"
+size = 320
+layer = "overlay"
+exclusive = false
+visible = false
+keyboard = "exclusive"
+dismiss = ["escape"]
+
+[bar.panel.animation]
+kind = "slide"
+duration_ms = 180
+```
+
+```conf
+# hyprland.conf
+bind = SUPER, P, exec, cranky bar toggle panel
+bind = SUPER SHIFT, P, exec, cranky bar toggle panel --monitor DP-1
+```
+
+Escape hides it again. Add `--instance <name>` or set `CRANKY_INSTANCE` if you run more than one cranky.
+
+### A quick-settings drawer
+
+`examples/drawer/` has a full worked drawer in Lua and in Rhai: a button in the top bar toggles an overlay bar on the right edge with `ui.action.bar` and `signals.bars`, and Escape or the same button closes it. Copy one of its two directories into your config directory; its README lists what each part shows.
+
+## Migrating from `[root]`
+
+`[root]` is a deprecated alias of `[bar.main]`. It still loads and logs a warning; mixing it with any `[bar.*]` is an error. Moving over:
+
+| `[root]` | `[bar.main]` |
+| --- | --- |
+| `name` | `module` |
+| `height` | `size` |
+| `margin` | `margin` |
+| `[root.unfocused]` | a `[[bar.main.rule]]` with `focused = false` |
+| every other key (`left`, `center`, `right`, ...) | `[bar.main.options]` |
+
+`cranky config migrate` does it for you and prints the result; the file is not touched:
+
+```sh
+cranky config migrate            # print the migrated config
+cranky config migrate --write    # replace the file
+```
+
+`--write` saves `<config>.bak` first and replaces the file atomically (`--force` overwrites an older backup). Comments and the order of the other keys are kept. It fails and writes nothing for a file that is not TOML, one that has both `[root]` and `[bar.*]`, or a result that would not resolve to the same bars. A config with no `[root]` is left alone.
+
+The `.bak` file is the way back: an older cranky ignores `[bar.*]` and so would draw no bar of yours, so to return to it, restore `<config>.bak`.
+
+## Known limits
+
+- **Dismissing by clicking away** is not supported (#256). Hyprland does not deliver the keyboard-leave event on a click, so `focus_lost` cannot be relied on; use Escape or a toggle.
+- **The Rhai systray** widget sees an empty `signals.systray` (#285); use the Lua one until it is fixed.
+- **Stacking inside one layer** is the compositor's choice; only `layer` is guaranteed.
+- **Popups embedding modules as subsurfaces** (`embed = "subsurface"`) do not render live on Hyprland 0.56.2 and older; keep `composite`.
+- **`size = "auto"`** follows the content and stops after 8 resizes in a row if the content keeps answering the bar's size with another; a warning is logged.
