@@ -430,3 +430,42 @@ fn test_config_check_accepts_the_rhai_drawer_example() {
 
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
 }
+
+#[cfg(test)]
+/// Runs `cranky` on an invalid `config.toml` in a throwaway home and returns its output with the
+/// text of the log files it wrote there.
+fn failed_boot_with_log() -> (Output, String) {
+    let home = std::env::temp_dir().join(format!("cranky-log-test-{}", std::process::id()));
+    let config = home.join("config/cranky");
+    std::fs::create_dir_all(&config).unwrap();
+    std::fs::write(config.join("config.toml"), "this is = = not toml").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_cranky"))
+        .env_clear()
+        .env("HOME", &home)
+        .env("XDG_RUNTIME_DIR", &home)
+        .env("XDG_CONFIG_HOME", home.join("config"))
+        .env("XDG_CACHE_HOME", home.join("cache"))
+        .output()
+        .unwrap();
+    let log = std::fs::read_dir(home.join("cache/cranky"))
+        .unwrap()
+        .map(|entry| std::fs::read_to_string(entry.unwrap().path()).unwrap())
+        .collect::<String>();
+    std::fs::remove_dir_all(&home).unwrap();
+    (output, log)
+}
+
+#[test]
+fn test_a_boot_failure_reaches_stderr_and_cranky_log_with_its_causes() {
+    let (output, log) = failed_boot_with_log();
+
+    assert_eq!(output.status.code(), Some(1));
+    let message = stderr(&output);
+    let reason = message
+        .trim()
+        .strip_prefix("Error: ")
+        .unwrap_or_else(|| panic!("not an error line: {message}"));
+    assert!(reason.contains("TOML"), "{message}");
+    assert!(log.contains("Cranky failed"), "{log}");
+    assert!(log.contains(reason), "{log}");
+}

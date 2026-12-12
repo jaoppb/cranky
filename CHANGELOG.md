@@ -58,6 +58,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Fixed
 
+- A boot failure is written to `cranky.log` (in `$XDG_CACHE_HOME/cranky`) as well as stderr, so a bar started from `exec-once` that does not appear leaves its reason in the log; the message shows the error and each cause behind it, not only the outermost. When the log file cannot be created, one warning on stderr says so and the bar logs to stdout alone.
 - `just record-profile` takes samply's own options from `SAMPLY_ARGS` (`SAMPLY_ARGS='-d 10' just record-profile`); its arguments still go to cranky, so `-- -d 10` no longer pretends to limit the recording.
 - A systray item that sends `WindowId` as a non-negative `i32`, or `Menu` as an object path, keeps its window id and its menu instead of losing them.
 - A tray item whose icon pixmap has a negative width or height, such as `i32::MIN`, is skipped when the closest pixmap is chosen, so it can no longer crash a debug build or hide a valid pixmap of the same item.
