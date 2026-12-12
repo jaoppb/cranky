@@ -137,6 +137,9 @@ struct PartialRootConfigDto {
     height: Option<u32>,
     #[serde(default)]
     margin: Option<PartialMarginConfigDto>,
+    /// Accepted and ignored: nothing ever read it, and an old file still loads without a warning.
+    #[serde(default, rename = "vertical_alignment")]
+    _vertical_alignment: Option<serde_json::Value>,
 }
 
 impl RootConfigDto {

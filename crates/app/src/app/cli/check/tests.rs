@@ -107,6 +107,36 @@ fn test_every_rule_the_bars_break_is_its_own_config_problem() {
 }
 
 #[test]
+fn test_an_unknown_key_is_a_config_problem_with_its_full_path_and_the_modules_are_still_checked() {
+    let home = TestHome::new("check-unknown-keys");
+    let config = user_file(&home, "config.toml");
+    write(
+        &config,
+        "[metrics]\ncpu_mode = \"x\"\n[modules.clock]\nformat = \"ok\"\n",
+    );
+    write(&user_file(&home, "modules/clock.rhai"), BROKEN_RHAI);
+
+    let problems = problems(&home, &[]);
+
+    assert_eq!(subjects(&problems)[0], ("config", "config"));
+    assert_eq!(problems[0]["message"], "unknown key `metrics.cpu_mode`");
+    assert_eq!(problems[0]["path"], config.to_str().unwrap());
+    assert!(problems.iter().any(|problem| problem["kind"] == "module"));
+}
+
+#[test]
+fn test_keys_of_open_tables_are_not_problems() {
+    let home = TestHome::new("check-open-tables");
+    write(
+        &user_file(&home, "config.toml"),
+        "[modules.clock]\nformat = \"x\"\n[bar.main.options]\nfree = 1\n",
+    );
+
+    let report = report(&home, &[]);
+    assert!(report.is_valid(), "{}", report.render(Format::Text));
+}
+
+#[test]
 fn test_a_config_named_with_the_option_that_is_missing_is_a_problem() {
     let home = TestHome::new("check-missing-config");
     let missing = home.path().join("nowhere.toml");
@@ -128,7 +158,10 @@ fn test_the_config_option_picks_the_file_checked() {
     let home = TestHome::new("check-config-option");
     write(&user_file(&home, "config.toml"), "broken = = =");
     let other = home.path().join("other.toml");
-    write(&other, "[render]\nmode = \"immediate\"\nfps_limit = 30\n");
+    write(
+        &other,
+        "[rendering]\nmode = \"immediate\"\nfps_limit = 30\n",
+    );
 
     assert!(report(&home, &["--config", other.to_str().unwrap()]).is_valid());
     assert!(!report(&home, &[]).is_valid());
@@ -353,7 +386,7 @@ fn test_the_modules_checked_are_the_root_then_the_section_names_then_the_unplace
          [modules.zeta]\nenable = true\n[modules.alpha]\nenable = true\n\
          [modules.off]\nenable = false\n[modules.top]\nenable = true\n",
     );
-    let config = load_config(&home.fresh_env()).unwrap();
+    let (config, _) = load_config(&home.fresh_env()).unwrap();
 
     let names: Vec<String> = modules::configured(&config)
         .iter()

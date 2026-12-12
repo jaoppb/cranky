@@ -13,6 +13,6 @@ mod tests {
     #[test]
     fn test_the_default_config_is_the_example_with_a_root_section() {
         assert!(source().contains("[root]"));
-        assert!(source().contains("[render]"));
+        assert!(source().contains("[rendering]"));
     }
 }

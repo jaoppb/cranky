@@ -47,6 +47,7 @@ clap = { version = "4.6", features = ["env"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_bytes = "0.11"
 toml = "1.0"
+serde_ignored = "0.1"
 # Rendering
 tiny-skia = "0.12"
 cosmic-text = "0.19"

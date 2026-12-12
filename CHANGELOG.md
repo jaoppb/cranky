@@ -36,6 +36,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 - The systray stacks its icons in a column in a bar on the left or the right edge and leaves out the item titles there, whatever `show_titles` says (`.container:vertical` and `.title:vertical` in `systray.css`); its menus open beside the bar. A horizontal bar renders as before.
 - The mpris widget shows one play/pause icon in a bar on the left or the right edge, with the title, artist, status and player in its tooltip and a click that plays or pauses; a horizontal bar renders as before. The Rhai mpris widget now shows the active player instead of an empty container.
 - The built-in `bar` module lays its `left`, `center` and `right` slots out as a column, `left` at the top and `right` at the bottom, in a bar on the left or the right edge (`.root:vertical`, `.left:vertical`, `.center:vertical` and `.right:vertical` in `bar.css`). The slot lists are read from the bar's `options` only, as `[bar.<name>.options]` sets them; a bar on the top or bottom edge renders as before.
+- An unknown key anywhere in `config.toml` is now reported instead of silently ignored: at startup and on every hot reload the bar logs a warning with the key's full path (for example `metrics.cpu_mode`) and loads the config anyway, and `cranky config check` lists each one as a `config` problem. Tables that are open by design (the extra keys of `[root]`, module options in `[modules.<name>]` and `[bar.<name>.options|modules]`; `[animation]` keeps its own check of unknown keys) are never reported.
 
 ### Changed
 
@@ -54,6 +55,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 - A systray item that sends `WindowId` as a non-negative `i32`, or `Menu` as an object path, keeps its window id and its menu instead of losing them.
 - A tray item whose icon pixmap has a negative width or height, such as `i32::MIN`, is skipped when the closest pixmap is chosen, so it can no longer crash a debug build or hide a valid pixmap of the same item.
+- The sample `config.toml`, the README and `docs/bars.md` showed the frame-rate table as `[render]`, but Cranky reads `[rendering]`, so its `mode` and `fps_limit` were silently ignored. They now say `[rendering]`; the new unknown-key warning would have caught it.
 - A Rhai module subscribed to `"systray"` now gets the tray items in `signals.systray` as an array, as a Lua one does; it was always empty. A signal that cannot be converted for a Rhai module is logged as an error instead of being dropped silently.
 - The bar on a monitor redraws when Hyprland's focus moves to or from it, with or without a `focused` rule, so the `:focus` look of the bar root follows the focus instead of staying highlighted.
 - A bar slide steps at most as often as the `[render]` frame limit allows: with an `Immediate` mode and an `fps_limit`, a frame callback that comes sooner than `1 / fps_limit` after the last step leaves the bar where it is, and the slide still ends on time. `Timebased` and an `Immediate` mode with no limit step on every callback, as before.
