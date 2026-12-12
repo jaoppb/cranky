@@ -40,7 +40,7 @@ Every recipe runs only inside the flake devShell (`nix develop`, or direnv with 
 | GitHub audit | `just issues-check`, `just repo-check`, `just project-cards-check`, `just project-cards-sync`, `just project-settings-check`, `just project-settings-sync`, `just actions-check` (see `CONTRIBUTING.md`) |
 | Git hooks | `just setup` (lefthook) |
 | Tool pins | `just flake-update [input…]` (moves `flake.lock`, in a pull request of its own) |
-| Release | `just bump-version X.Y.Z` (see "Releasing" in `CONTRIBUTING.md`); `just release-check` builds the release tarball and the three AUR packages as `release-check.yml` does (needs docker) |
+| Release | `just release-bump <major|minor|patch|X.Y.Z> <issue>` (see "Releasing" in `CONTRIBUTING.md`); `just release-check` builds the release tarball and the three AUR packages as `release-check.yml` does (needs docker) |
 
 `lefthook.yml` calls the recipes: `lint-fix`, `fmt` and `lint` in sequence, `arch-check`, and `loc-check` pre-commit; `check` pre-push.
 

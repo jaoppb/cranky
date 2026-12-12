@@ -1,0 +1,83 @@
+name: Tag Release
+
+# A merged version bump (opened by `just release-bump`) changes the workspace
+# version on main. This workflow tags that commit and calls release.yml.
+# `tools release tag push` tags only when the push itself changed the version,
+# so a later Cargo.toml change never releases a version an earlier commit
+# bumped. A tag pushed with the workflow token starts no other workflow, which
+# is why release.yml is called from here. workflow_dispatch is the recovery
+# path: it tags, or releases as it is, exactly the tag it is given.
+
+on:
+  push:
+    branches: [main]
+    paths: [Cargo.toml]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag (vX.Y.Z). Created at ref when missing, released as it is when it exists.
+        required: true
+        type: string
+      ref:
+        description: The commit to tag when the tag is missing (default the commit this run uses). When the tag exists, leave empty or give its commit.
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    name: Tag the workspace version
+    # tools.toml names this repository: a fork would not release.
+    if: github.repository == 'jaoppb/cranky'
+    runs-on: ubuntu-latest
+    # Only the tagging is serialized: a run waiting behind a whole release
+    # could be replaced by a newer pending run and drop a version bump.
+    concurrency:
+      group: tag-release
+    outputs:
+      tag: ${{ steps.push.outputs.tag || steps.dispatch.outputs.tag }}
+      prerelease: ${{ steps.push.outputs.prerelease || steps.dispatch.outputs.prerelease }}
+    steps:
+      # Full history: the push path compares with the commit before the push
+      # and the dispatch path may tag an older ref.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Tag a version bump pushed to main
+        id: push
+        if: github.event_name == 'push'
+        uses: jaoppb/tools/actions/release-tag@v0.4.0
+        with:
+          mode: push
+          before: ${{ github.event.before }}
+          after: ${{ github.sha }}
+
+      - name: Tag or verify the requested release
+        id: dispatch
+        if: github.event_name == 'workflow_dispatch'
+        uses: jaoppb/tools/actions/release-tag@v0.4.0
+        with:
+          mode: dispatch
+          tag: ${{ inputs.tag }}
+          ref: ${{ inputs.ref }}
+
+  release:
+    name: Release
+    needs: tag
+    # A release candidate is a pre-release, and the AUR and the "latest"
+    # release are for final versions: the PKGBUILDs have no release candidate.
+    if: needs.tag.outputs.tag != '' && needs.tag.outputs.prerelease != 'true'
+    concurrency:
+      group: release-${{ needs.tag.outputs.tag }}
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
+    # The jobs of release.yml ask for the permissions they need; the call
+    # caps them at these.
+    permissions:
+      contents: write
+    secrets: inherit

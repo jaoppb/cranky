@@ -1,9 +1,15 @@
 name: Release
 
+# Called by tag-release.yml, which tags the merged version bump. A tag pushed
+# with the workflow token starts no other workflow, so this is not triggered by
+# the tag push itself.
 on:
-  push:
-    tags:
-      - 'v*.*.*'
+  workflow_call:
+    inputs:
+      tag:
+        description: The release tag (vX.Y.Z), already pushed
+        required: true
+        type: string
 
 # Only the job that creates the GitHub release writes to the repository.
 permissions:
@@ -11,51 +17,55 @@ permissions:
 
 jobs:
   # A release is a version bump merged through a pull request (`just
-  # bump-version`), then this tag pushed on main. Nothing here pushes a commit
-  # or moves a tag. A tag this job rejects is deleted and pushed again on the
-  # right commit; it guards against mistakes, not against someone with push
-  # access.
-  tag:
+  # release-bump`); tag-release.yml tags it and calls this workflow. Nothing
+  # here pushes a commit or moves a tag.
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  # The release notes are the tag's CHANGELOG.md section, with its relative
+  # links made absolute at the tag.
+  notes:
+    needs: ci
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
-          # Every branch, to tell whether main contains the tag.
-          fetch-depth: 0
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
 
-      - name: Ensure the tag is a version
-        run: |
-          if [[ ! "${GITHUB_REF_NAME}" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} is not of the form vX.Y.Z."
-            exit 1
-          fi
+      - name: Install Nix
+        uses: nixbuild/nix-quick-install-action@v36
 
-      # The full ref name: a tag named origin/main would shadow the short one.
-      - name: Ensure the tag is on main
-        run: |
-          if ! git merge-base --is-ancestor "${GITHUB_SHA}" refs/remotes/origin/main; then
-            echo "::error::Tag ${GITHUB_REF_NAME} is not reachable from origin/main."
-            exit 1
-          fi
+      # Read-only: the cache is the devShell's store, saved by ci.yml on `main`.
+      - name: Restore the Nix store
+        uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'rust-toolchain.toml') }}
+          save: false
 
-      # crates/app/tests/architecture.rs holds the PKGBUILD versions to this one.
-      - name: Ensure the tag is the workspace version
-        run: |
-          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
-          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} does not match the workspace version ${version} in Cargo.toml (expected v${version})."
-            exit 1
-          fi
+      - name: Check the tag against the workspace version
+        run: nix develop -c tools release check --tag "${TAG}"
+        env:
+          TAG: ${{ inputs.tag }}
 
-  ci:
-    needs: tag
-    uses: ./.github/workflows/ci.yml
+      - name: Write the release notes
+        run: nix develop -c tools release notes "${TAG}" --output "${RUNNER_TEMP}/release-notes.md"
+        env:
+          TAG: ${{ inputs.tag }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+
+      - name: Keep the release notes for the release job
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/release-notes.md
+          if-no-files-found: error
 
   # The binary is built outside Nix, in the image scripts/release/common.sh
   # pins, with the toolchain and lockfile CI uses; it must start on Arch and on
   # that image before the release is created.
   release:
-    needs: ci
+    needs: notes
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -63,6 +73,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
 
       - name: Build the release tarball
@@ -71,11 +82,21 @@ jobs:
       - name: Start the binary outside Nix
         run: scripts/release/smoke.sh
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v3
+      - name: Download the release notes
+        uses: actions/download-artifact@v8
         with:
-          files: target/release-artifact/cranky-${{ github.ref_name }}-x86_64.tar.gz
-          generate_release_notes: true
+          name: release-notes
+          path: ${{ runner.temp }}
+
+      - name: Create GitHub Release
+        run: |
+          gh release create "${TAG}" --verify-tag --title "${TAG}" --latest \
+            --notes-file "${RUNNER_TEMP}/release-notes.md" \
+            "target/release-artifact/cranky-${TAG}-x86_64.tar.gz"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
 
   # Both packages are built from the published sources, installed and started
   # before either is handed to publish-aur.
@@ -86,6 +107,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
 
       - name: Build, install and start the AUR packages
@@ -133,4 +155,4 @@ jobs:
           commit_username: ${{ secrets.AUR_USERNAME }}
           commit_email: ${{ secrets.AUR_EMAIL }}
           ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
-          commit_message: 'Update to ${{ github.ref_name }}'
+          commit_message: 'Update to ${{ inputs.tag }}'

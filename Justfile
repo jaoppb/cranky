@@ -188,10 +188,10 @@ setup:
 flake-update *inputs:
     nix flake update {{inputs}}
 
-# Write a new version X.Y.Z into Cargo.toml, Cargo.lock and the Arch packaging; the release is that change merged, then the tag vX.Y.Z pushed on main
+# Open the pull request that bumps the version (major, minor, patch or X.Y.Z) for issue N: Cargo.toml, Cargo.lock, CHANGELOG.md and the Arch packaging; merging it tags and releases (see "Releasing" in CONTRIBUTING.md; needs gh authentication)
 [group('release')]
-bump-version version:
-    ./scripts/bump-version.sh {{version}}
+release-bump bump issue *args:
+    tools release bump {{bump}} --issue {{issue}} {{args}}
 
 # Build the release tarball outside Nix, start it on Arch and Debian, build, install and start the three AUR packages, and run the source packages' check(), in parallel jobs as release-check.yml does (requires docker; logs in target/release-check/logs)
 [group('release')]

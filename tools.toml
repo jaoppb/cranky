@@ -127,7 +127,22 @@ required_status_checks = { strict = false, checks = ["fmt", "lint", "arch", "loc
 [actions]
 latest_major = true
 pin_format = "tag"
-allow = ["actions/*", "nixbuild/nix-quick-install-action", "nix-community/cache-nix-action", "Swatinem/rust-cache", "softprops/action-gh-release", "KSXGitHub/github-actions-deploy-aur"]
+allow = ["actions/*", "nixbuild/nix-quick-install-action", "nix-community/cache-nix-action", "Swatinem/rust-cache", "jaoppb/tools", "KSXGitHub/github-actions-deploy-aur"]
+
+# The release: `tools release bump` opens the bump pull request (`just release-bump`) and
+# `tools release tag push` tags the merged commit (.github/workflows/tag-release.yml).
+[release.version]
+source = "builtin:cargo"
+
+# The bump commit holds Cargo.toml, Cargo.lock and the changelog; the verify commands then
+# bring the Arch PKGBUILDs to the version, amending that commit, and run the gate on it.
+# `tools` cannot write more than one manifest yet (jaoppb/tools#206, tracked here as #297).
+[release.bump]
+title = "chore(release): bump version to {version} (#{issue})"
+verify = ["scripts/sync-pkgbuild.sh", "just check"]
+
+[release.changelog]
+file = "CHANGELOG.md"
 
 # The Status rules of the board, whose columns are the preset's statuses: Backlog, Ready,
 # In progress, In review, Done. An open card can be Ready only with one `type:*`, an `area:*`, a
