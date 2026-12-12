@@ -58,25 +58,14 @@ fn ink(pixmap: &Pixmap) -> Vec<Ink> {
     inked
 }
 
-/// Whether the ink of `pixels` carries more than twice as much of `stop` as of the other.
-fn is_mostly(pixels: &[&Ink], stop: Stop) -> bool {
-    let red = pixels
-        .iter()
-        .fold(0_u32, |sum, pixel| sum.saturating_add(pixel.red));
-    let green = pixels
-        .iter()
-        .fold(0_u32, |sum, pixel| sum.saturating_add(pixel.green));
-    match stop {
-        Stop::Red => red > green.saturating_mul(2),
-        Stop::Green => green > red.saturating_mul(2),
-    }
-}
-
-/// A stop of the gradient the tests draw.
-#[derive(Clone, Copy)]
-enum Stop {
-    Red,
-    Green,
+/// The red and the green carried by the ink of `pixels`.
+fn totals(pixels: &[&Ink]) -> (u64, u64) {
+    let sum = |channel: fn(&Ink) -> u32| {
+        pixels.iter().fold(0_u64, |total, pixel| {
+            total.saturating_add(u64::from(channel(pixel)))
+        })
+    };
+    (sum(|pixel| pixel.red), sum(|pixel| pixel.green))
 }
 
 /// The ink of `inked` before and after the middle of its extent along `angle`.
@@ -90,13 +79,15 @@ fn halves(inked: &[Ink], angle: f32) -> (Vec<&Ink>, Vec<&Ink>) {
 }
 
 /// The gradient spans the whole text run, in the canvas's own coordinates: wherever the text is
-/// drawn, the first half of its ink is mostly red and the second half mostly green, along the
-/// gradient's direction. A gradient laid out around the canvas origin, or around each glyph's
-/// box, fails this.
+/// drawn, its ink goes from red to green along the gradient's direction, the end being at least
+/// twice as much greener (relative to its red) as the start. This compares the two halves with
+/// each other rather than with fixed colours, so it holds in any font, whose ink covers a
+/// different part of the line box a gradient spans. A gradient anchored at the canvas origin
+/// fails it away from the origin, where the whole text is one colour.
 #[test]
 fn test_canvas_draw_text_gradient() {
     for origin in [
-        Position::new(0, 0),
+        Position::new(10, 10),
         Position::new(40, 40),
         Position::new(5, 70),
     ] {
@@ -104,15 +95,38 @@ fn test_canvas_draw_text_gradient() {
             let inked = ink(&gradient_text(origin, angle));
             assert!(!inked.is_empty(), "no ink at {origin:?}, {angle}deg");
             let (start, end) = halves(&inked, angle);
+            let ((red_start, green_start), (red_end, green_end)) = (totals(&start), totals(&end));
             assert!(
-                is_mostly(&start, Stop::Red),
-                "start not red at {origin:?}, {angle}deg"
-            );
-            assert!(
-                is_mostly(&end, Stop::Green),
-                "end not green at {origin:?}, {angle}deg"
+                green_end > 0
+                    && red_start.saturating_mul(green_end)
+                        > red_end.saturating_mul(green_start).saturating_mul(2),
+                "no red to green at {origin:?}, {angle}deg: start {red_start}/{green_start}, end {red_end}/{green_end}"
             );
         }
+    }
+}
+
+/// Asserts that the 40x40 pixels of `near` from (0, 0) are those of `far` from (40, 30).
+fn assert_moved_by(near: &Pixmap, far: &Pixmap, angle: f32) {
+    let near_cells = (0..40).flat_map(|y| (0..40).map(move |x| (x, y)));
+    let far_cells = (30..70).flat_map(|y| (40..80).map(move |x| (x, y)));
+    for ((x, y), (far_x, far_y)) in near_cells.zip(far_cells) {
+        assert_eq!(
+            near.pixel(x, y),
+            far.pixel(far_x, far_y),
+            "pixel ({x}, {y}) differs at {angle}deg"
+        );
+    }
+}
+
+/// Drawn anywhere, the text looks the same: moving it by whole pixels moves its pixels, colours
+/// included. A gradient laid out around the canvas origin or the glyph's position fails this.
+#[test]
+fn test_canvas_draw_text_gradient_moves_with_the_text() {
+    for angle in [0.0, 90.0] {
+        let near = gradient_text(Position::new(10, 10), angle);
+        let far = gradient_text(Position::new(50, 40), angle);
+        assert_moved_by(&near, &far, angle);
     }
 }
 
