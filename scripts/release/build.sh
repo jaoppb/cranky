@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build the release tarball: the binary, built in the image common.sh pins
-# with the toolchain rust-toolchain.toml names and Cargo.lock as it is, plus
-# README.md and LICENSE. CI pins the same toolchain and lockfile through the
-# flake; the devShell's own glibc is too new for a binary meant to run
+# with the stable toolchain rust-toolchain.toml names and Cargo.lock as it is, plus
+# README.md and LICENSE. CI pins the lockfile through the flake, and its Rust
+# release too, which this build only follows by channel; the devShell's own glibc is too new for a binary meant to run
 # elsewhere.
 set -euo pipefail
 
@@ -10,12 +10,11 @@ cd "$(dirname "$0")/../.."
 # shellcheck source=scripts/release/common.sh
 source scripts/release/common.sh
 
-# rust-version is the floor the AUR package states to a user's own Rust; it
-# names the toolchain this build and CI use.
-channel="$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)"
+# rust-version is the floor the AUR package states to a user's own Rust, bumped
+# by hand; the toolchain here is the latest stable rust-toolchain.toml names.
 floor="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
-if [[ "${channel}" != "${floor}" && "${channel}" != "${floor}".* ]]; then
-	echo "error: rust-version ${floor:-(none)} in Cargo.toml does not name the toolchain ${channel} of rust-toolchain.toml" >&2
+if [[ -z "${floor}" ]]; then
+	echo "error: rust-version is missing from Cargo.toml" >&2
 	exit 1
 fi
 

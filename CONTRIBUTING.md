@@ -11,7 +11,7 @@ This is the procedure: how to set up, file an issue, open a pull request and cut
    nix develop    # or, once: direnv allow
    ```
 
-   The devShell provides everything the gate needs, at the versions `flake.lock` pins: the Rust toolchain from `rust-toolchain.toml` (1.100.0), `just`, `lefthook`, `cargo-deny`, `cargo-llvm-cov`, `actionlint`, `shellcheck`, `tools` and `gh`, and `dbus-daemon`, `sway` and `grim` for the integration tests. Nothing else needs installing.
+   The devShell provides everything the gate needs, at the versions `flake.lock` pins: the Rust toolchain from `rust-toolchain.toml` (`stable`, the release `flake.lock` pins), `just`, `lefthook`, `cargo-deny`, `cargo-llvm-cov`, `actionlint`, `shellcheck`, `tools` and `gh`, and `dbus-daemon`, `sway` and `grim` for the integration tests. Nothing else needs installing.
 
    Every `just` recipe refuses to run outside the devShell (see "Commands" in `AGENTS.md`). From outside, run `nix develop -c just <recipe>`.
 3. Install the git hooks:
@@ -86,7 +86,7 @@ Maintainers only. A release is a version bump merged like any other change; merg
 
 Nobody pushes a tag. `tag-release.yml` runs when a push to `main` changes `Cargo.toml`: `tools release tag push` tags the pushed commit only when that push changed the version, then the workflow calls `release.yml` with the tag. The tag is never moved.
 
-`release.yml` runs the full CI gate, writes the release notes (the `## [X.Y.Z]` section of `CHANGELOG.md`, its relative links made absolute at the tag) after checking that the tag is the Cargo version, then builds the binary outside Nix, in the `debian:bookworm` image `scripts/release/common.sh` pins, with the toolchain `rust-toolchain.toml` names and `--locked`. The binary runs on glibc 2.36 or newer and needs `libxkbcommon`. It must start on Arch Linux and on that image before the GitHub release is published with those notes. Both AUR packages, `cranky` and `cranky-bin`, are then built, installed and started in an Arch Linux container before either is published. `cranky-git` is not part of a release: `.github/workflows/aur-git.yml` builds, installs and starts it the same way, then publishes it, whenever a change to `contrib/arch/PKGBUILD-git` reaches `main` (or when the workflow is run by hand from `main`: `gh workflow run aur-git.yml --ref main`).
+`release.yml` runs the full CI gate, writes the release notes (the `## [X.Y.Z]` section of `CHANGELOG.md`, its relative links made absolute at the tag) after checking that the tag is the Cargo version, then builds the binary outside Nix, in the `debian:bookworm` image `scripts/release/common.sh` pins, with the latest stable Rust `rust-toolchain.toml` names and `--locked`. The binary runs on glibc 2.36 or newer and needs `libxkbcommon`. It must start on Arch Linux and on that image before the GitHub release is published with those notes. Both AUR packages, `cranky` and `cranky-bin`, are then built, installed and started in an Arch Linux container before either is published. `cranky-git` is not part of a release: `.github/workflows/aur-git.yml` builds, installs and starts it the same way, then publishes it, whenever a change to `contrib/arch/PKGBUILD-git` reaches `main` (or when the workflow is run by hand from `main`: `gh workflow run aur-git.yml --ref main`).
 
 If something goes wrong:
 - A failed run of `release.yml` is fixed by re-running its failed jobs.

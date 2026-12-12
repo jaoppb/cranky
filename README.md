@@ -54,7 +54,7 @@ Each [release](https://github.com/jaoppb/cranky/releases) carries `cranky-vX.Y.Z
 
 ### From source
 
-With [rustup](https://rustup.rs/), which installs the pinned toolchain (Rust 1.100.0) from `rust-toolchain.toml`, plus `pkg-config` and the libxkbcommon development files:
+With [rustup](https://rustup.rs/), which installs the current stable toolchain named by `rust-toolchain.toml`, plus `pkg-config` and the libxkbcommon development files:
 
 ```bash
 git clone https://github.com/jaoppb/cranky.git

@@ -6,9 +6,10 @@ members = ["crates/app", "crates/shared/test-utils", "crates/shared/time", "crat
 [workspace.package]
 version = "0.15.0"
 edition = "2024"
-# The oldest Rust that builds cranky: the toolchain rust-toolchain.toml pins,
-# which scripts/release/build.sh checks. The AUR package builds with the
-# user's own stable Rust, and this makes an older one fail clearly.
+# The oldest Rust that builds cranky, bumped by hand when the code needs a
+# newer one (rust-toolchain.toml follows stable, so it no longer names it).
+# The AUR package builds with the user's own stable Rust, and this makes an
+# older one fail clearly.
 rust-version = "1.100"
 authors = ["jao"]
 license = "MIT"
