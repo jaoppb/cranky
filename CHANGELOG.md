@@ -6,6 +6,10 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+### Changed
+
+- The repository follows the `stable` Rust channel (`rust-toolchain.toml`), pinned by `flake.lock` for the devShell and CI and moved with `nix flake update`; `rust-version = "1.100"` stays as the floor for building from source.
+
 ### Added
 
 - `docs/bars.md` is the guide to bars: every `[bar.<name>]` key and sub-table, rules, stacking, `cranky bar`, keyboard and dismissal, the script API and the CSS pseudo-classes, recipes (a bottom bar, a left sidebar, the laptop panel, a keybind, the drawer) and the move from `[root]`. The README links it and its sample config, like the bundled `config.toml`, now uses `[bar.main]`.
