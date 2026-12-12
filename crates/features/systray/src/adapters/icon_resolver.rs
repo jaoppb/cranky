@@ -13,14 +13,16 @@ const ICON_SIZE: u16 = 24;
 /// The scale icons are resolved at, so they stay sharp on any screen.
 const MAX_SCALE: f32 = 3.0;
 
-/// The pixmap whose width is closest to `target_size`; the first of equally close ones.
+/// The pixmap whose width is closest to `target_size`; the first of equally close ones. A pixmap
+/// with a negative width or height is never ranked.
 fn closest_pixmap(
     pixmaps: &[(i32, i32, Vec<u8>)],
     target_size: i32,
 ) -> Option<&(i32, i32, Vec<u8>)> {
     pixmaps
         .iter()
-        .min_by_key(|pixmap| pixmap.0.saturating_sub(target_size).abs())
+        .filter(|pixmap| pixmap.0 >= 0 && pixmap.1 >= 0)
+        .min_by_key(|pixmap| pixmap.0.abs_diff(target_size))
 }
 
 /// The pixmap's ARGB32 bytes as RGBA, or `None` when its size is negative or does not match its
