@@ -55,20 +55,22 @@ async fn resolve_all_icons(
     (icon, attention_icon, overlay_icon)
 }
 
+/// Reads `WindowId` as the `u32` or the non-negative `i32` an item sent; anything else is `None`.
 fn parse_window_id(all_props: &mut AllProps) -> Option<u32> {
-    take_prop(all_props, "WindowId")
-        .or_else(|| take_prop(all_props, "WindowId").and_then(|id: i32| u32::try_from(id).ok()))
+    match &*all_props.remove("WindowId")? {
+        Variant::U32(id) => Some(*id),
+        Variant::I32(id) => u32::try_from(*id).ok(),
+        _ => None,
+    }
 }
 
+/// Reads `Menu` as the string or the object path an item sent; anything else is `None`.
 fn parse_menu_path(all_props: &mut AllProps) -> Option<String> {
-    take_prop(all_props, "Menu").or_else(|| {
-        all_props
-            .remove("Menu")
-            .and_then(|variant| match &*variant {
-                Variant::ObjectPath(object_path) => Some(object_path.as_str().to_string()),
-                _ => None,
-            })
-    })
+    match &*all_props.remove("Menu")? {
+        Variant::Str(path) => Some(path.as_str().to_string()),
+        Variant::ObjectPath(path) => Some(path.as_str().to_string()),
+        _ => None,
+    }
 }
 
 /// Maps the SNI `Status` names; anything else, including a different case, is `Unknown`.
@@ -245,13 +247,19 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_window_id_drops_an_i32() {
-        // Known bug, kept by this behaviour-preserving refactor and left for a follow-up fix: the
-        // first attempt already took the property, so the i32 fallback never sees it and an
-        // i32 `WindowId` is lost.
+    fn test_parse_window_id_reads_a_non_negative_i32() {
         let mut all_props = props([("WindowId", Variant::from(7_i32))]);
-        assert_eq!(parse_window_id(&mut all_props), None);
+        assert_eq!(parse_window_id(&mut all_props), Some(7));
         assert!(all_props.is_empty());
+    }
+
+    #[test]
+    fn test_parse_window_id_drops_a_negative_i32_and_a_wrong_type() {
+        let mut negative = props([("WindowId", Variant::from(-1_i32))]);
+        assert_eq!(parse_window_id(&mut negative), None);
+        let mut wrong = props([("WindowId", Variant::from("7"))]);
+        assert_eq!(parse_window_id(&mut wrong), None);
+        assert!(negative.is_empty() && wrong.is_empty());
     }
 
     #[test]
@@ -262,15 +270,18 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_menu_path_of_an_object_path() {
+    fn test_parse_menu_path_reads_an_object_path() {
         let path = ZObjectPath::try_from("/menu").unwrap();
         let mut all_props = props([("Menu", Variant::from(path))]);
-        let parsed = parse_menu_path(&mut all_props);
+        assert_eq!(parse_menu_path(&mut all_props), Some("/menu".to_string()));
         assert!(all_props.is_empty());
-        // Known bug, kept by this behaviour-preserving refactor and left for a follow-up fix: the
-        // string conversion takes the property first, so the object-path fallback never sees it
-        // and a `Menu` sent as an object path is lost.
-        assert_eq!(parsed, None);
+    }
+
+    #[test]
+    fn test_parse_menu_path_drops_a_wrong_type() {
+        let mut all_props = props([("Menu", Variant::from(5_u32))]);
+        assert_eq!(parse_menu_path(&mut all_props), None);
+        assert!(all_props.is_empty());
     }
 
     /// The three icons `resolve_all_icons` returns.
