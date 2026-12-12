@@ -82,7 +82,7 @@ jobs:
           primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'rust-toolchain.toml') }}
           save: false
 
-      - name: Run just ${{ matrix.recipe }} ${{ matrix.args }}
-        run: nix develop -c just ${{ matrix.recipe }} ${{ matrix.args }}
+      - name: Run just ${{ matrix.recipe }}
+        run: nix develop -c just ${{ matrix.recipe }}
         env:
           GH_TOKEN: ${{ github.token }}
