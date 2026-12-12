@@ -11,6 +11,9 @@ use cranky_primitives::{ModuleId, MonitorId};
 /// What the router carries: the module it is for, the monitor and the event.
 pub type PointerMessage = (ModuleId, MonitorId, InteractionEvent);
 
+/// What a module's inbox yields: the monitor and the event, the module being the inbox's own.
+pub type InboxMessage = (MonitorId, InteractionEvent);
+
 /// Routes every [`PointerMessage`] to the inbox its module registered, so a motion burst never
 /// wakes an unrelated module and never pushes a discrete event out of a bounded queue.
 ///
@@ -18,7 +21,7 @@ pub type PointerMessage = (ModuleId, MonitorId, InteractionEvent);
 /// until it recovers, which is the price of never dropping a click.
 #[derive(Default)]
 pub struct PointerRouter {
-    routes: Mutex<HashMap<ModuleId, UnboundedSender<PointerMessage>>>,
+    routes: Mutex<HashMap<ModuleId, UnboundedSender<InboxMessage>>>,
     taps: Mutex<Vec<UnboundedSender<PointerMessage>>>,
 }
 
@@ -48,21 +51,18 @@ impl PointerRouter {
         }
     }
 
-    /// Delivers `message` to the module it names; false when that module has no live inbox.
-    pub fn send(&self, message: PointerMessage) -> bool {
-        lock(&self.taps).retain(|tap| tap.send(message.clone()).is_ok());
-        let module = message.0;
+    /// Delivers `message` to `module`; dropped when that module has no live inbox.
+    pub fn send(&self, module: ModuleId, message: InboxMessage) {
+        let (monitor, event) = message;
+        lock(&self.taps).retain(|tap| tap.send((module, monitor.clone(), event.clone())).is_ok());
         let mut routes = lock(&self.routes);
         let Some(sender) = routes.get(&module) else {
-            return false;
+            return;
         };
-        if sender.send(message).is_ok() {
-            return true;
+        if sender.send((monitor, event)).is_err() {
+            routes.remove(&module);
         }
-        routes.remove(&module);
-        false
     }
-
     /// A receiver of every message sent, whether or not its module is registered.
     pub fn tap(&self) -> UnboundedReceiver<PointerMessage> {
         let (sender, receiver) = unbounded_channel();
@@ -74,15 +74,15 @@ impl PointerRouter {
 /// The queue of one module: yields its messages in order, folding a run of motions into the last.
 #[derive(Debug)]
 pub struct PointerInbox {
-    receiver: UnboundedReceiver<PointerMessage>,
-    held: Option<PointerMessage>,
+    receiver: UnboundedReceiver<InboxMessage>,
+    held: Option<InboxMessage>,
 }
 
 impl PointerInbox {
     /// The next message, or none once the router replaced this inbox or was dropped.
     ///
     /// Cancel-safe: the only await is the first receive, before anything is taken or held.
-    pub async fn recv(&mut self) -> Option<PointerMessage> {
+    pub async fn recv(&mut self) -> Option<InboxMessage> {
         let mut current = match self.held.take() {
             Some(held) => held,
             None => self.receiver.recv().await?,
@@ -94,12 +94,9 @@ impl PointerInbox {
     }
 
     /// The queued message that supersedes the motion `current`; one that does not is held back.
-    fn next_in_run(&mut self, current: &PointerMessage) -> Option<PointerMessage> {
-        if !is_motion(current) {
-            return None;
-        }
+    fn next_in_run(&mut self, current: &InboxMessage) -> Option<InboxMessage> {
         let next = self.receiver.try_recv().ok()?;
-        if same_motion_stream(current, &next) {
+        if continues_motion_run(current, &next) {
             return Some(next);
         }
         self.held = Some(next);
@@ -107,34 +104,27 @@ impl PointerInbox {
     }
 }
 
-/// Whether `message` is a pointer motion, the only event a newer one makes obsolete.
-const fn is_motion(message: &PointerMessage) -> bool {
-    matches!(
-        message.2,
-        InteractionEvent::Pointer(PointerEvent::PointerMotion { .. })
-    )
-}
-
-/// Whether `next` is a motion on the same monitor and surface as the motion `current`.
-fn same_motion_stream(current: &PointerMessage, next: &PointerMessage) -> bool {
+/// Whether `current` and `next` are both motions on the same monitor and surface, so `next`
+/// makes `current` obsolete.
+fn continues_motion_run(current: &InboxMessage, next: &InboxMessage) -> bool {
     let (
         InteractionEvent::Pointer(PointerEvent::PointerMotion { surface, .. }),
         InteractionEvent::Pointer(PointerEvent::PointerMotion {
             surface: next_surface,
             ..
         }),
-    ) = (&current.2, &next.2)
+    ) = (&current.1, &next.1)
     else {
         return false;
     };
-    current.1 == next.1 && surface == next_surface
+    current.0 == next.0 && surface == next_surface
 }
 
 #[cfg(test)]
 mod tests {
     use futures_util::FutureExt;
 
-    use super::{PointerInbox, PointerMessage, PointerRouter};
+    use super::{InboxMessage, PointerInbox, PointerRouter};
     use crate::core::{
         InteractionEvent, PointerButton, PointerEvent, SurfaceKind, SurfaceLifecycleEvent,
     };
@@ -144,18 +134,18 @@ mod tests {
     const ONE: ModuleId = ModuleId::new(1);
     const TWO: ModuleId = ModuleId::new(2);
 
-    fn message(module: ModuleId, monitor: &str, event: PointerEvent) -> PointerMessage {
-        (
-            module,
-            MonitorId::new(monitor),
-            InteractionEvent::Pointer(event),
-        )
+    fn message(monitor: &str, event: PointerEvent) -> InboxMessage {
+        (MonitorId::new(monitor), InteractionEvent::Pointer(event))
     }
 
-    fn motion(module: ModuleId, monitor: &str, x: i32) -> PointerMessage {
+    /// Sends `message` through `router` to `module`.
+    fn send(router: &PointerRouter, module: ModuleId, message: InboxMessage) {
+        router.send(module, message);
+    }
+
+    fn motion(monitor: &str, x: i32) -> InboxMessage {
         let surface = SurfaceKind::Bar;
         message(
-            module,
             monitor,
             PointerEvent::PointerMotion {
                 surface,
@@ -164,27 +154,27 @@ mod tests {
         )
     }
 
-    fn click(module: ModuleId) -> PointerMessage {
+    fn click() -> InboxMessage {
         let event = PointerEvent::Click {
             surface: SurfaceKind::Bar,
             button: PointerButton::Left,
             pos: Position::new(0, 0),
         };
-        message(module, "DP-1", event)
+        message("DP-1", event)
     }
 
-    fn leave(module: ModuleId) -> PointerMessage {
+    fn leave() -> InboxMessage {
         let surface = SurfaceKind::Bar;
-        message(module, "DP-1", PointerEvent::PointerLeave { surface })
+        message("DP-1", PointerEvent::PointerLeave { surface })
     }
 
-    fn dismissed(module: ModuleId) -> PointerMessage {
+    fn dismissed() -> InboxMessage {
         let event = InteractionEvent::Lifecycle(SurfaceLifecycleEvent::PopupDismissed);
-        (module, MonitorId::new("DP-1"), event)
+        (MonitorId::new("DP-1"), event)
     }
 
     /// Everything `inbox` has queued, as its consumer would see it.
-    fn drain(inbox: &mut PointerInbox) -> Vec<PointerMessage> {
+    fn drain(inbox: &mut PointerInbox) -> Vec<InboxMessage> {
         let mut seen = Vec::new();
         while let Some(Some(next)) = inbox.recv().now_or_never() {
             seen.push(next);
@@ -192,20 +182,20 @@ mod tests {
         seen
     }
 
-    fn drain_one(inbox: &mut PointerInbox) -> Option<PointerMessage> {
+    fn drain_one(inbox: &mut PointerInbox) -> Option<InboxMessage> {
         inbox.recv().now_or_never().flatten()
     }
 
-    fn popup_motion(module: ModuleId, x: i32) -> PointerMessage {
+    fn popup_motion(x: i32) -> InboxMessage {
         let surface = SurfaceKind::Popup;
         let pos = Position::new(x, 0);
-        message(module, "DP-1", PointerEvent::PointerMotion { surface, pos })
+        message("DP-1", PointerEvent::PointerMotion { surface, pos })
     }
 
     /// Sends motions at x = 0..count to `module` on DP-1.
     fn burst(router: &PointerRouter, module: ModuleId, count: i32) {
         (0..count).for_each(|x| {
-            router.send(motion(module, "DP-1", x));
+            send(router, module, motion("DP-1", x));
         });
     }
 
@@ -214,15 +204,17 @@ mod tests {
         let router = PointerRouter::default();
         let mut first = router.register(ONE);
         let mut second = router.register(TWO);
-        assert!(router.send(click(TWO)));
+        send(&router, TWO, click());
         assert_eq!(drain(&mut first), Vec::new());
-        assert_eq!(drain(&mut second), vec![click(TWO)]);
+        assert_eq!(drain(&mut second), vec![click()]);
     }
 
     #[test]
-    fn a_message_for_an_unregistered_module_is_not_delivered() {
+    fn a_message_for_an_unregistered_module_is_not_delivered_to_another() {
         let router = PointerRouter::default();
-        assert!(!router.send(click(ONE)));
+        let mut other = router.register(TWO);
+        send(&router, ONE, click());
+        assert_eq!(drain(&mut other), Vec::new());
     }
 
     #[test]
@@ -230,17 +222,19 @@ mod tests {
         let router = PointerRouter::default();
         let mut old = router.register(ONE);
         let mut new = router.register(ONE);
-        assert!(router.send(click(ONE)));
+        send(&router, ONE, click());
         assert_eq!(cranky_test_utils::block_on(old.recv()), None);
-        assert_eq!(drain(&mut new), vec![click(ONE)]);
+        assert_eq!(drain(&mut new), vec![click()]);
     }
 
     #[test]
     fn a_dropped_inbox_stops_being_a_route() {
         let router = PointerRouter::default();
         drop(router.register(ONE));
-        assert!(!router.send(click(ONE)));
-        assert!(!router.send(click(ONE)));
+        send(&router, ONE, click());
+        let mut again = router.register(ONE);
+        send(&router, ONE, leave());
+        assert_eq!(drain(&mut again), vec![leave()]);
     }
 
     #[test]
@@ -248,19 +242,19 @@ mod tests {
         let router = PointerRouter::default();
         let mut inbox = router.register(ONE);
         burst(&router, ONE, 1000);
-        assert_eq!(drain(&mut inbox), vec![motion(ONE, "DP-1", 999)]);
+        assert_eq!(drain(&mut inbox), vec![motion("DP-1", 999)]);
     }
 
     #[test]
     fn discrete_events_survive_a_burst_in_order() {
         let router = PointerRouter::default();
         let mut inbox = router.register(ONE);
-        let discrete = [click(ONE), leave(ONE), dismissed(ONE)];
+        let discrete = [click(), leave(), dismissed()];
         let mut expected = Vec::new();
         for pick in discrete.iter().cycle().take(100) {
             burst(&router, ONE, 50);
-            router.send(pick.clone());
-            expected.push(motion(ONE, "DP-1", 49));
+            send(&router, ONE, pick.clone());
+            expected.push(motion("DP-1", 49));
             expected.push(pick.clone());
         }
         assert_eq!(drain(&mut inbox), expected);
@@ -270,10 +264,10 @@ mod tests {
     fn motions_on_different_monitors_are_not_folded_together() {
         let router = PointerRouter::default();
         let mut inbox = router.register(ONE);
-        router.send(motion(ONE, "DP-1", 1));
-        router.send(motion(ONE, "DP-2", 2));
-        router.send(motion(ONE, "DP-2", 3));
-        let expected = vec![motion(ONE, "DP-1", 1), motion(ONE, "DP-2", 3)];
+        send(&router, ONE, motion("DP-1", 1));
+        send(&router, ONE, motion("DP-2", 2));
+        send(&router, ONE, motion("DP-2", 3));
+        let expected = vec![motion("DP-1", 1), motion("DP-2", 3)];
         assert_eq!(drain(&mut inbox), expected);
     }
 
@@ -281,20 +275,22 @@ mod tests {
     fn the_tap_sees_every_message_even_without_a_route() {
         let router = PointerRouter::default();
         let mut tap = router.tap();
-        router.send(motion(ONE, "DP-1", 1));
-        router.send(motion(ONE, "DP-1", 2));
-        assert_eq!(tap.try_recv().ok(), Some(motion(ONE, "DP-1", 1)));
-        assert_eq!(tap.try_recv().ok(), Some(motion(ONE, "DP-1", 2)));
+        send(&router, ONE, motion("DP-1", 1));
+        send(&router, ONE, motion("DP-1", 2));
+        let (monitor, event) = motion("DP-1", 1);
+        assert_eq!(tap.try_recv().ok(), Some((ONE, monitor, event)));
+        let (monitor, event) = motion("DP-1", 2);
+        assert_eq!(tap.try_recv().ok(), Some((ONE, monitor, event)));
     }
 
     #[test]
     fn motions_on_different_surfaces_are_not_folded_together() {
         let router = PointerRouter::default();
         let mut inbox = router.register(ONE);
-        router.send(motion(ONE, "DP-1", 1));
-        router.send(popup_motion(ONE, 2));
-        router.send(popup_motion(ONE, 3));
-        let expected = vec![motion(ONE, "DP-1", 1), popup_motion(ONE, 3)];
+        send(&router, ONE, motion("DP-1", 1));
+        send(&router, ONE, popup_motion(2));
+        send(&router, ONE, popup_motion(3));
+        let expected = vec![motion("DP-1", 1), popup_motion(3)];
         assert_eq!(drain(&mut inbox), expected);
     }
 
@@ -302,9 +298,9 @@ mod tests {
     fn dropping_the_router_closes_the_inbox_after_its_queued_messages() {
         let router = PointerRouter::default();
         let mut inbox = router.register(ONE);
-        router.send(click(ONE));
+        send(&router, ONE, click());
         drop(router);
-        assert_eq!(cranky_test_utils::block_on(inbox.recv()), Some(click(ONE)));
+        assert_eq!(cranky_test_utils::block_on(inbox.recv()), Some(click()));
         assert_eq!(cranky_test_utils::block_on(inbox.recv()), None);
     }
 
@@ -312,10 +308,10 @@ mod tests {
     fn a_message_held_back_by_a_motion_survives_a_cancelled_recv() {
         let router = PointerRouter::default();
         let mut inbox = router.register(ONE);
-        router.send(motion(ONE, "DP-1", 1));
-        router.send(click(ONE));
-        assert_eq!(drain_one(&mut inbox), Some(motion(ONE, "DP-1", 1)));
-        router.send(leave(ONE));
-        assert_eq!(drain(&mut inbox), vec![click(ONE), leave(ONE)]);
+        send(&router, ONE, motion("DP-1", 1));
+        send(&router, ONE, click());
+        assert_eq!(drain_one(&mut inbox), Some(motion("DP-1", 1)));
+        send(&router, ONE, leave());
+        assert_eq!(drain(&mut inbox), vec![click(), leave()]);
     }
 }

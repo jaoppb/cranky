@@ -6,7 +6,7 @@ use crate::domain::{PointerHandler, RenderPipeline, RenderServices};
 use crate::ports::{AnyModulePort, LayoutEventSender};
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_config::domain::accepts_output;
-use cranky_events::core::PointerMessage;
+use cranky_events::core::InboxMessage;
 use cranky_events::signals::SignalKind;
 use cranky_primitives::geometry::Rect;
 use cranky_primitives::{ModuleId, MonitorId};
@@ -237,8 +237,8 @@ fn watch_event(res: Result<(), RecvError>, event: EventLoopEvent) -> EventLoopEv
 
 /// The event the next message of module `ctx_id`'s inbox yields: the interaction, or shutdown
 /// once the router closed the inbox.
-fn input_event(ctx_id: ModuleId, message: Option<PointerMessage>) -> EventLoopEvent {
-    if let Some((_, monitor_id, event)) = message {
+fn input_event(ctx_id: ModuleId, message: Option<InboxMessage>) -> EventLoopEvent {
+    if let Some((monitor_id, event)) = message {
         return EventLoopEvent::Interaction(monitor_id, event);
     }
     log_input_closed(ctx_id);
@@ -270,7 +270,7 @@ mod tests {
             surface: SurfaceKind::Bar,
             pos: Position::new(3, 4),
         });
-        let message = (MODULE, monitor.clone(), event.clone());
+        let message = (monitor.clone(), event.clone());
         let mut yielded = None;
         let logs = capture_logs(|| yielded = Some(input_event(MODULE, Some(message))));
         assert_eq!(yielded, Some(EventLoopEvent::Interaction(monitor, event)));

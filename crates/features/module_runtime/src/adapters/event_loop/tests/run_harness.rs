@@ -40,11 +40,10 @@ impl Running {
 
     /// Sends `event` on DP-1 to `module` through the hub's pointer channel.
     pub(super) fn interact(&self, module: ModuleId, event: InteractionEvent) {
-        let _ = self
-            .wiring
+        self.wiring
             .hub
             .pointer_router()
-            .send((module, MonitorId::new("DP-1"), event));
+            .send(module, (MonitorId::new("DP-1"), event));
     }
 }
 
