@@ -57,6 +57,23 @@ impl ConfigDir {
         Self::write(colour, &toml, CLOCK_SCRIPT)
     }
 
+    /// Writes a configuration whose bar sits on the left edge, `thickness` pixels wide, and is the
+    /// built-in `bar` module holding every built-in widget, with no module of its own.
+    pub(crate) fn create_left_bar_of_every_widget(thickness: u32) -> Outcome<Self> {
+        let toml = format!(
+            "[bar.main]\nedge = \"left\"\nsize = {thickness}\n\n[bar.main.options]\n\
+             left = [\"workspace\"]\ncenter = [\"clock\"]\nright = [\"metrics\", \"systray\", \"mpris\"]\n"
+        );
+        let runtime = std::env::var_os("XDG_RUNTIME_DIR").context("XDG_RUNTIME_DIR is not set")?;
+        let home = Path::new(&runtime).join(format!("config-{}", std::process::id()));
+        let config = Self { home };
+        std::fs::create_dir_all(config.cranky_dir())
+            .context("create the configuration directory")?;
+        std::fs::write(config.cranky_dir().join("config.toml"), toml)
+            .context("write config.toml")?;
+        Ok(config)
+    }
+
     /// Copies the example configuration in `examples/drawer/<language>` of the repository, as a
     /// user would copy it into their config directory.
     pub(crate) fn from_example(language: &str) -> Outcome<Self> {

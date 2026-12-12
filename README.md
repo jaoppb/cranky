@@ -11,7 +11,7 @@ Cranky is a minimalist, performant, and modular bar for Hyprland, written in Rus
 
 - **Low Footprint:** Efficient CPU and memory usage using software rendering (`tiny-skia`) to shared memory buffers.
 - **100% Modular:** Every visual element is a self-contained script module, and yours take precedence over the built-in ones.
-- **Flexible Positioning:** Supports `left`, `center`, and `right` alignment for modules.
+- **Flexible Positioning:** Named bars on any edge of any monitor, several per monitor, with rules by monitor and focus, and hidden drawer bars that slide in; modules sit in `left`, `center` and `right` slots.
 - **Styled with CSS:** Each module has its own stylesheet, scoped to it.
 - **Hot Reload:** Editing the configuration, a module or a stylesheet takes effect without a restart.
 - **Hyprland Integration:** Built-in workspace module with support for multi-monitor focus tracking.
@@ -101,18 +101,14 @@ A module is shown once, as the copy the bar loads when no engine is pinned: your
 For `config paths`, `origin` is `flag`, `env`, `xdg`, `default` or, for an assets directory nobody gave, `unset` (then `path` and `exists` are `null`). A path that does not exist is reported with `"exists":false` instead of stopping the command, so a wrong `--assets-dir` shows up here. The exit code is 0, or 2 for a usage error.
 
 ```toml
-[root]
-name = "bar"
-height = 40
+[bar.main]
+size = 40
+margin = { top = 8, right = 8, bottom = -8, left = 8 }
+
+[bar.main.options]
 left = ["workspace"]
 center = ["clock"]
 right = ["metrics", "systray"]
-
-[root.margin]
-top = 8
-bottom = -8
-left = 8
-right = 8
 
 [render]
 mode = "immediate"
@@ -140,6 +136,10 @@ icon_size = 22
 [modules.mpris]
 show_icon = true
 ```
+
+### Bars
+
+A bar is a `[bar.<name>]` table. It has an edge (`top`, `bottom`, `left` or `right`), a size, a layer, and optionally the monitors it appears on; several bars can share a monitor, `[[bar.<name>.rule]]` changes one by monitor or focus, and a bar with `visible = false` is a drawer that `cranky bar toggle <name>` or a module slides in. [`docs/bars.md`](docs/bars.md) is the reference for every key, command and script API, with recipes (a bottom bar, a left sidebar, a different bar on the laptop panel, a keybind, a drawer) and how to move an old `[root]` config over with `cranky config migrate`. A worked drawer is in [`examples/drawer/`](examples/drawer).
 
 ### Controlling a running bar
 
@@ -177,7 +177,7 @@ It reports every problem, one line each as `<kind> <subject>: <message> (<file>)
 
 ## 🧩 Writing a module
 
-The built-in modules (`bar`, `workspace`, `clock`, `calendar`, `metrics`, `mpris`, `systray`) and their stylesheets are built into the binary, so nothing is installed or copied on first run. Versions before 0.15 deployed them to `~/.local/share/cranky`; cranky no longer reads or writes that folder, and you can delete it. A file with the same name in `modules/` or `styles/` of the config directory (`~/.config/cranky` by default) takes precedence, and a new name adds a module you can place in `[root]` like any other. With `--assets-dir`, the order is your config directory, then that directory, then the binary.
+The built-in modules (`bar`, `workspace`, `clock`, `calendar`, `metrics`, `mpris`, `systray`) and their stylesheets are built into the binary, so nothing is installed or copied on first run. Versions before 0.15 deployed them to `~/.local/share/cranky`; cranky no longer reads or writes that folder, and you can delete it. A file with the same name in `modules/` or `styles/` of the config directory (`~/.config/cranky` by default) takes precedence, and a new name adds a module you can place in a bar's `options` like any other. With `--assets-dir`, the order is your config directory, then that directory, then the binary.
 
 A module is a Lua (`.lua`) or Rhai (`.rhai`) script that defines four functions:
 
