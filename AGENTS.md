@@ -33,11 +33,11 @@ Every recipe runs only inside the flake devShell (`nix develop`, or direnv with 
 | LOC limit | `just loc-check` (= `scripts/lint-loc.sh`) |
 | Format | `just fmt`, `just fmt-check` |
 | Dependencies | `just deps-check` (`cargo deny check` against `deny.toml`; needs the network) |
-| Workflows | `just workflows-check` (actionlint, with shellcheck) |
+| Workflows | `just workflows-check` (actionlint, with shellcheck, then `just actions-check`: the `uses:` pins against `[actions]` of `tools.toml`; needs the network) |
 | Coverage | `just coverage-check` (fails under 80% lines), `just coverage` (HTML report) |
 | Benchmarks | `just bench` (criterion, `crates/app/benches/benchmarks.rs`), `just bench-check` (compile only) |
 | Profiling | `just record-profile` (builds the `profiling` profile) then `just analyze-profile` (see the `analyze-profile` skill in `.agents/skills/`) |
-| GitHub audit | `just issues-check`, `just repo-check`, `just project-check`, `just project-sync` (see `CONTRIBUTING.md`) |
+| GitHub audit | `just issues-check`, `just repo-check`, `just project-cards-check`, `just project-cards-sync`, `just project-settings-check`, `just project-settings-sync`, `just actions-check` (see `CONTRIBUTING.md`) |
 | Git hooks | `just setup` (lefthook) |
 | Tool pins | `just flake-update [input…]` (moves `flake.lock`, in a pull request of its own) |
 | Release | `just bump-version X.Y.Z` (see "Releasing" in `CONTRIBUTING.md`); `just release-check` builds the release tarball and the three AUR packages as `release-check.yml` does (needs docker) |
@@ -161,7 +161,7 @@ Structured Prompt-Driven Development: an issue is analysed, then designed as a R
 - **Phases:** `/spdd-analysis #<n>` (what and why) → `/spdd-reasons-canvas #<n>` (how) → `/spdd-generate` (code and tests) → `/spdd-prompt-update` when the design changes before the code does.
 - **Analysis:** written into the issue body under one `## Analysis` heading, always the last section; the text above it is never changed.
 - **Canvas:** an ephemeral working file in `spdd/prompt/` (gitignored), named `GH-<n>-…`. It is never staged, committed or named by path in a commit, issue or pull request. A lost or stale canvas is rebuilt by `/spdd-reasons-canvas #<n>` from the analysis and `git diff main...HEAD`; whatever only the canvas knew goes into the code, its doc comments or the tests.
-- **Board:** move the card to In progress by hand when the analysis starts (#97 would automate it); after the pull request opens and after the merge, run `just project-check`, then `just project-sync`.
+- **Board:** move the card to In progress by hand when the analysis starts (#97 would automate it); after the pull request opens and after the merge, run `just project-cards-check`, then `just project-cards-sync`.
 
 <!-- ai-memory:start -->
 ## Long-term memory (ai-memory)

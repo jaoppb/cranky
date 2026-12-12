@@ -1,6 +1,7 @@
 # Declarative GitHub configuration, read by jaoppb/tools (`tools`, provided by the flake devShell).
 # `just repo-check` and `just issues-check` compare GitHub with this file; `tools repo sync` applies it.
-# `just project-check` and `just project-sync` place the cards of the Project by the `[workflow]` rules.
+# `just project-cards-check` and `just project-cards-sync` place the cards of the Project by the `[workflow]` rules;
+# `just project-settings-check` and `just project-settings-sync` reconcile the Project itself.
 
 [github.repository]
 owner = "jaoppb"
@@ -22,6 +23,25 @@ merge_commit_message = "PR_BODY"
 [github.project]
 number = 7
 title = "Cranky"
+visibility = "public"
+# `tools project settings check` fails on a field of the board that is not declared here.
+unmanaged = "error"
+
+# Status holds every column of the `[workflow]` statuses; Priority and Effort are the fields
+# `builtin:cosmo` reads (`issue.fields.Priority`, `issue.fields.Effort`).
+[[github.project.fields]]
+name = "Status"
+kind = "single_select"
+options = ["Backlog", "Ready", "In progress", "In review", "Done"]
+
+[[github.project.fields]]
+name = "Priority"
+kind = "single_select"
+options = ["P0", "P1", "P2", "P3"]
+
+[[github.project.fields]]
+name = "Effort"
+kind = "number"
 
 [github.labels]
 # `tools repo check` fails when the labels block of these docs lists other labels than `items`.
@@ -89,9 +109,33 @@ items = [
     { title = "Backlog", description = "Unscheduled work, not yet assigned to a release", state = "open" },
 ]
 
+# The branch protection of `main`: the 11 required checks, no deletion, no force push. The
+# job names are those of ci.yml, so a renamed job is renamed here too.
+[github.rulesets]
+unmanaged = "error"
+
+[[github.rulesets.items]]
+name = "main"
+include = ["~DEFAULT_BRANCH"]
+
+[github.rulesets.items.rules]
+deletion = true
+non_fast_forward = true
+required_status_checks = { strict = false, checks = ["fmt", "lint", "arch", "loc", "test", "build", "deps", "coverage", "bench", "workflows", "nix"] }
+
+# `tools actions check` (`just actions-check`) audits the `uses:` references of the workflows.
+[actions]
+latest_major = true
+pin_format = "tag"
+allow = ["actions/*", "nixbuild/nix-quick-install-action", "nix-community/cache-nix-action", "Swatinem/rust-cache", "softprops/action-gh-release", "KSXGitHub/github-actions-deploy-aur"]
+
 # The Status rules of the board, whose columns are the preset's statuses: Backlog, Ready,
 # In progress, In review, Done. An open card can be Ready only with one `type:*`, an `area:*`, a
 # milestone, the Project fields Priority and Effort (at most 8), no open blocker and no unstarted
-# non-epic parent; an epic keeps its column. `just project-check --explain <issue>` shows why.
+# non-epic parent; an epic keeps its column. `just project-cards-check --explain <issue>` shows why.
 [workflow]
 extends = "builtin:cosmo"
+
+# A release (`vX.Y.Z`) or the `Backlog` milestone of unscheduled work.
+[workflow.params]
+milestone_format = '^(v\d+\.\d+\.\d+|Backlog)$'
