@@ -97,14 +97,16 @@ bug = "type:fix"
 enhancement = "type:feat"
 documentation = "type:docs"
 
-# `tools issues check` requires an open issue's milestone to be a release (`vX.Y.Z`);
-# a milestone on GitHub missing from this list fails `tools repo check`.
+# `tools issues check` requires an open issue's milestone to be a release (`vX.Y.Z`) or
+# `Backlog`, which holds unscheduled work; a milestone on GitHub missing from this list fails
+# `tools repo check`.
 [github.milestones]
 unmanaged = "error"
 items = [
     { title = "v0.15.0", description = "Project infrastructure baseline and Hyprland 0.57 compatibility", state = "closed" },
     { title = "v0.16.0", description = "Compositor compatibility and follow-up fixes", state = "open" },
     { title = "v0.17.0", description = "Follow-ups deferred from v0.16.0", state = "open" },
+    { title = "Backlog", description = "Unscheduled work, not yet assigned to a release", state = "open" },
 ]
 
 # The branch protection of `main`: the 11 required checks, no deletion, no force push. The

@@ -107,7 +107,7 @@ fn hub_with_signals() -> SignalHub {
 
 #[test]
 fn test_rhai_refresh_publishes_every_changed_signal_and_the_monitors() {
-    // The systray list is a JSON array, which `parse_json` rejects, so scripts never see it.
+    // The systray list is an array, published like the map signals.
     // That is a pre-existing bug, tracked in #117 and out of scope for #99; it is pinned here so
     // the fix is a deliberate change.
     let mut module = init_module(
@@ -133,7 +133,7 @@ fn test_rhai_refresh_publishes_every_changed_signal_and_the_monitors() {
 
     assert_eq!(
         rendered_text(&module, "DP-1"),
-        "DP-7|()|spotify|42|spotify|1|2.0"
+        "DP-7|array|spotify|42|spotify|1|2.0"
     );
 }
 
