@@ -5,6 +5,7 @@
 //! first two directories are watched for hot reload, and a module's sheets are composed into one
 //! resolver.
 
+use super::late_watcher::LateWatcher;
 use super::lightningcss::LightningPropertyReparser;
 use crate::styling::domain::{
     CascadeOrigin, ComputedStyle, ElementQuery, InheritedStyle, Layer, StyleSheetName,
@@ -15,7 +16,7 @@ use crate::styling::ports::{
 };
 use cranky_assets::AssetOrigin;
 use cranky_env::domain::{AppEnvironment, AssetsDir};
-use notify::{Event, RecursiveMode, Watcher};
+use notify::{Config, Event, RecursiveMode, Watcher};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -57,14 +58,15 @@ impl StyleLoaderPort for FsStyleLoader {
         &self,
         command_tx: Arc<dyn StyleReloadSender>,
     ) -> Result<Box<dyn notify::Watcher>, StylingError> {
-        let mut watcher = notify::recommended_watcher(move |res: notify::Result<Event>| {
-            reload_modified_sheets(res, command_tx.as_ref());
-        })
+        let mut watcher = LateWatcher::new(
+            move |res: notify::Result<Event>| reload_modified_sheets(res, command_tx.as_ref()),
+            Config::default(),
+        )
         .map_err(|error| {
             StylingError::LoaderError(format!("Failed to create style watcher: {error}"))
         })?;
         for dir in self.watched_dirs() {
-            watch_if_present(&mut watcher, &dir);
+            let _ = watcher.watch(&dir, RecursiveMode::NonRecursive);
         }
         Ok(Box::new(watcher))
     }
@@ -146,13 +148,6 @@ fn origin_of(sheet: &dyn ParsedStyleSheetPort, sheet_index: usize) -> CascadeOri
         Layer::MODULE
     };
     CascadeOrigin::new(layer, u32::try_from(sheet_index).unwrap_or(u32::MAX))
-}
-
-/// Watches `dir` for hot reload if it exists; a failure to watch it is ignored.
-fn watch_if_present(watcher: &mut impl Watcher, dir: &Path) {
-    if dir.exists() {
-        let _ = watcher.watch(dir, RecursiveMode::NonRecursive);
-    }
 }
 
 /// Asks for a reload of every sheet a modify event touched; errors and other events are ignored.
@@ -308,6 +303,25 @@ mod tests {
         let names = reloads(&rx, std::time::Duration::from_secs(2));
         assert!(names.iter().all(|name| name == "kept"), "{names:?}");
         assert_ne!(names, Vec::<String>::new());
+    }
+
+    /// A user style directory created after the watch started is watched: a sheet written into
+    /// it reloads, with no restart.
+    #[test]
+    fn watching_reloads_a_sheet_in_a_user_style_directory_created_after_start() {
+        let home = TestHome::new("styling-late");
+        let user = home.config_dir().as_path().join("styles");
+        let (_watcher, rx) = watch(&home);
+
+        let reloaded = (0..20).any(|round| {
+            write_style(&user, "clock", &format!("/* round {round} */"));
+            reloads(&rx, std::time::Duration::from_millis(200)).contains(&"clock".to_owned())
+        });
+
+        assert!(
+            reloaded,
+            "the sheet of a created style directory never reloaded"
+        );
     }
 
     #[test]

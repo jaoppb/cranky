@@ -381,3 +381,23 @@ fn test_watching_follows_the_resolved_config_dir() {
 fn test_the_automatic_extensions_are_lua_then_rhai() {
     assert_eq!(BuiltinModules::auto_extensions(), ["lua", "rhai"]);
 }
+
+/// A user module directory created after the watch started is watched: a script written into it
+/// reloads, with no restart.
+#[test]
+fn test_watching_reloads_a_script_in_a_user_directory_created_after_start() {
+    let home = cranky_test_utils::TestHome::new("builtins-late-watch");
+    let modules = home.config_dir().as_path().join("modules");
+    let (_watcher, rx) = watch(&home);
+
+    std::fs::create_dir_all(&modules).unwrap();
+    let reloaded = (0..20).any(|round| {
+        std::fs::write(modules.join("mine.lua"), format!("-- round {round}")).unwrap();
+        reloads(&rx).contains(&"mine".to_owned())
+    });
+
+    assert!(
+        reloaded,
+        "the script of a created module directory never reloaded"
+    );
+}
