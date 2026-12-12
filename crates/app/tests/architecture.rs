@@ -438,7 +438,7 @@ fn pkgver(pkgbuild: &str) -> String {
 /// A release is cut from one version: the tag must equal the workspace version
 /// (`.github/workflows/release.yml` checks that), and the Arch packages are
 /// published from the `PKGBUILD` files as they are at the tag.
-/// `just bump-version` writes all of them; this fails when one was missed.
+/// `scripts/sync-pkgbuild.sh` writes the PKGBUILD ones on a version bump; this fails when one was missed.
 /// `Cargo.lock` is not read here: cargo brings it up to date before a test runs.
 #[test]
 fn version_files_agree() {
