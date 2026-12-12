@@ -51,6 +51,15 @@ impl Sandbox {
         self.bus.stop().await;
     }
 
+    /// The system bus address of case `name`: the private bus, except for the case that needs
+    /// the system bus unreachable, which gets a socket nobody listens on.
+    fn system_bus_address(&self, name: &str) -> String {
+        if name == crate::dbus::UNREACHABLE_SYSTEM_BUS_CASE {
+            return format!("unix:path={}/no-system-bus", self.dir.path().display());
+        }
+        self.bus.address().to_string()
+    }
+
     /// Runs this binary again as the case `name`. The child keeps the
     /// parent's environment (so `cargo llvm-cov` still collects its profile)
     /// except for everything that names a session.
@@ -60,7 +69,7 @@ impl Sandbox {
             .env(CHILD_CASE, name)
             .env("XDG_RUNTIME_DIR", self.dir.path())
             .env("DBUS_SESSION_BUS_ADDRESS", self.bus.address())
-            .env("DBUS_SYSTEM_BUS_ADDRESS", self.bus.address())
+            .env("DBUS_SYSTEM_BUS_ADDRESS", self.system_bus_address(name))
             .env("WAYLAND_DISPLAY", self.sway.wayland_display())
             .env("SWAYSOCK", self.sway.ipc_socket())
             .stdin(Stdio::null())
@@ -101,7 +110,7 @@ pub(crate) fn ensure_inside() -> Outcome {
         .and_then(|name| name.to_str())
         .is_some_and(|name| name.starts_with(DIR_PREFIX));
     let private_buses =
-        session_bus.contains(&dir) && variable("DBUS_SYSTEM_BUS_ADDRESS") == session_bus;
+        session_bus.contains(&dir) && variable("DBUS_SYSTEM_BUS_ADDRESS").contains(&dir);
     let display = variable("WAYLAND_DISPLAY");
     let private_display = !display.is_empty() && Path::new(&dir).join(display).exists();
     ensure(

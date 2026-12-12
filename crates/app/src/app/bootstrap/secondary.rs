@@ -1,4 +1,3 @@
-use super::BootError;
 use crate::app::adapter_supervisor::AdapterSupervisor;
 use cranky_dbus::ports::DbusConnectionPort;
 use cranky_env::domain::AppEnvironment;
@@ -28,14 +27,11 @@ pub(super) async fn init_secondary_adapters(
     hub: &Arc<SignalHub>,
     app_env: &Arc<AppEnvironment>,
     active_signals: &HashSet<SignalKind>,
-) -> Result<
-    (
-        crate::app::state::BusAdapters<SniAdapter>,
-        AdapterSupervisor,
-    ),
-    BootError,
-> {
-    let conn = connect_bus().await?;
+) -> (
+    crate::app::state::BusAdapters<SniAdapter>,
+    AdapterSupervisor,
+) {
+    let conn = connect_bus().await;
 
     let dbus_manager = cranky_dbus::subscription_manager::DbusSubscriptionManager::new(
         conn.clone(),
@@ -47,23 +43,19 @@ pub(super) async fn init_secondary_adapters(
 
     let sni_adapter = start_systray(hub, &mut supervisor, active_signals).await;
 
-    Ok((
+    (
         crate::app::state::BusAdapters::new(dbus_manager, sni_adapter),
         supervisor,
-    ))
+    )
 }
 
-/// Opens the `DBus` connections the secondary adapters share.
-///
-/// # Errors
-///
-/// Returns [`BootError::DbusConnection`] when the connection cannot be set up.
-async fn connect_bus() -> Result<Arc<dyn DbusConnectionPort>, BootError> {
+/// Opens the `DBus` connections the secondary adapters share; a bus that cannot be reached is
+/// logged and its requests fail later, so the bar boots without it.
+async fn connect_bus() -> Arc<dyn DbusConnectionPort> {
     let conn_adapter = cranky_dbus::adapters::connection::ZbusConnectionAdapter::new()
         .connect()
-        .await
-        .map_err(BootError::DbusConnection)?;
-    Ok(Arc::new(conn_adapter))
+        .await;
+    Arc::new(conn_adapter)
 }
 
 /// Asks `supervisor` to start, in [`SUPERVISED_AT_BOOT`] order, the adapter of every supervised
