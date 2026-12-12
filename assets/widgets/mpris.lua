@@ -138,6 +138,31 @@ function render(monitor)
 		display_text = artist .. " — " .. title
 	end
 
+	local info_tooltip = ui.flex({
+		class = "tooltip",
+		children = {
+			ui.text({ class = "title", text = "Title: " .. title }),
+			ui.text({ class = "artist", text = "Artist: " .. (artist ~= "" and artist or "Unknown") }),
+			ui.text({ class = "status", text = "Status: " .. p.status }),
+			ui.text({ class = "player", text = "Player: " .. (p.name or bus_name) }),
+		},
+	})
+
+	-- A vertical bar has no room for the track: one play/pause icon, the track in its tooltip
+	if bar.orientation == "vertical" then
+		return ui.flex({
+			class = "container",
+			children = {
+				ui.flex({
+					class = "btn-play",
+					on_click = ui.action.exec("playerctl --player=" .. bus_name .. " play-pause"),
+					tooltip = info_tooltip,
+					children = { ui.text({ text = is_playing and "󰏤" or "󰐊" }) },
+				}),
+			},
+		})
+	end
+
 	local children = {}
 
 	-- Player cycling: left arrow
@@ -187,15 +212,7 @@ function render(monitor)
 		children,
 		ui.flex({
 			class = "track-info",
-			tooltip = ui.flex({
-				class = "tooltip",
-				children = {
-					ui.text({ class = "title", text = "Title: " .. title }),
-					ui.text({ class = "artist", text = "Artist: " .. (artist ~= "" and artist or "Unknown") }),
-					ui.text({ class = "status", text = "Status: " .. p.status }),
-					ui.text({ class = "player", text = "Player: " .. (p.name or bus_name) }),
-				},
-			}),
+			tooltip = info_tooltip,
 			children = {
 				ui.text({ text = truncated_text }),
 			},

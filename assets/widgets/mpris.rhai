@@ -41,13 +41,14 @@ fn cycle_next() {
     if active_idx >= player_list.len() { active_idx = 0; }
 }
 
-fn get_active_player() {
+// Rhai functions cannot see the globals of the script, so render() reads them and passes them in.
+fn get_active_player(player_map, player_list, active_idx) {
     if player_list.len() == 0 { return [(), ""]; }
     let bus_name = player_list[active_idx];
     return [player_map[bus_name], bus_name];
 }
 
-fn get_player_display_name(idx) {
+fn get_player_display_name(player_map, player_list, idx) {
     let bus = player_list[idx];
     let p = player_map[bus];
     if "name" in p {
@@ -56,18 +57,18 @@ fn get_player_display_name(idx) {
     return bus;
 }
 
-fn prev_player_name() {
+fn prev_player_name(player_map, player_list, active_idx) {
     if player_list.len() <= 1 { return (); }
     let idx = active_idx - 1;
     if idx < 0 { idx = player_list.len() - 1; }
-    return get_player_display_name(idx);
+    return get_player_display_name(player_map, player_list, idx);
 }
 
-fn next_player_name() {
+fn next_player_name(player_map, player_list, active_idx) {
     if player_list.len() <= 1 { return (); }
     let idx = active_idx + 1;
     if idx >= player_list.len() { idx = 0; }
-    return get_player_display_name(idx);
+    return get_player_display_name(player_map, player_list, idx);
 }
 
 fn create_button(ui, icon, click_action, tooltip_text, class_name) {
@@ -92,8 +93,8 @@ fn create_button(ui, icon, click_action, tooltip_text, class_name) {
 }
 
 fn render(monitor) {
-    let p_res = get_active_player();
-    if p_res == () {
+    let p_res = get_active_player(player_map, player_list, active_idx);
+    if p_res[0] == () {
         return ui.flex(#{ class: "container", children: [] });
     }
     
@@ -121,11 +122,46 @@ fn render(monitor) {
         display_text = artist + " — " + title;
     }
 
+    let artist_disp = "Unknown";
+    if artist != "" { artist_disp = artist; }
+
+    let player_disp = bus_name;
+    if "name" in p {
+        if p.name != () { player_disp = p.name; }
+    }
+
+    let info_tooltip = ui.flex(#{
+        class: "tooltip",
+        children: [
+            ui.text(#{ class: "title", text: "Title: " + title }),
+            ui.text(#{ class: "artist", text: "Artist: " + artist_disp }),
+            ui.text(#{ class: "status", text: "Status: " + p.status }),
+            ui.text(#{ class: "player", text: "Player: " + player_disp })
+        ]
+    });
+
+    // A vertical bar has no room for the track: one play/pause icon, the track in its tooltip
+    if bar.orientation == "vertical" {
+        let icon = "󰐊";
+        if is_playing { icon = "󰏤"; }
+        return ui.flex(#{
+            class: "container",
+            children: [
+                ui.flex(#{
+                    class: "btn-play",
+                    on_click: ui.action.exec("playerctl --player=" + bus_name + " play-pause"),
+                    tooltip: info_tooltip,
+                    children: [ ui.text(#{ text: icon }) ]
+                })
+            ]
+        });
+    }
+
     let children = [];
 
     // Player cycling: left arrow
     if player_list.len() > 1 {
-        let prev_name = prev_player_name();
+        let prev_name = prev_player_name(player_map, player_list, active_idx);
         children.push(create_button(ui, "󰅁", ui.action.script_call("cycle_prev"), prev_name, "btn-cycle"));
     }
 
@@ -144,7 +180,7 @@ fn render(monitor) {
 
     // Player cycling: right arrow
     if player_list.len() > 1 {
-        let nxt = next_player_name();
+        let nxt = next_player_name(player_map, player_list, active_idx);
         children.push(create_button(ui, "󰅂", ui.action.script_call("cycle_next"), nxt, "btn-cycle"));
     }
 
@@ -154,26 +190,10 @@ fn render(monitor) {
         truncated_text = display_text.sub_string(0, max_width - 3) + "...";
     }
 
-    let artist_disp = "Unknown";
-    if artist != "" { artist_disp = artist; }
-    
-    let player_disp = bus_name;
-    if "name" in p {
-        if p.name != () { player_disp = p.name; }
-    }
-
     // Track info
     children.push(ui.flex(#{
         class: "track-info",
-        tooltip: ui.flex(#{
-            class: "tooltip",
-            children: [
-                ui.text(#{ class: "title", text: "Title: " + title }),
-                ui.text(#{ class: "artist", text: "Artist: " + artist_disp }),
-                ui.text(#{ class: "status", text: "Status: " + p.status }),
-                ui.text(#{ class: "player", text: "Player: " + player_disp })
-            ]
-        }),
+        tooltip: info_tooltip,
         children: [
             ui.text(#{ text: truncated_text })
         ]
