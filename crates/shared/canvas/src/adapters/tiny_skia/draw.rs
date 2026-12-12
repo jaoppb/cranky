@@ -105,7 +105,11 @@ impl TinySkiaCosmicCanvas<'_> {
                 .iter()
                 .map(move |glyph| glyph.physical((physical_x, physical_y + line.line_y), 1.0))
         });
-        for_each_mask_glyph(self.fonts, glyphs, |glyph| glyph.draw(pixmap, run.color()));
+        let Some(run_box) = run_box(&buffer, physical_x, physical_y) else {
+            return;
+        };
+        let paint = get_paint(run.color(), run_box);
+        for_each_mask_glyph(self.fonts, glyphs, |glyph| glyph.draw(pixmap, &paint));
     }
 
     pub(crate) fn draw_image_impl(&mut self, image: RgbaImage<'_>, area: LogicalRect) {
@@ -125,6 +129,20 @@ impl TinySkiaCosmicCanvas<'_> {
             pixmap.draw_pixmap(0, 0, image_pixmap, &paint, transform, None);
         }
     }
+}
+
+/// The box the lines of `buffer` fill when its text starts at (`left`, `top`), which a text
+/// gradient spans; `None` when the text has no lines or the box is not finite.
+fn run_box(buffer: &Buffer, left: f32, top: f32) -> Option<Rect> {
+    let (width, bottom) = buffer
+        .layout_runs()
+        .fold((0.0_f32, 0.0_f32), |(wide, low), line| {
+            (
+                wide.max(line.line_w),
+                low.max(line.line_top + line.line_height),
+            )
+        });
+    Rect::from_xywh(left, top, width, bottom)
 }
 
 /// Hands `draw` each of `glyphs` that `fonts` rasterizes to a coverage mask, placed for the

@@ -2,10 +2,9 @@
 //!
 //! The font a run of text is shaped in, as both the canvas and the measurer shape it, and a
 //! rasterized glyph placed on the canvas, tinted with the text's paint.
-use super::paint::{get_family, get_paint};
+use super::paint::get_family;
 use crate::ports::text::{Font, TextFont};
 use cosmic_text::{Attrs, Buffer, FontSystem, Metrics, PhysicalGlyph, Shaping, SwashImage};
-use cranky_primitives::color::DrawingColor;
 use cranky_primitives::geometry::{LogicalPx, Scale};
 use tiny_skia::{Paint, Pixmap, PixmapMut, PixmapPaint, Rect, Transform};
 
@@ -26,16 +25,17 @@ impl<'image> PlacedGlyph<'image> {
         }
     }
 
-    /// Composites the glyph onto `pixmap`, painted with `color` across the glyph's own box.
-    pub(super) fn draw(&self, pixmap: &mut PixmapMut<'_>, color: &DrawingColor) {
-        let rect_x = f32::from(i16::try_from(self.x).unwrap_or(0));
-        let rect_y = f32::from(i16::try_from(self.y).unwrap_or(0));
-        let (glyph_w, glyph_h) = self.size();
-        let Some(physical_rect) = Rect::from_xywh(rect_x, rect_y, glyph_w, glyph_h) else {
-            return;
-        };
-        let paint = get_paint(color, physical_rect);
-        if let Some(glyph_pixmap) = self.tinted(&paint) {
+    /// Composites the glyph onto `pixmap`, painted with `paint`, which is laid out in canvas
+    /// coordinates for the whole text run: it is moved here into the glyph pixmap's own space,
+    /// so a gradient reads the same wherever the glyph lands.
+    pub(super) fn draw(&self, pixmap: &mut PixmapMut<'_>, paint: &Paint<'_>) {
+        let mut local = paint.clone();
+        let shift_x = f32::from(i16::try_from(self.x).unwrap_or(0));
+        let shift_y = f32::from(i16::try_from(self.y).unwrap_or(0));
+        local
+            .shader
+            .transform(Transform::from_translate(-shift_x, -shift_y));
+        if let Some(glyph_pixmap) = self.tinted(&local) {
             pixmap.draw_pixmap(
                 self.x,
                 self.y,
