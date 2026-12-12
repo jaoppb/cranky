@@ -146,12 +146,12 @@ repo-check *args:
 # Print the Status moves the Project cards need and the frozen cards, writing nothing; exits 1 when there are any (needs gh authentication, with the read:project scope while the board is private)
 [group('repo')]
 project-check *args:
-    tools project check {{args}}
+    tools project cards check {{args}}
 
 # Write the planned Status moves to the Project (needs gh authentication with the project scope)
 [group('repo')]
 project-sync:
-    tools project sync
+    tools project cards sync
 
 # Install git hooks with Lefthook
 [group('setup')]
