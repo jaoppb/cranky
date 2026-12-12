@@ -70,7 +70,7 @@ A local `just issues-check` also reports an issue missing from the board. CI's r
 
 ## Pull requests
 
-1. Branch from `main` with the name `AGENTS.md` gives (`<type>/<issue>`). Move the issue's card to In progress by hand (until #97 automates it). For an issue with Effort 5 or more, start with `/spdd-analysis #<n>` and follow the SPDD phases ("SPDD" in `AGENTS.md`).
+1. Branch from `main` with the name `AGENTS.md` gives (`<type>/<issue>`). Move the issue's card to In progress by hand (until #97 automates it).
 2. Commit following `AGENTS.md`, and make sure `just check` passes.
    If the change alters what a user or a script author sees (a command or flag, the config, the scripting API, a behaviour, a removal, a notable fix), add a line for it under `## [Unreleased]` in `CHANGELOG.md` in the same pull request, under `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` or `Security`. Internal changes (refactors, tests, lints, CI, docs) get no entry. A check that enforces this may come later (#69).
 3. Open the pull request against `main`. The template asks for `Closes #<n>`, what changed, notes for the reviewer, and the test plan. Dependent changes can go out as a stack of pull requests, each based on the one below it.
