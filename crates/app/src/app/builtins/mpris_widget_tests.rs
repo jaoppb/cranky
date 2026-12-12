@@ -10,7 +10,7 @@ use cranky_events::state::mpris::{
     MprisState, PlaybackStatus, PlayerName, PlayerState, TrackArtist, TrackName,
 };
 use cranky_module_runtime::ports::BarView;
-use cranky_primitives::{BarName, Edge, ModuleOptions};
+use cranky_primitives::{BarName, Edge, FunctionName, ModuleOptions};
 use cranky_render::vdom::domain::{UiAction, VNode};
 use std::collections::HashMap;
 
@@ -138,5 +138,57 @@ fn test_the_horizontal_mpris_keeps_its_buttons_and_the_empty_state_is_the_same()
         let vertical = render_mpris(engine, &empty, &vertical_bar(Edge::Left));
         assert!(horizontal.children().is_empty(), "{engine}");
         assert_eq!(shape(&horizontal), shape(&vertical), "{engine}");
+    }
+}
+
+/// A hub with the players `org.a` (named `Alpha`) and `org.b` (named `Beta`), both playing.
+fn hub_with_two_players() -> SignalHub {
+    let players = ["a", "b"].map(|key| {
+        let name = if key == "a" { "Alpha" } else { "Beta" };
+        let mut player = PlayerState::new(PlayerName::new(name));
+        player.set_status(PlaybackStatus::Playing);
+        (format!("org.{key}"), player)
+    });
+    let hub = SignalHub::new(Config::default());
+    let state = MprisState::new(None, HashMap::from(players));
+    hub.mpris_tx().send(state).unwrap();
+    hub
+}
+
+/// The `playerctl` target of the play/pause button of `tree`.
+fn play_pause_player(tree: &VNode) -> String {
+    let button = tree
+        .children()
+        .iter()
+        .find(|node| format!("{:?}", node.class_names()).contains("btn-play"))
+        .expect("a play/pause button");
+    left_click_command(button)
+}
+
+/// The cycle buttons switch the player the controls talk to, and wrap around, in both engines.
+#[test]
+fn test_the_mpris_cycle_buttons_switch_and_wrap_the_active_player_lua_and_rhai() {
+    let top = BarView::new(BarName::new("top").unwrap(), Edge::Top, 30);
+    let hub = hub_with_two_players();
+    for engine in ["lua", "rhai"] {
+        let mut module = init_in_bar(("mpris", engine), ModuleOptions::default(), &top);
+        let signals = module.subscriptions().to_vec();
+        module.refresh(&hub, &signals);
+        let player = |module: &dyn cranky_module_runtime::ports::AnyModulePort| {
+            play_pause_player(&render_in_bar(module, &top))
+        };
+        assert_eq!(
+            player(module.as_ref()),
+            "playerctl --player=org.a play-pause"
+        );
+        for (function, expected) in [
+            ("cycle_next", "org.b"),
+            ("cycle_next", "org.a"),
+            ("cycle_prev", "org.b"),
+        ] {
+            module.call_function(&FunctionName::new(function)).unwrap();
+            let command = format!("playerctl --player={expected} play-pause");
+            assert_eq!(player(module.as_ref()), command, "{engine} {function}");
+        }
     }
 }
