@@ -10,5 +10,5 @@ pub use pointer::{
     InteractionEvent, PointerButton, PointerEvent, PointerSerial, ScrollAxis, ScrollDelta,
     SurfaceKind, SurfaceLifecycleEvent,
 };
-pub use router::{PointerInbox, PointerMessage, PointerRouter};
+pub use router::{InboxMessage, PointerInbox, PointerMessage, PointerRouter};
 pub use window::{WindowAddress, WindowManagerEvent, WindowTitle};

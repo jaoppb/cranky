@@ -60,11 +60,10 @@ pub(super) fn route(
 pub(super) fn send(state: &WaylandState, target: &PointerTarget, event: PointerEvent) {
     let (id, monitor, _) = target;
     tracing::debug!(module = %id, monitor = %monitor, ?event, "Forwarding pointer event");
-    let _ =
-        state
-            .hub
-            .pointer_router()
-            .send((*id, monitor.clone(), InteractionEvent::Pointer(event)));
+    state
+        .hub
+        .pointer_router()
+        .send(*id, (monitor.clone(), InteractionEvent::Pointer(event)));
 }
 
 /// The pointer's surface-local logical position.

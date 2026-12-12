@@ -129,13 +129,13 @@ mod tests {
             let leave = PointerEvent::PointerLeave {
                 surface: SurfaceKind::Bar,
             };
-            let sent = hub.pointer_router().send((
-                ModuleId::new(1),
+            let expected = (
                 MonitorId::new("1"),
                 crate::core::InteractionEvent::Pointer(leave),
-            ));
-            assert!(sent);
-            assert!(inbox.recv().await.is_some());
+            );
+            hub.pointer_router()
+                .send(ModuleId::new(1), expected.clone());
+            assert_eq!(inbox.recv().await, Some(expected));
         });
     }
 

@@ -212,11 +212,11 @@ fn notify_dismissed(state: &WaylandState, kind: &FloatingKind) {
         FloatingKind::Panel(target) => (target, SurfaceLifecycleEvent::PanelDismissed),
         FloatingKind::Tooltip => return,
     };
-    let _ = state.hub.pointer_router().send((
-        target.module_id(),
+    let message = (
         target.monitor_id().clone(),
         InteractionEvent::Lifecycle(event),
-    ));
+    );
+    state.hub.pointer_router().send(target.module_id(), message);
 }
 
 /// Attaches the back slot at `bar_scale`, damages all of it and commits.

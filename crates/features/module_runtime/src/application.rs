@@ -591,9 +591,8 @@ mod tests {
             hub.time_tx().send(cranky_time::LocalTime::utc(0)).unwrap();
             let systray = cranky_events::state::systray::SystrayState::default();
             hub.systray_tx().send(systray).unwrap();
-            let _ = hub
-                .pointer_router()
-                .send((id, MonitorId::new("DP-1"), bar_click()));
+            hub.pointer_router()
+                .send(id, (MonitorId::new("DP-1"), bar_click()));
 
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
 
