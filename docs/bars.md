@@ -276,7 +276,6 @@ The `.bak` file is the way back: an older cranky ignores `[bar.*]` and so would 
 ## Known limits
 
 - **Dismissing by clicking away** is not supported (#256). Hyprland does not deliver the keyboard-leave event on a click, so `focus_lost` cannot be relied on; use Escape or a toggle.
-- **The Rhai systray** widget sees an empty `signals.systray` (#285); use the Lua one until it is fixed.
 - **Stacking inside one layer** is the compositor's choice; only `layer` is guaranteed.
 - **Popups embedding modules as subsurfaces** (`embed = "subsurface"`) do not render live on Hyprland 0.56.2 and older; keep `composite`.
 - **`size = "auto"`** follows the content and stops after 8 resizes in a row if the content keeps answering the bar's size with another; a warning is logged.

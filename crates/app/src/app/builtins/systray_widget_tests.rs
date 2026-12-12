@@ -55,7 +55,7 @@ fn shape(tree: &VNode) -> String {
     )
 }
 
-/// Lua only (the Rhai sync never delivers tray items): the tree of a vertical bar is the one of a
+/// The tree of a vertical bar is the one of a
 /// horizontal bar, so the layout comes from the stylesheet alone and a click still reaches the
 /// item.
 #[test]
@@ -72,8 +72,7 @@ fn test_the_vertical_and_the_horizontal_tree_of_the_systray_are_the_same() {
     }
 }
 
-/// Lua and Rhai render the same empty-state tree in a vertical bar (the Rhai sync never delivers
-/// tray items, so the empty state is all Rhai can show).
+/// Lua and Rhai render the same empty-state tree in a vertical bar.
 #[test]
 fn test_the_lua_and_the_rhai_systray_render_the_same_tree_in_a_vertical_bar() {
     let hub = SignalHub::new(Config::default());
@@ -83,6 +82,20 @@ fn test_the_lua_and_the_rhai_systray_render_the_same_tree_in_a_vertical_bar() {
         let rhai = render_systray("rhai", &hub, &bar);
         assert_eq!(texts(&lua), texts(&rhai), "{edge:?}");
         assert_eq!(shape(&lua), shape(&rhai), "{edge:?}");
+    }
+}
+
+/// Lua and Rhai render the same tree, with the item's title, for a tray item in any bar.
+#[test]
+fn test_the_lua_and_the_rhai_systray_render_the_same_tree_with_items() {
+    let hub = hub_with_chat_item();
+    let top = BarView::new(BarName::new("top").unwrap(), Edge::Top, 30);
+    for bar in [top, vertical_bar(Edge::Left), vertical_bar(Edge::Right)] {
+        let lua = render_systray("lua", &hub, &bar);
+        let rhai = render_systray("rhai", &hub, &bar);
+        assert_eq!(texts(&rhai), ["Chat"]);
+        assert_eq!(texts(&lua), texts(&rhai));
+        assert_eq!(shape(&lua), shape(&rhai));
     }
 }
 

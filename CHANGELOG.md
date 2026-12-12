@@ -52,6 +52,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Fixed
 
+- A Rhai module subscribed to `"systray"` now gets the tray items in `signals.systray` as an array, as a Lua one does; it was always empty. A signal that cannot be converted for a Rhai module is logged as an error instead of being dropped silently.
 - The bar on a monitor redraws when Hyprland's focus moves to or from it, with or without a `focused` rule, so the `:focus` look of the bar root follows the focus instead of staying highlighted.
 - A bar slide steps at most as often as the `[render]` frame limit allows: with an `Immediate` mode and an `fps_limit`, a frame callback that comes sooner than `1 / fps_limit` after the last step leaves the bar where it is, and the slide still ends on time. `Timebased` and an `Immediate` mode with no limit step on every callback, as before.
 - Popups and tooltips of a bar that a `[[bar.<name>.rule]]` moves to another edge open away from the edge it sits on, on the monitors and while the focus the rule matches, instead of from the edge the bar declares.
