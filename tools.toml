@@ -135,3 +135,7 @@ allow = ["actions/*", "nixbuild/nix-quick-install-action", "nix-community/cache-
 # non-epic parent; an epic keeps its column. `just project-cards-check --explain <issue>` shows why.
 [workflow]
 extends = "builtin:cosmo"
+
+# A release (`vX.Y.Z`) or the `Backlog` milestone of unscheduled work.
+[workflow.params]
+milestone_format = '^(v\d+\.\d+\.\d+|Backlog)$'
