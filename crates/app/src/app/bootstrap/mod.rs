@@ -126,7 +126,7 @@ fn run_bar(cli: &Cli) -> Result<(), BootError> {
         // reads its `[metrics]` settings from the hub, which still holds the
         // initial configuration: the config watcher starts below.
         let (bus, adapter_supervisor) =
-            init_secondary_adapters(&hub, &app_env, &app.active_signals()).await?;
+            init_secondary_adapters(&hub, &app_env, &app.active_signals()).await;
         app.set_adapter_supervisor(adapter_supervisor);
         app.set_control_requests(control::serve(control_endpoint));
 

@@ -3,6 +3,10 @@
 
 pub mod probe;
 
+/// The case the sandbox runs with an unreachable system bus.
+pub(crate) const UNREACHABLE_SYSTEM_BUS_CASE: &str =
+    "dbus::connects_with_an_unreachable_system_bus";
+
 use crate::cases::{Case, case};
 use crate::support::{Context, Outcome, ensure, ensure_eq, within};
 use cranky_dbus::adapters::connection::{Connected, ZbusConnectionAdapter};
@@ -18,6 +22,7 @@ use tokio_stream::StreamExt;
 pub(crate) fn cases() -> Vec<Case> {
     vec![
         case!(dbus::connects_on_both_bus_addresses),
+        case!(dbus::connects_with_an_unreachable_system_bus),
         case!(dbus::lists_an_owned_name),
         case!(dbus::calls_a_method_returning_a_variant),
         case!(dbus::rejects_a_reply_that_is_not_a_variant),
@@ -29,11 +34,8 @@ pub(crate) fn cases() -> Vec<Case> {
     ]
 }
 
-async fn adapter() -> Outcome<ZbusConnectionAdapter<Connected>> {
-    ZbusConnectionAdapter::new()
-        .connect()
-        .await
-        .context("connect the adapter")
+async fn adapter() -> ZbusConnectionAdapter<Connected> {
+    ZbusConnectionAdapter::new().connect().await
 }
 
 fn probe_destination() -> Destination {
@@ -55,7 +57,7 @@ fn probe_object() -> BusObject {
 /// Both addresses lead to the same private daemon, so this proves that both
 /// connections are made, not that they are told apart.
 async fn connects_on_both_bus_addresses() -> Outcome {
-    let adapter = adapter().await?;
+    let adapter = adapter().await;
     for bus in [BusType::Session, BusType::System] {
         let names = adapter
             .list_names(bus)
@@ -73,8 +75,33 @@ async fn connects_on_both_bus_addresses() -> Outcome {
     Ok(())
 }
 
+/// The sandbox points `DBUS_SYSTEM_BUS_ADDRESS` at a socket nobody listens on for this case (see
+/// [`UNREACHABLE_SYSTEM_BUS_CASE`]): `connect` still succeeds, the session bus works and every
+/// request on the system bus fails with `NotInitialized`.
+async fn connects_with_an_unreachable_system_bus() -> Outcome {
+    let adapter = adapter().await;
+    let names = adapter
+        .list_names(BusType::Session)
+        .await
+        .context("list names on the reachable session bus")?;
+    ensure(
+        || !names.is_empty(),
+        || "the session bus listed no names".to_string(),
+    )?;
+    let reply = adapter.list_names(BusType::System).await;
+    ensure(
+        || {
+            matches!(
+                reply,
+                Err(DbusConnectionError::NotInitialized(BusType::System))
+            )
+        },
+        || format!("expected NotInitialized for the unreachable system bus, got {reply:?}"),
+    )
+}
+
 async fn lists_an_owned_name() -> Outcome {
-    let adapter = adapter().await?;
+    let adapter = adapter().await;
     let _probe = ProbeService::start().await?;
     let names = adapter
         .list_names(BusType::Session)
@@ -99,7 +126,7 @@ async fn call(
 }
 
 async fn calls_a_method_returning_a_variant() -> Outcome {
-    let adapter = adapter().await?;
+    let adapter = adapter().await;
     let _probe = ProbeService::start().await?;
     let reply = call(&adapter, "Wrapped").await.context("call Wrapped")?;
     ensure_eq(
@@ -112,7 +139,7 @@ async fn calls_a_method_returning_a_variant() -> Outcome {
 /// Pins today's behaviour, which is a bug (#41): a reply that is not a single
 /// variant is an error. The `zbus` bump must not change this unnoticed.
 async fn rejects_a_reply_that_is_not_a_variant() -> Outcome {
-    let adapter = adapter().await?;
+    let adapter = adapter().await;
     let _probe = ProbeService::start().await?;
     // The method exists and answers: the failure below is about the reply.
     let direct: String = zbus::Connection::session()
@@ -140,7 +167,7 @@ async fn rejects_a_reply_that_is_not_a_variant() -> Outcome {
 }
 
 async fn reads_all_properties_with_their_types() -> Outcome {
-    let adapter = adapter().await?;
+    let adapter = adapter().await;
     let _probe = ProbeService::start().await?;
     let properties = adapter
         .get_all_properties(&probe_object(), &probe_interface())
@@ -176,7 +203,7 @@ fn probe_properties() -> [(&'static str, DBusValue); 5] {
 }
 
 async fn streams_property_changes() -> Outcome {
-    let adapter = adapter().await?;
+    let adapter = adapter().await;
     let probe = ProbeService::start().await?;
     let mut updates = adapter
         .subscribe_properties_changed(&probe_object())
@@ -214,7 +241,7 @@ async fn probe_change_in(changes: &mut NameChangedStream) -> Option<NameOwnerCha
 }
 
 async fn streams_name_owner_changes() -> Outcome {
-    let adapter = adapter().await?;
+    let adapter = adapter().await;
     let mut changes = adapter
         .subscribe_name_changes(BusType::Session)
         .await
@@ -246,7 +273,7 @@ fn pinged_subscription() -> DBusSubscription {
 /// A signal is only delivered when its body is a single variant (#41), so
 /// that is what the probe emits.
 async fn streams_a_signal_with_a_variant_body() -> Outcome {
-    let adapter = adapter().await?;
+    let adapter = adapter().await;
     let probe = ProbeService::start().await?;
     let mut signals = adapter
         .subscribe_signal(pinged_subscription())
@@ -270,7 +297,7 @@ async fn streams_a_signal_with_a_variant_body() -> Outcome {
 /// or the path, then `Pinged` itself. The bus keeps one sender's signals in
 /// order, so `Pinged` arriving first means none of the others was delivered.
 async fn skips_signals_that_differ_in_path_interface_or_member() -> Outcome {
-    let adapter = adapter().await?;
+    let adapter = adapter().await;
     let probe = ProbeService::start().await?;
     let mut signals = adapter
         .subscribe_signal(pinged_subscription())

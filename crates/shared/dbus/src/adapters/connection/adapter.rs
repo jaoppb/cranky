@@ -42,19 +42,17 @@ impl ZbusConnectionAdapter<Disconnected> {
 
     /// Connects to `DBus` session and system buses.
     ///
-    /// # Errors
-    ///
-    /// Never returns an error today: a bus that cannot be reached is logged and left unset, and
-    /// calls on it fail later with `DbusConnectionError::NotInitialized`.
-    pub async fn connect(self) -> Result<ZbusConnectionAdapter<Connected>, DbusConnectionError> {
+    /// Never fails: a bus that cannot be reached is logged and left unset, and calls on it fail
+    /// later with `DbusConnectionError::NotInitialized`, so a bar with no bus still boots.
+    pub async fn connect(self) -> ZbusConnectionAdapter<Connected> {
         let session_conn = open_bus(BusType::Session).await.or(self.session_conn);
         let system_conn = open_bus(BusType::System).await.or(self.system_conn);
 
-        Ok(ZbusConnectionAdapter {
+        ZbusConnectionAdapter {
             session_conn,
             system_conn,
             _state: PhantomData,
-        })
+        }
     }
 }
 

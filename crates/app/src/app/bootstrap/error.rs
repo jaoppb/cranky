@@ -3,7 +3,6 @@ use crate::app::cli::{CliError, EjectError, MigrateError};
 use crate::app::state::AppError;
 use cranky_config::adapters::ConfigAdapterError;
 use cranky_control::adapters::{ClientError, EndpointError};
-use cranky_dbus::ports::DbusConnectionError;
 use cranky_env::domain::InstanceNameError;
 use cranky_env::ports::EnvironmentError;
 use cranky_wayland::ports::DisplayServerError;
@@ -43,10 +42,6 @@ pub enum BootError {
     /// The Wayland connection could not be set up.
     #[error(transparent)]
     DisplayServer(#[from] DisplayServerError),
-    /// The `DBus` connection failed; not produced today, because `ZbusConnectionAdapter::connect`
-    /// logs an unreachable bus and carries on.
-    #[error("DBus connection required: {0}")]
-    DbusConnection(DbusConnectionError),
     /// The module script directories could not be watched.
     #[error(transparent)]
     ScriptWatcher(#[from] ScriptWatchError),
