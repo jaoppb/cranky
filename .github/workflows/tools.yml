@@ -56,20 +56,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The rule that every issue is a card of the board is audited only
-          # locally, by a bare `just issues-check`: nothing in CI adds the
-          # cards. The audit still reads the board whenever tools.toml names
-          # it, which the workflow token can do only while the board is public.
+          # The audit reads the board, which the workflow token can do only
+          # while the board is public; an issue that is not a card of it
+          # (`not-in-project`) fails the job until `just project-cards-sync`
+          # or the board's own workflow adds it.
           - recipe: issues-check
-            args: --no-membership
           # GitHub hides the merge settings from a read-only token, and
           # `tools` then assumes its defaults, which are the values
           # tools.toml declares: here that part would pass without checking
           # anything. A bare `just repo-check`, run locally by someone who
           # may push, audits the settings and the Project title as well; the
           # title stays local by choice, with the rest of the board.
-          - recipe: repo-check
-            args: --labels --milestones
+          - recipe: repo-labels-check
+          - recipe: repo-milestones-check
     steps:
       - uses: actions/checkout@v7
 

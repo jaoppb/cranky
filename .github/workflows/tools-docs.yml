@@ -52,7 +52,7 @@ jobs:
           primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'rust-toolchain.toml') }}
           save: false
 
-      - name: Run just repo-check --labels --milestones
-        run: nix develop -c just repo-check --labels --milestones
+      - name: Run just repo-labels-check and repo-milestones-check
+        run: nix develop -c just repo-labels-check && nix develop -c just repo-milestones-check
         env:
           GH_TOKEN: ${{ github.token }}

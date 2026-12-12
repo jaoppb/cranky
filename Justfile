@@ -138,10 +138,20 @@ analyze-profile *args:
 issues-check *args:
     tools issues check {{args}}
 
-# Check that the GitHub labels, milestones, merge settings and Project title match tools.toml, or only the parts named, e.g. --labels (needs gh authentication with push access to see the settings and, while the board is private, the read:project scope for the title)
+# Check that the GitHub labels, milestones, merge settings and rulesets match tools.toml (needs gh authentication with push access to see the settings)
 [group('repo')]
 repo-check *args:
     tools repo check {{args}}
+
+# Check only the GitHub labels against tools.toml
+[group('repo')]
+repo-labels-check *args:
+    tools repo labels check {{args}}
+
+# Check only the GitHub milestones against tools.toml
+[group('repo')]
+repo-milestones-check *args:
+    tools repo milestones check {{args}}
 
 # Audit the `uses:` references of the workflows against [actions] of tools.toml (needs gh authentication or GH_TOKEN)
 [group('repo')]
