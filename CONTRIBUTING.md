@@ -26,7 +26,7 @@ To see a change to a widget or style without rebuilding, start the bar with `jus
 
 ### GitHub access for the audit recipes
 
-`just issues-check`, `just repo-check` and `just project-check` read GitHub through `gh`, so run `gh auth login` first. `just repo-check` also audits the merge settings, which only an account with push access can see. `just project-sync` writes to the Project board and needs the `project` scope: `gh auth refresh -s project`. A contributor without that scope can skip these recipes; the maintainer runs them.
+`just issues-check`, `just repo-check`, `just project-cards-check`, `just project-settings-check` and `just actions-check` read GitHub through `gh`, so run `gh auth login` first. `just repo-check` also audits the merge settings, which only an account with push access can see. `just project-cards-sync` and `just project-settings-sync` write to the Project board and need the `project` scope: `gh auth refresh -s project`. A contributor without that scope can skip these recipes; the maintainer runs them.
 
 ## Before you push
 
@@ -60,8 +60,11 @@ Epic cards are never moved by the sync; they are moved by hand.
 
 Nothing in CI moves the cards. The maintainer runs, locally:
 
-- `just project-check`, which prints the moves the cards need and the frozen cards, and writes nothing. `just project-check --explain <issue>` shows why a card stays where it is.
-- `just project-sync`, which writes the moves.
+- `just project-cards-check`, which prints the moves the cards need and the frozen cards, and writes nothing. `just project-cards-check --explain <issue>` shows why a card stays where it is.
+- `just project-cards-sync`, which writes the moves.
+- `just project-settings-check` and `just project-settings-sync`, which compare and apply the Project's title, visibility and fields (Status, Priority, Effort) declared in `tools.toml`.
+
+The branch ruleset `main` (the 11 required checks) is declared under `[github.rulesets]` and applied by the maintainer with `tools repo rulesets sync`; `just repo-check` reports drift. `just actions-check` audits the pins of the workflows and runs as part of `just workflows-check`.
 
 A local `just issues-check` also reports an issue missing from the board. CI's run skips that rule, because nothing in CI adds cards.
 

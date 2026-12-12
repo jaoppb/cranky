@@ -97,7 +97,7 @@ Generate implementation code from a structured SPDD prompt (a REASONS Canvas). F
    If a failure cannot be fixed without deviating from the canvas, stop and propose a `/spdd-prompt-update`.
 
 8. **Report**: the work item and the canvas, the files created or changed and their responsibilities, any deviations or assumptions, the `just check` result, and the Definition of Done checklist (pass or fail per item).
-   **Board:** after the pull request opens, and again after the merge, run `just project-check`, then `just project-sync` (it needs the `project` scope: `gh auth refresh -s project`).
+   **Board:** after the pull request opens, and again after the merge, run `just project-cards-check`, then `just project-cards-sync` (it needs the `project` scope: `gh auth refresh -s project`).
    The pull request body names the issue with `Closes #<n>`.
 
 ## Review and iteration loop

@@ -32,7 +32,7 @@ The analysis is written into the issue body under one `## Analysis` heading, nev
 
    **Size gate** (`AGENTS.md` "SPDD"). SPDD is for issues whose Effort on the Project board is 5 or more. Read the size: `gh project item-list 7 --owner jaoppb --limit 1000 --format json`, then the `effort` of the item whose `content.number` is `<n>`. If the size is below the threshold, is not set, or cannot be read, stop with one short message that says which case applies (together with the exemption question when both apply), and ask "Continue anyway?". Never refuse and never print a token. On yes, continue; on no, stop and change nothing.
 
-   **Board.** Remind the user to move the issue's card to In progress by hand on the Project board (https://github.com/users/jaoppb/projects/7): no `just project-sync` rule moves a card there yet (#97).
+   **Board.** Remind the user to move the issue's card to In progress by hand on the Project board (https://github.com/users/jaoppb/projects/7): no `just project-cards-sync` rule moves a card there yet (#97).
 
 1. **Read the requirement**
 

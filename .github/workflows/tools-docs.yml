@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install Nix
-        uses: nixbuild/nix-quick-install-action@v35
+        uses: nixbuild/nix-quick-install-action@v36
 
       # Read-only: the cache is the devShell's store, saved by ci.yml on `main`.
       - name: Restore the Nix store

@@ -79,9 +79,9 @@ loc-check:
 deps-check:
     cargo deny check
 
-# Lint the GitHub workflows and their shell scripts (requires actionlint and shellcheck)
+# Lint the GitHub workflows and their shell scripts, then audit their `uses:` references against [actions] of tools.toml (requires actionlint and shellcheck; the audit reads GitHub through gh, so it needs the network and gh authentication or GH_TOKEN)
 [group('quality')]
-workflows-check:
+workflows-check: actions-check
     @command -v shellcheck >/dev/null || { echo "shellcheck not found: actionlint would skip the shell checks" >&2; exit 1; }
     actionlint
 
@@ -143,15 +143,30 @@ issues-check *args:
 repo-check *args:
     tools repo check {{args}}
 
+# Audit the `uses:` references of the workflows against [actions] of tools.toml (needs gh authentication or GH_TOKEN)
+[group('repo')]
+actions-check *args:
+    tools actions check {{args}}
+
 # Print the Status moves the Project cards need and the frozen cards, writing nothing; exits 1 when there are any (needs gh authentication, with the read:project scope while the board is private)
 [group('repo')]
-project-check *args:
+project-cards-check *args:
     tools project cards check {{args}}
 
 # Write the planned Status moves to the Project (needs gh authentication with the project scope)
 [group('repo')]
-project-sync:
+project-cards-sync:
     tools project cards sync
+
+# Check that the Project's title, visibility and fields match tools.toml, writing nothing (needs gh authentication, with the read:project scope while the board is private)
+[group('repo')]
+project-settings-check *args:
+    tools project settings check {{args}}
+
+# Apply the Project's title, visibility and fields declared in tools.toml (needs gh authentication with the project scope)
+[group('repo')]
+project-settings-sync:
+    tools project settings sync
 
 # Install git hooks with Lefthook
 [group('setup')]
