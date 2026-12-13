@@ -65,10 +65,11 @@ fn test_lua_sys_monitors_list_find_and_focus() {
         for _, monitor in ipairs(sys.monitors.all()) do ids[#ids + 1] = monitor.id end
         return table.concat(ids, ",") .. "|" .. sys.monitors.focused().id .. "|"
             .. sys.monitors.current().id .. "|" .. sys.monitors.get("DP-1").id .. "|"
-            .. tostring(sys.monitors.get("HDMI-A-1"))
+            .. tostring(sys.monitors.get("HDMI-A-1")) .. "|" .. sys.monitors.by_name("DP-2").id
+            .. "|" .. tostring(sys.monitors.by_name("X"))
     "#;
     let summary: String = lua.load(script).eval().unwrap();
-    assert_eq!(summary, "DP-1,DP-2|DP-2|DP-2|DP-1|nil");
+    assert_eq!(summary, "DP-1,DP-2|DP-2|DP-2|DP-1|nil|DP-2|nil");
 }
 
 #[test]
@@ -76,10 +77,11 @@ fn test_lua_sys_monitors_without_raw_monitors_are_empty() {
     let lua = api_state();
     let script = r#"
         return #sys.monitors.all() .. "|" .. tostring(sys.monitors.focused()) .. "|"
-            .. tostring(sys.monitors.current()) .. "|" .. tostring(sys.monitors.get("DP-1"))
+            .. tostring(sys.monitors.current()) .. "|" .. tostring(sys.monitors.get("DP-1")) .. "|"
+            .. tostring(sys.monitors.by_name("DP-1"))
     "#;
     let summary: String = lua.load(script).eval().unwrap();
-    assert_eq!(summary, "0|nil|nil|nil");
+    assert_eq!(summary, "0|nil|nil|nil|nil");
 }
 
 #[test]

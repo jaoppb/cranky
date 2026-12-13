@@ -41,14 +41,14 @@ fn env_value(key: &str) -> Dynamic {
     env_var(key).map_or(Dynamic::UNIT, Dynamic::from)
 }
 
-/// Registers the `sys.monitors` lookups `all`, `current`, `focused` and `by_name`.
+/// Registers the `sys.monitors` lookups `all`, `focused`, `current`, `get` and `by_name`.
 fn register_rhai_monitors(engine: &mut Engine) {
     engine.register_fn("all", |target: rhai::Map| all_monitors(&target));
-    engine.register_fn(
-        "current",
-        |_target: rhai::Map, cur: rhai::Map| -> rhai::Map { cur },
-    );
     engine.register_fn("focused", |target: rhai::Map| focused_monitor(&target));
+    engine.register_fn("current", |target: rhai::Map| focused_monitor(&target));
+    engine.register_fn("get", |target: rhai::Map, key: String| {
+        monitor_by_id(&target, &key)
+    });
     engine.register_fn("by_name", |target: rhai::Map, name: String| {
         monitor_by_name(&target, &name)
     });
@@ -71,6 +71,26 @@ fn focused_monitor(target: &rhai::Map) -> Dynamic {
             map.get("is_focused")
                 .and_then(|value| value.clone().try_cast::<bool>())
                 .unwrap_or(false)
+        })
+        .map_or(Dynamic::UNIT, Dynamic::from)
+}
+
+/// `sys.monitors.get(id)`: the first listed monitor with the id `id`, or unit.
+///
+/// The function is registered for every map, so a map without a monitor list keeps the built-in
+/// `get`: the value under `key`, or unit.
+fn monitor_by_id(target: &rhai::Map, key: &str) -> Dynamic {
+    if !target.contains_key("_list") {
+        return target.get(key).cloned().unwrap_or(Dynamic::UNIT);
+    }
+    all_monitors(target)
+        .into_iter()
+        .filter_map(Dynamic::try_cast::<rhai::Map>)
+        .find(|map| {
+            map.get("id")
+                .and_then(|value| value.clone().try_cast::<String>())
+                .as_deref()
+                == Some(key)
         })
         .map_or(Dynamic::UNIT, Dynamic::from)
 }
