@@ -3,7 +3,7 @@
 //! They read the signals named by a string in its `metadata()`, the bus a `DBus` subscription
 //! names and the style sheet a module falls back to, and publish the `signals.time` table.
 use cranky_config::domain::Visibility;
-use cranky_dbus::domain::BusType;
+use cranky_dbus::domain::{BusType, DBusSubscription, Destination, Interface, Member, Path};
 use cranky_events::signals::{BarStatesMap, SignalKind};
 use cranky_render::styling::domain::StyleSheetName;
 use cranky_time::LocalTime;
@@ -28,6 +28,64 @@ pub(in crate::adapters) fn bus_type_named(name: Option<&str>) -> BusType {
         BusType::System
     } else {
         BusType::Session
+    }
+}
+
+/// The `DBus` subscription a script table describes, read through `field`, if its `type` is
+/// `"dbus"`; `field` gives a table field as a string, when it is one.
+pub(in crate::adapters) fn dbus_subscription_from(
+    field: impl Fn(&str) -> Option<String>,
+) -> Option<DBusSubscription> {
+    if field("type").as_deref() != Some("dbus") {
+        return None;
+    }
+    let bus = bus_type_named(field("bus").as_deref());
+    Some(
+        DBusSubscription::new(bus)
+            .with_destination(field("destination").map(Destination::new))
+            .with_path(field("path").map(Path::new))
+            .with_interface(field("interface").map(Interface::new))
+            .with_member(field("member").map(Member::new)),
+    )
+}
+
+/// What a script's `metadata()` subscribes to: the signals it names, and the `DBus` ones it
+/// describes (each of which also subscribes to the `DBus` signal).
+#[derive(Debug, Default)]
+pub(in crate::adapters) struct SubscriptionSet {
+    signals: Vec<SignalKind>,
+    dbus: Vec<DBusSubscription>,
+}
+
+impl SubscriptionSet {
+    /// Subscribes to the signal `name` names; an unknown name is ignored.
+    pub(in crate::adapters) fn add_named(&mut self, name: &str) {
+        self.signals.extend(signal_kind_named(name));
+    }
+
+    /// Subscribes to `subscription`, and to the `DBus` signal.
+    pub(in crate::adapters) fn add_dbus(&mut self, subscription: DBusSubscription) {
+        self.signals.push(SignalKind::DBus);
+        self.dbus.push(subscription);
+    }
+
+    /// Subscribes to the signal `name` names when there is a name.
+    pub(in crate::adapters) fn extend_named(&mut self, name: Option<&str>) {
+        if let Some(name) = name {
+            self.add_named(name);
+        }
+    }
+
+    /// Subscribes to `subscription` when there is one.
+    pub(in crate::adapters) fn extend_dbus(&mut self, subscription: Option<DBusSubscription>) {
+        if let Some(subscription) = subscription {
+            self.add_dbus(subscription);
+        }
+    }
+
+    /// The signals and the `DBus` subscriptions, in the order they were added.
+    pub(in crate::adapters) fn into_parts(self) -> (Vec<SignalKind>, Vec<DBusSubscription>) {
+        (self.signals, self.dbus)
     }
 }
 
@@ -112,5 +170,47 @@ impl<'time> TimeTable<'time> {
             minute: time.minute(),
             second: time.second(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fields(pairs: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
+        move |key| {
+            pairs
+                .iter()
+                .find(|(name, _)| *name == key)
+                .map(|(_, value)| (*value).to_string())
+        }
+    }
+
+    #[test]
+    fn test_dbus_subscription_needs_the_dbus_type_and_defaults_to_the_session_bus() {
+        assert!(dbus_subscription_from(fields(&[("bus", "system")])).is_none());
+        assert!(dbus_subscription_from(fields(&[("type", "other")])).is_none());
+        let session = dbus_subscription_from(fields(&[("type", "dbus"), ("path", "/a")])).unwrap();
+        assert_eq!(
+            session,
+            DBusSubscription::new(BusType::Session).with_path(Some(Path::new("/a".to_string())))
+        );
+        let system = dbus_subscription_from(fields(&[("type", "dbus"), ("bus", "system")]));
+        assert_eq!(system, Some(DBusSubscription::new(BusType::System)));
+    }
+
+    #[test]
+    fn test_subscription_set_keeps_named_signals_and_dbus_in_order() {
+        let mut set = SubscriptionSet::default();
+        set.add_named("time");
+        set.add_named("nonsense");
+        set.add_dbus(DBusSubscription::new(BusType::Session));
+        set.add_named("mpris");
+        let (signals, dbus) = set.into_parts();
+        assert_eq!(
+            signals,
+            [SignalKind::Time, SignalKind::DBus, SignalKind::Mpris]
+        );
+        assert_eq!(dbus.len(), 1);
     }
 }

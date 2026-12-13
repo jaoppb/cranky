@@ -1,9 +1,9 @@
 use super::api::RhaiScript;
 use crate::adapters::shared::subscriptions::{
-    bus_type_named, signal_kind_named, with_default_style,
+    SubscriptionSet, dbus_subscription_from, with_default_style,
 };
 use cranky_config::domain::{ModuleConfig, RootConfig};
-use cranky_dbus::domain::{DBusSubscription, Destination, Interface, Member, Path};
+use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::SignalKind;
 use cranky_module_runtime::ports::ModuleInitError;
 use cranky_render::styling::domain::StyleSheetName;
@@ -72,36 +72,18 @@ fn array_field(map: &rhai::Map, key: &str) -> Option<rhai::Array> {
         .and_then(|value| value.clone().try_cast::<rhai::Array>())
 }
 
-/// The `DBus` subscription `map` describes, if its `type` is `"dbus"`.
-fn parse_dbus_subscription(map: &rhai::Map) -> Option<DBusSubscription> {
-    if string_field(map, "type").as_deref() != Some("dbus") {
-        return None;
-    }
-    let bus = bus_type_named(string_field(map, "bus").as_deref());
-    Some(
-        DBusSubscription::new(bus)
-            .with_destination(string_field(map, "destination").map(Destination::new))
-            .with_path(string_field(map, "path").map(Path::new))
-            .with_interface(string_field(map, "interface").map(Interface::new))
-            .with_member(string_field(map, "member").map(Member::new)),
-    )
-}
-
-fn parse_subscriptions_array(
-    subs: &rhai::Array,
-    result: &mut Vec<SignalKind>,
-    dbus_subs: &mut Vec<DBusSubscription>,
-) {
+fn parse_subscriptions_array(subs: &rhai::Array) -> SubscriptionSet {
+    let mut set = SubscriptionSet::default();
     for sub in subs {
         if let Some(signal_name) = sub.clone().try_cast::<String>() {
-            result.extend(signal_kind_named(&signal_name));
+            set.add_named(&signal_name);
         } else if let Some(map) = sub.clone().try_cast::<rhai::Map>()
-            && let Some(dbus_sub) = parse_dbus_subscription(&map)
+            && let Some(subscription) = dbus_subscription_from(|key| string_field(&map, key))
         {
-            result.push(SignalKind::DBus);
-            dbus_subs.push(dbus_sub);
+            set.add_dbus(subscription);
         }
     }
+    set
 }
 
 /// The valid style sheet names among the strings of `styles_arr`.
@@ -117,21 +99,21 @@ pub(super) fn evaluate_metadata(
     script: &mut RhaiScript<'_>,
     module_name: &str,
 ) -> (Vec<SignalKind>, Vec<DBusSubscription>, Vec<StyleSheetName>) {
-    let mut subs = Vec::new();
-    let mut dbus_subs = Vec::new();
+    let mut set = SubscriptionSet::default();
     let mut styles = Vec::new();
 
     let (engine, scope, ast) = script.parts();
     if let Ok(meta) = engine.call_fn::<rhai::Map>(scope, ast, "metadata", ()) {
         if let Some(subs_arr) = array_field(&meta, "subscriptions") {
-            parse_subscriptions_array(&subs_arr, &mut subs, &mut dbus_subs);
+            set = parse_subscriptions_array(&subs_arr);
         }
         if let Some(styles_arr) = array_field(&meta, "styles") {
             styles = parse_styles_array(styles_arr);
         }
     } else if let Ok(subs_arr) = engine.call_fn::<rhai::Array>(scope, ast, "subscriptions", ()) {
-        parse_subscriptions_array(&subs_arr, &mut subs, &mut dbus_subs);
+        set = parse_subscriptions_array(&subs_arr);
     }
 
+    let (subs, dbus_subs) = set.into_parts();
     (subs, dbus_subs, with_default_style(styles, module_name))
 }
