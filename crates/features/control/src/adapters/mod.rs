@@ -4,9 +4,11 @@ mod client;
 mod connection;
 mod error;
 mod paths;
+mod persistent;
 mod server;
 
 pub use client::{request, send};
 pub use error::{ClientError, EndpointError};
 pub use paths::ControlPaths;
+pub use persistent::PersistentClient;
 pub use server::ControlEndpoint;

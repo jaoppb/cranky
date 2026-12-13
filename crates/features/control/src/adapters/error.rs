@@ -71,6 +71,12 @@ pub enum ClientError {
         /// The socket.
         path: PathBuf,
     },
+    /// The bar closed the connection.
+    #[error("the cranky instance on {path} closed the connection")]
+    Closed {
+        /// The socket.
+        path: PathBuf,
+    },
     /// The bar understood the command and refused it.
     #[error("the cranky instance refused the command: {0}")]
     Rejected(ErrorReply),

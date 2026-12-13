@@ -9,6 +9,7 @@
 //! are told apart from replies by their `event` key.
 use crate::domain::{
     ControlCommand, ErrorCode, ErrorReply, Reply, command_of, parse_line, reply_value,
+    request_value,
 };
 use serde_json::{Value, json};
 
@@ -99,6 +100,29 @@ pub fn encode_reply_to(reply: &Reply, id: Option<&Value>) -> String {
     format!("{value}\n")
 }
 
+/// The request line for `command` carrying `id`, newline included, for a client that keeps the
+/// connection open and matches replies by it.
+#[must_use]
+pub fn encode_request_with_id(command: &ControlCommand, id: u64) -> String {
+    let mut value = request_value(command);
+    if let Some(object) = value.as_object_mut() {
+        object.insert("id".to_owned(), json!(id));
+    }
+    format!("{value}\n")
+}
+
+/// The request line that subscribes the connection to `topics`, carrying `id`, newline included.
+#[must_use]
+pub fn encode_subscribe(topics: &[String], id: u64) -> String {
+    let request = json!({
+        "v": 1,
+        "cmd": SUBSCRIBE_CMD,
+        "args": { "topics": topics },
+        "id": id,
+    });
+    format!("{request}\n")
+}
+
 /// Something that happened in the bar, which subscribed connections hear about.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ControlEvent {
@@ -114,6 +138,21 @@ pub enum ControlEvent {
 }
 
 impl ControlEvent {
+    /// The event `value` names, or `None` for an event this version does not know or whose data
+    /// does not have the documented shape.
+    #[must_use]
+    pub fn from_value(value: &Value) -> Option<Self> {
+        if value.get("event")?.as_str()? != "bar.visibility" {
+            return None;
+        }
+        let data = value.get("data")?;
+        Some(Self::BarVisibility {
+            bar: data.get("bar")?.as_str()?.to_owned(),
+            output: data.get("output")?.as_str()?.to_owned(),
+            visible: data.get("visible")?.as_bool()?,
+        })
+    }
+
     /// The event line, newline included.
     #[must_use]
     pub fn encode(&self) -> String {
@@ -129,6 +168,42 @@ impl ControlEvent {
         };
         format!("{value}\n")
     }
+}
+
+/// An event line as a client received it: the text as the bar wrote it and, when this version
+/// knows the event, what it says.
+///
+/// A newer bar may send events this version does not know; they stay readable through
+/// [`Event::raw`], so a client can pass them on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Event {
+    raw: String,
+    known: Option<ControlEvent>,
+}
+
+impl Event {
+    /// The line as the bar wrote it, without its newline.
+    #[must_use]
+    pub fn raw(&self) -> &str {
+        &self.raw
+    }
+
+    /// The event, or `None` when this version does not know it.
+    #[must_use]
+    pub const fn known(&self) -> Option<&ControlEvent> {
+        self.known.as_ref()
+    }
+}
+
+/// The event a `line` carries; `None` when the line is not an event (it has no `event` key).
+#[must_use]
+pub fn decode_event(line: &[u8]) -> Option<Event> {
+    let value: Value = serde_json::from_slice(line).ok()?;
+    value.get("event")?;
+    Some(Event {
+        raw: String::from_utf8_lossy(line).trim_end().to_owned(),
+        known: ControlEvent::from_value(&value),
+    })
 }
 
 #[cfg(test)]
@@ -233,5 +308,54 @@ mod tests {
                    "data": {"bar": "main", "output": "DP-1", "visible": false}})
         );
         assert!(event.encode().ends_with('\n'));
+    }
+
+    #[test]
+    fn test_an_encoded_event_decodes_back_to_itself() {
+        let event = ControlEvent::BarVisibility {
+            bar: "main".to_owned(),
+            output: "DP-1".to_owned(),
+            visible: true,
+        };
+        let decoded = decode_event(event.encode().as_bytes()).unwrap();
+        assert_eq!(decoded.known(), Some(&event));
+        assert_eq!(decoded.raw(), event.encode().trim_end());
+    }
+
+    #[test]
+    fn test_an_event_this_version_lacks_is_kept_raw() {
+        for line in [
+            r#"{"event":"clock.tick","data":{}}"#,
+            r#"{"event":"bar.visibility","data":{"bar":"main"}}"#,
+        ] {
+            let decoded = decode_event(line.as_bytes()).unwrap();
+            assert_eq!(decoded.known(), None, "{line}");
+            assert_eq!(decoded.raw(), line);
+        }
+    }
+
+    #[test]
+    fn test_a_reply_is_not_an_event() {
+        assert_eq!(decode_event(br#"{"ok":true,"id":1}"#), None);
+        assert_eq!(decode_event(b"garbage"), None);
+    }
+
+    #[test]
+    fn test_a_request_with_an_id_is_still_a_request_the_bar_reads() {
+        let line = encode_request_with_id(&ControlCommand::ModuleInstances, 7);
+        let message = decode(&line);
+        assert_eq!(message.id(), Some(&json!(7)));
+        assert_eq!(
+            message.request(),
+            &Ok(Request::Command(ControlCommand::ModuleInstances))
+        );
+    }
+
+    #[test]
+    fn test_the_subscribe_line_is_a_subscription_the_bar_reads() {
+        let line = encode_subscribe(&["bar".to_owned()], 3);
+        let message = decode(&line);
+        assert_eq!(message.id(), Some(&json!(3)));
+        assert_eq!(message.request(), &Ok(Request::Subscribe));
     }
 }
