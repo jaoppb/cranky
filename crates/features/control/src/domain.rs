@@ -260,14 +260,18 @@ struct RawArgs {
 /// The request line for `command`, newline included.
 #[must_use]
 pub fn encode_request(command: &ControlCommand) -> String {
+    format!("{}\n", request_value(command))
+}
+
+/// The JSON object of the request for `command`.
+pub(crate) fn request_value(command: &ControlCommand) -> Value {
     let args = match command {
         ControlCommand::Bar(_, selector) => bar_args(selector),
         _ => command
             .name()
             .map_or_else(|| json!({}), |name| json!({ "name": name })),
     };
-    let request = json!({ "v": VERSION, "cmd": command.wire_name(), "args": args });
-    format!("{request}\n")
+    json!({ "v": VERSION, "cmd": command.wire_name(), "args": args })
 }
 
 /// The arguments of a bar command: the lists the selector holds, left out when empty.

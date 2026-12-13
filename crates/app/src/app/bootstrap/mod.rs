@@ -58,6 +58,7 @@ pub fn run() -> Result<(), BootError> {
     match cli.command() {
         Command::Run => run_bar(&cli),
         Command::Control(command) => send_control_command(&cli, command),
+        Command::Events(topics) => run_events(&cli, topics),
         Command::Instances(format) => run_instances(&cli, *format),
         Command::Inspect(inspect) => run_inspect(&cli, *inspect),
         Command::Eject(eject) => run_eject(&cli, eject),
@@ -76,6 +77,19 @@ fn send_control_command(cli: &Cli, command: &ControlCommand) -> Result<(), BootE
     let env_adapter = cranky_env::adapters::OsEnvironmentAdapter;
     let app_env = cli.apply(env_adapter.read_environment()?)?;
     control::send_command(&app_env, command)
+}
+
+/// Streams the events of `topics` from the running bar to stdout until it goes away.
+///
+/// # Errors
+///
+/// Returns a [`BootError`] when the environment cannot be read, no bar listens on the
+/// instance's socket, the bar refuses the topics or closes the connection, or stdout cannot be
+/// written.
+fn run_events(cli: &Cli, topics: &[String]) -> Result<(), BootError> {
+    let env_adapter = cranky_env::adapters::OsEnvironmentAdapter;
+    let app_env = cli.apply(env_adapter.read_environment()?)?;
+    control::stream_events(&app_env, topics)
 }
 
 /// Asks the running bar for its module instances and prints them as `format` says.

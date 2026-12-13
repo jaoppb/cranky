@@ -2,11 +2,14 @@
 //! that talk to a running bar.
 
 use super::BootError;
-use cranky_control::adapters::{ControlEndpoint, ControlPaths, request, send};
+use cranky_control::adapters::{
+    ClientError, ControlEndpoint, ControlPaths, PersistentClient, request, send,
+};
 use cranky_control::domain::{ControlCommand, ControlRequest};
 use cranky_control::instances::Answer;
-use cranky_control::messages::ControlEvent;
+use cranky_control::messages::{ControlEvent, Event};
 use cranky_env::domain::AppEnvironment;
+use std::io::Write;
 use tokio::sync::{broadcast, mpsc};
 
 /// How many commands from clients wait for the application; more are answered `busy`.
@@ -79,4 +82,98 @@ pub(super) fn request_answer(
     command: &ControlCommand,
 ) -> Result<Answer, BootError> {
     Ok(request(&paths_of(app_env)?, command)?)
+}
+
+/// Subscribes to `topics` on the running bar of the instance `app_env` names and writes each
+/// event it sends to stdout, one line each, until the bar goes away.
+///
+/// # Errors
+///
+/// Returns a [`BootError`] when the instance name is invalid, no bar listens, the bar refuses
+/// the topics or closes the connection, or stdout cannot be written.
+pub(super) fn stream_events(app_env: &AppEnvironment, topics: &[String]) -> Result<(), BootError> {
+    let mut client = PersistentClient::connect(&paths_of(app_env)?)?;
+    client.subscribe(topics)?;
+    let mut stdout = std::io::stdout().lock();
+    write_events(|| client.next_event(), &mut stdout)
+}
+
+/// Writes every event `next` yields to `out` as the line the bar sent, flushed at once, until
+/// `next` fails. A closed output ends the stream without an error.
+///
+/// # Errors
+///
+/// Returns the error `next` ends with, or [`BootError::Output`] when `out` cannot be written.
+fn write_events(
+    mut next: impl FnMut() -> Result<Event, ClientError>,
+    out: &mut impl Write,
+) -> Result<(), BootError> {
+    loop {
+        let event = next()?;
+        let written = writeln!(out, "{}", event.raw()).and_then(|()| out.flush());
+        match written {
+            Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => return Ok(()),
+            Err(error) => return Err(BootError::Output(error)),
+            Ok(()) => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cranky_control::messages::decode_event;
+
+    fn event(bar: &str) -> Event {
+        let line = format!(
+            r#"{{"event":"bar.visibility","data":{{"bar":"{bar}","output":"DP-1","visible":true}}}}"#
+        );
+        decode_event(line.as_bytes()).unwrap()
+    }
+
+    /// An output that fails with `kind` on every write.
+    struct Failing(std::io::ErrorKind);
+
+    impl Write for Failing {
+        fn write(&mut self, _bytes: &[u8]) -> std::io::Result<usize> {
+            Err(self.0.into())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Err(self.0.into())
+        }
+    }
+
+    #[test]
+    fn test_each_event_is_written_as_its_line_until_the_bar_closes() {
+        let mut queue = vec![event("two"), event("one")];
+        let mut out = Vec::new();
+        let outcome = write_events(
+            || {
+                queue.pop().ok_or_else(|| ClientError::Closed {
+                    path: "bar.sock".into(),
+                })
+            },
+            &mut out,
+        );
+        assert!(matches!(
+            outcome,
+            Err(BootError::Control(ClientError::Closed { .. }))
+        ));
+        let text = String::from_utf8(out).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 2);
+        assert!(lines.first().unwrap().contains(r#""bar":"one""#));
+        assert!(lines.last().unwrap().contains(r#""bar":"two""#));
+        assert!(text.ends_with('\n'));
+    }
+
+    #[test]
+    fn test_a_closed_pipe_ends_the_stream_quietly_and_other_write_errors_fail() {
+        let next = || Ok(event("main"));
+        let quiet = write_events(next, &mut Failing(std::io::ErrorKind::BrokenPipe));
+        assert!(quiet.is_ok());
+        let loud = write_events(next, &mut Failing(std::io::ErrorKind::PermissionDenied));
+        assert!(matches!(loud, Err(BootError::Output(_))));
+    }
 }

@@ -13,6 +13,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Added
 
+- `cranky events [--topic <topic>]...` streams the running bar's events, one JSON line each (`bar.visibility` for the default `bar` topic), until interrupted, so scripts can react without polling. It exits 1 when the bar goes away and 3 when none is running. The `cranky-control` crate gains `PersistentClient`, which sends several requests on one connection and matches replies by `id`.
 - `[resolution]` in `config.toml` chooses which copy of a module script wins: `order = "layer-first"` (the default, unchanged) or `"engine-first"`, and `prefer_engine = "lua"` (default) or `"rhai"`. A pinned `engine` still wins, style sheets are unaffected, and `cranky module list` reports the order and honours the pins.
 - `docs/bars.md` is the guide to bars: every `[bar.<name>]` key and sub-table, rules, stacking, `cranky bar`, keyboard and dismissal, the script API and the CSS pseudo-classes, recipes (a bottom bar, a left sidebar, the laptop panel, a keybind, the drawer) and the move from `[root]`. The README links it and its sample config, like the bundled `config.toml`, now uses `[bar.main]`.
 - `examples/drawer/` is a worked quick-settings drawer, in Lua and in Rhai: a button in the top bar toggles a hidden overlay bar on the right edge (`visible = false`, `exclusive = false`, `size = "auto"`, a slide) with `ui.action.bar` and `signals.bars`, and Escape or the same button closes it. It is not built in: copy one of its two config directories into yours.

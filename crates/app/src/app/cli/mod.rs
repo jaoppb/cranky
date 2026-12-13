@@ -17,6 +17,7 @@ pub(in crate::app) use eject::EjectError;
 use eject::{
     config_command, module_command, parse_config, parse_module, parse_style, style_command,
 };
+use events::{events_command, parse_events};
 pub(in crate::app) use inspect::Format;
 pub(in crate::app) use inspect::Inspect;
 use inspect::{Origin, PathOrigins};
@@ -30,6 +31,7 @@ use thiserror::Error;
 mod bar;
 mod check;
 mod eject;
+mod events;
 mod inspect;
 mod instances;
 mod migrate;
@@ -42,6 +44,7 @@ const MODULE: &str = "module";
 const STYLE: &str = "style";
 const RELOAD: &str = "reload";
 const EJECT: &str = "eject";
+const EVENTS: &str = "events";
 const NAME: &str = "name";
 const CONFIG_GROUP: &str = "config";
 const LIST: &str = "list";
@@ -71,6 +74,8 @@ pub(super) enum Command {
     Run,
     /// Sends a command to the running bar of the instance, over its control socket.
     Control(ControlCommand),
+    /// Subscribes to the topics on the running bar and prints its events until interrupted.
+    Events(Vec<String>),
     /// Asks the running bar for its module instances and prints them.
     Instances(Format),
     /// Prints what the bar would load and exits; needs no Wayland session.
@@ -111,6 +116,7 @@ fn parser() -> ClapCommand {
         .subcommand(ClapCommand::new(RUN).about("Starts the bar; what `cranky` does by default"))
         .subcommand(module_group())
         .subcommand(bar_group())
+        .subcommand(events_command())
         .subcommand(style_group())
         .subcommand(config_group())
 }
@@ -432,8 +438,10 @@ fn command_of(matches: &ArgMatches) -> Result<Command, clap::Error> {
     let Some((group, matches)) = matches.subcommand() else {
         return Ok(Command::Run);
     };
-    if group == RUN {
-        return Ok(Command::Run);
+    match group {
+        RUN => return Ok(Command::Run),
+        EVENTS => return parse_events(matches),
+        _ => {}
     }
     let unknown = |name: &str| clap::Error::raw(ErrorKind::InvalidSubcommand, name.to_owned());
     let (verb, leaf) = matches.subcommand().ok_or_else(|| unknown(group))?;
