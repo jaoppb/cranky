@@ -290,6 +290,11 @@ fn bar_args(selector: &BarSelector) -> Value {
 /// `unsupported_version` for another version and `unknown_command` for a command this version
 /// lacks.
 pub fn decode_request(line: &[u8]) -> Result<ControlCommand, ErrorReply> {
+    command_of(parse_line(line)?)
+}
+
+/// The JSON value of a request line, once its version is known to be right.
+pub(crate) fn parse_line(line: &[u8]) -> Result<Value, ErrorReply> {
     let value: Value = serde_json::from_slice(line)
         .map_err(|error| ErrorReply::new(ErrorCode::BadRequest, format!("not JSON: {error}")))?;
     let version = value.get("v").and_then(Value::as_u64).ok_or_else(|| {
@@ -301,6 +306,11 @@ pub fn decode_request(line: &[u8]) -> Result<ControlCommand, ErrorReply> {
             format!("this instance speaks version {VERSION}, not {version}"),
         ));
     }
+    Ok(value)
+}
+
+/// The command a request `value` of the right version carries.
+pub(crate) fn command_of(value: Value) -> Result<ControlCommand, ErrorReply> {
     let request = RawRequest::deserialize(value)
         .map_err(|error| ErrorReply::new(ErrorCode::BadRequest, format!("bad request: {error}")))?;
     let selector = BarSelector::new(request.args.names, request.args.monitors);
@@ -315,7 +325,12 @@ pub fn decode_request(line: &[u8]) -> Result<ControlCommand, ErrorReply> {
 /// The reply line for `reply`, newline included.
 #[must_use]
 pub fn encode_reply(reply: &Reply) -> String {
-    let value = match reply {
+    format!("{}\n", reply_value(reply))
+}
+
+/// The JSON object of `reply`.
+pub(crate) fn reply_value(reply: &Reply) -> Value {
+    match reply {
         Ok(answer) => answer.data().map_or_else(
             || json!({ "ok": true }),
             |data| json!({ "ok": true, "data": data }),
@@ -324,8 +339,7 @@ pub fn encode_reply(reply: &Reply) -> String {
             "ok": false,
             "error": { "code": error.code(), "message": error.message() },
         }),
-    };
-    format!("{value}\n")
+    }
 }
 
 /// The reply a line carries; `None` when the line is not a reply.

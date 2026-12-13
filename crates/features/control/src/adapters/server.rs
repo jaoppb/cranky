@@ -1,10 +1,10 @@
 //! The control socket of a running bar: the endpoint that claims the instance, locks it and binds
-//! its socket, and the server that reads one request per connection and queues it for the bar.
+//! its socket, and the server that hands each client connection to its own task.
+use super::connection::{Channels, converse};
 use super::error::EndpointError;
 use super::paths::{ControlPaths, ensure_private};
-use crate::domain::{
-    ControlRequest, ErrorCode, ErrorReply, MAX_LINE_BYTES, Reply, decode_request, encode_reply,
-};
+use crate::domain::ControlRequest;
+use crate::messages::ControlEvent;
 use cranky_env::domain::InstanceName;
 use std::fs::{self, File, OpenOptions, Permissions, TryLockError};
 use std::io::ErrorKind;
@@ -12,12 +12,11 @@ use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::os::unix::net::{UnixListener as StdListener, UnixStream as StdStream};
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixListener;
 use tokio::net::UnixStream;
-use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot};
+use tokio::sync::{Semaphore, broadcast, mpsc};
 use tokio::task::JoinHandle;
-use tracing::{debug, warn};
+use tracing::warn;
 
 /// The mode of the socket and the lock file: only the user reads or writes them.
 const PRIVATE_FILE_MODE: u32 = 0o600;
@@ -136,119 +135,60 @@ fn bind_error(paths: &ControlPaths, source: std::io::Error) -> EndpointError {
 /// How many clients are served at once; one more is dropped without an answer.
 const MAX_CONNECTIONS: usize = 16;
 
-/// How long a client gets to send its request and receive the answer, so one that stalls cannot
-/// hold a slot.
-const CONNECTION_TIMEOUT: Duration = if cfg!(test) {
-    Duration::from_millis(300)
-} else {
-    Duration::from_secs(5)
-};
-
 /// How long to wait before accepting again after the socket failed.
 const ACCEPT_RETRY_DELAY: Duration = Duration::from_millis(100);
 
 impl ControlEndpoint {
-    /// Serves the socket on a task of its own, handing every valid request to `requests`.
+    /// Serves the socket on a task of its own, handing every valid request to `requests` and
+    /// every event sent on `events` to the clients subscribed to it.
     ///
     /// The task owns the endpoint, so the socket and the lock go when the task ends or the
     /// runtime shuts down. Must run inside the Tokio runtime.
-    pub fn serve(self, requests: mpsc::Sender<ControlRequest>) -> JoinHandle<()> {
-        tokio::spawn(accept_loop(self, requests))
+    pub fn serve(
+        self,
+        requests: mpsc::Sender<ControlRequest>,
+        events: broadcast::Sender<ControlEvent>,
+    ) -> JoinHandle<()> {
+        tokio::spawn(accept_loop(self, requests, events))
+    }
+}
+
+/// What a connection task needs: where requests go, where events come from, and the slots.
+struct Clients {
+    channels: Channels,
+    slots: Arc<Semaphore>,
+}
+
+impl Clients {
+    /// Serves `stream` on a task of its own when a slot is free, and drops it when none is.
+    fn admit(&self, stream: UnixStream) {
+        let Ok(slot) = Arc::clone(&self.slots).try_acquire_owned() else {
+            log_too_many_clients();
+            return;
+        };
+        tokio::spawn(converse(stream, self.channels.clone(), slot));
     }
 }
 
 /// Accepts connections for as long as the endpoint lives.
-async fn accept_loop(endpoint: ControlEndpoint, requests: mpsc::Sender<ControlRequest>) {
-    let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
+async fn accept_loop(
+    endpoint: ControlEndpoint,
+    requests: mpsc::Sender<ControlRequest>,
+    events: broadcast::Sender<ControlEvent>,
+) {
+    let clients = Clients {
+        channels: Channels::new(requests, events),
+        slots: Arc::new(Semaphore::new(MAX_CONNECTIONS)),
+    };
     loop {
         match endpoint.listener.accept().await {
-            Ok((stream, _address)) => admit(stream, &requests, &slots),
+            Ok((stream, _address)) => clients.admit(stream),
             Err(error) => {
                 log_accept_failed(&error);
                 tokio::time::sleep(ACCEPT_RETRY_DELAY).await;
             }
         }
     }
-}
-
-/// Serves `stream` on a task of its own when a slot is free, and drops it when none is.
-fn admit(stream: UnixStream, requests: &mpsc::Sender<ControlRequest>, slots: &Arc<Semaphore>) {
-    let Ok(slot) = Arc::clone(slots).try_acquire_owned() else {
-        log_too_many_clients();
-        return;
-    };
-    let requests = requests.clone();
-    tokio::spawn(async move {
-        converse_within_limit(stream, requests, slot).await;
-    });
-}
-
-/// Runs one conversation, giving up after [`CONNECTION_TIMEOUT`]; the slot is freed after it.
-async fn converse_within_limit(
-    stream: UnixStream,
-    requests: mpsc::Sender<ControlRequest>,
-    _slot: OwnedSemaphorePermit,
-) {
-    if tokio::time::timeout(CONNECTION_TIMEOUT, converse(stream, &requests))
-        .await
-        .is_err()
-    {
-        log_client_timed_out();
-    }
-}
-
-/// Reads one request line, answers it and closes the connection.
-async fn converse(stream: UnixStream, requests: &mpsc::Sender<ControlRequest>) {
-    let (read_half, mut write_half) = stream.into_split();
-    let reply = match read_line(read_half).await {
-        Ok(line) => answer(&line, requests).await,
-        Err(refusal) => Err(refusal),
-    };
-    let _ = write_half.write_all(encode_reply(&reply).as_bytes()).await;
-    let _ = write_half.shutdown().await;
-}
-
-/// The first line of the stream, without its line ending, read up to the size limit.
-async fn read_line(read_half: tokio::net::unix::OwnedReadHalf) -> Result<Vec<u8>, ErrorReply> {
-    let limit = u64::try_from(MAX_LINE_BYTES).unwrap_or(u64::MAX);
-    let mut reader = BufReader::new(read_half.take(limit.saturating_add(1)));
-    let mut line = Vec::new();
-    reader
-        .read_until(b'\n', &mut line)
-        .await
-        .map_err(|error| ErrorReply::new(ErrorCode::BadRequest, format!("read failed: {error}")))?;
-    if line.len() > MAX_LINE_BYTES {
-        return Err(ErrorReply::new(
-            ErrorCode::BadRequest,
-            format!("the request is longer than {MAX_LINE_BYTES} bytes"),
-        ));
-    }
-    while matches!(line.last(), Some(b'\n' | b'\r')) {
-        line.pop();
-    }
-    Ok(line)
-}
-
-/// Decodes `line` and gets the bar's answer to the command in it.
-async fn answer(line: &[u8], requests: &mpsc::Sender<ControlRequest>) -> Reply {
-    let command = decode_request(line)?;
-    let (reply_tx, reply_rx) = oneshot::channel();
-    requests
-        .try_send(ControlRequest::new(command, reply_tx))
-        .map_err(|error| match error {
-            mpsc::error::TrySendError::Full(_) => {
-                ErrorReply::new(ErrorCode::Busy, "the command queue is full, try again")
-            }
-            mpsc::error::TrySendError::Closed(_) => {
-                ErrorReply::new(ErrorCode::Busy, "the instance is shutting down")
-            }
-        })?;
-    reply_rx.await.unwrap_or_else(|_closed| {
-        Err(ErrorReply::new(
-            ErrorCode::Busy,
-            "the instance dropped the command",
-        ))
-    })
 }
 
 /// Logs that accepting a connection failed.
@@ -263,13 +203,6 @@ fn log_accept_failed(error: &std::io::Error) {
 /// Kept out of line to keep its caller under `cognitive_complexity`.
 fn log_too_many_clients() {
     warn!("control socket: too many clients at once, dropping one");
-}
-
-/// Logs that a client was cut off for being too slow.
-///
-/// Kept out of line to keep its caller under `cognitive_complexity`.
-fn log_client_timed_out() {
-    debug!("control socket: a client timed out");
 }
 
 #[cfg(test)]
@@ -406,10 +339,11 @@ mod server_tests {
     use super::*;
     use crate::adapters::{ClientError, ControlPaths, send};
     use crate::domain::ControlCommand;
+    use crate::domain::{ErrorCode, ErrorReply, MAX_LINE_BYTES, Reply};
     use crate::instances::{Answer, ModuleInstance, ModuleRole};
     use cranky_env::domain::InstanceName;
     use cranky_test_utils::{TestHome, block_on};
-    use tokio::io::AsyncReadExt;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     const RELOAD_STYLES: &[u8] = b"{\"v\":1,\"cmd\":\"style.reload\"}\n";
 
@@ -422,7 +356,8 @@ mod server_tests {
         let paths = ControlPaths::new(home.xdg_runtime_dir(), &instance);
         let endpoint = ControlEndpoint::bind(&paths, &instance).unwrap();
         let (requests_tx, requests_rx) = mpsc::channel(capacity);
-        (paths, requests_rx, endpoint.serve(requests_tx))
+        let (events_tx, _events_rx) = broadcast::channel(4);
+        (paths, requests_rx, endpoint.serve(requests_tx, events_tx))
     }
 
     /// Writes `bytes` to the socket and reads the whole answer.
@@ -430,6 +365,8 @@ mod server_tests {
         let mut stream = UnixStream::connect(paths.socket()).await.unwrap();
         // The bar may hang up on an oversized request before it is written out.
         let _ = stream.write_all(bytes).await;
+        // Closing the writing side ends the conversation once the bar has answered.
+        let _ = stream.shutdown().await;
         let mut answer = String::new();
         // A bar that drops the connection with unread input resets it: that reads as no answer.
         let _ = stream.read_to_string(&mut answer).await;

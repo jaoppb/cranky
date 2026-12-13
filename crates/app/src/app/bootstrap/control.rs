@@ -5,11 +5,15 @@ use super::BootError;
 use cranky_control::adapters::{ControlEndpoint, ControlPaths, request, send};
 use cranky_control::domain::{ControlCommand, ControlRequest};
 use cranky_control::instances::Answer;
+use cranky_control::messages::ControlEvent;
 use cranky_env::domain::AppEnvironment;
-use tokio::sync::mpsc;
+use tokio::sync::{broadcast, mpsc};
 
 /// How many commands from clients wait for the application; more are answered `busy`.
 const REQUEST_CAPACITY: usize = 16;
+
+/// How many events a subscribed client can be behind by before it is disconnected.
+const EVENT_CAPACITY: usize = 64;
 
 /// The control socket paths of the instance `app_env` names.
 ///
@@ -36,11 +40,18 @@ pub(super) fn claim_instance(app_env: &AppEnvironment) -> Result<ControlEndpoint
     Ok(ControlEndpoint::bind(&paths, &instance)?)
 }
 
-/// Starts serving `endpoint` and returns the receiver of the commands clients send.
-pub(super) fn serve(endpoint: ControlEndpoint) -> mpsc::Receiver<ControlRequest> {
+/// Starts serving `endpoint` and returns the receiver of the commands clients send, and the
+/// sender of the events subscribed clients hear.
+pub(super) fn serve(
+    endpoint: ControlEndpoint,
+) -> (
+    mpsc::Receiver<ControlRequest>,
+    broadcast::Sender<ControlEvent>,
+) {
     let (requests_tx, requests_rx) = mpsc::channel(REQUEST_CAPACITY);
-    drop(endpoint.serve(requests_tx));
-    requests_rx
+    let (events_tx, _events_rx) = broadcast::channel(EVENT_CAPACITY);
+    drop(endpoint.serve(requests_tx, events_tx.clone()));
+    (requests_rx, events_tx)
 }
 
 /// Sends `command` to the running bar of the instance `app_env` names.
