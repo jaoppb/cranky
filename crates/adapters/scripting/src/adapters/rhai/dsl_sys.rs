@@ -1,4 +1,4 @@
-use super::helpers::get_hostname;
+use crate::adapters::shared::sys::{env_var, hostname};
 use rhai::{Dynamic, Engine};
 
 macro_rules! register_rhai_log_methods {
@@ -13,10 +13,8 @@ macro_rules! register_rhai_log_methods {
 
 pub(super) fn register_rhai_sys(engine: &mut Engine) {
     // env & hostname
-    engine.register_fn("env", |_target: rhai::Map, key: String| env_var(&key));
-    engine.register_fn("hostname", |_target: rhai::Map| -> String {
-        get_hostname()
-    });
+    engine.register_fn("env", |_target: rhai::Map, key: String| env_value(&key));
+    engine.register_fn("hostname", |_target: rhai::Map| -> String { hostname() });
 
     // log
     register_rhai_log_methods!(
@@ -39,8 +37,8 @@ pub(super) fn register_rhai_sys(engine: &mut Engine) {
 }
 
 /// `sys.env(key)`: the environment variable `key`, or unit when unset.
-fn env_var(key: &str) -> Dynamic {
-    std::env::var(key).map_or(Dynamic::UNIT, Dynamic::from)
+fn env_value(key: &str) -> Dynamic {
+    env_var(key).map_or(Dynamic::UNIT, Dynamic::from)
 }
 
 /// Registers the `sys.monitors` lookups `all`, `current`, `focused` and `by_name`.

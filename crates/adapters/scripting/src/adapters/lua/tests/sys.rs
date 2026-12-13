@@ -27,14 +27,10 @@ fn test_lua_sys_env_reads_a_variable_or_nil() {
 }
 
 #[test]
-fn test_lua_sys_hostname_reads_etc_hostname_first() {
+fn test_lua_sys_hostname_is_the_shared_host_name() {
     let lua = api_state();
     let name: String = lua.load("return sys.hostname()").eval().unwrap();
-    let expected = std::fs::read_to_string("/etc/hostname").map_or_else(
-        |_| std::env::var("HOSTNAME").unwrap_or_else(|_| "localhost".to_string()),
-        |contents| contents.trim().to_string(),
-    );
-    assert_eq!(name, expected);
+    assert_eq!(name, crate::adapters::shared::sys::hostname());
 }
 
 #[test]

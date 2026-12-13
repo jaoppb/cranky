@@ -3,17 +3,6 @@ use cranky_module_runtime::ports::BarView;
 use cranky_primitives::{ScriptMonitorInfo, ScriptWorkspaceId};
 use rhai::{Dynamic, Scope};
 
-pub(super) fn get_hostname() -> String {
-    std::env::var("HOSTNAME")
-        .or_else(|_| std::env::var("HOST"))
-        .unwrap_or_else(|_| {
-            std::fs::read_to_string("/etc/hostname").map_or_else(
-                |_| "unknown".to_string(),
-                |contents| contents.trim().to_string(),
-            )
-        })
-}
-
 pub(super) fn monitor_info_to_rhai_map(info: &ScriptMonitorInfo) -> rhai::Map {
     let mut map = rhai::Map::new();
     let size = info.size();
