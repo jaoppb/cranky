@@ -75,21 +75,15 @@ pub(crate) fn value_to_vnode(lua: &Lua, val: mlua::Value) -> mlua::Result<VNode>
 /// The progress bar `table` describes: its `value`, empty when unset, along its `orientation`.
 pub(super) fn parse_progress_bar(table: &mlua::Table) -> mlua::Result<ProgressBar> {
     let value_num = table.get::<Option<f32>>("value")?.unwrap_or(0.0);
-    let orientation_str = table
+    let orientation = table
         .get::<Option<String>>("orientation")?
-        .unwrap_or_default();
+        .map_or_else(Orientation::default, |name| {
+            Orientation::parse_lenient(&name)
+        });
     Ok(ProgressBar::new(
         ProgressValue::new(value_num).unwrap_or_default(),
-        orientation_named(&orientation_str),
+        orientation,
     ))
-}
-
-/// The orientation `name` names in any case: vertical for `"vertical"`, horizontal otherwise.
-pub(super) fn orientation_named(name: &str) -> Orientation {
-    match name.to_lowercase().as_str() {
-        "vertical" => Orientation::Vertical,
-        _ => Orientation::Horizontal,
-    }
 }
 
 /// The module `table` embeds: its `name`, which it must have, its `instance_id` and `options`.

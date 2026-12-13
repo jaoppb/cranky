@@ -197,7 +197,7 @@ impl<'de> Deserialize<'de> for ProgressValue {
 }
 
 /// The direction a progress element fills in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum Orientation {
     /// Fills from the left edge rightwards; the default.
@@ -205,6 +205,39 @@ pub enum Orientation {
     Horizontal,
     /// Fills from the bottom edge upwards.
     Vertical,
+}
+
+impl Orientation {
+    /// The orientation `name` names in any case. A name that is neither `horizontal` nor
+    /// `vertical` is the default, horizontal, with a logged warning naming it.
+    #[must_use]
+    pub fn parse_lenient(name: &str) -> Self {
+        match name.to_lowercase().as_str() {
+            "horizontal" => Self::Horizontal,
+            "vertical" => Self::Vertical,
+            _ => {
+                log_orientation_unknown(name);
+                Self::Horizontal
+            }
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for Orientation {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let name = String::deserialize(deserializer)?;
+        Ok(Self::parse_lenient(&name))
+    }
+}
+
+/// Logs the unknown orientation `name` that fell back to horizontal.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_orientation_unknown(name: &str) {
+    tracing::warn!("Unknown orientation {name:?} treated as horizontal");
 }
 
 #[cfg(test)]
@@ -252,5 +285,41 @@ mod progress_tests {
 
         let from_pct = ProgressValue::from_percentage(75.0).unwrap();
         assert!((from_pct.value() - 0.75).abs() < f32::EPSILON);
+    }
+}
+
+#[cfg(test)]
+mod orientation_tests {
+    use super::*;
+
+    #[test]
+    fn test_orientation_is_read_in_any_case() {
+        let read = [
+            "vertical",
+            "Vertical",
+            "VERTICAL",
+            "horizontal",
+            "Horizontal",
+        ]
+        .map(Orientation::parse_lenient);
+        assert_eq!(
+            read,
+            [
+                Orientation::Vertical,
+                Orientation::Vertical,
+                Orientation::Vertical,
+                Orientation::Horizontal,
+                Orientation::Horizontal
+            ]
+        );
+    }
+
+    #[test]
+    fn test_an_unknown_orientation_is_horizontal() {
+        assert_eq!(
+            Orientation::parse_lenient("diagonal"),
+            Orientation::Horizontal
+        );
+        assert_eq!(Orientation::parse_lenient(""), Orientation::Horizontal);
     }
 }
