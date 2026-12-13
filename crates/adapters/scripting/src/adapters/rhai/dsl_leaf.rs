@@ -1,4 +1,5 @@
 use super::helpers::with_type;
+use crate::adapters::shared::render::text_rejected_message;
 use rhai::{Dynamic, Engine};
 
 macro_rules! register_text_elements {
@@ -25,8 +26,36 @@ macro_rules! register_text_elements {
     };
 }
 
+/// Registers `ui.text(value)` and `(value, class)` for a value that is no string or number: the
+/// error is logged and the node is empty text, as in Lua.
+fn register_rhai_rejected_text(engine: &mut Engine) {
+    engine.register_fn("text", |_target: rhai::Map, val: Dynamic| -> rhai::Map {
+        rejected_text(&val)
+    });
+    engine.register_fn(
+        "text",
+        |_target: rhai::Map, val: Dynamic, _class: String| -> rhai::Map { rejected_text(&val) },
+    );
+}
+
+/// The empty text node of a refused `ui.text` value, with the refusal logged.
+fn rejected_text(val: &Dynamic) -> rhai::Map {
+    log_text_rejected(&text_rejected_message(val.type_name()));
+    let mut element = rhai::Map::new();
+    element.insert("type".into(), Dynamic::from("text"));
+    element
+}
+
+/// Logs a `ui.text` value that is neither a string, a number nor a map.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_text_rejected(message: &str) {
+    tracing::error!("Rhai ui.text: {message}");
+}
+
 fn register_rhai_text_and_progress(engine: &mut Engine) {
     register_text_elements!(engine, String, i64, f64);
+    register_rhai_rejected_text(engine);
 
     engine.register_fn("progress", |_target: rhai::Map, props: rhai::Map| {
         with_type(props, "progress")

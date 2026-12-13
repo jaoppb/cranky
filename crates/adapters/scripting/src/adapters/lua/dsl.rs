@@ -6,6 +6,7 @@ use super::vnode_parser::{
     orientation_named, parse_module_params, parse_progress_bar, parse_table_children,
     value_to_vnode,
 };
+use crate::adapters::shared::render::{empty_text, text_rejected_message};
 use cranky_primitives::numeric::f64_to_f32;
 use cranky_primitives::{ModuleName, ModuleOptions};
 use cranky_render::styling::domain::{ClassNameList, Orientation, ProgressValue};
@@ -140,7 +141,7 @@ pub(super) fn parse_text_node(
 ) -> mlua::Result<VNode> {
     match val {
         mlua::Value::Table(table) => {
-            let text_str = parse_text_content(&table);
+            let text_str = parse_text_content(&table)?;
             let (selectors, interactions, attachments) = parse_common_props(lua, &table)?;
             let node = VNode::new_text(TextContent::new(text_str), selectors, interactions);
             Ok(attachments.attach_to(node))
@@ -153,12 +154,19 @@ pub(super) fn parse_text_node(
         }
         mlua::Value::Integer(integer) => Ok(classed_text_node(integer.to_string(), class_opt)),
         mlua::Value::Number(number) => Ok(classed_text_node(number.to_string(), class_opt)),
-        _ => Ok(VNode::new_text(
-            TextContent::new(String::new()),
-            ElementSelectors::default(),
-            Interactions::default(),
-        )),
+        mlua::Value::Nil => Ok(empty_text()),
+        other => {
+            log_text_rejected(&text_rejected_message(other.type_name()));
+            Ok(empty_text())
+        }
     }
+}
+
+/// Logs a `ui.text` value that is neither a string, a number nor a table.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_text_rejected(message: &str) {
+    tracing::error!("Lua ui.text: {message}");
 }
 
 /// A text node showing `text`, with the class names `class_opt` unless they do not parse.

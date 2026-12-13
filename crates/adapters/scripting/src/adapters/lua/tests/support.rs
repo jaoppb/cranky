@@ -18,7 +18,7 @@ pub(in crate::adapters) fn eval_node(script: &str) -> VNode {
 }
 
 /// The error evaluating the Lua chunk `script` and converting its value to a node, as text.
-pub(super) fn eval_node_error(script: &str) -> String {
+pub(in crate::adapters) fn eval_node_error(script: &str) -> String {
     let lua = api_state();
     lua.load(script)
         .eval::<mlua::Value>()

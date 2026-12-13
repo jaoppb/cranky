@@ -1,8 +1,11 @@
 //! The same element shapes, written as a Lua table and as a Rhai map, become the same node: the
 //! two engines read a script's output by different code, and these cases keep them from drifting.
 use crate::adapters::lua::LuaMonitor;
-use crate::adapters::lua::tests::support::{api_state, eval_node as lua_node};
+use crate::adapters::lua::tests::support::{
+    api_state, eval_node as lua_node, eval_node_error as lua_error,
+};
 use crate::adapters::rhai::tests::support::{render_body as rhai_node, text_of as rhai_text};
+use crate::adapters::shared::render::{empty_flex, empty_text};
 use cranky_primitives::{MonitorFocus, MonitorId, ScriptMonitorInfo};
 use cranky_render::vdom::domain::VNode;
 
@@ -32,6 +35,65 @@ fn test_both_engines_read_text_with_its_selectors() {
     assert_same(
         r#"{ type = "text", text = "hi", class = "a b", id = "x", key = "k" }"#,
         r#"#{ type: "text", text: "hi", class: "a b", id: "x", key: "k" }"#,
+    );
+}
+
+#[test]
+fn test_both_engines_show_a_number_as_text_in_every_form() {
+    assert_same(
+        r#"{ type = "text", text = 5 }"#,
+        r#"#{ type: "text", text: 5 }"#,
+    );
+    assert_same(
+        r#"{ type = "text", text = 1.5 }"#,
+        r#"#{ type: "text", text: 1.5 }"#,
+    );
+    assert_same(
+        r#"{ type = "text", text = "5" }"#,
+        r#"#{ type: "text", text: 5 }"#,
+    );
+    assert_same(r"ui.text(5)", r"ui.text(5)");
+    assert_same(r#"ui.text(1.5, "a")"#, r#"ui.text(1.5, "a")"#);
+    assert_same(r"ui.text({ text = 5 })", r"ui.text(#{ text: 5 })");
+    assert_same(r#"{ type = "text", text = 5 }"#, r"ui.text(5)");
+}
+
+#[test]
+fn test_both_engines_show_no_text_as_empty_text() {
+    assert_same(r#"{ type = "text" }"#, r#"#{ type: "text" }"#);
+    assert_eq!(
+        shape(&lua_node(r#"return { type = "text" }"#)),
+        shape(&empty_text())
+    );
+}
+
+#[test]
+fn test_both_engines_refuse_text_that_is_no_string_or_number() {
+    for (lua, rhai, kind) in [("true", "true", "boolean"), ("{}", "[]", "table")] {
+        let error = lua_error(&format!(r#"return {{ type = "text", text = {lua} }}"#));
+        assert!(error.contains("expected a string or a number"), "{error}");
+        assert!(error.contains(kind), "{error}");
+        let node = rhai_node(&format!(r#"#{{ type: "text", text: {rhai} }}"#));
+        assert_eq!(shape(&node), shape(&empty_flex()), "rhai text: {rhai}");
+    }
+    let unit = rhai_node(r#"#{ type: "text", text: () }"#);
+    assert_eq!(shape(&unit), shape(&empty_flex()));
+}
+
+#[test]
+fn test_both_engines_make_empty_text_of_a_refused_ui_text_value() {
+    assert_eq!(
+        shape(&lua_node("return ui.text(true)")),
+        shape(&empty_text())
+    );
+    assert_eq!(shape(&rhai_node("ui.text(true)")), shape(&empty_text()));
+    assert_eq!(
+        shape(&lua_node(r#"return ui.text(true, "a")"#)),
+        shape(&empty_text())
+    );
+    assert_eq!(
+        shape(&rhai_node(r#"ui.text(true, "a")"#)),
+        shape(&empty_text())
     );
 }
 

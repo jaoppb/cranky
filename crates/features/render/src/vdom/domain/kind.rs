@@ -28,7 +28,8 @@ pub enum VNodeKind {
     /// A run of text.
     #[serde(rename = "text")]
     Text {
-        /// The text shown.
+        /// The text shown; empty when the script gave none.
+        #[serde(default)]
         text: TextContent,
     },
     /// A progress bar.

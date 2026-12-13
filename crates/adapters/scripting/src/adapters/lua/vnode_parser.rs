@@ -33,7 +33,7 @@ fn table_to_vnode(lua: &Lua, table: mlua::Table) -> mlua::Result<VNode> {
         "flex" | "" => VNode::new_flex(parse_table_children(lua, &table)?, selectors, interactions),
         "grid" => VNode::new_grid(parse_table_children(lua, &table)?, selectors, interactions),
         "text" => {
-            let text_str = parse_text_content(&table);
+            let text_str = parse_text_content(&table)?;
             VNode::new_text(TextContent::new(text_str), selectors, interactions)
         }
         "progress" => VNode::new_progress(parse_progress_bar(&table)?, selectors, interactions),

@@ -55,8 +55,9 @@ impl std::fmt::Display for NodeTag {
     }
 }
 
-/// The string a text node displays, kept exactly as the script gave it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+/// The string a text node displays, kept exactly as the script gave it; a number reads as the
+/// string Rust writes for it (`5`, `1.5`) and any other value is refused.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
 #[serde(transparent)]
 pub struct TextContent {
     text: String,
@@ -73,6 +74,42 @@ impl TextContent {
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.text
+    }
+}
+
+/// Reads text content from a string or a number.
+struct TextVisitor;
+
+impl serde::de::Visitor<'_> for TextVisitor {
+    type Value = TextContent;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(TEXT_EXPECTED)
+    }
+
+    fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<TextContent, E> {
+        Ok(TextContent::from(value))
+    }
+
+    fn visit_i64<E: serde::de::Error>(self, value: i64) -> Result<TextContent, E> {
+        Ok(TextContent::new(value.to_string()))
+    }
+
+    fn visit_u64<E: serde::de::Error>(self, value: u64) -> Result<TextContent, E> {
+        Ok(TextContent::new(value.to_string()))
+    }
+
+    fn visit_f64<E: serde::de::Error>(self, value: f64) -> Result<TextContent, E> {
+        Ok(TextContent::new(value.to_string()))
+    }
+}
+
+/// What a text node's value must be, as the error of a refused value says it.
+pub const TEXT_EXPECTED: &str = "a string or a number";
+
+impl<'de> Deserialize<'de> for TextContent {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(TextVisitor)
     }
 }
 
@@ -111,5 +148,17 @@ mod tests {
         let text = TextContent::new("Hello World".to_string());
         assert_eq!(text.as_str(), "Hello World");
         assert_eq!(text.to_string(), "Hello World");
+    }
+
+    #[test]
+    fn test_text_content_reads_a_string_or_a_number_and_nothing_else() {
+        let read = |json: &str| serde_json::from_str::<TextContent>(json);
+        assert_eq!(read("\"hi\"").unwrap().as_str(), "hi");
+        assert_eq!(read("5").unwrap().as_str(), "5");
+        assert_eq!(read("-5").unwrap().as_str(), "-5");
+        assert_eq!(read("1.5").unwrap().as_str(), "1.5");
+        assert!(read("true").is_err());
+        assert!(read("null").is_err());
+        assert!(read("[1]").is_err());
     }
 }

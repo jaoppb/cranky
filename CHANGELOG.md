@@ -8,6 +8,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Changed
 
+- **Breaking:** a text node's `text` is read the same way in Lua and Rhai: a string, or a number shown as Rust writes it (`5`, `1.5`), and empty when there is none. Any other value (a boolean, a table or array, Rhai's `()`) is refused with the same logged error: a `{ type = "text", text = ... }` table or `#{ type: "text", text: ... }` map makes the whole render an empty flex, and `ui.text(value)` gives an empty text node. Rhai now accepts a number as `text` in a map (it emptied the render); Lua no longer shows empty text for a boolean or table `text`.
 - **Breaking:** `sys.monitors` offers the same lookups in Lua and Rhai: `all()`, `focused()`, `current()` (the same as `focused()`, no argument), `get(id)` and `by_name(name)`. Rhai's `current(monitor)`, which returned the map it was given, is gone (use the `monitor` argument of `render` or `current()`); Lua gains `by_name(name)` and Rhai gains `get(id)`. A lookup that finds nothing is `nil` in Lua and `()` in Rhai.
 - The repository follows the `stable` Rust channel (`rust-toolchain.toml`), pinned by `flake.lock` for the devShell and CI and moved with `nix flake update`; `rust-version = "1.100"` stays as the floor for building from source.
 
