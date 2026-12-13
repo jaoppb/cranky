@@ -6,7 +6,7 @@ pub mod sway;
 
 use crate::CHILD_CASE;
 use crate::support::{Context, Outcome, ensure};
-use bus::Bus;
+use bus::{Bus, Policy};
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -40,7 +40,7 @@ impl Sandbox {
             require(program)?;
         }
         let dir = RuntimeDir::create()?;
-        let bus = Bus::start(dir.path()).await?;
+        let bus = Bus::start(dir.path(), Policy::Open).await?;
         let sway = Sway::start(dir.path(), bus.address()).await?;
         Ok(Self { sway, bus, dir })
     }
@@ -60,15 +60,39 @@ impl Sandbox {
         self.bus.address().to_string()
     }
 
+    /// The session bus of case `name`: the shared one, except for the case that needs a bus that
+    /// refuses the watcher name, which gets a private bus of its own beside it.
+    async fn session_bus_for(&self, name: &str) -> Outcome<Option<Bus>> {
+        if name != crate::systray::race::DENIED_NAME_CASE {
+            return Ok(None);
+        }
+        let dir = self.dir.path().join("denied");
+        std::fs::create_dir(&dir).context("create the denying bus directory")?;
+        Bus::start(&dir, Policy::DenyWatcherName).await.map(Some)
+    }
+
     /// Runs this binary again as the case `name`. The child keeps the
     /// parent's environment (so `cargo llvm-cov` still collects its profile)
     /// except for everything that names a session.
     pub(crate) async fn run_case(&self, name: &str) -> Outcome {
+        let mut denying = self.session_bus_for(name).await?;
+        let session = denying
+            .as_ref()
+            .map_or_else(|| self.bus.address(), Bus::address);
+        let outcome = self.run_child(name, session).await;
+        if let Some(bus) = denying.as_mut() {
+            bus.stop().await;
+        }
+        outcome
+    }
+
+    /// Runs the child process of case `name` on the session bus at `session`.
+    async fn run_child(&self, name: &str, session: &str) -> Outcome {
         let binary = std::env::current_exe().context("locate this test binary")?;
         let output = without_session(Command::new(binary))
             .env(CHILD_CASE, name)
             .env("XDG_RUNTIME_DIR", self.dir.path())
-            .env("DBUS_SESSION_BUS_ADDRESS", self.bus.address())
+            .env("DBUS_SESSION_BUS_ADDRESS", session)
             .env("DBUS_SYSTEM_BUS_ADDRESS", self.system_bus_address(name))
             .env("WAYLAND_DISPLAY", self.sway.wayland_display())
             .env("SWAYSOCK", self.sway.ipc_socket())
