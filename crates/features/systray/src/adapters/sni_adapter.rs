@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 use tokio_stream::{Stream, StreamExt};
-use tracing::{Instrument, debug, error, info};
+use tracing::{Instrument, debug, error, info, warn};
 use zbus::Connection;
 use zbus::fdo::{DBusProxy, RequestNameFlags, RequestNameReply};
 
@@ -198,7 +198,7 @@ impl SniAdapter {
     /// Requests the watcher name in the bus's queue: no replacing the owner, no allowing to be
     /// replaced, no giving up when it is taken. The watcher is served before the request, so a
     /// client that sees the name appear can register at once; it is removed again when the name
-    /// is taken, and the owner's tray is shown until the name is handed over.
+    /// is taken or refused, and the owner's tray is shown until the name is handed over.
     pub(super) async fn claim_watcher(&self, conn: &Connection) -> Result<(), SniPortError> {
         let bus = DBusProxy::new(conn)
             .await
@@ -208,32 +208,28 @@ impl SniAdapter {
             .await
             .map_err(|error| start_failed(&error))?;
         self.serve_watcher(conn).await?;
-        let reply = self.request_watcher_name(conn).await?;
-        match reply {
-            RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner => {}
+        match self.request_watcher_name(conn).await {
+            Ok(RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner) => {}
             // `Exists` only answers a request with `DO_NOT_QUEUE`, which this one never sets; it
             // is treated as queued to be safe.
-            RequestNameReply::InQueue | RequestNameReply::Exists => {
-                self.unserve_watcher(conn).await;
-                self.join_watcher(conn).await;
+            Ok(RequestNameReply::InQueue | RequestNameReply::Exists) => {
+                self.fall_back(conn).await;
+            }
+            // A bus that denies the name (its policy refuses `own`) can never hand it over, so
+            // the tray is shown as a host and the start still succeeds.
+            Err(error) => {
+                log_request_failed(&error);
+                self.fall_back(conn).await;
             }
         }
         tokio::spawn(self.clone().follow_name(conn.clone(), events));
         Ok(())
     }
 
-    /// Requests the watcher name, removing the watcher served for it when the request fails.
-    async fn request_watcher_name(
-        &self,
-        conn: &Connection,
-    ) -> Result<RequestNameReply, SniPortError> {
-        let reply = conn
-            .request_name_with_flags(WATCHER_NAME, RequestNameFlags::empty())
-            .await;
-        if reply.is_err() {
-            self.unserve_watcher(conn).await;
-        }
-        reply.map_err(|error| start_failed(&error))
+    /// Requests the watcher name in the bus's queue.
+    async fn request_watcher_name(&self, conn: &Connection) -> zbus::Result<RequestNameReply> {
+        conn.request_name_with_flags(WATCHER_NAME, RequestNameFlags::empty())
+            .await
     }
 
     /// Takes over or falls back as the bus hands the name over or takes it away, for as long as it
@@ -309,6 +305,11 @@ impl SniAdapter {
 /// Logs that this process owns the watcher name, out of line to keep its caller under `cognitive_complexity`.
 fn log_watcher_claimed() {
     info!("Successfully claimed org.kde.StatusNotifierWatcher");
+}
+
+/// Logs that the bus refused the watcher name, so this process only hosts, out of line to keep its caller under `cognitive_complexity`.
+fn log_request_failed(error: &zbus::Error) {
+    warn!("The bus refused org.kde.StatusNotifierWatcher ({error}). Running as a host on it.");
 }
 
 /// Logs that another process owns the watcher, so this one only hosts until the name is handed over, out of line to keep its caller under `cognitive_complexity`.
