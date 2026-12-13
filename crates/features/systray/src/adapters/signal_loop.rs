@@ -109,13 +109,22 @@ pub(super) fn sni_events(
 }
 
 /// Keeps one tracked item up to date with its signals.
-struct ItemFollower {
+pub(super) struct ItemFollower {
     proxy: StatusNotifierItemProxy<'static>,
     tray: TrayItems,
     id: String,
 }
 
 impl ItemFollower {
+    /// A follower of the item `id` of `tray`, whose signals `proxy` reads.
+    pub(super) const fn new(
+        proxy: StatusNotifierItemProxy<'static>,
+        tray: TrayItems,
+        id: String,
+    ) -> Self {
+        Self { proxy, tray, id }
+    }
+
     /// Applies every event until the stream ends or the item is no longer tracked, then drops the
     /// item from the tray.
     async fn follow(self, events: impl Stream<Item = SniEvent> + Unpin + Send) {
@@ -165,20 +174,33 @@ fn log_terminated(id: &str) {
     tracing::debug!("Systray item {id} loop terminated, cleaning up state");
 }
 
-pub(super) async fn run_signal_loop(
-    proxy: StatusNotifierItemProxy<'static>,
-    tray: TrayItems,
-    id: String,
-) {
-    let Some(title_icon_status) = TitleIconStatusSignals::subscribe(&proxy, &id).await else {
-        return;
-    };
-    let Some(attention_overlay_tip_menu) =
-        AttentionOverlayTipMenuSignals::subscribe(&proxy, &id).await
-    else {
-        return;
-    };
-    log_subscribed(&id);
-    let follower = ItemFollower { proxy, tray, id };
+/// The live subscriptions to every signal of one item, taken before its state is fetched so no
+/// change in between is lost.
+pub(super) struct ItemSignals {
+    title_icon_status: TitleIconStatusSignals,
+    attention_overlay_tip_menu: AttentionOverlayTipMenuSignals,
+}
+
+/// Subscribes to every signal of the item behind `proxy`; `None` after logging which one failed.
+pub(super) async fn subscribe_signals(
+    proxy: &StatusNotifierItemProxy<'static>,
+    id: &str,
+) -> Option<ItemSignals> {
+    let title_icon_status = TitleIconStatusSignals::subscribe(proxy, id).await?;
+    let attention_overlay_tip_menu = AttentionOverlayTipMenuSignals::subscribe(proxy, id).await?;
+    log_subscribed(id);
+    Some(ItemSignals {
+        title_icon_status,
+        attention_overlay_tip_menu,
+    })
+}
+
+/// Spawns the task that applies `signals` to the tracked item `follower` stands for until it goes
+/// away.
+pub(super) fn run_signal_loop(follower: ItemFollower, signals: ItemSignals) {
+    let ItemSignals {
+        title_icon_status,
+        attention_overlay_tip_menu,
+    } = signals;
     tokio::spawn(follower.follow(sni_events(title_icon_status, attention_overlay_tip_menu)));
 }

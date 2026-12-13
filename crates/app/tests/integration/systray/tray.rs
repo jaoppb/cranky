@@ -12,14 +12,10 @@ use cranky_systray::adapters::SniAdapter;
 use cranky_systray::ports::SniPort;
 use serde_json::Value;
 use std::sync::Arc;
-use std::time::Duration;
 use tokio::sync::watch;
 use tokio_stream::StreamExt;
 
 const WATCHER: &str = "org.kde.StatusNotifierWatcher";
-
-/// How often a signal is emitted again while the tray has not reacted.
-const RE_EMIT: Duration = Duration::from_millis(50);
 
 pub(crate) struct Tray {
     adapter: SniAdapter,
@@ -62,11 +58,10 @@ impl Tray {
         item_json(&self.state.borrow(), &self.id).context("the tray no longer tracks the item")
     }
 
-    /// Emits a signal again and again until the tracked item satisfies
-    /// `accept`, with no deadline of its own: callers bound it with `within`.
-    /// The tray publishes an item before it has subscribed to the item's
-    /// signals (#42), so the first emissions can be lost.
-    pub(crate) async fn emit_until<'a, F>(
+    /// Emits a signal once and waits until the tracked item satisfies `accept`, with no deadline
+    /// of its own: callers bound it with `within`. The tray subscribes to an item's signals
+    /// before it publishes the item (#42), so the one emission cannot be lost.
+    pub(crate) async fn emit_and_wait<'a, F>(
         &'a mut self,
         emit: impl Fn(&'a ItemService) -> F + Send + Sync,
         accept: impl Fn(&Value) -> bool + Send + Sync,
@@ -75,15 +70,8 @@ impl Tray {
         F: Future<Output = Outcome> + Send,
     {
         let (item, state, id) = (&self.item, &mut self.state, &self.id);
-        let mut seen = None;
-        while seen.is_none() {
-            emit(item).await?;
-            seen = tokio::time::timeout(RE_EMIT, tracked(state, id, &accept))
-                .await
-                .ok();
-        }
-        // The loop only ends once `seen` is set, so the default is never taken.
-        seen.map_or(Ok(()), |seen| seen.map(|_| ()))
+        emit(item).await?;
+        tracked(state, id, &accept).await.map(|_| ())
     }
 
     pub(crate) async fn trigger(

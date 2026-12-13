@@ -1,7 +1,7 @@
 //! The `StatusNotifierWatcher` this process serves: registers items, tracks each one's signals and
 //! announces arrivals and departures to the hosts.
 use super::fetcher::fetch_systray_item;
-use super::signal_loop::run_signal_loop;
+use super::signal_loop::{ItemFollower, run_signal_loop, subscribe_signals};
 use super::sni_proxy::StatusNotifierItemProxy;
 use super::tray_items::TrayItems;
 use cranky_events::state::systray::{Destination, ObjectPath, SystrayAddress, SystrayId};
@@ -207,7 +207,7 @@ fn log_announce_failed(error: &zbus::Error) {
 }
 
 impl Watcher {
-    /// Tracks a new status notifier item, fetching its initial state, telling the hosts of the
+    /// Tracks a new status notifier item, subscribing to its signals before fetching its initial state, telling the hosts of the
     /// watcher this connection serves (if any) about it and spawning its event loop.
     ///
     /// # Errors
@@ -223,29 +223,36 @@ impl Watcher {
             dest = ?address.destination().as_str(),
             path_str = ?address.path().as_str()
         );
-        async {
-            let (proxy, id) = Self::fetch(&conn, &tray, address).await?;
-            Self::announce_registered(&conn, &id).await;
-            run_signal_loop(proxy, tray, id.as_str().to_owned()).await;
-            Ok(())
-        }
-        .instrument(span)
-        .await
+        Self::subscribe_fetch_follow(conn, tray, address)
+            .instrument(span)
+            .await
     }
 
-    /// Fetches the item at `address`, stores and publishes it, and returns the proxy for its
-    /// signals with its id.
-    async fn fetch(
-        conn: &Connection,
-        tray: &TrayItems,
+    /// Subscribes to the item's signals, then fetches and publishes it, so no change between the
+    /// two is lost, and spawns its event loop. An item whose subscription failed is not tracked.
+    async fn subscribe_fetch_follow(
+        conn: Connection,
+        tray: TrayItems,
         address: SystrayAddress,
-    ) -> zbus::Result<(StatusNotifierItemProxy<'static>, SystrayId)> {
+    ) -> zbus::Result<()> {
+        let proxy = signal_proxy(&conn, &address).await?;
+        let Some(signals) = subscribe_signals(&proxy, address.id().as_str()).await else {
+            return Ok(());
+        };
+        let id = Self::fetch(&conn, &tray, address).await;
+        Self::announce_registered(&conn, &id).await;
+        let follower = ItemFollower::new(proxy, tray, id.as_str().to_owned());
+        run_signal_loop(follower, signals);
+        Ok(())
+    }
+
+    /// Fetches the item at `address`, stores and publishes it, and returns its id.
+    async fn fetch(conn: &Connection, tray: &TrayItems, address: SystrayAddress) -> SystrayId {
         let id = address.id();
-        let proxy = signal_proxy(conn, &address).await?;
         let item = fetch_systray_item(conn, address).await;
         tray.insert_and_publish(id.clone(), item).await;
         log_following(&id);
-        Ok((proxy, id))
+        id
     }
 
     /// Drops every tracked item the bus name `destination` serves and returns their ids.
