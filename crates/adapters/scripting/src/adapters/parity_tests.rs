@@ -193,6 +193,56 @@ fn test_both_engines_read_a_progress_bar() {
 }
 
 #[test]
+fn test_both_engines_read_the_orientation_in_any_case() {
+    for name in ["Vertical", "VERTICAL"] {
+        let (from_lua, from_rhai, logs) = render_both(
+            &format!(r#"{{ type = "progress", value = 0.5, orientation = "{name}" }}"#),
+            &format!(r#"#{{ type: "progress", value: 0.5, orientation: "{name}" }}"#),
+        );
+        assert!(logs.is_empty(), "{logs}");
+        assert_eq!(shape(&from_lua), shape(&from_rhai), "{name}");
+        let vertical =
+            lua_node(r#"return { type = "progress", value = 0.5, orientation = "vertical" }"#);
+        assert_eq!(shape(&from_lua), shape(&vertical), "{name}");
+    }
+}
+
+#[test]
+fn test_both_engines_read_the_orientation_argument_in_any_case() {
+    let (from_lua, from_rhai, logs) = render_both(
+        r#"ui.progress(0.5, "Vertical", "bar")"#,
+        r#"ui.progress(0.5, "Vertical", "bar")"#,
+    );
+    assert!(logs.is_empty(), "{logs}");
+    assert_eq!(shape(&from_lua), shape(&from_rhai));
+    let vertical = lua_node(r#"return ui.progress(0.5, "vertical", "bar")"#);
+    assert_eq!(shape(&from_lua), shape(&vertical));
+}
+
+#[test]
+fn test_both_engines_make_an_unknown_orientation_horizontal_with_a_warning() {
+    let (from_lua, from_rhai, logs) = render_both(
+        r#"{ type = "progress", value = 0.5, orientation = "diagonal" }"#,
+        r#"#{ type: "progress", value: 0.5, orientation: "diagonal" }"#,
+    );
+    assert_eq!(logs.matches("\"diagonal\"").count(), 2, "{logs}");
+    assert!(logs.contains("WARN"), "{logs}");
+    assert_eq!(shape(&from_lua), shape(&from_rhai));
+    let default = lua_node(r#"return { type = "progress", value = 0.5 }"#);
+    assert_eq!(shape(&from_lua), shape(&default));
+}
+
+#[test]
+fn test_both_engines_make_an_unknown_orientation_argument_horizontal_with_a_warning() {
+    let (from_lua, from_rhai, logs) = render_both(
+        r#"ui.progress(0.5, "diagonal", "bar")"#,
+        r#"ui.progress(0.5, "diagonal", "bar")"#,
+    );
+    assert_eq!(logs.matches("\"diagonal\"").count(), 2, "{logs}");
+    assert_eq!(shape(&from_lua), shape(&from_rhai));
+}
+
+#[test]
 fn test_both_engines_read_click_handlers_and_hover() {
     assert_same(
         r#"{ type = "rect", on_click = { right = { ScriptCall = "b" } }, on_hover = { Exec = "h" } }"#,

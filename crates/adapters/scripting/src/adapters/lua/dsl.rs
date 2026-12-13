@@ -3,8 +3,7 @@
 //! The containers are `flex`, `grid`, `rect` and `module`; the leaves are `text` and `progress`.
 use super::parser_props::{parse_common_props, parse_text_content};
 use super::vnode_parser::{
-    orientation_named, parse_module_params, parse_progress_bar, parse_table_children,
-    value_to_vnode,
+    parse_module_params, parse_progress_bar, parse_table_children, value_to_vnode,
 };
 use crate::adapters::shared::render::{empty_text, text_rejected_message};
 use cranky_primitives::numeric::f64_to_f32;
@@ -201,7 +200,7 @@ pub(super) fn progress_from_value(
             Interactions::default(),
         );
     };
-    let orientation = orientation_named(orientation_opt.unwrap_or("horizontal"));
+    let orientation = Orientation::parse_lenient(orientation_opt.unwrap_or("horizontal"));
     let class = class_opt.and_then(ClassNameList::parse_lenient);
     VNode::new_progress(
         ProgressBar::new(ProgressValue::new(val_f32).unwrap_or_default(), orientation),
