@@ -1,5 +1,7 @@
 use super::api::RhaiScript;
-use crate::adapters::subscriptions::{bus_type_named, signal_kind_named, with_default_style};
+use crate::adapters::shared::subscriptions::{
+    bus_type_named, signal_kind_named, with_default_style,
+};
 use cranky_config::domain::{ModuleConfig, RootConfig};
 use cranky_dbus::domain::{DBusSubscription, Destination, Interface, Member, Path};
 use cranky_events::signals::SignalKind;

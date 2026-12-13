@@ -148,6 +148,6 @@ fn test_lua_refresh_survives_a_failed_sync() {
     let hub = hub_with_monitors();
     module.refresh(&hub, &[cranky_events::signals::SignalKind::Time]);
     assert_eq!(text_of(&module.render_on(&MonitorId::new("DP-1"))), "false");
-    module.refresh(&hub, &[cranky_events::signals::SignalKind::Mpris]);
+    module.refresh(&hub, &[]);
     assert_eq!(text_of(&module.render_on(&MonitorId::new("DP-1"))), "true");
 }

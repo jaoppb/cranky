@@ -10,7 +10,7 @@ use cranky_time::LocalTime;
 use std::collections::BTreeMap;
 
 /// The signal a subscription string names; `DBus` is subscribed with a table, never a name.
-pub(super) fn signal_kind_named(name: &str) -> Option<SignalKind> {
+pub(in crate::adapters) fn signal_kind_named(name: &str) -> Option<SignalKind> {
     match name {
         "time" => Some(SignalKind::Time),
         "hyprland" => Some(SignalKind::Hyprland),
@@ -23,7 +23,7 @@ pub(super) fn signal_kind_named(name: &str) -> Option<SignalKind> {
 }
 
 /// The bus a `DBus` subscription names: the system bus for `"system"`, else the session bus.
-pub(super) fn bus_type_named(name: Option<&str>) -> BusType {
+pub(in crate::adapters) fn bus_type_named(name: Option<&str>) -> BusType {
     if name == Some("system") {
         BusType::System
     } else {
@@ -32,7 +32,7 @@ pub(super) fn bus_type_named(name: Option<&str>) -> BusType {
 }
 
 /// `styles`, or the style sheet named after the module when there are none.
-pub(super) fn with_default_style(
+pub(in crate::adapters) fn with_default_style(
     mut styles: Vec<StyleSheetName>,
     module_name: &str,
 ) -> Vec<StyleSheetName> {
@@ -48,7 +48,7 @@ pub(super) fn with_default_style(
 ///
 /// `visible` follows the state the app published, which changes when a transition starts.
 #[derive(Debug, serde::Serialize)]
-pub(super) struct BarsTable(BTreeMap<String, BTreeMap<String, BarEntry>>);
+pub(in crate::adapters) struct BarsTable(BTreeMap<String, BTreeMap<String, BarEntry>>);
 
 /// One bar on one output, as a script sees it: a table holding `visible`.
 #[derive(Debug)]
@@ -67,7 +67,7 @@ impl serde::Serialize for BarEntry {
 
 impl BarsTable {
     /// The table for `states`.
-    pub(super) fn new(states: &BarStatesMap) -> Self {
+    pub(in crate::adapters) fn new(states: &BarStatesMap) -> Self {
         let mut bars: BTreeMap<String, BTreeMap<String, BarEntry>> = BTreeMap::new();
         for (site, state) in states {
             let entry = BarEntry {
@@ -84,7 +84,7 @@ impl BarsTable {
 /// The `signals.time` table, serialised the same way into Lua and Rhai. `zone_name` is `None`
 /// when the zone has no known database name, and reaches Lua as `nil` and Rhai as `()`.
 #[derive(Debug, serde::Serialize)]
-pub(super) struct TimeTable<'time> {
+pub(in crate::adapters) struct TimeTable<'time> {
     rfc3339: String,
     zone_name: Option<&'time str>,
     abbreviation: &'time str,
@@ -99,7 +99,7 @@ pub(super) struct TimeTable<'time> {
 
 impl<'time> TimeTable<'time> {
     /// The table for `time`.
-    pub(super) fn new(time: &'time LocalTime) -> Self {
+    pub(in crate::adapters) fn new(time: &'time LocalTime) -> Self {
         Self {
             rfc3339: time.to_string(),
             zone_name: time.zone_name(),

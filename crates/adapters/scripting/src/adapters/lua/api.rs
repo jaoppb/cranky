@@ -2,7 +2,7 @@
 //! table holding them.
 use super::api_elements::{bar_command, create_ui_action_table, create_ui_element_table};
 use super::convert::LuaMonitor;
-use crate::adapters::bar_command::BarOutbox;
+use crate::adapters::shared::bar_command::BarOutbox;
 use mlua::Lua;
 
 /// Registers the `cranky`, `ui`, `signals`, `config`, and `sys` APIs in Lua globals.

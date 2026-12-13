@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 /// The `opts.monitor` a script wrote: an output name or `"all"`, or a list of output names.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum MonitorOption {
+pub(in crate::adapters) enum MonitorOption {
     One(String),
     Many(Vec<String>),
 }
@@ -23,7 +23,7 @@ impl MonitorOption {
 }
 
 /// The verb `name` spells, or why it is not one.
-pub(super) fn verb_named(name: &str) -> Result<BarVerb, String> {
+pub(in crate::adapters) fn verb_named(name: &str) -> Result<BarVerb, String> {
     match name {
         "show" => Ok(BarVerb::Show),
         "hide" => Ok(BarVerb::Hide),
@@ -35,7 +35,7 @@ pub(super) fn verb_named(name: &str) -> Result<BarVerb, String> {
 }
 
 /// The command `verb` applying to the bar `name` on the outputs `monitor` names, when it does.
-pub(super) fn command_from(
+pub(in crate::adapters) fn command_from(
     verb: &str,
     name: String,
     monitor: Option<MonitorOption>,
@@ -46,19 +46,19 @@ pub(super) fn command_from(
 
 /// The bar commands a script queued with `sys.bar` and its module has not taken yet.
 #[derive(Debug, Clone, Default)]
-pub(super) struct BarOutbox {
+pub(in crate::adapters) struct BarOutbox {
     queued: Arc<Mutex<Vec<BarCommand>>>,
 }
 
 impl BarOutbox {
     /// Queues `command`, acting on the focused output when it names none.
-    pub(super) fn push(&self, command: BarCommand) {
+    pub(in crate::adapters) fn push(&self, command: BarCommand) {
         let command = command.or_monitors(BarMonitors::Focused);
         self.locked().push(command);
     }
 
     /// Hands over what is queued, leaving nothing.
-    pub(super) fn take(&self) -> Vec<BarCommand> {
+    pub(in crate::adapters) fn take(&self) -> Vec<BarCommand> {
         std::mem::take(&mut *self.locked())
     }
 

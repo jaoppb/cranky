@@ -147,13 +147,14 @@ fn sync_into_a_read_only_signals_table(changed: &[SignalKind]) -> (bool, bool) {
 }
 
 #[test]
-fn test_lua_sync_stops_at_a_failed_signal_except_mpris() {
+fn test_lua_sync_stops_at_a_failed_signal() {
     for kind in [
         SignalKind::Time,
         SignalKind::Hyprland,
         SignalKind::Systray,
         SignalKind::Metrics,
         SignalKind::DBus,
+        SignalKind::Mpris,
     ] {
         assert_eq!(
             sync_into_a_read_only_signals_table(&[kind]),
@@ -161,8 +162,4 @@ fn test_lua_sync_stops_at_a_failed_signal_except_mpris() {
             "{kind:?}"
         );
     }
-    assert_eq!(
-        sync_into_a_read_only_signals_table(&[SignalKind::Mpris]),
-        (true, true)
-    );
 }
