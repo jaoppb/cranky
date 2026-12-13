@@ -3,6 +3,7 @@ use super::action::{ClickHandlers, UiAction};
 use super::identifier::{KeyedTree, NodeId, NodeKey};
 use super::kind::VNodeKind;
 use super::tag::NodeTag;
+use crate::styling::domain::identifiers::deserialize_lenient_classes;
 use crate::styling::domain::{ClassNameList, ElementId};
 use serde::Deserialize;
 
@@ -16,7 +17,7 @@ pub struct VNode {
     pub(crate) key: Option<NodeKey>,
     #[serde(default)]
     pub(crate) id: Option<ElementId>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_lenient_classes")]
     pub(crate) class: Option<ClassNameList>,
     #[serde(default)]
     pub(crate) on_click: Option<ClickHandlers>,

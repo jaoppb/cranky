@@ -151,7 +151,7 @@ type CommonProps = (ElementSelectors, Interactions, NodeAttachments);
 pub(super) fn parse_common_props(lua: &Lua, table: &mlua::Table) -> mlua::Result<CommonProps> {
     let class = table
         .get::<Option<String>>("class")?
-        .and_then(|class_names| ClassNameList::parse(&class_names).ok());
+        .and_then(|class_names| ClassNameList::parse_lenient(&class_names));
     let id = table
         .get::<Option<String>>("id")?
         .and_then(|raw_id| ElementId::new(raw_id).ok());

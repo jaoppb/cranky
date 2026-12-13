@@ -74,6 +74,15 @@ impl ClassNameList {
         Ok(Self(list))
     }
 
+    /// Parses `classes` like [`Self::parse`], but drops a string that does not parse, with a
+    /// logged warning, instead of returning the error.
+    #[must_use]
+    pub fn parse_lenient(classes: &str) -> Option<Self> {
+        Self::parse(classes)
+            .map_err(|_| log_classes_dropped(&format!("{classes:?}")))
+            .ok()
+    }
+
     /// Wraps classes that are already validated, without parsing a string.
     #[must_use]
     pub const fn new(list: Vec<ClassName>) -> Self {
@@ -100,28 +109,70 @@ impl<'a> IntoIterator for &'a ClassNameList {
     }
 }
 
+/// The two shapes a script writes the classes of an element in: one space-separated string or a
+/// list of names.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ClassRepr {
+    Str(String),
+    List(Vec<String>),
+}
+
+impl ClassRepr {
+    /// The classes as the strict parse reads them.
+    fn parse(&self) -> Result<ClassNameList, StylingError> {
+        match self {
+            Self::Str(text) => ClassNameList::parse(text),
+            Self::List(list) => list
+                .iter()
+                .map(ClassName::new)
+                .collect::<Result<Vec<_>, _>>()
+                .map(ClassNameList),
+        }
+    }
+
+    /// The classes as the script wrote them, for a message.
+    fn written(&self) -> String {
+        match self {
+            Self::Str(text) => format!("{text:?}"),
+            Self::List(list) => format!("{list:?}"),
+        }
+    }
+}
+
 impl<'de> Deserialize<'de> for ClassNameList {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
     {
-        #[derive(Deserialize)]
-        #[serde(untagged)]
-        enum ClassRepr {
-            Str(String),
-            List(Vec<String>),
-        }
-
-        match ClassRepr::deserialize(deserializer)? {
-            ClassRepr::Str(text) => Self::parse(&text).map_err(serde::de::Error::custom),
-            ClassRepr::List(list) => list
-                .into_iter()
-                .map(ClassName::new)
-                .collect::<Result<Vec<_>, _>>()
-                .map(Self)
-                .map_err(serde::de::Error::custom),
-        }
+        ClassRepr::deserialize(deserializer)?
+            .parse()
+            .map_err(serde::de::Error::custom)
     }
+}
+
+/// Reads the `class` of a node a script built, dropping classes that do not parse with a logged
+/// warning, as the Lua adapter does for its class strings, instead of failing the whole node.
+pub(crate) fn deserialize_lenient_classes<'de, D>(
+    deserializer: D,
+) -> Result<Option<ClassNameList>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let Some(repr) = Option::<ClassRepr>::deserialize(deserializer)? else {
+        return Ok(None);
+    };
+    Ok(repr
+        .parse()
+        .map_err(|_| log_classes_dropped(&repr.written()))
+        .ok())
+}
+
+/// Logs the invalid classes `written` that were dropped from a node.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_classes_dropped(written: &str) {
+    tracing::warn!("Invalid class names {written} dropped: the node renders without classes");
 }
 
 /// An element's id, matched by `#id` selectors; always a valid CSS identifier.
