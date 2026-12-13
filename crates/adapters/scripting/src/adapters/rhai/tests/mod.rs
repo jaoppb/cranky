@@ -5,6 +5,6 @@ mod lifecycle;
 mod metadata;
 mod module_port;
 mod signals;
-mod support;
+pub(in crate::adapters) mod support;
 mod sync;
 mod sys;

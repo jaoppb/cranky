@@ -8,11 +8,14 @@ use super::helpers::monitor_info_to_rhai_map;
 use super::metadata::{evaluate_metadata, setup_config_maps};
 use super::module::RhaiModule;
 use super::sync::RhaiStateSynchronizer;
+use crate::adapters::shared::render::{
+    empty_flex, monitor_for_render as shared_monitor_for_render,
+};
 use cranky_config::domain::ModuleConfig;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_module_runtime::ports::{AnyModulePort, InitContext, ModuleInitError, RenderContext};
 use cranky_primitives::{MonitorId, ScriptMonitorInfo};
-use cranky_render::vdom::domain::{ElementSelectors, Interactions, VNode};
+use cranky_render::vdom::domain::VNode;
 use rhai::{Dynamic, Engine, EvalAltResult, Scope};
 use std::sync::MutexGuard;
 
@@ -178,11 +181,7 @@ impl RhaiModule {
     /// The monitor the last refresh listed with the id `monitor`, or one built from the id when it
     /// listed none.
     fn monitor_for_render(&self, monitor: &MonitorId) -> ScriptMonitorInfo {
-        self.cached_monitors
-            .iter()
-            .find(|monitor_info| monitor_info.id() == monitor)
-            .cloned()
-            .unwrap_or_else(|| ScriptMonitorInfo::from_id(monitor))
+        shared_monitor_for_render(self.cached_monitors.iter().cloned(), monitor)
     }
 }
 
@@ -199,9 +198,4 @@ fn node_from_render_output(output: Result<Dynamic, Box<EvalAltResult>>) -> VNode
             empty_flex()
         }
     }
-}
-
-/// The node a module renders when its script produced none: an empty flex.
-fn empty_flex() -> VNode {
-    VNode::new_flex(vec![], ElementSelectors::default(), Interactions::default())
 }

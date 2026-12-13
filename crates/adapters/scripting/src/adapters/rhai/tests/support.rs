@@ -17,7 +17,7 @@ pub(super) fn init_module(name: &str, source: &str) -> RhaiModule {
 }
 
 /// The node a Rhai module whose `render` body is `body` returns on DP-1.
-pub(super) fn render_body(body: &str) -> VNode {
+pub(in crate::adapters) fn render_body(body: &str) -> VNode {
     let source = format!("fn render(monitor) {{ {body} }}");
     init_module("rendered", &source).render_on(&MonitorId::new("DP-1"))
 }

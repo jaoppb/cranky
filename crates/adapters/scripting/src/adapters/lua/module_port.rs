@@ -8,6 +8,9 @@ use super::metadata::{evaluate_metadata, setup_config_tables};
 use super::module::LuaModule;
 use super::sync::LuaStateSynchronizer;
 use super::vnode_parser::value_to_vnode;
+use crate::adapters::shared::render::{
+    empty_flex, monitor_for_render as shared_monitor_for_render,
+};
 use cranky_config::domain::ModuleConfig;
 use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::{SignalHub, SignalKind};
@@ -15,7 +18,7 @@ use cranky_module_runtime::ports::{
     AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext,
 };
 use cranky_primitives::{MonitorId, ScriptMonitorInfo};
-use cranky_render::vdom::domain::{ElementSelectors, Interactions, VNode};
+use cranky_render::vdom::domain::VNode;
 use mlua::Lua;
 use std::sync::MutexGuard;
 use std::time::Instant;
@@ -242,29 +245,24 @@ fn call_render(lua: &Lua, monitor: &MonitorId) -> mlua::Result<mlua::Result<mlua
 /// The monitor the last refresh listed with the id `monitor`, or one built from the id when it
 /// listed none.
 fn monitor_for_render(globals: &mlua::Table, monitor: &MonitorId) -> LuaMonitor {
-    let refreshed = globals
+    let listed = globals
         .get::<Option<mlua::Table>>("_raw_monitors")
         .ok()
         .flatten()
-        .and_then(|raw_monitors| find_raw_monitor(&raw_monitors, monitor));
-    LuaMonitor(refreshed.unwrap_or_else(|| ScriptMonitorInfo::from_id(monitor)))
+        .map_or_else(Vec::new, |raw_monitors| listed_monitors(&raw_monitors));
+    LuaMonitor(shared_monitor_for_render(listed, monitor))
 }
 
-/// The first monitor of `raw_monitors` whose id is `monitor`, skipping entries that are no
-/// monitor.
-fn find_raw_monitor(raw_monitors: &mlua::Table, monitor: &MonitorId) -> Option<ScriptMonitorInfo> {
+/// The monitors of `raw_monitors`, skipping entries that are no monitor.
+fn listed_monitors(raw_monitors: &mlua::Table) -> Vec<ScriptMonitorInfo> {
     raw_monitors
         .sequence_values::<mlua::Value>()
-        .find_map(|pair| {
+        .filter_map(|pair| {
             let Ok(mlua::Value::UserData(user_data)) = pair else {
                 return None;
             };
-            let mon = user_data.borrow::<LuaMonitor>().ok()?;
-            (mon.0.id() == monitor).then(|| mon.0.clone())
+            let monitor = user_data.borrow::<LuaMonitor>().ok()?;
+            Some(monitor.0.clone())
         })
-}
-
-/// The node a module renders when its script produced none: an empty flex.
-fn empty_flex() -> VNode {
-    VNode::new_flex(vec![], ElementSelectors::default(), Interactions::default())
+        .collect()
 }
