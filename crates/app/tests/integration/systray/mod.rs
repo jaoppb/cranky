@@ -96,7 +96,7 @@ async fn follows_title_and_status_signals() -> Outcome {
     let mut tray = Tray::with_item().await?;
     within(
         "NewTitle to reach the tray",
-        tray.emit_until(
+        tray.emit_and_wait(
             |item| item.retitle("Renamed"),
             |item| shows(item, "/title", "Renamed"),
         ),
@@ -104,7 +104,7 @@ async fn follows_title_and_status_signals() -> Outcome {
     .await??;
     within(
         "NewStatus to reach the tray",
-        tray.emit_until(
+        tray.emit_and_wait(
             |item| item.restatus("NeedsAttention"),
             |item| shows(item, "/status", "NeedsAttention"),
         ),
@@ -118,7 +118,7 @@ async fn follows_the_menu_signal() -> Outcome {
     let mut tray = Tray::with_item().await?;
     within(
         "NewMenu to reach the tray",
-        tray.emit_until(ItemService::become_menu, |item| {
+        tray.emit_and_wait(ItemService::become_menu, |item| {
             item.pointer("/item_is_menu") == Some(&Value::from(true))
         }),
     )
@@ -130,7 +130,7 @@ async fn follows_the_menu_path_signal() -> Outcome {
     let mut tray = Tray::with_item().await?;
     within(
         "NewMenu to reach the tray",
-        tray.emit_until(
+        tray.emit_and_wait(
             |item| item.move_menu("/MenuBar"),
             |item| shows(item, "/menu_path", "/MenuBar"),
         ),
@@ -160,7 +160,7 @@ async fn follows_the_icon_signal() -> Outcome {
     no_image_yet(&tray)?;
     within(
         "NewIcon to reach the tray",
-        tray.emit_until(
+        tray.emit_and_wait(
             |item| item.rename_icon(MAIN_ICON),
             |item| shows(item, "/icon/name", MAIN_ICON) && has_image(item, "/icon"),
         ),
@@ -175,7 +175,7 @@ async fn follows_the_theme_path_signal() -> Outcome {
     no_image_yet(&tray)?;
     within(
         "NewIconThemePath to reach the tray",
-        tray.emit_until(
+        tray.emit_and_wait(
             |item| item.move_theme(Theme::Extra),
             |item| has_image(item, "/icon"),
         ),
@@ -189,7 +189,7 @@ async fn follows_the_attention_icon_signal() -> Outcome {
     let mut tray = Tray::with_item().await?;
     within(
         "NewAttentionIcon to reach the tray",
-        tray.emit_until(
+        tray.emit_and_wait(
             |item| item.rename_attention_icon(ATTENTION_ICON),
             |item| {
                 shows(item, "/attention_icon/name", ATTENTION_ICON)
@@ -206,7 +206,7 @@ async fn follows_the_overlay_icon_signal() -> Outcome {
     let mut tray = Tray::with_item().await?;
     within(
         "NewOverlayIcon to reach the tray",
-        tray.emit_until(
+        tray.emit_and_wait(
             |item| item.rename_overlay_icon(OVERLAY_ICON),
             |item| {
                 shows(item, "/overlay_icon/name", OVERLAY_ICON) && has_image(item, "/overlay_icon")
@@ -221,7 +221,7 @@ async fn follows_the_tool_tip_signal() -> Outcome {
     let mut tray = Tray::with_item().await?;
     within(
         "NewToolTip to reach the tray",
-        tray.emit_until(
+        tray.emit_and_wait(
             |item| item.retip("<i>New tip</i>"),
             |item| shows(item, "/tooltip/title", "New tip"),
         ),
