@@ -1,9 +1,8 @@
 //! A fake service on the private bus for the connection adapter to talk to.
 //!
 //! Written with plain Rust types so the `zbus` bump of #30 has nothing to
-//! migrate here. The one exception is [`Variant`]: the connection adapter
-//! only accepts bodies that are a single variant (#41), so the fake has to
-//! produce one.
+//! migrate here. The one exception is [`Variant`], the body of the variant
+//! cases.
 
 use crate::support::{Context, Outcome};
 use std::collections::HashMap;
@@ -35,12 +34,12 @@ pub(crate) struct Probe {
 
 #[zbus::interface(name = "org.cranky.Probe")]
 impl Probe {
-    /// Replies with a variant, the only reply `call_method` understands.
+    /// Replies with a variant.
     fn wrapped(&self) -> Variant {
         Variant::from(self.wrapped)
     }
 
-    /// Replies with a bare string, which `call_method` rejects (#41).
+    /// Replies with a bare string, not wrapped in a variant.
     fn bare(&self) -> String {
         self.bare.to_string()
     }
@@ -113,6 +112,27 @@ impl ProbeService {
         Probe::pinged(interface.signal_emitter(), Variant::from(payload))
             .await
             .context("probe: emit Pinged")
+    }
+
+    /// Emits `Pinged` with `text` as a bare string body, not wrapped in a
+    /// variant.
+    pub(crate) async fn ping_bare(&self, text: &str) -> Outcome {
+        self.emit_pinged(&text).await
+    }
+
+    /// Emits `Pinged` with a body of two arguments, a string and an integer.
+    pub(crate) async fn ping_pair(&self, text: &str, number: i32) -> Outcome {
+        self.emit_pinged(&(text, number)).await
+    }
+
+    async fn emit_pinged<B>(&self, body: &B) -> Outcome
+    where
+        B: zbus::DynamicType + zbus::export::serde::Serialize + Sync,
+    {
+        self.connection
+            .emit_signal(None::<&str>, PATH, INTERFACE, "Pinged", body)
+            .await
+            .context("probe: emit Pinged with a custom body")
     }
 
     /// Emits `stray` from the probe's connection, with a variant body naming

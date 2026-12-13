@@ -27,11 +27,8 @@ impl ZbusConnectionAdapter<Connected> {
             )
             .await
             .map_err(|error| DbusConnectionError::MethodCallFailed(error.to_string()))?;
-        let msg_body = msg.body();
-        let body: zbus::Variant<'_> = msg_body
-            .deserialize()
-            .map_err(|error| DbusConnectionError::MethodCallFailed(error.to_string()))?;
-        Ok(parse_value(&body))
+        parse_body(&msg.body())
+            .map_err(|error| DbusConnectionError::MethodCallFailed(error.to_string()))
     }
 
     pub(crate) async fn get_all_properties_impl(
@@ -90,6 +87,24 @@ impl ZbusConnectionAdapter<Connected> {
     }
 }
 
+/// The value a message body of any signature stands for: `Null` for no argument, the argument's
+/// own value for one (a variant is unwrapped) and an `Array` of each for several.
+///
+/// # Errors
+///
+/// Fails when the bytes of the body do not hold the types its signature declares.
+pub(super) fn parse_body(body: &zbus::message::Body) -> zbus::Result<DBusValue> {
+    if body.signature() == &zbus::Signature::Unit {
+        return Ok(DBusValue::Null);
+    }
+    let arguments = body.deserialize::<zbus::Structure<'_>>()?.into_fields();
+    Ok(match arguments.as_slice() {
+        [] => DBusValue::Null,
+        [only] => parse_value(only),
+        several => DBusValue::Array(several.iter().map(parse_value).collect()),
+    })
+}
+
 pub(super) fn parse_value(val: &zbus::Variant<'_>) -> DBusValue {
     use zbus::Variant;
     match val {
@@ -125,8 +140,47 @@ mod tests {
 
     use zbus::Variant;
 
-    use super::parse_value;
+    use super::{parse_body, parse_value};
     use crate::domain::DBusValue;
+
+    /// The value of the body of a signal that carries `body`.
+    fn body_value<B>(body: &B) -> DBusValue
+    where
+        B: serde::Serialize + zbus::DynamicType,
+    {
+        let message = zbus::Message::signal("/a", "a.B", "C").build(body).unwrap();
+        parse_body(&message.body()).unwrap()
+    }
+
+    #[test]
+    fn an_empty_body_is_null() {
+        assert_eq!(body_value(&()), DBusValue::Null);
+    }
+
+    #[test]
+    fn a_bare_argument_is_its_own_value() {
+        assert_eq!(body_value(&"text"), DBusValue::String("text".to_string()));
+        assert_eq!(body_value(&(7_u32,)), DBusValue::Int(7));
+    }
+
+    #[test]
+    fn a_variant_body_is_unwrapped() {
+        assert_eq!(
+            body_value(&Variant::from("text")),
+            DBusValue::String("text".to_string())
+        );
+    }
+
+    #[test]
+    fn several_arguments_become_an_array_in_order() {
+        assert_eq!(
+            body_value(&("one", 2_i32)),
+            DBusValue::Array(vec![
+                DBusValue::String("one".to_string()),
+                DBusValue::Int(2)
+            ])
+        );
+    }
 
     #[test]
     fn every_integer_width_becomes_an_int() {

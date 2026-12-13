@@ -16,7 +16,7 @@ use crate::domain::{
 use crate::ports::DbusConnectionError;
 
 use super::adapter::{Connected, ZbusConnectionAdapter};
-use super::methods::parse_value;
+use super::methods::{parse_body, parse_value};
 
 impl ZbusConnectionAdapter<Connected> {
     pub(crate) async fn subscribe_properties_changed_impl(
@@ -125,8 +125,8 @@ fn owner(name: String) -> Option<Destination> {
     }
 }
 
-/// The path, member and parsed variant body of a signal, or `None` when its body is not a
-/// variant.
+/// The path, member and parsed body of a signal, or `None` when its body cannot be decoded, which
+/// is logged.
 fn decode_signal(msg: &zbus::Message) -> Option<(Path, Member, DBusValue)> {
     let header = msg.header();
     let path = header.path().map_or_else(
@@ -138,8 +138,26 @@ fn decode_signal(msg: &zbus::Message) -> Option<(Path, Member, DBusValue)> {
         |member_name| Member::new(member_name.as_str()),
     );
     let body = msg.body();
-    let body_val = body.deserialize::<zbus::Variant<'_>>().ok()?;
-    Some((path, member, parse_value(&body_val)))
+    match parse_body(&body) {
+        Ok(value) => Some((path, member, value)),
+        Err(error) => {
+            let reason = format!(
+                "its body of signature {} cannot be decoded: {error}",
+                body.signature()
+            );
+            log_undecodable_signal(&path, &member, &reason);
+            None
+        }
+    }
+}
+
+/// Logs at `warn` that the signal `member` of `path` was dropped, for `reason`; it is out of line
+/// to keep its caller under `cognitive_complexity`.
+fn log_undecodable_signal(path: &Path, member: &Member, reason: &str) {
+    tracing::warn!(
+        target: "cranky::dbus",
+        "Dropped the signal {member:?} of {path:?}: {reason}"
+    );
 }
 
 /// Matches the `PropertiesChanged` signals `object` sends.
@@ -193,4 +211,25 @@ fn signal_rule(sub: &DBusSubscription) -> Result<zbus::MatchRule<'_>, DbusConnec
     rule_builder
         .build()
         .map_err(|error| DbusConnectionError::SubscriptionFailed(error.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::log_undecodable_signal;
+    use crate::domain::{Member, Path};
+
+    #[test]
+    fn an_undecodable_signal_is_logged_with_where_it_came_from_and_why() {
+        let logs = cranky_test_utils::capture_logs(|| {
+            log_undecodable_signal(
+                &Path::new("/a"),
+                &Member::new("Pinged"),
+                "its body of signature s cannot be decoded: incorrect type",
+            );
+        });
+        assert!(logs.contains("WARN"), "{logs}");
+        assert!(logs.contains("Pinged"), "{logs}");
+        assert!(logs.contains("/a"), "{logs}");
+        assert!(logs.contains("signature s cannot be decoded"), "{logs}");
+    }
 }

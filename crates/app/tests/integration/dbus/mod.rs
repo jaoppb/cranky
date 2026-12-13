@@ -25,11 +25,13 @@ pub(crate) fn cases() -> Vec<Case> {
         case!(dbus::connects_with_an_unreachable_system_bus),
         case!(dbus::lists_an_owned_name),
         case!(dbus::calls_a_method_returning_a_variant),
-        case!(dbus::rejects_a_reply_that_is_not_a_variant),
+        case!(dbus::calls_a_method_returning_a_bare_value),
         case!(dbus::reads_all_properties_with_their_types),
         case!(dbus::streams_property_changes),
         case!(dbus::streams_name_owner_changes),
         case!(dbus::streams_a_signal_with_a_variant_body),
+        case!(dbus::streams_a_signal_with_a_bare_body),
+        case!(dbus::streams_a_signal_with_several_arguments),
         case!(dbus::skips_signals_that_differ_in_path_interface_or_member),
     ]
 }
@@ -136,33 +138,15 @@ async fn calls_a_method_returning_a_variant() -> Outcome {
     )
 }
 
-/// Pins today's behaviour, which is a bug (#41): a reply that is not a single
-/// variant is an error. The `zbus` bump must not change this unnoticed.
-async fn rejects_a_reply_that_is_not_a_variant() -> Outcome {
+/// A reply that is not wrapped in a variant is decoded all the same (#41).
+async fn calls_a_method_returning_a_bare_value() -> Outcome {
     let adapter = adapter().await;
     let _probe = ProbeService::start().await?;
-    // The method exists and answers: the failure below is about the reply.
-    let direct: String = zbus::Connection::session()
-        .await
-        .context("direct connection")?
-        .call_method(
-            Some(probe::NAME),
-            probe::PATH,
-            Some(probe::INTERFACE),
-            "Bare",
-            &(),
-        )
-        .await
-        .context("call Bare directly")?
-        .body()
-        .deserialize()
-        .context("read the Bare reply")?;
-    ensure_eq("direct Bare reply", &direct.as_str(), &"bare reply")?;
-
-    let reply = call(&adapter, "Bare").await;
-    ensure(
-        || matches!(reply, Err(DbusConnectionError::MethodCallFailed(_))),
-        || format!("expected MethodCallFailed for a bare string reply, got {reply:?}"),
+    let reply = call(&adapter, "Bare").await.context("call Bare")?;
+    ensure_eq(
+        "Bare reply",
+        &reply,
+        &DBusValue::String("bare reply".to_string()),
     )
 }
 
@@ -270,8 +254,7 @@ fn pinged_subscription() -> DBusSubscription {
         .with_member(Some(Member::new("Pinged")))
 }
 
-/// A signal is only delivered when its body is a single variant (#41), so
-/// that is what the probe emits.
+/// A body that is a single variant arrives as the value it wraps.
 async fn streams_a_signal_with_a_variant_body() -> Outcome {
     let adapter = adapter().await;
     let probe = ProbeService::start().await?;
@@ -289,6 +272,43 @@ async fn streams_a_signal_with_a_variant_body() -> Outcome {
         "signal body",
         &body,
         &DBusValue::String("hello".to_string()),
+    )
+}
+
+/// A body that is not wrapped in a variant arrives all the same (#41).
+async fn streams_a_signal_with_a_bare_body() -> Outcome {
+    let adapter = adapter().await;
+    let probe = ProbeService::start().await?;
+    let mut signals = adapter
+        .subscribe_signal(pinged_subscription())
+        .await
+        .context("subscribe to Pinged")?;
+    probe.ping_bare("bare").await?;
+    let (_, _, body) = within("the Pinged signal", signals.next())
+        .await?
+        .context("the signal stream ended")?;
+    ensure_eq("bare body", &body, &DBusValue::String("bare".to_string()))
+}
+
+/// A body of several arguments arrives as an array of them, in order.
+async fn streams_a_signal_with_several_arguments() -> Outcome {
+    let adapter = adapter().await;
+    let probe = ProbeService::start().await?;
+    let mut signals = adapter
+        .subscribe_signal(pinged_subscription())
+        .await
+        .context("subscribe to Pinged")?;
+    probe.ping_pair("first", 2).await?;
+    let (_, _, body) = within("the Pinged signal", signals.next())
+        .await?
+        .context("the signal stream ended")?;
+    ensure_eq(
+        "several arguments",
+        &body,
+        &DBusValue::Array(vec![
+            DBusValue::String("first".to_string()),
+            DBusValue::Int(2),
+        ]),
     )
 }
 
