@@ -134,6 +134,30 @@ fn test_both_engines_show_a_number_as_text_in_every_form() {
 }
 
 #[test]
+fn test_both_engines_refuse_an_element_without_a_known_type() {
+    for (lua, rhai) in [
+        ("{ class = \"a\" }", "#{ class: \"a\" }"),
+        ("{ type = \"\" }", "#{ type: \"\" }"),
+        ("{ type = \"nope\" }", "#{ type: \"nope\" }"),
+    ] {
+        lua_error(&format!("return {lua}"));
+        assert_eq!(shape(&rhai_node(rhai)), shape(&empty_flex()), "{rhai}");
+        let lua_child = format!(r#"return {{ type = "flex", children = {{ {lua} }} }}"#);
+        lua_error(&lua_child);
+        let rhai_child = format!(r#"#{{ type: "flex", children: [{rhai}] }}"#);
+        assert_eq!(shape(&rhai_node(&rhai_child)), shape(&empty_flex()));
+    }
+}
+
+#[test]
+fn test_both_engines_still_read_a_flex_with_an_explicit_type() {
+    assert_same(
+        r#"{ type = "flex", class = "a" }"#,
+        r#"#{ type: "flex", class: "a" }"#,
+    );
+}
+
+#[test]
 fn test_both_engines_show_no_text_as_empty_text() {
     assert_same(r#"{ type = "text" }"#, r#"#{ type: "text" }"#);
     assert_eq!(
