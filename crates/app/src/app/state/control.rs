@@ -3,17 +3,19 @@
 use super::CrankyApp;
 use super::bars::BarWorld;
 use crate::app::commands::SystemCommand;
+use cranky_config::domain::Visibility;
 use cranky_control::domain::{
     BarSelector, BarVerb, ControlCommand, ControlRequest, ErrorCode, ErrorReply, Reply,
 };
 use cranky_control::instances::{Answer, ModuleInstance, ModuleRole};
+use cranky_control::messages::ControlEvent;
 use cranky_events::signals::{BarSite, BarStatesMap};
 use cranky_primitives::MonitorId;
 use cranky_primitives::{ModuleId, ModuleKey, ModuleName};
 use cranky_render::styling::domain::StyleSheetName;
 use cranky_wayland::ports::DisplayServerPort;
 use std::collections::HashSet;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{broadcast, mpsc, oneshot};
 
 /// The style sheet every module depends on; reloading it reloads every module.
 const BASE_SHEET: &str = "base";
@@ -30,6 +32,25 @@ impl<
     /// Takes the commands clients send over the control socket from `requests`.
     pub(crate) fn set_control_requests(&mut self, requests: mpsc::Receiver<ControlRequest>) {
         self.control_rx = Some(requests);
+    }
+
+    /// Serves the clients of the control socket: takes their commands from the first of `channels`
+    /// and sends the events they subscribed to through the second.
+    pub(crate) fn set_control(
+        &mut self,
+        channels: (
+            mpsc::Receiver<ControlRequest>,
+            broadcast::Sender<ControlEvent>,
+        ),
+    ) {
+        self.set_control_requests(channels.0);
+        self.set_control_events(channels.1);
+    }
+
+    /// Sends the events of this app to the clients subscribed over the control socket through
+    /// `events`.
+    pub(crate) fn set_control_events(&mut self, events: broadcast::Sender<ControlEvent>) {
+        self.control_events = Some(events);
     }
 
     /// Validates the command of `request` against what is loaded and answers the client; when it
@@ -129,9 +150,18 @@ impl<
     ///
     /// Every change to which bars are shown goes through here.
     fn publish_bar_states(&self, states: BarStatesMap) {
-        self.hub()
-            .bars_tx()
-            .send_if_modified(|published| replace_if_different(published, states));
+        let mut changes = Vec::new();
+        self.hub().bars_tx().send_if_modified(|published| {
+            changes = visibility_events(published, &states);
+            replace_if_different(published, states)
+        });
+        let Some(events) = &self.control_events else {
+            return;
+        };
+        for event in changes {
+            // No subscriber is not a failure.
+            let _ = events.send(event);
+        }
     }
 
     /// The system commands that carry out `command`, or the reason it names nothing loaded.
@@ -236,4 +266,28 @@ fn replace_if_different(published: &mut BarStatesMap, states: BarStatesMap) -> b
     }
     *published = states;
     true
+}
+
+/// The events for the bars whose visibility differs between `before` and `after`, in bar and
+/// output order; a bar that appears or disappears with its output is not one.
+fn visibility_events(before: &BarStatesMap, after: &BarStatesMap) -> Vec<ControlEvent> {
+    let mut changed: Vec<(&BarSite, Visibility)> = after
+        .iter()
+        .filter_map(|(site, state)| {
+            let old = before.get(site)?;
+            (old.visibility() != state.visibility()).then_some((site, state.visibility()))
+        })
+        .collect();
+    changed.sort_by(|left, right| {
+        (left.0.bar().as_str(), left.0.output().as_str())
+            .cmp(&(right.0.bar().as_str(), right.0.output().as_str()))
+    });
+    changed
+        .into_iter()
+        .map(|(site, visibility)| ControlEvent::BarVisibility {
+            bar: site.bar().as_str().to_owned(),
+            output: site.output().as_str().to_owned(),
+            visible: visibility == Visibility::Shown,
+        })
+        .collect()
 }

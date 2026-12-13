@@ -1,6 +1,7 @@
 //! The Unix socket behind the control protocol: its path, its server and its client.
 
 mod client;
+mod connection;
 mod error;
 mod paths;
 mod server;

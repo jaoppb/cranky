@@ -11,6 +11,7 @@ use cranky_config::ports::FontValidatorPort;
 use cranky_control::domain::{
     BarSelector, BarVerb, ControlCommand, ControlRequest, ErrorReply, Reply,
 };
+use cranky_control::messages::ControlEvent;
 use cranky_events::signals::{BarSite, BarState, BarStatesMap, HyprlandState, SignalHub};
 use cranky_primitives::geometry::Scale;
 use cranky_primitives::{BarName, ModuleId, ModuleSite, MonitorId};
@@ -475,4 +476,79 @@ fn test_a_configured_bar_missing_from_a_named_output_is_skipped_without_an_error
 
     assert!(errors.is_empty());
     assert_eq!(states, seeded());
+}
+
+/// What `command` makes an app that knows `outputs()` announce to its control subscribers.
+fn announced_by(command: ControlCommand) -> Vec<ControlEvent> {
+    cranky_test_utils::block_on(async {
+        let mut app = harness(config(), bar_and_clock()).app;
+        app.hub().monitor_scales_tx().send(scales()).unwrap();
+        app.reconcile_bar_states();
+        let (events_tx, mut events_rx) = tokio::sync::broadcast::channel(16);
+        app.set_control_events(events_tx);
+        let (reply_tx, _reply_rx) = oneshot::channel();
+
+        app.handle_control_request(
+            ControlRequest::new(command, reply_tx),
+            &mut RecordingDisplay::new(),
+        );
+
+        let mut events = Vec::new();
+        while let Ok(event) = events_rx.try_recv() {
+            events.push(event);
+        }
+        events
+    })
+}
+
+fn hidden_event(bar: &str, output: &str) -> ControlEvent {
+    ControlEvent::BarVisibility {
+        bar: bar.to_owned(),
+        output: output.to_owned(),
+        visible: false,
+    }
+}
+
+fn shown_event(bar: &str, output: &str) -> ControlEvent {
+    ControlEvent::BarVisibility {
+        bar: bar.to_owned(),
+        output: output.to_owned(),
+        visible: true,
+    }
+}
+
+#[test]
+fn test_hiding_bars_announces_each_one_that_changed_in_order() {
+    let events = announced_by(ControlCommand::Bar(
+        BarVerb::Hide,
+        selector(&["side", "main"], &[]),
+    ));
+
+    assert_eq!(
+        events,
+        vec![
+            hidden_event("main", "DP-1"),
+            hidden_event("main", "DP-2"),
+            hidden_event("side", "DP-1"),
+            hidden_event("side", "DP-2"),
+        ]
+    );
+}
+
+#[test]
+fn test_showing_a_hidden_bar_announces_it_shown() {
+    let events = announced_by(ControlCommand::Bar(
+        BarVerb::Show,
+        selector(&["drawer"], &["DP-2"]),
+    ));
+
+    assert_eq!(events, vec![shown_event("drawer", "DP-2")]);
+}
+
+#[test]
+fn test_a_command_that_changes_nothing_announces_nothing() {
+    let shown = announced_by(ControlCommand::Bar(BarVerb::Show, selector(&["main"], &[])));
+    let rejected = announced_by(ControlCommand::Bar(BarVerb::Hide, selector(&["nope"], &[])));
+
+    assert!(shown.is_empty() && rejected.is_empty());
 }

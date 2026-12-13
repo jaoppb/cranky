@@ -171,7 +171,15 @@ A command prints nothing when the bar accepted it: the bar checks the name, queu
 
 Only one bar can own a name. Starting a second `cranky` under a name in use stops with an error that suggests `--instance`; a socket a crashed bar left behind is replaced by the next start. `just run` starts the bar as the instance `dev`, so a repo build runs next to your installed bar: reach it with `CRANKY_INSTANCE=dev cranky module reload`.
 
-The protocol is one JSON object per line, one request per connection: send `{"v":1,"cmd":"module.reload","args":{"name":"clock"}}` and read back `{"ok":true}` or `{"ok":false,"error":{"code":"unknown_module","message":"..."}}`. A line is at most 64 KiB. The error codes are stable and the messages are not.
+The protocol is one JSON object per line. A one-shot client sends `{"v":1,"cmd":"module.reload","args":{"name":"clock"}}` and reads back `{"ok":true}` or `{"ok":false,"error":{"code":"unknown_module","message":"..."}}`. A line is at most 64 KiB. The error codes are stable and the messages are not.
+
+A connection stays open for more requests, so a client can send several and read the replies in the order it sent them. A request may carry an `id` of any JSON type, which its reply repeats (`{"ok":true,"id":7}`); it is left out of a reply when the request had none. Rules of a connection:
+
+- A line that is not a valid request gets a `bad_request` reply and the connection stays open; a line over 64 KiB gets one and the connection is closed.
+- A connection that sends no request for 30 seconds is closed, unless it is subscribed. When the client closes its writing side the bar answers what it already read and closes the connection. A tool that waits for the bar to close the connection after the reply (`nc -U`, `socat`) therefore waits for the 30 seconds: have it close its writing side (`nc -N`) or stop after one line.
+- At most 16 connections are served at once; more are dropped.
+
+To hear about changes without polling, subscribe: `{"v":1,"cmd":"events.subscribe","args":{"topics":["bar"]}}`. The reply is `{"ok":true}`, and from then on the bar writes an event line whenever a bar is shown or hidden, in between the replies to later requests: `{"event":"bar.visibility","data":{"bar":"main","output":"DP-1","visible":false}}`. Event lines have an `event` key and replies have `ok`, which tells them apart. Only changes are sent, not the current state, and a bar that appears or goes away with its output is not a change. A subscribed connection is not closed for being idle, but one that does not read fast enough to keep up (more than 64 events behind) is closed, so read events as they come. An unknown topic is a `bad_request`; `bar` is the only topic.
 
 #### Customising a builtin
 

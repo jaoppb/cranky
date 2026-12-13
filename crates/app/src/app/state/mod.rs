@@ -4,6 +4,7 @@
 use crate::app::commands::SystemCommand;
 use cranky_config::domain::Config;
 use cranky_control::domain::ControlRequest;
+use cranky_control::messages::ControlEvent;
 use cranky_events::signals::{HyprlandState, SignalHub};
 use cranky_module_runtime::ports::{
     LayoutEvent, LazySite, ModuleRuntimeDependencies, ModuleSetup, SpawnedModule,
@@ -16,7 +17,7 @@ use cranky_render::vdom::domain::UiCommand;
 use cranky_wayland::ports::{DisplayServerError, DisplayServerPort};
 use std::collections::HashMap;
 use std::sync::Arc;
-use tokio::sync::mpsc;
+use tokio::sync::{broadcast, mpsc};
 
 mod bars;
 mod control;
@@ -84,6 +85,9 @@ pub(super) struct CrankyApp<
     /// The commands clients send over the control socket; `None` until `bootstrap` opens the
     /// socket, and in tests.
     control_rx: Option<mpsc::Receiver<ControlRequest>>,
+    /// Where events for the clients subscribed over the control socket are sent; `None` until
+    /// `bootstrap` opens the socket, and in tests that do not listen for them.
+    control_events: Option<broadcast::Sender<ControlEvent>>,
 }
 
 /// The receiving ends of the three channels module actors send through: the
@@ -181,6 +185,7 @@ impl<
             focused_monitor: String::new(),
             adapter_supervisor: None,
             control_rx: None,
+            control_events: None,
         };
         app.layout_senders = app.registry.spawn_all(&app.deps);
         Ok(app)

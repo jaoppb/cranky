@@ -1,0 +1,237 @@
+//! What a persistent connection carries beyond one command: the request `id` a reply echoes, the
+//! subscription to events, and the event lines the bar pushes.
+//!
+//! A request may carry any JSON `id`, which its reply repeats; a client that sends several
+//! requests on one connection matches replies by it (they also come in request order). An
+//! `events.subscribe` request names the topics to hear about, and from its reply on the bar
+//! writes lines such as
+//! `{"event":"bar.visibility","data":{"bar":"main","output":"DP-1","visible":false}}`, which
+//! are told apart from replies by their `event` key.
+use crate::domain::{
+    ControlCommand, ErrorCode, ErrorReply, Reply, command_of, parse_line, reply_value,
+};
+use serde_json::{Value, json};
+
+/// The `cmd` of the request that subscribes the connection to events.
+const SUBSCRIBE_CMD: &str = "events.subscribe";
+
+/// What a request line asks for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Request {
+    /// A command for the bar.
+    Command(ControlCommand),
+    /// Events from now on; answered by the connection itself, not by the bar.
+    Subscribe,
+}
+
+/// A request line decoded: the `id` it carried and what it asks for, or why it is refused.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Message {
+    id: Option<Value>,
+    request: Result<Request, ErrorReply>,
+}
+
+impl Message {
+    /// The `id` the request carried, when the line was JSON and had one.
+    #[must_use]
+    pub const fn id(&self) -> Option<&Value> {
+        self.id.as_ref()
+    }
+
+    /// What the line asks for, or the error reply to send.
+    #[must_use]
+    pub const fn request(&self) -> &Result<Request, ErrorReply> {
+        &self.request
+    }
+}
+
+/// Decodes a request `line`, keeping its `id` even when the rest is refused.
+#[must_use]
+pub fn decode_message(line: &[u8]) -> Message {
+    let value = match parse_line(line) {
+        Ok(value) => value,
+        Err(error) => {
+            // A line that is not JSON has no id; one of another version still may.
+            let id = serde_json::from_slice::<Value>(line)
+                .ok()
+                .and_then(|value| value.get("id").cloned());
+            return Message {
+                id,
+                request: Err(error),
+            };
+        }
+    };
+    let id = value.get("id").cloned();
+    let request = if value.get("cmd").and_then(Value::as_str) == Some(SUBSCRIBE_CMD) {
+        subscription(&value).map(|()| Request::Subscribe)
+    } else {
+        command_of(value).map(Request::Command)
+    };
+    Message { id, request }
+}
+
+/// Checks that the subscription in `value` asks for topics this version has.
+fn subscription(value: &Value) -> Result<(), ErrorReply> {
+    let bad = |message: &str| ErrorReply::new(ErrorCode::BadRequest, message);
+    let topics = value
+        .get("args")
+        .and_then(|args| args.get("topics"))
+        .and_then(Value::as_array)
+        .filter(|topics| !topics.is_empty())
+        .ok_or_else(|| bad("events.subscribe needs a non-empty \"topics\" list"))?;
+    topics
+        .iter()
+        .find(|topic| topic.as_str() != Some("bar"))
+        .map_or(Ok(()), |topic| {
+            Err(bad(&format!(
+                "unknown topic {topic}, this version has \"bar\""
+            )))
+        })
+}
+
+/// The reply line for `reply` to a request that carried `id`, newline included.
+#[must_use]
+pub fn encode_reply_to(reply: &Reply, id: Option<&Value>) -> String {
+    let mut value = reply_value(reply);
+    if let (Some(id), Some(object)) = (id, value.as_object_mut()) {
+        object.insert("id".to_owned(), id.clone());
+    }
+    format!("{value}\n")
+}
+
+/// Something that happened in the bar, which subscribed connections hear about.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ControlEvent {
+    /// A bar was shown or hidden on an output.
+    BarVisibility {
+        /// The bar's name.
+        bar: String,
+        /// The output the bar is on.
+        output: String,
+        /// Whether the bar is shown now.
+        visible: bool,
+    },
+}
+
+impl ControlEvent {
+    /// The event line, newline included.
+    #[must_use]
+    pub fn encode(&self) -> String {
+        let value = match self {
+            Self::BarVisibility {
+                bar,
+                output,
+                visible,
+            } => json!({
+                "event": "bar.visibility",
+                "data": { "bar": bar, "output": output, "visible": visible },
+            }),
+        };
+        format!("{value}\n")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::instances::Answer;
+
+    fn decode(line: &str) -> Message {
+        decode_message(line.as_bytes())
+    }
+
+    #[test]
+    fn test_the_id_of_any_json_type_is_kept() {
+        for id in [json!(7), json!("a"), json!(null), json!({"k": [1]})] {
+            let line = json!({"v": 1, "cmd": "module.instances", "id": id}).to_string();
+            let message = decode(&line);
+            assert_eq!(message.id(), Some(&id), "{line}");
+            assert_eq!(
+                message.request(),
+                &Ok(Request::Command(ControlCommand::ModuleInstances))
+            );
+        }
+    }
+
+    #[test]
+    fn test_a_request_without_an_id_has_none() {
+        assert_eq!(decode(r#"{"v":1,"cmd":"module.instances"}"#).id(), None);
+    }
+
+    #[test]
+    fn test_a_refused_request_still_keeps_its_id() {
+        for line in [
+            r#"{"v":9,"cmd":"module.instances","id":3}"#,
+            r#"{"v":1,"cmd":"drawer.hide","id":3}"#,
+        ] {
+            let message = decode(line);
+            assert_eq!(message.id(), Some(&json!(3)), "{line}");
+            assert!(message.request().is_err(), "{line}");
+        }
+    }
+
+    #[test]
+    fn test_text_that_is_not_json_has_no_id() {
+        let message = decode("garbage");
+        assert_eq!(message.id(), None);
+        assert_eq!(
+            message.request().as_ref().unwrap_err().code(),
+            "bad_request"
+        );
+    }
+
+    #[test]
+    fn test_subscribing_to_the_bar_topic_is_a_subscription() {
+        let message = decode(r#"{"v":1,"cmd":"events.subscribe","args":{"topics":["bar"]}}"#);
+        assert_eq!(message.request(), &Ok(Request::Subscribe));
+    }
+
+    #[test]
+    fn test_a_subscription_needs_known_topics() {
+        for line in [
+            r#"{"v":1,"cmd":"events.subscribe"}"#,
+            r#"{"v":1,"cmd":"events.subscribe","args":{"topics":[]}}"#,
+            r#"{"v":1,"cmd":"events.subscribe","args":{"topics":["bar","clock"]}}"#,
+            r#"{"v":1,"cmd":"events.subscribe","args":{"topics":"bar"}}"#,
+        ] {
+            let message = decode(line);
+            assert_eq!(
+                message.request().as_ref().unwrap_err().code(),
+                "bad_request",
+                "{line}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_a_reply_echoes_the_id_beside_its_outcome() {
+        let line = encode_reply_to(&Ok(Answer::Done), Some(&json!("x1")));
+        let value: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(value, json!({"ok": true, "id": "x1"}));
+        let error = Err(ErrorReply::new(ErrorCode::Busy, "later"));
+        let value: Value = serde_json::from_str(&encode_reply_to(&error, Some(&json!(2)))).unwrap();
+        assert_eq!(value["id"], json!(2));
+        assert_eq!(value["ok"], json!(false));
+    }
+
+    #[test]
+    fn test_a_reply_without_an_id_is_the_version_1_reply() {
+        assert_eq!(encode_reply_to(&Ok(Answer::Done), None), "{\"ok\":true}\n");
+    }
+
+    #[test]
+    fn test_the_bar_visibility_event_has_the_documented_shape() {
+        let event = ControlEvent::BarVisibility {
+            bar: "main".to_owned(),
+            output: "DP-1".to_owned(),
+            visible: false,
+        };
+        let value: Value = serde_json::from_str(&event.encode()).unwrap();
+        assert_eq!(
+            value,
+            json!({"event": "bar.visibility",
+                   "data": {"bar": "main", "output": "DP-1", "visible": false}})
+        );
+        assert!(event.encode().ends_with('\n'));
+    }
+}

@@ -130,7 +130,7 @@ fn run_bar(cli: &Cli) -> Result<(), BootError> {
             let (bus, adapter_supervisor) =
                 init_secondary_adapters(&hub, &app_env, &app.active_signals()).await;
             app.set_adapter_supervisor(adapter_supervisor);
-            app.set_control_requests(control::serve(control_endpoint));
+            app.set_control(control::serve(control_endpoint));
 
             let _config_watcher = config_adapter.watch(hub.config_tx())?;
             let _file_watchers = start_file_watchers(&app_env, system_tx)?;
