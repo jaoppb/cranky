@@ -481,3 +481,20 @@ fn test_config_check_takes_json() {
         &Command::Check(Format::Json)
     );
 }
+
+#[test]
+fn test_events_listens_to_the_bar_topic_by_default_and_to_each_topic_given() {
+    let events =
+        |topics: &[&str]| Command::Events(topics.iter().map(|topic| (*topic).to_owned()).collect());
+    assert_eq!(parse(&["events"]).command(), &events(&["bar"]));
+    assert_eq!(
+        parse(&["events", "--topic", "bar", "--topic", "clock"]).command(),
+        &events(&["bar", "clock"])
+    );
+}
+
+#[test]
+fn test_events_takes_the_global_options_after_it() {
+    let cli = parse(&["events", "--instance", "dev"]);
+    assert!(matches!(cli.command(), Command::Events(_)));
+}
