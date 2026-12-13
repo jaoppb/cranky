@@ -215,8 +215,12 @@ mod tests {
     }
 
     fn start(home: &TestHome) -> Bar {
+        start_at(home.xdg_runtime_dir())
+    }
+
+    fn start_at(runtime_dir: &cranky_env::domain::XdgRuntimeDir) -> Bar {
         let instance = InstanceName::parse("dev").unwrap();
-        let paths = ControlPaths::new(home.xdg_runtime_dir(), &instance);
+        let paths = ControlPaths::new(runtime_dir, &instance);
         let endpoint = super::super::ControlEndpoint::bind(&paths, &instance).unwrap();
         let (requests_tx, requests_rx) = mpsc::channel(8);
         let (events, _events_rx) = broadcast::channel(8);
@@ -306,11 +310,39 @@ mod tests {
         .await
     }
 
-    async fn next_event_after_the_bar_left(home: &TestHome) -> Result<Event, ClientError> {
-        let (bar, paths) = bar_in(home);
-        let mut client = blocking(move || subscribed(&paths)).await;
-        drop(bar);
-        blocking(move || client.next_event()).await
+    /// Serves a bar on the current thread's own runtime until `quit` says stop, then ends the
+    /// runtime, the way a bar's process exiting does.
+    fn run_bar_until_told_to_quit(
+        runtime_dir: &cranky_env::domain::XdgRuntimeDir,
+        ready: &std::sync::mpsc::Sender<ControlPaths>,
+        quit: std::sync::mpsc::Receiver<()>,
+    ) {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let bar = start_at(runtime_dir);
+            ready.send(bar.paths.clone()).unwrap();
+            let waited = tokio::task::spawn_blocking(move || quit.recv()).await;
+            waited.unwrap().ok();
+        });
+    }
+
+    /// Starts a bar on a thread of its own; returns its paths and the way to end it.
+    fn bar_on_its_own_thread(home: &TestHome) -> (ControlPaths, std::sync::mpsc::Sender<()>) {
+        let (ready_tx, ready_rx) = std::sync::mpsc::channel();
+        let (quit_tx, quit_rx) = std::sync::mpsc::channel::<()>();
+        let runtime_dir = home.xdg_runtime_dir().clone();
+        std::thread::spawn(move || run_bar_until_told_to_quit(&runtime_dir, &ready_tx, quit_rx));
+        (ready_rx.recv().unwrap(), quit_tx)
+    }
+
+    fn next_event_after_the_bar_left(home: &TestHome) -> Result<Event, ClientError> {
+        let (paths, quit) = bar_on_its_own_thread(home);
+        let mut client = subscribed(&paths);
+        drop(quit);
+        client.next_event()
     }
 
     #[test]
@@ -350,7 +382,7 @@ mod tests {
     #[test]
     fn test_the_bar_going_away_ends_the_stream_with_closed() {
         let home = TestHome::new("closed");
-        let outcome = block_on(next_event_after_the_bar_left(&home));
+        let outcome = next_event_after_the_bar_left(&home);
         assert!(matches!(outcome, Err(ClientError::Closed { .. })));
     }
 
