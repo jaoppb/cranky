@@ -97,7 +97,7 @@ pub(super) fn parse_rect_node(lua: &Lua, val: Option<mlua::Value>) -> mlua::Resu
             let class = lua_string
                 .to_str()
                 .ok()
-                .and_then(|text| ClassNameList::parse(text.as_ref()).ok());
+                .and_then(|text| ClassNameList::parse_lenient(text.as_ref()));
             Ok(VNode::new_rect(
                 ElementSelectors::new(class, None),
                 Interactions::default(),
@@ -171,7 +171,7 @@ fn log_text_rejected(message: &str) {
 
 /// A text node showing `text`, with the class names `class_opt` unless they do not parse.
 fn classed_text_node(text: String, class_opt: Option<&str>) -> VNode {
-    let class = class_opt.and_then(|class_name| ClassNameList::parse(class_name).ok());
+    let class = class_opt.and_then(ClassNameList::parse_lenient);
     VNode::new_text(
         TextContent::new(text),
         ElementSelectors::new(class, None),
@@ -202,7 +202,7 @@ pub(super) fn progress_from_value(
         );
     };
     let orientation = orientation_named(orientation_opt.unwrap_or("horizontal"));
-    let class = class_opt.and_then(|class_name| ClassNameList::parse(class_name).ok());
+    let class = class_opt.and_then(ClassNameList::parse_lenient);
     VNode::new_progress(
         ProgressBar::new(ProgressValue::new(val_f32).unwrap_or_default(), orientation),
         ElementSelectors::new(class, None),

@@ -8,6 +8,7 @@ use crate::adapters::rhai::tests::support::{render_body as rhai_node, text_of as
 use crate::adapters::shared::render::{empty_flex, empty_text};
 use cranky_primitives::{MonitorFocus, MonitorId, ScriptMonitorInfo};
 use cranky_render::vdom::domain::VNode;
+use cranky_test_utils::capture_logs;
 
 /// `node` as text without the identity every node gets when it is made.
 fn shape(node: &VNode) -> String {
@@ -35,6 +36,80 @@ fn test_both_engines_read_text_with_its_selectors() {
     assert_same(
         r#"{ type = "text", text = "hi", class = "a b", id = "x", key = "k" }"#,
         r#"#{ type: "text", text: "hi", class: "a b", id: "x", key: "k" }"#,
+    );
+}
+
+/// What the two engines make of `lua_bad` and `rhai_bad`, and what they log doing it.
+fn render_both(lua_bad: &str, rhai_bad: &str) -> (VNode, VNode, String) {
+    let mut nodes = None;
+    let logs = capture_logs(|| {
+        nodes = Some((lua_node(&format!("return {lua_bad}")), rhai_node(rhai_bad)));
+    });
+    let Some((from_lua, from_rhai)) = nodes else {
+        panic!("both engines render a node");
+    };
+    (from_lua, from_rhai, logs)
+}
+
+/// Asserts the invalid class string in `lua` and in `rhai` is dropped with a warning naming it,
+/// and that the node is the one the same script makes without a class.
+fn assert_invalid_class_dropped(lua: (&str, &str), rhai: (&str, &str)) {
+    let (from_lua, from_rhai, logs) = render_both(lua.0, rhai.0);
+    assert_eq!(logs.matches("\"a b$\"").count(), 2, "{logs}");
+    assert!(logs.contains("WARN"), "{logs}");
+    assert!(from_lua.class_names().is_none(), "{}", lua.0);
+    assert_eq!(
+        shape(&from_lua),
+        shape(&from_rhai),
+        "{} vs {}",
+        lua.0,
+        rhai.0
+    );
+    assert_eq!(
+        shape(&from_lua),
+        shape(&lua_node(&format!("return {}", lua.1)))
+    );
+    assert_eq!(shape(&from_rhai), shape(&rhai_node(rhai.1)));
+}
+
+#[test]
+fn test_both_engines_drop_an_invalid_class_key_with_a_warning() {
+    assert_invalid_class_dropped(
+        (
+            r#"{ type = "rect", class = "a b$" }"#,
+            r#"{ type = "rect" }"#,
+        ),
+        (
+            r#"#{ type: "rect", class: "a b$" }"#,
+            r#"#{ type: "rect" }"#,
+        ),
+    );
+}
+
+#[test]
+fn test_both_engines_drop_an_invalid_class_argument_with_a_warning() {
+    let rect = (r#"ui.rect("a b$")"#, "ui.rect()");
+    assert_invalid_class_dropped(rect, rect);
+    let text = (r#"ui.text("hi", "a b$")"#, r#"ui.text("hi")"#);
+    assert_invalid_class_dropped(text, text);
+    let progress = (
+        r#"ui.progress(0.5, "horizontal", "a b$")"#,
+        "ui.progress(0.5)",
+    );
+    assert_invalid_class_dropped(progress, progress);
+}
+
+#[test]
+fn test_both_engines_drop_an_invalid_class_of_a_nested_child() {
+    assert_invalid_class_dropped(
+        (
+            r#"{ type = "flex", children = { { type = "rect", class = "a b$" } } }"#,
+            r#"{ type = "flex", children = { { type = "rect" } } }"#,
+        ),
+        (
+            r#"#{ type: "flex", children: [#{ type: "rect", class: "a b$" }] }"#,
+            r#"#{ type: "flex", children: [#{ type: "rect" }] }"#,
+        ),
     );
 }
 
