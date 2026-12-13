@@ -11,7 +11,7 @@ pub(super) fn api_state() -> Lua {
 }
 
 /// The node the Lua chunk `script` returns.
-pub(super) fn eval_node(script: &str) -> VNode {
+pub(in crate::adapters) fn eval_node(script: &str) -> VNode {
     let lua = api_state();
     let val = lua.load(script).eval::<mlua::Value>().expect("Eval failed");
     value_to_vnode(&lua, val).expect("Conversion failed")

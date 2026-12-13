@@ -8,7 +8,7 @@ mod leaves;
 mod lifecycle;
 mod metadata;
 mod module_port;
-mod support;
+pub(in crate::adapters) mod support;
 mod sync;
 mod sync_absent;
 mod sys;

@@ -1,9 +1,10 @@
 //! The Lua and Rhai engines, each loading a script source into an `AnyModulePort`.
 use cranky_config::domain::{EngineId, FileExtension};
-mod bar_command;
 pub mod lua;
+#[cfg(test)]
+mod parity_tests;
 pub mod rhai;
-mod subscriptions;
+mod shared;
 #[cfg(test)]
 mod test_support;
 

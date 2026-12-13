@@ -1,5 +1,5 @@
 //! `ui.action.bar` and `sys.bar` for Rhai scripts.
-use crate::adapters::bar_command::{BarOutbox, MonitorOption, command_from};
+use crate::adapters::shared::bar_command::{BarOutbox, MonitorOption, command_from};
 use cranky_render::vdom::domain::BarCommand;
 use rhai::{Dynamic, Engine, EvalAltResult};
 

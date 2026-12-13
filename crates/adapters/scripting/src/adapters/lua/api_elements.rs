@@ -6,7 +6,7 @@ use super::dsl::{
 use super::parser_props::{
     parse_common_props, parse_image_data_and_size, parse_panel_spec, parse_popup_spec,
 };
-use crate::adapters::bar_command::{MonitorOption, command_from};
+use crate::adapters::shared::bar_command::{MonitorOption, command_from};
 use cranky_render::vdom::domain::{ImageContent, VNode};
 use mlua::Lua;
 

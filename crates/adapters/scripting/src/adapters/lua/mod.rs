@@ -12,7 +12,7 @@ mod parser_panel;
 mod parser_props;
 pub mod sync;
 #[cfg(test)]
-mod tests;
+pub(in crate::adapters) mod tests;
 pub mod vnode_parser;
 
 #[cfg(test)]

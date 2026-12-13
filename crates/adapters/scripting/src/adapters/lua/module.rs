@@ -1,7 +1,7 @@
 //! The Lua module type and, in tests, a loader for the built-in Lua widgets.
 use super::api::{register_sys_bar, register_vdom_dsl};
 use super::bar::set_bar;
-use crate::adapters::bar_command::BarOutbox;
+use crate::adapters::shared::bar_command::BarOutbox;
 use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::SignalKind;
 use cranky_module_runtime::ports::BarView;

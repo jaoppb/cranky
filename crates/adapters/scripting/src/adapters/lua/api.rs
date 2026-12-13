@@ -2,7 +2,8 @@
 //! table holding them.
 use super::api_elements::{bar_command, create_ui_action_table, create_ui_element_table};
 use super::convert::LuaMonitor;
-use crate::adapters::bar_command::BarOutbox;
+use crate::adapters::shared::bar_command::BarOutbox;
+use crate::adapters::shared::sys::{env_var, hostname, run_shell_command};
 use mlua::Lua;
 
 /// Registers the `cranky`, `ui`, `signals`, `config`, and `sys` APIs in Lua globals.
@@ -136,12 +137,9 @@ fn create_sys_table(lua: &Lua) -> mlua::Result<mlua::Table> {
     )?;
     sys.set(
         "env",
-        lua.create_function(|_, name: String| Ok(std::env::var(&name).ok()))?,
+        lua.create_function(|_, name: String| Ok(env_var(&name)))?,
     )?;
-    sys.set(
-        "hostname",
-        lua.create_function(|_, ()| Ok(local_hostname()))?,
-    )?;
+    sys.set("hostname", lua.create_function(|_, ()| Ok(hostname()))?)?;
 
     let log_table = create_sys_log_table(lua)?;
     sys.set("log", log_table)?;
@@ -150,19 +148,6 @@ fn create_sys_table(lua: &Lua) -> mlua::Result<mlua::Table> {
     sys.set("monitors", monitors_table)?;
 
     Ok(sys)
-}
-
-/// Starts `cmd` with `sh -c` without waiting for it; a failed start is ignored.
-fn run_shell_command(cmd: &str) {
-    let _ = std::process::Command::new("sh").arg("-c").arg(cmd).spawn();
-}
-
-/// `/etc/hostname` trimmed, else `$HOSTNAME`, else `"localhost"`.
-fn local_hostname() -> String {
-    std::fs::read_to_string("/etc/hostname").map_or_else(
-        |_| std::env::var("HOSTNAME").unwrap_or_else(|_| "localhost".to_string()),
-        |contents| contents.trim().to_string(),
-    )
 }
 
 /// Adds `sys.bar(verb, name [, opts])`, which queues the command in `outbox` for the module to

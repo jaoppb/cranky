@@ -4,6 +4,7 @@
 //! constructors (`exec`, script calls, systray actions).
 use super::dsl_leaf::register_rhai_leaf_elements;
 use super::helpers::with_type;
+use crate::adapters::shared::sys::run_shell_command;
 use rhai::{Dynamic, Engine};
 
 macro_rules! register_container_elements {
@@ -117,11 +118,6 @@ fn exec_action_or_command(target: &rhai::Map, cmd: String) -> Dynamic {
     }
     run_shell_command(&cmd);
     Dynamic::UNIT
-}
-
-/// Starts `cmd` with `sh -c` without waiting for it; a failed start is ignored.
-pub(super) fn run_shell_command(cmd: &str) {
-    let _ = std::process::Command::new("sh").arg("-c").arg(cmd).spawn();
 }
 
 /// Registers `ui.action.systray(id)` and `ui.action.systray(id, action)`, with a string or

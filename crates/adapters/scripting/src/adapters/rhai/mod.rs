@@ -12,6 +12,6 @@ mod module;
 mod module_port;
 mod sync;
 #[cfg(test)]
-mod tests;
+pub(in crate::adapters) mod tests;
 
 pub use module::RhaiModule;

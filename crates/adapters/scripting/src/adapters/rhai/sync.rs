@@ -1,22 +1,10 @@
 use super::api::RhaiScript;
 use super::helpers::monitor_info_to_rhai_map;
-use crate::adapters::subscriptions::{BarsTable, TimeTable};
+use crate::adapters::shared::signals::{SignalSink, publish_changed};
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_primitives::ScriptMonitorInfo;
 use rhai::Dynamic;
-use tokio::sync::watch;
-
-/// The signals a refresh can publish, in the order it publishes them; each one changed is
-/// published once.
-const PUBLISHED_SIGNALS: [SignalKind; 7] = [
-    SignalKind::Time,
-    SignalKind::Hyprland,
-    SignalKind::Systray,
-    SignalKind::Metrics,
-    SignalKind::Mpris,
-    SignalKind::DBus,
-    SignalKind::Bars,
-];
+use std::convert::Infallible;
 
 pub(super) struct RhaiStateSynchronizer;
 
@@ -38,6 +26,34 @@ impl RhaiStateSynchronizer {
     }
 }
 
+/// A script's `signals` map, which the signals are published into.
+struct SignalsMap {
+    map: rhai::Map,
+}
+
+impl SignalSink for SignalsMap {
+    type Error = Infallible;
+
+    /// Inserts `value` under `key` as the Rhai value it serialises to (a map, an array or a
+    /// scalar); a value that does not convert is logged and left out.
+    fn set(&mut self, key: &str, value: &impl serde::Serialize) -> Result<(), Infallible> {
+        match rhai::serde::to_dynamic(value) {
+            Ok(converted) => {
+                self.map.insert(key.into(), converted);
+            }
+            Err(error) => log_conversion_failed(key, &error),
+        }
+        Ok(())
+    }
+}
+
+/// Logs the `signals.<key>` value that failed to convert to a Rhai value with `error`.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_conversion_failed(key: &str, error: &rhai::EvalAltResult) {
+    tracing::error!(signal = key, "Failed to convert a signal to Rhai: {error}");
+}
+
 /// The script's `signals` map with each `changed` signal of `hub` published into it.
 fn publish_signals(
     script: &mut RhaiScript<'_>,
@@ -49,68 +65,8 @@ fn publish_signals(
         .get_value::<rhai::Map>("signals")
         .unwrap_or_default();
     let mut signals = SignalsMap { map };
-    for signal in PUBLISHED_SIGNALS {
-        if changed.contains(&signal) {
-            signals.publish(hub, signal);
-        }
-    }
+    let Ok(()) = publish_changed(&mut signals, hub, changed);
     signals.map
-}
-
-/// The current value of `receiver`, cloned so the channel is not held while it converts.
-fn snapshot<T: Clone>(receiver: &watch::Receiver<T>) -> T {
-    receiver.borrow().clone()
-}
-
-/// A script's `signals` map, which the signals are published into.
-struct SignalsMap {
-    map: rhai::Map,
-}
-
-impl SignalsMap {
-    /// Publishes the `signal` state of `hub` under its key; a state that does not convert is
-    /// skipped.
-    fn publish(&mut self, hub: &SignalHub, signal: SignalKind) {
-        match signal {
-            SignalKind::Time => {
-                let time = snapshot(&hub.time_rx());
-                self.insert_converted("time", &TimeTable::new(&time));
-            }
-            SignalKind::Hyprland => {
-                self.insert_converted("hyprland", &snapshot(&hub.hyprland_rx()));
-            }
-            SignalKind::DBus => {
-                self.insert_converted("dbus", snapshot(&hub.dbus_rx()).properties());
-            }
-            SignalKind::Systray => {
-                let systray = snapshot(&hub.systray_rx());
-                self.insert_converted("systray", &systray.items().values().collect::<Vec<_>>());
-            }
-            SignalKind::Metrics => self.insert_converted("metrics", &snapshot(&hub.metrics_rx())),
-            SignalKind::Mpris => self.insert_converted("mpris", &snapshot(&hub.mpris_rx())),
-            SignalKind::Bars => {
-                self.insert_converted("bars", &BarsTable::new(&snapshot(&hub.bars_rx())));
-            }
-        }
-    }
-
-    /// Inserts `value` under `key` as the Rhai value it serialises to (a map, an array or a
-    /// scalar); a value that does not convert is logged and left out.
-    fn insert_converted(&mut self, key: &str, value: &impl serde::Serialize) {
-        match rhai::serde::to_dynamic(value) {
-            Ok(converted) => {
-                self.map.insert(key.into(), converted);
-            }
-            Err(error) => log_conversion_failed(key, &error),
-        }
-    }
-}
-
-/// Logs the `signals.<key>` value that failed to convert to a Rhai value with `error`.
-///
-/// Kept out of line to keep its caller under `cognitive_complexity`.
-fn log_conversion_failed(key: &str, error: &rhai::EvalAltResult) {
-    tracing::error!(signal = key, "Failed to convert a signal to Rhai: {error}");
 }
 
 /// Publishes `monitor_infos` as `sys.monitors._list`, keeping the rest of `sys`, and returns

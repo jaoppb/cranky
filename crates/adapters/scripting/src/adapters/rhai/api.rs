@@ -2,8 +2,9 @@
 //! `exec` and `assert`.
 //!
 //! It also holds the compiled script borrowed together with the engine and scope it runs in.
-use super::dsl_elements::{register_rhai_ui_actions, register_rhai_ui_elements, run_shell_command};
+use super::dsl_elements::{register_rhai_ui_actions, register_rhai_ui_elements};
 use super::dsl_sys::register_rhai_sys;
+use crate::adapters::shared::sys::run_shell_command;
 use rhai::{AST, Dynamic, Engine, Scope};
 
 /// Registers the `cranky`, `ui`, `signals`, `config`, and `sys` APIs in a Rhai `Engine`.

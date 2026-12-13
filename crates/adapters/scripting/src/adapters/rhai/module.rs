@@ -2,7 +2,7 @@
 use super::api::register_rhai_cranky_api;
 use super::dsl_bar::register_rhai_bar;
 use super::helpers::create_initial_scope;
-use crate::adapters::bar_command::BarOutbox;
+use crate::adapters::shared::bar_command::BarOutbox;
 use crate::ports::ModuleError;
 use cranky_events::signals::SignalKind;
 use cranky_module_runtime::ports::BarView;
