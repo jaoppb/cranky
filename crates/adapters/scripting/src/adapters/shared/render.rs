@@ -1,11 +1,28 @@
 //! What both engines decide the same way when they render a module: the node a failed render
 //! becomes and the monitor a script is handed.
 use cranky_primitives::{MonitorId, ScriptMonitorInfo};
-use cranky_render::vdom::domain::{ElementSelectors, Interactions, VNode};
+use cranky_render::vdom::domain::{
+    ElementSelectors, Interactions, TEXT_EXPECTED, TextContent, VNode,
+};
 
 /// The node a module renders when its script produced none: an empty flex.
 pub(in crate::adapters) fn empty_flex() -> VNode {
     VNode::new_flex(vec![], ElementSelectors::default(), Interactions::default())
+}
+
+/// A text node with no text: what `ui.text` returns for a value it refuses.
+pub(in crate::adapters) fn empty_text() -> VNode {
+    VNode::new_text(
+        TextContent::default(),
+        ElementSelectors::default(),
+        Interactions::default(),
+    )
+}
+
+/// The error both engines log for a text value that is neither a string nor a number, `kind`
+/// naming what the script gave.
+pub(in crate::adapters) fn text_rejected_message(kind: &str) -> String {
+    format!("invalid text value: {kind}, expected {TEXT_EXPECTED}")
 }
 
 /// The first of `listed` whose id is `monitor`, or a monitor built from the id when the last

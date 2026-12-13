@@ -1,6 +1,7 @@
 pub(super) use super::parser_panel::parse_panel_spec;
 pub(super) use super::vnode_parser::parse_popup_spec;
 use super::vnode_parser::value_to_vnode;
+use crate::adapters::shared::render::text_rejected_message;
 use cranky_events::core::PointerButton;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::{BinaryData, ModuleOptions};
@@ -48,14 +49,22 @@ pub(super) fn parse_image_data_and_size(
     Ok((data, size))
 }
 
-pub(super) fn parse_text_content(table: &mlua::Table) -> String {
-    match table.get::<mlua::Value>("text") {
-        Ok(mlua::Value::String(lua_string)) => lua_string
+/// The text of a text table: its `text` as a string or a number written out, empty when unset.
+///
+/// # Errors
+///
+/// Returns an error naming the type of a `text` that is neither.
+pub(super) fn parse_text_content(table: &mlua::Table) -> mlua::Result<String> {
+    match table.get::<mlua::Value>("text")? {
+        mlua::Value::String(lua_string) => Ok(lua_string
             .to_str()
-            .map_or_else(|_| String::new(), |text| text.to_string()),
-        Ok(mlua::Value::Integer(integer)) => integer.to_string(),
-        Ok(mlua::Value::Number(number)) => number.to_string(),
-        _ => String::new(),
+            .map_or_else(|_| String::new(), |text| text.to_string())),
+        mlua::Value::Integer(integer) => Ok(integer.to_string()),
+        mlua::Value::Number(number) => Ok(number.to_string()),
+        mlua::Value::Nil => Ok(String::new()),
+        other => Err(mlua::Error::runtime(text_rejected_message(
+            other.type_name(),
+        ))),
     }
 }
 
