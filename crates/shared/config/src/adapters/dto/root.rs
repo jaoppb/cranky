@@ -26,6 +26,8 @@ pub struct ConfigDto {
     #[serde(default)]
     rendering: RenderingModeDto,
     #[serde(default)]
+    resolution: domain::ResolutionConfig,
+    #[serde(default)]
     metrics: crate::domain::MetricsConfig,
     #[serde(default)]
     tooltip: TooltipConfigDto,
@@ -62,6 +64,7 @@ impl ConfigDto {
             .with_bars(bars)
             .with_modules(modules)
             .with_rendering(rendering)
+            .with_resolution(self.resolution)
             .with_metrics(self.metrics)
             .with_tooltip(tooltip)
             .with_popup(popup))

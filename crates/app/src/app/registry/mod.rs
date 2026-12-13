@@ -237,9 +237,12 @@ impl ModuleRegistry {
         config: &ModuleConfig,
         home: (&cranky_config::domain::Config, &BarName),
     ) -> Result<Box<dyn AnyModulePort>, cranky_module_runtime::ports::RegistryLoadError> {
-        let mut module =
-            builtins::BuiltinModules::find_module(config.name(), config.engine(), &self.app_env)
-                .map_err(registry_load_error)?;
+        let mut module = builtins::BuiltinModules::find_module_resolved(
+            config.name(),
+            config.engine(),
+            (&self.app_env, home.0.resolution()),
+        )
+        .map_err(registry_load_error)?;
 
         let (full_config, bar) = home;
         let bar_view = BarView::in_config(full_config, bar);

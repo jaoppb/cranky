@@ -36,20 +36,60 @@ impl<'ext> ModuleScript<'ext> {
     }
 }
 
-/// Every script of module `name` that exists with one of `extensions`, best first.
+/// How the places and the engines of a module combine into one order of candidate scripts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScriptOrder {
+    /// Each place with all its engines before the next place.
+    LayerFirst,
+    /// Each engine in all its places before the next engine.
+    EngineFirst,
+}
+
+/// The extensions to look for, best engine first, and how they combine with the places.
+#[derive(Debug, Clone, Copy)]
+pub struct Candidates<'ext> {
+    extensions: &'ext [&'ext str],
+    order: ScriptOrder,
+}
+
+impl<'ext> Candidates<'ext> {
+    /// The scripts with one of `extensions`, `extensions` being in the order of the engines'
+    /// preference, ordered as `order` says.
+    #[must_use]
+    pub const fn new(extensions: &'ext [&'ext str], order: ScriptOrder) -> Self {
+        Self { extensions, order }
+    }
+
+    /// The (place, extension) pairs, best first.
+    fn pairs(self) -> Vec<(Layer, &'ext str)> {
+        let extensions = self.extensions.iter().copied();
+        match self.order {
+            ScriptOrder::LayerFirst => LAYERS
+                .into_iter()
+                .flat_map(|layer| extensions.clone().map(move |extension| (layer, extension)))
+                .collect(),
+            ScriptOrder::EngineFirst => extensions
+                .flat_map(|extension| LAYERS.into_iter().map(move |layer| (layer, extension)))
+                .collect(),
+        }
+    }
+}
+
+/// Every script of module `name` that exists with one of the extensions of `candidates`, best
+/// first.
 ///
-/// All of a place's extensions, in the order given, come before the next place. The reads are lazy, so a
-/// caller that stops at the first script that loads reads nothing further.
+/// The order is the one `candidates` names: every extension of a place before the next place, or
+/// every place of an extension before the next extension. The reads are lazy, so a caller that
+/// stops at the first script that loads reads nothing further.
 pub fn module_scripts<'ext>(
     env: &'ext AppEnvironment,
     name: &'ext str,
-    extensions: &'ext [&'ext str],
+    candidates: Candidates<'ext>,
 ) -> impl Iterator<Item = ModuleScript<'ext>> {
-    LAYERS.into_iter().flat_map(move |layer| {
-        extensions
-            .iter()
-            .filter_map(move |extension| script_in(layer, env, (name, extension)))
-    })
+    candidates
+        .pairs()
+        .into_iter()
+        .filter_map(move |(layer, extension)| script_in(layer, env, (name, extension)))
 }
 
 /// The style sheet `name` from the first place that has it.

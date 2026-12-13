@@ -23,7 +23,15 @@ fn scripts(
     env: &cranky_env::domain::AppEnvironment,
     extensions: &[&str],
 ) -> Vec<(String, &'static str, String)> {
-    module_scripts(env, "clock", extensions)
+    ordered_scripts(env, extensions, ScriptOrder::LayerFirst)
+}
+
+fn ordered_scripts(
+    env: &cranky_env::domain::AppEnvironment,
+    extensions: &[&str],
+    order: ScriptOrder,
+) -> Vec<(String, &'static str, String)> {
+    module_scripts(env, "clock", Candidates::new(extensions, order))
         .map(|script| {
             (
                 script.extension().to_owned(),
@@ -180,4 +188,62 @@ fn test_the_builtin_lookups_prefer_the_assets_dir_and_ignore_user_only_files() {
     );
     assert!(builtin_script(&env, "mine", "lua").is_none());
     assert!(builtin_stylesheet(&env, "nope").is_none());
+}
+
+/// The (extension, place) of every `clock` script, engine first, for `extensions`.
+fn engine_first(home: &TestHome, extensions: &[&str]) -> Vec<(String, &'static str)> {
+    write(&user(home, "modules"), "clock.rhai", "// user rhai");
+    write(&assets(home, "widgets"), "clock.lua", "-- assets lua");
+    write(&assets(home, "widgets"), "clock.rhai", "// assets rhai");
+    ordered_scripts(&home.assets_env(), extensions, ScriptOrder::EngineFirst)
+        .into_iter()
+        .map(|(extension, label, _)| (extension, label))
+        .collect()
+}
+
+#[test]
+fn test_engine_first_lists_every_place_of_the_leading_engine_before_the_other() {
+    let home = TestHome::new("assets-module-engine-first-lua");
+
+    assert_eq!(
+        engine_first(&home, &["lua", "rhai"]),
+        [
+            ("lua".to_owned(), "assets_dir"),
+            ("lua".to_owned(), "embedded_builtin"),
+            ("rhai".to_owned(), "user_config"),
+            ("rhai".to_owned(), "assets_dir"),
+            ("rhai".to_owned(), "embedded_builtin"),
+        ]
+    );
+}
+
+#[test]
+fn test_engine_first_follows_the_engine_order_it_is_given() {
+    let home = TestHome::new("assets-module-engine-first-rhai");
+
+    assert_eq!(
+        engine_first(&home, &["rhai", "lua"]),
+        [
+            ("rhai".to_owned(), "user_config"),
+            ("rhai".to_owned(), "assets_dir"),
+            ("rhai".to_owned(), "embedded_builtin"),
+            ("lua".to_owned(), "assets_dir"),
+            ("lua".to_owned(), "embedded_builtin"),
+        ]
+    );
+}
+
+#[test]
+fn test_layer_first_follows_the_given_engine_preference_within_a_place() {
+    let home = TestHome::new("assets-module-prefer");
+    let env = home.assets_env();
+    write(&assets(&home, "widgets"), "clock.lua", "-- assets lua");
+    write(&assets(&home, "widgets"), "clock.rhai", "// assets rhai");
+
+    let first = ordered_scripts(&env, &["rhai", "lua"], ScriptOrder::LayerFirst);
+
+    assert_eq!(first[0].0, "rhai");
+    assert_eq!(first[0].1, "assets_dir");
+    assert_eq!(first[1].0, "lua");
+    assert_eq!(first[1].1, "assets_dir");
 }

@@ -158,6 +158,7 @@ fn test_the_module_table_has_an_engine_column_and_no_trailing_blanks() {
         modules.lines().all(|line| line == line.trim_end()),
         "{modules:?}"
     );
+    assert!(modules.ends_with("\nresolution: layer-first, prefer lua\n"));
 }
 
 #[test]
@@ -304,4 +305,94 @@ fn test_paths_report_existing_directories_and_files_as_existing() {
     let text = run(&home, &args, Inspect::ConfigPaths(Format::Text));
     assert!(!text.contains("missing"), "{text}");
     assert!(text.lines().last().unwrap().ends_with("(flag)"), "{text}");
+}
+
+/// Writes `config.toml` into `home`'s config directory.
+fn write_config(home: &TestHome, text: &str) {
+    write(&home.config_dir().as_path().join("config.toml"), text);
+}
+
+/// A home where `clock` is a Rhai script of the user and a Lua one of the assets directory.
+fn clock_in_two_places(home: &TestHome) -> String {
+    let assets = home.assets_path();
+    write(&assets.join("widgets/clock.lua"), "-- assets");
+    write(
+        &home.config_dir().as_path().join("modules/clock.rhai"),
+        "// mine",
+    );
+    assets.to_str().unwrap().to_owned()
+}
+
+#[test]
+fn test_the_module_list_reports_layer_first_by_default() {
+    let home = TestHome::new("inspect-resolution-default");
+    let assets = clock_in_two_places(&home);
+    let args = ["--assets-dir", assets.as_str()];
+
+    let document = json(&home, &args, Inspect::ModuleList(Format::Json));
+
+    assert_eq!(document["resolution"]["order"], "layer-first");
+    assert_eq!(document["resolution"]["prefer_engine"], "lua");
+    assert_eq!(entry(&document, "modules", "clock")["origin"], "user");
+    let text = run(&home, &args, Inspect::ModuleList(Format::Text));
+    assert!(
+        text.ends_with("\nresolution: layer-first, prefer lua\n"),
+        "{text}"
+    );
+}
+
+#[test]
+fn test_the_module_list_follows_engine_first_and_the_preferred_engine() {
+    let home = TestHome::new("inspect-resolution-engine-first");
+    let assets = clock_in_two_places(&home);
+    let args = ["--assets-dir", assets.as_str()];
+    write_config(&home, "[resolution]\norder = \"engine-first\"\n");
+
+    let document = json(&home, &args, Inspect::ModuleList(Format::Json));
+
+    assert_eq!(document["resolution"]["order"], "engine-first");
+    let clock = entry(&document, "modules", "clock");
+    assert_eq!(
+        (&clock["engine"], &clock["origin"]),
+        (&Value::from("lua"), &Value::from("assets_dir"))
+    );
+
+    write_config(
+        &home,
+        "[resolution]\norder = \"engine-first\"\nprefer_engine = \"rhai\"\n",
+    );
+    let document = json(&home, &args, Inspect::ModuleList(Format::Json));
+    assert_eq!(document["resolution"]["prefer_engine"], "rhai");
+    let clock = entry(&document, "modules", "clock");
+    assert_eq!(
+        (&clock["engine"], &clock["origin"]),
+        (&Value::from("rhai"), &Value::from("user"))
+    );
+}
+
+#[test]
+fn test_the_module_list_honours_a_pinned_engine_and_survives_a_broken_config() {
+    let home = TestHome::new("inspect-resolution-pin");
+    let assets = clock_in_two_places(&home);
+    let args = ["--assets-dir", assets.as_str()];
+    write_config(
+        &home,
+        "[resolution]\norder = \"engine-first\"\n[modules.clock]\nengine = \"rhai\"\n",
+    );
+
+    let document = json(&home, &args, Inspect::ModuleList(Format::Json));
+    assert_eq!(entry(&document, "modules", "clock")["engine"], "rhai");
+
+    write_config(&home, "[resolution]\norder = \"sideways\"\n");
+    let document = json(&home, &args, Inspect::ModuleList(Format::Json));
+    assert_eq!(document["resolution"]["order"], "layer-first");
+}
+
+#[test]
+fn test_the_style_list_does_not_report_a_resolution() {
+    let home = TestHome::new("inspect-resolution-styles");
+
+    let document = json(&home, &[], Inspect::StyleList(Format::Json));
+
+    assert!(document.get("resolution").is_none(), "{document}");
 }

@@ -379,7 +379,10 @@ fn test_watching_follows_the_resolved_config_dir() {
 
 #[test]
 fn test_the_automatic_extensions_are_lua_then_rhai() {
-    assert_eq!(BuiltinModules::auto_extensions(), ["lua", "rhai"]);
+    assert_eq!(
+        BuiltinModules::extensions_for(&EngineSelection::Auto, PreferredEngine::Lua),
+        ["lua", "rhai"]
+    );
 }
 
 /// A user module directory created after the watch started is watched: a script written into it

@@ -1,10 +1,10 @@
 //! Loading every candidate script of a module, for `config check`, which reports the ones the
 //! bar would skip.
 
-use super::{BuiltinError, BuiltinModules, select_engines};
+use super::{BuiltinError, BuiltinModules, script_order, select_engines};
 use cranky_assets as assets;
 use cranky_assets::AssetOrigin;
-use cranky_config::domain::{EngineSelection, FileExtension};
+use cranky_config::domain::{EngineSelection, FileExtension, ResolutionConfig};
 use cranky_env::domain::AppEnvironment;
 use cranky_module_runtime::ports::AnyModulePort;
 use cranky_primitives::ModuleName;
@@ -45,17 +45,17 @@ pub(super) fn extensions_of(engines: &[&dyn ScriptEnginePort]) -> Vec<FileExtens
 }
 
 /// Loads, lazily and in the order the bar tries them (see [`assets::module_scripts`]), each
-/// script of module `name` with one of `extensions`, the extensions of `engines`.
+/// script of module `name` with one of the extensions of `candidates`, those of `engines`.
 ///
 /// The bar takes the first that loads ([`super::load_first_found`]); `config check` keeps them
 /// all. Both go through here, so they cannot disagree on which scripts are candidates.
 pub(super) fn candidate_loads<'a>(
     module: (&'a AppEnvironment, &'a ModuleName),
     engines: &'a [&'a dyn ScriptEnginePort],
-    extensions: &'a [&'a str],
+    candidates: assets::Candidates<'a>,
 ) -> impl Iterator<Item = Trial> + 'a {
     let (env, name) = module;
-    assets::module_scripts(env, name.as_str(), extensions).filter_map(move |script| {
+    assets::module_scripts(env, name.as_str(), candidates).filter_map(move |script| {
         let engine = engines
             .iter()
             .find(|engine| engine.file_extension().as_str() == script.extension())?;
@@ -78,12 +78,14 @@ impl BuiltinModules {
     pub(in crate::app) fn trial_loads(
         name: &ModuleName,
         selection: &EngineSelection,
-        env: &AppEnvironment,
+        lookup: (&AppEnvironment, &ResolutionConfig),
     ) -> Result<Vec<Trial>, BuiltinError> {
-        let engines = Self::registered_engines();
+        let (env, resolution) = lookup;
+        let engines = Self::registered_engines(resolution.prefer_engine());
         let allowed = select_engines(&engines, selection, name)?;
         let extensions = extensions_of(&allowed);
         let extensions: Vec<&str> = extensions.iter().map(FileExtension::as_str).collect();
-        Ok(candidate_loads((env, name), &allowed, &extensions).collect())
+        let candidates = assets::Candidates::new(&extensions, script_order(resolution.order()));
+        Ok(candidate_loads((env, name), &allowed, candidates).collect())
     }
 }
