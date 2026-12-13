@@ -55,6 +55,15 @@ left = ["workspace"]
 center = ["clock"]
 right = ["metrics", "systray"]
 
+# Which copy of a module script wins when it exists in several places (your modules/ folder, the
+# assets directory, the binary) and engines. "layer-first" (default) tries each place with both
+# engines before the next place; "engine-first" tries every place for prefer_engine ("lua" by
+# default, or "rhai") before any place of the other engine. A module with `engine` set in
+# [modules.<name>] keeps that engine whatever this says.
+# [resolution]
+# order = "layer-first"
+# prefer_engine = "lua"
+
 [rendering]
 mode = "immediate"
 fps_limit = 30

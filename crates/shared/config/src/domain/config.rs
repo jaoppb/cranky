@@ -1,6 +1,7 @@
 //! The whole parsed configuration, as published on the hub's config channel.
 use super::bars::BarsConfig;
 use super::module::ModulesConfig;
+use super::resolution::ResolutionConfig;
 use super::root::RootConfig;
 use super::style::{PopupConfig, TooltipConfig};
 use super::types::RenderingMode;
@@ -13,6 +14,7 @@ pub struct Config {
     root: RootConfig,
     modules: ModulesConfig,
     rendering: RenderingMode,
+    resolution: ResolutionConfig,
     metrics: crate::domain::MetricsConfig,
     tooltip: TooltipConfig,
     popup: PopupConfig,
@@ -47,6 +49,13 @@ impl Config {
     #[must_use]
     pub const fn with_rendering(mut self, rendering: RenderingMode) -> Self {
         self.rendering = rendering;
+        self
+    }
+
+    /// This configuration with its `[resolution]` table replaced.
+    #[must_use]
+    pub const fn with_resolution(mut self, resolution: ResolutionConfig) -> Self {
+        self.resolution = resolution;
         self
     }
 
@@ -94,6 +103,12 @@ impl Config {
     #[must_use]
     pub const fn rendering(&self) -> &RenderingMode {
         &self.rendering
+    }
+
+    /// Which copy of a module script wins, from the `[resolution]` table.
+    #[must_use]
+    pub const fn resolution(&self) -> &ResolutionConfig {
+        &self.resolution
     }
 
     /// Settings of the system metrics sampler, from the `[metrics]` table.

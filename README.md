@@ -88,12 +88,12 @@ Three read-only commands show which copy of a module or style sheet the bar woul
 | `cranky style list` | The same for style sheets, without the engine. |
 | `cranky config paths` | The config file, the config directory and the assets directory, each with the rule that picked it and whether it exists. |
 
-A module is shown once, as the copy the bar loads when no engine is pinned: your override first, then the assets directory, then the binary, trying Lua before Rhai in each place. The origin is `user`, `assets_dir` or `embedded`, and `path` is `null` for `embedded`. A script that fails to parse is still listed as the winner; the bar skips it at load time.
+A module is shown once, as the copy the bar loads when no engine is pinned, in the order of `[resolution]` (see below; by default your override first, then the assets directory, then the binary, trying Lua before Rhai in each place), with a module that pins an `engine` in `[modules.<name>]` resolved for that engine. The text table ends with a `resolution:` line and the JSON has a `resolution` object with `order` and `prefer_engine`. The origin is `user`, `assets_dir` or `embedded`, and `path` is `null` for `embedded`. A script that fails to parse is still listed as the winner; the bar skips it at load time.
 
 `--json` prints one JSON object whose keys are stable:
 
 ```json
-{"modules":[{"name":"clock","engine":"lua","origin":"user","path":"/home/me/.config/cranky/modules/clock.lua"}]}
+{"modules":[{"name":"clock","engine":"lua","origin":"user","path":"/home/me/.config/cranky/modules/clock.lua"}],"resolution":{"order":"layer-first","prefer_engine":"lua"}}
 {"styles":[{"name":"base","origin":"embedded","path":null}]}
 {"config_file":{"path":"/home/me/.config/cranky/config.toml","origin":"default","exists":true},"config_dir":{"path":"/home/me/.config/cranky","origin":"xdg","exists":true},"assets_dir":{"path":null,"origin":"unset","exists":null}}
 ```
@@ -140,6 +140,22 @@ show_icon = true
 ### Bars
 
 A bar is a `[bar.<name>]` table. It has an edge (`top`, `bottom`, `left` or `right`), a size, a layer, and optionally the monitors it appears on; several bars can share a monitor, `[[bar.<name>.rule]]` changes one by monitor or focus, and a bar with `visible = false` is a drawer that `cranky bar toggle <name>` or a module slides in. [`docs/bars.md`](docs/bars.md) is the reference for every key, command and script API, with recipes (a bottom bar, a left sidebar, a different bar on the laptop panel, a keybind, a drawer) and how to move an old `[root]` config over with `cranky config migrate`. A worked drawer is in [`examples/drawer/`](examples/drawer).
+
+### Which copy of a module wins
+
+A module script can exist in three places (your `modules/` folder, the assets directory, the binary) and in two engines (Lua and Rhai). A module that pins no `engine` in `[modules.<name>]` is tried in an order the `[resolution]` table sets:
+
+```toml
+[resolution]
+order = "layer-first"   # or "engine-first"
+prefer_engine = "lua"   # or "rhai"
+```
+
+- `layer-first` (the default) tries each place with both engines before the next place: your Rhai override beats the assets directory's Lua script.
+- `engine-first` tries every place for the preferred engine before any place of the other: the assets directory's Lua script beats your Rhai override, until you pick `prefer_engine = "rhai"`.
+- `prefer_engine` (default `lua`) is the engine tried first in both orders.
+
+A script that fails to load is skipped for the next candidate. A module with `engine = "lua"` or `"rhai"` in `[modules.<name>]` only ever uses that engine, whatever `[resolution]` says. Style sheets have no engine and always go user, assets directory, binary. `cranky module list` shows the order in use.
 
 ### Controlling a running bar
 

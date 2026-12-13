@@ -1,10 +1,14 @@
 //! `module list` and `style list`.
 
 use super::Format;
-use crate::app::builtins::BuiltinModules;
+use crate::app::builtins::{BuiltinModules, script_order};
 use cranky_assets as assets;
 use cranky_assets::{Asset, AssetOrigin};
+use cranky_canvas::adapters::font::CosmicFontValidatorAdapter;
+use cranky_config::adapters::ConfigAdapter;
+use cranky_config::domain::{Config, EngineSelection, ResolutionConfig};
 use cranky_env::domain::AppEnvironment;
+use cranky_primitives::ModuleName;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -53,22 +57,49 @@ impl Entry {
     }
 }
 
-/// Every module and the script the bar loads for it, as `format` says.
+/// The configuration the bar would run with, or the defaults when the file is missing or does
+/// not load: a listing is for looking, so it never fails on the config.
+fn configuration(env: &AppEnvironment) -> Config {
+    ConfigAdapter::new(CosmicFontValidatorAdapter::new(), env)
+        .load_initial()
+        .unwrap_or_default()
+}
+
+/// Every module and the script the bar loads for it, as `format` says, resolved in the order
+/// of the `[resolution]` table and with the engine each `[modules.<name>]` pins.
 pub(super) fn modules(env: &AppEnvironment, format: Format) -> String {
-    let extensions = BuiltinModules::auto_extensions();
-    let extensions: Vec<&str> = extensions.iter().map(String::as_str).collect();
-    let entries = assets::module_names(env, &extensions)
+    let config = configuration(env);
+    let resolution = *config.resolution();
+    let all = BuiltinModules::extensions_for(&EngineSelection::Auto, resolution.prefer_engine());
+    let all: Vec<&str> = all.iter().map(String::as_str).collect();
+    let entries: Vec<Entry> = assets::module_names(env, &all)
         .into_iter()
-        .filter_map(|name| {
-            let script = assets::module_scripts(env, &name, &extensions).next()?;
-            Some(Entry::new(
-                name.clone(),
-                Some(script.extension()),
-                script.asset(),
-            ))
-        });
-    let header = ["NAME", "ENGINE", "ORIGIN", "PATH"];
-    render(&entries.collect::<Vec<_>>(), ("modules", &header), format)
+        .filter_map(|name| module_entry(env, &config, &name))
+        .collect();
+    let layout = Layout {
+        key: "modules",
+        header: &["NAME", "ENGINE", "ORIGIN", "PATH"],
+        resolution: Some(resolution),
+    };
+    render(&entries, &layout, format)
+}
+
+/// The entry of module `name`: the script `config`'s resolution and its engine pin pick.
+fn module_entry(env: &AppEnvironment, config: &Config, name: &str) -> Option<Entry> {
+    let resolution = config.resolution();
+    let pin = config
+        .modules()
+        .get(&ModuleName::new(name))
+        .map_or(EngineSelection::Auto, |module| module.engine().clone());
+    let extensions = BuiltinModules::extensions_for(&pin, resolution.prefer_engine());
+    let extensions: Vec<&str> = extensions.iter().map(String::as_str).collect();
+    let candidates = assets::Candidates::new(&extensions, script_order(resolution.order()));
+    let script = assets::module_scripts(env, name, candidates).next()?;
+    Some(Entry::new(
+        name.to_owned(),
+        Some(script.extension()),
+        script.asset(),
+    ))
 }
 
 /// Every style sheet and the copy the bar loads for it, as `format` says.
@@ -77,27 +108,67 @@ pub(super) fn styles(env: &AppEnvironment, format: Format) -> String {
         let asset = assets::stylesheet(env, &name)?;
         Some(Entry::new(name, None, &asset))
     });
-    let header = ["NAME", "ORIGIN", "PATH"];
-    render(&entries.collect::<Vec<_>>(), ("styles", &header), format)
+    let layout = Layout {
+        key: "styles",
+        header: &["NAME", "ORIGIN", "PATH"],
+        resolution: None,
+    };
+    render(&entries.collect::<Vec<_>>(), &layout, format)
 }
 
-/// `entries` as the JSON object `{key: [...]}` or as a table under the header, `key` and
-/// `header` being the two halves of `layout`.
-fn render(entries: &[Entry], layout: (&str, &[&str]), format: Format) -> String {
-    let (key, header) = layout;
+/// How a listing is laid out: the JSON key of its entries, its table header and, for modules,
+/// the resolution it was made with.
+struct Layout<'layout> {
+    key: &'layout str,
+    header: &'layout [&'layout str],
+    resolution: Option<ResolutionConfig>,
+}
+
+/// `entries` as the JSON object `{key: [...]}` or as a table under the header, with the
+/// resolution the layout carries reported last.
+fn render(entries: &[Entry], layout: &Layout<'_>, format: Format) -> String {
     match format {
-        Format::Json => {
-            let list: Vec<Value> = entries.iter().map(Entry::json).collect();
-            format!("{}\n", json!({ key: list }))
-        }
-        Format::Text => {
-            let head = header.iter().map(|cell| (*cell).to_owned()).collect();
-            let rows: Vec<Vec<String>> = std::iter::once(head)
-                .chain(entries.iter().map(Entry::cells))
-                .collect();
-            table(&rows)
-        }
+        Format::Json => json_document(entries, layout),
+        Format::Text => text_table(entries, layout),
     }
+}
+
+/// The JSON object of `entries`, with the layout's `resolution` object beside them.
+fn json_document(entries: &[Entry], layout: &Layout<'_>) -> String {
+    let list: Vec<Value> = entries.iter().map(Entry::json).collect();
+    let mut document = json!({ layout.key: list });
+    if let (Some(resolution), Some(object)) = (layout.resolution, document.as_object_mut()) {
+        object.insert("resolution".to_owned(), resolution_json(resolution));
+    }
+    format!("{document}\n")
+}
+
+/// The table of `entries` under the header, then the layout's resolution on a line of its own.
+fn text_table(entries: &[Entry], layout: &Layout<'_>) -> String {
+    let head = layout
+        .header
+        .iter()
+        .map(|cell| (*cell).to_owned())
+        .collect();
+    let rows: Vec<Vec<String>> = std::iter::once(head)
+        .chain(entries.iter().map(Entry::cells))
+        .collect();
+    let footer = layout.resolution.map_or_else(String::new, |resolution| {
+        format!(
+            "\nresolution: {}, prefer {}\n",
+            resolution.order().as_str(),
+            resolution.prefer_engine().as_str()
+        )
+    });
+    format!("{}{footer}", table(&rows))
+}
+
+/// The resolution as the JSON object `module list` reports.
+fn resolution_json(resolution: ResolutionConfig) -> Value {
+    json!({
+        "order": resolution.order().as_str(),
+        "prefer_engine": resolution.prefer_engine().as_str(),
+    })
 }
 
 /// `rows` with every column but the last padded to its widest cell, one row per line.

@@ -63,7 +63,7 @@ fn extend_unique(modules: &mut Vec<ModuleConfig>, candidates: impl Iterator<Item
 /// Loads the scripts of `module` as the bar does, and reports each one that fails, whether or
 /// not a later one loads, then runs `init()` of the one the bar would use.
 pub(super) fn check(module: &ModuleConfig, config: &Config, env: &AppEnvironment) -> Outcome {
-    let trials = match trials_of(module, env) {
+    let trials = match trials_of(module, (config, env)) {
         Ok(trials) => trials,
         Err(problem) => return Outcome::failed(problem),
     };
@@ -79,10 +79,15 @@ pub(super) fn check(module: &ModuleConfig, config: &Config, env: &AppEnvironment
 }
 
 /// Every script of `module` the bar would try, or the problem that there is none to try.
-fn trials_of(module: &ModuleConfig, env: &AppEnvironment) -> Result<Vec<Trial>, Problem> {
+fn trials_of(
+    module: &ModuleConfig,
+    setup: (&Config, &AppEnvironment),
+) -> Result<Vec<Trial>, Problem> {
+    let (config, env) = setup;
     let name = module.name().as_str();
-    let trials = BuiltinModules::trial_loads(module.name(), module.engine(), env)
-        .map_err(|error| Problem::new(Kind::Module, name, error.to_string()))?;
+    let trials =
+        BuiltinModules::trial_loads(module.name(), module.engine(), (env, config.resolution()))
+            .map_err(|error| Problem::new(Kind::Module, name, error.to_string()))?;
     if trials.is_empty() {
         return Err(Problem::new(Kind::Module, name, "no script found"));
     }

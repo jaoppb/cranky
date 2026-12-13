@@ -1,3 +1,4 @@
+use cranky_config::domain::{EngineSelection, PreferredEngine, ResolutionConfig, ResolutionOrder};
 use cranky_module_runtime::ports::AnyModulePort;
 use cranky_render::styling::adapters::late_watcher::LateWatcher;
 use notify::Watcher;
@@ -29,38 +30,66 @@ pub struct ScriptWatchError(String);
 pub(super) struct BuiltinModules;
 
 impl BuiltinModules {
-    fn registered_engines() -> Vec<Box<dyn cranky_scripting::ports::ScriptEnginePort>> {
-        vec![
+    /// The registered engines, `prefer` first (Lua then Rhai otherwise): the order the loader
+    /// tries them when no engine is pinned.
+    fn registered_engines(
+        prefer: PreferredEngine,
+    ) -> Vec<Box<dyn cranky_scripting::ports::ScriptEnginePort>> {
+        let mut engines: Vec<Box<dyn cranky_scripting::ports::ScriptEnginePort>> = vec![
             Box::new(cranky_scripting::adapters::LuaEngineAdapter),
             Box::new(cranky_scripting::adapters::RhaiEngineAdapter),
-        ]
+        ];
+        engines.sort_by_key(|engine| engine.id().as_str() != prefer.as_str());
+        engines
     }
 
-    /// The script extensions of the registered engines, in the order the loader tries them when
-    /// no engine is pinned; the module listing resolves with the same order.
-    pub(super) fn auto_extensions() -> Vec<String> {
-        Self::registered_engines()
+    /// The script extensions `selection` allows, in the order the loader tries them: the pinned
+    /// engine's alone, else every engine's with `prefer` first.
+    pub(super) fn extensions_for(
+        selection: &EngineSelection,
+        prefer: PreferredEngine,
+    ) -> Vec<String> {
+        Self::registered_engines(prefer)
             .iter()
+            .filter(|engine| selection.as_explicit().is_none_or(|id| &engine.id() == id))
             .map(|engine| engine.file_extension().as_str().to_owned())
             .collect()
     }
 
-    /// Finds and instantiates a module matching the given name and engine selection.
+    /// [`Self::find_module_resolved`] with the default `[resolution]`, for tests that do not
+    /// care about the order.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::find_module_resolved`].
+    #[cfg(test)]
+    pub(crate) fn find_module(
+        name: &cranky_primitives::ModuleName,
+        selection: &cranky_config::domain::EngineSelection,
+        app_env: &cranky_env::domain::AppEnvironment,
+    ) -> Result<Box<dyn AnyModulePort>, BuiltinError> {
+        Self::find_module_resolved(name, selection, (app_env, &ResolutionConfig::default()))
+    }
+
+    /// Finds and instantiates a module matching the given name and engine selection, trying the
+    /// copies in the order the `[resolution]` table gives.
     ///
     /// # Errors
     ///
     /// Returns [`BuiltinError::UnsupportedEngine`] if the explicit engine is unknown, or
     /// [`BuiltinError::ModuleNotFound`] if no script matching the name and engine could be found
     /// or loaded.
-    pub(crate) fn find_module(
+    pub(crate) fn find_module_resolved(
         name: &cranky_primitives::ModuleName,
         selection: &cranky_config::domain::EngineSelection,
-        app_env: &cranky_env::domain::AppEnvironment,
+        lookup: (&cranky_env::domain::AppEnvironment, &ResolutionConfig),
     ) -> Result<Box<dyn AnyModulePort>, BuiltinError> {
-        let engines = Self::registered_engines();
+        let (app_env, resolution) = lookup;
+        let engines = Self::registered_engines(resolution.prefer_engine());
         let target_engines = select_engines(&engines, selection, name)?;
 
-        load_first_found(app_env, &target_engines, name).ok_or_else(|| not_found(name, selection))
+        load_first_found(app_env, &target_engines, (name, resolution.order()))
+            .ok_or_else(|| not_found(name, selection))
     }
 
     /// Watches the user module directory, and the `widgets/` of the assets directory when there
@@ -124,19 +153,28 @@ fn select_engines<'engines>(
 }
 
 /// The first module named `name` that loads, from the scripts of `env`'s three places in the
-/// order of [`cranky_assets::module_scripts`], each place trying every one of `engines`
-/// in order; a script that fails to load is skipped.
+/// order of [`cranky_assets::module_scripts`] (`order` says how places and `engines` combine);
+/// a script that fails to load is skipped.
 fn load_first_found(
     env: &cranky_env::domain::AppEnvironment,
     engines: &[&dyn cranky_scripting::ports::ScriptEnginePort],
-    name: &cranky_primitives::ModuleName,
+    (name, order): (&cranky_primitives::ModuleName, ResolutionOrder),
 ) -> Option<Box<dyn AnyModulePort>> {
     let extensions = trial::extensions_of(engines);
     let extensions: Vec<&str> = extensions
         .iter()
         .map(cranky_config::domain::FileExtension::as_str)
         .collect();
-    trial::candidate_loads((env, name), engines, &extensions).find_map(Trial::into_module)
+    let candidates = cranky_assets::Candidates::new(&extensions, script_order(order));
+    trial::candidate_loads((env, name), engines, candidates).find_map(Trial::into_module)
+}
+
+/// The order of [`cranky_assets`] that the configured `order` stands for.
+pub(super) const fn script_order(order: ResolutionOrder) -> cranky_assets::ScriptOrder {
+    match order {
+        ResolutionOrder::LayerFirst => cranky_assets::ScriptOrder::LayerFirst,
+        ResolutionOrder::EngineFirst => cranky_assets::ScriptOrder::EngineFirst,
+    }
 }
 
 /// The error for a module `name` that no allowed engine found, naming the engine when
@@ -205,6 +243,8 @@ mod clock_widget_tests;
 mod metrics_widget_tests;
 #[cfg(test)]
 mod mpris_widget_tests;
+#[cfg(test)]
+mod resolution_tests;
 #[cfg(test)]
 mod systray_widget_tests;
 #[cfg(test)]

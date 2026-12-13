@@ -171,3 +171,30 @@ fn config_dto_enables_modules_on_the_auto_engine_unless_told_otherwise() {
         "a non-bool enable lands among the options"
     );
 }
+
+#[test]
+fn config_dto_reads_the_resolution_table_and_defaults_to_layer_first_with_lua() {
+    use crate::domain::{PreferredEngine, ResolutionConfig, ResolutionOrder};
+
+    let default = parse_config("").unwrap();
+    assert_eq!(default.resolution(), &ResolutionConfig::default());
+
+    let set =
+        parse_config("[resolution]\norder = \"engine-first\"\nprefer_engine = \"rhai\"\n").unwrap();
+    assert_eq!(
+        set.resolution(),
+        &ResolutionConfig::new(ResolutionOrder::EngineFirst, PreferredEngine::Rhai)
+    );
+
+    let order_only = parse_config("[resolution]\norder = \"engine-first\"\n").unwrap();
+    assert_eq!(
+        order_only.resolution().prefer_engine(),
+        PreferredEngine::Lua
+    );
+}
+
+#[test]
+fn config_dto_rejects_an_unknown_resolution_value() {
+    assert!(parse_config("[resolution]\norder = \"sideways\"\n").is_err());
+    assert!(parse_config("[resolution]\nprefer_engine = \"python\"\n").is_err());
+}
