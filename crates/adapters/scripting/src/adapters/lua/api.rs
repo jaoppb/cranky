@@ -4,6 +4,7 @@ use super::api_elements::{bar_command, create_ui_action_table, create_ui_element
 use super::convert::LuaMonitor;
 use crate::adapters::shared::bar_command::BarOutbox;
 use crate::adapters::shared::sys::{env_var, hostname, run_shell_command};
+use cranky_primitives::ScriptMonitorInfo;
 use mlua::Lua;
 
 /// Registers the `cranky`, `ui`, `signals`, `config`, and `sys` APIs in Lua globals.
@@ -85,7 +86,15 @@ fn create_sys_monitors_table(lua: &Lua) -> mlua::Result<mlua::Table> {
     monitors_table.set("current", lua.create_function(focused_monitor)?)?;
     monitors_table.set(
         "get",
-        lua.create_function(|lua, id: String| monitor_by_id(lua, &id))?,
+        lua.create_function(|lua, id: String| {
+            find_monitor(lua, |monitor| monitor.id().as_str() == id)
+        })?,
+    )?;
+    monitors_table.set(
+        "by_name",
+        lua.create_function(|lua, name: String| {
+            find_monitor(lua, |monitor| monitor.display_name() == name)
+        })?,
     )?;
     Ok(monitors_table)
 }
@@ -108,8 +117,12 @@ fn focused_monitor(lua: &Lua, (): ()) -> mlua::Result<Option<mlua::Value>> {
     Ok(raw_focused)
 }
 
-/// `sys.monitors.get(id)`: the first monitor the last refresh listed with the id `id`, if any.
-fn monitor_by_id(lua: &Lua, id: &str) -> mlua::Result<Option<mlua::Value>> {
+/// `sys.monitors.get(id)` and `sys.monitors.by_name(name)`: the first monitor the last refresh
+/// listed that `matches`, if any.
+fn find_monitor(
+    lua: &Lua,
+    matches: impl Fn(&ScriptMonitorInfo) -> bool,
+) -> mlua::Result<Option<mlua::Value>> {
     let globals = lua.globals();
     let raw_monitors = globals.get::<Option<mlua::Table>>("_raw_monitors")?;
     let Some(monitors) = raw_monitors else {
@@ -117,8 +130,8 @@ fn monitor_by_id(lua: &Lua, id: &str) -> mlua::Result<Option<mlua::Value>> {
     };
     for pair in monitors.sequence_values::<mlua::Value>() {
         if let Ok(mlua::Value::UserData(user_data)) = pair
-            && let Ok(mon) = user_data.borrow::<LuaMonitor>()
-            && mon.0.id().as_str() == id
+            && let Ok(monitor) = user_data.borrow::<LuaMonitor>()
+            && matches(&monitor.0)
         {
             return Ok(Some(mlua::Value::UserData(user_data)));
         }

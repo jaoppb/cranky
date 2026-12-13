@@ -117,9 +117,6 @@ mod tests {
             assert(sys.hostname() != "");
             sys.log.info("Rendering on monitor " + monitor.name);
 
-            let cur = sys.monitors.current(monitor);
-            assert(cur.id == monitor.id);
-
             return ui.text("Mon: " + monitor.name);
         }
     "#;

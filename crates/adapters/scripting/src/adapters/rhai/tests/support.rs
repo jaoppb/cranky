@@ -23,7 +23,7 @@ pub(in crate::adapters) fn render_body(body: &str) -> VNode {
 }
 
 /// The text of the text node `node`.
-pub(super) fn text_of(node: &VNode) -> String {
+pub(in crate::adapters) fn text_of(node: &VNode) -> String {
     let VNodeKind::Text { text } = node.kind() else {
         panic!("expected a text node, got {:?}", node.kind());
     };

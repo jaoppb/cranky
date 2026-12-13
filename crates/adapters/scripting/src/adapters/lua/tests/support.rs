@@ -4,7 +4,7 @@ use cranky_render::vdom::domain::{VNode, VNodeKind};
 use mlua::Lua;
 
 /// A Lua state with the module API registered.
-pub(super) fn api_state() -> Lua {
+pub(in crate::adapters) fn api_state() -> Lua {
     let lua = Lua::new();
     register_cranky_api(&lua).expect("API registration failed");
     lua
