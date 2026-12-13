@@ -2,6 +2,7 @@
 //! follows the bus's name-owner changes, and routes actions back to the item they target.
 use super::action_invoker::invoke_action;
 use super::host::HostMode;
+use super::owner_changes::follow_name_owners;
 use super::tray_items::TrayItems;
 use super::watcher::Watcher;
 use crate::ports::{SniPort, SniPortError};
@@ -14,7 +15,7 @@ use tokio::sync::RwLock;
 use tokio_stream::{Stream, StreamExt};
 use tracing::{Instrument, debug, error, info};
 use zbus::Connection;
-use zbus::fdo::{DBusProxy, NameOwnerChangedStream, RequestNameFlags, RequestNameReply};
+use zbus::fdo::{DBusProxy, RequestNameFlags, RequestNameReply};
 
 /// The tray's SNI host on the session bus, which also becomes the `StatusNotifierWatcher` when no
 /// other process holds that name.
@@ -41,21 +42,15 @@ impl SniAdapter {
     }
 }
 
-/// Logs that no D-Bus proxy is available, out of line to keep its caller under `cognitive_complexity`.
-fn log_no_dbus_proxy() {
-    error!("Failed to create DBusProxy for NameOwnerChanged monitoring");
-}
-
-/// Logs that no name owner change stream is available, out of line to keep its caller under `cognitive_complexity`.
-fn log_no_name_owner_changed() {
-    error!("Failed to subscribe to NameOwnerChanged");
-}
-
 #[async_trait]
 impl SniPort for SniAdapter {
     async fn start(&mut self) -> Result<(), SniPortError> {
         let conn = session().await?;
-        tokio::spawn(follow_name_owners(self.tray.clone(), conn.clone()));
+        tokio::spawn(follow_name_owners(
+            self.clone(),
+            self.tray.clone(),
+            conn.clone(),
+        ));
         self.claim_watcher(&conn).await?;
         *self.conn.lock().await = Some(conn);
         Ok(())
@@ -158,39 +153,6 @@ fn start_failed(error: &zbus::Error) -> SniPortError {
     SniPortError::StartFailed(error.to_string())
 }
 
-/// The bus's `NameOwnerChanged` signals, or `None` after logging why they are unavailable.
-async fn name_owner_changes(conn: &Connection) -> Option<NameOwnerChangedStream> {
-    let Ok(proxy) = zbus::fdo::DBusProxy::new(conn).await else {
-        log_no_dbus_proxy();
-        return None;
-    };
-    let Ok(stream) = proxy.receive_name_owner_changed().await else {
-        log_no_name_owner_changed();
-        return None;
-    };
-    Some(stream)
-}
-
-/// Drops every tracked item whose bus name lost its owner, for as long as the bus reports owner
-/// changes.
-async fn follow_name_owners(tray: TrayItems, conn: Connection) {
-    use tokio_stream::StreamExt;
-    let Some(mut stream) = name_owner_changes(&conn).await else {
-        return;
-    };
-    while let Some(sig) = stream.next().await {
-        if let Ok(args) = sig.args()
-            && args
-                .new_owner()
-                .as_ref()
-                .is_none_or(|owner| owner.as_str().is_empty())
-        {
-            let removed = Watcher::remove_by_destination(&tray, args.name()).await;
-            Watcher::announce_unregistered(&conn, &removed).await;
-        }
-    }
-}
-
 /// A proxy on the item's `org.kde.StatusNotifierItem` interface; a failure is logged and becomes
 /// [`SniPortError::ActionFailed`].
 async fn item_proxy<'conn>(
@@ -208,7 +170,7 @@ async fn item_proxy<'conn>(
     .map_err(|error: zbus::Error| proxy_failed(id, &error))
 }
 
-const WATCHER_NAME: &str = "org.kde.StatusNotifierWatcher";
+pub(super) const WATCHER_NAME: &str = "org.kde.StatusNotifierWatcher";
 const WATCHER_PATH: &str = "/StatusNotifierWatcher";
 
 /// A change in who owns the watcher name, as the bus tells this connection.
@@ -317,7 +279,7 @@ impl SniAdapter {
     }
 
     /// Shows the tray of the watcher another process owns, replacing any host mode running.
-    async fn join_watcher(&self, conn: &Connection) {
+    pub(super) async fn join_watcher(&self, conn: &Connection) {
         log_host_only();
         let host = HostMode::start(conn.clone(), self.tray.clone());
         *self.host.lock().await = Some(host);

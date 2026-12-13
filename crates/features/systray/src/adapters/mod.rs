@@ -6,6 +6,7 @@ mod fetcher;
 mod host;
 mod icon_file;
 pub mod icon_resolver;
+mod owner_changes;
 mod signal_loop;
 mod sni_adapter;
 mod sni_event;
