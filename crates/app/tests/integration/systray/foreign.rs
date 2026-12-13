@@ -1,7 +1,7 @@
 //! A fake `org.kde.StatusNotifierWatcher` owned by another process, as Waybar or Plasma own it:
 //! it claims the name without queueing and allows no replacement.
 
-use crate::support::{Context, Outcome};
+use crate::support::{Context, Outcome, ensure_eq};
 use tokio::sync::mpsc;
 use zbus::object_server::{InterfaceRef, SignalEmitter};
 
@@ -60,6 +60,31 @@ impl ForeignWatcher {
             .build()
             .await
             .context("foreign watcher: connect")?;
+        Ok(Self { connection, hosts })
+    }
+
+    /// Queues for the watcher name behind its owner, listing `items`: the watcher is served
+    /// from the start and becomes the owner when the current one exits.
+    pub(crate) async fn start_queued(items: Vec<String>) -> Outcome<Self> {
+        let (hosts_tx, hosts) = mpsc::unbounded_channel();
+        let watcher = Watcher {
+            items,
+            hosts: hosts_tx,
+        };
+        let connection = zbus::connection::Builder::session()
+            .serve_at(PATH, watcher)
+            .build()
+            .await
+            .context("queued watcher: connect")?;
+        let reply = connection
+            .request_name_with_flags(WATCHER, zbus::fdo::RequestNameFlags::empty())
+            .await
+            .context("queued watcher: request the name")?;
+        ensure_eq(
+            "queued watcher reply",
+            &reply,
+            &zbus::fdo::RequestNameReply::InQueue,
+        )?;
         Ok(Self { connection, hosts })
     }
 

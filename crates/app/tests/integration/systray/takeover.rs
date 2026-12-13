@@ -19,6 +19,7 @@ pub(super) fn cases() -> Vec<Case> {
     vec![
         case!(takeover::a_second_instance_does_not_steal_the_name),
         case!(takeover::a_queued_instance_becomes_the_watcher_when_the_owner_exits),
+        case!(takeover::a_tray_follows_the_watcher_to_its_next_owner),
     ]
 }
 
@@ -107,4 +108,41 @@ async fn a_queued_instance_becomes_the_watcher_when_the_owner_exits() -> Outcome
     tracks(&hub, &SystrayId::new(entry)).await?;
     drop(owner);
     registered_when_served(&hub).await
+}
+
+/// Waits until the tray of `hub` no longer tracks the item `id`.
+async fn forgets(hub: &SignalHub, id: &SystrayId) -> Outcome {
+    let mut state = hub.systray_rx();
+    within(
+        "the tray to drop the item",
+        state.wait_for(|state| !state.items().contains_key(id)),
+    )
+    .await?
+    .map(|_| ())
+    .context("systray state channel")
+}
+
+/// Two watchers, the first the owner and the second queued behind it, each listing the entry of
+/// an item that lives as long as the returned services.
+async fn two_watchers() -> Outcome<(ForeignWatcher, ForeignWatcher, [ItemService; 2])> {
+    let items = [ItemService::start().await?, ItemService::start().await?];
+    let first = ForeignWatcher::start(vec![items[0].tray_id()?]).await?;
+    let second = ForeignWatcher::start_queued(vec![items[1].tray_id()?]).await?;
+    Ok((first, second, items))
+}
+
+/// The tray queued behind a second watcher registers on it when it becomes the owner, tracks its
+/// items and drops those of the first owner.
+async fn a_tray_follows_the_watcher_to_its_next_owner() -> Outcome {
+    tray::watcher_name_free().await?;
+    let (owner, mut next, items) = two_watchers().await?;
+    let [first, second] = items.each_ref().map(super::item::ItemService::tray_id);
+    let (first, second) = (SystrayId::new(first?), SystrayId::new(second?));
+    let hub = Arc::new(SignalHub::new(Config::default()));
+    let _tray = tray::started(&hub).await?;
+    tracks(&hub, &first).await?;
+    drop(owner);
+    within("the tray to register on the next owner", next.next_host()).await??;
+    tracks(&hub, &second).await?;
+    forgets(&hub, &first).await
 }

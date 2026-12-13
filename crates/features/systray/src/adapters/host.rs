@@ -66,9 +66,17 @@ impl Host {
         Ok(())
     }
 
-    /// Tracks every item the watcher lists.
+    /// Tracks every item the watcher lists, after dropping the tracked items it does not list:
+    /// the ones of a previous owner.
     async fn track_all(&self, watcher: &StatusNotifierWatcherProxy<'_>) -> zbus::Result<()> {
-        for entry in watcher.registered_status_notifier_items().await? {
+        let entries = watcher.registered_status_notifier_items().await?;
+        let listed = entries
+            .iter()
+            .filter_map(|entry| entry_address(entry))
+            .map(|address| address.id())
+            .collect();
+        self.tray.retain_and_publish(&listed).await;
+        for entry in entries {
             self.track(&entry).await;
         }
         Ok(())
