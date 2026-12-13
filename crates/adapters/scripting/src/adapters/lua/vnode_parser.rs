@@ -30,7 +30,7 @@ fn table_to_vnode(lua: &Lua, table: mlua::Table) -> mlua::Result<VNode> {
     let (selectors, interactions, attachments) = parse_common_props(lua, &table)?;
 
     let node = match typ.as_str() {
-        "flex" | "" => VNode::new_flex(parse_table_children(lua, &table)?, selectors, interactions),
+        "flex" => VNode::new_flex(parse_table_children(lua, &table)?, selectors, interactions),
         "grid" => VNode::new_grid(parse_table_children(lua, &table)?, selectors, interactions),
         "text" => {
             let text_str = parse_text_content(&table)?;

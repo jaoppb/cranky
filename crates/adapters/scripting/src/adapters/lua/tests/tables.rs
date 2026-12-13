@@ -6,21 +6,17 @@ use cranky_render::styling::domain::{Orientation, ProgressValue};
 use cranky_render::vdom::domain::{NodeTag, VNodeKind};
 
 #[test]
-fn test_lua_table_flex_and_untyped_table_read_their_children_and_class() {
-    for script in [
-        r#"return { type = "flex", class = "row", children = { ui.text("a"), { type = "rect" } } }"#,
-        r#"return { class = "row", children = { ui.text("a"), { type = "rect" } } }"#,
-    ] {
-        let node = eval_node(script);
-        assert_eq!(node.tag(), NodeTag::Flex, "{script}");
-        assert_eq!(class_names(&node), ["row"], "{script}");
-        let tags: Vec<NodeTag> = node
-            .children()
-            .iter()
-            .map(cranky_render::vdom::domain::VNode::tag)
-            .collect();
-        assert_eq!(tags, [NodeTag::Text, NodeTag::Rect], "{script}");
-    }
+fn test_lua_table_flex_reads_their_children_and_class() {
+    let script = r#"return { type = "flex", class = "row", children = { ui.text("a"), { type = "rect" } } }"#;
+    let node = eval_node(script);
+    assert_eq!(node.tag(), NodeTag::Flex);
+    assert_eq!(class_names(&node), ["row"]);
+    let tags: Vec<NodeTag> = node
+        .children()
+        .iter()
+        .map(cranky_render::vdom::domain::VNode::tag)
+        .collect();
+    assert_eq!(tags, [NodeTag::Text, NodeTag::Rect]);
 }
 
 #[test]
