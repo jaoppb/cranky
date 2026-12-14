@@ -58,6 +58,17 @@ impl StyleLoaderPort for FsStyleLoader {
         &self,
         command_tx: Arc<dyn StyleReloadSender>,
     ) -> Result<Box<dyn notify::Watcher>, StylingError> {
+        Ok(Box::new(self.late_watcher(command_tx)?))
+    }
+}
+
+impl FsStyleLoader {
+    /// A watcher over the style directories, which asks `command_tx` to reload the sheets that
+    /// change, and also watches a directory created after it started.
+    fn late_watcher(
+        &self,
+        command_tx: Arc<dyn StyleReloadSender>,
+    ) -> Result<LateWatcher, StylingError> {
         let mut watcher = LateWatcher::new(
             move |res: notify::Result<Event>| reload_modified_sheets(res, command_tx.as_ref()),
             Config::default(),
@@ -68,7 +79,7 @@ impl StyleLoaderPort for FsStyleLoader {
         for dir in self.watched_dirs() {
             let _ = watcher.watch(&dir, RecursiveMode::NonRecursive);
         }
-        Ok(Box::new(watcher))
+        Ok(watcher)
     }
 }
 
@@ -311,17 +322,20 @@ mod tests {
     fn watching_reloads_a_sheet_in_a_user_style_directory_created_after_start() {
         let home = TestHome::new("styling-late");
         let user = home.config_dir().as_path().join("styles");
-        let (_watcher, rx) = watch(&home);
+        let (tx, rx) = std::sync::mpsc::channel();
+        let sender = move |name: StyleSheetName| {
+            let _ = tx.send(name);
+        };
+        let watcher = FsStyleLoader::new(home.env())
+            .late_watcher(Arc::new(sender))
+            .unwrap();
 
-        let reloaded = (0..20).any(|round| {
-            write_style(&user, "clock", &format!("/* round {round} */"));
-            reloads(&rx, std::time::Duration::from_millis(200)).contains(&"clock".to_owned())
-        });
+        fs::create_dir_all(&user).unwrap();
+        assert!(watcher.wait_settled(std::time::Duration::from_secs(30)));
+        write_style(&user, "clock", "/* written */");
 
-        assert!(
-            reloaded,
-            "the sheet of a created style directory never reloaded"
-        );
+        let name = rx.recv_timeout(std::time::Duration::from_secs(30)).unwrap();
+        assert_eq!(name.as_str(), "clock");
     }
 
     #[test]

@@ -391,16 +391,19 @@ fn test_the_automatic_extensions_are_lua_then_rhai() {
 fn test_watching_reloads_a_script_in_a_user_directory_created_after_start() {
     let home = cranky_test_utils::TestHome::new("builtins-late-watch");
     let modules = home.config_dir().as_path().join("modules");
-    let (_watcher, rx) = watch(&home);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let sender = move |command: crate::app::commands::SystemCommand| {
+        let _ = tx.send(command);
+    };
+    let watcher = BuiltinModules::late_script_watcher(std::sync::Arc::new(sender), &home).unwrap();
 
     std::fs::create_dir_all(&modules).unwrap();
-    let reloaded = (0..20).any(|round| {
-        std::fs::write(modules.join("mine.lua"), format!("-- round {round}")).unwrap();
-        reloads(&rx).contains(&"mine".to_owned())
-    });
+    assert!(watcher.wait_settled(std::time::Duration::from_secs(30)));
+    write_user_module(&home, "mine.lua", "-- written");
 
-    assert!(
-        reloaded,
-        "the script of a created module directory never reloaded"
+    let command = rx.recv_timeout(std::time::Duration::from_secs(30)).unwrap();
+    assert_eq!(
+        command,
+        crate::app::commands::SystemCommand::ReloadModule("mine".into())
     );
 }
