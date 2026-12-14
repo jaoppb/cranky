@@ -1,6 +1,5 @@
 //! Moves the values bound by `ui.action.call` between Lua and the action's `ScriptValue`.
 use crate::adapters::shared::bound_value::{BindError, check_depth, number};
-use cranky_primitives::numeric::i64_to_f64;
 use cranky_render::vdom::domain::ScriptValue;
 use mlua::{IntoLua, Lua, Table, Value};
 use std::collections::BTreeMap;
@@ -15,7 +14,7 @@ fn from_lua(value: &Value, depth: usize) -> Result<ScriptValue, BindError> {
     match value {
         Value::Nil => Ok(ScriptValue::Nil),
         Value::Boolean(flag) => Ok(ScriptValue::Bool(*flag)),
-        Value::Integer(integer) => number(i64_to_f64(*integer)),
+        Value::Integer(integer) => Ok(ScriptValue::Integer(*integer)),
         Value::Number(float) => number(*float),
         Value::String(text) => Ok(ScriptValue::Text(text.to_string_lossy())),
         Value::Table(table) => table_value(table, depth),
@@ -55,6 +54,7 @@ pub(super) fn to_lua_value(lua: &Lua, value: &ScriptValue) -> mlua::Result<Value
     match value {
         ScriptValue::Nil => Ok(Value::Nil),
         ScriptValue::Bool(flag) => Ok(Value::Boolean(*flag)),
+        ScriptValue::Integer(integer) => Ok(Value::Integer(*integer)),
         ScriptValue::Number(float) => float.value().into_lua(lua),
         ScriptValue::Text(text) => text.as_str().into_lua(lua),
         ScriptValue::List(items) => {

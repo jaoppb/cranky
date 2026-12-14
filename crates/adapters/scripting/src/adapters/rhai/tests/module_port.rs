@@ -7,7 +7,7 @@ use cranky_config::domain::{Config, ModuleConfig};
 use cranky_module_runtime::ports::{AnyModulePort, ScriptArg};
 use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::{DynamicValue, FunctionName, ModuleOptions, MonitorId};
-use cranky_render::vdom::domain::NodeTag;
+use cranky_render::vdom::domain::{NodeTag, ScriptNumber, ScriptValue};
 
 #[test]
 fn test_rhai_render_gets_the_refreshed_monitor_or_one_from_its_id() {
@@ -157,4 +157,23 @@ fn test_rhai_call_function_passes_text_and_number_arguments() {
         .call_function_with_args(&FunctionName::new("on_scroll"), &args)
         .unwrap();
     assert_eq!(rendered_text(&module, "DP-1"), "DP-1 vertical -15.0");
+}
+
+#[test]
+fn test_rhai_a_bound_integer_arrives_as_an_integer_and_a_float_as_a_float() {
+    let source = r#"
+        let received = "none";
+        fn bound(whole, fraction, list) { received = `${type_of(whole)} ${type_of(fraction)} ${type_of(list[0])}`; }
+        fn render(monitor) { ui.text(received) }
+    "#;
+    let mut module = init_module("bound_types", source);
+    let args = [
+        ScriptArg::Bound(ScriptValue::Integer(2)),
+        ScriptArg::Bound(ScriptValue::Number(ScriptNumber::new(2.5).unwrap())),
+        ScriptArg::Bound(ScriptValue::List(vec![ScriptValue::Integer(7)])),
+    ];
+    module
+        .call_function_with_args(&FunctionName::new("bound"), &args)
+        .unwrap();
+    assert_eq!(rendered_text(&module, "DP-1"), "i64 f64 i64");
 }

@@ -130,6 +130,15 @@ fn register_bound_script_calls(engine: &mut Engine, name: &str) {
     register_bound_call!(engine, name, first, second, third, fourth, fifth, sixth);
 }
 
+/// Registers `name(func_name, values)`, where the array `values` is the whole list of bound
+/// values, so it has no limit; one list to bind is written `name(func_name, [[...]])`.
+fn register_bound_script_calls_with(engine: &mut Engine, name: &str) {
+    engine.register_fn(
+        name,
+        |_target: rhai::Map, func: String, values: rhai::Array| bound_call(func, &values),
+    );
+}
+
 pub(super) fn register_rhai_ui_actions(engine: &mut Engine) {
     engine.register_fn("exec", |target: rhai::Map, cmd: String| {
         exec_action_or_command(&target, cmd)
@@ -138,6 +147,9 @@ pub(super) fn register_rhai_ui_actions(engine: &mut Engine) {
     register_script_call_aliases!(engine, "script_call", "call_script", "func", "call");
     for name in ["script_call", "call_script", "func"] {
         register_bound_script_calls(engine, name);
+    }
+    for name in ["script_call_with", "call_script_with", "func_with"] {
+        register_bound_script_calls_with(engine, name);
     }
 
     register_rhai_systray_actions(engine);
