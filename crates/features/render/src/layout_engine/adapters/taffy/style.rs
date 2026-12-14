@@ -17,7 +17,7 @@ use taffy::style::{
     AlignItems as TaffyAlignItems, FlexDirection as TaffyFlexDirection,
     JustifyContent as TaffyJustifyContent,
 };
-use taffy::style::{Dimension, LengthPercentage, Style};
+use taffy::style::{Dimension, LengthPercentage, LengthPercentageAuto, Style};
 
 /// The display mode `node` is laid out in: its style's, else grid for a grid node and flex for
 /// any other.
@@ -75,10 +75,10 @@ fn apply_grid_flow_and_alignment(style: &mut Style, computed: &ComputedStyle) {
         style.grid_auto_flow = grid_auto_flow_to_taffy(flow);
     }
     if let Some(justify_items) = computed.justify_items() {
-        style.justify_items = Some(justify_items.into());
+        style.justify_items = justify_items.into();
     }
     if let Some(align_content) = computed.align_content() {
-        style.align_content = Some(align_content.into());
+        style.align_content = align_content.into();
     }
 }
 
@@ -166,8 +166,12 @@ pub(super) fn node_to_style(node: &StyledNode, measurer: &mut dyn TextMeasurer) 
             .margin()
             .map_or_else(taffy::geometry::Rect::zero, Into::into),
         gap: gaps_of(computed),
-        justify_content: computed.justify_content().map(Into::into),
-        align_items: computed.align_items().map(Into::into),
+        justify_content: computed
+            .justify_content()
+            .map_or_else(Default::default, Into::into),
+        align_items: computed
+            .align_items()
+            .map_or_else(Default::default, Into::into),
         ..Default::default()
     };
 
@@ -247,6 +251,18 @@ impl From<&Gap> for TaffySize<LengthPercentage> {
         Self {
             width: LengthPercentage::length(f64_to_f32(gap.value())),
             height: LengthPercentage::length(f64_to_f32(gap.value())),
+        }
+    }
+}
+
+impl From<CssLength> for LengthPercentageAuto {
+    fn from(length: CssLength) -> Self {
+        match length {
+            CssLength::Pixels(pixels) => Self::length(pixels),
+            CssLength::Percent(percent) => Self::percent(percent / 100.0),
+            CssLength::Auto => Self::auto(),
+            // The same first-pass placeholder as `Dimension`'s: only the absolute part.
+            CssLength::Calc { px, .. } => Self::length(px),
         }
     }
 }

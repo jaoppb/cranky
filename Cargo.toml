@@ -22,7 +22,7 @@ categories = ["gui"]
 publish = false
 
 [workspace.dependencies]
-taffy = "0.12"
+taffy = "0.16"
 uuid = { version = "1.23", features = ["v4"] }
 # Async Runtime: the features the code uses (#81). Every runtime is
 # current-thread, so no `rt-multi-thread`.
