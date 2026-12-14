@@ -1,16 +1,25 @@
-//! The watcher name and the watcher object appear together: a client that acts on seeing the name
-//! is served, and a tray that does not get the name serves nothing.
+//! The watcher name and the watcher object appear together: a tray that does not get the name
+//! serves nothing.
+//!
+//! `claim_watcher` serves the watcher before it requests the name, so a client that acts on seeing
+//! the name appear is served, and it removes the watcher again when the name is queued or
+//! refused. The queued and denied cases below are the deterministic guard of that design: they
+//! fail when the watcher stays served after a request that did not make the tray the owner.
+//!
+//! There is no probe for the ordering itself (an item that registers the moment the name
+//! appears). It could only fail by racing the adapter, and with the old request-then-serve
+//! ordering restored it failed in 1 run of 5, so it added runtime without protection. Failing
+//! every time needs a hook inside `claim_watcher` between the request and the serving, which the
+//! integration tests would see only through a cargo feature compiled into production code. A
+//! revert to that ordering is therefore accepted as untested.
 
 use super::foreign::{ForeignWatcher, PATH, WATCHER};
-use super::item::ItemService;
 use super::tray;
 use crate::cases::{Case, case};
-use crate::support::{Context, Failure, Outcome, ensure, within};
+use crate::support::{Context, Outcome, ensure, within};
 use cranky_config::domain::Config;
 use cranky_events::signals::SignalHub;
 use std::sync::Arc;
-use tokio::sync::oneshot;
-use tokio_stream::StreamExt;
 use zbus::fdo::DBusProxy;
 use zbus::names::BusName;
 
@@ -19,76 +28,9 @@ pub(crate) const DENIED_NAME_CASE: &str = "race::a_denied_request_serves_no_watc
 
 pub(super) fn cases() -> Vec<Case> {
     vec![
-        case!(race::an_item_registers_the_moment_the_name_appears),
         case!(race::a_queued_instance_serves_no_watcher),
         case!(race::a_denied_request_serves_no_watcher),
     ]
-}
-
-/// Subscribes to the bus's name changes, says so on `ready`, waits for the watcher name to get
-/// an owner, then registers an item at once, which is what an item does when it sees the name
-/// appear.
-async fn register_on_appearance(ready: oneshot::Sender<()>) -> Outcome {
-    let connection = zbus::Connection::session()
-        .await
-        .context("observer connection")?;
-    let bus = DBusProxy::new(&connection).await.context("bus proxy")?;
-    let mut changes = bus
-        .receive_name_owner_changed()
-        .await
-        .context("subscribe to name changes")?;
-    let item = ItemService::start().await?;
-    // The receiver only goes away when the case is over.
-    let _ = ready.send(());
-    while let Some(change) = changes.next().await {
-        let args = change.args().context("NameOwnerChanged arguments")?;
-        if args.name().as_str() == WATCHER && args.new_owner().is_some() {
-            return item.register().await;
-        }
-    }
-    Err(Failure::new(
-        "the name owner stream ended before the watcher name appeared",
-    ))
-}
-
-/// Runs [`register_on_appearance`] on a thread, connection and runtime of its own, so it reacts
-/// while the adapter is still starting on this thread, and sends how it ended on `result`.
-fn probe_on_its_own_thread(
-    ready: oneshot::Sender<()>,
-    result: oneshot::Sender<Outcome>,
-) -> Outcome {
-    std::thread::Builder::new()
-        .name("race-probe".to_string())
-        .spawn(move || {
-            let outcome = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .context("build the probe runtime")
-                .and_then(|runtime| runtime.block_on(register_on_appearance(ready)));
-            // The receiver only goes away when the case is over.
-            let _ = result.send(outcome);
-        })
-        .map(|_| ())
-        .context("spawn the probe thread")
-}
-
-/// An item that registers the moment the name appears is served. The item reacts on a thread of
-/// its own while the adapter starts on this one, so when the adapter requests the name before it
-/// serves the watcher, the registration can reach it first and fail. It is a race, not a
-/// guarantee: the queued case below is the deterministic regression guard.
-async fn an_item_registers_the_moment_the_name_appears() -> Outcome {
-    tray::watcher_name_free().await?;
-    let (ready, subscribed) = oneshot::channel();
-    let (result, registered) = oneshot::channel();
-    probe_on_its_own_thread(ready, result)?;
-    within("the probe to subscribe", subscribed)
-        .await?
-        .context("the probe ended before it subscribed")?;
-    let hub = Arc::new(SignalHub::new(Config::default()));
-    let _adapter = tray::started(&hub).await?;
-    within("the item to register", registered)
-        .await?
-        .context("the probe thread")?
 }
 
 /// The unique names on the bus that answer an introspection of the watcher path with the watcher
