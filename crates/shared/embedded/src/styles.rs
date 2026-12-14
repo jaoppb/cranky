@@ -59,6 +59,13 @@ const STYLES: &[(&str, &str)] = &[
         )),
     ),
     (
+        "brightness",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/styles/brightness.css"
+        )),
+    ),
+    (
         "mpris",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),

@@ -60,4 +60,13 @@ pub trait AnyModulePort: Send + Sync {
     fn take_bar_commands(&mut self) -> Vec<cranky_render::vdom::domain::BarCommand> {
         Vec::new()
     }
+
+    /// The brightness requests the script queued with `sys.brightness` since the last call, in
+    /// order, leaving the queue empty; the actor sends them to the hub after each `refresh` and
+    /// script call.
+    fn take_brightness_requests(
+        &mut self,
+    ) -> Vec<cranky_events::state::brightness::BrightnessRequest> {
+        Vec::new()
+    }
 }

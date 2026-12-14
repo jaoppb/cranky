@@ -587,6 +587,7 @@ dependencies = [
  "clap",
  "cranky-assets",
  "cranky-battery",
+ "cranky-brightness",
  "cranky-canvas",
  "cranky-config",
  "cranky-control",
@@ -650,6 +651,21 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tracing",
+]
+
+[[package]]
+name = "cranky-brightness"
+version = "0.15.0"
+dependencies = [
+ "async-trait",
+ "cranky-config",
+ "cranky-events",
+ "cranky-test-utils",
+ "notify",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "zbus",
 ]
 
 [[package]]

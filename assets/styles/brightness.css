@@ -1,0 +1,42 @@
+.container {
+    gap: 6px;
+    align-items: center;
+}
+
+text {
+    color: #c0caf5;
+    font-size: 14px;
+}
+
+.icon {
+    color: #e0af68;
+}
+
+.popup {
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background-color: #1e1e2e;
+}
+
+.row {
+    gap: 8px;
+    align-items: center;
+}
+
+.name {
+    color: #c0caf5;
+    font-size: 13px;
+}
+
+.value {
+    color: #c0caf5;
+    font-size: 13px;
+}
+
+.button {
+    color: #7aa2f7;
+    font-size: 16px;
+    padding: 0px 6px;
+}

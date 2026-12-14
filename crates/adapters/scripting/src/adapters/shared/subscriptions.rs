@@ -18,6 +18,7 @@ pub(in crate::adapters) fn signal_kind_named(name: &str) -> Option<SignalKind> {
         "metrics" => Some(SignalKind::Metrics),
         "mpris" => Some(SignalKind::Mpris),
         "battery" => Some(SignalKind::Battery),
+        "brightness" => Some(SignalKind::Brightness),
         "bars" => Some(SignalKind::Bars),
         _ => None,
     }
@@ -198,6 +199,14 @@ mod tests {
         );
         let system = dbus_subscription_from(fields(&[("type", "dbus"), ("bus", "system")]));
         assert_eq!(system, Some(DBusSubscription::new(BusType::System)));
+    }
+
+    #[test]
+    fn test_brightness_is_a_signal_a_script_can_subscribe_to_by_name() {
+        assert_eq!(
+            signal_kind_named("brightness"),
+            Some(SignalKind::Brightness)
+        );
     }
 
     #[test]

@@ -3,6 +3,7 @@
 use super::api_elements::{bar_command, create_ui_action_table, create_ui_element_table};
 use super::convert::LuaMonitor;
 use crate::adapters::shared::bar_command::BarOutbox;
+use crate::adapters::shared::brightness::BrightnessOutbox;
 use crate::adapters::shared::sys::{env_var, hostname, run_shell_command};
 use cranky_primitives::ScriptMonitorInfo;
 use mlua::Lua;
@@ -178,4 +179,33 @@ pub(super) fn register_sys_bar(lua: &Lua, outbox: &BarOutbox) -> mlua::Result<()
         },
     )?;
     lua.globals().get::<mlua::Table>("sys")?.set("bar", queue)
+}
+
+/// Adds `sys.brightness.set(monitor, percent)` and `sys.brightness.step(monitor, delta)`, which
+/// queue the request in `outbox` for the module to hand to the hub.
+///
+/// # Errors
+///
+/// Returns `mlua::Error` if the `sys` table is missing or a function cannot be set.
+pub(super) fn register_sys_brightness(lua: &Lua, outbox: &BrightnessOutbox) -> mlua::Result<()> {
+    let table = lua.create_table()?;
+    let queue = outbox.clone();
+    table.set(
+        "set",
+        lua.create_function(move |_, (monitor, percent): (String, f64)| {
+            queue.set(monitor, percent);
+            Ok(())
+        })?,
+    )?;
+    let queue = outbox.clone();
+    table.set(
+        "step",
+        lua.create_function(move |_, (monitor, delta): (String, f64)| {
+            queue.step(monitor, delta);
+            Ok(())
+        })?,
+    )?;
+    lua.globals()
+        .get::<mlua::Table>("sys")?
+        .set("brightness", table)
 }

@@ -287,6 +287,29 @@ mod tests {
         );
     }
 
+    /// The brightness a script queued while a function ran, or while it refreshed, reaches the
+    /// hub's request channel, once.
+    #[test]
+    fn the_brightness_requests_a_script_queued_reach_the_hub_after_a_call_and_a_refresh() {
+        use cranky_events::state::brightness::{BrightnessChange, BrightnessRequest};
+        let rect = VNode::new_rect(ElementSelectors::default(), Interactions::default());
+        let request = BrightnessRequest::new("eDP-1", BrightnessChange::Step(5));
+        let port =
+            RecordingModulePort::new(rect, vec![]).queueing_brightness(vec![request.clone()]);
+        let hub = hub_with_dp1(1.0);
+        let mut requests = hub
+            .take_brightness_requests()
+            .expect("the requests channel");
+        let (mut event_loop, _wiring) = wired_event_loop(port, hub);
+        let call = PointerAction::CallFunction(FunctionName::new("pick"), None);
+
+        event_loop.execute_outcome(&PointerOutcome::new(vec![call], Change::Unchanged));
+        event_loop.refresh_port(&[]);
+
+        assert_eq!(requests.try_recv().ok(), Some(request));
+        assert!(requests.try_recv().is_err());
+    }
+
     /// The command the tests' `SendUi` actions carry.
     fn exec_command() -> UiCommand {
         UiCommand::Exec("notify-send hi".to_string())

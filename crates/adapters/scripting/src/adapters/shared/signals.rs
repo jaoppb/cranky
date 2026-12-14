@@ -8,13 +8,14 @@ use tokio::sync::watch;
 
 /// The signals a refresh can publish, in the order it publishes them; each one changed is
 /// published once, however often `changed` repeats it.
-const PUBLISHED_SIGNALS: [SignalKind; 8] = [
+const PUBLISHED_SIGNALS: [SignalKind; 9] = [
     SignalKind::Time,
     SignalKind::Hyprland,
     SignalKind::Systray,
     SignalKind::Metrics,
     SignalKind::Mpris,
     SignalKind::Battery,
+    SignalKind::Brightness,
     SignalKind::DBus,
     SignalKind::Bars,
 ];
@@ -71,6 +72,7 @@ fn publish<S: SignalSink>(
         SignalKind::Metrics => sink.set("metrics", &snapshot(&hub.metrics_rx())),
         SignalKind::Mpris => sink.set("mpris", &snapshot(&hub.mpris_rx())),
         SignalKind::Battery => sink.set("battery", &snapshot(&hub.battery_rx())),
+        SignalKind::Brightness => sink.set("brightness", &snapshot(&hub.brightness_rx())),
         SignalKind::Bars => sink.set("bars", &BarsTable::new(&snapshot(&hub.bars_rx()))),
     }
 }
@@ -103,25 +105,37 @@ mod tests {
         }
     }
 
+    /// Every kind, in no particular order.
+    const ALL_KINDS: [SignalKind; 9] = [
+        SignalKind::Bars,
+        SignalKind::DBus,
+        SignalKind::Mpris,
+        SignalKind::Battery,
+        SignalKind::Brightness,
+        SignalKind::Metrics,
+        SignalKind::Systray,
+        SignalKind::Hyprland,
+        SignalKind::Time,
+    ];
+
     #[test]
     fn test_published_signals_cover_every_kind() {
         let hub = SignalHub::new(cranky_config::domain::Config::default());
         let mut keys = Keys::default();
-        let all = [
-            SignalKind::Bars,
-            SignalKind::DBus,
-            SignalKind::Mpris,
-            SignalKind::Battery,
-            SignalKind::Metrics,
-            SignalKind::Systray,
-            SignalKind::Hyprland,
-            SignalKind::Time,
-        ];
+        let all = ALL_KINDS;
         publish_changed(&mut keys, &hub, &all).unwrap();
         assert_eq!(
             keys.0,
             [
-                "time", "hyprland", "systray", "metrics", "mpris", "battery", "dbus", "bars"
+                "time",
+                "hyprland",
+                "systray",
+                "metrics",
+                "mpris",
+                "battery",
+                "brightness",
+                "dbus",
+                "bars"
             ]
         );
     }

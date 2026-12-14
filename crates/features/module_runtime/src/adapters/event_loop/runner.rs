@@ -177,6 +177,9 @@ impl<
             let request = UiCommand::Bar { command, origin };
             self.ctx.ui_sender().send_ui_command(request);
         }
+        for request in self.port.take_brightness_requests() {
+            self.ctx.hub().request_brightness(request);
+        }
     }
 
     /// Whether the child sizes on the hub differ, on any monitor, from those its last render used.

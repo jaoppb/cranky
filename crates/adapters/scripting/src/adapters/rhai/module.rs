@@ -1,8 +1,10 @@
 //! The Rhai module type: a compiled script and the scope it keeps between calls.
 use super::api::register_rhai_cranky_api;
 use super::dsl_bar::register_rhai_bar;
+use super::dsl_brightness::register_rhai_brightness;
 use super::helpers::create_initial_scope;
 use crate::adapters::shared::bar_command::BarOutbox;
+use crate::adapters::shared::brightness::BrightnessOutbox;
 use crate::ports::ModuleError;
 use cranky_events::signals::SignalKind;
 use cranky_module_runtime::ports::BarView;
@@ -22,6 +24,8 @@ pub struct RhaiModule {
     pub(crate) bar: BarView,
     /// The bar commands `sys.bar` queued and the actor has not taken yet.
     pub(super) bar_outbox: BarOutbox,
+    /// The brightness requests `sys.brightness` queued and the actor has not taken yet.
+    pub(super) brightness_outbox: BrightnessOutbox,
     pub(crate) cached_subs: Vec<SignalKind>,
     pub(crate) cached_dbus_subs: Vec<cranky_dbus::domain::DBusSubscription>,
     pub(crate) cached_styles: Vec<cranky_render::styling::domain::StyleSheetName>,
@@ -29,12 +33,28 @@ pub struct RhaiModule {
 }
 
 /// An engine with the module API registered, `sys.bar` queuing its commands in `outbox`.
-fn engine_with_api(outbox: &BarOutbox) -> Engine {
+fn engine_with_api(outbox: &BarOutbox, brightness: &BrightnessOutbox) -> Engine {
     let mut engine = Engine::new();
     engine.set_max_expr_depths(0, 0);
     register_rhai_cranky_api(&mut engine);
     register_rhai_bar(&mut engine, outbox);
+    register_rhai_brightness(&mut engine, brightness);
     engine
+}
+
+/// The scope of `ast` after its top level ran once in `engine`.
+fn top_level_scope(
+    engine: &Engine,
+    ast: &rhai::AST,
+    name: &str,
+) -> Result<rhai::Scope<'static>, ModuleError> {
+    let mut scope = create_initial_scope();
+    engine
+        .run_ast_with_scope(&mut scope, ast)
+        .map_err(|error| ModuleError::Internal {
+            message: format!("Failed to initialize Rhai script scope {name}: {error}"),
+        })?;
+    Ok(scope)
 }
 
 impl RhaiModule {
@@ -46,7 +66,8 @@ impl RhaiModule {
     /// Returns `ModuleError::Internal` if compiling or evaluating the script fails.
     pub fn new(name: String, source: &str) -> Result<Self, ModuleError> {
         let bar_outbox = BarOutbox::default();
-        let engine = engine_with_api(&bar_outbox);
+        let brightness_outbox = BrightnessOutbox::default();
+        let engine = engine_with_api(&bar_outbox, &brightness_outbox);
 
         let ast = engine
             .compile(source)
@@ -54,13 +75,7 @@ impl RhaiModule {
                 message: format!("Failed to compile Rhai script {name}: {error}"),
             })?;
 
-        let mut scope = create_initial_scope();
-
-        if let Err(error) = engine.run_ast_with_scope(&mut scope, &ast) {
-            return Err(ModuleError::Internal {
-                message: format!("Failed to initialize Rhai script scope {name}: {error}"),
-            });
-        }
+        let scope = top_level_scope(&engine, &ast, &name)?;
 
         Ok(Self {
             engine: Mutex::new(engine),
@@ -69,6 +84,7 @@ impl RhaiModule {
             name,
             bar: BarView::default(),
             bar_outbox,
+            brightness_outbox,
             cached_subs: Vec::new(),
             cached_dbus_subs: Vec::new(),
             cached_styles: Vec::new(),

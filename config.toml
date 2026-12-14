@@ -152,4 +152,10 @@ low = 20
 critical = 10
 show_percentage = true
 
+# The brightness follows the backlight of the monitors that have one, such as a laptop panel; the
+# middle and the right button of the bar item raise and lower it by `step` percent
+[modules.brightness]
+step = 5
+show_percentage = true
+
 
