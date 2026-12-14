@@ -11,14 +11,48 @@ local state = {
 	disks = {},
 	config = nil,
 }
+local show_popups = {}
 
 function init() end
 
 function metadata()
 	return {
-		subscriptions = { "metrics" },
+		subscriptions = { "metrics", "processes" },
 		styles = { "metrics" },
 	}
+end
+
+local function get_monitor_key(mon)
+	if type(mon) == "string" then
+		return mon
+	elseif type(mon) == "table" or type(mon) == "userdata" then
+		return mon.name or mon.id or tostring(mon)
+	end
+	return "default"
+end
+
+-- The top processes are sampled only while some monitor shows the popup.
+local function sync_process_watch()
+	sys.metrics.watch_processes(next(show_popups) ~= nil)
+end
+
+function toggle_popup(mon)
+	local key = (mon == nil) and "default" or get_monitor_key(mon)
+	if show_popups[key] then
+		show_popups[key] = nil
+	else
+		show_popups[key] = true
+	end
+	sync_process_watch()
+end
+
+function on_popup_dismiss(mon)
+	if mon == nil or mon == "default" then
+		show_popups = {}
+	else
+		show_popups[get_monitor_key(mon)] = nil
+	end
+	sync_process_watch()
 end
 
 function refresh()
@@ -189,8 +223,16 @@ function render(monitor)
 		)
 	end
 
-	return ui.flex({
+	local node = {
 		class = "container",
+		on_click = ui.action.call("toggle_popup"),
 		children = children,
-	})
+	}
+	if show_popups[get_monitor_key(monitor)] or show_popups["default"] then
+		node.popup = ui.popup({
+			content = ui.module({ name = "metrics_popup", class = "metrics_popup" }),
+			anchor = "bottom",
+		})
+	end
+	return ui.flex(node)
 end

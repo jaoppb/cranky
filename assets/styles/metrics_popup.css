@@ -1,0 +1,79 @@
+.root {
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    gap: 4px;
+    min-width: 320px;
+    background-color: #1a1b26;
+    border-radius: 8px;
+    border: 1px solid #414868;
+}
+
+.title {
+    margin-top: 6px;
+    color: #7aa2f7;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.label {
+    min-width: 48px;
+    color: #7aa2f7;
+    font-size: 12px;
+}
+
+.value {
+    color: #c0caf5;
+    font-size: 12px;
+}
+
+progress {
+    width: 120px;
+    height: 8px;
+    background-color: #24283b;
+    border-radius: 4px;
+    accent-color: #7aa2f7;
+}
+
+progress.warning {
+    accent-color: #e0af68;
+}
+
+progress.critical {
+    accent-color: #f7768e;
+}
+
+.sort {
+    margin-top: 6px;
+    color: #7aa2f7;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+.sort:hover {
+    color: #c0caf5;
+}
+
+.process {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.pid {
+    min-width: 48px;
+    color: #565f89;
+    font-size: 12px;
+}
+
+.name {
+    min-width: 120px;
+    color: #c0caf5;
+    font-size: 12px;
+}
