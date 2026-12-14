@@ -5,12 +5,14 @@ use super::foreign::{ForeignWatcher, WATCHER};
 use super::item::ItemService;
 use super::tray;
 use crate::cases::{Case, case};
-use crate::support::{Context, Outcome, ensure_eq, within};
+use crate::support::{Context, Outcome, ensure, ensure_eq, within};
 use cranky_config::domain::Config;
 use cranky_events::signals::SignalHub;
 use cranky_events::state::systray::SystrayId;
+use cranky_systray::adapters::SniAdapter;
 use std::sync::Arc;
 use std::time::Duration;
+use zbus::fdo::RequestNameReply;
 
 /// How often an item tries to register while the name has no watcher to serve it yet.
 const RETRY: Duration = Duration::from_millis(50);
@@ -18,6 +20,8 @@ const RETRY: Duration = Duration::from_millis(50);
 pub(super) fn cases() -> Vec<Case> {
     vec![
         case!(takeover::a_second_instance_does_not_steal_the_name),
+        case!(takeover::a_replacement_request_does_not_take_the_name),
+        case!(takeover::an_owner_that_loses_the_name_stops_serving_the_watcher),
         case!(takeover::a_queued_instance_becomes_the_watcher_when_the_owner_exits),
         case!(takeover::a_tray_follows_the_watcher_to_its_next_owner),
     ]
@@ -145,4 +149,87 @@ async fn a_tray_follows_the_watcher_to_its_next_owner() -> Outcome {
     within("the tray to register on the next owner", next.next_host()).await??;
     tracks(&hub, &second).await?;
     forgets(&hub, &first).await
+}
+
+/// A connection that asks for the name with `REPLACE_EXISTING` is queued, and the owner keeps the
+/// name: the owner does not allow replacement. A request that took the name would fail the case,
+/// so it fails when the tray starts to allow replacement.
+async fn a_replacement_request_does_not_take_the_name() -> Outcome {
+    let hub = Arc::new(SignalHub::new(Config::default()));
+    let _owner = tray::start_adapter(&hub).await?;
+    let owner = watcher_owner().await?;
+    let challenger = zbus::Connection::session()
+        .await
+        .context("challenger connection")?;
+    let reply = challenger
+        .request_name_with_flags(WATCHER, zbus::fdo::RequestNameFlags::REPLACE_EXISTING)
+        .await
+        .context("challenger: request the name")?;
+    ensure_eq(
+        "reply to the replacement",
+        &reply,
+        &RequestNameReply::InQueue,
+    )?;
+    ensure_eq("owner after the request", &watcher_owner().await?, &owner)
+}
+
+/// Whether `service` still serves the watcher at its path: a call to it is answered.
+async fn serves_the_watcher(connection: &zbus::Connection, service: &str) -> bool {
+    connection
+        .call_method(
+            Some(service),
+            "/StatusNotifierWatcher",
+            Some(WATCHER),
+            "RegisterStatusNotifierHost",
+            &("org.kde.StatusNotifierHost-probe",),
+        )
+        .await
+        .is_ok()
+}
+
+/// Waits until `service` no longer serves the watcher, with no deadline of its own: callers
+/// bound it with `within`.
+async fn stops_serving(connection: &zbus::Connection, service: &str) {
+    while serves_the_watcher(connection, service).await {
+        tokio::time::sleep(RETRY).await;
+    }
+}
+
+/// An owner that releases the name, which hands it to the watcher queued behind it: it removes its
+/// own watcher object, which only the `NameLost` it gets does, and registers a host on the new
+/// owner.
+async fn an_owner_that_loses_the_name_stops_serving_the_watcher() -> Outcome {
+    let (adapter, connection) = started_on_a_connection().await?;
+    let unique = connection
+        .unique_name()
+        .context("owner unique name")?
+        .to_string();
+    let mut heir = ForeignWatcher::start_queued(Vec::new()).await?;
+    let released = connection
+        .release_name(WATCHER)
+        .await
+        .context("release the name")?;
+    ensure(
+        || released,
+        || "the owner did not hold the name".to_string(),
+    )?;
+    let serving = stops_serving(&connection, &unique);
+    within("the owner to stop serving", serving).await?;
+    within("the owner to register as a host", heir.next_host()).await??;
+    drop(adapter);
+    Ok(())
+}
+
+/// A tray that owns the watcher name on a connection of its own, which the case keeps.
+async fn started_on_a_connection() -> Outcome<(SniAdapter, zbus::Connection)> {
+    tray::watcher_name_free().await?;
+    let connection = zbus::Connection::session()
+        .await
+        .context("owner connection")?;
+    let adapter = SniAdapter::new(Arc::new(SignalHub::new(Config::default())));
+    adapter
+        .start_on(connection.clone())
+        .await
+        .context("start on the connection")?;
+    Ok((adapter, connection))
 }

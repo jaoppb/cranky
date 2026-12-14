@@ -46,14 +46,7 @@ impl SniAdapter {
 impl SniPort for SniAdapter {
     async fn start(&mut self) -> Result<(), SniPortError> {
         let conn = session().await?;
-        tokio::spawn(follow_name_owners(
-            self.clone(),
-            self.tray.clone(),
-            conn.clone(),
-        ));
-        self.claim_watcher(&conn).await?;
-        *self.conn.lock().await = Some(conn);
-        Ok(())
+        self.start_on(conn).await
     }
 
     async fn trigger_action(
@@ -70,6 +63,23 @@ impl SniPort for SniAdapter {
 }
 
 impl SniAdapter {
+    /// Starts on `conn` instead of a new session bus connection, which stays the caller's to
+    /// use: the same as [`SniPort::start`] otherwise.
+    ///
+    /// # Errors
+    ///
+    /// [`SniPortError::StartFailed`] when the bus refuses a request this start depends on.
+    pub async fn start_on(&self, conn: Connection) -> Result<(), SniPortError> {
+        tokio::spawn(follow_name_owners(
+            self.clone(),
+            self.tray.clone(),
+            conn.clone(),
+        ));
+        self.claim_watcher(&conn).await?;
+        *self.conn.lock().await = Some(conn);
+        Ok(())
+    }
+
     /// The connection, when started, and the item `id`, when tracked.
     async fn lookup(&self, id: &SystrayId) -> (Option<Connection>, Option<SystrayItem>) {
         let lock = self.conn.lock().await;
@@ -174,9 +184,16 @@ pub(super) const WATCHER_NAME: &str = "org.kde.StatusNotifierWatcher";
 const WATCHER_PATH: &str = "/StatusNotifierWatcher";
 
 /// A change in who owns the watcher name, as the bus tells this connection.
+#[derive(Debug, PartialEq, Eq)]
 enum NameEvent {
     Acquired,
     Lost,
+}
+
+/// `event` when `name` is the watcher name, and `None` for any other name this connection
+/// acquires or loses.
+fn watcher_event(name: &str, event: NameEvent) -> Option<NameEvent> {
+    (name == WATCHER_NAME).then_some(event)
 }
 
 /// The bus's `NameAcquired` and `NameLost` signals for the watcher name, subscribed to now.
@@ -185,11 +202,11 @@ async fn name_events(
 ) -> zbus::Result<impl Stream<Item = NameEvent> + Unpin + Send + use<>> {
     let acquired = bus.receive_name_acquired().await?.filter_map(|signal| {
         let args = signal.args().ok()?;
-        (args.name().as_str() == WATCHER_NAME).then_some(NameEvent::Acquired)
+        watcher_event(args.name().as_str(), NameEvent::Acquired)
     });
     let lost = bus.receive_name_lost().await?.filter_map(|signal| {
         let args = signal.args().ok()?;
-        (args.name().as_str() == WATCHER_NAME).then_some(NameEvent::Lost)
+        watcher_event(args.name().as_str(), NameEvent::Lost)
     });
     Ok(acquired.merge(lost))
 }
@@ -329,7 +346,7 @@ fn log_unserve_failed(error: &zbus::Error) {
 
 #[cfg(test)]
 mod tests {
-    use super::SniAdapter;
+    use super::{NameEvent, SniAdapter, WATCHER_NAME, watcher_event};
     use crate::adapters::tests::fixtures::item;
     use crate::ports::SniPort;
     use cranky_config::domain::Config;
@@ -380,5 +397,27 @@ mod tests {
                  trying to trigger action 'Activate' on app\n"
             )
         );
+    }
+
+    #[test]
+    fn test_the_watcher_name_passes_the_event_through() {
+        assert_eq!(
+            watcher_event(WATCHER_NAME, NameEvent::Lost),
+            Some(NameEvent::Lost)
+        );
+        assert_eq!(
+            watcher_event(WATCHER_NAME, NameEvent::Acquired),
+            Some(NameEvent::Acquired)
+        );
+    }
+
+    #[test]
+    fn test_another_name_is_filtered_out_of_the_events() {
+        assert_eq!(watcher_event(":1.7", NameEvent::Lost), None);
+        assert_eq!(
+            watcher_event("org.kde.StatusNotifierHost", NameEvent::Acquired),
+            None
+        );
+        assert_eq!(watcher_event("", NameEvent::Lost), None);
     }
 }
