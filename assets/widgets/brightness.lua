@@ -167,13 +167,15 @@ function render(monitor)
 		table.insert(children, ui.text({ class = "label", text = percent_text(info.percent) }))
 	end
 
+	-- A horizontal bar has `-` and `+` areas around the item; a vertical one is too narrow.
+	if bar.orientation ~= "vertical" then
+		table.insert(children, 1, ui.text({ class = "button", text = "-", on_click = { left = ui.action.call("step_down") } }))
+		table.insert(children, ui.text({ class = "button", text = "+", on_click = { left = ui.action.call("step_up") } }))
+	end
+
 	local node = {
 		class = "container",
-		on_click = {
-			left = ui.action.call("toggle_popup"),
-			middle = ui.action.call("step_up"),
-			right = ui.action.call("step_down"),
-		},
+		on_click = { left = ui.action.call("toggle_popup") },
 		on_scroll = ui.action.call("scrolled"),
 		children = children,
 	}
