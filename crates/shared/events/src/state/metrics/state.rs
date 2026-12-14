@@ -1,5 +1,7 @@
 //! The metrics snapshot published to modules, with CPU usage scaled per the configured mode.
 use super::command::{CpuMetrics, CreateMetricsCommand};
+use super::interfaces::InterfaceRate;
+use super::processes::ProcessLists;
 use super::readings::SensorReading;
 use super::readings::{CpuUsage, DiskMetric, MemoryBytes, NetworkSpeed, Temperature};
 use cranky_config::domain::{CpuMode, MetricsConfig};
@@ -25,6 +27,12 @@ pub struct MetricsState {
     /// temperature is off.
     #[serde(default)]
     sensors: Vec<SensorReading>,
+    /// The rate of each counted interface; empty while network is off.
+    #[serde(default)]
+    interfaces: Vec<InterfaceRate>,
+    /// The top processes; empty unless a module is watching them.
+    #[serde(default)]
+    processes: ProcessLists,
     config: MetricsConfig,
 }
 
@@ -95,8 +103,36 @@ impl MetricsState {
             network_rx: network.rx(),
             temperature,
             sensors,
+            interfaces: Vec::new(),
+            processes: ProcessLists::default(),
             config,
         }
+    }
+
+    /// This snapshot with the rate of each counted interface replaced.
+    #[must_use]
+    pub fn with_interfaces(mut self, interfaces: Vec<InterfaceRate>) -> Self {
+        self.interfaces = interfaces;
+        self
+    }
+
+    /// This snapshot with the top processes replaced.
+    #[must_use]
+    pub fn with_processes(mut self, processes: ProcessLists) -> Self {
+        self.processes = processes;
+        self
+    }
+
+    /// The rate of each counted interface.
+    #[must_use]
+    pub fn interfaces(&self) -> &[InterfaceRate] {
+        &self.interfaces
+    }
+
+    /// The top processes, empty unless a module is watching them.
+    #[must_use]
+    pub const fn processes(&self) -> &ProcessLists {
+        &self.processes
     }
 
     /// This snapshot with the overall CPU load replaced.
@@ -313,6 +349,8 @@ mod tests {
             network_rx: NetworkSpeed::new(22),
             temperature: Some(Temperature::new(41.0)),
             sensors: vec![SensorReading::new("k10temp Tctl", Temperature::new(41.0))],
+            interfaces: Vec::new(),
+            processes: ProcessLists::default(),
             config,
         };
         assert_eq!(state, expected);

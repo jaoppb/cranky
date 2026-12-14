@@ -5,6 +5,8 @@ mod brightness_parity_tests;
 pub mod lua;
 #[cfg(test)]
 mod parity_tests;
+#[cfg(test)]
+mod process_watch_parity_tests;
 pub mod rhai;
 mod shared;
 #[cfg(test)]

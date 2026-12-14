@@ -4,14 +4,20 @@ use cranky_config::domain::{CpuMode, DiskMode, MetricsConfig, NetworkMode, Tempe
 use cranky_events::signals::SignalHub;
 use cranky_events::state::metrics::{
     CpuMetrics, CpuSample, CreateMetricsCommand, DeviceMetrics, DiskMetric, DiskName, DiskSpace,
-    InterfaceTraffic, Link, MemoryBytes, MemoryMetrics, MemoryUsage, MetricsState, MountPoint,
-    NetworkMetrics, NetworkSpeed, RawSensor, SystemMetrics, ThermalReadings, network_rates,
+    InterfaceRate, InterfaceTraffic, Link, MemoryBytes, MemoryMetrics, MemoryUsage, MetricsState,
+    MountPoint, NetworkMetrics, NetworkSpeed, RawSensor, SystemMetrics, ThermalReadings,
+    interface_rates, network_rates,
 };
+use cranky_primitives::ModuleId;
+use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use sysinfo::{Components, Disks, Networks, System};
 use tokio::sync::watch;
+
+mod processes;
+use processes::{PRIMING_DELAY, ProcessReader, Watching, wait_for_next_pass};
 
 /// Samples the machine with sysinfo on a timer and publishes each sample on the hub.
 #[derive(Debug)]
@@ -33,21 +39,35 @@ impl SysinfoAdapter {
     pub fn start(&self) -> tokio::task::JoinHandle<()> {
         let config = self.config.clone();
         let metrics_tx = self.hub.metrics_tx();
+        let watchers = self.hub.process_watchers_rx();
 
-        tokio::spawn(sample_until_closed(config, metrics_tx))
+        tokio::spawn(sample_until_closed(config, metrics_tx, watchers))
     }
 }
 
 /// Sends a fresh sample on the metrics channel every update interval, until a send fails
 /// because every receiver is gone. The task holds only the sender, never the hub, so the hub's
 /// own receiver goes with the hub and the task ends once the hub and every subscriber are dropped.
-async fn sample_until_closed(config: MetricsConfig, metrics_tx: watch::Sender<MetricsState>) {
+/// The top processes are listed only while a module watches them; the pass after watching starts
+/// comes early, once sysinfo has had the time to measure each process's load.
+async fn sample_until_closed(
+    config: MetricsConfig,
+    metrics_tx: watch::Sender<MetricsState>,
+    mut watchers: watch::Receiver<HashSet<ModuleId>>,
+) {
     let mut sources = SysinfoSources::new();
-    while metrics_tx.send(sources.gather(&config)).is_ok() {
-        tokio::time::sleep(std::time::Duration::from_millis(
-            config.update_interval_ms().value(),
-        ))
-        .await;
+    let mut before = Watching::Idle;
+    loop {
+        let watching = Watching::from_watchers(&watchers.borrow_and_update());
+        if watching.starts_after(before) {
+            sources.prime_processes().await;
+        }
+        before = watching;
+        if metrics_tx.send(sources.gather(&config, watching)).is_err() {
+            return;
+        }
+        let interval = Duration::from_millis(config.update_interval_ms().value());
+        wait_for_next_pass(interval, watching, &mut watchers).await;
     }
 }
 
@@ -58,6 +78,7 @@ struct SysinfoSources {
     networks: NetworkReader,
     disks: Disks,
     components: Components,
+    processes: ProcessReader,
 }
 
 impl SysinfoSources {
@@ -69,27 +90,40 @@ impl SysinfoSources {
             networks: NetworkReader::new(),
             disks: Disks::new_with_refreshed_list(),
             components: Components::new_with_refreshed_list(),
+            processes: ProcessReader::new(),
         }
     }
 
     /// Refreshes what `config` enables and reads it into one snapshot.
     #[must_use]
-    fn gather(&mut self, config: &MetricsConfig) -> MetricsState {
-        self.refresh(config);
+    fn gather(&mut self, config: &MetricsConfig, watching: Watching) -> MetricsState {
+        self.refresh(config, watching);
         let cpu = self.cpu(config);
         let network = self.network(config);
         let disks = self.disk_metrics(config);
         let temperature = self.temperature(config);
-        MetricsState::new(CreateMetricsCommand::new(
+        let state = MetricsState::new(CreateMetricsCommand::new(
             SystemMetrics::new(cpu, self.memory()),
             DeviceMetrics::new(disks, network, temperature),
             config.clone(),
-        ))
+        ));
+        state
+            .with_interfaces(self.interfaces(config))
+            .with_processes(self.processes.lists(watching, config))
+    }
+
+    /// Lists the processes once, so the next listing can tell how busy each one was.
+    async fn prime_processes(&mut self) {
+        self.processes.refresh();
+        tokio::time::sleep(PRIMING_DELAY).await;
     }
 
     /// Refreshes the CPU and memory readings, then each device list `config` enables.
-    fn refresh(&mut self, config: &MetricsConfig) {
+    fn refresh(&mut self, config: &MetricsConfig, watching: Watching) {
         self.sys.refresh_cpu_usage();
+        if watching == Watching::Watched {
+            self.processes.refresh();
+        }
         self.sys.refresh_memory();
         if network_enabled(config) {
             self.networks.refresh();
@@ -118,6 +152,20 @@ impl SysinfoSources {
     fn network(&self, config: &MetricsConfig) -> NetworkMetrics {
         network_metrics(config, self.networks.traffic(), self.networks.elapsed())
     }
+
+    /// The rate of each counted interface, or none when network is off.
+    fn interfaces(&self, config: &MetricsConfig) -> Vec<InterfaceRate> {
+        if !network_enabled(config) {
+            return Vec::new();
+        }
+        let elapsed = self.networks.elapsed();
+        interface_rates(
+            self.networks.traffic(),
+            config.network_interfaces(),
+            elapsed,
+        )
+    }
+
     /// One reading per disk, or none when disk is off.
     fn disk_metrics(&self, config: &MetricsConfig) -> Vec<DiskMetric> {
         if !disk_enabled(config) {
@@ -291,7 +339,7 @@ mod tests {
         }))
         .unwrap();
 
-        let state = SysinfoSources::new().gather(&config);
+        let state = SysinfoSources::new().gather(&config, Watching::Idle);
 
         assert!(state.memory_total().value() > 0);
     }
@@ -307,7 +355,7 @@ mod tests {
         }))
         .unwrap();
 
-        let state = SysinfoSources::new().gather(&config);
+        let state = SysinfoSources::new().gather(&config, Watching::Idle);
 
         assert_eq!(state.network_tx().value(), 0);
         assert_eq!(state.network_rx().value(), 0);
@@ -334,7 +382,7 @@ mod tests {
     #[test]
     fn test_gather_without_device_settings_reads_no_device() {
         let config = MetricsConfig::default();
-        let state = SysinfoSources::new().gather(&config);
+        let state = SysinfoSources::new().gather(&config, Watching::Idle);
 
         let readings = (state.network_tx().value(), state.network_rx().value());
         assert_eq!(readings, (0, 0));
@@ -346,7 +394,7 @@ mod tests {
     fn test_gather_reads_memory_and_swap_of_the_host() {
         let mut host = System::new();
         host.refresh_memory();
-        let state = SysinfoSources::new().gather(&MetricsConfig::default());
+        let state = SysinfoSources::new().gather(&MetricsConfig::default(), Watching::Idle);
 
         let totals = (state.memory_total().value(), state.swap_total().value());
         assert_eq!(totals, (host.total_memory(), host.total_swap()));
@@ -359,7 +407,7 @@ mod tests {
     fn test_gather_scales_one_reading_per_core_with_the_configured_mode() {
         let config = config_from(serde_json::json!({ "cpu": "disabled" }));
         let mut sources = SysinfoSources::new();
-        let state = sources.gather(&config);
+        let state = sources.gather(&config, Watching::Idle);
         let cores = sources.sys.cpus().len();
 
         let expected = vec![cranky_events::state::metrics::CpuUsage::new(0.0); cores];
@@ -378,8 +426,10 @@ mod tests {
 
     #[test]
     fn test_gather_reads_each_disk_when_disk_is_enabled() {
-        let state =
-            SysinfoSources::new().gather(&config_from(serde_json::json!({ "disk": "absolute" })));
+        let state = SysinfoSources::new().gather(
+            &config_from(serde_json::json!({ "disk": "absolute" })),
+            Watching::Idle,
+        );
         let fresh = Disks::new_with_refreshed_list();
         say_if_vacuous(fresh.list().len(), "disk");
 
@@ -404,7 +454,7 @@ mod tests {
     #[test]
     fn test_gather_reads_the_sensors_when_temperature_is_enabled() {
         let config = config_from(serde_json::json!({ "temperature": "celsius" }));
-        let state = SysinfoSources::new().gather(&config);
+        let state = SysinfoSources::new().gather(&config, Watching::Idle);
         let fresh = Components::new_with_refreshed_list();
         let expected = ThermalReadings::from_sensors(
             fresh.iter().map(raw_sensor),
@@ -644,5 +694,29 @@ mod tests_readings {
         assert_eq!(degrees(&disabled, &sensors), None);
         let raw = [RawSensor::new("k10temp Tctl", Some(50.0))];
         assert_eq!(thermal_readings(&disabled, raw), ThermalReadings::default());
+    }
+
+    #[test]
+    fn test_a_pass_lists_processes_only_while_watched() {
+        let config = MetricsConfig::default();
+        let mut sources = SysinfoSources::new();
+        let idle = sources.gather(&config, Watching::Idle);
+        assert_eq!(idle.processes().by_cpu(), []);
+        let watched = sources.gather(&config, Watching::Watched);
+        assert_ne!(watched.processes().by_memory(), []);
+        assert!(watched.processes().by_cpu().len() <= config.process_limit().value());
+    }
+
+    #[test]
+    fn test_a_pass_lists_the_counted_interfaces_only_when_network_is_on() {
+        let off = SysinfoSources::new().gather(&MetricsConfig::default(), Watching::Idle);
+        assert_eq!(off.interfaces(), []);
+        let listed: MetricsConfig = serde_json::from_value(serde_json::json!({
+            "network": "tx_rx",
+            "network_interfaces": ["no-such-interface"],
+        }))
+        .unwrap();
+        let listed_on = SysinfoSources::new().gather(&listed, Watching::Idle);
+        assert_eq!(listed_on.interfaces(), []);
     }
 }

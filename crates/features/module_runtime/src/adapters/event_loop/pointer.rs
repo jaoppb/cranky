@@ -316,6 +316,25 @@ mod tests {
         assert!(requests.try_recv().is_err());
     }
 
+    /// A script that asks to watch processes while a function runs reaches the hub as this
+    /// module, once, and asking to stop removes it again.
+    #[test]
+    fn a_script_watching_processes_reaches_the_hub_as_this_module() {
+        use cranky_events::signals::ProcessWatch;
+        let rect = VNode::new_rect(ElementSelectors::default(), Interactions::default());
+        let port = RecordingModulePort::new(rect, vec![]).watching_processes(ProcessWatch::Start);
+        let hub = hub_with_dp1(1.0);
+        let watchers = hub.process_watchers_rx();
+        let (mut event_loop, _wiring) = wired_event_loop(port, hub.clone());
+        assert!(watchers.borrow().is_empty());
+
+        event_loop.refresh_port(&[]);
+
+        assert_eq!(watchers.borrow().len(), 1);
+        hub.watch_processes(cranky_primitives::ModuleId::new(42), ProcessWatch::Stop);
+        assert!(watchers.borrow().is_empty());
+    }
+
     /// The command the tests' `SendUi` actions carry.
     fn exec_command() -> UiCommand {
         UiCommand::Exec("notify-send hi".to_string())

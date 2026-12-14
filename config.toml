@@ -126,6 +126,10 @@ disk_mount = "/"
 # The sensor to read, by its label (k10temp Tctl, coretemp Package id 0, ...); the CPU
 # package sensor when unset
 # temperature_sensor = "k10temp Tctl"
+# The metrics popup's process lists: how many processes each holds (8 by default) and which one
+# shows first, "cpu" (default) or "memory"
+# process_limit = 8
+# process_sort = "cpu"
 
 [modules.workspace]
 border_radius = 4.0

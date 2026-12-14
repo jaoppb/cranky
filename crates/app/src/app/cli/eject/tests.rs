@@ -100,6 +100,7 @@ fn test_all_ejects_every_builtin_module_in_one_flavour() {
         "calendar",
         "clock",
         "metrics",
+        "metrics_popup",
         "mpris",
         "systray",
         "workspace",
@@ -338,7 +339,7 @@ fn test_all_with_the_rhai_engine_ejects_rhai_scripts_only() {
     eject(&home, &["module", "eject", "--all", "--engine", "rhai"]).unwrap();
 
     let names = names_in(&modules_dir(&home));
-    assert_eq!(names.len(), 9);
+    assert_eq!(names.len(), 10);
     assert!(
         names.iter().all(|name| Path::new(name)
             .extension()

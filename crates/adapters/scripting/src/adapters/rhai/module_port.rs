@@ -117,6 +117,10 @@ impl AnyModulePort for RhaiModule {
     ) -> Vec<cranky_events::state::brightness::BrightnessRequest> {
         self.brightness_outbox.take()
     }
+
+    fn take_process_watch(&mut self) -> Option<cranky_events::signals::ProcessWatch> {
+        self.process_watch.take()
+    }
 }
 
 impl RhaiModule {

@@ -11,15 +11,67 @@ let state = #{
     disks: [],
     config: ()
 };
+let popup_monitors = #{};
 
 fn init() {
 }
 
 fn metadata() {
     #{
-        subscriptions: ["metrics"],
+        subscriptions: ["metrics", "processes"],
         styles: ["metrics"]
     }
+}
+
+fn get_monitor_key(mon) {
+    if type_of(mon) == "string" {
+        mon
+    } else if type_of(mon) == "map" && "name" in mon {
+        mon.name
+    } else if type_of(mon) == "map" && "id" in mon {
+        mon.id
+    } else {
+        "default"
+    }
+}
+
+// The top processes are sampled only while some monitor shows the popup.
+fn sync_process_watch(sys, popup_monitors) {
+    sys.metrics.watch_processes(popup_monitors.len() > 0);
+}
+
+// A Rhai function cannot see the globals of the script, so the maps go in and out by value.
+fn toggled(popups, key) {
+    if key in popups {
+        popups.remove(key);
+    } else {
+        popups[key] = true;
+    }
+    popups
+}
+
+fn toggle_popup(mon) {
+    popup_monitors = toggled(popup_monitors, get_monitor_key(mon));
+    sync_process_watch(sys, popup_monitors);
+}
+
+fn toggle_popup() {
+    popup_monitors = toggled(popup_monitors, "default");
+    sync_process_watch(sys, popup_monitors);
+}
+
+fn on_popup_dismiss(mon) {
+    if mon == () || mon == "default" {
+        popup_monitors = #{};
+    } else {
+        popup_monitors.remove(get_monitor_key(mon));
+    }
+    sync_process_watch(sys, popup_monitors);
+}
+
+fn on_popup_dismiss() {
+    popup_monitors = #{};
+    sync_process_watch(sys, popup_monitors);
 }
 
 fn refresh() {
@@ -175,8 +227,16 @@ fn render(monitor) {
         }));
     }
 
-    ui.flex(#{
+    let node = #{
         class: "container",
+        on_click: ui.action.script_call("toggle_popup"),
         children: children
-    })
+    };
+    if get_monitor_key(monitor) in popup_monitors || "default" in popup_monitors {
+        node.popup = ui.popup(#{
+            content: ui.widget("metrics_popup", "metrics_popup"),
+            anchor: "bottom"
+        });
+    }
+    ui.flex(node)
 }

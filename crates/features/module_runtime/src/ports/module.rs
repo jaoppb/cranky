@@ -87,4 +87,11 @@ pub trait AnyModulePort: Send + Sync {
     ) -> Vec<cranky_events::state::brightness::BrightnessRequest> {
         Vec::new()
     }
+
+    /// Whether the script asked, with `sys.metrics.watch_processes`, for the top processes to be
+    /// sampled or not since the last call, leaving none; the actor tells the hub after each
+    /// `refresh` and script call.
+    fn take_process_watch(&mut self) -> Option<cranky_events::signals::ProcessWatch> {
+        None
+    }
 }

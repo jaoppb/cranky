@@ -772,6 +772,7 @@ version = "0.15.0"
 dependencies = [
  "cranky-config",
  "cranky-events",
+ "cranky-primitives",
  "cranky-test-utils",
  "serde_json",
  "sysinfo",

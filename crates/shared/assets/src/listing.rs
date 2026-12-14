@@ -118,6 +118,7 @@ mod tests {
             "calendar",
             "clock",
             "metrics",
+            "metrics_popup",
             "mpris",
             "systray",
             "workspace",

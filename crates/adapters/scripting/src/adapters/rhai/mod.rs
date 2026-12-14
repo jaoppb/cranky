@@ -6,6 +6,7 @@ mod dsl_bar;
 mod dsl_brightness;
 mod dsl_elements;
 mod dsl_leaf;
+mod dsl_metrics;
 mod dsl_sys;
 mod helpers;
 mod metadata;

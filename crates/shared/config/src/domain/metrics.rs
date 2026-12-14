@@ -68,6 +68,30 @@ pub enum DiskMode {
     Disabled,
 }
 
+/// Which top-process list a script shows first.
+#[derive(Default, Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+pub enum ProcessSort {
+    /// The processes using the most CPU.
+    #[serde(rename = "cpu")]
+    #[default]
+    Cpu,
+    /// The processes holding the most resident memory.
+    #[serde(rename = "memory")]
+    Memory,
+}
+
+/// How many processes each top list holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProcessLimit(usize);
+
+impl ProcessLimit {
+    /// The number of processes.
+    #[must_use]
+    pub const fn value(self) -> usize {
+        self.0
+    }
+}
+
 /// How often the metrics are sampled, in milliseconds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UpdateInterval(u64);
@@ -87,7 +111,9 @@ impl UpdateInterval {
 /// milliseconds (1000 by default). Network, temperature and disk are off unless set. The
 /// temperature is the sensor labelled `temperature_sensor`, or the CPU package sensor when unset;
 /// the network rates count the `network_interfaces`, or every physical interface when unset;
-/// the widgets show the disk mounted on `disk_mount` (`/` by default).
+/// the widgets show the disk mounted on `disk_mount` (`/` by default). While a module watches
+/// processes, each top list holds `process_limit` processes (8 by default) and `process_sort`
+/// picks the list shown first.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct MetricsConfig {
     #[serde(default)]
@@ -107,6 +133,14 @@ pub struct MetricsConfig {
     disk_mount: String,
     #[serde(default = "default_update_interval")]
     update_interval_ms: UpdateInterval,
+    #[serde(default = "default_process_limit")]
+    process_limit: ProcessLimit,
+    #[serde(default)]
+    process_sort: ProcessSort,
+}
+
+const fn default_process_limit() -> ProcessLimit {
+    ProcessLimit(8)
 }
 
 const fn default_update_interval() -> UpdateInterval {
@@ -130,6 +164,8 @@ impl Default for MetricsConfig {
             disk: None,
             disk_mount: default_disk_mount(),
             update_interval_ms: default_update_interval(),
+            process_limit: default_process_limit(),
+            process_sort: ProcessSort::default(),
         }
     }
 }
@@ -164,6 +200,16 @@ impl MetricsConfig {
     #[must_use]
     pub const fn disk(&self) -> Option<&DiskMode> {
         self.disk.as_ref()
+    }
+    /// How many processes each top list holds while a module watches processes.
+    #[must_use]
+    pub const fn process_limit(&self) -> ProcessLimit {
+        self.process_limit
+    }
+    /// The top list a script shows first.
+    #[must_use]
+    pub const fn process_sort(&self) -> ProcessSort {
+        self.process_sort
     }
     /// How often the sampler takes a reading.
     #[must_use]

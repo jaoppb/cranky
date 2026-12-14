@@ -2,6 +2,7 @@
 //! on each monitor that needs it, and dispatches the results to the display and layout channels.
 mod dispatch;
 mod pointer;
+mod process_watch;
 mod renderer;
 pub mod runner;
 #[cfg(test)]
