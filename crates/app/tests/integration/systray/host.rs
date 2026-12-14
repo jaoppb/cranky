@@ -11,6 +11,10 @@ use cranky_events::signals::SignalHub;
 use cranky_events::state::systray::SystrayId;
 use cranky_systray::adapters::SniAdapter;
 use std::sync::Arc;
+use std::time::Duration;
+
+/// How long the tray gets to re-publish an item it should have stopped following.
+const SETTLE: Duration = Duration::from_millis(500);
 
 pub(super) fn cases() -> Vec<Case> {
     vec![
@@ -19,6 +23,7 @@ pub(super) fn cases() -> Vec<Case> {
         case!(host::follows_an_item_registered_later),
         case!(host::drops_an_item_the_owner_unregistered),
         case!(host::skips_entries_it_cannot_track),
+        case!(host::stops_following_an_item_the_owner_unregistered),
     ]
 }
 
@@ -116,4 +121,24 @@ async fn skips_entries_it_cannot_track() -> Outcome {
     ];
     let beside = beside_owner(listed).await?;
     tracks(&beside.hub, &SystrayId::new(entry)).await
+}
+
+/// An item whose owner unregistered it, and which then signals, is not tracked again: its follower
+/// stops at the first signal that finds the item gone.
+async fn stops_following_an_item_the_owner_unregistered() -> Outcome {
+    let item = ItemService::start().await?;
+    let entry = item.tray_id()?;
+    let id = SystrayId::new(entry.clone());
+    let beside = beside_owner(vec![entry.clone()]).await?;
+    tracks(&beside.hub, &id).await?;
+    beside.foreign.withdraw(&entry).await?;
+    drops(&beside.hub, &id).await?;
+    item.retitle("Renamed").await?;
+    tokio::time::sleep(SETTLE).await;
+    let state = beside.hub.systray_rx();
+    let tracked = state.borrow().items().contains_key(&id);
+    ensure(
+        || !tracked,
+        || "a signal from an unregistered item put it back in the tray".to_string(),
+    )
 }
