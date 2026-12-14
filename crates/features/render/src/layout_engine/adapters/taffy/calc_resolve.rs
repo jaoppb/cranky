@@ -1,7 +1,7 @@
 use super::reconciler::LayoutState;
 use crate::styling::domain::CssLength;
 use taffy::TaffyTree;
-use taffy::style::Dimension;
+use taffy::style::{Dimension, LengthPercentageAuto};
 use taffy::tree::NodeId;
 
 /// Which style field a pending `calc()` needs to overwrite once its
@@ -94,7 +94,7 @@ fn patch_calc(taffy: &mut TaffyTree, calc: &PendingCalc) -> bool {
     let Ok(mut style) = taffy.style(calc.node_id).cloned() else {
         return false;
     };
-    calc.field.set(&mut style, Dimension::length(resolved));
+    calc.field.set(&mut style, resolved);
     taffy.set_style(calc.node_id, style).is_ok()
 }
 
@@ -107,16 +107,18 @@ impl CalcField {
         }
     }
 
-    /// Sets this field of `style` to `value`.
-    const fn set(self, style: &mut taffy::style::Style, value: Dimension) {
+    /// Sets this field of `style` to the absolute length `value`.
+    const fn set(self, style: &mut taffy::style::Style, value: f32) {
+        let dimension = Dimension::length(value);
+        let bound = LengthPercentageAuto::length(value);
         match self {
-            Self::Width => style.size.width = value,
-            Self::Height => style.size.height = value,
-            Self::MinWidth => style.min_size.width = value,
-            Self::MinHeight => style.min_size.height = value,
-            Self::MaxWidth => style.max_size.width = value,
-            Self::MaxHeight => style.max_size.height = value,
-            Self::FlexBasis => style.flex_basis = value,
+            Self::Width => style.size.width = dimension,
+            Self::Height => style.size.height = dimension,
+            Self::MinWidth => style.min_size.width = bound,
+            Self::MinHeight => style.min_size.height = bound,
+            Self::MaxWidth => style.max_size.width = bound,
+            Self::MaxHeight => style.max_size.height = bound,
+            Self::FlexBasis => style.flex_basis = dimension,
         }
     }
 }

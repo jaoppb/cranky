@@ -55,7 +55,13 @@ async fn sample_until_closed(
     metrics_tx: watch::Sender<MetricsState>,
     mut watchers: watch::Receiver<HashSet<ModuleId>>,
 ) {
-    let mut sources = SysinfoSources::new();
+    let mut sources = match SysinfoSources::new() {
+        Ok(sources) => sources,
+        Err(error) => {
+            log_sources_unavailable(&error);
+            return;
+        }
+    };
     let mut before = Watching::Idle;
     loop {
         let watching = Watching::from_watchers(&watchers.borrow_and_update());
@@ -71,6 +77,12 @@ async fn sample_until_closed(
     }
 }
 
+/// Logs that sysinfo cannot read this machine, so no metrics are sampled; it is out of line to
+/// keep its caller under `cognitive_complexity`.
+fn log_sources_unavailable(error: &sysinfo::Error) {
+    tracing::error!(target: "metrics", %error, "sysinfo cannot read this machine; metrics are off");
+}
+
 /// The sysinfo readers a sampling pass refreshes: the host (`System`, for CPU and memory) and
 /// the three device lists (disks, network interfaces and sensor components).
 struct SysinfoSources {
@@ -82,16 +94,16 @@ struct SysinfoSources {
 }
 
 impl SysinfoSources {
-    /// Readers for this machine, with the device lists already enumerated.
-    #[must_use]
-    fn new() -> Self {
-        Self {
-            sys: System::new(),
-            networks: NetworkReader::new(),
-            disks: Disks::new_with_refreshed_list(),
-            components: Components::new_with_refreshed_list(),
-            processes: ProcessReader::new(),
-        }
+    /// Readers for this machine, with the device lists already enumerated, or why sysinfo
+    /// cannot read it.
+    fn new() -> Result<Self, sysinfo::Error> {
+        Ok(Self {
+            sys: System::new()?,
+            networks: NetworkReader::new()?,
+            disks: Disks::new_with_refreshed_list()?,
+            components: Components::new_with_refreshed_list()?,
+            processes: ProcessReader::new()?,
+        })
     }
 
     /// Refreshes what `config` enables and reads it into one snapshot.
@@ -138,12 +150,7 @@ impl SysinfoSources {
 
     /// The overall and per-core CPU usage, scaled as `config` asks.
     fn cpu(&self, config: &MetricsConfig) -> CpuMetrics {
-        let per_core = self
-            .sys
-            .cpus()
-            .iter()
-            .map(sysinfo::Cpu::cpu_usage)
-            .collect();
+        let per_core = self.sys.cpus().iter().map(sysinfo::Cpu::usage).collect();
         cpu_metrics(self.sys.global_cpu_usage(), per_core, config.cpu())
     }
 
@@ -226,12 +233,12 @@ struct NetworkReader {
 
 impl NetworkReader {
     /// The interfaces of this machine, with the clock starting now.
-    fn new() -> Self {
-        Self {
-            networks: Networks::new_with_refreshed_list(),
+    fn new() -> Result<Self, sysinfo::Error> {
+        Ok(Self {
+            networks: Networks::new_with_refreshed_list()?,
             refreshed_at: Instant::now(),
             elapsed: Duration::ZERO,
-        }
+        })
     }
 
     /// Reads each interface's bytes since the previous refresh and the time that passed.
@@ -252,7 +259,8 @@ impl NetworkReader {
         let root = Path::new(VIRTUAL_INTERFACES);
         self.networks.iter().map(move |(name, data)| {
             let bytes = (data.transmitted(), data.received());
-            InterfaceTraffic::new(name.as_str(), link_in(root, name), bytes)
+            let name = name.to_string_lossy();
+            InterfaceTraffic::new(name.as_ref(), link_in(root, name.as_ref()), bytes)
         })
     }
 }
@@ -339,7 +347,9 @@ mod tests {
         }))
         .unwrap();
 
-        let state = SysinfoSources::new().gather(&config, Watching::Idle);
+        let state = SysinfoSources::new()
+            .expect("sysinfo reads this machine")
+            .gather(&config, Watching::Idle);
 
         assert!(state.memory_total().value() > 0);
     }
@@ -355,7 +365,9 @@ mod tests {
         }))
         .unwrap();
 
-        let state = SysinfoSources::new().gather(&config, Watching::Idle);
+        let state = SysinfoSources::new()
+            .expect("sysinfo reads this machine")
+            .gather(&config, Watching::Idle);
 
         assert_eq!(state.network_tx().value(), 0);
         assert_eq!(state.network_rx().value(), 0);
@@ -382,7 +394,9 @@ mod tests {
     #[test]
     fn test_gather_without_device_settings_reads_no_device() {
         let config = MetricsConfig::default();
-        let state = SysinfoSources::new().gather(&config, Watching::Idle);
+        let state = SysinfoSources::new()
+            .expect("sysinfo reads this machine")
+            .gather(&config, Watching::Idle);
 
         let readings = (state.network_tx().value(), state.network_rx().value());
         assert_eq!(readings, (0, 0));
@@ -392,9 +406,11 @@ mod tests {
 
     #[test]
     fn test_gather_reads_memory_and_swap_of_the_host() {
-        let mut host = System::new();
+        let mut host = System::new().expect("sysinfo reads this machine");
         host.refresh_memory();
-        let state = SysinfoSources::new().gather(&MetricsConfig::default(), Watching::Idle);
+        let state = SysinfoSources::new()
+            .expect("sysinfo reads this machine")
+            .gather(&MetricsConfig::default(), Watching::Idle);
 
         let totals = (state.memory_total().value(), state.swap_total().value());
         assert_eq!(totals, (host.total_memory(), host.total_swap()));
@@ -406,7 +422,7 @@ mod tests {
     #[test]
     fn test_gather_scales_one_reading_per_core_with_the_configured_mode() {
         let config = config_from(serde_json::json!({ "cpu": "disabled" }));
-        let mut sources = SysinfoSources::new();
+        let mut sources = SysinfoSources::new().expect("sysinfo reads this machine");
         let state = sources.gather(&config, Watching::Idle);
         let cores = sources.sys.cpus().len();
 
@@ -426,15 +442,17 @@ mod tests {
 
     #[test]
     fn test_gather_reads_each_disk_when_disk_is_enabled() {
-        let state = SysinfoSources::new().gather(
-            &config_from(serde_json::json!({ "disk": "absolute" })),
-            Watching::Idle,
-        );
-        let fresh = Disks::new_with_refreshed_list();
-        say_if_vacuous(fresh.list().len(), "disk");
+        let state = SysinfoSources::new()
+            .expect("sysinfo reads this machine")
+            .gather(
+                &config_from(serde_json::json!({ "disk": "absolute" })),
+                Watching::Idle,
+            );
+        let fresh = Disks::new_with_refreshed_list().expect("sysinfo lists the disks");
+        say_if_vacuous(fresh.iter().count(), "disk");
 
-        assert_eq!(state.disks().len(), fresh.list().len());
-        for (metric, disk) in state.disks().iter().zip(fresh.list()) {
+        assert_eq!(state.disks().len(), fresh.iter().count());
+        for (metric, disk) in state.disks().iter().zip(fresh.iter()) {
             let (total, available, used) = space_of(metric);
             assert_eq!(metric.name().as_str(), disk.name().to_string_lossy());
             assert_eq!(
@@ -454,8 +472,10 @@ mod tests {
     #[test]
     fn test_gather_reads_the_sensors_when_temperature_is_enabled() {
         let config = config_from(serde_json::json!({ "temperature": "celsius" }));
-        let state = SysinfoSources::new().gather(&config, Watching::Idle);
-        let fresh = Components::new_with_refreshed_list();
+        let state = SysinfoSources::new()
+            .expect("sysinfo reads this machine")
+            .gather(&config, Watching::Idle);
+        let fresh = Components::new_with_refreshed_list().expect("sysinfo lists the sensors");
         let expected = ThermalReadings::from_sensors(
             fresh.iter().map(raw_sensor),
             None,
@@ -570,7 +590,7 @@ mod tests_network {
 
     #[test]
     fn test_refresh_measures_the_time_since_the_previous_refresh() {
-        let mut reader = NetworkReader::new();
+        let mut reader = NetworkReader::new().expect("sysinfo lists the interfaces");
         std::thread::sleep(Duration::from_millis(20));
         reader.refresh();
         assert!(reader.elapsed() >= Duration::from_millis(20));
@@ -699,7 +719,7 @@ mod tests_readings {
     #[test]
     fn test_a_pass_lists_processes_only_while_watched() {
         let config = MetricsConfig::default();
-        let mut sources = SysinfoSources::new();
+        let mut sources = SysinfoSources::new().expect("sysinfo reads this machine");
         let idle = sources.gather(&config, Watching::Idle);
         assert_eq!(idle.processes().by_cpu(), []);
         let watched = sources.gather(&config, Watching::Watched);
@@ -709,14 +729,18 @@ mod tests_readings {
 
     #[test]
     fn test_a_pass_lists_the_counted_interfaces_only_when_network_is_on() {
-        let off = SysinfoSources::new().gather(&MetricsConfig::default(), Watching::Idle);
+        let off = SysinfoSources::new()
+            .expect("sysinfo reads this machine")
+            .gather(&MetricsConfig::default(), Watching::Idle);
         assert_eq!(off.interfaces(), []);
         let listed: MetricsConfig = serde_json::from_value(serde_json::json!({
             "network": "tx_rx",
             "network_interfaces": ["no-such-interface"],
         }))
         .unwrap();
-        let listed_on = SysinfoSources::new().gather(&listed, Watching::Idle);
+        let listed_on = SysinfoSources::new()
+            .expect("sysinfo reads this machine")
+            .gather(&listed, Watching::Idle);
         assert_eq!(listed_on.interfaces(), []);
     }
 }

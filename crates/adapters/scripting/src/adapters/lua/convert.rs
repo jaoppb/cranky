@@ -4,9 +4,8 @@
 //! Lua values scripts expect, where an absent value is `nil`.
 use cranky_primitives::{ScriptMonitorInfo, ScriptWorkspaceId};
 use cranky_render::vdom::domain::{PanelSpec, PopupSpec, VNode};
-use mlua::{
-    IntoLua, Lua, LuaSerdeExt, SerializeOptions, UserData, UserDataFields, UserDataMethods, Value,
-};
+use mlua::serde::SerializeOptions;
+use mlua::{IntoLua, Lua, LuaSerdeExt, UserData, UserDataFields, UserDataMethods, Value};
 
 #[derive(Clone)]
 pub(crate) struct LuaVNode(pub VNode);

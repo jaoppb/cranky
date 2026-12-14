@@ -101,8 +101,8 @@ fn a_grid_container_takes_its_flow_and_alignment() {
 
     let flow = grid_auto_flow_to_taffy(GridAutoFlow::Column);
     assert_eq!(taffy.grid_auto_flow, flow);
-    assert_eq!(taffy.justify_items, Some(AlignItems::Center.into()));
-    assert_eq!(taffy.align_content, Some(JustifyContent::End.into()));
+    assert_eq!(taffy.justify_items, AlignItems::Center.into());
+    assert_eq!(taffy.align_content, JustifyContent::End.into());
 }
 
 /// A node's own display wins over its kind; without one a grid node is a grid and any other a

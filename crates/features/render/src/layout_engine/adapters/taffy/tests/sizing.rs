@@ -4,7 +4,7 @@ use super::style::{px, rect, taffy_style};
 use crate::layout_engine::domain::{AlignItems, Gap, NodePath, StyledNode, SurfaceSpace};
 use crate::styling::domain::{ComputedStyle, FlexGrow, FlexShrink};
 use cranky_primitives::{ModuleKey, ModuleName, ModuleOptions};
-use taffy::style::{Dimension, LengthPercentage};
+use taffy::style::{Dimension, LengthPercentage, LengthPercentageAuto};
 
 #[test]
 fn a_node_takes_its_size_and_its_bounds() {
@@ -17,12 +17,14 @@ fn a_node_takes_its_size_and_its_bounds() {
     style.set_max_height(px(36.0));
     let taffy = taffy_style(&rect(style));
 
-    let sizes = [taffy.size, taffy.min_size, taffy.max_size];
-    let lengths = sizes.map(|size| (size.width, size.height));
     assert_eq!(
-        lengths,
-        [(31.0, 32.0), (33.0, 35.0), (34.0, 36.0)]
-            .map(|(width, height)| (Dimension::length(width), Dimension::length(height)))
+        (taffy.size.width, taffy.size.height),
+        (Dimension::length(31.0), Dimension::length(32.0))
+    );
+    let bound = LengthPercentageAuto::length;
+    assert_eq!(
+        [taffy.min_size, taffy.max_size].map(|size| (size.width, size.height)),
+        [(bound(33.0), bound(35.0)), (bound(34.0), bound(36.0))]
     );
 }
 
