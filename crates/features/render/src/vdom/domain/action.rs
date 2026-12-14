@@ -19,8 +19,9 @@ pub enum UiAction {
         #[serde(default)]
         pos: Option<Position>,
     },
-    /// Calls the named function in the module's own script, with the monitor name as its argument.
-    ScriptCall(cranky_primitives::FunctionName),
+    /// Calls the named function in the module's own script, with the values bound to it and then
+    /// the monitor name as its arguments.
+    ScriptCall(super::script_call::ScriptCall),
     /// Shows, hides or toggles a bar, as `ui.action.bar` builds it.
     Bar(BarCommand),
 }

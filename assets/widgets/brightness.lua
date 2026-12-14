@@ -8,10 +8,6 @@ local show_popups = {}
 local NOTCH = 15
 local scroll_sums = {}
 
--- The popup rows that can be clicked, one pair of buttons per monitor; the click of a script
--- function carries no monitor, so each row has functions of its own.
-local MAX_ROWS = 4
-
 -- One icon for the dim, the middle and the bright third of the range.
 local LEVEL_ICONS = { "󰃞", "󰃟", "󰃠" }
 
@@ -105,27 +101,19 @@ local function monitor_names()
 	return names
 end
 
--- `popup_up_1`, `popup_down_1` and `popup_slider_1` move the first monitor of the popup, and so on.
-for index = 1, MAX_ROWS do
-	_G["popup_up_" .. index] = function()
-		local name = monitor_names()[index]
-		if name then
-			sys.brightness.step(name, step)
-		end
-	end
-	_G["popup_down_" .. index] = function()
-		local name = monitor_names()[index]
-		if name then
-			sys.brightness.step(name, -step)
-		end
-	end
-	-- The slider of the row sets the monitor to the value it was dragged or scrolled to.
-	_G["popup_slider_" .. index] = function(_, value)
-		local name = monitor_names()[index]
-		if name then
-			sys.brightness.set(name, value)
-		end
-	end
+-- The buttons and the slider of a popup row are bound to the name of the row's monitor, which
+-- the functions get first; the monitor the popup is on comes after it.
+function popup_up(name)
+	sys.brightness.step(name, step)
+end
+
+function popup_down(name)
+	sys.brightness.step(name, -step)
+end
+
+-- The slider of a row sets its monitor to the value it was dragged or scrolled to.
+function popup_slider(name, _, value)
+	sys.brightness.set(name, value)
 end
 
 local function icon_for(info)
@@ -137,20 +125,20 @@ local function percent_text(value)
 	return value .. "%"
 end
 
-local function popup_row(index, name)
+local function popup_row(name)
 	return ui.flex({
 		class = "row",
 		children = {
 			ui.text({ class = "name", text = name }),
-			ui.text({ class = "button", text = "-", on_click = ui.action.call("popup_down_" .. index) }),
+			ui.text({ class = "button", text = "-", on_click = ui.action.call("popup_down", name) }),
 			ui.slider(brightness[name].percent, {
 				class = "slider",
 				min = 1,
 				max = 100,
 				step = 1,
-				on_change = ui.action.call("popup_slider_" .. index),
+				on_change = ui.action.call("popup_slider", name),
 			}),
-			ui.text({ class = "button", text = "+", on_click = ui.action.call("popup_up_" .. index) }),
+			ui.text({ class = "button", text = "+", on_click = ui.action.call("popup_up", name) }),
 			ui.text({ class = "value", text = percent_text(brightness[name].percent) }),
 		},
 	})
@@ -158,10 +146,8 @@ end
 
 local function build_popup()
 	local rows = {}
-	for index, name in ipairs(monitor_names()) do
-		if index <= MAX_ROWS then
-			table.insert(rows, popup_row(index, name))
-		end
+	for _, name in ipairs(monitor_names()) do
+		table.insert(rows, popup_row(name))
 	end
 	return ui.popup({
 		content = ui.flex({ class = "popup", children = rows }),

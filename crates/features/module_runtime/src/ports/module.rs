@@ -12,6 +12,8 @@ pub enum ScriptArg {
     Text(String),
     /// A real number, such as a scroll amount.
     Number(f64),
+    /// A value the script bound to the call with `ui.action.call`.
+    Bound(cranky_render::vdom::domain::ScriptValue),
 }
 
 impl ScriptArg {
@@ -19,6 +21,12 @@ impl ScriptArg {
     #[must_use]
     pub fn text(value: impl Into<String>) -> Self {
         Self::Text(value.into())
+    }
+
+    /// The arguments for the values a script bound to a call, in order.
+    #[must_use]
+    pub fn bound(values: &[cranky_render::vdom::domain::ScriptValue]) -> Vec<Self> {
+        values.iter().cloned().map(Self::Bound).collect()
     }
 }
 

@@ -9,7 +9,7 @@ use cranky_primitives::{FunctionName, MonitorFocus, MonitorId};
 use cranky_render::layout_engine::domain::RenderNode;
 use cranky_render::vdom::domain::{
     AnchorSegment, BarCommand, BarMonitors, InteractedNodes, InteractionContext, NodePath, NodeRef,
-    SurfaceSpace, UiAction, UiCommand,
+    ScriptCall, SurfaceSpace, UiAction, UiCommand,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -123,7 +123,7 @@ pub(super) fn replace_node_ref(
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum PointerAction {
-    CallFunction(FunctionName, Option<MonitorId>),
+    CallFunction(ScriptCall, Option<MonitorId>),
     /// Calls the script function of a scroll with the monitor, its axis and its amount.
     ScrollCall(ScrollCall),
     /// Calls the `on_change` function of a slider with the monitor, its value and why it changed.
@@ -139,8 +139,8 @@ impl PointerAction {
     #[must_use]
     pub(crate) fn for_ui_action(action: &UiAction, monitor_id: &MonitorId, pos: Position) -> Self {
         match action {
-            UiAction::ScriptCall(func_name) => {
-                Self::CallFunction(func_name.clone(), Some(monitor_id.clone()))
+            UiAction::ScriptCall(call) => {
+                Self::CallFunction(call.clone(), Some(monitor_id.clone()))
             }
             UiAction::SystrayAction { id, action, .. } => Self::SendUi(UiCommand::SystrayAction {
                 id: id.clone(),
@@ -298,14 +298,14 @@ impl PointerHandler {
         match event {
             cranky_events::core::SurfaceLifecycleEvent::PopupDismissed => PointerOutcome::new(
                 vec![PointerAction::CallFunction(
-                    FunctionName::new("on_popup_dismiss"),
+                    ScriptCall::new(FunctionName::new("on_popup_dismiss")),
                     Some(monitor_id.clone()),
                 )],
                 Change::Changed,
             ),
             cranky_events::core::SurfaceLifecycleEvent::PanelDismissed => PointerOutcome::new(
                 vec![PointerAction::CallFunction(
-                    FunctionName::new("on_panel_dismiss"),
+                    ScriptCall::new(FunctionName::new("on_panel_dismiss")),
                     Some(monitor_id.clone()),
                 )],
                 Change::Changed,
@@ -423,13 +423,16 @@ mod tests_actions {
     #[test]
     fn hovering_a_node_runs_its_hover_action_for_this_monitor() {
         let mon = MonitorId::new("HDMI-A-1");
-        let call = tree(Some(UiAction::ScriptCall(FunctionName::new("peek"))), None);
+        let call = tree(
+            Some(UiAction::ScriptCall(FunctionName::new("peek").into())),
+            None,
+        );
         let outcome =
             PointerHandler::new().handle_event(&motion(40, 11), PointerTarget::new(&mon, &call));
         assert_eq!(
             outcome.into_actions(),
             vec![PointerAction::CallFunction(
-                FunctionName::new("peek"),
+                FunctionName::new("peek").into(),
                 Some(mon.clone())
             )]
         );
@@ -661,7 +664,7 @@ mod tests_click {
         let mon = MonitorId::new("DP-1");
         let func_name = FunctionName::new("toggle_menu");
         let tree = make_test_tree(Some(ClickHandlers::from_single(UiAction::ScriptCall(
-            func_name.clone(),
+            func_name.clone().into(),
         ))));
 
         let outcome =
@@ -670,7 +673,7 @@ mod tests_click {
         assert_eq!(outcome.actions().len(), 1);
         assert_eq!(
             outcome.into_actions(),
-            vec![PointerAction::CallFunction(func_name, Some(mon))]
+            vec![PointerAction::CallFunction(func_name.into(), Some(mon))]
         );
     }
 }
@@ -869,7 +872,7 @@ mod tests_interaction {
         assert_eq!(
             outcome.into_actions(),
             vec![PointerAction::CallFunction(
-                FunctionName::new("on_popup_dismiss"),
+                FunctionName::new("on_popup_dismiss").into(),
                 Some(mon)
             )]
         );
@@ -887,7 +890,7 @@ mod tests_interaction {
         assert_eq!(
             outcome.into_actions(),
             vec![PointerAction::CallFunction(
-                FunctionName::new("on_panel_dismiss"),
+                FunctionName::new("on_panel_dismiss").into(),
                 Some(mon)
             )]
         );

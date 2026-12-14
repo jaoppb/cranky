@@ -17,7 +17,8 @@ pub(super) const SUBS: [SignalKind; 2] = [SignalKind::Time, SignalKind::Hyprland
 
 /// A 10x10 bar text that calls `toggle` when clicked.
 pub(super) fn clickable() -> VNode {
-    let toggle = ClickHandlers::from_single(UiAction::ScriptCall(FunctionName::new("toggle")));
+    let toggle =
+        ClickHandlers::from_single(UiAction::ScriptCall(FunctionName::new("toggle").into()));
     VNode::new_text(
         TextContent::new("bar".to_string()),
         ElementSelectors::default(),

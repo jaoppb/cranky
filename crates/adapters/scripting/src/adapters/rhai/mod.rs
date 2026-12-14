@@ -2,6 +2,7 @@
 //! `render` functions.
 pub mod api;
 mod bar;
+mod bound_value;
 mod dsl_bar;
 mod dsl_brightness;
 mod dsl_elements;

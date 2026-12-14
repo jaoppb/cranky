@@ -254,6 +254,7 @@ fn record_call(log: &std::sync::Mutex<PortLog>, name: &FunctionName, args: &[Scr
         .map(|arg| match arg {
             ScriptArg::Text(text) => text.clone(),
             ScriptArg::Number(number) => number.to_string(),
+            ScriptArg::Bound(value) => format!("{value:?}"),
         })
         .collect();
     locked(log).calls.push((name.as_str().to_string(), args));

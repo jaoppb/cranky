@@ -3,6 +3,7 @@
 pub mod api;
 mod api_elements;
 mod bar;
+mod bound_value;
 pub mod convert;
 mod dsl;
 mod metadata;

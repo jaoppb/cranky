@@ -6,7 +6,7 @@ use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_events::core::{InteractionEvent, PointerEvent, SurfaceKind, SurfaceLifecycleEvent};
 use cranky_primitives::{FunctionName, ModuleId, MonitorId};
 use cranky_render::layout_engine::domain::DisplayCommandSender;
-use cranky_render::vdom::domain::{UiCommand, UiCommandSender};
+use cranky_render::vdom::domain::{ScriptCall, UiCommand, UiCommandSender};
 
 impl<
     F: CanvasFactory + 'static,
@@ -116,8 +116,8 @@ impl<
     /// when a script function ran.
     fn execute_action(&mut self, action: &PointerAction) -> bool {
         match action {
-            PointerAction::CallFunction(func_name, mon_id) => {
-                self.call_script_function(func_name, mon_id.as_ref())
+            PointerAction::CallFunction(call, mon_id) => {
+                self.call_script_function(call, mon_id.as_ref())
             }
             PointerAction::ScrollCall(call) => self.call_script(call.function(), &call.args()),
             PointerAction::SliderCall(call) => self.call_script(call.function(), &call.args()),
@@ -137,18 +137,12 @@ impl<
         }
     }
 
-    /// Calls the script function `func_name`, with the monitor as its argument when there is one;
+    /// Calls the function of `call`, with its bound values and then the monitor when there is one;
     /// true when it ran, false when it failed, which is logged.
-    fn call_script_function(
-        &mut self,
-        func_name: &FunctionName,
-        mon_id: Option<&MonitorId>,
-    ) -> bool {
-        let args: Vec<ScriptArg> = mon_id
-            .map(|monitor| ScriptArg::text(monitor.as_str()))
-            .into_iter()
-            .collect();
-        self.call_script(func_name, &args)
+    fn call_script_function(&mut self, call: &ScriptCall, mon_id: Option<&MonitorId>) -> bool {
+        let mut args = ScriptArg::bound(call.bound());
+        args.extend(mon_id.map(|monitor| ScriptArg::text(monitor.as_str())));
+        self.call_script(call.function(), &args)
     }
 
     /// Calls the script function `func_name` with `args`; true when it ran, false when it failed,
@@ -196,8 +190,10 @@ mod tests {
     use crate::test_support::{PortLog, RecordingModulePort};
     use cranky_events::signals::SignalKind;
     use cranky_primitives::{FunctionName, MonitorId};
+    use cranky_render::vdom::domain::ScriptCall;
     use cranky_render::vdom::domain::{
-        BarCommand, BarMonitors, BarVerb, ElementSelectors, Interactions, UiCommand, VNode,
+        BarCommand, BarMonitors, BarVerb, ElementSelectors, Interactions, ScriptValue, UiCommand,
+        VNode,
     };
 
     /// A call that names no monitor runs the script function with no argument.
@@ -207,12 +203,34 @@ mod tests {
         let port = RecordingModulePort::new(rect, vec![]);
         let log = port.log();
         let (mut event_loop, _wiring) = wired_event_loop(port, hub_with_dp1(1.0));
-        let reset = PointerAction::CallFunction(FunctionName::new("reset"), None);
+        let reset = PointerAction::CallFunction(FunctionName::new("reset").into(), None);
         let outcome = PointerOutcome::new(vec![reset], Change::Unchanged);
 
         assert!(event_loop.execute_outcome(&outcome));
         let calls = log.lock().unwrap().take_calls();
         assert_eq!(calls, [("reset".to_string(), Vec::<String>::new())]);
+    }
+
+    /// A click's call receives the values bound to it before the monitor it happened on.
+    #[test]
+    fn a_call_gets_its_bound_values_before_the_monitor() {
+        let rect = VNode::new_rect(ElementSelectors::default(), Interactions::default());
+        let port = RecordingModulePort::new(rect, vec![]);
+        let log = port.log();
+        let (mut event_loop, _wiring) = wired_event_loop(port, hub_with_dp1(1.0));
+        let bound = vec![ScriptValue::Text("eDP-1".to_owned()), ScriptValue::Nil];
+        let call = ScriptCall::with_bound(FunctionName::new("pick"), bound);
+        let action = PointerAction::CallFunction(call, Some(dp1()));
+        let outcome = PointerOutcome::new(vec![action], Change::Unchanged);
+
+        assert!(event_loop.execute_outcome(&outcome));
+        let calls = log.lock().unwrap().take_calls();
+        let args = vec![
+            "Text(\"eDP-1\")".to_string(),
+            "Nil".to_string(),
+            "DP-1".to_string(),
+        ];
+        assert_eq!(calls, [("pick".to_string(), args)]);
     }
 
     /// Every call of an outcome runs in order, with its monitor as argument when it has one, and
@@ -223,8 +241,8 @@ mod tests {
         let port = RecordingModulePort::new(rect, vec![SignalKind::Time]);
         let log = port.log();
         let (mut event_loop, _wiring) = wired_event_loop(port, hub_with_dp1(1.0));
-        let open = PointerAction::CallFunction(FunctionName::new("open"), Some(dp1()));
-        let close = PointerAction::CallFunction(FunctionName::new("close"), None);
+        let open = PointerAction::CallFunction(FunctionName::new("open").into(), Some(dp1()));
+        let close = PointerAction::CallFunction(FunctionName::new("close").into(), None);
         let outcome = PointerOutcome::new(vec![open, close], Change::Unchanged);
 
         assert!(event_loop.execute_outcome(&outcome));
@@ -278,7 +296,7 @@ mod tests {
         let hide = BarCommand::new(BarVerb::Hide, "quick".into(), Some(BarMonitors::All));
         let port = RecordingModulePort::new(rect, vec![]).queueing_bars(vec![hide.clone()]);
         let (mut event_loop, wiring) = wired_event_loop(port, hub_with_dp1(1.0));
-        let call = PointerAction::CallFunction(FunctionName::new("pick"), None);
+        let call = PointerAction::CallFunction(FunctionName::new("pick").into(), None);
 
         event_loop.execute_outcome(&PointerOutcome::new(vec![call], Change::Unchanged));
         event_loop.refresh_port(&[]);
@@ -308,7 +326,7 @@ mod tests {
             .take_brightness_requests()
             .expect("the requests channel");
         let (mut event_loop, _wiring) = wired_event_loop(port, hub);
-        let call = PointerAction::CallFunction(FunctionName::new("pick"), None);
+        let call = PointerAction::CallFunction(FunctionName::new("pick").into(), None);
 
         event_loop.execute_outcome(&PointerOutcome::new(vec![call], Change::Unchanged));
         event_loop.refresh_port(&[]);

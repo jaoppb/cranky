@@ -108,37 +108,20 @@ fn monitor_names(brightness) {
     names
 }
 
-// `popup_up_1` and `popup_down_1` move the first monitor of the popup, and so on; the click of a
-// script function carries no monitor, so each row has functions of its own. A Rhai function
-// cannot be made in a loop, so the four rows are written out.
-fn move_row(sys, brightness, index, delta) {
-    let names = monitor_names(brightness);
-    if index < names.len() {
-        sys.brightness.step(names[index], delta);
-    }
+// The buttons and the slider of a popup row are bound to the name of the row's monitor, which
+// the functions get first; the monitor the popup is on comes after it.
+fn popup_up(name, monitor) {
+    sys.brightness.step(name, step);
+}
+
+fn popup_down(name, monitor) {
+    sys.brightness.step(name, -step);
 }
 
 // The slider of a row sets its monitor to the value it was dragged or scrolled to.
-fn set_row(sys, brightness, index, value) {
-    let names = monitor_names(brightness);
-    if index < names.len() {
-        sys.brightness.set(names[index], value);
-    }
+fn popup_slider(name, monitor, value) {
+    sys.brightness.set(name, value);
 }
-
-fn popup_slider_1(monitor, value) { set_row(sys, brightness, 0, value); }
-fn popup_slider_2(monitor, value) { set_row(sys, brightness, 1, value); }
-fn popup_slider_3(monitor, value) { set_row(sys, brightness, 2, value); }
-fn popup_slider_4(monitor, value) { set_row(sys, brightness, 3, value); }
-
-fn popup_up_1() { move_row(sys, brightness, 0, step); }
-fn popup_down_1() { move_row(sys, brightness, 0, -step); }
-fn popup_up_2() { move_row(sys, brightness, 1, step); }
-fn popup_down_2() { move_row(sys, brightness, 1, -step); }
-fn popup_up_3() { move_row(sys, brightness, 2, step); }
-fn popup_down_3() { move_row(sys, brightness, 2, -step); }
-fn popup_up_4() { move_row(sys, brightness, 3, step); }
-fn popup_down_4() { move_row(sys, brightness, 3, -step); }
 
 // One icon for the dim, the middle and the bright third of the range.
 fn icon_for(info) {
@@ -152,21 +135,20 @@ fn percent_text(value) {
     value.to_string() + "%"
 }
 
-fn popup_row(ui, index, name, percent) {
-    let number = (index + 1).to_string();
+fn popup_row(ui, name, percent) {
     ui.flex(#{
         class: "row",
         children: [
             ui.text(#{ class: "name", text: name }),
-            ui.text(#{ class: "button", text: "-", on_click: ui.action.script_call("popup_down_" + number) }),
+            ui.text(#{ class: "button", text: "-", on_click: ui.action.script_call("popup_down", name) }),
             ui.slider(percent, #{
                 class: "slider",
                 min: 1,
                 max: 100,
                 step: 1,
-                on_change: ui.action.script_call("popup_slider_" + number)
+                on_change: ui.action.script_call("popup_slider", name)
             }),
-            ui.text(#{ class: "button", text: "+", on_click: ui.action.script_call("popup_up_" + number) }),
+            ui.text(#{ class: "button", text: "+", on_click: ui.action.script_call("popup_up", name) }),
             ui.text(#{ class: "value", text: percent_text(percent) })
         ]
     })
@@ -175,10 +157,8 @@ fn popup_row(ui, index, name, percent) {
 fn build_popup(ui, brightness) {
     let rows = [];
     let names = monitor_names(brightness);
-    for index in 0..names.len() {
-        if index < 4 {
-            rows.push(popup_row(ui, index, names[index], brightness[names[index]].percent));
-        }
+    for name in names {
+        rows.push(popup_row(ui, name, brightness[name].percent));
     }
     ui.popup(#{
         content: ui.flex(#{ class: "popup", children: rows }),

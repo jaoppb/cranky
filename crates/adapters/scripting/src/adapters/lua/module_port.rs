@@ -3,6 +3,7 @@
 //! It also holds the steps of its render: calling the script with its monitor, and the empty node
 //! when that fails.
 use super::bar::set_bar;
+use super::bound_value::to_lua_value;
 use super::convert::LuaMonitor;
 use super::metadata::{evaluate_metadata, setup_config_tables};
 use super::module::LuaModule;
@@ -170,13 +171,15 @@ fn log_bar_failed(module: &str, error: &mlua::Error) {
     tracing::error!(module = %module, err = ?error, "Failed to set the Lua `bar` global");
 }
 
-/// Calls `func` with `args`, as a string for each text and a number for each number.
+/// Calls `func` with `args`, as a string for each text, a number for each number and the value
+/// itself for each bound one.
 fn call_with_args(lua: &Lua, func: &mlua::Function, args: &[ScriptArg]) -> mlua::Result<()> {
     let values = args
         .iter()
         .map(|arg| match arg {
             ScriptArg::Text(text) => text.as_str().into_lua(lua),
             ScriptArg::Number(number) => number.into_lua(lua),
+            ScriptArg::Bound(value) => to_lua_value(lua, value),
         })
         .collect::<mlua::Result<mlua::MultiValue>>()?;
     func.call::<()>(values)

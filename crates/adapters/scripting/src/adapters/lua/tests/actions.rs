@@ -95,7 +95,7 @@ fn test_lua_action_exec_and_every_call_alias() {
     for alias in ["call", "script_call", "call_script", "func"] {
         assert_eq!(
             action_of(&format!(r#"ui.action.{alias}("go")"#)),
-            UiAction::ScriptCall(FunctionName::new("go")),
+            UiAction::ScriptCall(FunctionName::new("go").into()),
             "{alias}"
         );
     }
@@ -129,4 +129,31 @@ fn test_lua_action_tables_hold_the_raw_fields() {
     let inner: mlua::Table = table.get("SystrayAction").unwrap();
     assert_eq!(inner.get::<String>("id").unwrap(), "app");
     assert_eq!(inner.get::<String>("action").unwrap(), "Primary");
+}
+
+#[test]
+fn test_lua_a_value_that_cannot_be_bound_is_an_error_when_the_action_is_built() {
+    for (value, reason) in [
+        ("function() end", "function"),
+        ("coroutine.create(print)", "thread"),
+        ("0/0", "finite"),
+        ("math.huge", "finite"),
+        ("{ [1] = 1, [3] = 3 }", "string keys"),
+        ("{ [true] = 1 }", "string keys"),
+        ("{ 1, key = 2 }", "string keys"),
+    ] {
+        let message = super::support::eval_node_error(&format!(
+            r#"return ui.text({{ text = "t", on_click = ui.action.call("f", {value}) }})"#
+        ));
+        assert!(message.contains(reason), "{value}: {message}");
+    }
+}
+
+#[test]
+fn test_lua_a_table_that_holds_itself_is_an_error() {
+    let message = super::support::eval_node_error(
+        r#"local loop = {} loop[1] = loop
+           return ui.text({ text = "t", on_click = ui.action.call("f", loop) })"#,
+    );
+    assert!(message.contains("nests too deep"), "{message}");
 }

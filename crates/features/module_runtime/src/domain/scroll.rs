@@ -7,13 +7,13 @@ use crate::ports::ScriptArg;
 use cranky_events::core::{PointerEvent, ScrollAxis, ScrollDelta, SurfaceKind};
 use cranky_primitives::geometry::Position;
 use cranky_primitives::{FunctionName, MonitorId};
-use cranky_render::vdom::domain::UiAction;
+use cranky_render::vdom::domain::{ScriptCall, UiAction};
 
 /// The call of a script function for one scroll: which function, on which monitor, and how far
 /// the wheel moved along which axis.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ScrollCall {
-    function: FunctionName,
+    call: ScriptCall,
     monitor: MonitorId,
     axis: ScrollAxis,
     amount: ScrollDelta,
@@ -23,34 +23,35 @@ impl ScrollCall {
     /// The function the scroll calls.
     #[must_use]
     pub(crate) const fn function(&self) -> &FunctionName {
-        &self.function
+        self.call.function()
     }
 
-    /// What the function receives: the monitor id, the axis name and the signed amount.
+    /// What the function receives: the values bound to the call, then the monitor id, the axis
+    /// name and the signed amount.
     #[must_use]
-    pub(crate) fn args(&self) -> [ScriptArg; 3] {
+    pub(crate) fn args(&self) -> Vec<ScriptArg> {
         let axis = match self.axis {
             ScrollAxis::Horizontal => "horizontal",
             ScrollAxis::Vertical => "vertical",
         };
-        [
-            ScriptArg::text(self.monitor.as_str()),
-            ScriptArg::text(axis),
-            ScriptArg::Number(self.amount.value()),
-        ]
+        let mut args = ScriptArg::bound(self.call.bound());
+        args.push(ScriptArg::text(self.monitor.as_str()));
+        args.push(ScriptArg::text(axis));
+        args.push(ScriptArg::Number(self.amount.value()));
+        args
     }
 }
 
 /// The script function the nearest element at `pos` of the target's tree runs on a scroll, if it
 /// is a script call.
-fn scroll_handler(target: PointerTarget<'_>, pos: Position) -> Option<&FunctionName> {
+fn scroll_handler(target: PointerTarget<'_>, pos: Position) -> Option<&ScriptCall> {
     let hit = target.tree().hit_test(pos);
     let handler = hit
         .iter()
         .rev()
         .find_map(|node| node.on_click().and_then(|handlers| handlers.scroll()))?;
     match handler {
-        UiAction::ScriptCall(function) => Some(function),
+        UiAction::ScriptCall(call) => Some(call),
         _ => None,
     }
 }
@@ -111,7 +112,7 @@ fn scroll_call_at(target: PointerTarget<'_>, pos: Position, wheel: WheelMove) ->
         return PointerOutcome::empty();
     };
     let call = ScrollCall {
-        function: function.clone(),
+        call: function.clone(),
         monitor: target.monitor_id().clone(),
         axis: wheel.axis,
         amount: wheel.amount,
@@ -128,7 +129,7 @@ mod tests {
     use cranky_primitives::geometry::{Rect, Size};
     use cranky_render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
     use cranky_render::styling::domain::ComputedStyle;
-    use cranky_render::vdom::domain::ClickHandlers;
+    use cranky_render::vdom::domain::{ClickHandlers, ScriptValue};
 
     /// The handlers of an element whose scroll action is `action`.
     fn scrolling(action: UiAction) -> ClickHandlers {
@@ -168,7 +169,7 @@ mod tests {
     }
 
     fn call(name: &str) -> UiAction {
-        UiAction::ScriptCall(FunctionName::new(name))
+        UiAction::ScriptCall(FunctionName::new(name).into())
     }
 
     fn dp1() -> MonitorId {
@@ -203,7 +204,7 @@ mod tests {
 
     fn scroll_call(name: &str, amount: f64) -> PointerAction {
         PointerAction::ScrollCall(ScrollCall {
-            function: FunctionName::new(name),
+            call: FunctionName::new(name).into(),
             monitor: dp1(),
             axis: ScrollAxis::Vertical,
             amount: ScrollDelta::new(amount),
@@ -299,5 +300,28 @@ mod tests {
         handler.remember_position((&dp1(), SurfaceKind::Bar), Position::new(1, 1));
         handler.retain_monitors(&std::collections::HashSet::new());
         assert!(handler.last_positions.is_empty());
+    }
+
+    /// The values a script bound to the call come first, then the monitor, the axis and the amount.
+    #[test]
+    fn the_values_bound_to_a_scroll_call_come_before_the_runtime_arguments() {
+        let call = ScrollCall {
+            call: ScriptCall::with_bound(
+                FunctionName::new("scrolled"),
+                vec![ScriptValue::Text("row".to_owned())],
+            ),
+            monitor: dp1(),
+            axis: ScrollAxis::Horizontal,
+            amount: ScrollDelta::new(2.5),
+        };
+        assert_eq!(
+            call.args(),
+            [
+                ScriptArg::Bound(ScriptValue::Text("row".to_owned())),
+                ScriptArg::text("DP-1"),
+                ScriptArg::text("horizontal"),
+                ScriptArg::Number(2.5),
+            ]
+        );
     }
 }
