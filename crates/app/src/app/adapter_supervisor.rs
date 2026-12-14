@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use tracing::Instrument;
 
-/// Starts secondary adapters (Mpris, Metrics, Hyprland, Time) on demand
+/// Starts secondary adapters (Mpris, Battery, Metrics, Hyprland, Time) on demand
 /// instead of only once at boot, so a module spawned mid-session gets its
 /// signal source without a restart.
 ///
@@ -74,6 +74,7 @@ impl AdapterSupervisor {
 
         match kind {
             SignalKind::Mpris => self.start_mpris().await,
+            SignalKind::Battery => self.start_battery().await,
             SignalKind::Metrics => self.start_metrics(),
             SignalKind::Hyprland => self.spawn_hyprland(),
             SignalKind::Time => self.spawn_time(),
@@ -87,6 +88,17 @@ impl AdapterSupervisor {
             cranky_mpris::adapters::zbus::ZbusMprisAdapter::new(self.dbus_conn.clone(), &self.hub);
         if let Err(error) = adapter.start_watching().await {
             log_mpris_start_failed(&error);
+        }
+    }
+
+    /// Starts the `UPower` watcher on the shared bus, logging a watcher that cannot start.
+    async fn start_battery(&self) {
+        let adapter = cranky_battery::adapters::zbus::ZbusBatteryAdapter::new(
+            self.dbus_conn.clone(),
+            &self.hub,
+        );
+        if let Err(error) = adapter.start_watching().await {
+            log_battery_start_failed(&error);
         }
     }
 
@@ -145,6 +157,13 @@ impl AdapterSupervisor {
 /// Kept out of line to keep its caller under `cognitive_complexity`.
 fn log_mpris_start_failed(error: &cranky_dbus::ports::DbusConnectionError) {
     tracing::error!("Failed to start MPRIS watcher on demand: {error}");
+}
+
+/// Logs that the `UPower` watcher could not start on demand.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_battery_start_failed(error: &cranky_dbus::ports::DbusConnectionError) {
+    tracing::error!("Failed to start battery watcher on demand: {error}");
 }
 
 #[cfg(test)]
@@ -323,6 +342,28 @@ mod tests {
         let mut supervisor = disconnected_supervisor(&hub);
         supervisor.ensure(SignalKind::Mpris).await;
         assert!(supervisor.started.contains(&SignalKind::Mpris));
+    }
+
+    /// Asks a supervisor over a disconnected bus for the battery, and asserts the kind counts as
+    /// started.
+    async fn ensure_battery_and_check_it_counts_as_started(hub: &Arc<SignalHub>) {
+        let mut supervisor = disconnected_supervisor(hub);
+        supervisor.ensure(SignalKind::Battery).await;
+        assert!(supervisor.started.contains(&SignalKind::Battery));
+    }
+
+    /// A battery watcher that cannot start is logged, and the kind still counts as started, so
+    /// it is not retried; the battery state stays absent.
+    #[test]
+    fn test_ensure_battery_logs_a_watcher_that_cannot_start() {
+        let hub = Arc::new(SignalHub::new(Config::default()));
+        let logs = cranky_test_utils::capture_logs(|| {
+            cranky_test_utils::block_on(ensure_battery_and_check_it_counts_as_started(&hub));
+        });
+        let expected =
+            "ERROR cranky::app::adapter_supervisor: Failed to start battery watcher on demand: ";
+        assert!(logs.contains(expected), "{logs}");
+        assert!(!hub.battery_rx().borrow().is_present());
     }
 
     /// An MPRIS watcher that cannot start is logged, and the kind still counts as started, so

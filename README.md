@@ -135,6 +135,11 @@ icon_size = 22
 
 [modules.mpris]
 show_icon = true
+
+[modules.battery]
+low = 20
+critical = 10
+show_percentage = true
 ```
 
 ### Bars
@@ -202,7 +207,7 @@ It reports every problem, one line each as `<kind> <subject>: <message> (<file>)
 
 ## 🧩 Writing a module
 
-The built-in modules (`bar`, `workspace`, `clock`, `calendar`, `metrics`, `mpris`, `systray`) and their stylesheets are built into the binary, so nothing is installed or copied on first run. Versions before 0.15 deployed them to `~/.local/share/cranky`; cranky no longer reads or writes that folder, and you can delete it. A file with the same name in `modules/` or `styles/` of the config directory (`~/.config/cranky` by default) takes precedence, and a new name adds a module you can place in a bar's `options` like any other. With `--assets-dir`, the order is your config directory, then that directory, then the binary.
+The built-in modules (`bar`, `workspace`, `clock`, `calendar`, `metrics`, `mpris`, `battery`, `systray`) and their stylesheets are built into the binary, so nothing is installed or copied on first run. Versions before 0.15 deployed them to `~/.local/share/cranky`; cranky no longer reads or writes that folder, and you can delete it. A file with the same name in `modules/` or `styles/` of the config directory (`~/.config/cranky` by default) takes precedence, and a new name adds a module you can place in a bar's `options` like any other. With `--assets-dir`, the order is your config directory, then that directory, then the binary.
 
 A module is a Lua (`.lua`) or Rhai (`.rhai`) script that defines four functions:
 

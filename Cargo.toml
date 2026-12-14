@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 default-members = ["crates/app"]
-members = ["crates/app", "crates/shared/test-utils", "crates/shared/time", "crates/shared/unsafe", "crates/shared/env", "crates/shared/primitives", "crates/shared/embedded", "crates/shared/assets", "crates/shared/dbus", "crates/shared/config", "crates/shared/canvas", "crates/shared/events", "crates/features/render", "crates/features/control", "crates/features/metrics", "crates/features/mpris", "crates/features/systray", "crates/features/workspaces", "crates/features/module_runtime", "crates/adapters/scripting", "crates/adapters/wayland"]
+members = ["crates/app", "crates/shared/test-utils", "crates/shared/time", "crates/shared/unsafe", "crates/shared/env", "crates/shared/primitives", "crates/shared/embedded", "crates/shared/assets", "crates/shared/dbus", "crates/shared/config", "crates/shared/canvas", "crates/shared/events", "crates/features/render", "crates/features/control", "crates/features/metrics", "crates/features/mpris", "crates/features/battery", "crates/features/systray", "crates/features/workspaces", "crates/features/module_runtime", "crates/adapters/scripting", "crates/adapters/wayland"]
 
 [workspace.package]
 version = "0.15.0"

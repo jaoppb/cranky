@@ -117,6 +117,7 @@ pub(super) fn parse_value(val: &zbus::Variant<'_>) -> DBusValue {
         Variant::U64(unsigned) => DBusValue::Int(i64::try_from(*unsigned).unwrap_or(i64::MAX)),
         Variant::F64(float) => DBusValue::Float(*float),
         Variant::Bool(boolean) => DBusValue::Bool(*boolean),
+        Variant::ObjectPath(path) => DBusValue::String(path.as_str().to_string()),
         Variant::Array(array) => DBusValue::Array(array.iter().map(parse_value).collect()),
         Variant::Dict(dict) => DBusValue::Dict(parse_string_keyed_entries(dict)),
         Variant::Variant(inner) => parse_value(inner),
@@ -249,6 +250,15 @@ mod tests {
     fn a_nested_variant_is_unwrapped() {
         let nested = Variant::Variant(Box::new(Variant::from(9_u32)));
         assert_eq!(parse_value(&nested), DBusValue::Int(9));
+    }
+
+    #[test]
+    fn an_object_path_becomes_its_text() {
+        let path = zbus::ObjectPath::try_from("/org/example/One").unwrap();
+        assert_eq!(
+            parse_value(&Variant::from(path)),
+            DBusValue::String("/org/example/One".to_string())
+        );
     }
 
     #[test]

@@ -1,0 +1,28 @@
+[package]
+name = "cranky-battery"
+version.workspace = true
+description = "Tracks the batteries of the machine over UPower and publishes their charge"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cranky-dbus = { path = "../../shared/dbus" }
+cranky-events = { path = "../../shared/events" }
+tokio.workspace = true
+tracing.workspace = true
+tokio-stream.workspace = true
+
+[dev-dependencies]
+async-trait.workspace = true
+cranky-config = { path = "../../shared/config" }
+cranky-test-utils = { path = "../../shared/test-utils" }

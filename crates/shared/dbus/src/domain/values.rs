@@ -11,7 +11,8 @@ use super::types::PropertyName;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum DBusValue {
-    /// An `s` (string) value; object paths and signatures are not converted and become `Null`.
+    /// An `s` (string) or `o` (object path) value, as its text; signatures are not converted and
+    /// become `Null`.
     String(String),
     /// An `n`, `q`, `i`, `u`, `x` or `t` integer widened to `i64` (a `u64` above `i64::MAX`
     /// saturates); bytes become `Null`.
@@ -24,7 +25,7 @@ pub enum DBusValue {
     Array(Vec<Self>),
     /// A dictionary with string keys; entries with a non-string key are dropped.
     Dict(HashMap<String, Self>),
-    /// A value the conversion does not support: bytes, object paths, signatures, structs and fds.
+    /// A value the conversion does not support: bytes, signatures, structs and fds.
     Null,
 }
 

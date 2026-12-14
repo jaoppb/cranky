@@ -8,12 +8,13 @@ use tokio::sync::watch;
 
 /// The signals a refresh can publish, in the order it publishes them; each one changed is
 /// published once, however often `changed` repeats it.
-const PUBLISHED_SIGNALS: [SignalKind; 7] = [
+const PUBLISHED_SIGNALS: [SignalKind; 8] = [
     SignalKind::Time,
     SignalKind::Hyprland,
     SignalKind::Systray,
     SignalKind::Metrics,
     SignalKind::Mpris,
+    SignalKind::Battery,
     SignalKind::DBus,
     SignalKind::Bars,
 ];
@@ -69,6 +70,7 @@ fn publish<S: SignalSink>(
         }
         SignalKind::Metrics => sink.set("metrics", &snapshot(&hub.metrics_rx())),
         SignalKind::Mpris => sink.set("mpris", &snapshot(&hub.mpris_rx())),
+        SignalKind::Battery => sink.set("battery", &snapshot(&hub.battery_rx())),
         SignalKind::Bars => sink.set("bars", &BarsTable::new(&snapshot(&hub.bars_rx()))),
     }
 }
@@ -109,6 +111,7 @@ mod tests {
             SignalKind::Bars,
             SignalKind::DBus,
             SignalKind::Mpris,
+            SignalKind::Battery,
             SignalKind::Metrics,
             SignalKind::Systray,
             SignalKind::Hyprland,
@@ -118,7 +121,7 @@ mod tests {
         assert_eq!(
             keys.0,
             [
-                "time", "hyprland", "systray", "metrics", "mpris", "dbus", "bars"
+                "time", "hyprland", "systray", "metrics", "mpris", "battery", "dbus", "bars"
             ]
         );
     }

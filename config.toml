@@ -146,4 +146,10 @@ icon_size = 22
 [modules.mpris]
 show_icon = true
 
+# The battery shows nothing on a machine without one; it follows UPower on the system bus
+[modules.battery]
+low = 20
+critical = 10
+show_percentage = true
+
 

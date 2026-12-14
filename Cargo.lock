@@ -586,6 +586,7 @@ dependencies = [
  "async-trait",
  "clap",
  "cranky-assets",
+ "cranky-battery",
  "cranky-canvas",
  "cranky-config",
  "cranky-control",
@@ -635,6 +636,20 @@ dependencies = [
  "cranky-embedded",
  "cranky-env",
  "cranky-test-utils",
+]
+
+[[package]]
+name = "cranky-battery"
+version = "0.15.0"
+dependencies = [
+ "async-trait",
+ "cranky-config",
+ "cranky-dbus",
+ "cranky-events",
+ "cranky-test-utils",
+ "tokio",
+ "tokio-stream",
+ "tracing",
 ]
 
 [[package]]
