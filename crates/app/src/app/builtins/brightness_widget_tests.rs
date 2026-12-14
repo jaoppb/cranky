@@ -11,7 +11,7 @@ use cranky_events::state::brightness::{
 };
 use cranky_module_runtime::ports::{AnyModulePort, BarView, ScriptArg};
 use cranky_primitives::{BarName, DynamicValue, Edge, FunctionName, ModuleOptions};
-use cranky_render::vdom::domain::{UiAction, VNode};
+use cranky_render::vdom::domain::{NodeTag, UiAction, VNode, VNodeKind};
 use std::collections::{BTreeMap, HashMap};
 
 const ENGINES: [&str; 2] = ["lua", "rhai"];
@@ -385,7 +385,7 @@ fn test_a_click_toggles_a_popup_listing_every_monitor_with_a_backlight() {
         let open = popup_after(module.as_mut(), "toggle_popup").expect("the popup opens");
         assert_eq!(
             texts(&open),
-            ["DP-1", "-", "70%", "+", "eDP-1", "-", "30%", "+"],
+            ["DP-1", "-", "+", "70%", "eDP-1", "-", "+", "30%"],
             "{engine}"
         );
 
@@ -442,8 +442,8 @@ fn test_the_popup_buttons_call_the_functions_of_their_row() {
         assert_eq!(
             calls,
             [
-                [None, some("popup_down_1"), None, some("popup_up_1")],
-                [None, some("popup_down_2"), None, some("popup_up_2")],
+                [None, some("popup_down_1"), None, some("popup_up_1"), None],
+                [None, some("popup_down_2"), None, some("popup_up_2"), None],
             ],
             "{engine}"
         );
@@ -474,5 +474,94 @@ fn test_lua_and_rhai_render_the_same_tree_closed_and_open() {
                 shape(&render_in_bar(rhai.as_ref(), &bar))
             );
         }
+    }
+}
+
+/// The slider of each popup row of `module`, opened on `DP-1`.
+fn popup_sliders(module: &mut dyn AnyModulePort) -> Vec<VNode> {
+    let open = popup_after(module, "toggle_popup").unwrap();
+    open.children()
+        .iter()
+        .filter_map(|row| {
+            row.children()
+                .iter()
+                .find(|child| child.tag() == NodeTag::Slider)
+                .cloned()
+        })
+        .collect()
+}
+
+/// What a popup slider shows and calls: its fraction, its range as (min, max, step) and the
+/// function it calls on a change.
+fn slider_summary(node: &VNode, engine: &str) -> (f32, (f32, f32, f32), String) {
+    let VNodeKind::Progress {
+        value,
+        slider: Some(spec),
+        ..
+    } = node.kind()
+    else {
+        panic!("{engine}: not a slider: {node:?}");
+    };
+    let range = spec.range();
+    let Some(UiAction::ScriptCall(name)) = spec.on_change() else {
+        panic!("{engine}: no script call on a change");
+    };
+    (
+        value.value(),
+        (range.min(), range.max(), range.step()),
+        name.to_string(),
+    )
+}
+
+#[test]
+fn test_each_popup_row_has_a_slider_of_its_percent_calling_its_own_function() {
+    for engine in ENGINES {
+        let hub = hub_with(&[("eDP-1", 30), ("DP-1", 70)]);
+        let mut module = widget(engine, &hub, &top_bar());
+        let sliders = popup_sliders(module.as_mut());
+        let summary: Vec<_> = sliders
+            .iter()
+            .map(|node| slider_summary(node, engine))
+            .collect();
+        // The value is a fraction of the range: (70 - 1) / 99 and (30 - 1) / 99.
+        let fractions: Vec<_> = summary.iter().map(|(fraction, ..)| *fraction).collect();
+        let expected = [69.0_f32 / 99.0, 29.0 / 99.0];
+        assert_eq!(fractions.len(), 2, "{engine}");
+        for (fraction, wanted) in fractions.iter().zip(expected) {
+            assert!((fraction - wanted).abs() < 1e-4, "{engine} {fractions:?}");
+        }
+        for (_, range, _) in &summary {
+            assert_eq!(*range, (1.0, 100.0, 1.0), "{engine}");
+        }
+        let calls: Vec<_> = summary.iter().map(|(.., call)| call.as_str()).collect();
+        assert_eq!(calls, ["popup_slider_1", "popup_slider_2"], "{engine}");
+    }
+}
+
+#[test]
+fn test_dragging_a_row_slider_sets_its_own_monitor_on_every_phase() {
+    for engine in ENGINES {
+        let hub = hub_with(&[("eDP-1", 30), ("DP-1", 70)]);
+        let mut module = widget(engine, &hub, &top_bar());
+        for (function, value, phase) in [
+            ("popup_slider_1", 42.0, "drag"),
+            ("popup_slider_2", 9.0, "end"),
+            ("popup_slider_2", 10.0, "scroll"),
+            ("popup_slider_9", 50.0, "drag"),
+        ] {
+            let args = [
+                ScriptArg::text("DP-1"),
+                ScriptArg::Number(value),
+                ScriptArg::text(phase),
+            ];
+            let called = module.call_function_with_args(&FunctionName::new(function), &args);
+            assert!(called.is_ok(), "{engine} {function}");
+        }
+        let set = |monitor: &str, percent| (monitor.to_string(), BrightnessChange::Set(percent));
+        assert_eq!(
+            queued(module.as_mut()),
+            [set("DP-1", 42), set("eDP-1", 9), set("eDP-1", 10)],
+            "{engine}"
+        );
     }
 }

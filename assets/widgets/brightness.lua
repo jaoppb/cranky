@@ -105,7 +105,7 @@ local function monitor_names()
 	return names
 end
 
--- `popup_up_1` and `popup_down_1` move the first monitor of the popup, and so on.
+-- `popup_up_1`, `popup_down_1` and `popup_slider_1` move the first monitor of the popup, and so on.
 for index = 1, MAX_ROWS do
 	_G["popup_up_" .. index] = function()
 		local name = monitor_names()[index]
@@ -117,6 +117,13 @@ for index = 1, MAX_ROWS do
 		local name = monitor_names()[index]
 		if name then
 			sys.brightness.step(name, -step)
+		end
+	end
+	-- The slider of the row sets the monitor to the value it was dragged or scrolled to.
+	_G["popup_slider_" .. index] = function(_, value)
+		local name = monitor_names()[index]
+		if name then
+			sys.brightness.set(name, value)
 		end
 	end
 end
@@ -136,8 +143,15 @@ local function popup_row(index, name)
 		children = {
 			ui.text({ class = "name", text = name }),
 			ui.text({ class = "button", text = "-", on_click = ui.action.call("popup_down_" .. index) }),
-			ui.text({ class = "value", text = percent_text(brightness[name].percent) }),
+			ui.slider(brightness[name].percent, {
+				class = "slider",
+				min = 1,
+				max = 100,
+				step = 1,
+				on_change = ui.action.call("popup_slider_" .. index),
+			}),
 			ui.text({ class = "button", text = "+", on_click = ui.action.call("popup_up_" .. index) }),
+			ui.text({ class = "value", text = percent_text(brightness[name].percent) }),
 		},
 	})
 end
