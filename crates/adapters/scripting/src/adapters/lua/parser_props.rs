@@ -11,7 +11,7 @@ use cranky_render::vdom::domain::{
 };
 use mlua::{Lua, LuaSerdeExt};
 
-fn parse_ui_action(lua: &Lua, val: Option<mlua::Value>) -> Option<UiAction> {
+pub(super) fn parse_ui_action(lua: &Lua, val: Option<mlua::Value>) -> Option<UiAction> {
     match val {
         Some(mlua::Value::Table(table)) => {
             let cmd: Result<UiAction, _> = lua.from_value(mlua::Value::Table(table));

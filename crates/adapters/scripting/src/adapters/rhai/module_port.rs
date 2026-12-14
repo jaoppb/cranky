@@ -7,6 +7,7 @@ use super::bar::set_bar;
 use super::helpers::monitor_info_to_rhai_map;
 use super::metadata::{evaluate_metadata, setup_config_maps};
 use super::module::RhaiModule;
+use super::slider_map::lower_sliders;
 use super::sync::RhaiStateSynchronizer;
 use crate::adapters::shared::render::{
     empty_flex, monitor_for_render as shared_monitor_for_render,
@@ -210,10 +211,13 @@ impl RhaiModule {
 /// returned something that is no node.
 fn node_from_render_output(output: Result<Dynamic, Box<EvalAltResult>>) -> VNode {
     match output {
-        Ok(result) => rhai::serde::from_dynamic::<VNode>(&result).unwrap_or_else(|error| {
-            log_render_output_rejected(&error);
-            empty_flex()
-        }),
+        Ok(mut result) => {
+            lower_sliders(&mut result);
+            rhai::serde::from_dynamic::<VNode>(&result).unwrap_or_else(|error| {
+                log_render_output_rejected(&error);
+                empty_flex()
+            })
+        }
         Err(error) => {
             log_render_failed(&error);
             empty_flex()

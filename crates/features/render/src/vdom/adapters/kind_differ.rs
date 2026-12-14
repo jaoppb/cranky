@@ -55,7 +55,9 @@ fn content_update(node_id: NodeId, new_kind: &VNodeKind) -> Patch {
             node_id,
             new_text: text.clone(),
         },
-        VNodeKind::Progress { value, orientation } => Patch::UpdateProgress {
+        VNodeKind::Progress {
+            value, orientation, ..
+        } => Patch::UpdateProgress {
             node_id,
             new_value: *value,
             new_orientation: *orientation,

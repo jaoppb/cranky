@@ -14,6 +14,8 @@ pub enum NodeTag {
     Text,
     /// A progress bar.
     Progress,
+    /// A slider: a progress bar the pointer sets.
+    Slider,
     /// A rect.
     Rect,
     /// An image.
@@ -30,6 +32,7 @@ impl NodeTag {
             Self::Grid => "grid",
             Self::Text => "text",
             Self::Progress => "progress",
+            Self::Slider => "slider",
             Self::Rect => "rect",
             Self::Image => "image",
             Self::Module => "module",

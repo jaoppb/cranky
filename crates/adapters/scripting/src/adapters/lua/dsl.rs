@@ -1,9 +1,9 @@
 //! Builds the `VNode` of each `ui.*` element constructor from the value a Lua script passes.
 //!
-//! The containers are `flex`, `grid`, `rect` and `module`; the leaves are `text` and `progress`.
+//! The containers are `flex`, `grid`, `rect` and `module`; the leaves are `text`, `progress` and `slider`.
 use super::parser_props::{parse_common_props, parse_text_content};
 use super::vnode_parser::{
-    parse_module_params, parse_progress_bar, parse_table_children, value_to_vnode,
+    parse_module_params, parse_progress_bar, parse_slider_bar, parse_table_children, value_to_vnode,
 };
 use crate::adapters::shared::render::{empty_text, text_rejected_message};
 use cranky_primitives::numeric::f64_to_f32;
@@ -193,6 +193,14 @@ pub(super) fn parse_progress_table(lua: &Lua, table: &mlua::Table) -> mlua::Resu
     let progress = parse_progress_bar(table)?;
     let (selectors, interactions, attachments) = parse_common_props(lua, table)?;
     let node = VNode::new_progress(progress, selectors, interactions);
+    Ok(attachments.attach_to(node))
+}
+
+/// The slider node of `ui.slider({ value = ..., min = ..., on_change = ..., ... })`.
+pub(super) fn parse_slider_table(lua: &Lua, table: &mlua::Table) -> mlua::Result<VNode> {
+    let slider = parse_slider_bar(lua, table)?;
+    let (selectors, interactions, attachments) = parse_common_props(lua, table)?;
+    let node = VNode::new_progress(slider, selectors, interactions);
     Ok(attachments.attach_to(node))
 }
 

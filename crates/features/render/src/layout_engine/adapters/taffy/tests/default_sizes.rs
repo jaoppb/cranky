@@ -13,6 +13,7 @@ fn progress(orientation: Orientation) -> StyledNode {
         node_key: None,
         value: ProgressValue::new(0.5).unwrap(),
         orientation,
+        slider: None,
         style: ComputedStyle::default(),
         on_click: None,
         on_hover: None,

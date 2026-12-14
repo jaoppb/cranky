@@ -66,6 +66,7 @@ fn progress_kind(parts: Floating) -> StyledNode {
         node_key: parts.node_key,
         value: ProgressValue::new(0.5).unwrap(),
         orientation: Orientation::Horizontal,
+        slider: None,
         style: ComputedStyle::default(),
         on_click: parts.on_click,
         on_hover: parts.on_hover,

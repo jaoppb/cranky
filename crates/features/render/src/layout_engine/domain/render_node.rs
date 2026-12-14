@@ -2,6 +2,7 @@
 
 use super::popup::{StyledPanel, StyledPopup};
 use super::styled_node::StyledNode;
+use super::styled_slider::StyledSlider;
 use crate::styling::domain::{ComputedStyle, Orientation, ProgressValue};
 use crate::vdom::domain::{ClickHandlers, KeyedTree, NodeKey, NodePath, TextContent, UiAction};
 use cranky_primitives::geometry::{Rect, Size};
@@ -92,6 +93,8 @@ pub enum RenderNode {
         value: ProgressValue,
         /// Axis along which the bar fills.
         orientation: Orientation,
+        /// Set when the bar is a slider: its range, call and the style of its parts.
+        slider: Option<Box<StyledSlider>>,
         /// Resolved CSS for this node.
         style: ComputedStyle,
         /// Actions to run per pointer button when the node is clicked.
@@ -219,7 +222,64 @@ impl RenderNode {
     }
 }
 
+/// A slider as the pointer sees it: where its track is, which way it runs, how far along it the
+/// value is and what it asks of the runtime.
+#[derive(Debug, Clone, Copy)]
+pub struct SliderView<'a> {
+    rect: Rect,
+    orientation: Orientation,
+    fraction: f32,
+    slider: &'a StyledSlider,
+}
+
+impl<'a> SliderView<'a> {
+    /// The laid-out track.
+    #[must_use]
+    pub const fn rect(&self) -> Rect {
+        self.rect
+    }
+
+    /// The direction the slider runs in.
+    #[must_use]
+    pub const fn orientation(&self) -> Orientation {
+        self.orientation
+    }
+
+    /// How far along its range the value is, 0 to 1.
+    #[must_use]
+    pub const fn fraction(&self) -> f32 {
+        self.fraction
+    }
+
+    /// The range and the call of the slider.
+    #[must_use]
+    pub const fn spec(&self) -> &'a crate::vdom::domain::SliderSpec {
+        self.slider.spec()
+    }
+}
+
 impl RenderNode {
+    /// The slider this node is, if it is one.
+    #[must_use]
+    pub fn slider(&self) -> Option<SliderView<'_>> {
+        let Self::Progress {
+            rect,
+            value,
+            orientation,
+            slider: Some(slider),
+            ..
+        } = self
+        else {
+            return None;
+        };
+        Some(SliderView {
+            rect: *rect,
+            orientation: *orientation,
+            fraction: value.value(),
+            slider,
+        })
+    }
+
     /// This node's children, in order, or an empty slice for a leaf variant.
     #[must_use]
     pub(crate) fn children(&self) -> &[Self] {

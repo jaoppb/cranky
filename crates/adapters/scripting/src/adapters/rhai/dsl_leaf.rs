@@ -62,6 +62,35 @@ fn register_rhai_text_and_progress(engine: &mut Engine) {
     });
     register_rhai_float_progress(engine);
     register_rhai_integer_progress(engine);
+    register_rhai_slider(engine);
+}
+
+/// Registers `ui.slider(options)`, `(value)` and `(value, options)` for a float or an integer
+/// value; the render result is lowered into a progress node later.
+fn register_rhai_slider(engine: &mut Engine) {
+    engine.register_fn("slider", |_target: rhai::Map, props: rhai::Map| {
+        with_type(props, "slider")
+    });
+    engine.register_fn("slider", |_target: rhai::Map, val: f64| {
+        slider_element(Dynamic::from(val), rhai::Map::new())
+    });
+    engine.register_fn("slider", |_target: rhai::Map, val: i64| {
+        slider_element(Dynamic::from(val), rhai::Map::new())
+    });
+    engine.register_fn(
+        "slider",
+        |_target: rhai::Map, val: f64, props: rhai::Map| slider_element(Dynamic::from(val), props),
+    );
+    engine.register_fn(
+        "slider",
+        |_target: rhai::Map, val: i64, props: rhai::Map| slider_element(Dynamic::from(val), props),
+    );
+}
+
+/// The slider element with `value` and the other `options`.
+fn slider_element(value: Dynamic, mut options: rhai::Map) -> rhai::Map {
+    options.insert("value".into(), value);
+    with_type(options, "slider")
 }
 
 /// Registers `ui.progress(value)`, `(value, class)` and `(value, orientation, class)` for a

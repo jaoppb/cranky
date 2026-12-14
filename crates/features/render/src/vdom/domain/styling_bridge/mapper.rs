@@ -1,10 +1,11 @@
 //! Maps a resolved `VNode` into the layout engine's `StyledNode`, and works out which of `:hover`,
 //! `:active` and `:focus` apply to the node at a given path.
 use super::anchor::ResolvedInteraction;
-use crate::layout_engine::domain::{StyledNode, StyledPanel, StyledPopup};
+use crate::layout_engine::domain::{StyledNode, StyledPanel, StyledPopup, StyledSlider};
 use crate::styling::domain::{ComputedStyle, Orientation, ProgressValue, PseudoClass};
 use crate::vdom::domain::{
-    ClickHandlers, NodeKey, NodePath, SurfaceSpace, TextContent, UiAction, VNode, VNodeKind,
+    ClickHandlers, NodeKey, NodePath, SliderSpec, SurfaceSpace, TextContent, UiAction, VNode,
+    VNodeKind,
 };
 use cranky_primitives::geometry::Size;
 use cranky_primitives::{
@@ -18,6 +19,17 @@ pub(super) struct StyledParts<'a> {
     pub(super) style: ComputedStyle,
     pub(super) floating: StyledFloating,
     pub(super) children: Vec<StyledNode>,
+    /// What a slider's styling pass resolved, for a node that is one.
+    pub(super) slider: Option<SliderLook>,
+}
+
+/// What the styling pass resolved for a slider beside its own style: the style of its fill and of
+/// its handle, and how far along its range the pointer drags it, which it shows instead of its
+/// own value.
+pub(super) struct SliderLook {
+    pub(super) fill: ComputedStyle,
+    pub(super) handle: ComputedStyle,
+    pub(super) dragged_fraction: Option<f32>,
 }
 
 /// A node's styled tooltip, popup and panel, each resolved on its own surface.
@@ -38,6 +50,7 @@ struct NodeShell {
     tooltip: Option<Box<StyledNode>>,
     popup: Option<StyledPopup>,
     panel: Option<StyledPanel>,
+    slider: Option<SliderLook>,
 }
 
 /// Builds the styled node for `vnode` at `path` from what the styling pass resolved for it, as the
@@ -54,7 +67,11 @@ pub(super) fn map_to_styled_node(
         VNodeKind::Flex { .. } => shell.into_flex(children),
         VNodeKind::Grid { .. } => shell.into_grid(children),
         VNodeKind::Text { text } => shell.into_text(text.clone()),
-        VNodeKind::Progress { value, orientation } => shell.into_progress(*value, *orientation),
+        VNodeKind::Progress {
+            value,
+            orientation,
+            slider,
+        } => shell.into_progress((*value, *orientation), slider.as_ref()),
         VNodeKind::Rect => shell.into_rect(),
         VNodeKind::Image { data, pixel_size } => shell.into_image(data.clone(), *pixel_size),
         VNodeKind::Module {
@@ -81,6 +98,7 @@ impl NodeShell {
                     panel,
                 },
             children,
+            slider,
         } = parts;
         let shell = Self {
             path: path.clone(),
@@ -91,6 +109,7 @@ impl NodeShell {
             tooltip,
             popup,
             panel,
+            slider,
         };
         (shell, children)
     }
@@ -137,12 +156,29 @@ impl NodeShell {
         }
     }
 
-    fn into_progress(self, value: ProgressValue, orientation: Orientation) -> StyledNode {
+    fn into_progress(
+        self,
+        bar: (ProgressValue, Orientation),
+        spec: Option<&SliderSpec>,
+    ) -> StyledNode {
+        let (value, orientation) = bar;
+        let (slider, dragged) = match spec.zip(self.slider) {
+            Some((spec, look)) => {
+                let dragged = look.dragged_fraction;
+                let styled = StyledSlider::new(spec.clone(), look.fill, look.handle);
+                (Some(Box::new(styled)), dragged)
+            }
+            None => (None, None),
+        };
+        let value = dragged
+            .and_then(|fraction| ProgressValue::new(fraction.clamp(0.0, 1.0)).ok())
+            .unwrap_or(value);
         StyledNode::Progress {
             path: self.path,
             node_key: self.node_key,
             value,
             orientation,
+            slider,
             style: self.style,
             on_click: self.on_click,
             on_hover: self.on_hover,

@@ -163,6 +163,24 @@ function scrolled(monitor, axis, amount)
 end
 ```
 
+**`ui.slider`** is a `ui.progress` the pointer sets: `ui.slider(value, opts)`, `ui.slider({ value = ..., ... })` or the element `{ type = "slider", ... }` (a Rhai map `#{ type: "slider", ... }`), the same in Lua and Rhai. Its keys are `value`, `min` (0), `max` (100), `step` (1), `orientation` (`"horizontal"`, or `"vertical"` with `min` at the bottom, read like a progress bar's), `class`, `id` and `on_change`. `value` is held inside `min..max` and on the step; a `max` that is not above `min` (or either one not a number) makes the range 0 to 100, and a `step` that is not a positive number makes it 1, each with one warning in the log, the same in both engines. The slider is a leaf, styled like a progress bar: its own rule is the track, and the style sheet reaches its parts with the pseudo-elements `::fill` (the part up to the value, which takes the track's `accent-color` or `color` when it has no background) and `::handle` (the thumb, 12 px square unless its rule sets `width` and `height`, kept inside the track at both ends). `.volume::fill` is the same as `.volume > fill`.
+
+```lua
+ui.slider(volume, { class = "volume", on_change = ui.action.call("set_volume") })
+
+function set_volume(monitor, value, phase)
+  sys.volume.set(value)
+end
+```
+
+```css
+.volume { background-color: #333333; height: 6px; border-radius: 3px; }
+.volume::fill { background-color: #7aa2f7; border-radius: 3px; }
+.volume::handle { background-color: #ffffff; width: 14px; height: 14px; border-radius: 7px; }
+```
+
+A slider only reacts to the pointer when its `on_change` is `ui.action.call(name)` (Rhai: `ui.action.script_call(name)`); without one it is drawn and does nothing. `name(monitor, value, phase)` is called with the output the pointer is on, the new value as a number and the `phase`: `"drag"` for the press with the primary button, which sets the value where it lands, and for the pointer moving after it with the button held; `"end"` for the release, with the final value; and `"scroll"` for the wheel. While the button is held the slider shows the value under the pointer (held inside the track, even when the pointer leaves it) instead of the script's `value`, and the script's value shows again on the release. During a drag the calls are at most one every 50 ms, the latest value winning, and the `"end"` call is never held back; the same holds when the pointer leaves the surface mid-drag. A scroll over a slider steps it by `step`, with no `on_scroll`: up and right raise it, down and left lower it, one step for every 15 units (the distance adds up per monitor and turning back drops the remainder, as for `brightness`), and a vertical slider ignores the horizontal axis. The slider takes that scroll itself, so an `on_scroll` of an ancestor does not hear it; `on_scroll` is otherwise unchanged. Only the primary button acts on a slider.
+
 **`signals.bars`**: a module that lists `"bars"` in `metadata().subscriptions` is woken on every change, whoever made it (the CLI, a script, Escape), and reads `signals.bars[<bar>][<output>].visible`. `visible` changes when a transition starts.
 
 **CSS pseudo-classes**: any module's stylesheet can match the bar it sits in with `:horizontal`, `:vertical` and `:edge(<edge>)`, next to `:hover` and `:focus`:

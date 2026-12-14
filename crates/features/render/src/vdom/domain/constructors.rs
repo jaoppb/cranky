@@ -4,6 +4,7 @@
 //! each kind with a fresh `NodeId`, no key and no popup or panel.
 use super::identifier::NodeId;
 use super::kind::{ModuleParams, VNodeKind};
+use super::slider::SliderSpec;
 use super::tag::TextContent;
 use super::vnode::VNode;
 use crate::styling::domain::{ClassNameList, ElementId, Orientation, ProgressValue};
@@ -67,18 +68,33 @@ impl Interactions {
     }
 }
 
-/// What a progress bar shows: how full it is and the axis it fills along.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// What a progress bar shows: how full it is and the axis it fills along, and for a slider its range
+/// and what it calls on a change.
+#[derive(Debug, Clone, PartialEq)]
 pub struct ProgressBar {
     value: ProgressValue,
     orientation: Orientation,
+    slider: Option<SliderSpec>,
 }
 
 impl ProgressBar {
     /// A progress bar's value and orientation.
     #[must_use]
     pub const fn new(value: ProgressValue, orientation: Orientation) -> Self {
-        Self { value, orientation }
+        Self {
+            value,
+            orientation,
+            slider: None,
+        }
+    }
+
+    /// This bar as a slider described by `spec`.
+    #[must_use]
+    pub fn into_slider(self, spec: SliderSpec) -> Self {
+        Self {
+            slider: Some(spec),
+            ..self
+        }
     }
 }
 
@@ -159,6 +175,7 @@ impl VNode {
         let kind = VNodeKind::Progress {
             value: bar.value,
             orientation: bar.orientation,
+            slider: bar.slider,
         };
         Self::from_kind(kind, selectors, interactions)
     }
@@ -299,7 +316,14 @@ mod tests {
         let progress = VNode::new_progress(bar, selectors("bar"), interactions("bar"));
         assert_attributes(&progress, "bar", Some("bar"));
         let orientation = Orientation::Vertical;
-        assert_eq!(progress.kind(), &VNodeKind::Progress { value, orientation });
+        assert_eq!(
+            progress.kind(),
+            &VNodeKind::Progress {
+                value,
+                orientation,
+                slider: None
+            }
+        );
 
         let rect = VNode::new_rect(selectors("rect"), interactions("rect"));
         assert_attributes(&rect, "rect", Some("rect"));

@@ -363,8 +363,9 @@ mod tests {
         register_cranky_api(&lua).expect("DSL registration failed");
         let val = lua.load(script).eval::<mlua::Value>().expect("Eval failed");
         let vnode = value_to_vnode(&lua, val).expect("Conversion failed");
-        let cranky_render::vdom::domain::kind::VNodeKind::Progress { value, orientation } =
-            vnode.kind()
+        let cranky_render::vdom::domain::kind::VNodeKind::Progress {
+            value, orientation, ..
+        } = vnode.kind()
         else {
             panic!("expected a progress node, got {:?}", vnode.kind());
         };

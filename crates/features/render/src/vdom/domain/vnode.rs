@@ -131,6 +131,9 @@ impl VNode {
             VNodeKind::Flex { .. } => NodeTag::Flex,
             VNodeKind::Grid { .. } => NodeTag::Grid,
             VNodeKind::Text { .. } => NodeTag::Text,
+            VNodeKind::Progress {
+                slider: Some(_), ..
+            } => NodeTag::Slider,
             VNodeKind::Progress { .. } => NodeTag::Progress,
             VNodeKind::Rect => NodeTag::Rect,
             VNodeKind::Image { .. } => NodeTag::Image,

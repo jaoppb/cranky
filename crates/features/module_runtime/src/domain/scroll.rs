@@ -1,6 +1,7 @@
 //! Routes a scroll to the element under the pointer: the wheel event carries no position, so the
 //! handler keeps the last one the pointer had on each surface.
 use super::pointer_handler::{PointerAction, PointerHandler, PointerOutcome, PointerTarget};
+use super::slider_input::{SliderTouch, WheelMove};
 use crate::domain::Change;
 use crate::ports::ScriptArg;
 use cranky_events::core::{PointerEvent, ScrollAxis, ScrollDelta, SurfaceKind};
@@ -73,12 +74,12 @@ impl PointerHandler {
         self.last_positions.insert((spot.0.clone(), spot.1), pos);
     }
 
-    /// What a scroll `event` does: the call of the nearest element under the last pointer
-    /// position on its surface that has an `on_scroll`. No call when the pointer has not been seen
-    /// on the surface, no element handles a scroll, or the handler is not a script call. It never
-    /// changes the pointer state.
+    /// What a scroll `event` does: it steps the slider under the last pointer position on its
+    /// surface, else calls the nearest element there that has an `on_scroll`. No call when the
+    /// pointer has not been seen on the surface, nothing there handles a scroll, or the handler is
+    /// not a script call. It never changes which node is hovered or pressed.
     pub(crate) fn scroll_outcome(
-        &self,
+        &mut self,
         event: &PointerEvent,
         target: PointerTarget<'_>,
     ) -> PointerOutcome {
@@ -90,19 +91,32 @@ impl PointerHandler {
         else {
             return PointerOutcome::empty();
         };
-        let monitor_id = target.monitor_id();
-        let position = self.last_positions.get(&(monitor_id.clone(), *surface));
-        let Some(function) = position.and_then(|pos| scroll_handler(target, *pos)) else {
+        let spot = (target.monitor_id().clone(), *surface);
+        let Some(pos) = self.last_positions.get(&spot).copied() else {
             return PointerOutcome::empty();
         };
-        let call = ScrollCall {
-            function: function.clone(),
-            monitor: monitor_id.clone(),
+        let wheel = WheelMove {
             axis: *axis,
             amount: *amount,
         };
-        PointerOutcome::new(vec![PointerAction::ScrollCall(call)], Change::Unchanged)
+        let sliding = self.sliders.scroll(SliderTouch::new(target, pos), wheel);
+        sliding.unwrap_or_else(|| scroll_call_at(target, pos, wheel))
     }
+}
+
+/// The call of the nearest `on_scroll` under `pos` of `target` for `wheel`; no call when there is
+/// none or it is not a script call.
+fn scroll_call_at(target: PointerTarget<'_>, pos: Position, wheel: WheelMove) -> PointerOutcome {
+    let Some(function) = scroll_handler(target, pos) else {
+        return PointerOutcome::empty();
+    };
+    let call = ScrollCall {
+        function: function.clone(),
+        monitor: target.monitor_id().clone(),
+        axis: wheel.axis,
+        amount: wheel.amount,
+    };
+    PointerOutcome::new(vec![PointerAction::ScrollCall(call)], Change::Unchanged)
 }
 
 #[cfg(test)]

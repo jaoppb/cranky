@@ -28,7 +28,10 @@ type Progress = (f32, Orientation, Vec<String>);
 /// The value, orientation and classes of the progress node `expression` builds.
 fn progress_of(expression: &str) -> Progress {
     let node = render_body(expression);
-    let VNodeKind::Progress { value, orientation } = node.kind() else {
+    let VNodeKind::Progress {
+        value, orientation, ..
+    } = node.kind()
+    else {
         panic!(
             "expected a progress node for {expression}, got {:?}",
             node.kind()

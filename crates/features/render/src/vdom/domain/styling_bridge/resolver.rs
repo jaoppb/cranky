@@ -1,7 +1,9 @@
 //! Resolves a `VNode` tree's CSS into styled nodes one surface at a time, and the floating
 //! contents a node owns — tooltip, popup and panel — each as the root of its own surface tree.
 use super::anchor::ResolvedInteraction;
-use super::mapper::{StyledFloating, StyledParts, compute_pseudo_classes, map_to_styled_node};
+use super::mapper::{
+    SliderLook, StyledFloating, StyledParts, compute_pseudo_classes, map_to_styled_node,
+};
 use crate::layout_engine::domain::{StyledNode, StyledPanel, StyledPopup};
 use crate::styling::domain::{
     ClassNameList, ComputedStyle, ElementIdentity, ElementQuery, Emptiness, InheritedStyle,
@@ -140,8 +142,38 @@ impl VNode {
                 style,
                 floating,
                 children,
+                slider: self.resolve_slider_look(pass, &owner),
             },
         )
+    }
+
+    /// The look of a slider: the styles of its `fill` and `handle` parts, each resolved as a child
+    /// element of that tag below the slider (so `.volume::fill` and `.volume > fill` select the
+    /// same part), and how far along its range the pointer drags it. `None` for a node that is
+    /// not a slider.
+    fn resolve_slider_look(
+        &self,
+        pass: SurfacePass<'_>,
+        owner: &ParentSite<'_>,
+    ) -> Option<SliderLook> {
+        let VNodeKind::Progress {
+            slider: Some(_), ..
+        } = self.kind()
+        else {
+            return None;
+        };
+        let part = |tag: &str| {
+            let query =
+                ElementQuery::new(ElementIdentity::new(tag, None, &[]), &[], Some(owner.query));
+            pass.resolver.resolve_style(&query, owner.inherited).0
+        };
+        Some(SliderLook {
+            fill: part("fill"),
+            handle: part("handle"),
+            dragged_fraction: pass
+                .resolved
+                .and_then(|resolved| resolved.dragged_fraction(owner.path)),
+        })
     }
 
     /// What this node's selectors are matched with at `site`, given its active pseudo-classes.

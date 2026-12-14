@@ -1,6 +1,7 @@
 //! Turns pointer events on a module into the actions to run and the hover, press and focus
 //! state to keep, per monitor.
 use super::scroll::ScrollCall;
+use super::slider_input::{SliderCall, SliderState, SliderTouch};
 use crate::domain::Change;
 use cranky_events::core::{PointerButton, PointerEvent, SurfaceKind};
 use cranky_primitives::geometry::Position;
@@ -44,6 +45,8 @@ pub(crate) struct PointerHandler {
     pub(crate) focused: HashMap<MonitorId, NodeRef>,
     /// Where the pointer last was on each surface, which a scroll event does not carry.
     pub(crate) last_positions: HashMap<(MonitorId, SurfaceKind), Position>,
+    /// The slider the pointer drags on each monitor and the wheel distance sliders collected.
+    pub(crate) sliders: SliderState,
 }
 
 impl PointerHandler {
@@ -84,6 +87,7 @@ impl PointerHandler {
             ),
             monitor_focus,
         )
+        .with_dragged_fraction(self.sliders.dragged_fraction(monitor_id))
     }
 
     /// Drops hover/active/focus state for any monitor no longer in `live`,
@@ -95,6 +99,7 @@ impl PointerHandler {
         self.active.retain(|id, _| live.contains(id));
         self.focused.retain(|id, _| live.contains(id));
         self.last_positions.retain(|(id, _), _| live.contains(id));
+        self.sliders.retain_monitors(live);
     }
 }
 
@@ -121,6 +126,8 @@ pub(crate) enum PointerAction {
     CallFunction(FunctionName, Option<MonitorId>),
     /// Calls the script function of a scroll with the monitor, its axis and its amount.
     ScrollCall(ScrollCall),
+    /// Calls the `on_change` function of a slider with the monitor, its value and why it changed.
+    SliderCall(SliderCall),
     SendUi(UiCommand),
     /// A bar command the actor sends as its own module, with the monitors already chosen.
     SendBar(BarCommand),
@@ -265,27 +272,21 @@ impl PointerHandler {
     ) -> PointerOutcome {
         self.track_position(target.monitor_id(), event);
         match event {
-            PointerEvent::ButtonPress { pos, .. } => {
-                let state_changed = self.handle_button_press(target, *pos);
-                PointerOutcome::new(Vec::new(), Change::from(state_changed))
+            PointerEvent::ButtonPress { button, pos, .. } => {
+                self.press_outcome(SliderTouch::new(target, *pos), *button)
             }
-            PointerEvent::ButtonRelease { pos, .. } => {
-                let state_changed = self.handle_button_release(target, *pos);
-                PointerOutcome::new(Vec::new(), Change::from(state_changed))
+            PointerEvent::ButtonRelease { button, pos, .. } => {
+                self.release_outcome(SliderTouch::new(target, *pos), *button)
             }
             PointerEvent::Click { button, pos, .. } => {
                 let actions = Self::handle_click(target, *button, *pos);
                 PointerOutcome::new(actions, Change::Unchanged)
             }
             PointerEvent::PointerMotion { pos, .. } => {
-                let (actions, state_changed) = self.handle_pointer_motion(target, *pos);
-                PointerOutcome::new(actions, Change::from(state_changed))
+                self.motion_outcome(SliderTouch::new(target, *pos))
             }
             PointerEvent::Scroll { .. } => self.scroll_outcome(event, target),
-            PointerEvent::PointerLeave { .. } => {
-                let (actions, state_changed) = self.handle_pointer_leave(target.monitor_id());
-                PointerOutcome::new(actions, Change::from(state_changed))
-            }
+            PointerEvent::PointerLeave { .. } => self.leave_outcome(target.monitor_id()),
             PointerEvent::PointerEnter { .. } => PointerOutcome::empty(),
         }
     }

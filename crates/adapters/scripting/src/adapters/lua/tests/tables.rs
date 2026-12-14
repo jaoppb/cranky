@@ -41,7 +41,10 @@ fn test_lua_table_text_reads_its_text_class_and_key() {
 /// The value and orientation of the progress node a table describes.
 fn table_progress(script: &str) -> (f32, Orientation) {
     let node = eval_node(script);
-    let VNodeKind::Progress { value, orientation } = node.kind() else {
+    let VNodeKind::Progress {
+        value, orientation, ..
+    } = node.kind()
+    else {
         panic!("expected a progress node, got {:?}", node.kind());
     };
     (value.value(), *orientation)

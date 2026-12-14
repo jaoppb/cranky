@@ -184,6 +184,7 @@ mod tests {
             node_key: Some(key()),
             value,
             orientation: Orientation::Vertical,
+            slider: None,
             style: ComputedStyle::default(),
             on_click: Some(click()),
             on_hover: Some(hover()),

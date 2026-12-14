@@ -120,6 +120,7 @@ impl<
                 self.call_script_function(func_name, mon_id.as_ref())
             }
             PointerAction::ScrollCall(call) => self.call_script(call.function(), &call.args()),
+            PointerAction::SliderCall(call) => self.call_script(call.function(), &call.args()),
             PointerAction::SendUi(cmd) => {
                 self.ctx.ui_sender().send_ui_command(cmd.clone());
                 false
