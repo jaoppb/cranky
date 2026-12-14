@@ -1,3 +1,4 @@
+use super::bound_value::to_script_value;
 use super::convert::{LuaPanel, LuaPopup, LuaVNode, to_lua};
 use super::dsl::{
     parse_flex_node, parse_grid_node, parse_module_node, parse_progress_table, parse_rect_node,
@@ -8,7 +9,7 @@ use super::parser_props::{
 };
 use crate::adapters::shared::bar_command::{MonitorOption, command_from};
 use cranky_render::vdom::domain::{ImageContent, VNode};
-use mlua::Lua;
+use mlua::{Lua, LuaSerdeExt};
 
 macro_rules! set_table_aliases {
     ($table:expr, $value:expr, $($key:literal),*) => {
@@ -42,10 +43,31 @@ fn exec_action(lua: &Lua, cmd: String) -> mlua::Result<mlua::Table> {
     Ok(table)
 }
 
-/// `ui.action.call(name)`: the action calling the script's function `name`.
-fn script_call_action(lua: &Lua, name: String) -> mlua::Result<mlua::Table> {
+/// `ui.action.call(name, ...)`: the action calling the script's function `name`, with the values
+/// after it as its first arguments.
+///
+/// # Errors
+///
+/// A value that cannot be bound (a function, userdata, a table with other keys than a list or
+/// string-keyed map, a number that is not finite, or one that nests too deep) raises an error.
+fn script_call_action(
+    lua: &Lua,
+    (name, bound): (String, mlua::Variadic<mlua::Value>),
+) -> mlua::Result<mlua::Table> {
     let table = lua.create_table()?;
-    table.set("ScriptCall", name)?;
+    if bound.is_empty() {
+        table.set("ScriptCall", name)?;
+        return Ok(table);
+    }
+    let args = bound
+        .iter()
+        .map(to_script_value)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(mlua::Error::external)?;
+    let call = lua.create_table()?;
+    call.set("function", name)?;
+    call.set("args", lua.to_value(&args)?)?;
+    table.set("ScriptCall", call)?;
     Ok(table)
 }
 

@@ -35,7 +35,7 @@ fn clickable(surface: SurfaceSpace, action: UiAction) -> RenderNode {
 }
 
 fn call(name: &str) -> UiAction {
-    UiAction::ScriptCall(FunctionName::new(name))
+    UiAction::ScriptCall(FunctionName::new(name).into())
 }
 
 fn click_on(surface: SurfaceKind) -> PointerEvent {

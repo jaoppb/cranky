@@ -77,9 +77,9 @@ mod tests {
         let click2 = node.children()[1].on_click().unwrap();
         assert_eq!(
             click2.get(PointerButton::Left),
-            Some(&UiAction::ScriptCall(cranky_primitives::FunctionName::new(
-                "toggle_popup"
-            )))
+            Some(&UiAction::ScriptCall(
+                cranky_primitives::FunctionName::new("toggle_popup").into()
+            ))
         );
 
         let click3 = node.children()[2].on_click().unwrap();

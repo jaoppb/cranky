@@ -12,7 +12,7 @@ use cranky_primitives::numeric::{f64_to_f32, f64_to_i64};
 use cranky_primitives::{FunctionName, MonitorId};
 use cranky_render::layout_engine::domain::SliderView;
 use cranky_render::styling::domain::Orientation;
-use cranky_render::vdom::domain::{NodePath, SliderRange, UiAction};
+use cranky_render::vdom::domain::{NodePath, ScriptCall, SliderRange, UiAction};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -48,7 +48,7 @@ impl SliderPhase {
 /// The call of a slider's `on_change` function: on which monitor, with which value and why.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct SliderCall {
-    function: FunctionName,
+    call: ScriptCall,
     monitor: MonitorId,
     value: f32,
     phase: SliderPhase,
@@ -58,24 +58,25 @@ impl SliderCall {
     /// The function to call.
     #[must_use]
     pub(crate) const fn function(&self) -> &FunctionName {
-        &self.function
+        self.call.function()
     }
 
-    /// What the function receives: the monitor id, the value and the phase name.
+    /// What the function receives: the values bound to the call, then the monitor id, the value
+    /// and the phase name.
     #[must_use]
-    pub(crate) fn args(&self) -> [ScriptArg; 3] {
-        [
-            ScriptArg::text(self.monitor.as_str()),
-            ScriptArg::Number(f64::from(self.value)),
-            ScriptArg::text(self.phase.name()),
-        ]
+    pub(crate) fn args(&self) -> Vec<ScriptArg> {
+        let mut args = ScriptArg::bound(self.call.bound());
+        args.push(ScriptArg::text(self.monitor.as_str()));
+        args.push(ScriptArg::Number(f64::from(self.value)));
+        args.push(ScriptArg::text(self.phase.name()));
+        args
     }
 }
 
 /// A slider the pointer is dragging: where it was pressed and what it was pressed at.
 #[derive(Debug, Clone)]
 struct Drag {
-    function: FunctionName,
+    call: ScriptCall,
     range: SliderRange,
     track: Rect,
     orientation: Orientation,
@@ -106,14 +107,14 @@ impl<'a> SliderTouch<'a> {
     }
 
     /// The slider with a script `on_change` at the spot, with that function.
-    fn slider(&self) -> Option<(SliderView<'a>, &'a FunctionName)> {
+    fn slider(&self) -> Option<(SliderView<'a>, &'a ScriptCall)> {
         let hit = self.target.tree().hit_test(self.pos);
         let node = hit.last().copied()?;
         let view = node.slider()?;
-        let UiAction::ScriptCall(function) = view.spec().on_change()? else {
+        let UiAction::ScriptCall(call) = view.spec().on_change()? else {
             return None;
         };
-        Some((view, function))
+        Some((view, call))
     }
 }
 
@@ -175,7 +176,7 @@ impl SliderState {
         let track = view.rect();
         let value = range.value_at(fraction_at(track, view.orientation(), touch.pos));
         let drag = Drag {
-            function: function.clone(),
+            call: function.clone(),
             range,
             track,
             orientation: view.orientation(),
@@ -249,7 +250,7 @@ impl SliderState {
             return Some(PointerOutcome::empty());
         }
         let call = SliderCall {
-            function: function.clone(),
+            call: function.clone(),
             monitor: monitor.clone(),
             value: stepped,
             phase: SliderPhase::Scroll,
@@ -295,7 +296,7 @@ fn raise_of(orientation: Orientation, wheel: WheelMove) -> f64 {
 /// The call of the dragged slider's function with its value now, for `phase`.
 fn call_of(drag: &Drag, monitor: &MonitorId, phase: SliderPhase) -> PointerAction {
     PointerAction::SliderCall(SliderCall {
-        function: drag.function.clone(),
+        call: drag.call.clone(),
         monitor: monitor.clone(),
         value: drag.value,
         phase,
@@ -361,14 +362,14 @@ mod tests {
     use cranky_primitives::geometry::Size;
     use cranky_render::layout_engine::domain::{NodePath, RenderNode, StyledSlider, SurfaceSpace};
     use cranky_render::styling::domain::{ComputedStyle, ProgressValue};
-    use cranky_render::vdom::domain::SliderSpec;
+    use cranky_render::vdom::domain::{ScriptValue, SliderSpec};
 
     fn dp1() -> MonitorId {
         MonitorId::new("DP-1")
     }
 
     fn changing(name: &str) -> UiAction {
-        UiAction::ScriptCall(FunctionName::new(name))
+        UiAction::ScriptCall(FunctionName::new(name).into())
     }
 
     /// A slider over `range` filled to `fraction` that calls `on_change`: 100x10 at (10, 0) when
@@ -434,7 +435,7 @@ mod tests {
 
     fn call(value: f32, phase: SliderPhase) -> PointerAction {
         PointerAction::SliderCall(SliderCall {
-            function: FunctionName::new("on_volume"),
+            call: FunctionName::new("on_volume").into(),
             monitor: dp1(),
             value,
             phase,
@@ -760,6 +761,29 @@ mod tests {
                 ScriptArg::text("DP-1"),
                 ScriptArg::Number(12.5),
                 ScriptArg::text("end"),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_values_bound_to_a_slider_call_come_before_the_runtime_arguments() {
+        let sent = SliderCall {
+            call: ScriptCall::with_bound(
+                FunctionName::new("on_volume"),
+                vec![ScriptValue::Text("eDP-1".to_owned()), ScriptValue::Nil],
+            ),
+            monitor: dp1(),
+            value: 3.0,
+            phase: SliderPhase::Drag,
+        };
+        assert_eq!(
+            sent.args(),
+            [
+                ScriptArg::Bound(ScriptValue::Text("eDP-1".to_owned())),
+                ScriptArg::Bound(ScriptValue::Nil),
+                ScriptArg::text("DP-1"),
+                ScriptArg::Number(3.0),
+                ScriptArg::text("drag"),
             ]
         );
     }

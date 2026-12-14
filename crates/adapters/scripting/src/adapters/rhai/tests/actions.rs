@@ -52,7 +52,7 @@ fn test_rhai_every_script_call_alias_builds_a_script_call() {
     for alias in ["script_call", "call_script", "func"] {
         assert_eq!(
             click_action_of(&format!(r#"ui.action.{alias}("go")"#)),
-            UiAction::ScriptCall(FunctionName::new("go")),
+            UiAction::ScriptCall(FunctionName::new("go").into()),
             "{alias}"
         );
     }
@@ -88,4 +88,31 @@ fn test_rhai_assert_passes_on_true_and_fails_with_its_message() {
         message.contains("Assertion failed in Rhai script: custom"),
         "{message}"
     );
+}
+
+#[test]
+fn test_rhai_a_value_that_cannot_be_bound_is_an_error_when_the_action_is_built() {
+    for (value, reason) in [
+        ("|| 1", "function"),
+        ("1.0 / 0.0", "finite"),
+        ("'c'", "value"),
+    ] {
+        for alias in ["script_call", "call_script", "func"] {
+            let source = format!(r#"fn bad() {{ ui.action.{alias}("f", {value}); }}"#);
+            let mut module = init_module("bad_bind", &source);
+            let message = call_error(&mut module, "bad", &[]);
+            assert!(message.contains(reason), "{alias} {value}: {message}");
+        }
+    }
+}
+
+#[test]
+fn test_rhai_up_to_six_values_can_be_bound() {
+    let source = r#"fn six() { ui.action.script_call("f", 1, 2, 3, 4, 5, 6); }
+                    fn seven() { ui.action.script_call("f", 1, 2, 3, 4, 5, 6, 7); }"#;
+    let mut module = init_module("arity", source);
+    let six = module.call_function(&FunctionName::new("six"));
+    assert!(six.is_ok(), "{six:?}");
+    let message = call_error(&mut module, "seven", &[]);
+    assert!(message.contains("script_call"), "{message}");
 }

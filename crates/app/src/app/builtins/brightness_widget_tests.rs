@@ -11,7 +11,7 @@ use cranky_events::state::brightness::{
 };
 use cranky_module_runtime::ports::{AnyModulePort, BarView, ScriptArg};
 use cranky_primitives::{BarName, DynamicValue, Edge, FunctionName, ModuleOptions};
-use cranky_render::vdom::domain::{NodeTag, UiAction, VNode, VNodeKind};
+use cranky_render::vdom::domain::{NodeTag, ScriptCall, ScriptValue, UiAction, VNode, VNodeKind};
 use std::collections::{BTreeMap, HashMap};
 
 const ENGINES: [&str; 2] = ["lua", "rhai"];
@@ -80,9 +80,30 @@ fn shape(tree: &VNode) -> String {
 /// The function a `button` click on `tree` calls, when it calls one.
 fn click_call(tree: &VNode, button: PointerButton) -> Option<String> {
     match tree.on_click()?.get(button)? {
-        UiAction::ScriptCall(name) => Some(name.as_str().to_string()),
+        UiAction::ScriptCall(call) => Some(describe(call)),
         _ => None,
     }
+}
+
+/// A call as its function name, followed by `:` and the text values bound to it, if any.
+fn describe(call: &ScriptCall) -> String {
+    let bound: Vec<&str> = call
+        .bound()
+        .iter()
+        .filter_map(|value| match value {
+            ScriptValue::Text(text) => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    if bound.is_empty() {
+        return call.function().as_str().to_string();
+    }
+    format!("{}:{}", call.function(), bound.join(","))
+}
+
+/// A bound text argument.
+fn bound(name: &str) -> ScriptArg {
+    ScriptArg::Bound(ScriptValue::Text(name.to_string()))
 }
 
 /// The changes `module` queued so far, each as its monitor and change.
@@ -257,7 +278,7 @@ fn test_the_item_calls_scrolled_on_scroll() {
     for engine in ENGINES {
         let tree = render(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
         let call = match tree.on_scroll() {
-            Some(UiAction::ScriptCall(name)) => Some(name.as_str().to_string()),
+            Some(UiAction::ScriptCall(name)) => Some(describe(name)),
             _ => None,
         };
         assert_eq!(call.as_deref(), Some("scrolled"), "{engine}");
@@ -399,54 +420,77 @@ fn test_a_click_toggles_a_popup_listing_every_monitor_with_a_backlight() {
 }
 
 #[test]
-fn test_each_popup_row_steps_its_own_monitor() {
+fn test_the_popup_buttons_step_the_monitor_they_are_bound_to() {
     for engine in ENGINES {
         let hub = hub_with(&[("eDP-1", 30), ("DP-1", 70)]);
         let mut module = widget(engine, &hub, &top_bar());
-        for function in [
-            "popup_up_1",
-            "popup_down_2",
-            "popup_up_2",
-            "popup_down_9",
-            "popup_up_4",
+        for (function, name) in [
+            ("popup_up", "eDP-1"),
+            ("popup_down", "DP-1"),
+            ("popup_up", "DP-1"),
+            ("popup_up", "HDMI-A-5"),
         ] {
-            let called = module.call_function(&FunctionName::new(function));
+            let args = [bound(name), ScriptArg::text("DP-1")];
+            let called = module.call_function_with_args(&FunctionName::new(function), &args);
             assert!(called.is_ok(), "{engine} {function}");
         }
         let expected = [
-            ("DP-1".to_string(), BrightnessChange::Step(5)),
-            ("eDP-1".to_string(), BrightnessChange::Step(-5)),
             ("eDP-1".to_string(), BrightnessChange::Step(5)),
+            ("DP-1".to_string(), BrightnessChange::Step(-5)),
+            ("DP-1".to_string(), BrightnessChange::Step(5)),
+            ("HDMI-A-5".to_string(), BrightnessChange::Step(5)),
         ];
         assert_eq!(queued(module.as_mut()), expected, "{engine}");
     }
 }
 
 #[test]
-fn test_the_popup_buttons_call_the_functions_of_their_row() {
+fn test_the_popup_lists_every_monitor_with_no_limit_of_rows() {
+    for engine in ENGINES {
+        let hub = hub_with(&[
+            ("A", 1),
+            ("B", 2),
+            ("C", 3),
+            ("D", 4),
+            ("E", 5),
+            ("DP-1", 6),
+        ]);
+        let mut module = widget(engine, &hub, &top_bar());
+        assert_eq!(popup_sliders(module.as_mut()).len(), 6, "{engine}");
+    }
+}
+
+/// What each child of each popup row calls on a left click, as `describe` writes it.
+fn row_calls(popup: &VNode) -> Vec<Vec<Option<String>>> {
+    popup
+        .children()
+        .iter()
+        .map(|row| {
+            row.children()
+                .iter()
+                .map(|child| click_call(child, PointerButton::Left))
+                .collect()
+        })
+        .collect()
+}
+
+#[test]
+fn test_the_popup_buttons_call_one_function_bound_to_the_name_of_their_row() {
     for engine in ENGINES {
         let hub = hub_with(&[("eDP-1", 30), ("DP-1", 70)]);
         let mut module = widget(engine, &hub, &top_bar());
         let open = popup_after(module.as_mut(), "toggle_popup").unwrap();
-        let rows = open.children();
-        let calls: Vec<Vec<Option<String>>> = rows
-            .iter()
-            .map(|row| {
-                row.children()
-                    .iter()
-                    .map(|child| click_call(child, PointerButton::Left))
-                    .collect()
-            })
-            .collect();
         let some = |name: &str| Some(name.to_string());
-        assert_eq!(
-            calls,
-            [
-                [None, some("popup_down_1"), None, some("popup_up_1"), None],
-                [None, some("popup_down_2"), None, some("popup_up_2"), None],
-            ],
-            "{engine}"
-        );
+        let row = |name: &str| {
+            vec![
+                None,
+                some(&format!("popup_down:{name}")),
+                None,
+                some(&format!("popup_up:{name}")),
+                None,
+            ]
+        };
+        assert_eq!(row_calls(&open), [row("DP-1"), row("eDP-1")], "{engine}");
     }
 }
 
@@ -503,18 +547,18 @@ fn slider_summary(node: &VNode, engine: &str) -> (f32, (f32, f32, f32), String) 
         panic!("{engine}: not a slider: {node:?}");
     };
     let range = spec.range();
-    let Some(UiAction::ScriptCall(name)) = spec.on_change() else {
+    let Some(UiAction::ScriptCall(call)) = spec.on_change() else {
         panic!("{engine}: no script call on a change");
     };
     (
         value.value(),
         (range.min(), range.max(), range.step()),
-        name.to_string(),
+        describe(call),
     )
 }
 
 #[test]
-fn test_each_popup_row_has_a_slider_of_its_percent_calling_its_own_function() {
+fn test_each_popup_row_has_a_slider_of_its_percent_calling_one_function_bound_to_its_monitor() {
     for engine in ENGINES {
         let hub = hub_with(&[("eDP-1", 30), ("DP-1", 70)]);
         let mut module = widget(engine, &hub, &top_bar());
@@ -534,8 +578,24 @@ fn test_each_popup_row_has_a_slider_of_its_percent_calling_its_own_function() {
             assert_eq!(*range, (1.0, 100.0, 1.0), "{engine}");
         }
         let calls: Vec<_> = summary.iter().map(|(.., call)| call.as_str()).collect();
-        assert_eq!(calls, ["popup_slider_1", "popup_slider_2"], "{engine}");
+        assert_eq!(
+            calls,
+            ["popup_slider:DP-1", "popup_slider:eDP-1"],
+            "{engine}"
+        );
     }
+}
+
+/// Calls the popup slider function bound to `name` as the runtime does, for `value` and `phase`.
+fn drag_row(module: &mut dyn AnyModulePort, name: &str, (value, phase): (f64, &str)) -> bool {
+    let args = [
+        bound(name),
+        ScriptArg::text("DP-1"),
+        ScriptArg::Number(value),
+        ScriptArg::text(phase),
+    ];
+    let result = module.call_function_with_args(&FunctionName::new("popup_slider"), &args);
+    result.is_ok()
 }
 
 #[test]
@@ -543,25 +603,21 @@ fn test_dragging_a_row_slider_sets_its_own_monitor_on_every_phase() {
     for engine in ENGINES {
         let hub = hub_with(&[("eDP-1", 30), ("DP-1", 70)]);
         let mut module = widget(engine, &hub, &top_bar());
-        for (function, value, phase) in [
-            ("popup_slider_1", 42.0, "drag"),
-            ("popup_slider_2", 9.0, "end"),
-            ("popup_slider_2", 10.0, "scroll"),
-            ("popup_slider_9", 50.0, "drag"),
+        for (name, change) in [
+            ("eDP-1", (42.0, "drag")),
+            ("DP-1", (9.0, "end")),
+            ("DP-1", (10.0, "scroll")),
+            ("HDMI-A-5", (50.0, "drag")),
         ] {
-            let args = [
-                ScriptArg::text("DP-1"),
-                ScriptArg::Number(value),
-                ScriptArg::text(phase),
-            ];
-            let called = module.call_function_with_args(&FunctionName::new(function), &args);
-            assert!(called.is_ok(), "{engine} {function}");
+            assert!(drag_row(module.as_mut(), name, change), "{engine} {name}");
         }
         let set = |monitor: &str, percent| (monitor.to_string(), BrightnessChange::Set(percent));
-        assert_eq!(
-            queued(module.as_mut()),
-            [set("DP-1", 42), set("eDP-1", 9), set("eDP-1", 10)],
-            "{engine}"
-        );
+        let expected = [
+            set("eDP-1", 42),
+            set("DP-1", 9),
+            set("DP-1", 10),
+            set("HDMI-A-5", 50),
+        ];
+        assert_eq!(queued(module.as_mut()), expected, "{engine}");
     }
 }

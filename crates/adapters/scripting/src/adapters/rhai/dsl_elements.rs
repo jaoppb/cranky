@@ -2,10 +2,11 @@
 //!
 //! These are the containers, leaves, module aliases, popup and panel, and the `ui.action`
 //! constructors (`exec`, script calls, systray actions).
+use super::bound_value::to_script_value;
 use super::dsl_leaf::register_rhai_leaf_elements;
 use super::helpers::with_type;
 use crate::adapters::shared::sys::run_shell_command;
-use rhai::{Dynamic, Engine};
+use rhai::{Dynamic, Engine, EvalAltResult};
 
 macro_rules! register_container_elements {
     ($engine:expr, $($name:literal),*) => {
@@ -93,12 +94,51 @@ macro_rules! register_script_call_aliases {
     };
 }
 
+/// The action calling `func_name` with `bound` as its first arguments, or the error of the value
+/// that cannot be bound.
+fn bound_call(func_name: String, bound: &[Dynamic]) -> Result<rhai::Map, Box<EvalAltResult>> {
+    let values = bound
+        .iter()
+        .map(to_script_value)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| error.to_string())?;
+    let mut call = rhai::Map::new();
+    call.insert("function".into(), Dynamic::from(func_name));
+    call.insert("args".into(), rhai::serde::to_dynamic(&values)?);
+    let mut action_map = rhai::Map::new();
+    action_map.insert("ScriptCall".into(), Dynamic::from(call));
+    Ok(action_map)
+}
+
+macro_rules! register_bound_call {
+    ($engine:expr, $name:expr, $($arg:ident),+) => {
+        $engine.register_fn(
+            $name,
+            |_target: rhai::Map, func: String, $($arg: Dynamic),+| bound_call(func, &[$($arg),+]),
+        );
+    };
+}
+
+/// Registers `name(func_name, value, ...)` for one to six bound values, as Rhai has no variadics.
+/// Not for `call`: Rhai reads `object.call(...)` as calling a function pointer.
+fn register_bound_script_calls(engine: &mut Engine, name: &str) {
+    register_bound_call!(engine, name, first);
+    register_bound_call!(engine, name, first, second);
+    register_bound_call!(engine, name, first, second, third);
+    register_bound_call!(engine, name, first, second, third, fourth);
+    register_bound_call!(engine, name, first, second, third, fourth, fifth);
+    register_bound_call!(engine, name, first, second, third, fourth, fifth, sixth);
+}
+
 pub(super) fn register_rhai_ui_actions(engine: &mut Engine) {
     engine.register_fn("exec", |target: rhai::Map, cmd: String| {
         exec_action_or_command(&target, cmd)
     });
 
     register_script_call_aliases!(engine, "script_call", "call_script", "func", "call");
+    for name in ["script_call", "call_script", "func"] {
+        register_bound_script_calls(engine, name);
+    }
 
     register_rhai_systray_actions(engine);
 }

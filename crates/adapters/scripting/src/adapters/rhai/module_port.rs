@@ -4,6 +4,7 @@
 //! the empty node when that fails.
 use super::api::RhaiScript;
 use super::bar::set_bar;
+use super::bound_value::to_rhai_value;
 use super::helpers::monitor_info_to_rhai_map;
 use super::metadata::{evaluate_metadata, setup_config_maps};
 use super::module::RhaiModule;
@@ -167,6 +168,7 @@ fn to_dynamic(arg: &ScriptArg) -> Dynamic {
     match arg {
         ScriptArg::Text(text) => Dynamic::from(text.clone()),
         ScriptArg::Number(number) => Dynamic::from_float(*number),
+        ScriptArg::Bound(value) => to_rhai_value(value),
     }
 }
 
