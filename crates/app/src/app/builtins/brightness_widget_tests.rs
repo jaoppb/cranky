@@ -209,6 +209,118 @@ fn test_stepping_asks_the_clicked_monitor_to_move_by_the_step() {
     }
 }
 
+/// Scrolls `module` over `DP-1`, as the runtime calls the handler.
+fn scroll(module: &mut dyn AnyModulePort, monitor: &str, (axis, amount): (&str, f64)) {
+    let args = [
+        ScriptArg::text(monitor),
+        ScriptArg::text(axis),
+        ScriptArg::Number(amount),
+    ];
+    module
+        .call_function_with_args(&FunctionName::new("scrolled"), &args)
+        .unwrap();
+}
+
+fn step_of(monitor: &str, delta: i64) -> (String, BrightnessChange) {
+    (monitor.to_string(), BrightnessChange::Step(delta))
+}
+
+#[test]
+fn test_the_item_calls_scrolled_on_scroll() {
+    for engine in ENGINES {
+        let tree = render(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
+        let call = match tree.on_scroll() {
+            Some(UiAction::ScriptCall(name)) => Some(name.as_str().to_string()),
+            _ => None,
+        };
+        assert_eq!(call.as_deref(), Some("scrolled"), "{engine}");
+    }
+}
+
+#[test]
+fn test_scrolling_up_raises_and_down_lowers_by_the_step_a_notch_at_a_time() {
+    for engine in ENGINES {
+        let mut module = widget(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
+        scroll(module.as_mut(), "DP-1", ("vertical", -15.0));
+        scroll(module.as_mut(), "DP-1", ("vertical", 15.0));
+        assert_eq!(
+            queued(module.as_mut()),
+            [step_of("DP-1", 5), step_of("DP-1", -5)],
+            "{engine}"
+        );
+    }
+}
+
+#[test]
+fn test_scrolling_less_than_a_notch_adds_up_and_the_remainder_carries() {
+    for engine in ENGINES {
+        let mut module = widget(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
+        scroll(module.as_mut(), "DP-1", ("vertical", -6.0));
+        scroll(module.as_mut(), "DP-1", ("vertical", -6.0));
+        assert!(queued(module.as_mut()).is_empty(), "{engine}");
+        scroll(module.as_mut(), "DP-1", ("vertical", -6.0));
+        assert_eq!(queued(module.as_mut()), [step_of("DP-1", 5)], "{engine}");
+        scroll(module.as_mut(), "DP-1", ("vertical", -12.0));
+        assert_eq!(queued(module.as_mut()), [step_of("DP-1", 5)], "{engine}");
+        scroll(module.as_mut(), "DP-1", ("vertical", -45.0));
+        assert_eq!(queued(module.as_mut()).len(), 3, "{engine}");
+    }
+}
+
+#[test]
+fn test_turning_back_drops_what_was_left_over() {
+    for engine in ENGINES {
+        let mut module = widget(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
+        scroll(module.as_mut(), "DP-1", ("vertical", -10.0));
+        scroll(module.as_mut(), "DP-1", ("vertical", 10.0));
+        assert!(queued(module.as_mut()).is_empty(), "{engine}");
+        scroll(module.as_mut(), "DP-1", ("vertical", 5.0));
+        assert_eq!(queued(module.as_mut()), [step_of("DP-1", -5)], "{engine}");
+    }
+}
+
+#[test]
+fn test_horizontal_scrolling_to_the_right_is_brighter_and_shares_the_sum() {
+    for engine in ENGINES {
+        let mut module = widget(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
+        scroll(module.as_mut(), "DP-1", ("horizontal", 15.0));
+        scroll(module.as_mut(), "DP-1", ("horizontal", -15.0));
+        scroll(module.as_mut(), "DP-1", ("horizontal", 8.0));
+        scroll(module.as_mut(), "DP-1", ("vertical", -7.0));
+        assert_eq!(
+            queued(module.as_mut()),
+            [step_of("DP-1", 5), step_of("DP-1", -5), step_of("DP-1", 5)],
+            "{engine}"
+        );
+    }
+}
+
+#[test]
+fn test_each_monitor_scrolls_on_its_own_and_the_step_option_applies() {
+    let custom = ModuleOptions::new(HashMap::from([(
+        "step".to_string(),
+        DynamicValue::Number(10.0),
+    )]));
+    for engine in ENGINES {
+        let hub = hub_with(&[("DP-1", 70), ("eDP-1", 30)]);
+        let mut module = widget_with((engine, custom.clone()), &hub, &top_bar());
+        scroll(module.as_mut(), "DP-1", ("vertical", -10.0));
+        scroll(module.as_mut(), "eDP-1", ("vertical", -10.0));
+        assert!(queued(module.as_mut()).is_empty(), "{engine}");
+        scroll(module.as_mut(), "eDP-1", ("vertical", -5.0));
+        assert_eq!(queued(module.as_mut()), [step_of("eDP-1", 10)], "{engine}");
+    }
+}
+
+#[test]
+fn test_an_unknown_axis_is_ignored() {
+    for engine in ENGINES {
+        let mut module = widget(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
+        scroll(module.as_mut(), "DP-1", ("diagonal", 30.0));
+        assert!(queued(module.as_mut()).is_empty(), "{engine}");
+    }
+}
+
 #[test]
 fn test_the_step_is_a_module_option() {
     let custom = ModuleOptions::new(HashMap::from([(
