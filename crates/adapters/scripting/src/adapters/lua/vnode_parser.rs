@@ -5,12 +5,14 @@
 use super::convert::{LuaPopup, LuaVNode};
 use super::parser_props::{
     parse_common_props, parse_image_data_and_size, parse_module_options, parse_text_content,
+    parse_ui_action,
 };
+use cranky_primitives::numeric::f64_to_f32;
 use cranky_primitives::{ModuleInstanceId, ModuleName};
 use cranky_render::styling::domain::{Orientation, ProgressValue};
 use cranky_render::vdom::domain::{
-    AnchorDirection, ImageContent, ModuleParams, PopupOffset, PopupSpec, ProgressBar, TextContent,
-    VNode,
+    AnchorDirection, ImageContent, ModuleParams, PopupOffset, PopupSpec, ProgressBar, SliderParams,
+    SliderSpec, TextContent, VNode,
 };
 use mlua::{Lua, LuaSerdeExt};
 
@@ -37,6 +39,7 @@ fn table_to_vnode(lua: &Lua, table: mlua::Table) -> mlua::Result<VNode> {
             VNode::new_text(TextContent::new(text_str), selectors, interactions)
         }
         "progress" => VNode::new_progress(parse_progress_bar(&table)?, selectors, interactions),
+        "slider" => VNode::new_progress(parse_slider_bar(lua, &table)?, selectors, interactions),
         "rect" => VNode::new_rect(selectors, interactions),
         "image" => {
             let (data, pixel_size) = parse_image_data_and_size(lua, &table)?;
@@ -72,18 +75,50 @@ pub(crate) fn value_to_vnode(lua: &Lua, val: mlua::Value) -> mlua::Result<VNode>
     }
 }
 
-/// The progress bar `table` describes: its `value`, empty when unset, along its `orientation`.
-pub(super) fn parse_progress_bar(table: &mlua::Table) -> mlua::Result<ProgressBar> {
-    let value_num = table.get::<Option<f32>>("value")?.unwrap_or(0.0);
-    let orientation = table
+/// The `orientation` of `table`: horizontal when unset, and for a name that is not one.
+fn parse_orientation(table: &mlua::Table) -> mlua::Result<Orientation> {
+    Ok(table
         .get::<Option<String>>("orientation")?
         .map_or_else(Orientation::default, |name| {
             Orientation::parse_lenient(&name)
-        });
+        }))
+}
+
+/// The progress bar `table` describes: its `value`, empty when unset, along its `orientation`.
+pub(super) fn parse_progress_bar(table: &mlua::Table) -> mlua::Result<ProgressBar> {
+    let value_num = table.get::<Option<f32>>("value")?.unwrap_or(0.0);
+    let orientation = parse_orientation(table)?;
     Ok(ProgressBar::new(
         ProgressValue::new(value_num).unwrap_or_default(),
         orientation,
     ))
+}
+
+/// The slider `table` describes: its `value`, `min`, `max`, `step`, `orientation` and `on_change`.
+/// A value that is not a number counts as NaN, which falls back like a bad range does.
+pub(super) fn parse_slider_bar(lua: &Lua, table: &mlua::Table) -> mlua::Result<ProgressBar> {
+    let orientation = parse_orientation(table)?;
+    let params = SliderParams {
+        value: number_or_nan(table.get("value")?),
+        min: number_or_nan(table.get("min")?),
+        max: number_or_nan(table.get("max")?),
+        step: number_or_nan(table.get("step")?),
+        on_change: parse_ui_action(lua, table.get("on_change")?),
+    };
+    let (fraction, spec) = SliderSpec::from_script(params);
+    Ok(ProgressBar::new(fraction, orientation).into_slider(spec))
+}
+
+/// The number `value` holds: none when it is nil, NaN when it is anything but a number.
+fn number_or_nan(value: Option<mlua::Value>) -> Option<f32> {
+    match value? {
+        mlua::Value::Nil => None,
+        mlua::Value::Number(number) => Some(f64_to_f32(number)),
+        mlua::Value::Integer(integer) => Some(f64_to_f32(
+            i32::try_from(integer).map_or(f64::NAN, f64::from),
+        )),
+        _ => Some(f32::NAN),
+    }
 }
 
 /// The module `table` embeds: its `name`, which it must have, its `instance_id` and `options`.

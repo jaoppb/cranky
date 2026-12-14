@@ -1,6 +1,7 @@
 //! Paints a laid-out `RenderNode` tree onto a canvas: backgrounds, borders, text, progress bars
 //! and images, and places text leaves within their padded boxes.
 use super::render_node::RenderNode;
+use super::slider_painter::{SliderTrack, render_slider};
 use crate::styling::domain::{ComputedStyle, Orientation};
 use cranky_canvas::ports::canvas::Canvas;
 use cranky_canvas::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
@@ -13,25 +14,52 @@ use cranky_primitives::numeric::f64_to_i64;
 
 /// A laid-out box and the computed style it is painted with.
 #[derive(Debug, Clone, Copy)]
-struct StyledBox<'a> {
+pub(super) struct StyledBox<'a> {
     rect: &'a Rect,
     style: &'a ComputedStyle,
 }
 
 impl<'a> StyledBox<'a> {
-    const fn new(rect: &'a Rect, style: &'a ComputedStyle) -> Self {
+    pub(super) const fn new(rect: &'a Rect, style: &'a ComputedStyle) -> Self {
         Self { rect, style }
+    }
+
+    /// The laid-out box.
+    pub(super) const fn rect(&self) -> &'a Rect {
+        self.rect
+    }
+
+    /// The style the box is painted with.
+    pub(super) const fn style(&self) -> &'a ComputedStyle {
+        self.style
     }
 }
 
 /// How far a progress bar is filled, and in which direction the fill grows.
 #[derive(Debug, Clone, Copy)]
-struct ProgressFill {
+pub(super) struct ProgressFill {
     value: f32,
     orientation: Orientation,
 }
 
-fn draw_bg_and_border(
+impl ProgressFill {
+    /// How far the bar is filled, 0 to 1.
+    pub(super) const fn value(self) -> f32 {
+        self.value
+    }
+
+    /// The direction the fill grows in.
+    pub(super) const fn orientation(self) -> Orientation {
+        self.orientation
+    }
+
+    /// A fill of `value`, 0 to 1, growing along `orientation`.
+    pub(super) const fn new(value: f32, orientation: Orientation) -> Self {
+        Self { value, orientation }
+    }
+}
+
+pub(super) fn draw_bg_and_border(
     canvas: &mut dyn Canvas,
     styled: StyledBox<'_>,
     bg_override: Option<&DrawingColor>,
@@ -70,7 +98,7 @@ fn render_progress(canvas: &mut dyn Canvas, styled: StyledBox<'_>, fill: Progres
 /// The part of `track` that `fill` covers, its value clamped to 0..=1 and rounded to whole
 /// pixels: from the left when horizontal, from the bottom when vertical. `None` when it rounds to
 /// nothing.
-fn filled_part(track: RoundedRect, fill: ProgressFill) -> Option<RoundedRect> {
+pub(super) fn filled_part(track: RoundedRect, fill: ProgressFill) -> Option<RoundedRect> {
     let clamped = fill.value.clamp(0.0, 1.0);
     match fill.orientation {
         Orientation::Horizontal => {
@@ -141,13 +169,15 @@ impl RenderNode {
                 value,
                 orientation,
                 style,
+                slider,
                 ..
             } => {
-                let fill = ProgressFill {
-                    value: value.value(),
-                    orientation: *orientation,
-                };
-                render_progress(canvas, StyledBox::new(rect, style), fill);
+                let styled = StyledBox::new(rect, style);
+                let fill = ProgressFill::new(value.value(), *orientation);
+                match slider {
+                    Some(parts) => render_slider(canvas, SliderTrack { styled, fill }, parts),
+                    None => render_progress(canvas, styled, fill),
+                }
             }
             Self::Text {
                 rect, text, style, ..
@@ -423,6 +453,7 @@ mod tests {
             rect: Rect::new(Position::new(2, 4), size),
             value: ProgressValue::new(value).unwrap(),
             orientation,
+            slider: None,
             style,
             on_click: None,
             on_hover: None,

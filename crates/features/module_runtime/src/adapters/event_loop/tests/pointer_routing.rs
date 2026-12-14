@@ -10,9 +10,10 @@ use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::{FunctionName, MonitorId};
 use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use cranky_render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
-use cranky_render::styling::domain::ComputedStyle;
+use cranky_render::styling::domain::{ComputedStyle, Orientation};
 use cranky_render::vdom::domain::{
-    ClickHandlers, ElementSelectors, Interactions, TextContent, UiAction, UiCommand, VNode,
+    ClickHandlers, ElementSelectors, Interactions, ProgressBar, SliderParams, SliderSpec,
+    TextContent, UiAction, UiCommand, VNode,
 };
 use cranky_test_utils::capture_logs;
 use std::collections::HashMap;
@@ -209,4 +210,77 @@ fn a_scroll_calls_the_script_with_the_monitor_the_axis_and_the_amount() {
     let calls = log.lock().unwrap().take_calls();
     let args = ["DP-1", "horizontal", "-2.5"].map(str::to_string).to_vec();
     assert_eq!(calls, [("scroll".to_string(), args)]);
+}
+
+/// A port whose bar is a slider at 10 % that calls `changed` on a change.
+fn slider_port() -> RecordingModulePort {
+    let (fraction, spec) = SliderSpec::from_script(SliderParams {
+        value: Some(10.0),
+        on_change: Some(call("changed")),
+        ..SliderParams::default()
+    });
+    let bar = ProgressBar::new(fraction, Orientation::Horizontal).into_slider(spec);
+    let node = VNode::new_progress(bar, ElementSelectors::default(), Interactions::default());
+    RecordingModulePort::new(node, vec![])
+}
+
+fn slider_event(
+    event: fn(SurfaceKind, PointerButton, Position) -> PointerEvent,
+    x: i32,
+) -> PointerEvent {
+    event(SurfaceKind::Bar, PointerButton::Left, Position::new(x, 4))
+}
+
+fn press_at(surface: SurfaceKind, button: PointerButton, pos: Position) -> PointerEvent {
+    PointerEvent::ButtonPress {
+        surface,
+        button,
+        pos,
+    }
+}
+
+fn release_at(surface: SurfaceKind, button: PointerButton, pos: Position) -> PointerEvent {
+    PointerEvent::ButtonRelease {
+        surface,
+        button,
+        pos,
+    }
+}
+
+/// How full the slider the bar of `event_loop` shows on DP-1 is.
+fn shown_fraction(event_loop: &ChannelEventLoop) -> f32 {
+    let tree = event_loop.render_pipeline.render_trees().get(&dp1());
+    tree.and_then(RenderNode::slider)
+        .map(|view| view.fraction())
+        .expect("a rendered slider")
+}
+
+/// A press on a slider calls its function with the monitor, the value under the pointer and
+/// `drag`; the slider then shows the dragged value, not the script's, and the release calls it
+/// again with `end`, after which the script's value shows again.
+#[test]
+fn a_slider_press_drag_and_release_call_the_script_and_show_the_dragged_value() {
+    let port = slider_port();
+    let log = port.log();
+    let (mut event_loop, _wiring) = wired_event_loop(port, hub_with_dp1(1.0));
+    let mut engines = HashMap::<MonitorId, TaffyLayoutAdapter>::new();
+    event_loop.render_all_monitors(&mut engines);
+    assert!((shown_fraction(&event_loop) - 0.1).abs() < 1e-4);
+
+    let pressed = event_loop.handle_pointer_event(&dp1(), &slider_event(press_at, 20));
+    assert!(pressed, "a press that starts a drag renders again");
+    event_loop.render_all_monitors(&mut engines);
+    assert!((shown_fraction(&event_loop) - 0.5).abs() < 1e-4);
+
+    event_loop.handle_pointer_event(&dp1(), &slider_event(release_at, 20));
+    event_loop.render_all_monitors(&mut engines);
+    assert!((shown_fraction(&event_loop) - 0.1).abs() < 1e-4);
+
+    let calls = log.lock().unwrap().take_calls();
+    let drag = ["DP-1", "50", "drag"].map(str::to_string).to_vec();
+    let end = ["DP-1", "50", "end"].map(str::to_string).to_vec();
+    assert_eq!(
+        calls,
+        [("changed".to_string(), drag), ("changed".to_string(), end)]
+    );
 }

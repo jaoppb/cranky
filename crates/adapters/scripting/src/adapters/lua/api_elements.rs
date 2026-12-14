@@ -1,7 +1,7 @@
 use super::convert::{LuaPanel, LuaPopup, LuaVNode, to_lua};
 use super::dsl::{
     parse_flex_node, parse_grid_node, parse_module_node, parse_progress_table, parse_rect_node,
-    parse_text_node, progress_from_value,
+    parse_slider_table, parse_text_node, progress_from_value,
 };
 use super::parser_props::{
     parse_common_props, parse_image_data_and_size, parse_panel_spec, parse_popup_spec,
@@ -120,6 +120,7 @@ pub(super) fn create_ui_element_table(lua: &Lua) -> mlua::Result<mlua::Table> {
     element_table.set("grid", lua.create_function(grid_element)?)?;
     element_table.set("text", lua.create_function(text_element)?)?;
     element_table.set("progress", lua.create_function(progress_element)?)?;
+    element_table.set("slider", lua.create_function(slider_element)?)?;
     element_table.set("rect", lua.create_function(rect_element)?)?;
     element_table.set(
         "image",
@@ -160,6 +161,23 @@ fn progress_element(
         other => progress_from_value(&other, orientation_opt.as_deref(), class_opt.as_deref()),
     };
     Ok(LuaVNode(node))
+}
+
+/// `ui.slider(...)`: a table describes the slider, any other value is its value, with the table
+/// of the other options after it.
+fn slider_element(
+    lua: &Lua,
+    (val, options): (mlua::Value, Option<mlua::Table>),
+) -> mlua::Result<LuaVNode> {
+    let table = match val {
+        mlua::Value::Table(table) => table,
+        other => {
+            let described = options.unwrap_or(lua.create_table()?);
+            described.set("value", other)?;
+            described
+        }
+    };
+    Ok(LuaVNode(parse_slider_table(lua, &table)?))
 }
 
 /// `ui.rect(...)`.

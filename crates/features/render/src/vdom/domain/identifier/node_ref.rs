@@ -119,11 +119,12 @@ impl InteractedNodes {
 
 /// Which nodes are hovered, pressed and focused on one monitor, and whether that monitor has focus;
 /// drives the `:hover`, `:active` and `:focus` pseudo-classes.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct InteractionContext {
     nodes: InteractedNodes,
     monitor_focus: MonitorFocus,
     bar_edge: Option<Edge>,
+    dragged_fraction: Option<f32>,
 }
 
 impl InteractionContext {
@@ -134,7 +135,22 @@ impl InteractionContext {
             nodes,
             monitor_focus,
             bar_edge: None,
+            dragged_fraction: None,
         }
+    }
+
+    /// This context while a slider, the pressed node, is dragged to `fraction` of its range: the
+    /// slider shows that instead of the value its script gave until the press ends.
+    #[must_use]
+    pub const fn with_dragged_fraction(mut self, fraction: Option<f32>) -> Self {
+        self.dragged_fraction = fraction;
+        self
+    }
+
+    /// How far along its range the dragged slider is, 0 to 1, while one is dragged.
+    #[must_use]
+    pub const fn dragged_fraction(&self) -> Option<f32> {
+        self.dragged_fraction
     }
 
     /// This context for a module in a bar on `edge`, which drives `:horizontal`, `:vertical` and

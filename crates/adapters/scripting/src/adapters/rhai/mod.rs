@@ -12,6 +12,7 @@ mod helpers;
 mod metadata;
 mod module;
 mod module_port;
+mod slider_map;
 mod sync;
 #[cfg(test)]
 pub(in crate::adapters) mod tests;

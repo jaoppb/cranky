@@ -3,7 +3,7 @@
 
 use super::reconciler::{ChildrenPatch, LayoutState, Patch, Update};
 use super::style::node_to_style;
-use crate::layout_engine::domain::StyledNode;
+use crate::layout_engine::domain::{StyledNode, StyledSlider};
 use crate::styling::domain::{Orientation, ProgressValue};
 use crate::vdom::domain::{NodeKey, TextContent};
 use cranky_canvas::ports::text::TextMeasurer;
@@ -16,7 +16,11 @@ use taffy::tree::NodeId;
 #[derive(PartialEq)]
 enum LeafContent<'a> {
     Text(&'a TextContent),
-    Progress(&'a ProgressValue, &'a Orientation),
+    Progress(
+        &'a ProgressValue,
+        &'a Orientation,
+        &'a Option<Box<StyledSlider>>,
+    ),
     Rect,
     Image(&'a Size),
 }
@@ -26,8 +30,11 @@ const fn leaf_content(node: &StyledNode) -> Option<LeafContent<'_>> {
     match node {
         StyledNode::Text { text, .. } => Some(LeafContent::Text(text)),
         StyledNode::Progress {
-            value, orientation, ..
-        } => Some(LeafContent::Progress(value, orientation)),
+            value,
+            orientation,
+            slider,
+            ..
+        } => Some(LeafContent::Progress(value, orientation, slider)),
         StyledNode::Rect { .. } => Some(LeafContent::Rect),
         StyledNode::Image { pixel_size, .. } => Some(LeafContent::Image(pixel_size)),
         StyledNode::Flex { .. } | StyledNode::Grid { .. } | StyledNode::Module { .. } => None,
@@ -333,6 +340,7 @@ mod tests {
             node_key: None,
             value: ProgressValue::new(value).unwrap(),
             orientation,
+            slider: None,
             style,
             on_click: None,
             on_hover: None,

@@ -16,6 +16,7 @@ pub(crate) struct ResolvedInteraction {
     focused: Option<NodePath>,
     monitor_focus: MonitorFocus,
     bar_edge: Option<Edge>,
+    dragged_fraction: Option<f32>,
 }
 
 impl ResolvedInteraction {
@@ -33,6 +34,7 @@ impl ResolvedInteraction {
                 .and_then(|node_ref| resolve_target_path(root, surface, node_ref)),
             monitor_focus: ctx.monitor_focus(),
             bar_edge: ctx.bar_edge(),
+            dragged_fraction: ctx.dragged_fraction(),
         }
     }
 
@@ -61,6 +63,14 @@ impl ResolvedInteraction {
         self.active
             .as_ref()
             .is_some_and(|active_path| active_path.starts_with(path))
+    }
+
+    /// How far along its range the slider at `path` is dragged, if it is the pressed node and a
+    /// drag is on.
+    #[must_use]
+    pub(crate) fn dragged_fraction(&self, path: &NodePath) -> Option<f32> {
+        let pressed = self.active.as_ref() == Some(path);
+        self.dragged_fraction.filter(|_| pressed)
     }
 
     /// Whether `path` is exactly the focused node (focus never bubbles).

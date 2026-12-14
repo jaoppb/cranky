@@ -1,5 +1,6 @@
 //! `VNodeKind`: what a node is (flex, grid, text, progress, rect, image or embedded module) and the
 //! data specific to that kind.
+use super::slider::SliderSpec;
 use super::tag::TextContent;
 use super::vnode::VNode;
 use crate::styling::domain::{Orientation, ProgressValue};
@@ -32,7 +33,7 @@ pub enum VNodeKind {
         #[serde(default)]
         text: TextContent,
     },
-    /// A progress bar.
+    /// A progress bar, or a slider, which is one that takes pointer input.
     #[serde(rename = "progress")]
     Progress {
         /// How full the bar is.
@@ -41,6 +42,9 @@ pub enum VNodeKind {
         /// Which way the bar fills.
         #[serde(default)]
         orientation: Orientation,
+        /// Set when the bar is a slider: its range and what it calls on a change.
+        #[serde(default)]
+        slider: Option<SliderSpec>,
     },
     /// A plain rectangle.
     #[serde(rename = "rect")]

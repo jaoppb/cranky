@@ -233,3 +233,47 @@ fn an_edge_with_no_argument_never_matches_and_warns() {
     );
     assert!(logs.contains("WARN"), "{logs}");
 }
+
+#[test]
+fn a_slider_part_is_a_child_element_of_what_precedes_it() {
+    let owner = SelectorStep {
+        classes: vec!["volume".to_owned()],
+        ..SelectorStep::default()
+    };
+    for part in ["fill", "handle"] {
+        assert_eq!(
+            compiled(&format!(".volume::{part}")),
+            [expected(vec![
+                tag_step(part, Some(Combinator::Child)),
+                owner.clone()
+            ])]
+        );
+    }
+    assert_eq!(compiled(".volume::FILL"), compiled(".volume::fill"));
+}
+
+#[test]
+fn a_part_after_a_combinator_keeps_the_whole_chain() {
+    let [chain] = compiled(".panel .volume::handle").try_into().unwrap();
+    let panel_step = SelectorStep {
+        classes: vec!["panel".to_owned()],
+        combinator: None,
+        ..SelectorStep::default()
+    };
+    let volume = SelectorStep {
+        classes: vec!["volume".to_owned()],
+        combinator: Some(Combinator::Descendant),
+        ..SelectorStep::default()
+    };
+    let steps = vec![
+        tag_step("handle", Some(Combinator::Child)),
+        volume,
+        panel_step,
+    ];
+    assert_eq!(chain, expected(steps));
+}
+
+#[test]
+fn an_unknown_pseudo_element_selects_the_element_itself() {
+    assert_eq!(compiled(".volume::thumb"), compiled(".volume"));
+}

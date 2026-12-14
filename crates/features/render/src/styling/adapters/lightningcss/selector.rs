@@ -5,9 +5,13 @@ use crate::styling::domain::{Combinator, CompiledSelector, PseudoClass, Selector
 use cranky_primitives::Edge;
 use lightningcss::properties::custom::{Token, TokenList, TokenOrValue};
 use lightningcss::selector::{
-    Combinator as LightningCombinator, Component, PseudoClass as LightningPseudoClass, Selector,
+    Combinator as LightningCombinator, Component, PseudoClass as LightningPseudoClass,
+    PseudoElement, Selector,
 };
 use parcel_selectors::parser::NthType;
+
+/// The pseudo-elements a slider has, which the style sheet reaches as `::name`.
+const SLIDER_PARTS: [&str; 2] = ["fill", "handle"];
 
 const fn convert_combinator(comb: LightningCombinator) -> Option<Combinator> {
     match comb {
@@ -104,18 +108,43 @@ fn log_unknown_edge(argument: Option<&str>) {
 pub(crate) fn compile_selector(selector: &Selector<'_>) -> CompiledSelector {
     let mut steps = Vec::new();
     let mut current_step = SelectorStep::default();
+    let mut part = None;
 
     for component in selector.iter_raw_match_order() {
         if let Component::Combinator(comb) = component {
             current_step.combinator = convert_combinator(*comb);
             steps.push(std::mem::take(&mut current_step));
+        } else if let Component::PseudoElement(pseudo) = component {
+            part = part_name(pseudo);
         } else {
             compile_component(component, &mut current_step);
         }
     }
     steps.push(current_step);
+    if let Some(tag) = part {
+        steps.insert(0, part_step(tag));
+    }
 
     CompiledSelector { steps }
+}
+
+/// The part of a slider a `::fill` or `::handle` pseudo-element names, lower-cased.
+fn part_name(pseudo: &PseudoElement<'_>) -> Option<String> {
+    let PseudoElement::Custom { name } = pseudo else {
+        return None;
+    };
+    let lower = name.as_ref().to_ascii_lowercase();
+    SLIDER_PARTS.contains(&lower.as_str()).then_some(lower)
+}
+
+/// The step that selects the part `tag` of the element the steps after it select: the part is a
+/// child element of that tag, so `.volume::fill` is `.volume > fill`.
+fn part_step(tag: String) -> SelectorStep {
+    SelectorStep {
+        tag: Some(tag),
+        combinator: Some(Combinator::Child),
+        ..SelectorStep::default()
+    }
 }
 
 /// Adds what one component other than a combinator requires to `step`; components the

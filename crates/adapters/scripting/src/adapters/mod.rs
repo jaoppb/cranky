@@ -10,6 +10,8 @@ mod process_watch_parity_tests;
 pub mod rhai;
 mod shared;
 #[cfg(test)]
+mod slider_parity_tests;
+#[cfg(test)]
 mod test_support;
 
 use crate::ports::{ModuleError, ScriptEnginePort};

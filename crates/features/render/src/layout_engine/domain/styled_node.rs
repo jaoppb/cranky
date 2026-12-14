@@ -1,6 +1,7 @@
 //! The styled node tree that a layout pass consumes.
 
 use super::popup::{StyledPanel, StyledPopup};
+use super::styled_slider::StyledSlider;
 use crate::styling::domain::{ComputedStyle, Orientation, ProgressValue};
 use crate::vdom::domain::{ClickHandlers, NodeKey, NodePath, TextContent, UiAction};
 use cranky_primitives::geometry::Size;
@@ -82,6 +83,8 @@ pub enum StyledNode {
         value: ProgressValue,
         /// Axis along which the bar fills.
         orientation: Orientation,
+        /// Set when the bar is a slider: its range, call and the style of its parts.
+        slider: Option<Box<StyledSlider>>,
         /// Resolved CSS for this node.
         style: ComputedStyle,
         /// Actions to run per pointer button when the node is clicked.
@@ -213,6 +216,34 @@ impl StyledNode {
             | Self::Rect { style, .. }
             | Self::Image { style, .. }
             | Self::Module { style, .. } => style,
+        }
+    }
+
+    /// The actions this node runs per pointer button, if it has any; an image has none.
+    #[must_use]
+    pub(crate) const fn on_click(&self) -> Option<&ClickHandlers> {
+        match self {
+            Self::Flex { on_click, .. }
+            | Self::Grid { on_click, .. }
+            | Self::Text { on_click, .. }
+            | Self::Progress { on_click, .. }
+            | Self::Rect { on_click, .. }
+            | Self::Module { on_click, .. } => on_click.as_ref(),
+            Self::Image { .. } => None,
+        }
+    }
+
+    /// The action this node runs on pointer motion over it, if it has one; an image has none.
+    #[must_use]
+    pub(crate) const fn on_hover(&self) -> Option<&UiAction> {
+        match self {
+            Self::Flex { on_hover, .. }
+            | Self::Grid { on_hover, .. }
+            | Self::Text { on_hover, .. }
+            | Self::Progress { on_hover, .. }
+            | Self::Rect { on_hover, .. }
+            | Self::Module { on_hover, .. } => on_hover.as_ref(),
+            Self::Image { .. } => None,
         }
     }
 

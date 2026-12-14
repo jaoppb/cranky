@@ -196,9 +196,7 @@ fn progress_node(node: &StyledNode, rect: Rect) -> Option<RenderNode> {
     let StyledNode::Progress {
         value,
         orientation,
-        style,
-        on_click,
-        on_hover,
+        slider,
         ..
     } = node
     else {
@@ -211,9 +209,10 @@ fn progress_node(node: &StyledNode, rect: Rect) -> Option<RenderNode> {
         rect,
         value: *value,
         orientation: *orientation,
-        style: style.clone(),
-        on_click: on_click.clone(),
-        on_hover: on_hover.clone(),
+        slider: slider.clone(),
+        style: node.style().clone(),
+        on_click: node.on_click().cloned(),
+        on_hover: node.on_hover().cloned(),
         tooltip: carried.tooltip,
         popup: carried.popup,
         panel: carried.panel,
