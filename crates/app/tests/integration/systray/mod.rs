@@ -41,6 +41,7 @@ pub(crate) fn cases() -> Vec<Case> {
         case!(systray::primary_of_a_menu_item_has_no_fallback),
         case!(systray::context_menu_falls_back_to_secondary_activate),
         case!(systray::context_menu_falls_back_to_activate_last),
+        case!(systray::ignores_an_action_for_an_untracked_item),
         case!(systray::reports_a_registered_host),
         case!(systray::drops_an_item_that_left_the_bus),
     ];
@@ -307,6 +308,13 @@ async fn context_menu_falls_back_to_activate_last() -> Outcome {
         Call::Activate(5, 6),
     ];
     tray.expect_only_calls(expected).await
+}
+
+/// An action for an id the tray does not track succeeds and reaches no item, not even the tracked one.
+async fn ignores_an_action_for_an_untracked_item() -> Outcome {
+    let mut tray = Tray::with_item().await?;
+    tray.trigger_untracked("ghost").await?;
+    tray.expect_only_calls(Vec::new()).await
 }
 
 async fn reports_a_registered_host() -> Outcome {

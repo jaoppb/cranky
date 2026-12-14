@@ -85,6 +85,15 @@ impl Tray {
             .context("trigger_action")
     }
 
+    /// Triggers an action on an item the tray does not track.
+    pub(crate) async fn trigger_untracked(&self, name: &str) -> Outcome {
+        let call = SystrayActionCall::new(SystrayActionName::Activate, Some(Position::new(1, 2)));
+        self.adapter
+            .trigger_action(&SystrayId::new(name), &call)
+            .await
+            .context("trigger_action on an untracked item")
+    }
+
     /// The next method the tray called on the item must be `expected`.
     pub(crate) async fn expect_call(&mut self, expected: Call) -> Outcome {
         let call = within("the item to be called", self.item.next_call())
