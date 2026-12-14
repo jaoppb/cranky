@@ -108,7 +108,12 @@ fn test_the_bar_shows_the_icon_for_the_third_the_level_is_in_and_the_percentage(
             let tree = render(engine, &hub_with(&[("DP-1", percent)]), &top_bar());
             assert_eq!(
                 texts(&tree),
-                [icon.to_string(), format!("{percent}%")],
+                [
+                    "-".to_string(),
+                    icon.to_string(),
+                    format!("{percent}%"),
+                    "+".to_string()
+                ],
                 "{engine}"
             );
         }
@@ -142,7 +147,7 @@ fn test_show_percentage_off_leaves_only_the_icon() {
         let hub = hub_with(&[("DP-1", 70)]);
         let module = widget_with((engine, off.clone()), &hub, &top_bar());
         let tree = render_in_bar(module.as_ref(), &top_bar());
-        assert_eq!(texts(&tree), ["󰃠"], "{engine}");
+        assert_eq!(texts(&tree), ["-", "󰃠", "+"], "{engine}");
     }
 }
 
@@ -152,6 +157,7 @@ fn test_a_vertical_bar_shows_only_the_icon_with_the_percentage_as_tooltip() {
         let hub = hub_with(&[("DP-1", 70)]);
         let tree = render(engine, &hub, &vertical_bar(Edge::Right));
         assert_eq!(texts(&tree), ["󰃠"], "{engine}");
+        assert_eq!(tree.children().len(), 1, "{engine}");
         assert_eq!(
             texts(tree.tooltip().expect("a tooltip")),
             ["70%"],
@@ -161,7 +167,7 @@ fn test_a_vertical_bar_shows_only_the_icon_with_the_percentage_as_tooltip() {
 }
 
 #[test]
-fn test_left_click_opens_the_popup_and_middle_and_right_step_up_and_down() {
+fn test_left_click_opens_the_popup_and_middle_and_right_do_nothing() {
     for engine in ENGINES {
         let tree = render(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
         let call = |button| click_call(&tree, button);
@@ -170,16 +176,37 @@ fn test_left_click_opens_the_popup_and_middle_and_right_step_up_and_down() {
             Some("toggle_popup"),
             "{engine}"
         );
-        assert_eq!(
-            call(PointerButton::Middle).as_deref(),
-            Some("step_up"),
-            "{engine}"
-        );
-        assert_eq!(
-            call(PointerButton::Right).as_deref(),
-            Some("step_down"),
-            "{engine}"
-        );
+        assert_eq!(call(PointerButton::Middle), None, "{engine}");
+        assert_eq!(call(PointerButton::Right), None, "{engine}");
+    }
+}
+
+/// Asserts `area` is a `button` showing `label` whose left click alone calls `function`.
+fn assert_area(area: Option<&VNode>, (label, function): (&str, &str), engine: &str) {
+    let area = area.expect("an area");
+    assert_eq!(texts(area), [label], "{engine}");
+    assert!(
+        format!("{:?}", area.class_names()).contains("button"),
+        "{engine}"
+    );
+    let call = |button| click_call(area, button);
+    assert_eq!(
+        call(PointerButton::Left).as_deref(),
+        Some(function),
+        "{engine}"
+    );
+    assert_eq!(call(PointerButton::Middle), None, "{engine}");
+    assert_eq!(call(PointerButton::Right), None, "{engine}");
+}
+
+#[test]
+fn test_the_minus_and_plus_areas_surround_the_item_and_step_on_left_click() {
+    for engine in ENGINES {
+        let tree = render(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
+        let kids = tree.children();
+        assert_eq!(kids.len(), 4, "{engine}");
+        assert_area(kids.first(), ("-", "step_down"), engine);
+        assert_area(kids.last(), ("+", "step_up"), engine);
     }
 }
 

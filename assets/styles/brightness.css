@@ -40,3 +40,7 @@ text {
     font-size: 16px;
     padding: 0px 6px;
 }
+
+.button:hover {
+    color: #bb9af7;
+}

@@ -179,13 +179,15 @@ fn render(monitor) {
         children.push(ui.text(#{ class: "label", text: percent_text(info.percent) }));
     }
 
+    // A horizontal bar has `-` and `+` areas around the item; a vertical one is too narrow.
+    if !vertical {
+        children.insert(0, ui.text(#{ class: "button", text: "-", on_click: #{ left: ui.action.script_call("step_down") } }));
+        children.push(ui.text(#{ class: "button", text: "+", on_click: #{ left: ui.action.script_call("step_up") } }));
+    }
+
     let node = #{
         class: "container",
-        on_click: #{
-            left: ui.action.script_call("toggle_popup"),
-            middle: ui.action.script_call("step_up"),
-            right: ui.action.script_call("step_down")
-        },
+        on_click: #{ left: ui.action.script_call("toggle_popup") },
         on_scroll: ui.action.script_call("scrolled"),
         children: children
     };
