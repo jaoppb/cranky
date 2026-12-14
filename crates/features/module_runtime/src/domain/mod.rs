@@ -4,6 +4,7 @@ pub mod change;
 pub mod identity;
 pub mod pointer_handler;
 pub mod render_pipeline;
+pub mod scroll;
 
 pub(crate) use change::Change;
 pub(crate) use identity::ModuleIdentity;

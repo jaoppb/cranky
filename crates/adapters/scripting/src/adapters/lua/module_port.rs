@@ -15,11 +15,11 @@ use cranky_config::domain::ModuleConfig;
 use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_module_runtime::ports::{
-    AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext,
+    AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext, ScriptArg,
 };
 use cranky_primitives::{MonitorId, ScriptMonitorInfo};
 use cranky_render::vdom::domain::VNode;
-use mlua::Lua;
+use mlua::{IntoLua, Lua};
 use std::sync::MutexGuard;
 use std::time::Instant;
 
@@ -122,7 +122,7 @@ impl AnyModulePort for LuaModule {
     fn call_function_with_args(
         &mut self,
         name: &cranky_primitives::FunctionName,
-        args: &[&str],
+        args: &[ScriptArg],
     ) -> Result<(), ModuleInitError> {
         let res = {
             let lua = self.locked_state();
@@ -130,7 +130,7 @@ impl AnyModulePort for LuaModule {
 
             let call_res = globals
                 .get::<mlua::Function>(name.as_str())
-                .map(|func| call_with_first_arg(&func, args));
+                .map(|func| call_with_args(&lua, &func, args));
             drop(globals);
             drop(lua);
             call_res
@@ -166,10 +166,16 @@ fn log_bar_failed(module: &str, error: &mlua::Error) {
     tracing::error!(module = %module, err = ?error, "Failed to set the Lua `bar` global");
 }
 
-/// Calls `func` with the first of `args`, or with no argument when `args` is empty.
-fn call_with_first_arg(func: &mlua::Function, args: &[&str]) -> mlua::Result<()> {
-    args.first()
-        .map_or_else(|| func.call::<()>(()), |arg0| func.call::<()>(*arg0))
+/// Calls `func` with `args`, as a string for each text and a number for each number.
+fn call_with_args(lua: &Lua, func: &mlua::Function, args: &[ScriptArg]) -> mlua::Result<()> {
+    let values = args
+        .iter()
+        .map(|arg| match arg {
+            ScriptArg::Text(text) => text.as_str().into_lua(lua),
+            ScriptArg::Number(number) => number.into_lua(lua),
+        })
+        .collect::<mlua::Result<mlua::MultiValue>>()?;
+    func.call::<()>(values)
 }
 
 /// Logs a refresh of `changed` starting.

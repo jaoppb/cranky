@@ -33,6 +33,7 @@ impl ElementSelectors {
 pub struct Interactions {
     on_click: Option<ClickHandlers>,
     on_hover: Option<UiAction>,
+    on_scroll: Option<UiAction>,
     tooltip: Option<Box<VNode>>,
 }
 
@@ -47,8 +48,16 @@ impl Interactions {
         Self {
             on_click,
             on_hover,
+            on_scroll: None,
             tooltip,
         }
+    }
+
+    /// These interactions also running `action` on a scroll.
+    #[must_use]
+    pub fn with_scroll(mut self, action: Option<UiAction>) -> Self {
+        self.on_scroll = action;
+        self
     }
 
     /// The tooltip alone, for an element kind that reacts to no click or hover (an image).
@@ -102,6 +111,7 @@ impl VNode {
             class: selectors.class,
             on_click: interactions.on_click,
             on_hover: interactions.on_hover,
+            on_scroll: interactions.on_scroll,
             tooltip: interactions.tooltip,
             popup: None,
             panel: None,

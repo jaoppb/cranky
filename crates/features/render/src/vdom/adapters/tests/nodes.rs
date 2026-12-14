@@ -69,7 +69,7 @@ fn a_key_change_dirties_the_props_without_naming_a_changed_prop() {
 }
 
 #[test]
-fn a_click_or_hover_change_is_a_handlers_change() {
+fn a_click_hover_or_scroll_change_is_a_handlers_change() {
     let old = text("a");
     let mut on_click = ClickHandlers::new();
     on_click.insert(PointerButton::Left, UiAction::Exec("run".to_string()));
@@ -77,6 +77,7 @@ fn a_click_or_hover_change_is_a_handlers_change() {
     for interactions in [
         Interactions::new(Some(on_click), None, None),
         Interactions::new(None, hover, None),
+        Interactions::default().with_scroll(Some(UiAction::Exec("scroll".to_string()))),
     ] {
         let new = styled("a", ElementSelectors::default(), interactions);
         let change = PropsChange {

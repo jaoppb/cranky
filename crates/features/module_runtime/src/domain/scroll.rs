@@ -1,0 +1,289 @@
+//! Routes a scroll to the element under the pointer: the wheel event carries no position, so the
+//! handler keeps the last one the pointer had on each surface.
+use super::pointer_handler::{PointerAction, PointerHandler, PointerOutcome, PointerTarget};
+use crate::domain::Change;
+use crate::ports::ScriptArg;
+use cranky_events::core::{PointerEvent, ScrollAxis, ScrollDelta, SurfaceKind};
+use cranky_primitives::geometry::Position;
+use cranky_primitives::{FunctionName, MonitorId};
+use cranky_render::vdom::domain::UiAction;
+
+/// The call of a script function for one scroll: which function, on which monitor, and how far
+/// the wheel moved along which axis.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct ScrollCall {
+    function: FunctionName,
+    monitor: MonitorId,
+    axis: ScrollAxis,
+    amount: ScrollDelta,
+}
+
+impl ScrollCall {
+    /// The function the scroll calls.
+    #[must_use]
+    pub(crate) const fn function(&self) -> &FunctionName {
+        &self.function
+    }
+
+    /// What the function receives: the monitor id, the axis name and the signed amount.
+    #[must_use]
+    pub(crate) fn args(&self) -> [ScriptArg; 3] {
+        let axis = match self.axis {
+            ScrollAxis::Horizontal => "horizontal",
+            ScrollAxis::Vertical => "vertical",
+        };
+        [
+            ScriptArg::text(self.monitor.as_str()),
+            ScriptArg::text(axis),
+            ScriptArg::Number(self.amount.value()),
+        ]
+    }
+}
+
+/// The script function the nearest element at `pos` of the target's tree runs on a scroll, if it
+/// is a script call.
+fn scroll_handler(target: PointerTarget<'_>, pos: Position) -> Option<&FunctionName> {
+    let hit = target.tree().hit_test(pos);
+    let handler = hit
+        .iter()
+        .rev()
+        .find_map(|node| node.on_click().and_then(|handlers| handlers.scroll()))?;
+    match handler {
+        UiAction::ScriptCall(function) => Some(function),
+        _ => None,
+    }
+}
+
+impl PointerHandler {
+    /// Keeps where the pointer is on a surface as `event` moves it, and forgets it when it leaves.
+    pub(crate) fn track_position(&mut self, monitor_id: &MonitorId, event: &PointerEvent) {
+        match event {
+            PointerEvent::PointerMotion { surface, pos } => {
+                self.remember_position((monitor_id, *surface), *pos);
+            }
+            PointerEvent::PointerLeave { surface } => {
+                self.last_positions.remove(&(monitor_id.clone(), *surface));
+            }
+            _ => {}
+        }
+    }
+
+    /// Remembers that the pointer is at `pos` on the surface `spot` names, a monitor and a kind.
+    pub(crate) fn remember_position(&mut self, spot: (&MonitorId, SurfaceKind), pos: Position) {
+        self.last_positions.insert((spot.0.clone(), spot.1), pos);
+    }
+
+    /// What a scroll `event` does: the call of the nearest element under the last pointer
+    /// position on its surface that has an `on_scroll`. No call when the pointer has not been seen
+    /// on the surface, no element handles a scroll, or the handler is not a script call. It never
+    /// changes the pointer state.
+    pub(crate) fn scroll_outcome(
+        &self,
+        event: &PointerEvent,
+        target: PointerTarget<'_>,
+    ) -> PointerOutcome {
+        let PointerEvent::Scroll {
+            surface,
+            axis,
+            amount,
+        } = event
+        else {
+            return PointerOutcome::empty();
+        };
+        let monitor_id = target.monitor_id();
+        let position = self.last_positions.get(&(monitor_id.clone(), *surface));
+        let Some(function) = position.and_then(|pos| scroll_handler(target, *pos)) else {
+            return PointerOutcome::empty();
+        };
+        let call = ScrollCall {
+            function: function.clone(),
+            monitor: monitor_id.clone(),
+            axis: *axis,
+            amount: *amount,
+        };
+        PointerOutcome::new(vec![PointerAction::ScrollCall(call)], Change::Unchanged)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::pointer_handler::PointerOutcome;
+    use cranky_events::core::PointerEvent;
+    use cranky_primitives::FunctionName;
+    use cranky_primitives::geometry::{Rect, Size};
+    use cranky_render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
+    use cranky_render::styling::domain::ComputedStyle;
+    use cranky_render::vdom::domain::ClickHandlers;
+
+    /// The handlers of an element whose scroll action is `action`.
+    fn scrolling(action: UiAction) -> ClickHandlers {
+        ClickHandlers::new().with_scroll(action)
+    }
+
+    /// A 10x10 rect at (5, 5) with the scroll action `action`.
+    fn child(action: Option<UiAction>) -> RenderNode {
+        RenderNode::Rect {
+            path: NodePath::new(SurfaceSpace::Bar, vec![0]),
+            node_key: None,
+            rect: Rect::new(Position::new(5, 5), Size::new(10, 10)),
+            style: ComputedStyle::default(),
+            on_click: action.map(scrolling),
+            on_hover: None,
+            tooltip: None,
+            popup: None,
+            panel: None,
+        }
+    }
+
+    /// A 50x20 flex at the origin holding the rect, each with its own scroll action, where `None`
+    /// means it has none.
+    fn tree(outer: Option<UiAction>, inner: Option<UiAction>) -> RenderNode {
+        RenderNode::Flex {
+            path: NodePath::root_in(SurfaceSpace::Bar),
+            node_key: None,
+            rect: Rect::new(Position::new(0, 0), Size::new(50, 20)),
+            style: ComputedStyle::default(),
+            on_click: outer.map(scrolling),
+            on_hover: None,
+            tooltip: None,
+            popup: None,
+            panel: None,
+            children: vec![child(inner)],
+        }
+    }
+
+    fn call(name: &str) -> UiAction {
+        UiAction::ScriptCall(FunctionName::new(name))
+    }
+
+    fn dp1() -> MonitorId {
+        MonitorId::new("DP-1")
+    }
+
+    fn motion(surface: SurfaceKind, x: i32, y: i32) -> PointerEvent {
+        PointerEvent::PointerMotion {
+            surface,
+            pos: Position::new(x, y),
+        }
+    }
+
+    fn scroll(surface: SurfaceKind, amount: f64) -> PointerEvent {
+        PointerEvent::Scroll {
+            surface,
+            axis: ScrollAxis::Vertical,
+            amount: ScrollDelta::new(amount),
+        }
+    }
+
+    /// The outcome of `events` in order against `tree` on DP-1, the last one's.
+    fn run(tree: &RenderNode, events: &[PointerEvent]) -> PointerOutcome {
+        let monitor = dp1();
+        let mut handler = PointerHandler::new();
+        let mut outcome = PointerOutcome::empty();
+        for event in events {
+            outcome = handler.handle_event(event, PointerTarget::new(&monitor, tree));
+        }
+        outcome
+    }
+
+    fn scroll_call(name: &str, amount: f64) -> PointerAction {
+        PointerAction::ScrollCall(ScrollCall {
+            function: FunctionName::new(name),
+            monitor: dp1(),
+            axis: ScrollAxis::Vertical,
+            amount: ScrollDelta::new(amount),
+        })
+    }
+
+    /// A scroll runs the handler of the element under the last pointer position, with the
+    /// monitor, the axis and the signed amount, and asks for no render of its own.
+    #[test]
+    fn a_scroll_calls_the_handler_under_the_last_pointer_position() {
+        let tree = tree(Some(call("outer")), Some(call("inner")));
+        let events = [
+            motion(SurfaceKind::Bar, 8, 8),
+            scroll(SurfaceKind::Bar, -15.0),
+        ];
+        let outcome = run(&tree, &events);
+        assert_eq!(outcome.actions(), [scroll_call("inner", -15.0)]);
+        assert!(!outcome.has_state_changed());
+    }
+
+    /// An element without a handler passes the scroll to the nearest ancestor that has one, and
+    /// the pointer moving elsewhere moves the target.
+    #[test]
+    fn a_scroll_bubbles_to_the_nearest_ancestor_with_a_handler() {
+        let tree = tree(Some(call("outer")), None);
+        let inside = [
+            motion(SurfaceKind::Bar, 8, 8),
+            scroll(SurfaceKind::Bar, 1.0),
+        ];
+        assert_eq!(run(&tree, &inside).actions(), [scroll_call("outer", 1.0)]);
+        let elsewhere = [
+            motion(SurfaceKind::Bar, 40, 15),
+            scroll(SurfaceKind::Bar, 1.0),
+        ];
+        assert_eq!(
+            run(&tree, &elsewhere).actions(),
+            [scroll_call("outer", 1.0)]
+        );
+        let outside = [
+            motion(SurfaceKind::Bar, 90, 90),
+            scroll(SurfaceKind::Bar, 1.0),
+        ];
+        assert_eq!(run(&tree, &outside).actions(), []);
+    }
+
+    /// Elements with no scroll handler ignore the scroll, as before: no call at all.
+    #[test]
+    fn a_scroll_over_elements_without_a_handler_is_ignored() {
+        let tree = tree(None, None);
+        let events = [
+            motion(SurfaceKind::Bar, 8, 8),
+            scroll(SurfaceKind::Bar, 1.0),
+        ];
+        assert_eq!(run(&tree, &events).actions(), []);
+    }
+
+    /// Without a pointer position known for the surface, or after the pointer left it, there is
+    /// no element to scroll.
+    #[test]
+    fn a_scroll_without_a_known_pointer_position_is_ignored() {
+        let tree = tree(Some(call("outer")), None);
+        assert_eq!(run(&tree, &[scroll(SurfaceKind::Bar, 1.0)]).actions(), []);
+        let on_popup = [
+            motion(SurfaceKind::Popup, 8, 8),
+            scroll(SurfaceKind::Bar, 1.0),
+        ];
+        assert_eq!(run(&tree, &on_popup).actions(), []);
+        let left = [
+            motion(SurfaceKind::Bar, 8, 8),
+            PointerEvent::PointerLeave {
+                surface: SurfaceKind::Bar,
+            },
+            scroll(SurfaceKind::Bar, 1.0),
+        ];
+        assert_eq!(run(&tree, &left).actions(), []);
+    }
+
+    /// Only a script call can handle a scroll; any other action is ignored.
+    #[test]
+    fn a_scroll_handler_that_is_not_a_script_call_is_ignored() {
+        let tree = tree(Some(UiAction::Exec("true".to_string())), None);
+        let events = [
+            motion(SurfaceKind::Bar, 8, 8),
+            scroll(SurfaceKind::Bar, 1.0),
+        ];
+        assert_eq!(run(&tree, &events).actions(), []);
+    }
+
+    /// The position of a monitor that went away is dropped with it.
+    #[test]
+    fn retaining_monitors_forgets_the_positions_of_the_others() {
+        let mut handler = PointerHandler::new();
+        handler.remember_position((&dp1(), SurfaceKind::Bar), Position::new(1, 1));
+        handler.retain_monitors(&std::collections::HashSet::new());
+        assert!(handler.last_positions.is_empty());
+    }
+}

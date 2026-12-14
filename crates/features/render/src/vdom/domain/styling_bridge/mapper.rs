@@ -86,7 +86,7 @@ impl NodeShell {
             path: path.clone(),
             node_key: vnode.key().cloned(),
             style,
-            on_click: vnode.on_click().cloned(),
+            on_click: with_scroll(vnode.on_click(), vnode.on_scroll()),
             on_hover: vnode.on_hover().cloned(),
             tooltip,
             popup,
@@ -238,12 +238,26 @@ fn bar_pseudo_classes(edge: Option<Edge>) -> Vec<PseudoClass> {
     vec![orientation, PseudoClass::Edge(edge)]
 }
 
+/// The click handlers of a node together with its scroll action: `None` when it has neither.
+fn with_scroll(click: Option<&ClickHandlers>, scroll: Option<&UiAction>) -> Option<ClickHandlers> {
+    let Some(action) = scroll else {
+        return click.cloned();
+    };
+    Some(
+        click
+            .cloned()
+            .unwrap_or_default()
+            .with_scroll(action.clone()),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::vdom::domain::{
         ElementSelectors, InteractedNodes, InteractionContext, Interactions, NodeRef, VNode,
     };
+    use cranky_events::core::PointerButton;
     use cranky_primitives::MonitorFocus;
 
     /// `ResolvedInteraction::resolve` only needs to walk the tree when an
@@ -255,6 +269,20 @@ mod tests {
             ElementSelectors::default(),
             Interactions::default(),
         )
+    }
+
+    #[test]
+    fn test_a_scroll_action_rides_with_the_click_handlers() {
+        let scroll = UiAction::Exec("scroll".to_string());
+        let click = ClickHandlers::from_single(UiAction::Exec("click".to_string()));
+        assert_eq!(with_scroll(None, None), None);
+        assert_eq!(with_scroll(Some(&click), None), Some(click.clone()));
+        let alone = with_scroll(None, Some(&scroll)).unwrap();
+        assert_eq!(alone.scroll(), Some(&scroll));
+        assert_eq!(alone.get(PointerButton::Left), None);
+        let both = with_scroll(Some(&click), Some(&scroll)).unwrap();
+        assert_eq!(both.scroll(), Some(&scroll));
+        assert!(both.get(PointerButton::Left).is_some());
     }
 
     #[test]

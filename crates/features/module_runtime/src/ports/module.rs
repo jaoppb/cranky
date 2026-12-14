@@ -5,6 +5,23 @@ use async_trait::async_trait;
 use cranky_config::domain::ModuleConfig;
 use cranky_events::signals::{SignalHub, SignalKind};
 
+/// One argument the runtime passes to a script function it calls.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ScriptArg {
+    /// A string, such as a monitor id.
+    Text(String),
+    /// A real number, such as a scroll amount.
+    Number(f64),
+}
+
+impl ScriptArg {
+    /// A text argument.
+    #[must_use]
+    pub fn text(value: impl Into<String>) -> Self {
+        Self::Text(value.into())
+    }
+}
+
 /// The interface the runtime drives every script module through; the Lua and Rhai adapters both
 /// implement it.
 #[async_trait]
@@ -44,7 +61,8 @@ pub trait AnyModulePort: Send + Sync {
         self.call_function_with_args(name, &[])
     }
 
-    /// Invoke a named function on the script with string arguments (e.g. monitor name).
+    /// Invoke a named function on the script with `args` (e.g. the monitor name). A script that
+    /// defines the function without parameters is called without them.
     ///
     /// # Errors
     ///
@@ -52,7 +70,7 @@ pub trait AnyModulePort: Send + Sync {
     fn call_function_with_args(
         &mut self,
         name: &cranky_primitives::FunctionName,
-        args: &[&str],
+        args: &[ScriptArg],
     ) -> Result<(), ModuleInitError>;
 
     /// The bar commands the script queued with `sys.bar` since the last call, in order, leaving

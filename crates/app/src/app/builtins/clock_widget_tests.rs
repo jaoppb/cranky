@@ -3,6 +3,7 @@
 
 use super::tests::{get_test_env, init_builtin, refresh_time, render_on};
 use super::*;
+use cranky_module_runtime::ports::ScriptArg;
 use cranky_primitives::{FunctionName, ModuleOptions};
 use cranky_render::vdom::domain::{NodeTag, VNodeKind};
 use cranky_test_utils::TestHome;
@@ -124,6 +125,13 @@ fn assert_dismiss_reopen_and_close(clock_mod: &mut dyn AnyModulePort, engine_nam
     }
 }
 
+/// Calls the script function `name` of `module` for DP-1.
+fn call_on_dp1(module: &mut dyn AnyModulePort, name: &str) {
+    module
+        .call_function_with_args(&FunctionName::new(name), &[ScriptArg::text("DP-1")])
+        .unwrap_or_else(|error| panic!("Failed to call {name} for DP-1: {error}"));
+}
+
 #[test]
 fn test_clock_popup_multi_monitor_isolation() {
     let env = get_test_env();
@@ -132,9 +140,7 @@ fn test_clock_popup_multi_monitor_isolation() {
         let mut clock_mod = noon_clock(&env, engine_name);
 
         // Multi-monitor per-monitor popup test
-        clock_mod
-            .call_function_with_args(&FunctionName::new("toggle_popup"), &["DP-1"])
-            .expect("Failed to call toggle_popup for DP-1");
+        call_on_dp1(clock_mod.as_mut(), "toggle_popup");
         let node_dp1 = render_on(clock_mod.as_ref(), "DP-1");
         let node_dp2 = render_on(clock_mod.as_ref(), "DP-2");
         assert!(
@@ -147,9 +153,7 @@ fn test_clock_popup_multi_monitor_isolation() {
         );
 
         // Dismiss DP-1
-        clock_mod
-            .call_function_with_args(&FunctionName::new("on_popup_dismiss"), &["DP-1"])
-            .expect("Failed to call on_popup_dismiss for DP-1");
+        call_on_dp1(clock_mod.as_mut(), "on_popup_dismiss");
         let node_dp1_dismissed = render_on(clock_mod.as_ref(), "DP-1");
         assert!(
             node_dp1_dismissed.popup().is_none(),

@@ -2,7 +2,9 @@
 //! the actions it triggers call, send and log.
 use super::fixture::{ChannelEventLoop, Wiring, hub_with_dp1, wired_event_loop};
 use crate::test_support::{PortLog, RecordingModulePort};
-use cranky_events::core::{PointerButton, PointerEvent, SurfaceKind, SurfaceLifecycleEvent};
+use cranky_events::core::{
+    PointerButton, PointerEvent, ScrollAxis, ScrollDelta, SurfaceKind, SurfaceLifecycleEvent,
+};
 use cranky_events::signals::SignalKind;
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::{FunctionName, MonitorId};
@@ -172,4 +174,39 @@ fn a_ui_action_is_sent_to_the_ui_and_changes_nothing() {
     let sent: Vec<UiCommand> = wiring.sent.ui_commands.try_iter().collect();
     assert_eq!(sent, [UiCommand::Exec("notify-send hi".to_string())]);
     assert_eq!(*log.lock().unwrap(), PortLog::default());
+}
+
+/// A port whose 10x10 bar text calls `scroll` when scrolled.
+fn scrolling_port() -> RecordingModulePort {
+    let action = Some(call("scroll"));
+    let bar = VNode::new_text(
+        TextContent::new("bar".to_string()),
+        ElementSelectors::default(),
+        Interactions::default().with_scroll(action),
+    );
+    RecordingModulePort::new(bar, vec![])
+}
+
+/// A scroll over the element under the pointer calls its function with the monitor, the axis and
+/// the signed amount, on the surface the scroll happened on.
+#[test]
+fn a_scroll_calls_the_script_with_the_monitor_the_axis_and_the_amount() {
+    let port = scrolling_port();
+    let log = port.log();
+    let (mut event_loop, _wiring) = wired_event_loop(port, hub_with_dp1(1.0));
+    event_loop.render_all_monitors(&mut HashMap::<MonitorId, TaffyLayoutAdapter>::new());
+    let motion = PointerEvent::PointerMotion {
+        surface: SurfaceKind::Bar,
+        pos: Position::new(2, 2),
+    };
+    event_loop.handle_pointer_event(&dp1(), &motion);
+    let scroll = PointerEvent::Scroll {
+        surface: SurfaceKind::Bar,
+        axis: ScrollAxis::Horizontal,
+        amount: ScrollDelta::new(-2.5),
+    };
+    assert!(event_loop.handle_pointer_event(&dp1(), &scroll));
+    let calls = log.lock().unwrap().take_calls();
+    let args = ["DP-1", "horizontal", "-2.5"].map(str::to_string).to_vec();
+    assert_eq!(calls, [("scroll".to_string(), args)]);
 }

@@ -116,9 +116,11 @@ fn props_patch(nodes: NodePair<'_>, attached: AttachedPatches, kind_patch: Patch
     }
 }
 
-/// Whether the node's click or hover action changed.
+/// Whether the node's click, hover or scroll action changed.
 fn handlers_changed(nodes: NodePair<'_>) -> bool {
-    nodes.old.on_click() != nodes.new.on_click() || nodes.old.on_hover() != nodes.new.on_hover()
+    nodes.old.on_click() != nodes.new.on_click()
+        || nodes.old.on_hover() != nodes.new.on_hover()
+        || nodes.old.on_scroll() != nodes.new.on_scroll()
 }
 
 impl VdomDiffPort for DefaultVdomDiffAdapter {

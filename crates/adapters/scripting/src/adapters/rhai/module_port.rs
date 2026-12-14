@@ -13,7 +13,9 @@ use crate::adapters::shared::render::{
 };
 use cranky_config::domain::ModuleConfig;
 use cranky_events::signals::{SignalHub, SignalKind};
-use cranky_module_runtime::ports::{AnyModulePort, InitContext, ModuleInitError, RenderContext};
+use cranky_module_runtime::ports::{
+    AnyModulePort, InitContext, ModuleInitError, RenderContext, ScriptArg,
+};
 use cranky_primitives::{MonitorId, ScriptMonitorInfo};
 use cranky_render::vdom::domain::VNode;
 use rhai::{Dynamic, Engine, EvalAltResult, Scope};
@@ -92,13 +94,12 @@ impl AnyModulePort for RhaiModule {
     fn call_function_with_args(
         &mut self,
         name: &cranky_primitives::FunctionName,
-        args: &[&str],
+        args: &[ScriptArg],
     ) -> Result<(), ModuleInitError> {
         let res = {
             let (mut scope, engine) = self.locked_state();
             let mut script = RhaiScript::new(&engine, &mut scope, &self.ast);
-            let call_res =
-                call_with_first_argument(&mut script, name.as_str(), args.first().copied());
+            let call_res = call_with_args(&mut script, name.as_str(), args);
             drop(scope);
             drop(engine);
             call_res
@@ -134,23 +135,33 @@ impl RhaiModule {
     }
 }
 
-/// Calls the script function `name` with `first_arg` as a string when given, and without
-/// arguments when there is none or the script defines `name` only without one.
-fn call_with_first_argument(
+/// Calls the script function `name` with `args`, and with fewer of them, down to none, when the
+/// script defines `name` for fewer parameters.
+fn call_with_args(
     script: &mut RhaiScript<'_>,
     name: &str,
-    first_arg: Option<&str>,
+    args: &[ScriptArg],
 ) -> Result<(), Box<EvalAltResult>> {
     let (engine, scope, ast) = script.parts();
-    let Some(first_arg) = first_arg else {
-        return engine.call_fn::<Dynamic>(scope, ast, name, ()).map(|_| ());
-    };
-    match engine.call_fn::<Dynamic>(scope, ast, name, (first_arg.to_string(),)) {
-        Ok(_) => Ok(()),
-        Err(error) if matches!(*error, EvalAltResult::ErrorFunctionNotFound(..)) => {
-            engine.call_fn::<Dynamic>(scope, ast, name, ()).map(|_| ())
+    let mut result = Ok(());
+    for count in (0..=args.len()).rev() {
+        let values: Vec<Dynamic> = args.iter().take(count).map(to_dynamic).collect();
+        result = engine
+            .call_fn::<Dynamic>(scope, ast, name, values)
+            .map(|_| ());
+        if !matches!(&result, Err(error) if matches!(**error, EvalAltResult::ErrorFunctionNotFound(..)))
+        {
+            break;
         }
-        Err(error) => Err(error),
+    }
+    result
+}
+
+/// The Rhai value of a script argument.
+fn to_dynamic(arg: &ScriptArg) -> Dynamic {
+    match arg {
+        ScriptArg::Text(text) => Dynamic::from(text.clone()),
+        ScriptArg::Number(number) => Dynamic::from_float(*number),
     }
 }
 

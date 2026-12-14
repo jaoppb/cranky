@@ -1,7 +1,8 @@
 //! Turns pointer events on a module into the actions to run and the hover, press and focus
 //! state to keep, per monitor.
+use super::scroll::ScrollCall;
 use crate::domain::Change;
-use cranky_events::core::{PointerButton, PointerEvent};
+use cranky_events::core::{PointerButton, PointerEvent, SurfaceKind};
 use cranky_primitives::geometry::Position;
 use cranky_primitives::{FunctionName, MonitorFocus, MonitorId};
 use cranky_render::layout_engine::domain::RenderNode;
@@ -41,6 +42,8 @@ pub(crate) struct PointerHandler {
     pub(crate) hovered: HashMap<MonitorId, NodeRef>,
     pub(crate) active: HashMap<MonitorId, NodeRef>,
     pub(crate) focused: HashMap<MonitorId, NodeRef>,
+    /// Where the pointer last was on each surface, which a scroll event does not carry.
+    pub(crate) last_positions: HashMap<(MonitorId, SurfaceKind), Position>,
 }
 
 impl PointerHandler {
@@ -91,6 +94,7 @@ impl PointerHandler {
         self.hovered.retain(|id, _| live.contains(id));
         self.active.retain(|id, _| live.contains(id));
         self.focused.retain(|id, _| live.contains(id));
+        self.last_positions.retain(|(id, _), _| live.contains(id));
     }
 }
 
@@ -112,9 +116,11 @@ pub(super) fn replace_node_ref(
     true
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum PointerAction {
     CallFunction(FunctionName, Option<MonitorId>),
+    /// Calls the script function of a scroll with the monitor, its axis and its amount.
+    ScrollCall(ScrollCall),
     SendUi(UiCommand),
     /// A bar command the actor sends as its own module, with the monitors already chosen.
     SendBar(BarCommand),
@@ -144,7 +150,7 @@ impl PointerAction {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct PointerOutcome {
     actions: Vec<PointerAction>,
     state_change: Change,
@@ -257,6 +263,7 @@ impl PointerHandler {
         event: &PointerEvent,
         target: PointerTarget<'_>,
     ) -> PointerOutcome {
+        self.track_position(target.monitor_id(), event);
         match event {
             PointerEvent::ButtonPress { pos, .. } => {
                 let state_changed = self.handle_button_press(target, *pos);
@@ -274,11 +281,12 @@ impl PointerHandler {
                 let (actions, state_changed) = self.handle_pointer_motion(target, *pos);
                 PointerOutcome::new(actions, Change::from(state_changed))
             }
+            PointerEvent::Scroll { .. } => self.scroll_outcome(event, target),
             PointerEvent::PointerLeave { .. } => {
                 let (actions, state_changed) = self.handle_pointer_leave(target.monitor_id());
                 PointerOutcome::new(actions, Change::from(state_changed))
             }
-            _ => PointerOutcome::empty(),
+            PointerEvent::PointerEnter { .. } => PointerOutcome::empty(),
         }
     }
 

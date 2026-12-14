@@ -95,9 +95,9 @@ impl ScrollDelta {
         Self(value)
     }
 
-    #[cfg(test)]
+    /// The distance as given, signed along its axis.
     #[must_use]
-    pub(crate) const fn value(self) -> f64 {
+    pub const fn value(self) -> f64 {
         self.0
     }
 }
