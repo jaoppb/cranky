@@ -4,7 +4,7 @@ use super::support::text_of;
 use crate::adapters::lua::LuaModule;
 use crate::adapters::test_support::hub_with_monitors;
 use cranky_config::domain::{Config, ModuleConfig};
-use cranky_module_runtime::ports::{AnyModulePort, ModuleInitError, ScriptArg};
+use cranky_module_runtime::ports::{AnyModulePort, ModuleInitError, ScriptArgs, ScriptCtx};
 use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::{FunctionName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::{NodeTag, ScriptNumber, ScriptValue, VNode};
@@ -103,24 +103,40 @@ fn test_lua_render_falls_back_to_an_empty_flex() {
 
 const CALL_SOURCE: &str = r#"
     received = "none"
-    function remember(value) received = tostring(value) end
+    function remember(ctx, value) received = ctx.event .. " " .. tostring(ctx.monitor) .. " " .. tostring(value) end
+    function plain() received = "plain" end
     function fail() error("broken call") end
     function render(monitor) return ui.text(received) end
 "#;
 
+fn click(monitor: &str, bound: &[ScriptValue]) -> ScriptArgs {
+    ScriptArgs::new(ScriptCtx::click(Some(&MonitorId::new(monitor))), bound)
+}
+
 #[test]
-fn test_lua_call_function_passes_its_arguments_to_the_function() {
+fn test_lua_call_function_passes_the_context_first_and_the_bound_values_after_it() {
     let mut module = init_module("calls", CALL_SOURCE).unwrap();
     let remember = FunctionName::new("remember");
+    let bound = [ScriptValue::Text("extra".to_owned())];
     module
-        .call_function_with_args(
-            &remember,
-            &[ScriptArg::text("DP-1"), ScriptArg::text("extra")],
-        )
+        .call_function_with_args(&remember, &click("DP-1", &bound))
         .unwrap();
-    assert_eq!(text_of(&module.render_on(&MonitorId::new("DP-1"))), "DP-1");
+    assert_eq!(
+        text_of(&module.render_on(&MonitorId::new("DP-1"))),
+        "click DP-1 extra"
+    );
     module.call_function(&remember).unwrap();
-    assert_eq!(text_of(&module.render_on(&MonitorId::new("DP-1"))), "nil");
+    assert_eq!(
+        text_of(&module.render_on(&MonitorId::new("DP-1"))),
+        "click nil nil"
+    );
+}
+
+#[test]
+fn test_lua_a_function_taking_no_parameters_still_runs() {
+    let mut module = init_module("calls", CALL_SOURCE).unwrap();
+    module.call_function(&FunctionName::new("plain")).unwrap();
+    assert_eq!(text_of(&module.render_on(&MonitorId::new("DP-1"))), "plain");
 }
 
 #[test]
@@ -128,7 +144,7 @@ fn test_lua_call_function_ignores_a_missing_function_and_reports_a_failing_one()
     let mut module = init_module("calls", CALL_SOURCE).unwrap();
     assert!(module.call_function(&FunctionName::new("missing")).is_ok());
     let Err(ModuleInitError::ScriptError(message)) =
-        module.call_function_with_args(&FunctionName::new("fail"), &[ScriptArg::text("x")])
+        module.call_function_with_args(&FunctionName::new("fail"), &click("DP-1", &[]))
     else {
         panic!("expected a script error");
     };
@@ -157,42 +173,39 @@ fn test_lua_refresh_survives_a_failed_sync() {
 
 const SCROLL_SOURCE: &str = r#"
     received = "none"
-    function on_scroll(monitor, axis, amount)
-        received = monitor .. " " .. axis .. " " .. tostring(amount)
+    function on_scroll(ctx)
+        received = ctx.event .. " " .. ctx.monitor .. " " .. ctx.axis .. " " .. tostring(ctx.amount)
     end
     function render(monitor) return ui.text(received) end
 "#;
 
 #[test]
-fn test_lua_call_function_passes_text_and_number_arguments() {
+fn test_lua_the_context_carries_the_scroll_fields() {
     let mut module = init_module("scroll", SCROLL_SOURCE).unwrap();
-    let args = [
-        ScriptArg::text("DP-1"),
-        ScriptArg::text("vertical"),
-        ScriptArg::Number(-15.0),
-    ];
+    let ctx = ScriptCtx::scroll(&MonitorId::new("DP-1"), "vertical", -15.0);
     module
-        .call_function_with_args(&FunctionName::new("on_scroll"), &args)
+        .call_function_with_args(&FunctionName::new("on_scroll"), &ScriptArgs::new(ctx, &[]))
         .unwrap();
     let text = text_of(&module.render_on(&MonitorId::new("DP-1")));
-    assert_eq!(text, "DP-1 vertical -15.0");
+    assert_eq!(text, "scroll DP-1 vertical -15.0");
 }
 
 #[test]
 fn test_lua_a_bound_integer_arrives_as_an_integer_and_a_float_as_a_float() {
     let source = r#"
         local received = "none"
-        function bound(whole, fraction, list)
+        function bound(ctx, whole, fraction, list)
             received = math.type(whole) .. " " .. math.type(fraction) .. " " .. math.type(list[1])
         end
         function render(monitor) return ui.text(received) end
     "#;
     let mut module = init_module("bound_types", source).unwrap();
-    let args = [
-        ScriptArg::Bound(ScriptValue::Integer(2)),
-        ScriptArg::Bound(ScriptValue::Number(ScriptNumber::new(2.5).unwrap())),
-        ScriptArg::Bound(ScriptValue::List(vec![ScriptValue::Integer(7)])),
+    let bound = [
+        ScriptValue::Integer(2),
+        ScriptValue::Number(ScriptNumber::new(2.5).unwrap()),
+        ScriptValue::List(vec![ScriptValue::Integer(7)]),
     ];
+    let args = click("DP-1", &bound);
     module
         .call_function_with_args(&FunctionName::new("bound"), &args)
         .unwrap();

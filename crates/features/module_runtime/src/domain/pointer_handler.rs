@@ -124,6 +124,8 @@ pub(super) fn replace_node_ref(
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum PointerAction {
     CallFunction(ScriptCall, Option<MonitorId>),
+    /// Calls the dismissal function of a popup or panel with a dismiss context for the monitor.
+    DismissCall(FunctionName, MonitorId),
     /// Calls the script function of a scroll with the monitor, its axis and its amount.
     ScrollCall(ScrollCall),
     /// Calls the `on_change` function of a slider with the monitor, its value and why it changed.
@@ -297,16 +299,16 @@ impl PointerHandler {
     ) -> PointerOutcome {
         match event {
             cranky_events::core::SurfaceLifecycleEvent::PopupDismissed => PointerOutcome::new(
-                vec![PointerAction::CallFunction(
-                    ScriptCall::new(FunctionName::new("on_popup_dismiss")),
-                    Some(monitor_id.clone()),
+                vec![PointerAction::DismissCall(
+                    FunctionName::new("on_popup_dismiss"),
+                    monitor_id.clone(),
                 )],
                 Change::Changed,
             ),
             cranky_events::core::SurfaceLifecycleEvent::PanelDismissed => PointerOutcome::new(
-                vec![PointerAction::CallFunction(
-                    ScriptCall::new(FunctionName::new("on_panel_dismiss")),
-                    Some(monitor_id.clone()),
+                vec![PointerAction::DismissCall(
+                    FunctionName::new("on_panel_dismiss"),
+                    monitor_id.clone(),
                 )],
                 Change::Changed,
             ),
@@ -871,9 +873,9 @@ mod tests_interaction {
         assert!(outcome.has_state_changed());
         assert_eq!(
             outcome.into_actions(),
-            vec![PointerAction::CallFunction(
-                FunctionName::new("on_popup_dismiss").into(),
-                Some(mon)
+            vec![PointerAction::DismissCall(
+                FunctionName::new("on_popup_dismiss"),
+                mon
             )]
         );
     }
@@ -889,9 +891,9 @@ mod tests_interaction {
         assert!(outcome.has_state_changed());
         assert_eq!(
             outcome.into_actions(),
-            vec![PointerAction::CallFunction(
-                FunctionName::new("on_panel_dismiss").into(),
-                Some(mon)
+            vec![PointerAction::DismissCall(
+                FunctionName::new("on_panel_dismiss"),
+                mon
             )]
         );
     }

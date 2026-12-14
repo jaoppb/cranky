@@ -130,7 +130,10 @@ fn a_dismissed_surface_forgets_only_its_own_tree_and_calls_its_handler() {
     let calls = log.lock().unwrap().take_calls();
     assert_eq!(
         calls,
-        [("on_panel_dismiss".to_string(), vec!["DP-1".to_string()])]
+        [(
+            "on_panel_dismiss".to_string(),
+            vec!["event=dismiss,monitor=DP-1".to_string()]
+        )]
     );
     assert!(logs.contains(
         "DEBUG cranky_module_runtime::adapters::event_loop::pointer: Received surface \
@@ -208,7 +211,9 @@ fn a_scroll_calls_the_script_with_the_monitor_the_axis_and_the_amount() {
     };
     assert!(event_loop.handle_pointer_event(&dp1(), &scroll));
     let calls = log.lock().unwrap().take_calls();
-    let args = ["DP-1", "horizontal", "-2.5"].map(str::to_string).to_vec();
+    let args = ["amount=-2.5,axis=horizontal,event=scroll,monitor=DP-1"]
+        .map(str::to_string)
+        .to_vec();
     assert_eq!(calls, [("scroll".to_string(), args)]);
 }
 
@@ -277,8 +282,12 @@ fn a_slider_press_drag_and_release_call_the_script_and_show_the_dragged_value() 
     assert!((shown_fraction(&event_loop) - 0.1).abs() < 1e-4);
 
     let calls = log.lock().unwrap().take_calls();
-    let drag = ["DP-1", "50", "drag"].map(str::to_string).to_vec();
-    let end = ["DP-1", "50", "end"].map(str::to_string).to_vec();
+    let drag = ["event=slider,monitor=DP-1,phase=drag,value=50"]
+        .map(str::to_string)
+        .to_vec();
+    let end = ["event=slider,monitor=DP-1,phase=end,value=50"]
+        .map(str::to_string)
+        .to_vec();
     assert_eq!(
         calls,
         [("changed".to_string(), drag), ("changed".to_string(), end)]

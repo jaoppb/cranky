@@ -1,12 +1,12 @@
 //! Module ports that render a fixed tree, and one that records what it was asked to do.
 
 use crate::ports::{
-    AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext, ScriptArg,
+    AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext, ScriptArgs,
 };
 use cranky_config::domain::ModuleConfig;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_primitives::{FunctionName, MonitorId};
-use cranky_render::vdom::domain::{BarCommand, VNode};
+use cranky_render::vdom::domain::{BarCommand, ScriptValue, VNode};
 
 /// A module port that renders a fixed tree and subscribes to fixed signals, and does nothing else.
 #[derive(Debug)]
@@ -58,7 +58,7 @@ impl AnyModulePort for TestModulePort {
     fn call_function_with_args(
         &mut self,
         _name: &FunctionName,
-        _args: &[ScriptArg],
+        _args: &ScriptArgs,
     ) -> Result<(), ModuleInitError> {
         Ok(())
     }
@@ -224,7 +224,7 @@ impl AnyModulePort for RecordingModulePort {
     fn call_function_with_args(
         &mut self,
         name: &FunctionName,
-        args: &[ScriptArg],
+        args: &ScriptArgs,
     ) -> Result<(), ModuleInitError> {
         record_call(&self.log, name, args);
         self.call_error
@@ -247,17 +247,27 @@ impl AnyModulePort for RecordingModulePort {
     }
 }
 
-/// Records in `log` the call of `name` with `args`.
-fn record_call(log: &std::sync::Mutex<PortLog>, name: &FunctionName, args: &[ScriptArg]) {
-    let args = args
+/// Records in `log` the call of `name` with `args`: the context as `key=value` pairs in key
+/// order, such as `event=click,monitor=DP-1`, then each bound value in its debug form.
+fn record_call(log: &std::sync::Mutex<PortLog>, name: &FunctionName, args: &ScriptArgs) {
+    let ScriptValue::Map(fields) = args.ctx().to_value() else {
+        return;
+    };
+    let ctx = fields
         .iter()
-        .map(|arg| match arg {
-            ScriptArg::Text(text) => text.clone(),
-            ScriptArg::Number(number) => number.to_string(),
-            ScriptArg::Bound(value) => format!("{value:?}"),
+        .map(|(key, value)| match value {
+            ScriptValue::Text(text) => format!("{key}={text}"),
+            ScriptValue::Number(number) => format!("{key}={}", number.value()),
+            other => format!("{key}={other:?}"),
         })
+        .collect::<Vec<_>>()
+        .join(",");
+    let recorded = std::iter::once(ctx)
+        .chain(args.bound().iter().map(|value| format!("{value:?}")))
         .collect();
-    locked(log).calls.push((name.as_str().to_string(), args));
+    locked(log)
+        .calls
+        .push((name.as_str().to_string(), recorded));
 }
 
 /// The guard of `log`, even when a holder panicked: a log stays readable across a panic.

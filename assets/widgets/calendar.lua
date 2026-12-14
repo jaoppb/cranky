@@ -56,7 +56,7 @@ function metadata()
 	}
 end
 
-function prev_month()
+function prev_month(_)
 	view_month = view_month - 1
 	if view_month < 1 then
 		view_month = 12
@@ -64,7 +64,7 @@ function prev_month()
 	end
 end
 
-function next_month()
+function next_month(_)
 	view_month = view_month + 1
 	if view_month > 12 then
 		view_month = 1
@@ -72,7 +72,7 @@ function next_month()
 	end
 end
 
-function reset_today()
+function reset_today(_)
 	view_year = today_year
 	view_month = today_month
 end

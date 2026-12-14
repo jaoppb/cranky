@@ -3,8 +3,8 @@
 
 use super::tests::{get_test_env, init_builtin, refresh_time, render_on};
 use super::*;
-use cranky_module_runtime::ports::ScriptArg;
-use cranky_primitives::{FunctionName, ModuleOptions};
+use cranky_module_runtime::ports::{ScriptArgs, ScriptCtx};
+use cranky_primitives::{FunctionName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::{NodeTag, VNodeKind};
 use cranky_test_utils::TestHome;
 
@@ -128,7 +128,10 @@ fn assert_dismiss_reopen_and_close(clock_mod: &mut dyn AnyModulePort, engine_nam
 /// Calls the script function `name` of `module` for DP-1.
 fn call_on_dp1(module: &mut dyn AnyModulePort, name: &str) {
     module
-        .call_function_with_args(&FunctionName::new(name), &[ScriptArg::text("DP-1")])
+        .call_function_with_args(
+            &FunctionName::new(name),
+            &ScriptArgs::new(ScriptCtx::click(Some(&MonitorId::new("DP-1"))), &[]),
+        )
         .unwrap_or_else(|error| panic!("Failed to call {name} for DP-1: {error}"));
 }
 

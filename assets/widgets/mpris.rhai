@@ -29,13 +29,13 @@ fn refresh() {
 }
 
 // ScriptCall callbacks for player cycling
-fn cycle_prev() {
+fn cycle_prev(ctx) {
     if player_list.len() <= 1 { return; }
     active_idx = active_idx - 1;
     if active_idx < 0 { active_idx = player_list.len() - 1; }
 }
 
-fn cycle_next() {
+fn cycle_next(ctx) {
     if player_list.len() <= 1 { return; }
     active_idx = active_idx + 1;
     if active_idx >= player_list.len() { active_idx = 0; }

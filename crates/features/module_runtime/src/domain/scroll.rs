@@ -3,7 +3,7 @@
 use super::pointer_handler::{PointerAction, PointerHandler, PointerOutcome, PointerTarget};
 use super::slider_input::{SliderTouch, WheelMove};
 use crate::domain::Change;
-use crate::ports::ScriptArg;
+use crate::ports::{ScriptArgs, ScriptCtx};
 use cranky_events::core::{PointerEvent, ScrollAxis, ScrollDelta, SurfaceKind};
 use cranky_primitives::geometry::Position;
 use cranky_primitives::{FunctionName, MonitorId};
@@ -26,19 +26,16 @@ impl ScrollCall {
         self.call.function()
     }
 
-    /// What the function receives: the values bound to the call, then the monitor id, the axis
-    /// name and the signed amount.
+    /// What the function receives: a scroll context with the monitor id, the axis name and the
+    /// signed amount, then the values bound to the call.
     #[must_use]
-    pub(crate) fn args(&self) -> Vec<ScriptArg> {
+    pub(crate) fn args(&self) -> ScriptArgs {
         let axis = match self.axis {
             ScrollAxis::Horizontal => "horizontal",
             ScrollAxis::Vertical => "vertical",
         };
-        let mut args = ScriptArg::bound(self.call.bound());
-        args.push(ScriptArg::text(self.monitor.as_str()));
-        args.push(ScriptArg::text(axis));
-        args.push(ScriptArg::Number(self.amount.value()));
-        args
+        let ctx = ScriptCtx::scroll(&self.monitor, axis, self.amount.value());
+        ScriptArgs::new(ctx, self.call.bound())
     }
 }
 
@@ -314,14 +311,8 @@ mod tests {
             axis: ScrollAxis::Horizontal,
             amount: ScrollDelta::new(2.5),
         };
-        assert_eq!(
-            call.args(),
-            [
-                ScriptArg::Bound(ScriptValue::Text("row".to_owned())),
-                ScriptArg::text("DP-1"),
-                ScriptArg::text("horizontal"),
-                ScriptArg::Number(2.5),
-            ]
-        );
+        let args = call.args();
+        assert_eq!(args.ctx(), &ScriptCtx::scroll(&dp1(), "horizontal", 2.5));
+        assert_eq!(args.bound(), [ScriptValue::Text("row".to_owned())]);
     }
 }

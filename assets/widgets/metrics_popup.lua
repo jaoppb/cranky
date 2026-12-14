@@ -22,7 +22,7 @@ local function current_sort()
 	return (state and state.config and state.config.process_sort) or "cpu"
 end
 
-function toggle_sort()
+function toggle_sort(_)
 	if current_sort() == "cpu" then
 		sort = "memory"
 	else

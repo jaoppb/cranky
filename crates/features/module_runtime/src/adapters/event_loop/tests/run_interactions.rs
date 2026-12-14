@@ -23,7 +23,10 @@ fn a_click_calls_the_script_then_refreshes_and_renders() {
         running.interact(MODULE, click());
         settle().await;
         let log = running.take();
-        let toggle = ("toggle".to_string(), vec!["DP-1".to_string()]);
+        let toggle = (
+            "toggle".to_string(),
+            vec!["event=click,monitor=DP-1".to_string()],
+        );
         assert_eq!(log.calls(), vec![toggle]);
         assert_eq!(refreshes_and_renders(&log), (vec![SUBS.to_vec()], 1));
     });
@@ -68,8 +71,8 @@ fn a_press_renders_and_a_dismissed_popup_calls_its_handler_and_renders() {
         running.interact(MODULE, dismissed);
         settle().await;
         let log = running.take();
-        let handler = ("on_popup_dismiss".to_string(), vec!["DP-1".to_string()]);
-        assert_eq!(log.calls(), vec![handler]);
+        let ctx = vec!["event=dismiss,monitor=DP-1".to_string()];
+        assert_eq!(log.calls(), [("on_popup_dismiss".to_string(), ctx)]);
         assert_eq!(refreshes_and_renders(&log), (vec![SUBS.to_vec()], 1));
     });
 }

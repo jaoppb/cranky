@@ -36,7 +36,8 @@ local function sync_process_watch()
 	sys.metrics.watch_processes(next(show_popups) ~= nil)
 end
 
-function toggle_popup(mon)
+function toggle_popup(ctx)
+	local mon = ctx.monitor
 	local key = (mon == nil) and "default" or get_monitor_key(mon)
 	if show_popups[key] then
 		show_popups[key] = nil
@@ -46,7 +47,8 @@ function toggle_popup(mon)
 	sync_process_watch()
 end
 
-function on_popup_dismiss(mon)
+function on_popup_dismiss(ctx)
+	local mon = ctx.monitor
 	if mon == nil or mon == "default" then
 		show_popups = {}
 	else

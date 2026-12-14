@@ -1,5 +1,5 @@
 //! The actions, `sys` functions and script helpers a Rhai script calls.
-use super::support::{call_error, init_module, render_body, text_of};
+use super::support::{init_module, plain_call_error, render_body, text_of};
 use crate::adapters::test_support::{file_appears, marker_path};
 use cranky_events::core::PointerButton;
 use cranky_events::state::systray::{SystrayActionName, SystrayId};
@@ -75,15 +75,15 @@ fn test_rhai_exec_outside_ui_action_runs_the_command() {
 fn test_rhai_assert_passes_on_true_and_fails_with_its_message() {
     let mut module = init_module(
         "asserts",
-        r#"fn pass() { assert(true); assert(true, "unused"); }
-           fn bare() { assert(false); }
-           fn message() { assert(false, "custom"); }"#,
+        r#"fn pass(ctx) { assert(true); assert(true, "unused"); }
+           fn bare(ctx) { assert(false); }
+           fn message(ctx) { assert(false, "custom"); }"#,
     );
     assert!(module.call_function(&FunctionName::new("pass")).is_ok());
-    let bare = call_error(&mut module, "bare", &[]);
+    let bare = plain_call_error(&mut module, "bare");
     assert!(bare.contains("Assertion failed in Rhai script"), "{bare}");
     assert!(!bare.contains("Assertion failed in Rhai script:"), "{bare}");
-    let message = call_error(&mut module, "message", &[]);
+    let message = plain_call_error(&mut module, "message");
     assert!(
         message.contains("Assertion failed in Rhai script: custom"),
         "{message}"
@@ -98,9 +98,9 @@ fn test_rhai_a_value_that_cannot_be_bound_is_an_error_when_the_action_is_built()
         ("'c'", "value"),
     ] {
         for alias in ["script_call", "call_script", "func"] {
-            let source = format!(r#"fn bad() {{ ui.action.{alias}("f", {value}); }}"#);
+            let source = format!(r#"fn bad(ctx) {{ ui.action.{alias}("f", {value}); }}"#);
             let mut module = init_module("bad_bind", &source);
-            let message = call_error(&mut module, "bad", &[]);
+            let message = plain_call_error(&mut module, "bad");
             assert!(message.contains(reason), "{alias} {value}: {message}");
         }
     }
@@ -108,13 +108,13 @@ fn test_rhai_a_value_that_cannot_be_bound_is_an_error_when_the_action_is_built()
 
 #[test]
 fn test_rhai_positional_values_stop_at_six_but_the_array_forms_do_not() {
-    let source = r#"fn six() { ui.action.script_call("f", 1, 2, 3, 4, 5, 6); }
-                    fn seven() { ui.action.script_call("f", 1, 2, 3, 4, 5, 6, 7); }
-                    fn many() { ui.action.func_with("f", [1, 2, 3, 4, 5, 6, 7, 8]); }"#;
+    let source = r#"fn six(ctx) { ui.action.script_call("f", 1, 2, 3, 4, 5, 6); }
+                    fn seven(ctx) { ui.action.script_call("f", 1, 2, 3, 4, 5, 6, 7); }
+                    fn many(ctx) { ui.action.func_with("f", [1, 2, 3, 4, 5, 6, 7, 8]); }"#;
     let mut module = init_module("arity", source);
     let six = module.call_function(&FunctionName::new("six"));
     assert!(six.is_ok(), "{six:?}");
-    let message = call_error(&mut module, "seven", &[]);
+    let message = plain_call_error(&mut module, "seven");
     assert!(message.contains("script_call"), "{message}");
     let many = module.call_function(&FunctionName::new("many"));
     assert!(many.is_ok(), "{many:?}");
@@ -124,8 +124,8 @@ fn test_rhai_positional_values_stop_at_six_but_the_array_forms_do_not() {
 /// as calling a function pointer, so it never reaches a registered function.
 #[test]
 fn test_rhai_ui_action_call_with_bound_values_is_not_available() {
-    let source = r#"fn bad() { ui.action.call("f", 1); }"#;
+    let source = r#"fn bad(ctx) { ui.action.call("f", 1); }"#;
     let mut module = init_module("call_bound", source);
-    let message = call_error(&mut module, "bad", &[]);
+    let message = plain_call_error(&mut module, "bad");
     assert!(!message.is_empty(), "{message}");
 }

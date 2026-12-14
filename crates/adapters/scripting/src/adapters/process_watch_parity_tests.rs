@@ -13,7 +13,7 @@ fn watch_after(lua: &str, rhai: &str) -> [Option<ProcessWatch>; 2] {
     );
     let mut rhai_module = crate::adapters::rhai::RhaiModule::new(
         "metrics".into(),
-        &format!("fn watch() {{ {rhai} }} fn render(monitor) {{ }}"),
+        &format!("fn watch(ctx) {{ {rhai} }} fn render(monitor) {{ }}"),
     )
     .unwrap();
     let config = ModuleConfig::new("metrics".into(), ModuleOptions::default());

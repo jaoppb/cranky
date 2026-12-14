@@ -16,7 +16,7 @@ use crate::adapters::shared::render::{
 use cranky_config::domain::ModuleConfig;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_module_runtime::ports::{
-    AnyModulePort, InitContext, ModuleInitError, RenderContext, ScriptArg,
+    AnyModulePort, InitContext, ModuleInitError, RenderContext, ScriptArgs,
 };
 use cranky_primitives::{MonitorId, ScriptMonitorInfo};
 use cranky_render::vdom::domain::VNode;
@@ -96,7 +96,7 @@ impl AnyModulePort for RhaiModule {
     fn call_function_with_args(
         &mut self,
         name: &cranky_primitives::FunctionName,
-        args: &[ScriptArg],
+        args: &ScriptArgs,
     ) -> Result<(), ModuleInitError> {
         let res = {
             let (mut scope, engine) = self.locked_state();
@@ -107,7 +107,7 @@ impl AnyModulePort for RhaiModule {
             call_res
         };
 
-        res.or_else(|error| ignore_missing_function(&error, name))
+        res.or_else(|error| ignore_missing_function(&error, name, &self.ast))
     }
 
     fn take_bar_commands(&mut self) -> Vec<cranky_render::vdom::domain::BarCommand> {
@@ -141,50 +141,55 @@ impl RhaiModule {
     }
 }
 
-/// Calls the script function `name` with `args`, and with fewer of them, down to none, when the
-/// script defines `name` for fewer parameters.
+/// Calls the script function `name` with the event context as a map, then the bound values.
 fn call_with_args(
     script: &mut RhaiScript<'_>,
     name: &str,
-    args: &[ScriptArg],
+    args: &ScriptArgs,
 ) -> Result<(), Box<EvalAltResult>> {
     let (engine, scope, ast) = script.parts();
-    let mut result = Ok(());
-    for count in (0..=args.len()).rev() {
-        let values: Vec<Dynamic> = args.iter().take(count).map(to_dynamic).collect();
-        result = engine
-            .call_fn::<Dynamic>(scope, ast, name, values)
-            .map(|_| ());
-        if !matches!(&result, Err(error) if matches!(**error, EvalAltResult::ErrorFunctionNotFound(..)))
-        {
-            break;
-        }
-    }
-    result
-}
-
-/// The Rhai value of a script argument.
-fn to_dynamic(arg: &ScriptArg) -> Dynamic {
-    match arg {
-        ScriptArg::Text(text) => Dynamic::from(text.clone()),
-        ScriptArg::Number(number) => Dynamic::from_float(*number),
-        ScriptArg::Bound(value) => to_rhai_value(value),
-    }
+    let values: Vec<Dynamic> = std::iter::once(to_rhai_value(&args.ctx().to_value()))
+        .chain(args.bound().iter().map(to_rhai_value))
+        .collect();
+    engine
+        .call_fn::<Dynamic>(scope, ast, name, values)
+        .map(|_| ())
 }
 
 /// `Ok` when `error` only says the script defines no function `name`, as such a call does nothing;
-/// otherwise the error, logged.
+/// otherwise the error, logged, which includes a function defined for another number of
+/// parameters than the context and the bound values it was called with.
 fn ignore_missing_function(
     error: &EvalAltResult,
     name: &cranky_primitives::FunctionName,
+    ast: &rhai::AST,
 ) -> Result<(), ModuleInitError> {
-    if let EvalAltResult::ErrorFunctionNotFound(function_name, ..) = error
-        && function_name == name.as_str()
-    {
+    let not_found = matches!(
+        error,
+        EvalAltResult::ErrorFunctionNotFound(function_name, ..) if function_name == name.as_str()
+    );
+    let defined = ast
+        .iter_functions()
+        .any(|function| function.name == name.as_str());
+    if not_found && !defined {
         return Ok(());
     }
-    tracing::error!("Function call '{}' failed: {error}", name.as_str());
-    Err(ModuleInitError::ScriptError(error.to_string()))
+    let message = if not_found {
+        format!(
+            "{error}: a callback takes the event context first, then its bound values, so `fn {name}(ctx, ...)` must declare a parameter for each"
+        )
+    } else {
+        error.to_string()
+    };
+    log_function_call_failed(name, &message);
+    Err(ModuleInitError::ScriptError(message))
+}
+
+/// Logs a call of the script function `name` that failed with `message`.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_function_call_failed(name: &cranky_primitives::FunctionName, message: &str) {
+    tracing::error!("Function call '{}' failed: {message}", name.as_str());
 }
 
 /// Logs a render whose value does not deserialize into a node.

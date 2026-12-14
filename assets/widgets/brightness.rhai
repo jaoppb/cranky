@@ -34,7 +34,8 @@ fn get_monitor_key(mon) {
     }
 }
 
-fn toggle_popup(mon) {
+fn toggle_popup(ctx) {
+    let mon = ctx.monitor;
     let key = get_monitor_key(mon);
     if key in popup_monitors {
         popup_monitors.remove(key);
@@ -43,15 +44,8 @@ fn toggle_popup(mon) {
     }
 }
 
-fn toggle_popup() {
-    if "default" in popup_monitors {
-        popup_monitors.remove("default");
-    } else {
-        popup_monitors["default"] = true;
-    }
-}
-
-fn on_popup_dismiss(mon) {
+fn on_popup_dismiss(ctx) {
+    let mon = ctx.monitor;
     if mon == () || mon == "default" {
         popup_monitors = #{};
     } else {
@@ -62,27 +56,28 @@ fn on_popup_dismiss(mon) {
     }
 }
 
-fn on_popup_dismiss() {
-    popup_monitors = #{};
-}
-
 fn refresh() {
     if "brightness" in signals {
         brightness = signals.brightness;
     }
 }
 
-fn step_up(mon) {
+fn step_up(ctx) {
+    let mon = ctx.monitor;
     sys.brightness.step(get_monitor_key(mon), step);
 }
 
-fn step_down(mon) {
+fn step_down(ctx) {
+    let mon = ctx.monitor;
     sys.brightness.step(get_monitor_key(mon), -step);
 }
 
 // Scrolling up, or to the right, is brighter. The distance adds up per monitor, so a touchpad
 // steps once for every notch it covers, and turning back drops what was left over.
-fn scrolled(mon, axis, amount) {
+fn scrolled(ctx) {
+    let mon = ctx.monitor;
+    let axis = ctx.axis;
+    let amount = ctx.amount;
     if axis != "vertical" && axis != "horizontal" { return; }
     let key = get_monitor_key(mon);
     let delta = if axis == "vertical" { -amount } else { amount };
@@ -109,18 +104,18 @@ fn monitor_names(brightness) {
 }
 
 // The buttons and the slider of a popup row are bound to the name of the row's monitor, which
-// the functions get first; the monitor the popup is on comes after it.
-fn popup_up(name, monitor) {
+// the functions get after the context.
+fn popup_up(ctx, name) {
     sys.brightness.step(name, step);
 }
 
-fn popup_down(name, monitor) {
+fn popup_down(ctx, name) {
     sys.brightness.step(name, -step);
 }
 
 // The slider of a row sets its monitor to the value it was dragged or scrolled to.
-fn popup_slider(name, monitor, value) {
-    sys.brightness.set(name, value);
+fn popup_slider(ctx, name) {
+    sys.brightness.set(name, ctx.value);
 }
 
 // One icon for the dim, the middle and the bright third of the range.

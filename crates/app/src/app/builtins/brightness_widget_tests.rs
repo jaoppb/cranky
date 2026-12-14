@@ -9,8 +9,8 @@ use cranky_events::signals::SignalHub;
 use cranky_events::state::brightness::{
     BrightnessChange, BrightnessRequest, BrightnessState, MonitorBrightness,
 };
-use cranky_module_runtime::ports::{AnyModulePort, BarView, ScriptArg};
-use cranky_primitives::{BarName, DynamicValue, Edge, FunctionName, ModuleOptions};
+use cranky_module_runtime::ports::{AnyModulePort, BarView, ScriptArgs, ScriptCtx};
+use cranky_primitives::{BarName, DynamicValue, Edge, FunctionName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::{NodeTag, ScriptCall, ScriptValue, UiAction, VNode, VNodeKind};
 use std::collections::{BTreeMap, HashMap};
 
@@ -102,8 +102,8 @@ fn describe(call: &ScriptCall) -> String {
 }
 
 /// A bound text argument.
-fn bound(name: &str) -> ScriptArg {
-    ScriptArg::Bound(ScriptValue::Text(name.to_string()))
+fn bound(name: &str) -> ScriptValue {
+    ScriptValue::Text(name.to_string())
 }
 
 /// The changes `module` queued so far, each as its monitor and change.
@@ -237,7 +237,7 @@ fn test_stepping_asks_the_clicked_monitor_to_move_by_the_step() {
         let mut module = widget(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
         let call = |module: &mut dyn AnyModulePort, name: &str| {
             module
-                .call_function_with_args(&FunctionName::new(name), &[ScriptArg::text("DP-1")])
+                .call_function_with_args(&FunctionName::new(name), &click_on("DP-1"))
                 .unwrap();
         };
         call(module.as_mut(), "step_up");
@@ -259,14 +259,18 @@ fn test_stepping_asks_the_clicked_monitor_to_move_by_the_step() {
 
 /// Scrolls `module` over `DP-1`, as the runtime calls the handler.
 fn scroll(module: &mut dyn AnyModulePort, monitor: &str, (axis, amount): (&str, f64)) {
-    let args = [
-        ScriptArg::text(monitor),
-        ScriptArg::text(axis),
-        ScriptArg::Number(amount),
-    ];
+    let args = ScriptArgs::new(
+        ScriptCtx::scroll(&MonitorId::new(monitor), axis, amount),
+        &[],
+    );
     module
         .call_function_with_args(&FunctionName::new("scrolled"), &args)
         .unwrap();
+}
+
+/// A click on `monitor`, as the runtime calls a handler.
+fn click_on(monitor: &str) -> ScriptArgs {
+    ScriptArgs::new(ScriptCtx::click(Some(&MonitorId::new(monitor))), &[])
 }
 
 fn step_of(monitor: &str, delta: i64) -> (String, BrightnessChange) {
@@ -379,7 +383,7 @@ fn test_the_step_is_a_module_option() {
         let hub = hub_with(&[("DP-1", 70)]);
         let mut module = widget_with((engine, custom.clone()), &hub, &top_bar());
         module
-            .call_function_with_args(&FunctionName::new("step_down"), &[ScriptArg::text("DP-1")])
+            .call_function_with_args(&FunctionName::new("step_down"), &click_on("DP-1"))
             .unwrap();
         assert_eq!(
             queued(module.as_mut()),
@@ -430,7 +434,10 @@ fn test_the_popup_buttons_step_the_monitor_they_are_bound_to() {
             ("popup_up", "DP-1"),
             ("popup_up", "HDMI-A-5"),
         ] {
-            let args = [bound(name), ScriptArg::text("DP-1")];
+            let args = ScriptArgs::new(
+                ScriptCtx::click(Some(&MonitorId::new("DP-1"))),
+                &[bound(name)],
+            );
             let called = module.call_function_with_args(&FunctionName::new(function), &args);
             assert!(called.is_ok(), "{engine} {function}");
         }
@@ -588,12 +595,8 @@ fn test_each_popup_row_has_a_slider_of_its_percent_calling_one_function_bound_to
 
 /// Calls the popup slider function bound to `name` as the runtime does, for `value` and `phase`.
 fn drag_row(module: &mut dyn AnyModulePort, name: &str, (value, phase): (f64, &str)) -> bool {
-    let args = [
-        bound(name),
-        ScriptArg::text("DP-1"),
-        ScriptArg::Number(value),
-        ScriptArg::text(phase),
-    ];
+    let ctx = ScriptCtx::slider(&MonitorId::new("DP-1"), value, phase);
+    let args = ScriptArgs::new(ctx, &[bound(name)]);
     let result = module.call_function_with_args(&FunctionName::new("popup_slider"), &args);
     result.is_ok()
 }

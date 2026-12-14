@@ -24,7 +24,7 @@ fn current_sort(sort, state) {
     "cpu"
 }
 
-fn toggle_sort() {
+fn toggle_sort(ctx) {
     if current_sort(sort, state) == "cpu" {
         sort = "memory";
     } else {

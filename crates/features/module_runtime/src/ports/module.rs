@@ -4,29 +4,111 @@ use super::errors::ModuleInitError;
 use async_trait::async_trait;
 use cranky_config::domain::ModuleConfig;
 use cranky_events::signals::{SignalHub, SignalKind};
+use cranky_primitives::MonitorId;
+use cranky_render::vdom::domain::{ScriptNumber, ScriptValue};
+use std::collections::BTreeMap;
 
-/// One argument the runtime passes to a script function it calls.
-#[derive(Debug, Clone, PartialEq)]
-pub enum ScriptArg {
-    /// A string, such as a monitor id.
-    Text(String),
-    /// A real number, such as a scroll amount.
-    Number(f64),
-    /// A value the script bound to the call with `ui.action.call`.
-    Bound(cranky_render::vdom::domain::ScriptValue),
+/// What a script callback is told about the event that called it: the first argument of every
+/// callback, a table in Lua and a map in Rhai with the same flat fields in both.
+///
+/// `event` is `"click"`, `"scroll"`, `"slider"` or `"dismiss"`; `monitor` is the monitor id and is
+/// absent when the call has none; a scroll adds `axis` and `amount`, a slider `value` and `phase`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScriptCtx {
+    fields: BTreeMap<String, ScriptValue>,
 }
 
-impl ScriptArg {
-    /// A text argument.
+impl ScriptCtx {
+    /// A click on `monitor`, if the call has one.
     #[must_use]
-    pub fn text(value: impl Into<String>) -> Self {
-        Self::Text(value.into())
+    pub fn click(monitor: Option<&MonitorId>) -> Self {
+        Self::event("click", monitor)
     }
 
-    /// The arguments for the values a script bound to a call, in order.
+    /// A popup or panel dismissed on `monitor`.
     #[must_use]
-    pub fn bound(values: &[cranky_render::vdom::domain::ScriptValue]) -> Vec<Self> {
-        values.iter().cloned().map(Self::Bound).collect()
+    pub fn dismiss(monitor: &MonitorId) -> Self {
+        Self::event("dismiss", Some(monitor))
+    }
+
+    /// A wheel move on `monitor` along `axis` (`"horizontal"` or `"vertical"`) of `amount`.
+    #[must_use]
+    pub fn scroll(monitor: &MonitorId, axis: &str, amount: f64) -> Self {
+        Self::event("scroll", Some(monitor))
+            .with("axis", ScriptValue::Text(axis.to_owned()))
+            .with("amount", number(amount))
+    }
+
+    /// A slider set to `value` on `monitor`, in the `phase` (`"drag"`, `"end"` or `"scroll"`).
+    #[must_use]
+    pub fn slider(monitor: &MonitorId, value: f64, phase: &str) -> Self {
+        Self::event("slider", Some(monitor))
+            .with("value", number(value))
+            .with("phase", ScriptValue::Text(phase.to_owned()))
+    }
+
+    /// The field `name`, if the context has it.
+    #[must_use]
+    pub fn get(&self, name: &str) -> Option<&ScriptValue> {
+        self.fields.get(name)
+    }
+
+    /// The context as the map both engines turn into a table.
+    #[must_use]
+    pub fn to_value(&self) -> ScriptValue {
+        ScriptValue::Map(self.fields.clone())
+    }
+
+    fn event(event: &str, monitor: Option<&MonitorId>) -> Self {
+        let ctx = Self {
+            fields: BTreeMap::new(),
+        }
+        .with("event", ScriptValue::Text(event.to_owned()));
+        match monitor {
+            Some(monitor) => ctx.with("monitor", ScriptValue::Text(monitor.as_str().to_owned())),
+            None => ctx,
+        }
+    }
+
+    fn with(mut self, name: &str, value: ScriptValue) -> Self {
+        self.fields.insert(name.to_owned(), value);
+        self
+    }
+}
+
+/// A finite float as a script value, `nil` for one that is not finite.
+fn number(value: f64) -> ScriptValue {
+    ScriptNumber::new(value).map_or(ScriptValue::Nil, ScriptValue::Number)
+}
+
+/// Everything a script callback receives: the context first, then the values the script bound to
+/// the call with `ui.action.call`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScriptArgs {
+    ctx: ScriptCtx,
+    bound: Vec<ScriptValue>,
+}
+
+impl ScriptArgs {
+    /// The arguments for an event `ctx` and the `bound` values of the call.
+    #[must_use]
+    pub fn new(ctx: ScriptCtx, bound: &[ScriptValue]) -> Self {
+        Self {
+            ctx,
+            bound: bound.to_vec(),
+        }
+    }
+
+    /// The context, passed first.
+    #[must_use]
+    pub const fn ctx(&self) -> &ScriptCtx {
+        &self.ctx
+    }
+
+    /// The bound values, passed after the context in the order they were bound.
+    #[must_use]
+    pub fn bound(&self) -> &[ScriptValue] {
+        &self.bound
     }
 }
 
@@ -56,8 +138,9 @@ pub trait AnyModulePort: Send + Sync {
     /// last `refresh` left; the script's `bar` describes `ctx`'s bar for the call.
     fn render(&self, ctx: &RenderContext<'_>) -> cranky_render::vdom::domain::VNode;
 
-    /// Invoke a named function on the script. Used by `ScriptCall` click actions.
-    /// Returns `Ok(())` if the function exists and ran successfully.
+    /// Invoke a named function on the script with a click context and no bound values, which is
+    /// what a callback taking only its `ctx` receives. Returns `Ok(())` if the function does not
+    /// exist or ran successfully.
     ///
     /// # Errors
     ///
@@ -66,11 +149,12 @@ pub trait AnyModulePort: Send + Sync {
         &mut self,
         name: &cranky_primitives::FunctionName,
     ) -> Result<(), ModuleInitError> {
-        self.call_function_with_args(name, &[])
+        self.call_function_with_args(name, &ScriptArgs::new(ScriptCtx::click(None), &[]))
     }
 
-    /// Invoke a named function on the script with `args` (e.g. the monitor name). A script that
-    /// defines the function without parameters is called without them.
+    /// Invoke a named function on the script with `args`: the event context, then the bound
+    /// values. A function the script does not define is skipped; one defined for another number of
+    /// parameters fails.
     ///
     /// # Errors
     ///
@@ -78,7 +162,7 @@ pub trait AnyModulePort: Send + Sync {
     fn call_function_with_args(
         &mut self,
         name: &cranky_primitives::FunctionName,
-        args: &[ScriptArg],
+        args: &ScriptArgs,
     ) -> Result<(), ModuleInitError>;
 
     /// The bar commands the script queued with `sys.bar` since the last call, in order, leaving

@@ -41,7 +41,7 @@ fn metadata() {
     }
 }
 
-fn prev_month() {
+fn prev_month(ctx) {
     view_month = view_month - 1;
     if view_month < 1 {
         view_month = 12;
@@ -49,7 +49,7 @@ fn prev_month() {
     }
 }
 
-fn next_month() {
+fn next_month(ctx) {
     view_month = view_month + 1;
     if view_month > 12 {
         view_month = 1;
@@ -57,7 +57,7 @@ fn next_month() {
     }
 }
 
-fn reset_today() {
+fn reset_today(ctx) {
     view_year = today_year;
     view_month = today_month;
 }
