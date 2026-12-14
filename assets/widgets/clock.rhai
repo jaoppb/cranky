@@ -36,7 +36,8 @@ fn get_monitor_key(mon) {
     }
 }
 
-fn toggle_popup(mon) {
+fn toggle_popup(ctx) {
+    let mon = ctx.monitor;
     let key = get_monitor_key(mon);
     if key in popup_monitors {
         popup_monitors.remove(key);
@@ -45,16 +46,8 @@ fn toggle_popup(mon) {
     }
 }
 
-fn toggle_popup() {
-    let key = "default";
-    if key in popup_monitors {
-        popup_monitors.remove(key);
-    } else {
-        popup_monitors[key] = true;
-    }
-}
-
-fn on_popup_dismiss(mon) {
+fn on_popup_dismiss(ctx) {
+    let mon = ctx.monitor;
     if mon == () || mon == "default" {
         popup_monitors = #{};
     } else {
@@ -63,10 +56,6 @@ fn on_popup_dismiss(mon) {
             popup_monitors.remove(key);
         }
     }
-}
-
-fn on_popup_dismiss() {
-    popup_monitors = #{};
 }
 
 fn pad(value, width) {

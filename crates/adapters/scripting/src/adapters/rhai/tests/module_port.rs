@@ -4,7 +4,7 @@ use super::support::{call_error, init_module, rendered_text};
 use crate::adapters::rhai::RhaiModule;
 use crate::adapters::test_support::hub_with_monitors;
 use cranky_config::domain::{Config, ModuleConfig};
-use cranky_module_runtime::ports::{AnyModulePort, ScriptArg};
+use cranky_module_runtime::ports::{AnyModulePort, ScriptArgs, ScriptCtx};
 use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::{DynamicValue, FunctionName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::{NodeTag, ScriptNumber, ScriptValue};
@@ -44,39 +44,36 @@ fn test_rhai_render_falls_back_to_an_empty_flex() {
 
 const CALL_SOURCE: &str = r#"
     let received = "none";
-    fn remember(value) { received = value; }
-    fn plain() { received = "plain"; }
-    fn fail(value) { throw "broken call"; }
-    fn fail_plain() { throw "broken plain"; }
+    fn remember(ctx, value) { received = `${ctx.event} ${ctx.monitor} ${value}`; }
+    fn plain(ctx) { received = "plain"; }
+    fn no_parameters() { received = "never"; }
+    fn fail(ctx) { throw "broken call"; }
     fn render(monitor) { ui.text(received) }
 "#;
 
+fn click(monitor: &str, bound: &[ScriptValue]) -> ScriptArgs {
+    ScriptArgs::new(ScriptCtx::click(Some(&MonitorId::new(monitor))), bound)
+}
+
 #[test]
-fn test_rhai_call_function_passes_the_first_argument_or_none() {
+fn test_rhai_call_function_passes_the_context_first_and_the_bound_values_after_it() {
     let mut module = init_module("calls", CALL_SOURCE);
-    let remember = FunctionName::new("remember");
+    let bound = [ScriptValue::Text("extra".to_owned())];
     module
-        .call_function_with_args(
-            &remember,
-            &[ScriptArg::text("DP-1"), ScriptArg::text("extra")],
-        )
+        .call_function_with_args(&FunctionName::new("remember"), &click("DP-1", &bound))
         .unwrap();
-    assert_eq!(rendered_text(&module, "DP-1"), "DP-1");
+    assert_eq!(rendered_text(&module, "DP-1"), "click DP-1 extra");
     module.call_function(&FunctionName::new("plain")).unwrap();
     assert_eq!(rendered_text(&module, "DP-1"), "plain");
 }
 
 #[test]
-fn test_rhai_call_function_with_an_argument_falls_back_to_no_argument() {
+fn test_rhai_call_function_ignores_an_undefined_function() {
     let mut module = init_module("calls", CALL_SOURCE);
-    module
-        .call_function_with_args(&FunctionName::new("plain"), &[ScriptArg::text("DP-1")])
-        .unwrap();
-    assert_eq!(rendered_text(&module, "DP-1"), "plain");
     let missing = FunctionName::new("missing");
     assert!(
         module
-            .call_function_with_args(&missing, &[ScriptArg::text("DP-1")])
+            .call_function_with_args(&missing, &click("DP-1", &[]))
             .is_ok()
     );
     assert!(module.call_function(&missing).is_ok());
@@ -85,12 +82,20 @@ fn test_rhai_call_function_with_an_argument_falls_back_to_no_argument() {
 #[test]
 fn test_rhai_call_function_reports_a_failing_function() {
     let mut module = init_module("calls", CALL_SOURCE);
-    let with_argument = call_error(&mut module, "fail", &[ScriptArg::text("DP-1")]);
-    assert!(with_argument.contains("broken call"), "{with_argument}");
-    let without = call_error(&mut module, "fail_plain", &[]);
-    assert!(without.contains("broken plain"), "{without}");
-    // A function called with fewer arguments than it takes is reported as missing, so ignored.
-    assert!(module.call_function(&FunctionName::new("remember")).is_ok());
+    let message = call_error(&mut module, "fail", &click("DP-1", &[]));
+    assert!(message.contains("broken call"), "{message}");
+}
+
+#[test]
+fn test_rhai_a_function_defined_for_another_number_of_parameters_is_reported_not_ignored() {
+    let mut module = init_module("calls", CALL_SOURCE);
+    let message = call_error(&mut module, "no_parameters", &click("DP-1", &[]));
+    assert!(message.contains("no_parameters"), "{message}");
+    assert!(message.contains("event context first"), "{message}");
+    // One bound value more than `plain` declares is the same mistake.
+    let bound = [ScriptValue::Integer(1)];
+    let message = call_error(&mut module, "plain", &click("DP-1", &bound));
+    assert!(message.contains("event context first"), "{message}");
     assert_eq!(rendered_text(&module, "DP-1"), "none");
 }
 
@@ -141,37 +146,34 @@ fn test_rhai_monitor_without_a_name_is_named_after_its_id() {
 
 const SCROLL_SOURCE: &str = r#"
     let received = "none";
-    fn on_scroll(monitor, axis, amount) { received = `${monitor} ${axis} ${amount}`; }
+    fn on_scroll(ctx) { received = `${ctx.event} ${ctx.monitor} ${ctx.axis} ${ctx.amount}`; }
     fn render(monitor) { ui.text(received) }
 "#;
 
 #[test]
-fn test_rhai_call_function_passes_text_and_number_arguments() {
+fn test_rhai_the_context_carries_the_scroll_fields() {
     let mut module = init_module("scroll", SCROLL_SOURCE);
-    let args = [
-        ScriptArg::text("DP-1"),
-        ScriptArg::text("vertical"),
-        ScriptArg::Number(-15.0),
-    ];
+    let ctx = ScriptCtx::scroll(&MonitorId::new("DP-1"), "vertical", -15.0);
     module
-        .call_function_with_args(&FunctionName::new("on_scroll"), &args)
+        .call_function_with_args(&FunctionName::new("on_scroll"), &ScriptArgs::new(ctx, &[]))
         .unwrap();
-    assert_eq!(rendered_text(&module, "DP-1"), "DP-1 vertical -15.0");
+    assert_eq!(rendered_text(&module, "DP-1"), "scroll DP-1 vertical -15.0");
 }
 
 #[test]
 fn test_rhai_a_bound_integer_arrives_as_an_integer_and_a_float_as_a_float() {
     let source = r#"
         let received = "none";
-        fn bound(whole, fraction, list) { received = `${type_of(whole)} ${type_of(fraction)} ${type_of(list[0])}`; }
+        fn bound(ctx, whole, fraction, list) { received = `${type_of(whole)} ${type_of(fraction)} ${type_of(list[0])}`; }
         fn render(monitor) { ui.text(received) }
     "#;
     let mut module = init_module("bound_types", source);
-    let args = [
-        ScriptArg::Bound(ScriptValue::Integer(2)),
-        ScriptArg::Bound(ScriptValue::Number(ScriptNumber::new(2.5).unwrap())),
-        ScriptArg::Bound(ScriptValue::List(vec![ScriptValue::Integer(7)])),
+    let bound = [
+        ScriptValue::Integer(2),
+        ScriptValue::Number(ScriptNumber::new(2.5).unwrap()),
+        ScriptValue::List(vec![ScriptValue::Integer(7)]),
     ];
+    let args = click("DP-1", &bound);
     module
         .call_function_with_args(&FunctionName::new("bound"), &args)
         .unwrap();

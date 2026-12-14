@@ -16,11 +16,11 @@ use cranky_config::domain::ModuleConfig;
 use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_module_runtime::ports::{
-    AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext, ScriptArg,
+    AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext, ScriptArgs,
 };
 use cranky_primitives::{MonitorId, ScriptMonitorInfo};
 use cranky_render::vdom::domain::VNode;
-use mlua::{IntoLua, Lua};
+use mlua::Lua;
 use std::sync::MutexGuard;
 use std::time::Instant;
 
@@ -123,7 +123,7 @@ impl AnyModulePort for LuaModule {
     fn call_function_with_args(
         &mut self,
         name: &cranky_primitives::FunctionName,
-        args: &[ScriptArg],
+        args: &ScriptArgs,
     ) -> Result<(), ModuleInitError> {
         let res = {
             let lua = self.locked_state();
@@ -171,16 +171,10 @@ fn log_bar_failed(module: &str, error: &mlua::Error) {
     tracing::error!(module = %module, err = ?error, "Failed to set the Lua `bar` global");
 }
 
-/// Calls `func` with `args`, as a string for each text, a number for each number and the value
-/// itself for each bound one.
-fn call_with_args(lua: &Lua, func: &mlua::Function, args: &[ScriptArg]) -> mlua::Result<()> {
-    let values = args
-        .iter()
-        .map(|arg| match arg {
-            ScriptArg::Text(text) => text.as_str().into_lua(lua),
-            ScriptArg::Number(number) => number.into_lua(lua),
-            ScriptArg::Bound(value) => to_lua_value(lua, value),
-        })
+/// Calls `func` with the event context as a table, then the bound values.
+fn call_with_args(lua: &Lua, func: &mlua::Function, args: &ScriptArgs) -> mlua::Result<()> {
+    let values = std::iter::once(to_lua_value(lua, &args.ctx().to_value()))
+        .chain(args.bound().iter().map(|value| to_lua_value(lua, value)))
         .collect::<mlua::Result<mlua::MultiValue>>()?;
     func.call::<()>(values)
 }

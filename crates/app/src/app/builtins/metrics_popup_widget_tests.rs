@@ -5,8 +5,8 @@ use super::tests::{collect_texts, get_test_env, init_builtin, render_on};
 use cranky_config::domain::Config;
 use cranky_events::signals::{ProcessWatch, SignalHub, SignalKind};
 use cranky_events::state::metrics::MetricsState;
-use cranky_module_runtime::ports::{AnyModulePort, ScriptArg};
-use cranky_primitives::{FunctionName, ModuleOptions};
+use cranky_module_runtime::ports::{AnyModulePort, ScriptArgs, ScriptCtx};
+use cranky_primitives::{FunctionName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::{NodeTag, VNodeKind};
 
 const ENGINES: [&str; 2] = ["lua", "rhai"];
@@ -33,7 +33,8 @@ fn module_with(name: &str, engine: &str, state: MetricsState) -> Box<dyn AnyModu
 /// Calls `function` of `module` with the monitor `monitor`, or with none.
 fn call(module: &mut dyn AnyModulePort, function: &str, monitor: Option<&str>) {
     let name = FunctionName::new(function);
-    let args: Vec<ScriptArg> = monitor.into_iter().map(ScriptArg::text).collect();
+    let monitor = monitor.map(MonitorId::new);
+    let args = ScriptArgs::new(ScriptCtx::click(monitor.as_ref()), &[]);
     module.call_function_with_args(&name, &args).unwrap();
 }
 

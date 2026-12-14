@@ -37,12 +37,14 @@ local function get_monitor_key(mon)
 	return "default"
 end
 
-function toggle_popup(mon)
+function toggle_popup(ctx)
+	local mon = ctx.monitor
 	local key = (mon == nil) and "default" or get_monitor_key(mon)
 	show_popups[key] = not show_popups[key]
 end
 
-function on_popup_dismiss(mon)
+function on_popup_dismiss(ctx)
+	local mon = ctx.monitor
 	if mon == nil or mon == "default" then
 		show_popups = {}
 	else
@@ -59,17 +61,20 @@ local function move(mon, delta)
 	sys.brightness.step(get_monitor_key(mon), delta)
 end
 
-function step_up(mon)
+function step_up(ctx)
+	local mon = ctx.monitor
 	move(mon, step)
 end
 
-function step_down(mon)
+function step_down(ctx)
+	local mon = ctx.monitor
 	move(mon, -step)
 end
 
 -- Scrolling up, or to the right, is brighter. The distance adds up per monitor, so a touchpad
 -- steps once for every notch it covers, and turning back drops what was left over.
-function scrolled(mon, axis, amount)
+function scrolled(ctx)
+	local mon, axis, amount = ctx.monitor, ctx.axis, ctx.amount
 	if axis ~= "vertical" and axis ~= "horizontal" then
 		return
 	end
@@ -102,18 +107,18 @@ local function monitor_names()
 end
 
 -- The buttons and the slider of a popup row are bound to the name of the row's monitor, which
--- the functions get first; the monitor the popup is on comes after it.
-function popup_up(name)
+-- the functions get after the context.
+function popup_up(_, name)
 	sys.brightness.step(name, step)
 end
 
-function popup_down(name)
+function popup_down(_, name)
 	sys.brightness.step(name, -step)
 end
 
 -- The slider of a row sets its monitor to the value it was dragged or scrolled to.
-function popup_slider(name, _, value)
-	sys.brightness.set(name, value)
+function popup_slider(ctx, name)
+	sys.brightness.set(name, ctx.value)
 end
 
 local function icon_for(info)

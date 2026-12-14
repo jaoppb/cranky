@@ -36,7 +36,8 @@ local function get_monitor_key(mon)
 	return "default"
 end
 
-function toggle_popup(mon)
+function toggle_popup(ctx)
+	local mon = ctx.monitor
 	if mon == nil or mon == "default" then
 		show_popups["default"] = not show_popups["default"]
 	else
@@ -45,7 +46,8 @@ function toggle_popup(mon)
 	end
 end
 
-function on_popup_dismiss(mon)
+function on_popup_dismiss(ctx)
+	local mon = ctx.monitor
 	if mon == nil or mon == "default" then
 		show_popups["default"] = false
 		for k in pairs(show_popups) do

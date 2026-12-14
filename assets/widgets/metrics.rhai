@@ -50,27 +50,19 @@ fn toggled(popups, key) {
     popups
 }
 
-fn toggle_popup(mon) {
+fn toggle_popup(ctx) {
+    let mon = ctx.monitor;
     popup_monitors = toggled(popup_monitors, get_monitor_key(mon));
     sync_process_watch(sys, popup_monitors);
 }
 
-fn toggle_popup() {
-    popup_monitors = toggled(popup_monitors, "default");
-    sync_process_watch(sys, popup_monitors);
-}
-
-fn on_popup_dismiss(mon) {
+fn on_popup_dismiss(ctx) {
+    let mon = ctx.monitor;
     if mon == () || mon == "default" {
         popup_monitors = #{};
     } else {
         popup_monitors.remove(get_monitor_key(mon));
     }
-    sync_process_watch(sys, popup_monitors);
-}
-
-fn on_popup_dismiss() {
-    popup_monitors = #{};
     sync_process_watch(sys, popup_monitors);
 }
 

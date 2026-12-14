@@ -41,11 +41,11 @@ const RHAI_TOGGLE: &str = r#"
             on_click: ui.action.bar("toggle", "quick"),
         })
     }
-    fn everywhere() { sys.bar("hide", "quick", #{ monitor: "all" }); }
-    fn named() { sys.bar("show", "quick", #{ monitor: "DP-2" }); }
-    fn listed() { sys.bar("show", "quick", #{ monitor: ["all", "DP-2"] }); }
-    fn plain() { sys.bar("toggle", "quick"); }
-    fn wrong() { sys.bar("open", "quick"); }
+    fn everywhere(ctx) { sys.bar("hide", "quick", #{ monitor: "all" }); }
+    fn named(ctx) { sys.bar("show", "quick", #{ monitor: "DP-2" }); }
+    fn listed(ctx) { sys.bar("show", "quick", #{ monitor: ["all", "DP-2"] }); }
+    fn plain(ctx) { sys.bar("toggle", "quick"); }
+    fn wrong(ctx) { sys.bar("open", "quick"); }
 "#;
 
 /// A module of `engine` running `source`.

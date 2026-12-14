@@ -29,7 +29,7 @@ const LUA_PROBE: &str = r#"
 const RHAI_PROBE: &str = r#"
     fn metadata() { #{ subscriptions: [], styles: [] } }
     fn refresh() {}
-    fn report() { throw bar.name + "|" + bar.edge + "|" + bar.orientation + "|" + bar.size; }
+    fn report(ctx) { throw bar.name + "|" + bar.edge + "|" + bar.orientation + "|" + bar.size; }
     fn render(monitor) { ui.text(bar.name + "|" + bar.edge + "|" + bar.orientation + "|" + bar.size) }
 "#;
 

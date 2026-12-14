@@ -4,6 +4,8 @@ use cranky_config::domain::{EngineId, FileExtension};
 mod bound_call_parity_tests;
 #[cfg(test)]
 mod brightness_parity_tests;
+#[cfg(test)]
+mod ctx_parity_tests;
 pub mod lua;
 #[cfg(test)]
 mod parity_tests;

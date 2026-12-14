@@ -1,7 +1,7 @@
 use super::runner::EventLoop;
 use crate::domain::pointer_handler::{PointerOutcome, PointerTarget};
 use crate::domain::{PointerAction, PointerHandler};
-use crate::ports::{LayoutEventSender, ModuleInitError, ScriptArg};
+use crate::ports::{LayoutEventSender, ModuleInitError, ScriptArgs, ScriptCtx};
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_events::core::{InteractionEvent, PointerEvent, SurfaceKind, SurfaceLifecycleEvent};
 use cranky_primitives::{FunctionName, ModuleId, MonitorId};
@@ -119,6 +119,10 @@ impl<
             PointerAction::CallFunction(call, mon_id) => {
                 self.call_script_function(call, mon_id.as_ref())
             }
+            PointerAction::DismissCall(function, monitor) => {
+                let args = ScriptArgs::new(ScriptCtx::dismiss(monitor), &[]);
+                self.call_script(function, &args)
+            }
             PointerAction::ScrollCall(call) => self.call_script(call.function(), &call.args()),
             PointerAction::SliderCall(call) => self.call_script(call.function(), &call.args()),
             PointerAction::SendUi(cmd) => {
@@ -137,17 +141,16 @@ impl<
         }
     }
 
-    /// Calls the function of `call`, with its bound values and then the monitor when there is one;
-    /// true when it ran, false when it failed, which is logged.
+    /// Calls the function of `call` with a click context for the monitor, when there is one, and
+    /// then its bound values; true when it ran, false when it failed, which is logged.
     fn call_script_function(&mut self, call: &ScriptCall, mon_id: Option<&MonitorId>) -> bool {
-        let mut args = ScriptArg::bound(call.bound());
-        args.extend(mon_id.map(|monitor| ScriptArg::text(monitor.as_str())));
+        let args = ScriptArgs::new(ScriptCtx::click(mon_id), call.bound());
         self.call_script(call.function(), &args)
     }
 
     /// Calls the script function `func_name` with `args`; true when it ran, false when it failed,
     /// which is logged.
-    fn call_script(&mut self, func_name: &FunctionName, args: &[ScriptArg]) -> bool {
+    fn call_script(&mut self, func_name: &FunctionName, args: &ScriptArgs) -> bool {
         let res = self.port.call_function_with_args(func_name, args);
         self.send_bar_commands();
         let Err(error) = res else {
@@ -196,9 +199,9 @@ mod tests {
         VNode,
     };
 
-    /// A call that names no monitor runs the script function with no argument.
+    /// A call that names no monitor runs the script function with a context without `monitor`.
     #[test]
-    fn a_call_with_no_monitor_runs_the_function_without_arguments() {
+    fn a_call_with_no_monitor_runs_the_function_with_a_context_without_one() {
         let rect = VNode::new_rect(ElementSelectors::default(), Interactions::default());
         let port = RecordingModulePort::new(rect, vec![]);
         let log = port.log();
@@ -208,12 +211,16 @@ mod tests {
 
         assert!(event_loop.execute_outcome(&outcome));
         let calls = log.lock().unwrap().take_calls();
-        assert_eq!(calls, [("reset".to_string(), Vec::<String>::new())]);
+        assert_eq!(
+            calls,
+            [("reset".to_string(), vec!["event=click".to_string()])]
+        );
     }
 
-    /// A click's call receives the values bound to it before the monitor it happened on.
+    /// A click's call receives the context with the monitor it happened on before the values
+    /// bound to it.
     #[test]
-    fn a_call_gets_its_bound_values_before_the_monitor() {
+    fn a_call_gets_its_context_before_its_bound_values() {
         let rect = VNode::new_rect(ElementSelectors::default(), Interactions::default());
         let port = RecordingModulePort::new(rect, vec![]);
         let log = port.log();
@@ -226,14 +233,14 @@ mod tests {
         assert!(event_loop.execute_outcome(&outcome));
         let calls = log.lock().unwrap().take_calls();
         let args = vec![
+            "event=click,monitor=DP-1".to_string(),
             "Text(\"eDP-1\")".to_string(),
             "Nil".to_string(),
-            "DP-1".to_string(),
         ];
         assert_eq!(calls, [("pick".to_string(), args)]);
     }
 
-    /// Every call of an outcome runs in order, with its monitor as argument when it has one, and
+    /// Every call of an outcome runs in order, with its monitor in the context when it has one, and
     /// the script is refreshed once after them all.
     #[test]
     fn the_calls_of_an_outcome_run_in_order_then_refresh_the_script_once() {
@@ -247,8 +254,11 @@ mod tests {
 
         assert!(event_loop.execute_outcome(&outcome));
         let log = std::mem::take(&mut *log.lock().unwrap());
-        let open_call = ("open".to_string(), vec!["DP-1".to_string()]);
-        let close_call = ("close".to_string(), Vec::new());
+        let open_call = (
+            "open".to_string(),
+            vec!["event=click,monitor=DP-1".to_string()],
+        );
+        let close_call = ("close".to_string(), vec!["event=click".to_string()]);
         assert_eq!(log.calls(), [open_call, close_call]);
         assert_eq!(log.refreshes(), [vec![SignalKind::Time]]);
     }
@@ -361,5 +371,21 @@ mod tests {
 
     fn dp1() -> MonitorId {
         MonitorId::new("DP-1")
+    }
+
+    /// A dismissed popup calls its function with a `dismiss` context for the monitor.
+    #[test]
+    fn a_dismissal_runs_its_function_with_a_dismiss_context() {
+        let rect = VNode::new_rect(ElementSelectors::default(), Interactions::default());
+        let port = RecordingModulePort::new(rect, vec![]);
+        let log = port.log();
+        let (mut event_loop, _wiring) = wired_event_loop(port, hub_with_dp1(1.0));
+        let action = PointerAction::DismissCall(FunctionName::new("on_popup_dismiss"), dp1());
+        let outcome = PointerOutcome::new(vec![action], Change::Unchanged);
+
+        assert!(event_loop.execute_outcome(&outcome));
+        let calls = log.lock().unwrap().take_calls();
+        let args = vec!["event=dismiss,monitor=DP-1".to_string()];
+        assert_eq!(calls, [("on_popup_dismiss".to_string(), args)]);
     }
 }

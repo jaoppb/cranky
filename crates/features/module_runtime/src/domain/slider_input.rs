@@ -5,7 +5,7 @@
 //! `SliderCall`.
 use super::pointer_handler::{PointerAction, PointerHandler, PointerOutcome, PointerTarget};
 use crate::domain::Change;
-use crate::ports::ScriptArg;
+use crate::ports::{ScriptArgs, ScriptCtx};
 use cranky_events::core::{PointerButton, ScrollAxis, ScrollDelta};
 use cranky_primitives::geometry::{Position, Rect};
 use cranky_primitives::numeric::{f64_to_f32, f64_to_i64};
@@ -61,15 +61,12 @@ impl SliderCall {
         self.call.function()
     }
 
-    /// What the function receives: the values bound to the call, then the monitor id, the value
-    /// and the phase name.
+    /// What the function receives: a slider context with the monitor id, the value and the phase
+    /// name, then the values bound to the call.
     #[must_use]
-    pub(crate) fn args(&self) -> Vec<ScriptArg> {
-        let mut args = ScriptArg::bound(self.call.bound());
-        args.push(ScriptArg::text(self.monitor.as_str()));
-        args.push(ScriptArg::Number(f64::from(self.value)));
-        args.push(ScriptArg::text(self.phase.name()));
-        args
+    pub(crate) fn args(&self) -> ScriptArgs {
+        let ctx = ScriptCtx::slider(&self.monitor, f64::from(self.value), self.phase.name());
+        ScriptArgs::new(ctx, self.call.bound())
     }
 }
 
@@ -750,23 +747,19 @@ mod tests {
     }
 
     #[test]
-    fn a_slider_call_passes_the_monitor_the_value_and_the_phase() {
+    fn a_slider_call_passes_a_context_with_the_monitor_the_value_and_the_phase() {
         let PointerAction::SliderCall(sent) = call(12.5, SliderPhase::End) else {
             panic!("a slider call");
         };
         assert_eq!(sent.function(), &FunctionName::new("on_volume"));
         assert_eq!(
             sent.args(),
-            [
-                ScriptArg::text("DP-1"),
-                ScriptArg::Number(12.5),
-                ScriptArg::text("end"),
-            ]
+            ScriptArgs::new(ScriptCtx::slider(&dp1(), 12.5, "end"), &[])
         );
     }
 
     #[test]
-    fn the_values_bound_to_a_slider_call_come_before_the_runtime_arguments() {
+    fn the_values_bound_to_a_slider_call_follow_the_context() {
         let sent = SliderCall {
             call: ScriptCall::with_bound(
                 FunctionName::new("on_volume"),
@@ -776,15 +769,11 @@ mod tests {
             value: 3.0,
             phase: SliderPhase::Drag,
         };
+        let args = sent.args();
+        assert_eq!(args.ctx(), &ScriptCtx::slider(&dp1(), 3.0, "drag"));
         assert_eq!(
-            sent.args(),
-            [
-                ScriptArg::Bound(ScriptValue::Text("eDP-1".to_owned())),
-                ScriptArg::Bound(ScriptValue::Nil),
-                ScriptArg::text("DP-1"),
-                ScriptArg::Number(3.0),
-                ScriptArg::text("drag"),
-            ]
+            args.bound(),
+            [ScriptValue::Text("eDP-1".to_owned()), ScriptValue::Nil]
         );
     }
 }

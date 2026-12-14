@@ -47,12 +47,14 @@ local function get_monitor_key(mon)
 	return "default"
 end
 
-function toggle_popup(mon)
+function toggle_popup(ctx)
+	local mon = ctx.monitor
 	local key = (mon == nil) and "default" or get_monitor_key(mon)
 	show_popups[key] = not show_popups[key]
 end
 
-function on_popup_dismiss(mon)
+function on_popup_dismiss(ctx)
+	local mon = ctx.monitor
 	if mon == nil or mon == "default" then
 		show_popups = {}
 	else

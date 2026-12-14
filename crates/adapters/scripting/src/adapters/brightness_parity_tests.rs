@@ -14,7 +14,7 @@ fn brightness_requests(lua: &str, rhai: &str) -> [Vec<BrightnessRequest>; 2] {
     );
     let mut rhai_module = crate::adapters::rhai::RhaiModule::new(
         "brightness".into(),
-        &format!("fn queue() {{ {rhai} }} fn render(monitor) {{ }}"),
+        &format!("fn queue(ctx) {{ {rhai} }} fn render(monitor) {{ }}"),
     )
     .unwrap();
     let config = ModuleConfig::new("brightness".into(), ModuleOptions::default());

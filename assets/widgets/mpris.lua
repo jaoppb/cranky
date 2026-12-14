@@ -35,7 +35,7 @@ function refresh()
 end
 
 -- ScriptCall callbacks for player cycling
-function cycle_prev()
+function cycle_prev(_)
 	if #player_list <= 1 then
 		return
 	end
@@ -45,7 +45,7 @@ function cycle_prev()
 	end
 end
 
-function cycle_next()
+function cycle_next(_)
 	if #player_list <= 1 then
 		return
 	end
