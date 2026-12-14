@@ -102,6 +102,15 @@ impl BuiltinModules {
         command_tx: std::sync::Arc<dyn crate::app::commands::SystemCommandSender>,
         app_env: &cranky_env::domain::AppEnvironment,
     ) -> Result<Box<dyn notify::Watcher>, ScriptWatchError> {
+        Ok(Box::new(Self::late_script_watcher(command_tx, app_env)?))
+    }
+
+    /// The watcher of [`Self::watch_scripts`], which also watches a directory created after it
+    /// started.
+    fn late_script_watcher(
+        command_tx: std::sync::Arc<dyn crate::app::commands::SystemCommandSender>,
+        app_env: &cranky_env::domain::AppEnvironment,
+    ) -> Result<LateWatcher, ScriptWatchError> {
         let mut watcher = LateWatcher::new(
             move |res: notify::Result<notify::Event>| {
                 reload_modified_scripts(res, command_tx.as_ref());
@@ -121,7 +130,7 @@ impl BuiltinModules {
             );
         }
 
-        Ok(Box::new(watcher))
+        Ok(watcher)
     }
 }
 
