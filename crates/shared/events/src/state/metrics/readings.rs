@@ -319,10 +319,22 @@ impl InterfaceTraffic {
 
     /// Whether this interface counts: it is one of `listed` when the user listed interfaces,
     /// otherwise it is physical.
-    fn counts(&self, listed: Option<&[String]>) -> bool {
+    pub(super) fn counts(&self, listed: Option<&[String]>) -> bool {
         listed.map_or(self.link == Link::Physical, |names| {
             names.contains(&self.name)
         })
+    }
+}
+
+impl InterfaceTraffic {
+    /// The interface's name.
+    pub(super) fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The bytes it sent and received since the previous sample.
+    pub(super) const fn bytes(&self) -> (u64, u64) {
+        (self.sent, self.received)
     }
 }
 
@@ -351,7 +363,7 @@ pub fn network_rates(
 
 /// `bytes` moved over `elapsed` as bytes per second, 0 when no time elapsed and `u64::MAX`
 /// when the rate does not fit.
-fn per_second(bytes: u64, elapsed: Duration) -> u64 {
+pub(super) fn per_second(bytes: u64, elapsed: Duration) -> u64 {
     u128::from(bytes)
         .saturating_mul(1_000_000)
         .checked_div(elapsed.as_micros())

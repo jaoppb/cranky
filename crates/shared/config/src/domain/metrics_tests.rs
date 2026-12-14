@@ -1,5 +1,5 @@
 //! Tests of the `[metrics]` table: the keys `MetricsConfig` reads and their defaults.
-use super::metrics::{DiskMode, MetricsConfig};
+use super::metrics::{DiskMode, MetricsConfig, ProcessSort};
 
 /// Every key of the bundled `config.toml`'s `[metrics]` table is one `MetricsConfig` reads, so
 /// the example never sets a key the sampler silently ignores.
@@ -27,4 +27,17 @@ fn test_disk_mount_defaults_to_root_and_reaches_scripts() {
     let home: MetricsConfig =
         serde_json::from_value(serde_json::json!({ "disk_mount": "/home" })).unwrap();
     assert_eq!(serde_json::to_value(home).unwrap()["disk_mount"], "/home");
+}
+
+/// The process lists hold 8 processes sorted by CPU unless the user says otherwise.
+#[test]
+fn test_process_limit_and_sort_default_and_parse() {
+    let default = MetricsConfig::default();
+    assert_eq!(default.process_limit().value(), 8);
+    assert_eq!(default.process_sort(), ProcessSort::Cpu);
+    let custom: MetricsConfig =
+        serde_json::from_value(serde_json::json!({ "process_limit": 3, "process_sort": "memory" }))
+            .unwrap();
+    assert_eq!(custom.process_limit().value(), 3);
+    assert_eq!(custom.process_sort(), ProcessSort::Memory);
 }

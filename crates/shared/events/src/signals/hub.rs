@@ -19,9 +19,10 @@ use crate::state::systray::SystrayState;
 use cranky_config::domain::Config;
 use cranky_dbus::domain::DBusState;
 use cranky_primitives::geometry::Scale;
-use cranky_primitives::{ChildSizesMap, ModuleSite, MonitorId};
+use cranky_primitives::{ChildSizesMap, ModuleId, ModuleSite, MonitorId};
 
 use super::bar_state::BarStatesMap;
+use super::demand::{ProcessDemand, ProcessWatch};
 use super::hyprland::HyprlandState;
 
 pub(crate) type ModuleSizesMap = HashMap<MonitorId, ChildSizesMap>;
@@ -43,6 +44,7 @@ pub struct SignalHub {
     dbus: (watch::Sender<DBusState>, watch::Receiver<DBusState>),
     systray: (watch::Sender<SystrayState>, watch::Receiver<SystrayState>),
     metrics: (watch::Sender<MetricsState>, watch::Receiver<MetricsState>),
+    process_demand: ProcessDemand,
     pointer: PointerRouter,
     mpris: (watch::Sender<MprisState>, watch::Receiver<MprisState>),
     battery: (watch::Sender<BatteryState>, watch::Receiver<BatteryState>),
@@ -82,6 +84,7 @@ impl SignalHub {
             dbus: watch::channel(DBusState::default()),
             systray: watch::channel(SystrayState::default()),
             metrics: watch::channel(MetricsState::default()),
+            process_demand: ProcessDemand::new(),
             mpris: watch::channel(MprisState::default()),
             battery: watch::channel(BatteryState::default()),
             brightness: watch::channel(BrightnessState::default()),
@@ -196,6 +199,18 @@ impl SignalHub {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .take()
+    }
+
+    /// Records that `module` watches the top processes, or no longer does; the metrics sampler
+    /// lists processes only while some module watches them.
+    pub fn watch_processes(&self, module: ModuleId, watching: ProcessWatch) {
+        self.process_demand.set(module, watching);
+    }
+
+    /// A receiver of the modules watching the top processes, empty while none does.
+    #[must_use]
+    pub fn process_watchers_rx(&self) -> watch::Receiver<HashSet<ModuleId>> {
+        self.process_demand.subscribe()
     }
 
     /// A sender that replaces the configuration.

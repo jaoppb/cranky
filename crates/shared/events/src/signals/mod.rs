@@ -1,6 +1,7 @@
 //! The signal hub, the signal kinds modules subscribe to, and the state they carry.
 
 pub mod bar_state;
+mod demand;
 pub mod hub;
 pub mod hyprland;
 pub mod monitor_info;
@@ -8,5 +9,6 @@ pub mod monitor_info;
 pub mod tests;
 
 pub use bar_state::*;
+pub use demand::ProcessWatch;
 pub use hub::*;
 pub use hyprland::*;
