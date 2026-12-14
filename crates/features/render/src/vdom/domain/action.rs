@@ -1,4 +1,4 @@
-//! What a node does when clicked or hovered, and the UI commands those actions send to the app.
+//! What a node does when clicked, scrolled or hovered, and the UI commands those actions send to the app.
 use cranky_events::core::PointerButton;
 use cranky_primitives::geometry::Position;
 use serde::{Deserialize, Serialize};
@@ -169,11 +169,12 @@ fn log_std_send_failed(error: &std::sync::mpsc::SendError<UiCommand>) {
     tracing::error!(?error, "failed to send ui command via std channel");
 }
 
-/// The action bound to each pointer button on a node; a single action from a script binds left,
+/// The action bound to each pointer button on a node, and the one a scroll runs; a single action from a script binds left,
 /// middle and right alike.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ClickHandlers {
     handlers: HashMap<PointerButton, UiAction>,
+    scroll: Option<UiAction>,
 }
 
 impl ClickHandlers {
@@ -182,6 +183,7 @@ impl ClickHandlers {
     pub fn new() -> Self {
         Self {
             handlers: HashMap::new(),
+            scroll: None,
         }
     }
 
@@ -192,7 +194,23 @@ impl ClickHandlers {
         handlers.insert(PointerButton::Left, action.clone());
         handlers.insert(PointerButton::Middle, action.clone());
         handlers.insert(PointerButton::Right, action);
-        Self { handlers }
+        Self {
+            handlers,
+            scroll: None,
+        }
+    }
+
+    /// These handlers also running `action` on a scroll, replacing a previous one.
+    #[must_use]
+    pub fn with_scroll(mut self, action: UiAction) -> Self {
+        self.scroll = Some(action);
+        self
+    }
+
+    /// The action a scroll runs, if any.
+    #[must_use]
+    pub const fn scroll(&self) -> Option<&UiAction> {
+        self.scroll.as_ref()
     }
 
     /// The action bound to `button`, if any.
@@ -232,7 +250,10 @@ impl<'de> Deserialize<'de> for ClickHandlers {
                     .into_iter()
                     .filter_map(|(name, action)| Some((PointerButton::from_name(&name)?, action)))
                     .collect();
-                Ok(Self { handlers })
+                Ok(Self {
+                    handlers,
+                    scroll: None,
+                })
             }
         }
     }
@@ -270,6 +291,17 @@ mod tests {
         let cmd = exec_action("single_cmd");
         assert_eq!(bound, [Some(&cmd), Some(&cmd), Some(&cmd)]);
         assert_eq!(single.get(PointerButton::Side), None);
+    }
+
+    #[test]
+    fn test_click_handlers_carry_a_scroll_action_apart_from_the_buttons() {
+        let handlers = ClickHandlers::new();
+        assert_eq!(handlers.scroll(), None);
+        let scrolling = handlers.with_scroll(exec_action("scroll_cmd"));
+        assert_eq!(scrolling.scroll(), Some(&exec_action("scroll_cmd")));
+        assert_eq!(scrolling.get(PointerButton::Left), None);
+        let single = ClickHandlers::from_single(exec_action("click"));
+        assert_eq!(single.scroll(), None);
     }
 
     #[test]

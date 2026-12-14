@@ -1,7 +1,7 @@
 //! Builds Rhai modules from script sources and reads back what they render.
 use crate::adapters::rhai::RhaiModule;
 use cranky_config::domain::{Config, ModuleConfig};
-use cranky_module_runtime::ports::{AnyModulePort, ModuleInitError};
+use cranky_module_runtime::ports::{AnyModulePort, ModuleInitError, ScriptArg};
 use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::{FunctionName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::{VNode, VNodeKind};
@@ -43,7 +43,7 @@ pub(super) fn class_names(node: &VNode) -> Vec<String> {
 }
 
 /// The script error calling `function` of `module` reports.
-pub(super) fn call_error(module: &mut RhaiModule, function: &str, args: &[&str]) -> String {
+pub(super) fn call_error(module: &mut RhaiModule, function: &str, args: &[ScriptArg]) -> String {
     match module.call_function_with_args(&FunctionName::new(function), args) {
         Err(ModuleInitError::ScriptError(message)) => message,
         other => panic!("expected a script error, got {other:?}"),

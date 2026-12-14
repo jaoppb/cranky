@@ -4,7 +4,7 @@ use super::support::{call_error, init_module, rendered_text};
 use crate::adapters::rhai::RhaiModule;
 use crate::adapters::test_support::hub_with_monitors;
 use cranky_config::domain::{Config, ModuleConfig};
-use cranky_module_runtime::ports::AnyModulePort;
+use cranky_module_runtime::ports::{AnyModulePort, ScriptArg};
 use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::{DynamicValue, FunctionName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::NodeTag;
@@ -56,7 +56,10 @@ fn test_rhai_call_function_passes_the_first_argument_or_none() {
     let mut module = init_module("calls", CALL_SOURCE);
     let remember = FunctionName::new("remember");
     module
-        .call_function_with_args(&remember, &["DP-1", "extra"])
+        .call_function_with_args(
+            &remember,
+            &[ScriptArg::text("DP-1"), ScriptArg::text("extra")],
+        )
         .unwrap();
     assert_eq!(rendered_text(&module, "DP-1"), "DP-1");
     module.call_function(&FunctionName::new("plain")).unwrap();
@@ -67,18 +70,22 @@ fn test_rhai_call_function_passes_the_first_argument_or_none() {
 fn test_rhai_call_function_with_an_argument_falls_back_to_no_argument() {
     let mut module = init_module("calls", CALL_SOURCE);
     module
-        .call_function_with_args(&FunctionName::new("plain"), &["DP-1"])
+        .call_function_with_args(&FunctionName::new("plain"), &[ScriptArg::text("DP-1")])
         .unwrap();
     assert_eq!(rendered_text(&module, "DP-1"), "plain");
     let missing = FunctionName::new("missing");
-    assert!(module.call_function_with_args(&missing, &["DP-1"]).is_ok());
+    assert!(
+        module
+            .call_function_with_args(&missing, &[ScriptArg::text("DP-1")])
+            .is_ok()
+    );
     assert!(module.call_function(&missing).is_ok());
 }
 
 #[test]
 fn test_rhai_call_function_reports_a_failing_function() {
     let mut module = init_module("calls", CALL_SOURCE);
-    let with_argument = call_error(&mut module, "fail", &["DP-1"]);
+    let with_argument = call_error(&mut module, "fail", &[ScriptArg::text("DP-1")]);
     assert!(with_argument.contains("broken call"), "{with_argument}");
     let without = call_error(&mut module, "fail_plain", &[]);
     assert!(without.contains("broken plain"), "{without}");
@@ -130,4 +137,24 @@ fn test_rhai_monitor_without_a_name_is_named_after_its_id() {
             .with_name(String::new()),
     ];
     assert_eq!(rendered_text(&module, "DP-3"), "DP-3|()");
+}
+
+const SCROLL_SOURCE: &str = r#"
+    let received = "none";
+    fn on_scroll(monitor, axis, amount) { received = `${monitor} ${axis} ${amount}`; }
+    fn render(monitor) { ui.text(received) }
+"#;
+
+#[test]
+fn test_rhai_call_function_passes_text_and_number_arguments() {
+    let mut module = init_module("scroll", SCROLL_SOURCE);
+    let args = [
+        ScriptArg::text("DP-1"),
+        ScriptArg::text("vertical"),
+        ScriptArg::Number(-15.0),
+    ];
+    module
+        .call_function_with_args(&FunctionName::new("on_scroll"), &args)
+        .unwrap();
+    assert_eq!(rendered_text(&module, "DP-1"), "DP-1 vertical -15.0");
 }

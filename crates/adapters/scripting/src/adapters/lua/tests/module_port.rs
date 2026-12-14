@@ -4,7 +4,7 @@ use super::support::text_of;
 use crate::adapters::lua::LuaModule;
 use crate::adapters::test_support::hub_with_monitors;
 use cranky_config::domain::{Config, ModuleConfig};
-use cranky_module_runtime::ports::{AnyModulePort, ModuleInitError};
+use cranky_module_runtime::ports::{AnyModulePort, ModuleInitError, ScriptArg};
 use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::{FunctionName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::{NodeTag, VNode};
@@ -109,11 +109,14 @@ const CALL_SOURCE: &str = r#"
 "#;
 
 #[test]
-fn test_lua_call_function_passes_only_the_first_argument() {
+fn test_lua_call_function_passes_its_arguments_to_the_function() {
     let mut module = init_module("calls", CALL_SOURCE).unwrap();
     let remember = FunctionName::new("remember");
     module
-        .call_function_with_args(&remember, &["DP-1", "extra"])
+        .call_function_with_args(
+            &remember,
+            &[ScriptArg::text("DP-1"), ScriptArg::text("extra")],
+        )
         .unwrap();
     assert_eq!(text_of(&module.render_on(&MonitorId::new("DP-1"))), "DP-1");
     module.call_function(&remember).unwrap();
@@ -125,7 +128,7 @@ fn test_lua_call_function_ignores_a_missing_function_and_reports_a_failing_one()
     let mut module = init_module("calls", CALL_SOURCE).unwrap();
     assert!(module.call_function(&FunctionName::new("missing")).is_ok());
     let Err(ModuleInitError::ScriptError(message)) =
-        module.call_function_with_args(&FunctionName::new("fail"), &["x"])
+        module.call_function_with_args(&FunctionName::new("fail"), &[ScriptArg::text("x")])
     else {
         panic!("expected a script error");
     };
@@ -150,4 +153,27 @@ fn test_lua_refresh_survives_a_failed_sync() {
     assert_eq!(text_of(&module.render_on(&MonitorId::new("DP-1"))), "false");
     module.refresh(&hub, &[]);
     assert_eq!(text_of(&module.render_on(&MonitorId::new("DP-1"))), "true");
+}
+
+const SCROLL_SOURCE: &str = r#"
+    received = "none"
+    function on_scroll(monitor, axis, amount)
+        received = monitor .. " " .. axis .. " " .. tostring(amount)
+    end
+    function render(monitor) return ui.text(received) end
+"#;
+
+#[test]
+fn test_lua_call_function_passes_text_and_number_arguments() {
+    let mut module = init_module("scroll", SCROLL_SOURCE).unwrap();
+    let args = [
+        ScriptArg::text("DP-1"),
+        ScriptArg::text("vertical"),
+        ScriptArg::Number(-15.0),
+    ];
+    module
+        .call_function_with_args(&FunctionName::new("on_scroll"), &args)
+        .unwrap();
+    let text = text_of(&module.render_on(&MonitorId::new("DP-1")));
+    assert_eq!(text, "DP-1 vertical -15.0");
 }

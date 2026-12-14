@@ -16,8 +16,18 @@ use mlua::Lua;
 
 /// The keys that make a container table a full element specification, whose children are under
 /// `children`, rather than a shorthand sequence of children.
-const FULL_SPEC_KEYS: [&str; 10] = [
-    "type", "class", "children", "id", "key", "on_click", "on_hover", "tooltip", "popup", "panel",
+const FULL_SPEC_KEYS: [&str; 11] = [
+    "type",
+    "class",
+    "children",
+    "id",
+    "key",
+    "on_click",
+    "on_hover",
+    "on_scroll",
+    "tooltip",
+    "popup",
+    "panel",
 ];
 
 pub(super) fn parse_flex_node(lua: &Lua, val: mlua::Value) -> mlua::Result<VNode> {

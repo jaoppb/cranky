@@ -1,7 +1,7 @@
 use super::runner::EventLoop;
 use crate::domain::pointer_handler::{PointerOutcome, PointerTarget};
 use crate::domain::{PointerAction, PointerHandler};
-use crate::ports::{LayoutEventSender, ModuleInitError};
+use crate::ports::{LayoutEventSender, ModuleInitError, ScriptArg};
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_events::core::{InteractionEvent, PointerEvent, SurfaceKind, SurfaceLifecycleEvent};
 use cranky_primitives::{FunctionName, ModuleId, MonitorId};
@@ -119,6 +119,7 @@ impl<
             PointerAction::CallFunction(func_name, mon_id) => {
                 self.call_script_function(func_name, mon_id.as_ref())
             }
+            PointerAction::ScrollCall(call) => self.call_script(call.function(), &call.args()),
             PointerAction::SendUi(cmd) => {
                 self.ctx.ui_sender().send_ui_command(cmd.clone());
                 false
@@ -142,12 +143,17 @@ impl<
         func_name: &FunctionName,
         mon_id: Option<&MonitorId>,
     ) -> bool {
-        let res = if let Some(monitor) = mon_id {
-            self.port
-                .call_function_with_args(func_name, &[monitor.as_str()])
-        } else {
-            self.port.call_function(func_name)
-        };
+        let args: Vec<ScriptArg> = mon_id
+            .map(|monitor| ScriptArg::text(monitor.as_str()))
+            .into_iter()
+            .collect();
+        self.call_script(func_name, &args)
+    }
+
+    /// Calls the script function `func_name` with `args`; true when it ran, false when it failed,
+    /// which is logged.
+    fn call_script(&mut self, func_name: &FunctionName, args: &[ScriptArg]) -> bool {
+        let res = self.port.call_function_with_args(func_name, args);
         self.send_bar_commands();
         let Err(error) = res else {
             return true;

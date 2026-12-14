@@ -153,6 +153,16 @@ The command acts on a running bar, at once. A hidden bar unmaps and gives its sp
 on_click = ui.action.bar("toggle", "drawer")
 ```
 
+**`on_scroll`** is a prop of any element, next to `on_click` and `on_hover`, that runs a script function when the mouse wheel or a touchpad scrolls over it (or over a child that has no `on_scroll`). It takes `ui.action.call(name)` and nothing else. The function is called as `name(monitor, axis, amount)`: the output the pointer is on, `"vertical"` or `"horizontal"`, and the signed distance in the compositor's units (negative is up or left). An element without `on_scroll` ignores the scroll, and so does one scrolled before the pointer moved over its surface.
+
+```lua
+on_scroll = ui.action.call("scrolled")
+
+function scrolled(monitor, axis, amount)
+  if axis == "vertical" and amount < 0 then raise(monitor) end
+end
+```
+
 **`signals.bars`**: a module that lists `"bars"` in `metadata().subscriptions` is woken on every change, whoever made it (the CLI, a script, Escape), and reads `signals.bars[<bar>][<output>].visible`. `visible` changes when a transition starts.
 
 **CSS pseudo-classes**: any module's stylesheet can match the bar it sits in with `:horizontal`, `:vertical` and `:edge(<edge>)`, next to `:hover` and `:focus`:

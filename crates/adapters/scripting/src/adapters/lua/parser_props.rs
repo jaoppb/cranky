@@ -157,6 +157,7 @@ pub(super) fn parse_common_props(lua: &Lua, table: &mlua::Table) -> mlua::Result
         .and_then(|raw_id| ElementId::new(raw_id).ok());
     let on_click = parse_click_handlers(lua, table.get::<Option<mlua::Value>>("on_click")?);
     let on_hover = parse_ui_action(lua, table.get::<Option<mlua::Value>>("on_hover")?);
+    let on_scroll = parse_ui_action(lua, table.get::<Option<mlua::Value>>("on_scroll")?);
     let tooltip = match table.get::<Option<mlua::Value>>("tooltip")? {
         Some(mlua::Value::Nil) | None => None,
         Some(val) => Some(Box::new(value_to_vnode(lua, val)?)),
@@ -172,7 +173,7 @@ pub(super) fn parse_common_props(lua: &Lua, table: &mlua::Table) -> mlua::Result
         .and_then(|raw_key| NodeKey::new(raw_key).ok());
     Ok((
         ElementSelectors::new(class, id),
-        Interactions::new(on_click, on_hover, tooltip),
+        Interactions::new(on_click, on_hover, tooltip).with_scroll(on_scroll),
         NodeAttachments { popup, panel, key },
     ))
 }

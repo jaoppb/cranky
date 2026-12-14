@@ -9,7 +9,7 @@ use cranky_events::signals::SignalHub;
 use cranky_events::state::brightness::{
     BrightnessChange, BrightnessRequest, BrightnessState, MonitorBrightness,
 };
-use cranky_module_runtime::ports::{AnyModulePort, BarView};
+use cranky_module_runtime::ports::{AnyModulePort, BarView, ScriptArg};
 use cranky_primitives::{BarName, DynamicValue, Edge, FunctionName, ModuleOptions};
 use cranky_render::vdom::domain::{UiAction, VNode};
 use std::collections::{BTreeMap, HashMap};
@@ -189,7 +189,7 @@ fn test_stepping_asks_the_clicked_monitor_to_move_by_the_step() {
         let mut module = widget(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
         let call = |module: &mut dyn AnyModulePort, name: &str| {
             module
-                .call_function_with_args(&FunctionName::new(name), &["DP-1"])
+                .call_function_with_args(&FunctionName::new(name), &[ScriptArg::text("DP-1")])
                 .unwrap();
         };
         call(module.as_mut(), "step_up");
@@ -219,7 +219,7 @@ fn test_the_step_is_a_module_option() {
         let hub = hub_with(&[("DP-1", 70)]);
         let mut module = widget_with((engine, custom.clone()), &hub, &top_bar());
         module
-            .call_function_with_args(&FunctionName::new("step_down"), &["DP-1"])
+            .call_function_with_args(&FunctionName::new("step_down"), &[ScriptArg::text("DP-1")])
             .unwrap();
         assert_eq!(
             queued(module.as_mut()),

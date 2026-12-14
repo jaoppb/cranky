@@ -368,3 +368,15 @@ fn test_both_engines_list_no_monitor_before_the_first_refresh() {
     assert_eq!(lua, "0|nil|nil|nil");
     assert_eq!(rhai, "0|||");
 }
+
+#[test]
+fn test_both_engines_read_an_on_scroll_handler() {
+    assert_same(
+        r#"{ type = "rect", on_scroll = { ScriptCall = "s" } }"#,
+        r#"#{ type: "rect", on_scroll: #{ ScriptCall: "s" } }"#,
+    );
+    let node = lua_node(r#"return { type = "rect", on_scroll = ui.action.call("s") }"#);
+    assert!(node.on_scroll().is_some());
+    let plain = lua_node(r#"return { type = "rect" }"#);
+    assert!(plain.on_scroll().is_none());
+}

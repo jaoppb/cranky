@@ -16,7 +16,7 @@ use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_module_runtime::domain::render_pipeline::{DiffInput, LayoutContext, RenderPipeline};
 use cranky_module_runtime::ports::{
-    AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext,
+    AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext, ScriptArg,
 };
 use cranky_primitives::color::{Color, DrawingColor};
 use cranky_primitives::geometry::{LogicalPx, Position, Rect, Scale, Size};
@@ -182,7 +182,7 @@ impl AnyModulePort for BenchMockModule {
     fn call_function_with_args(
         &mut self,
         _name: &FunctionName,
-        _args: &[&str],
+        _args: &[ScriptArg],
     ) -> Result<(), ModuleInitError> {
         Ok(())
     }

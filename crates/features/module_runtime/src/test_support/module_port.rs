@@ -1,6 +1,8 @@
 //! Module ports that render a fixed tree, and one that records what it was asked to do.
 
-use crate::ports::{AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext};
+use crate::ports::{
+    AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext, ScriptArg,
+};
 use cranky_config::domain::ModuleConfig;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_primitives::{FunctionName, MonitorId};
@@ -56,7 +58,7 @@ impl AnyModulePort for TestModulePort {
     fn call_function_with_args(
         &mut self,
         _name: &FunctionName,
-        _args: &[&str],
+        _args: &[ScriptArg],
     ) -> Result<(), ModuleInitError> {
         Ok(())
     }
@@ -209,7 +211,7 @@ impl AnyModulePort for RecordingModulePort {
     fn call_function_with_args(
         &mut self,
         name: &FunctionName,
-        args: &[&str],
+        args: &[ScriptArg],
     ) -> Result<(), ModuleInitError> {
         record_call(&self.log, name, args);
         self.call_error
@@ -229,8 +231,14 @@ impl AnyModulePort for RecordingModulePort {
 }
 
 /// Records in `log` the call of `name` with `args`.
-fn record_call(log: &std::sync::Mutex<PortLog>, name: &FunctionName, args: &[&str]) {
-    let args = args.iter().map(ToString::to_string).collect();
+fn record_call(log: &std::sync::Mutex<PortLog>, name: &FunctionName, args: &[ScriptArg]) {
+    let args = args
+        .iter()
+        .map(|arg| match arg {
+            ScriptArg::Text(text) => text.clone(),
+            ScriptArg::Number(number) => number.to_string(),
+        })
+        .collect();
     locked(log).calls.push((name.as_str().to_string(), args));
 }
 

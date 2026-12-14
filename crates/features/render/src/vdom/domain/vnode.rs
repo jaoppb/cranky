@@ -24,6 +24,8 @@ pub struct VNode {
     #[serde(default)]
     pub(crate) on_hover: Option<UiAction>,
     #[serde(default)]
+    pub(crate) on_scroll: Option<UiAction>,
+    #[serde(default)]
     pub(crate) tooltip: Option<Box<Self>>,
     #[serde(default)]
     pub(crate) popup: Option<super::floating::PopupSpec>,
@@ -75,6 +77,12 @@ impl VNode {
     #[must_use]
     pub const fn on_hover(&self) -> Option<&UiAction> {
         self.on_hover.as_ref()
+    }
+
+    /// The action the node runs on a scroll, if any.
+    #[must_use]
+    pub const fn on_scroll(&self) -> Option<&UiAction> {
+        self.on_scroll.as_ref()
     }
 
     /// The node shown as a tooltip while this one is hovered, if any.
