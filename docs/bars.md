@@ -153,7 +153,7 @@ The command acts on a running bar, at once. A hidden bar unmaps and gives its sp
 on_click = ui.action.bar("toggle", "drawer")
 ```
 
-**`on_scroll`** is a prop of any element, next to `on_click` and `on_hover`, that runs a script function when the mouse wheel or a touchpad scrolls over it (or over a child that has no `on_scroll`). It takes `ui.action.call(name)` and nothing else. The function is called as `name(monitor, axis, amount)`: the output the pointer is on, `"vertical"` or `"horizontal"`, and the signed distance in the compositor's units (negative is up or left). An element without `on_scroll` ignores the scroll, and so does one scrolled before the pointer moved over its surface.
+**`on_scroll`** is a prop of any element, next to `on_click` and `on_hover`, that runs a script function when the mouse wheel or a touchpad scrolls over it (or over a child that has no `on_scroll`). It takes `ui.action.call(name)` and nothing else. The function is called as `name(monitor, axis, amount)`: the output the pointer is on, `"vertical"` or `"horizontal"`, and the signed distance in the compositor's units (negative is up or left). An element without `on_scroll` ignores the scroll, and so does one scrolled before the pointer moved over its surface. The built-in `brightness` module uses it: scrolling up or right raises that monitor's brightness by its `step` option and down or left lowers it, one step for every 15 units scrolled (the distance adds up per monitor, and turning back drops the remainder); its middle and right clicks still step as well.
 
 ```lua
 on_scroll = ui.action.call("scrolled")

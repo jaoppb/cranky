@@ -3,6 +3,11 @@ local show_percentage = true
 local brightness = {}
 local show_popups = {}
 
+-- The scroll distance that makes one step, a notch of a mouse wheel, and what each monitor has
+-- scrolled towards the next one (positive is brighter).
+local NOTCH = 15
+local scroll_sums = {}
+
 -- The popup rows that can be clicked, one pair of buttons per monitor; the click of a script
 -- function carries no monitor, so each row has functions of its own.
 local MAX_ROWS = 4
@@ -64,6 +69,30 @@ end
 
 function step_down(mon)
 	move(mon, -step)
+end
+
+-- Scrolling up, or to the right, is brighter. The distance adds up per monitor, so a touchpad
+-- steps once for every notch it covers, and turning back drops what was left over.
+function scrolled(mon, axis, amount)
+	if axis ~= "vertical" and axis ~= "horizontal" then
+		return
+	end
+	local key = get_monitor_key(mon)
+	local delta = (axis == "vertical") and -amount or amount
+	local sum = scroll_sums[key] or 0
+	if sum * delta < 0 then
+		sum = 0
+	end
+	sum = sum + delta
+	while sum >= NOTCH do
+		move(key, step)
+		sum = sum - NOTCH
+	end
+	while sum <= -NOTCH do
+		move(key, -step)
+		sum = sum + NOTCH
+	end
+	scroll_sums[key] = sum
 end
 
 -- The names of the monitors that have a backlight, in order.
@@ -145,6 +174,7 @@ function render(monitor)
 			middle = ui.action.call("step_up"),
 			right = ui.action.call("step_down"),
 		},
+		on_scroll = ui.action.call("scrolled"),
 		children = children,
 	}
 	if bar.orientation == "vertical" then

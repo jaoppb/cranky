@@ -3,6 +3,11 @@ let show_percentage = true;
 let brightness = #{};
 let popup_monitors = #{};
 
+// The scroll distance that makes one step, a notch of a mouse wheel, and what each monitor has
+// scrolled towards the next one (positive is brighter).
+let notch = 15.0;
+let scroll_sums = #{};
+
 fn init() {
     popup_monitors = #{};
     let options = if "options" in config { config.options } else if "module" in config { config["module"] } else { config };
@@ -73,6 +78,26 @@ fn step_up(mon) {
 
 fn step_down(mon) {
     sys.brightness.step(get_monitor_key(mon), -step);
+}
+
+// Scrolling up, or to the right, is brighter. The distance adds up per monitor, so a touchpad
+// steps once for every notch it covers, and turning back drops what was left over.
+fn scrolled(mon, axis, amount) {
+    if axis != "vertical" && axis != "horizontal" { return; }
+    let key = get_monitor_key(mon);
+    let delta = if axis == "vertical" { -amount } else { amount };
+    let sum = if key in scroll_sums { scroll_sums[key] } else { 0.0 };
+    if sum * delta < 0.0 { sum = 0.0; }
+    sum += delta;
+    while sum >= notch {
+        sys.brightness.step(key, step);
+        sum -= notch;
+    }
+    while sum <= -notch {
+        sys.brightness.step(key, -step);
+        sum += notch;
+    }
+    scroll_sums[key] = sum;
 }
 
 // The names of the monitors that have a backlight, in order. A Rhai function called from another
@@ -161,6 +186,7 @@ fn render(monitor) {
             middle: ui.action.script_call("step_up"),
             right: ui.action.script_call("step_down")
         },
+        on_scroll: ui.action.script_call("scrolled"),
         children: children
     };
     if vertical {
