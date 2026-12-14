@@ -40,7 +40,8 @@ pub fn assign(mut backlights: Vec<Backlight>, outputs: &[String]) -> BTreeMap<St
 }
 
 /// Whether `output` names a laptop panel.
-fn is_internal(output: &str) -> bool {
+#[must_use]
+pub fn is_internal(output: &str) -> bool {
     INTERNAL_PREFIXES
         .iter()
         .any(|prefix| output.starts_with(prefix))

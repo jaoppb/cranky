@@ -65,7 +65,7 @@ fn read_number(path: &Path) -> Option<u64> {
 }
 
 /// The output name in a `card<N>-<output>` entry of the drm directory.
-fn output_of_entry(entry: &str) -> Option<String> {
+pub(super) fn output_of_entry(entry: &str) -> Option<String> {
     let rest = entry.strip_prefix("card")?;
     let (digits, output) = rest.split_once('-')?;
     let numbered = !digits.is_empty() && digits.chars().all(|digit| digit.is_ascii_digit());

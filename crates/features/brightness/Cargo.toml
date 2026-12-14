@@ -23,6 +23,8 @@ thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 zbus.workspace = true
+ddc-i2c.workspace = true
+ddc.workspace = true
 
 [dev-dependencies]
 cranky-config = { path = "../../shared/config" }

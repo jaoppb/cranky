@@ -103,20 +103,28 @@ impl AdapterSupervisor {
         }
     }
 
-    /// Starts the brightness service on the backlights of this machine, which carries out the
-    /// requests of modules through the login manager and, failing that, the device file.
+    /// Starts the brightness service on the backlights and the DDC/CI monitors of this machine.
+    /// A backlight is set through the login manager and, failing that, its device file; a
+    /// monitor through DDC/CI.
     fn start_brightness(&self) {
         use cranky_brightness::adapters::{
-            BrightnessService, FallbackWriter, LevelWatcher, Login1Writer, SysfsBacklights,
+            BrightnessService, CombinedSource, DdcBacklights, FallbackWriter, I2cTransport,
+            LevelWatcher, Login1Writer, RoutingWriter, SysfsBacklights,
         };
         let Some(requests) = self.hub.take_brightness_requests() else {
             return;
         };
         let sysfs = Arc::new(SysfsBacklights::system());
-        let writer = FallbackWriter::new(Arc::new(Login1Writer::new()), sysfs.clone());
+        let panel_writer = FallbackWriter::new(Arc::new(Login1Writer::new()), sysfs.clone());
+        let ddc = Arc::new(DdcBacklights::new(
+            "/sys/class/drm",
+            Arc::new(I2cTransport::new()),
+        ));
+        let source = CombinedSource::new(vec![sysfs.clone(), ddc.clone()]);
+        let writer = RoutingWriter::new(ddc, Arc::new(panel_writer));
         let changed = Arc::new(tokio::sync::Notify::new());
         let watcher = LevelWatcher::start(&sysfs, changed.clone());
-        let service = BrightnessService::new((sysfs, Arc::new(writer)), &self.hub);
+        let service = BrightnessService::new((Arc::new(source), Arc::new(writer)), &self.hub);
         tokio::spawn(async move {
             let _watching = watcher;
             service.run(requests, changed).await;

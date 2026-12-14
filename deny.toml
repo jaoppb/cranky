@@ -55,6 +55,7 @@ skip = [
     { crate = "phf_shared@0.11", reason = "phf 0.11, under parcel_selectors" },
     { crate = "thiserror@1", reason = "freedesktop-icons 0.4" },
     { crate = "thiserror-impl@1", reason = "thiserror 1, under freedesktop-icons" },
+    { crate = "bitflags@1", reason = "i2c 0.1 and i2c-linux-sys 0.2, under ddc-i2c (cosmic-text is on 2)" },
     { crate = "syn@1", reason = "lightningcss-derive 1.0.0-alpha.43" },
     { crate = "syn@2", reason = "arch-lint 0.11, miette-derive 7, multiversion-macros 0.8, phf_macros 0.13, rhai_codegen 3, thiserror-impl 1, tracing-attributes 0.1 and zerocopy-derive 0.8 (the rest are on syn 3)" },
 ]

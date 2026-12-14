@@ -39,6 +39,7 @@ excessive-nesting-threshold = 3
 # `deny.toml`, which records the dependency that still requires each one; keep both
 # in step.
 allowed-duplicate-crates = [
+    "bitflags",
     "font-types",
     "fontdb",
     "harfrust",
