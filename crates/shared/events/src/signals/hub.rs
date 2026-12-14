@@ -10,6 +10,7 @@ use tokio::sync::watch;
 use tokio_stream::wrappers::WatchStream;
 
 use crate::core::PointerRouter;
+use crate::state::battery::BatteryState;
 use crate::state::metrics::MetricsState;
 use crate::state::mpris::MprisState;
 use crate::state::systray::SystrayState;
@@ -42,6 +43,7 @@ pub struct SignalHub {
     metrics: (watch::Sender<MetricsState>, watch::Receiver<MetricsState>),
     pointer: PointerRouter,
     mpris: (watch::Sender<MprisState>, watch::Receiver<MprisState>),
+    battery: (watch::Sender<BatteryState>, watch::Receiver<BatteryState>),
     module_sizes: (
         watch::Sender<ModuleSizesMap>,
         watch::Receiver<ModuleSizesMap>,
@@ -74,6 +76,7 @@ impl SignalHub {
             systray: watch::channel(SystrayState::default()),
             metrics: watch::channel(MetricsState::default()),
             mpris: watch::channel(MprisState::default()),
+            battery: watch::channel(BatteryState::default()),
             // Pointer interactions, each routed to the module it is for.
             pointer: PointerRouter::default(),
             // What module actors and the Wayland side report to each other, per monitor and site.
@@ -143,6 +146,18 @@ impl SignalHub {
     #[must_use]
     pub fn mpris_rx(&self) -> watch::Receiver<MprisState> {
         self.mpris.1.clone()
+    }
+
+    /// A sender that replaces the state of the batteries.
+    #[must_use]
+    pub fn battery_tx(&self) -> watch::Sender<BatteryState> {
+        self.battery.0.clone()
+    }
+
+    /// A receiver that follows the state of the batteries.
+    #[must_use]
+    pub fn battery_rx(&self) -> watch::Receiver<BatteryState> {
+        self.battery.1.clone()
     }
 
     /// A sender that replaces the configuration.
@@ -240,34 +255,31 @@ pub enum SignalKind {
     Metrics,
     /// Media players over MPRIS.
     Mpris,
+    /// The batteries of the machine, over `UPower`.
+    Battery,
     /// Whether each bar is shown or hidden, per output; wakes on every change, whoever made it.
     Bars,
+}
+
+/// A stream that yields `kind` for the current value of `receiver` and for each change after it.
+fn changes_of<T>(receiver: watch::Receiver<T>, kind: SignalKind) -> BoxStream<'static, SignalKind>
+where
+    T: Clone + Send + Sync + 'static,
+{
+    WatchStream::new(receiver).map(move |_| kind).boxed()
 }
 
 impl SignalHub {
     pub(crate) fn signal_to_stream(&self, kind: SignalKind) -> BoxStream<'static, SignalKind> {
         match kind {
-            SignalKind::Time => WatchStream::new(self.time_rx())
-                .map(|_| SignalKind::Time)
-                .boxed(),
-            SignalKind::Hyprland => WatchStream::new(self.hyprland_rx())
-                .map(|_| SignalKind::Hyprland)
-                .boxed(),
-            SignalKind::Systray => WatchStream::new(self.systray_rx())
-                .map(|_| SignalKind::Systray)
-                .boxed(),
-            SignalKind::Metrics => WatchStream::new(self.metrics_rx())
-                .map(|_| SignalKind::Metrics)
-                .boxed(),
-            SignalKind::Mpris => WatchStream::new(self.mpris_rx())
-                .map(|_| SignalKind::Mpris)
-                .boxed(),
-            SignalKind::DBus => WatchStream::new(self.dbus_rx())
-                .map(|_| SignalKind::DBus)
-                .boxed(),
-            SignalKind::Bars => WatchStream::new(self.bars_rx())
-                .map(|_| SignalKind::Bars)
-                .boxed(),
+            SignalKind::Time => changes_of(self.time_rx(), kind),
+            SignalKind::Hyprland => changes_of(self.hyprland_rx(), kind),
+            SignalKind::Systray => changes_of(self.systray_rx(), kind),
+            SignalKind::Metrics => changes_of(self.metrics_rx(), kind),
+            SignalKind::Mpris => changes_of(self.mpris_rx(), kind),
+            SignalKind::Battery => changes_of(self.battery_rx(), kind),
+            SignalKind::DBus => changes_of(self.dbus_rx(), kind),
+            SignalKind::Bars => changes_of(self.bars_rx(), kind),
         }
     }
 

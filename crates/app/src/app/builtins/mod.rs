@@ -236,6 +236,8 @@ mod bar_tests;
 #[cfg(test)]
 mod bar_widget_tests;
 #[cfg(test)]
+mod battery_widget_tests;
+#[cfg(test)]
 mod calendar_widget_tests;
 #[cfg(test)]
 mod clock_widget_tests;

@@ -87,6 +87,20 @@ const MODULES: &[(&str, &str)] = &[
         )),
     ),
     (
+        "battery.lua",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/widgets/battery.lua"
+        )),
+    ),
+    (
+        "battery.rhai",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/widgets/battery.rhai"
+        )),
+    ),
+    (
         "mpris.lua",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -131,6 +145,7 @@ mod tests {
             "systray",
             "metrics",
             "mpris",
+            "battery",
         ];
         let missing: Vec<String> = names
             .iter()

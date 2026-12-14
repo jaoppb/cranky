@@ -24,6 +24,7 @@
 
 pub mod app;
 pub mod args;
+pub mod battery;
 pub mod cases;
 pub mod client;
 pub mod dbus;

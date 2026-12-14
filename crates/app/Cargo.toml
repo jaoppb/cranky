@@ -21,6 +21,7 @@ cranky-scripting = { path = "../adapters/scripting" }
 cranky-module-runtime = { path = "../features/module_runtime" }
 cranky-workspaces = { path = "../features/workspaces" }
 cranky-systray = { path = "../features/systray" }
+cranky-battery = { path = "../features/battery" }
 cranky-mpris = { path = "../features/mpris" }
 cranky-metrics = { path = "../features/metrics" }
 cranky-control = { path = "../features/control" }

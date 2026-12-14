@@ -162,7 +162,7 @@ on_click = ui.action.bar("toggle", "drawer")
 .label:edge(left) { font-size: 10px; }
 ```
 
-An `:edge()` that names no edge matches nothing and is logged. The built-in `bar`, `clock`, `workspace`, `metrics`, `systray` and `mpris` modules already lay themselves out for a left or right bar (the clock stacks its time, with a `vertical_format` option; mpris shows one play/pause icon). The calendar only opens from the clock's popup.
+An `:edge()` that names no edge matches nothing and is logged. The built-in `bar`, `clock`, `workspace`, `metrics`, `systray`, `mpris` and `battery` modules already lay themselves out for a left or right bar (the clock stacks its time, with a `vertical_format` option; mpris shows one play/pause icon; the battery shows its icon, with the percentage as a tooltip). The calendar only opens from the clock's popup.
 
 ## Recipes
 
