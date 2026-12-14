@@ -1,0 +1,29 @@
+[package]
+name = "cranky-brightness"
+version.workspace = true
+description = "Tracks and changes the brightness of the monitors that have a backlight"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cranky-events = { path = "../../shared/events" }
+async-trait.workspace = true
+notify.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+zbus.workspace = true
+
+[dev-dependencies]
+cranky-config = { path = "../../shared/config" }
+cranky-test-utils = { path = "../../shared/test-utils" }

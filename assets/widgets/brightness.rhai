@@ -1,0 +1,176 @@
+let step = 5;
+let show_percentage = true;
+let brightness = #{};
+let popup_monitors = #{};
+
+fn init() {
+    popup_monitors = #{};
+    let options = if "options" in config { config.options } else if "module" in config { config["module"] } else { config };
+    if "step" in options { step = options["step"]; }
+    if "show_percentage" in options { show_percentage = options["show_percentage"]; }
+}
+
+fn metadata() {
+    #{
+        subscriptions: ["brightness"],
+        styles: ["brightness"]
+    }
+}
+
+fn get_monitor_key(mon) {
+    if type_of(mon) == "string" {
+        mon
+    } else if type_of(mon) == "map" && "name" in mon {
+        mon.name
+    } else if type_of(mon) == "map" && "id" in mon {
+        mon.id
+    } else {
+        "default"
+    }
+}
+
+fn toggle_popup(mon) {
+    let key = get_monitor_key(mon);
+    if key in popup_monitors {
+        popup_monitors.remove(key);
+    } else {
+        popup_monitors[key] = true;
+    }
+}
+
+fn toggle_popup() {
+    if "default" in popup_monitors {
+        popup_monitors.remove("default");
+    } else {
+        popup_monitors["default"] = true;
+    }
+}
+
+fn on_popup_dismiss(mon) {
+    if mon == () || mon == "default" {
+        popup_monitors = #{};
+    } else {
+        let key = get_monitor_key(mon);
+        if key in popup_monitors {
+            popup_monitors.remove(key);
+        }
+    }
+}
+
+fn on_popup_dismiss() {
+    popup_monitors = #{};
+}
+
+fn refresh() {
+    if "brightness" in signals {
+        brightness = signals.brightness;
+    }
+}
+
+fn step_up(mon) {
+    sys.brightness.step(get_monitor_key(mon), step);
+}
+
+fn step_down(mon) {
+    sys.brightness.step(get_monitor_key(mon), -step);
+}
+
+// The names of the monitors that have a backlight, in order. A Rhai function called from another
+// one cannot see the globals of the script, so what a helper needs is passed to it.
+fn monitor_names(brightness) {
+    let names = brightness.keys();
+    names.sort();
+    names
+}
+
+// `popup_up_1` and `popup_down_1` move the first monitor of the popup, and so on; the click of a
+// script function carries no monitor, so each row has functions of its own. A Rhai function
+// cannot be made in a loop, so the four rows are written out.
+fn move_row(sys, brightness, index, delta) {
+    let names = monitor_names(brightness);
+    if index < names.len() {
+        sys.brightness.step(names[index], delta);
+    }
+}
+
+fn popup_up_1() { move_row(sys, brightness, 0, step); }
+fn popup_down_1() { move_row(sys, brightness, 0, -step); }
+fn popup_up_2() { move_row(sys, brightness, 1, step); }
+fn popup_down_2() { move_row(sys, brightness, 1, -step); }
+fn popup_up_3() { move_row(sys, brightness, 2, step); }
+fn popup_down_3() { move_row(sys, brightness, 2, -step); }
+fn popup_up_4() { move_row(sys, brightness, 3, step); }
+fn popup_down_4() { move_row(sys, brightness, 3, -step); }
+
+// One icon for the dim, the middle and the bright third of the range.
+fn icon_for(info) {
+    let level_icons = ["󰃞", "󰃟", "󰃠"];
+    let index = info.percent * 3 / 100;
+    if index > 2 { index = 2; }
+    level_icons[index]
+}
+
+fn percent_text(value) {
+    value.to_string() + "%"
+}
+
+fn popup_row(ui, index, name, percent) {
+    let number = (index + 1).to_string();
+    ui.flex(#{
+        class: "row",
+        children: [
+            ui.text(#{ class: "name", text: name }),
+            ui.text(#{ class: "button", text: "-", on_click: ui.action.script_call("popup_down_" + number) }),
+            ui.text(#{ class: "value", text: percent_text(percent) }),
+            ui.text(#{ class: "button", text: "+", on_click: ui.action.script_call("popup_up_" + number) })
+        ]
+    })
+}
+
+fn build_popup(ui, brightness) {
+    let rows = [];
+    let names = monitor_names(brightness);
+    for index in 0..names.len() {
+        if index < 4 {
+            rows.push(popup_row(ui, index, names[index], brightness[names[index]].percent));
+        }
+    }
+    ui.popup(#{
+        content: ui.flex(#{ class: "popup", children: rows }),
+        anchor: "bottom"
+    })
+}
+
+fn render(monitor) {
+    let key = get_monitor_key(monitor);
+    if !(key in brightness) {
+        return ui.flex(#{ class: "container", children: [] });
+    }
+    let info = brightness[key];
+
+    let vertical = bar.orientation == "vertical";
+    let children = [ui.text(#{ class: "icon", text: icon_for(info) })];
+    if show_percentage && !vertical {
+        children.push(ui.text(#{ class: "label", text: percent_text(info.percent) }));
+    }
+
+    let node = #{
+        class: "container",
+        on_click: #{
+            left: ui.action.script_call("toggle_popup"),
+            middle: ui.action.script_call("step_up"),
+            right: ui.action.script_call("step_down")
+        },
+        children: children
+    };
+    if vertical {
+        node.tooltip = ui.flex(#{
+            class: "tooltip",
+            children: [ui.text(#{ text: percent_text(info.percent) })]
+        });
+    }
+    if key in popup_monitors || "default" in popup_monitors {
+        node.popup = build_popup(ui, brightness);
+    }
+    ui.flex(node)
+}

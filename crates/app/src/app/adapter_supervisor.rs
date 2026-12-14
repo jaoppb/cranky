@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use tracing::Instrument;
 
-/// Starts secondary adapters (Mpris, Battery, Metrics, Hyprland, Time) on demand
+/// Starts secondary adapters (Mpris, Battery, Brightness, Metrics, Hyprland, Time) on demand
 /// instead of only once at boot, so a module spawned mid-session gets its
 /// signal source without a restart.
 ///
@@ -75,6 +75,7 @@ impl AdapterSupervisor {
         match kind {
             SignalKind::Mpris => self.start_mpris().await,
             SignalKind::Battery => self.start_battery().await,
+            SignalKind::Brightness => self.start_brightness(),
             SignalKind::Metrics => self.start_metrics(),
             SignalKind::Hyprland => self.spawn_hyprland(),
             SignalKind::Time => self.spawn_time(),
@@ -100,6 +101,26 @@ impl AdapterSupervisor {
         if let Err(error) = adapter.start_watching().await {
             log_battery_start_failed(&error);
         }
+    }
+
+    /// Starts the brightness service on the backlights of this machine, which carries out the
+    /// requests of modules through the login manager and, failing that, the device file.
+    fn start_brightness(&self) {
+        use cranky_brightness::adapters::{
+            BrightnessService, FallbackWriter, LevelWatcher, Login1Writer, SysfsBacklights,
+        };
+        let Some(requests) = self.hub.take_brightness_requests() else {
+            return;
+        };
+        let sysfs = Arc::new(SysfsBacklights::system());
+        let writer = FallbackWriter::new(Arc::new(Login1Writer::new()), sysfs.clone());
+        let changed = Arc::new(tokio::sync::Notify::new());
+        let watcher = LevelWatcher::start(&sysfs, changed.clone());
+        let service = BrightnessService::new((sysfs, Arc::new(writer)), &self.hub);
+        tokio::spawn(async move {
+            let _watching = watcher;
+            service.run(requests, changed).await;
+        });
     }
 
     /// Stops the adapters whose signal no loaded module subscribes to any more, so a later
@@ -364,6 +385,19 @@ mod tests {
             "ERROR cranky::app::adapter_supervisor: Failed to start battery watcher on demand: ";
         assert!(logs.contains(expected), "{logs}");
         assert!(!hub.battery_rx().borrow().is_present());
+    }
+
+    /// The first ask for the brightness takes the requests channel for the service, so a second
+    /// ask has nothing left to start.
+    #[test]
+    fn test_ensure_brightness_starts_the_service_once() {
+        let hub = Arc::new(SignalHub::new(Config::default()));
+        cranky_test_utils::block_on(async {
+            let mut supervisor = disconnected_supervisor(&hub);
+            supervisor.ensure(SignalKind::Brightness).await;
+            assert!(supervisor.started.contains(&SignalKind::Brightness));
+            assert!(hub.take_brightness_requests().is_none());
+        });
     }
 
     /// An MPRIS watcher that cannot start is logged, and the kind still counts as started, so

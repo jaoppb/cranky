@@ -126,6 +126,7 @@ pub struct RecordingModulePort {
     log: std::sync::Arc<std::sync::Mutex<PortLog>>,
     call_error: Option<String>,
     queued_bars: Vec<BarCommand>,
+    queued_brightness: Vec<cranky_events::state::brightness::BrightnessRequest>,
 }
 
 impl RecordingModulePort {
@@ -138,6 +139,7 @@ impl RecordingModulePort {
             log: std::sync::Arc::default(),
             call_error: None,
             queued_bars: Vec::new(),
+            queued_brightness: Vec::new(),
         }
     }
 
@@ -146,6 +148,17 @@ impl RecordingModulePort {
     #[must_use]
     pub fn queueing_bars(mut self, commands: Vec<BarCommand>) -> Self {
         self.queued_bars = commands;
+        self
+    }
+
+    /// Makes the script hold `requests` as if it had queued them with `sys.brightness`; the next
+    /// `take_brightness_requests` hands them over.
+    #[must_use]
+    pub fn queueing_brightness(
+        mut self,
+        requests: Vec<cranky_events::state::brightness::BrightnessRequest>,
+    ) -> Self {
+        self.queued_brightness = requests;
         self
     }
 
@@ -206,6 +219,12 @@ impl AnyModulePort for RecordingModulePort {
 
     fn take_bar_commands(&mut self) -> Vec<BarCommand> {
         std::mem::take(&mut self.queued_bars)
+    }
+
+    fn take_brightness_requests(
+        &mut self,
+    ) -> Vec<cranky_events::state::brightness::BrightnessRequest> {
+        std::mem::take(&mut self.queued_brightness)
     }
 }
 

@@ -110,6 +110,12 @@ impl AnyModulePort for RhaiModule {
     fn take_bar_commands(&mut self) -> Vec<cranky_render::vdom::domain::BarCommand> {
         self.bar_outbox.take()
     }
+
+    fn take_brightness_requests(
+        &mut self,
+    ) -> Vec<cranky_events::state::brightness::BrightnessRequest> {
+        self.brightness_outbox.take()
+    }
 }
 
 impl RhaiModule {

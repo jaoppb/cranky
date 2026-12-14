@@ -1,0 +1,339 @@
+//! Tests of the built-in brightness widget, run against the Lua and the Rhai script so the two
+//! stay mirrored.
+
+use super::tests::collect_texts;
+use super::vertical_bar_helper_tests::{init_in_bar, render_in_bar, vertical_bar};
+use cranky_config::domain::Config;
+use cranky_events::core::PointerButton;
+use cranky_events::signals::SignalHub;
+use cranky_events::state::brightness::{
+    BrightnessChange, BrightnessRequest, BrightnessState, MonitorBrightness,
+};
+use cranky_module_runtime::ports::{AnyModulePort, BarView};
+use cranky_primitives::{BarName, DynamicValue, Edge, FunctionName, ModuleOptions};
+use cranky_render::vdom::domain::{UiAction, VNode};
+use std::collections::{BTreeMap, HashMap};
+
+const ENGINES: [&str; 2] = ["lua", "rhai"];
+
+fn top_bar() -> BarView {
+    BarView::new(BarName::new("top").unwrap(), Edge::Top, 30)
+}
+
+/// A hub whose brightness is `monitors`, each as (output, percent).
+fn hub_with(monitors: &[(&str, u8)]) -> SignalHub {
+    let map: BTreeMap<String, MonitorBrightness> = monitors
+        .iter()
+        .map(|(name, percent)| {
+            let device = format!("{name}_bl");
+            (
+                (*name).to_string(),
+                MonitorBrightness::new(*percent, device),
+            )
+        })
+        .collect();
+    let hub = SignalHub::new(Config::default());
+    hub.brightness_tx().send(BrightnessState::new(map)).unwrap();
+    hub
+}
+
+/// The widget of `engine` in `bar`, refreshed from `hub`.
+fn widget_with(
+    (engine, options): (&str, ModuleOptions),
+    hub: &SignalHub,
+    bar: &BarView,
+) -> Box<dyn AnyModulePort> {
+    let mut module = init_in_bar(("brightness", engine), options, bar);
+    let signals = module.subscriptions().to_vec();
+    module.refresh(hub, &signals);
+    module
+}
+
+fn widget(engine: &str, hub: &SignalHub, bar: &BarView) -> Box<dyn AnyModulePort> {
+    widget_with((engine, ModuleOptions::default()), hub, bar)
+}
+
+fn render(engine: &str, hub: &SignalHub, bar: &BarView) -> VNode {
+    render_in_bar(widget(engine, hub, bar).as_ref(), bar)
+}
+
+fn texts(tree: &VNode) -> Vec<String> {
+    let mut texts = Vec::new();
+    collect_texts(tree, &mut texts);
+    texts
+}
+
+/// The tag, classes and texts of `tree` and of everything under it, tooltip and popup included,
+/// ignoring the ids the nodes are given on every render.
+fn shape(tree: &VNode) -> String {
+    let kids: Vec<_> = tree.children().iter().map(shape).collect();
+    let tooltip = tree.tooltip().map(shape);
+    let popup = tree.popup().map(|popup| shape(popup.content()));
+    format!(
+        "{:?}.{:?}.{kids:?}.{tooltip:?}.{popup:?}.{:?}",
+        tree.tag(),
+        tree.class_names(),
+        texts(tree)
+    )
+}
+
+/// The function a `button` click on `tree` calls, when it calls one.
+fn click_call(tree: &VNode, button: PointerButton) -> Option<String> {
+    match tree.on_click()?.get(button)? {
+        UiAction::ScriptCall(name) => Some(name.as_str().to_string()),
+        _ => None,
+    }
+}
+
+/// The changes `module` queued so far, each as its monitor and change.
+fn queued(module: &mut dyn AnyModulePort) -> Vec<(String, BrightnessChange)> {
+    module
+        .take_brightness_requests()
+        .iter()
+        .map(|request: &BrightnessRequest| (request.monitor().to_string(), request.change()))
+        .collect()
+}
+
+#[test]
+fn test_the_bar_shows_the_icon_for_the_third_the_level_is_in_and_the_percentage() {
+    for engine in ENGINES {
+        for (percent, icon) in [
+            (0, "󰃞"),
+            (33, "󰃞"),
+            (34, "󰃟"),
+            (66, "󰃟"),
+            (67, "󰃠"),
+            (100, "󰃠"),
+        ] {
+            let tree = render(engine, &hub_with(&[("DP-1", percent)]), &top_bar());
+            assert_eq!(
+                texts(&tree),
+                [icon.to_string(), format!("{percent}%")],
+                "{engine}"
+            );
+        }
+    }
+}
+
+#[test]
+fn test_a_monitor_without_a_backlight_renders_an_empty_container() {
+    let hubs = [
+        hub_with(&[("eDP-1", 50)]),
+        SignalHub::new(Config::default()),
+    ];
+    for hub in &hubs {
+        for engine in ENGINES {
+            let tree = render(engine, hub, &top_bar());
+            assert!(tree.children().is_empty(), "{engine}");
+            assert!(tree.on_click().is_none(), "{engine}");
+        }
+        let lua = render("lua", hub, &top_bar());
+        assert_eq!(shape(&lua), shape(&render("rhai", hub, &top_bar())));
+    }
+}
+
+#[test]
+fn test_show_percentage_off_leaves_only_the_icon() {
+    let off = ModuleOptions::new(HashMap::from([(
+        "show_percentage".to_string(),
+        DynamicValue::Bool(false),
+    )]));
+    for engine in ENGINES {
+        let hub = hub_with(&[("DP-1", 70)]);
+        let module = widget_with((engine, off.clone()), &hub, &top_bar());
+        let tree = render_in_bar(module.as_ref(), &top_bar());
+        assert_eq!(texts(&tree), ["󰃠"], "{engine}");
+    }
+}
+
+#[test]
+fn test_a_vertical_bar_shows_only_the_icon_with_the_percentage_as_tooltip() {
+    for engine in ENGINES {
+        let hub = hub_with(&[("DP-1", 70)]);
+        let tree = render(engine, &hub, &vertical_bar(Edge::Right));
+        assert_eq!(texts(&tree), ["󰃠"], "{engine}");
+        assert_eq!(
+            texts(tree.tooltip().expect("a tooltip")),
+            ["70%"],
+            "{engine}"
+        );
+    }
+}
+
+#[test]
+fn test_left_click_opens_the_popup_and_middle_and_right_step_up_and_down() {
+    for engine in ENGINES {
+        let tree = render(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
+        let call = |button| click_call(&tree, button);
+        assert_eq!(
+            call(PointerButton::Left).as_deref(),
+            Some("toggle_popup"),
+            "{engine}"
+        );
+        assert_eq!(
+            call(PointerButton::Middle).as_deref(),
+            Some("step_up"),
+            "{engine}"
+        );
+        assert_eq!(
+            call(PointerButton::Right).as_deref(),
+            Some("step_down"),
+            "{engine}"
+        );
+    }
+}
+
+#[test]
+fn test_stepping_asks_the_clicked_monitor_to_move_by_the_step() {
+    for engine in ENGINES {
+        let mut module = widget(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
+        let call = |module: &mut dyn AnyModulePort, name: &str| {
+            module
+                .call_function_with_args(&FunctionName::new(name), &["DP-1"])
+                .unwrap();
+        };
+        call(module.as_mut(), "step_up");
+        call(module.as_mut(), "step_down");
+        assert_eq!(
+            queued(module.as_mut()),
+            [
+                ("DP-1".to_string(), BrightnessChange::Step(5)),
+                ("DP-1".to_string(), BrightnessChange::Step(-5)),
+            ],
+            "{engine}"
+        );
+        assert!(
+            queued(module.as_mut()).is_empty(),
+            "taking empties the queue: {engine}"
+        );
+    }
+}
+
+#[test]
+fn test_the_step_is_a_module_option() {
+    let custom = ModuleOptions::new(HashMap::from([(
+        "step".to_string(),
+        DynamicValue::Number(10.0),
+    )]));
+    for engine in ENGINES {
+        let hub = hub_with(&[("DP-1", 70)]);
+        let mut module = widget_with((engine, custom.clone()), &hub, &top_bar());
+        module
+            .call_function_with_args(&FunctionName::new("step_down"), &["DP-1"])
+            .unwrap();
+        assert_eq!(
+            queued(module.as_mut()),
+            [("DP-1".to_string(), BrightnessChange::Step(-10))],
+            "{engine}"
+        );
+    }
+}
+
+/// The popup of `module` on `DP-1` after calling `function`, if it has one.
+fn popup_after(module: &mut dyn AnyModulePort, function: &str) -> Option<VNode> {
+    module.call_function(&FunctionName::new(function)).unwrap();
+    let tree = render_in_bar(module, &top_bar());
+    tree.popup().map(|popup| popup.content().clone())
+}
+
+#[test]
+fn test_a_click_toggles_a_popup_listing_every_monitor_with_a_backlight() {
+    for engine in ENGINES {
+        let hub = hub_with(&[("eDP-1", 30), ("DP-1", 70)]);
+        let mut module = widget(engine, &hub, &top_bar());
+        assert!(render_in_bar(module.as_ref(), &top_bar()).popup().is_none());
+
+        let open = popup_after(module.as_mut(), "toggle_popup").expect("the popup opens");
+        assert_eq!(
+            texts(&open),
+            ["DP-1", "-", "70%", "+", "eDP-1", "-", "30%", "+"],
+            "{engine}"
+        );
+
+        assert!(
+            popup_after(module.as_mut(), "on_popup_dismiss").is_none(),
+            "{engine}"
+        );
+        assert!(popup_after(module.as_mut(), "toggle_popup").is_some());
+        assert!(popup_after(module.as_mut(), "toggle_popup").is_none());
+    }
+}
+
+#[test]
+fn test_each_popup_row_steps_its_own_monitor() {
+    for engine in ENGINES {
+        let hub = hub_with(&[("eDP-1", 30), ("DP-1", 70)]);
+        let mut module = widget(engine, &hub, &top_bar());
+        for function in [
+            "popup_up_1",
+            "popup_down_2",
+            "popup_up_2",
+            "popup_down_9",
+            "popup_up_4",
+        ] {
+            let called = module.call_function(&FunctionName::new(function));
+            assert!(called.is_ok(), "{engine} {function}");
+        }
+        let expected = [
+            ("DP-1".to_string(), BrightnessChange::Step(5)),
+            ("eDP-1".to_string(), BrightnessChange::Step(-5)),
+            ("eDP-1".to_string(), BrightnessChange::Step(5)),
+        ];
+        assert_eq!(queued(module.as_mut()), expected, "{engine}");
+    }
+}
+
+#[test]
+fn test_the_popup_buttons_call_the_functions_of_their_row() {
+    for engine in ENGINES {
+        let hub = hub_with(&[("eDP-1", 30), ("DP-1", 70)]);
+        let mut module = widget(engine, &hub, &top_bar());
+        let open = popup_after(module.as_mut(), "toggle_popup").unwrap();
+        let rows = open.children();
+        let calls: Vec<Vec<Option<String>>> = rows
+            .iter()
+            .map(|row| {
+                row.children()
+                    .iter()
+                    .map(|child| click_call(child, PointerButton::Left))
+                    .collect()
+            })
+            .collect();
+        let some = |name: &str| Some(name.to_string());
+        assert_eq!(
+            calls,
+            [
+                [None, some("popup_down_1"), None, some("popup_up_1")],
+                [None, some("popup_down_2"), None, some("popup_up_2")],
+            ],
+            "{engine}"
+        );
+    }
+}
+
+#[test]
+fn test_lua_and_rhai_render_the_same_tree_closed_and_open() {
+    let hubs = [
+        hub_with(&[("DP-1", 70)]),
+        hub_with(&[("eDP-1", 30), ("DP-1", 5)]),
+        SignalHub::new(Config::default()),
+    ];
+    for hub in &hubs {
+        for bar in [top_bar(), vertical_bar(Edge::Left)] {
+            let mut lua = widget("lua", hub, &bar);
+            let mut rhai = widget("rhai", hub, &bar);
+            assert_eq!(
+                shape(&render_in_bar(lua.as_ref(), &bar)),
+                shape(&render_in_bar(rhai.as_ref(), &bar))
+            );
+            lua.call_function(&FunctionName::new("toggle_popup"))
+                .unwrap();
+            rhai.call_function(&FunctionName::new("toggle_popup"))
+                .unwrap();
+            assert_eq!(
+                shape(&render_in_bar(lua.as_ref(), &bar)),
+                shape(&render_in_bar(rhai.as_ref(), &bar))
+            );
+        }
+    }
+}

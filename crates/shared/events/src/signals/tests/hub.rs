@@ -18,6 +18,39 @@ mod tests {
     use cranky_primitives::{ModuleId, MonitorId};
 
     #[test]
+    fn test_brightness_requests_reach_the_one_adapter_that_takes_them() {
+        use crate::state::brightness::{BrightnessChange, BrightnessRequest};
+        let hub = SignalHub::new(Config::default());
+        hub.request_brightness(BrightnessRequest::new("eDP-1", BrightnessChange::Step(5)));
+        let mut requests = hub.take_brightness_requests().expect("the first taker");
+        assert!(hub.take_brightness_requests().is_none());
+        let request = requests
+            .try_recv()
+            .expect("the request waits in the channel");
+        assert_eq!(request.monitor(), "eDP-1");
+        assert_eq!(request.change(), BrightnessChange::Step(5));
+    }
+
+    #[test]
+    fn test_brightness_signal_wakes_on_a_change() {
+        use crate::state::brightness::{BrightnessState, MonitorBrightness};
+        let hub = SignalHub::new(Config::default());
+        let mut stream = hub.signal_to_stream(SignalKind::Brightness);
+        assert_eq!(
+            stream.next().now_or_never(),
+            Some(Some(SignalKind::Brightness))
+        );
+        assert!(stream.next().now_or_never().is_none());
+        let monitors = [("eDP-1".to_string(), MonitorBrightness::new(50, "bl"))];
+        let state = BrightnessState::new(monitors.into_iter().collect());
+        hub.brightness_tx().send(state).unwrap();
+        assert_eq!(
+            stream.next().now_or_never(),
+            Some(Some(SignalKind::Brightness))
+        );
+    }
+
+    #[test]
     fn test_signal_hub_bars_propagation() {
         use crate::signals::{BarSite, BarState};
         use cranky_config::domain::Visibility;

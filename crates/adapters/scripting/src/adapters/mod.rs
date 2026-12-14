@@ -1,5 +1,7 @@
 //! The Lua and Rhai engines, each loading a script source into an `AnyModulePort`.
 use cranky_config::domain::{EngineId, FileExtension};
+#[cfg(test)]
+mod brightness_parity_tests;
 pub mod lua;
 #[cfg(test)]
 mod parity_tests;

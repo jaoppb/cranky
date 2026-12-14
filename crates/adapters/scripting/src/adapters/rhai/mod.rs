@@ -3,6 +3,7 @@
 pub mod api;
 mod bar;
 mod dsl_bar;
+mod dsl_brightness;
 mod dsl_elements;
 mod dsl_leaf;
 mod dsl_sys;

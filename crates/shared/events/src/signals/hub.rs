@@ -6,11 +6,13 @@ use std::collections::{HashMap, HashSet};
 use cranky_time::{Clock, LocalTime};
 use futures_util::StreamExt;
 use futures_util::stream::{BoxStream, SelectAll};
-use tokio::sync::watch;
+use std::sync::Mutex;
+use tokio::sync::{mpsc, watch};
 use tokio_stream::wrappers::WatchStream;
 
 use crate::core::PointerRouter;
 use crate::state::battery::BatteryState;
+use crate::state::brightness::{BrightnessRequest, BrightnessState};
 use crate::state::metrics::MetricsState;
 use crate::state::mpris::MprisState;
 use crate::state::systray::SystrayState;
@@ -44,6 +46,11 @@ pub struct SignalHub {
     pointer: PointerRouter,
     mpris: (watch::Sender<MprisState>, watch::Receiver<MprisState>),
     battery: (watch::Sender<BatteryState>, watch::Receiver<BatteryState>),
+    brightness: (
+        watch::Sender<BrightnessState>,
+        watch::Receiver<BrightnessState>,
+    ),
+    brightness_requests: BrightnessRequests,
     module_sizes: (
         watch::Sender<ModuleSizesMap>,
         watch::Receiver<ModuleSizesMap>,
@@ -77,6 +84,8 @@ impl SignalHub {
             metrics: watch::channel(MetricsState::default()),
             mpris: watch::channel(MprisState::default()),
             battery: watch::channel(BatteryState::default()),
+            brightness: watch::channel(BrightnessState::default()),
+            brightness_requests: BrightnessRequests::new(),
             // Pointer interactions, each routed to the module it is for.
             pointer: PointerRouter::default(),
             // What module actors and the Wayland side report to each other, per monitor and site.
@@ -158,6 +167,35 @@ impl SignalHub {
     #[must_use]
     pub fn battery_rx(&self) -> watch::Receiver<BatteryState> {
         self.battery.1.clone()
+    }
+
+    /// A sender that replaces the brightness of the monitors.
+    #[must_use]
+    pub fn brightness_tx(&self) -> watch::Sender<BrightnessState> {
+        self.brightness.0.clone()
+    }
+
+    /// A receiver that follows the brightness of the monitors.
+    #[must_use]
+    pub fn brightness_rx(&self) -> watch::Receiver<BrightnessState> {
+        self.brightness.1.clone()
+    }
+
+    /// Asks the brightness adapter to change the brightness of a monitor; the request is dropped
+    /// when no adapter is listening.
+    pub fn request_brightness(&self, request: BrightnessRequest) {
+        let _ = self.brightness_requests.sender.send(request);
+    }
+
+    /// The requests to change the brightness, for the adapter that carries them out; only the
+    /// first caller gets them.
+    #[must_use]
+    pub fn take_brightness_requests(&self) -> Option<mpsc::UnboundedReceiver<BrightnessRequest>> {
+        self.brightness_requests
+            .receiver
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take()
     }
 
     /// A sender that replaces the configuration.
@@ -257,8 +295,28 @@ pub enum SignalKind {
     Mpris,
     /// The batteries of the machine, over `UPower`.
     Battery,
+    /// The brightness of the monitors that have a backlight.
+    Brightness,
     /// Whether each bar is shown or hidden, per output; wakes on every change, whoever made it.
     Bars,
+}
+
+/// The channel that carries the brightness requests from modules to the adapter, whose receiver
+/// is taken once.
+#[derive(Debug)]
+struct BrightnessRequests {
+    sender: mpsc::UnboundedSender<BrightnessRequest>,
+    receiver: Mutex<Option<mpsc::UnboundedReceiver<BrightnessRequest>>>,
+}
+
+impl BrightnessRequests {
+    fn new() -> Self {
+        let (sender, receiver) = mpsc::unbounded_channel();
+        Self {
+            sender,
+            receiver: Mutex::new(Some(receiver)),
+        }
+    }
 }
 
 /// A stream that yields `kind` for the current value of `receiver` and for each change after it.
@@ -278,6 +336,7 @@ impl SignalHub {
             SignalKind::Metrics => changes_of(self.metrics_rx(), kind),
             SignalKind::Mpris => changes_of(self.mpris_rx(), kind),
             SignalKind::Battery => changes_of(self.battery_rx(), kind),
+            SignalKind::Brightness => changes_of(self.brightness_rx(), kind),
             SignalKind::DBus => changes_of(self.dbus_rx(), kind),
             SignalKind::Bars => changes_of(self.bars_rx(), kind),
         }

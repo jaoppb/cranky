@@ -114,6 +114,7 @@ mod tests {
         let embedded = [
             "bar",
             "battery",
+            "brightness",
             "calendar",
             "clock",
             "metrics",

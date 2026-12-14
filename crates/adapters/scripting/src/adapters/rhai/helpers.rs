@@ -1,4 +1,5 @@
 use super::bar::set_bar;
+use super::dsl_brightness::BRIGHTNESS_NAMESPACE;
 use cranky_module_runtime::ports::BarView;
 use cranky_primitives::{ScriptMonitorInfo, ScriptWorkspaceId};
 use rhai::{Dynamic, Scope};
@@ -93,5 +94,8 @@ fn initial_sys_map() -> rhai::Map {
     let sys_monitors_map = rhai::Map::new();
     sys_map.insert("log".into(), Dynamic::from(sys_log_map));
     sys_map.insert("monitors".into(), Dynamic::from(sys_monitors_map));
+    let mut sys_brightness_map = rhai::Map::new();
+    sys_brightness_map.insert("_ns".into(), Dynamic::from(BRIGHTNESS_NAMESPACE));
+    sys_map.insert("brightness".into(), Dynamic::from(sys_brightness_map));
     sys_map
 }

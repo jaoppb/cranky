@@ -80,8 +80,9 @@ pub fn f64_to_i64(val: f64) -> i64 {
     }
 }
 
+/// Converts to `f64`, exactly up to 2^53 in magnitude and to the nearest step beyond it.
 #[must_use]
-pub(crate) fn i64_to_f64(val: i64) -> f64 {
+pub fn i64_to_f64(val: i64) -> f64 {
     i32::try_from(val).map_or_else(
         |_| {
             let high = i32::try_from(val >> 32).unwrap_or(0);
