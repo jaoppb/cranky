@@ -129,30 +129,52 @@ jobs:
           include-hidden-files: true
           retention-days: 1
 
+  # `tools release arch publish` pushes the two packages with the key of the
+  # aur-release environment. The PKGBUILDs prepare-aur proved (checksums filled
+  # in) replace the checked-in ones first: it refuses unless each is at the tag's
+  # version. It needs makepkg for .SRCINFO, which the runner lacks.
   publish-aur:
     needs: prepare-aur
     runs-on: ubuntu-latest
     environment: aur-release
-    strategy:
-      matrix:
-        include:
-          - pkgname: cranky
-            artifact: aur-cranky
-          - pkgname: cranky-bin
-            artifact: aur-cranky-bin
     steps:
-      - name: Download prepared packages
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+
+      - name: Install Nix
+        uses: nixbuild/nix-quick-install-action@v36
+
+      # Read-only: the cache is the devShell's store, saved by ci.yml on `main`.
+      - name: Restore the Nix store
+        uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'rust-toolchain.toml') }}
+          save: false
+
+      - name: Install makepkg
+        run: sudo apt-get install --yes --no-install-recommends pacman-package-manager
+
+      - name: Download the prepared cranky package
         uses: actions/download-artifact@v8
         with:
-          name: ${{ matrix.artifact }}
-          path: ${{ matrix.pkgname }}
+          name: aur-cranky
+          path: target/aur/cranky
 
-      - name: Publish ${{ matrix.pkgname }} to AUR
-        uses: KSXGitHub/github-actions-deploy-aur@v4.1.3
+      - name: Download the prepared cranky-bin package
+        uses: actions/download-artifact@v8
         with:
-          pkgname: ${{ matrix.pkgname }}
-          pkgbuild: ${{ matrix.pkgname }}/PKGBUILD
-          commit_username: ${{ secrets.AUR_USERNAME }}
-          commit_email: ${{ secrets.AUR_EMAIL }}
-          ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
-          commit_message: 'Update to ${{ inputs.tag }}'
+          name: aur-cranky-bin
+          path: target/aur/cranky-bin
+
+      - name: Use the prepared PKGBUILDs
+        run: |
+          cp target/aur/cranky/PKGBUILD contrib/arch/PKGBUILD
+          cp target/aur/cranky-bin/PKGBUILD contrib/arch/PKGBUILD-bin
+
+      - name: Publish to the AUR
+        run: nix develop -c tools release arch publish "${TAG#v}"
+        env:
+          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+          TAG: ${{ inputs.tag }}
