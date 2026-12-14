@@ -38,7 +38,9 @@ pub enum ScriptValue {
     Nil,
     /// A boolean.
     Bool(bool),
-    /// A finite number.
+    /// A whole number, which stays an integer in the engines that have them.
+    Integer(i64),
+    /// A finite floating-point number.
     Number(ScriptNumber),
     /// A string.
     Text(String),

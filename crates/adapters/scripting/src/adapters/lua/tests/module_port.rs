@@ -7,7 +7,7 @@ use cranky_config::domain::{Config, ModuleConfig};
 use cranky_module_runtime::ports::{AnyModulePort, ModuleInitError, ScriptArg};
 use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::{FunctionName, ModuleOptions, MonitorId};
-use cranky_render::vdom::domain::{NodeTag, VNode};
+use cranky_render::vdom::domain::{NodeTag, ScriptNumber, ScriptValue, VNode};
 
 /// A Lua module running `source`, initialised with the default configuration.
 fn init_module(name: &str, source: &str) -> Result<LuaModule, ModuleInitError> {
@@ -176,4 +176,26 @@ fn test_lua_call_function_passes_text_and_number_arguments() {
         .unwrap();
     let text = text_of(&module.render_on(&MonitorId::new("DP-1")));
     assert_eq!(text, "DP-1 vertical -15.0");
+}
+
+#[test]
+fn test_lua_a_bound_integer_arrives_as_an_integer_and_a_float_as_a_float() {
+    let source = r#"
+        local received = "none"
+        function bound(whole, fraction, list)
+            received = math.type(whole) .. " " .. math.type(fraction) .. " " .. math.type(list[1])
+        end
+        function render(monitor) return ui.text(received) end
+    "#;
+    let mut module = init_module("bound_types", source).unwrap();
+    let args = [
+        ScriptArg::Bound(ScriptValue::Integer(2)),
+        ScriptArg::Bound(ScriptValue::Number(ScriptNumber::new(2.5).unwrap())),
+        ScriptArg::Bound(ScriptValue::List(vec![ScriptValue::Integer(7)])),
+    ];
+    module
+        .call_function_with_args(&FunctionName::new("bound"), &args)
+        .unwrap();
+    let text = text_of(&module.render_on(&MonitorId::new("DP-1")));
+    assert_eq!(text, "integer float integer");
 }

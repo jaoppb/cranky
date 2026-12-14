@@ -107,12 +107,25 @@ fn test_rhai_a_value_that_cannot_be_bound_is_an_error_when_the_action_is_built()
 }
 
 #[test]
-fn test_rhai_up_to_six_values_can_be_bound() {
+fn test_rhai_positional_values_stop_at_six_but_the_array_forms_do_not() {
     let source = r#"fn six() { ui.action.script_call("f", 1, 2, 3, 4, 5, 6); }
-                    fn seven() { ui.action.script_call("f", 1, 2, 3, 4, 5, 6, 7); }"#;
+                    fn seven() { ui.action.script_call("f", 1, 2, 3, 4, 5, 6, 7); }
+                    fn many() { ui.action.func_with("f", [1, 2, 3, 4, 5, 6, 7, 8]); }"#;
     let mut module = init_module("arity", source);
     let six = module.call_function(&FunctionName::new("six"));
     assert!(six.is_ok(), "{six:?}");
     let message = call_error(&mut module, "seven", &[]);
     assert!(message.contains("script_call"), "{message}");
+    let many = module.call_function(&FunctionName::new("many"));
+    assert!(many.is_ok(), "{many:?}");
+}
+
+/// `ui.action.call` with bound values is not bindable in Rhai: the parser reads `object.call(...)`
+/// as calling a function pointer, so it never reaches a registered function.
+#[test]
+fn test_rhai_ui_action_call_with_bound_values_is_not_available() {
+    let source = r#"fn bad() { ui.action.call("f", 1); }"#;
+    let mut module = init_module("call_bound", source);
+    let message = call_error(&mut module, "bad", &[]);
+    assert!(!message.is_empty(), "{message}");
 }

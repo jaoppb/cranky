@@ -1,6 +1,5 @@
 //! Moves the values bound by `ui.action.call` between Rhai and the action's `ScriptValue`.
 use crate::adapters::shared::bound_value::{BindError, check_depth, number};
-use cranky_primitives::numeric::i64_to_f64;
 use cranky_render::vdom::domain::ScriptValue;
 use rhai::{Dynamic, ImmutableString};
 use std::collections::BTreeMap;
@@ -46,7 +45,7 @@ fn scalar_value(value: &Dynamic) -> Option<Result<ScriptValue, BindError>> {
         return Some(Ok(ScriptValue::Bool(flag)));
     }
     if let Ok(integer) = value.as_int() {
-        return Some(number(i64_to_f64(integer)));
+        return Some(Ok(ScriptValue::Integer(integer)));
     }
     if let Ok(float) = value.as_float() {
         return Some(number(float));
@@ -55,11 +54,12 @@ fn scalar_value(value: &Dynamic) -> Option<Result<ScriptValue, BindError>> {
     Some(Ok(ScriptValue::Text(text.to_string())))
 }
 
-/// The Rhai value a bound value is when the function receives it; numbers are floats.
+/// The Rhai value a bound value is when the function receives it; integers stay integers and other numbers are floats.
 pub(super) fn to_rhai_value(value: &ScriptValue) -> Dynamic {
     match value {
         ScriptValue::Nil => Dynamic::UNIT,
         ScriptValue::Bool(flag) => Dynamic::from(*flag),
+        ScriptValue::Integer(integer) => Dynamic::from_int(*integer),
         ScriptValue::Number(float) => Dynamic::from_float(float.value()),
         ScriptValue::Text(text) => Dynamic::from(text.clone()),
         ScriptValue::List(items) => {
