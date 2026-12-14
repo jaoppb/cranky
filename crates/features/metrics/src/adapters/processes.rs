@@ -42,9 +42,11 @@ pub(super) struct ProcessReader {
 }
 
 impl ProcessReader {
-    /// A reader that has listed nothing yet.
-    pub(super) fn new() -> Self {
-        Self { sys: System::new() }
+    /// A reader that has listed nothing yet, or why sysinfo cannot read this machine.
+    pub(super) fn new() -> Result<Self, sysinfo::Error> {
+        Ok(Self {
+            sys: System::new()?,
+        })
     }
 
     /// Reads every process's CPU load and memory; threads are left out, as listing them costs
@@ -154,7 +156,7 @@ mod tests {
 
     #[test]
     fn test_a_real_refresh_lists_this_process() {
-        let mut reader = ProcessReader::new();
+        let mut reader = ProcessReader::new().expect("sysinfo reads this machine");
         reader.refresh();
         let lists = reader.lists(Watching::Watched, &MetricsConfig::default());
         assert_ne!(lists.by_memory(), []);
