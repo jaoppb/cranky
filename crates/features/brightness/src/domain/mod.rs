@@ -3,4 +3,4 @@ mod backlight;
 mod mapping;
 
 pub use backlight::{Backlight, connector_of};
-pub use mapping::assign;
+pub use mapping::{assign, is_internal};
