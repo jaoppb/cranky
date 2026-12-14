@@ -116,7 +116,7 @@ jobs:
           save: false
 
       - name: Install makepkg
-        run: sudo apt-get install --yes --no-install-recommends pacman-package-manager
+        run: sudo apt-get install --yes --no-install-recommends makepkg pacman-package-manager
 
       - name: Dry-run the AUR publication
         run: nix develop -c tools release arch publish "$(sed -n 's/^pkgver=//p' contrib/arch/PKGBUILD)" --dry-run
