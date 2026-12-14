@@ -1,6 +1,7 @@
 //! The per-module actor: the event loop that waits on signal, layout and pointer events, and
 //! the events that wake it, merged from those channels.
 use super::dispatch::{Embedding, discover_monitors};
+use super::process_watch::ProcessWatchRelease;
 use crate::application::ModuleContext;
 use crate::domain::{PointerHandler, RenderPipeline, RenderServices};
 use crate::ports::{AnyModulePort, LayoutEventSender};
@@ -116,6 +117,7 @@ impl<
     }
 
     pub(crate) async fn run(mut self) {
+        let _release = ProcessWatchRelease::new(self.ctx.hub().clone(), self.ctx.id());
         let subs = self.port.subscriptions().to_vec();
         let mut events_stream = self.ctx.hub().subscribe_streams(&subs);
         let mut layout_engines: HashMap<MonitorId, TaffyLayoutAdapter> = HashMap::new();
@@ -179,6 +181,9 @@ impl<
         }
         for request in self.port.take_brightness_requests() {
             self.ctx.hub().request_brightness(request);
+        }
+        if let Some(watching) = self.port.take_process_watch() {
+            self.ctx.hub().watch_processes(self.ctx.id(), watching);
         }
     }
 

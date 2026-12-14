@@ -2,6 +2,7 @@
 //! represents a value.
 pub(in crate::adapters) mod bar_command;
 pub(in crate::adapters) mod brightness;
+pub(in crate::adapters) mod process_watch;
 pub(in crate::adapters) mod render;
 pub(in crate::adapters) mod signals;
 pub(in crate::adapters) mod subscriptions;

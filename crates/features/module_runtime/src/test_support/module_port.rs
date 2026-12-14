@@ -129,6 +129,7 @@ pub struct RecordingModulePort {
     call_error: Option<String>,
     queued_bars: Vec<BarCommand>,
     queued_brightness: Vec<cranky_events::state::brightness::BrightnessRequest>,
+    queued_process_watch: Option<cranky_events::signals::ProcessWatch>,
 }
 
 impl RecordingModulePort {
@@ -142,6 +143,7 @@ impl RecordingModulePort {
             call_error: None,
             queued_bars: Vec::new(),
             queued_brightness: Vec::new(),
+            queued_process_watch: None,
         }
     }
 
@@ -161,6 +163,17 @@ impl RecordingModulePort {
         requests: Vec<cranky_events::state::brightness::BrightnessRequest>,
     ) -> Self {
         self.queued_brightness = requests;
+        self
+    }
+
+    /// Makes the script hold `watching` as if it had called `sys.metrics.watch_processes`; the
+    /// next `take_process_watch` hands it over.
+    #[must_use]
+    pub const fn watching_processes(
+        mut self,
+        watching: cranky_events::signals::ProcessWatch,
+    ) -> Self {
+        self.queued_process_watch = Some(watching);
         self
     }
 
@@ -227,6 +240,10 @@ impl AnyModulePort for RecordingModulePort {
         &mut self,
     ) -> Vec<cranky_events::state::brightness::BrightnessRequest> {
         std::mem::take(&mut self.queued_brightness)
+    }
+
+    fn take_process_watch(&mut self) -> Option<cranky_events::signals::ProcessWatch> {
+        self.queued_process_watch.take()
     }
 }
 

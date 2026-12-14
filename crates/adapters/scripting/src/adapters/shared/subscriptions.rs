@@ -15,7 +15,7 @@ pub(in crate::adapters) fn signal_kind_named(name: &str) -> Option<SignalKind> {
         "time" => Some(SignalKind::Time),
         "hyprland" => Some(SignalKind::Hyprland),
         "systray" => Some(SignalKind::Systray),
-        "metrics" => Some(SignalKind::Metrics),
+        "metrics" | "processes" => Some(SignalKind::Metrics),
         "mpris" => Some(SignalKind::Mpris),
         "battery" => Some(SignalKind::Battery),
         "brightness" => Some(SignalKind::Brightness),
@@ -207,6 +207,11 @@ mod tests {
             signal_kind_named("brightness"),
             Some(SignalKind::Brightness)
         );
+    }
+
+    #[test]
+    fn test_processes_subscribes_to_the_metrics_signal_that_carries_them() {
+        assert_eq!(signal_kind_named("processes"), Some(SignalKind::Metrics));
     }
 
     #[test]

@@ -2,9 +2,11 @@
 use super::api::register_rhai_cranky_api;
 use super::dsl_bar::register_rhai_bar;
 use super::dsl_brightness::register_rhai_brightness;
+use super::dsl_metrics::register_rhai_metrics;
 use super::helpers::create_initial_scope;
 use crate::adapters::shared::bar_command::BarOutbox;
 use crate::adapters::shared::brightness::BrightnessOutbox;
+use crate::adapters::shared::process_watch::ProcessWatchOutbox;
 use crate::ports::ModuleError;
 use cranky_events::signals::SignalKind;
 use cranky_module_runtime::ports::BarView;
@@ -26,19 +28,30 @@ pub struct RhaiModule {
     pub(super) bar_outbox: BarOutbox,
     /// The brightness requests `sys.brightness` queued and the actor has not taken yet.
     pub(super) brightness_outbox: BrightnessOutbox,
+    /// The `sys.metrics.watch_processes` call the actor has not taken yet.
+    pub(super) process_watch: ProcessWatchOutbox,
     pub(crate) cached_subs: Vec<SignalKind>,
     pub(crate) cached_dbus_subs: Vec<cranky_dbus::domain::DBusSubscription>,
     pub(crate) cached_styles: Vec<cranky_render::styling::domain::StyleSheetName>,
     pub(crate) cached_monitors: Vec<ScriptMonitorInfo>,
 }
 
-/// An engine with the module API registered, `sys.bar` queuing its commands in `outbox`.
-fn engine_with_api(outbox: &BarOutbox, brightness: &BrightnessOutbox) -> Engine {
+/// What a script's `sys` calls leave for its module to hand on.
+#[derive(Default)]
+struct Outboxes {
+    bar: BarOutbox,
+    brightness: BrightnessOutbox,
+    process_watch: ProcessWatchOutbox,
+}
+
+/// An engine with the module API registered, each `sys` call filling its outbox.
+fn engine_with_api(outboxes: &Outboxes) -> Engine {
     let mut engine = Engine::new();
     engine.set_max_expr_depths(0, 0);
     register_rhai_cranky_api(&mut engine);
-    register_rhai_bar(&mut engine, outbox);
-    register_rhai_brightness(&mut engine, brightness);
+    register_rhai_bar(&mut engine, &outboxes.bar);
+    register_rhai_brightness(&mut engine, &outboxes.brightness);
+    register_rhai_metrics(&mut engine, &outboxes.process_watch);
     engine
 }
 
@@ -65,9 +78,8 @@ impl RhaiModule {
     ///
     /// Returns `ModuleError::Internal` if compiling or evaluating the script fails.
     pub fn new(name: String, source: &str) -> Result<Self, ModuleError> {
-        let bar_outbox = BarOutbox::default();
-        let brightness_outbox = BrightnessOutbox::default();
-        let engine = engine_with_api(&bar_outbox, &brightness_outbox);
+        let outboxes = Outboxes::default();
+        let engine = engine_with_api(&outboxes);
 
         let ast = engine
             .compile(source)
@@ -83,8 +95,9 @@ impl RhaiModule {
             ast,
             name,
             bar: BarView::default(),
-            bar_outbox,
-            brightness_outbox,
+            bar_outbox: outboxes.bar,
+            brightness_outbox: outboxes.brightness,
+            process_watch: outboxes.process_watch,
             cached_subs: Vec::new(),
             cached_dbus_subs: Vec::new(),
             cached_styles: Vec::new(),
