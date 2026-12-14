@@ -118,6 +118,19 @@ fn move_row(sys, brightness, index, delta) {
     }
 }
 
+// The slider of a row sets its monitor to the value it was dragged or scrolled to.
+fn set_row(sys, brightness, index, value) {
+    let names = monitor_names(brightness);
+    if index < names.len() {
+        sys.brightness.set(names[index], value);
+    }
+}
+
+fn popup_slider_1(monitor, value) { set_row(sys, brightness, 0, value); }
+fn popup_slider_2(monitor, value) { set_row(sys, brightness, 1, value); }
+fn popup_slider_3(monitor, value) { set_row(sys, brightness, 2, value); }
+fn popup_slider_4(monitor, value) { set_row(sys, brightness, 3, value); }
+
 fn popup_up_1() { move_row(sys, brightness, 0, step); }
 fn popup_down_1() { move_row(sys, brightness, 0, -step); }
 fn popup_up_2() { move_row(sys, brightness, 1, step); }
@@ -146,8 +159,15 @@ fn popup_row(ui, index, name, percent) {
         children: [
             ui.text(#{ class: "name", text: name }),
             ui.text(#{ class: "button", text: "-", on_click: ui.action.script_call("popup_down_" + number) }),
-            ui.text(#{ class: "value", text: percent_text(percent) }),
-            ui.text(#{ class: "button", text: "+", on_click: ui.action.script_call("popup_up_" + number) })
+            ui.slider(percent, #{
+                class: "slider",
+                min: 1,
+                max: 100,
+                step: 1,
+                on_change: ui.action.script_call("popup_slider_" + number)
+            }),
+            ui.text(#{ class: "button", text: "+", on_click: ui.action.script_call("popup_up_" + number) }),
+            ui.text(#{ class: "value", text: percent_text(percent) })
         ]
     })
 }

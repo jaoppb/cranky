@@ -44,3 +44,18 @@ text {
 .button:hover {
     color: #bb9af7;
 }
+
+.slider {
+    width: 120px;
+    height: 6px;
+    border-radius: 3px;
+    background-color: #414868;
+    accent-color: #7aa2f7;
+}
+
+.slider::handle {
+    width: 12px;
+    height: 12px;
+    border-radius: 6px;
+    background-color: #c0caf5;
+}
