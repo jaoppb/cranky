@@ -57,12 +57,6 @@ impl ModuleSiteInfo {
     const fn parent(&self) -> Option<ModuleId> {
         self.parent
     }
-
-    #[cfg(test)]
-    #[must_use]
-    const fn surface(&self) -> cranky_primitives::LayoutSurface {
-        self.surface
-    }
 }
 
 /// A module the registry has loaded and initialised, with the id its site
@@ -539,18 +533,6 @@ pub(super) struct WatchLayoutSender {
     >,
 }
 
-#[cfg(test)]
-impl WatchLayoutSender {
-    #[must_use]
-    pub(crate) fn new(
-        tx: tokio::sync::watch::Sender<
-            std::collections::HashMap<cranky_primitives::MonitorId, cranky_primitives::ChildBounds>,
-        >,
-    ) -> Self {
-        Self { tx }
-    }
-}
-
 impl cranky_module_runtime::ports::LayoutSender for WatchLayoutSender {
     fn send_layout(
         &self,
@@ -707,3 +689,29 @@ impl<
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl WatchLayoutSender {
+        #[must_use]
+        pub(crate) fn new(
+            tx: tokio::sync::watch::Sender<
+                std::collections::HashMap<
+                    cranky_primitives::MonitorId,
+                    cranky_primitives::ChildBounds,
+                >,
+            >,
+        ) -> Self {
+            Self { tx }
+        }
+    }
+
+    impl ModuleSiteInfo {
+        #[must_use]
+        pub(super) const fn surface(&self) -> cranky_primitives::LayoutSurface {
+            self.surface
+        }
+    }
+}
