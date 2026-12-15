@@ -88,9 +88,12 @@ jobs:
 
       - name: Run just ${{ matrix.recipe }}
         run: nix develop -c just ${{ matrix.recipe }}
-        # `just workflows-check` audits the pins of the workflows through gh.
         env:
+          # `just workflows-check` audits the pins of the workflows through gh.
           GH_TOKEN: ${{ github.token }}
+          # The devShell wraps rustc with sccache, which has no cache backend
+          # here: rust-cache keeps target/.
+          RUSTC_WRAPPER: ""
 
   # The flake also exposes cranky as a package. Building it here keeps it from
   # rotting, and starting it proves the binary loads its libraries: given the
