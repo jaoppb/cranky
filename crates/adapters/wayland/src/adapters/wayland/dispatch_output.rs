@@ -1,3 +1,4 @@
+use super::bar_geometry::physical_size;
 use super::state::WaylandState;
 use super::types::{WaylandBar, WaylandOutputInfo};
 use crate::adapters::shm::{ShmBuffer, ShmSource};
@@ -157,7 +158,8 @@ fn reallocate_bar_buffer(
     let Some(source) = source else {
         return;
     };
-    let Ok(new_shm) = ShmBuffer::new(source, Size::new(bar.width, bar.height), queue_handle) else {
+    let size = physical_size(Size::new(bar.width, bar.height), bar.scale);
+    let Ok(new_shm) = ShmBuffer::new(source, size, queue_handle) else {
         return;
     };
     bar.shm_buffer = new_shm;
@@ -250,6 +252,24 @@ mod tests {
             assert_eq!((bar.shm_buffer.width(), bar.shm_buffer.height()), (3, 2));
             let command = command_rx.recv().await;
             assert!(matches!(command, Some(DisplayCommand::RequestRender)));
+        });
+    }
+
+    /// On a scaled output the buffer is the configured size times the scale, so an odd size never
+    /// leaves the compositor a buffer that is not a multiple of the buffer scale.
+    #[test]
+    fn layer_surface_configure_on_a_scaled_output_allocates_scaled_buffer() {
+        cranky_test_utils::block_on(async {
+            let fake = Fake::new();
+            let mut state = fake.state(PopupEmbed::Composite);
+            state.bars.push(fake.bar("DP-1", 2));
+            fake.configure_bar(&mut state, Size::new(40, 675));
+            let bar = &state.bars[0];
+            assert_eq!((bar.width, bar.height), (40, 675));
+            assert_eq!(
+                (bar.shm_buffer.width(), bar.shm_buffer.height()),
+                (80, 1350)
+            );
         });
     }
 

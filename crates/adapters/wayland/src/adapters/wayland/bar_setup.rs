@@ -1,6 +1,6 @@
 //! A bar's layer surface: which outputs get one, how it is opened, and the
 //! geometry it reserves on its output.
-use super::bar_geometry::{BarGeometry, ExclusiveEdge};
+use super::bar_geometry::{BarGeometry, ExclusiveEdge, physical_size};
 use super::bar_resize::ResizeBudget;
 use super::bar_sizing::BarSizing;
 use super::focus::monitor_focus;
@@ -123,7 +123,7 @@ impl BarGlobals<'_> {
     ) -> Result<WaylandBar, DisplayServerError> {
         let (surface, layer_surface) = self.open_layer_surface(spec, queue_handle);
         let size = spec.geometry.initial_size();
-        let shm_buffer = allocate_buffer(self.shm, size, queue_handle)?;
+        let shm_buffer = allocate_buffer(self.shm, physical_size(size, spec.scale), queue_handle)?;
         Ok(WaylandBar {
             bar_name: spec.bar.name().clone(),
             output_name: spec.name.clone(),

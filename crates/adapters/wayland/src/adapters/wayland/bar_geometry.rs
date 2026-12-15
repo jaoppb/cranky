@@ -13,6 +13,16 @@ const EXCLUSIVE_EDGE_VERSION: u32 = 5;
 /// The first `zwlr_layer_shell_v1` version that has `on_demand` keyboard interactivity.
 pub(super) const ON_DEMAND_VERSION: u32 = 4;
 
+/// `logical` in buffer pixels at `scale`, so a buffer is always a whole multiple of the scale the
+/// compositor checks it against, whatever size a configure carries.
+pub(super) fn physical_size(logical: Size, scale: i32) -> Size {
+    let factor = u32::try_from(scale).unwrap_or(1).max(1);
+    Size::new(
+        logical.width().saturating_mul(factor),
+        logical.height().saturating_mul(factor),
+    )
+}
+
 /// The length a bar's buffer starts at along an edge it fills, until its first configure.
 const INITIAL_LENGTH: u32 = 1920;
 
@@ -408,6 +418,14 @@ mod tests {
         assert_eq!(taller.slid_margin(Edge::Top, 1.0), [-60, 0, 0, 0]);
         let vertical = sized(&auto.with_edge(Edge::Left), Some(70));
         assert_eq!((vertical.width, vertical.height), (70, 0));
+    }
+
+    /// A buffer is the logical size times the scale, and a scale below 1 leaves it alone.
+    #[test]
+    fn test_a_physical_size_is_a_whole_multiple_of_the_scale() {
+        assert_eq!(physical_size(Size::new(40, 675), 2), Size::new(80, 1350));
+        assert_eq!(physical_size(Size::new(40, 675), 1), Size::new(40, 675));
+        assert_eq!(physical_size(Size::new(40, 675), 0), Size::new(40, 675));
     }
 
     /// The axis the compositor sizes starts at the initial length; the other keeps its size.

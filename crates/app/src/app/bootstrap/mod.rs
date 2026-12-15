@@ -114,7 +114,7 @@ fn run_instances(cli: &Cli, format: Format) -> Result<(), BootError> {
 ///
 /// Returns a [`BootError`] on the failures [`run`] lists.
 fn run_bar(cli: &Cli) -> Result<(), BootError> {
-    build_runtime()?.block_on(async {
+    block_on_then_detach(build_runtime()?, async {
         let env_adapter = cranky_env::adapters::OsEnvironmentAdapter;
         let app_env = Arc::new(cli.apply(env_adapter.read_environment()?)?);
 
@@ -268,6 +268,15 @@ fn build_runtime() -> Result<tokio::runtime::Runtime, BootError> {
         .enable_all()
         .build()
         .map_err(BootError::Runtime)
+}
+
+/// Runs `future` to completion on `runtime`, then shuts the runtime down without waiting for its
+/// blocking workers: dropping it would wait for ones that never finish, and a bar that failed
+/// would hang instead of exiting, out of reach of a supervisor restarting it on failure.
+fn block_on_then_detach<T>(runtime: tokio::runtime::Runtime, future: impl Future<Output = T>) -> T {
+    let output = runtime.block_on(future);
+    runtime.shutdown_background();
+    output
 }
 
 /// The configuration adapter, with fonts checked by cosmic-text, and a hub holding the
