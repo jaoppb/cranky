@@ -75,7 +75,7 @@ items = [
     { name = "area:modules", color = "2ea44f", description = "Built-in widgets, their data sources and the configuration" },
     { name = "area:tooling", color = "2ea44f", description = "Just, CI, lints, Nix and repository tooling" },
     { name = "area:docs", color = "2ea44f", description = "Documentation, guides and contributor rules" },
-    # The issue audit recognises an epic by this exact name: the only open issues allowed without a parent.
+    # The workflow recognises an epic by this exact name: its card is never moved by the sync.
     { name = "epic", color = "3e4b9e", description = "Parent issue that groups sub-issues" },
     # Waives the CHANGELOG.md entry that `just changelog-check` (changelog.yml) asks of a pull request touching a user-visible path.
     { name = "skip-changelog", color = "ededed", description = "Pull request that needs no CHANGELOG.md entry" },
@@ -170,3 +170,11 @@ extends = "builtin:cosmo"
 # A release (`vX.Y.Z`) or the `Backlog` milestone of unscheduled work.
 [workflow.params]
 milestone_format = '^(v\d+\.\d+\.\d+|Backlog)$'
+
+# Shadows the preset's `no-parent` rule (an open issue with no parent that is not an epic): a parent
+# is optional here, so a standalone issue needs no catch-all epic. `closed-parent` and
+# `parent-earlier-release` still audit an issue that has one.
+[[workflow.audit]]
+id = "no-parent"
+when = 'false'
+message = "no parent and not an epic"

@@ -147,7 +147,7 @@ CSS files in `assets/styles/`, embedded like widgets and resolved per module —
 <!-- labels:end -->
 
 - **Milestone:** an open issue has the release milestone (`vX.Y.Z`) it ships in.
-- **Parent:** an open issue is a sub-issue of an open parent (an epic or another issue), unless it carries the `epic` label itself. It never sits under an issue of an earlier release.
+- **Parent:** optional. An issue may sit under an open parent (an epic or another issue) when the grouping means something; none is required. A parent is open and never in an earlier release than its sub-issue.
 - **Blockers:** "blocked by" relations are recorded natively and never form a cycle. An issue never blocks an issue of an earlier release.
 - **Board:** every issue, open or closed, is a card of the Project board.
 - **Branches:** `<type>/<issue>`, the type being the issue's `type:*` label (`docs/24`). A layer of stacked pull requests adds a suffix (`chore/31-shared`). One issue per branch.
