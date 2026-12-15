@@ -74,23 +74,17 @@ jobs:
           primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'rust-toolchain.toml') }}
           save: ${{ github.ref == 'refs/heads/main' && matrix.name == 'fmt' }}
 
-      - name: Restore the cargo cache
+      - name: Set up sccache
         if: matrix.compiles
-        uses: Swatinem/rust-cache@v2
-        with:
-          # A new flake.lock can change the linker and the libraries the
-          # cached artifacts point at.
-          key: ${{ matrix.name }}-${{ hashFiles('flake.lock') }}
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-          # The action asks rustc and cargo for the cache key; they exist only
-          # inside the devShell.
-          cmd-format: nix develop -c {0}
+        uses: mozilla-actions/sccache-action@v0.0.9
 
       - name: Run just ${{ matrix.recipe }}
         run: nix develop -c just ${{ matrix.recipe }}
         # `just workflows-check` audits the pins of the workflows through gh.
         env:
           GH_TOKEN: ${{ github.token }}
+          SCCACHE_GHA_ENABLED: ${{ matrix.compiles && 'true' || 'false' }}
+          RUSTC_WRAPPER: ${{ matrix.compiles && 'sccache' || '' }}
 
   # The flake also exposes cranky as a package. Building it here keeps it from
   # rotting, and starting it proves the binary loads its libraries: given the

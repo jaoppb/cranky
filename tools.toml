@@ -129,7 +129,7 @@ required_status_checks = { strict = false, checks = ["fmt", "lint", "arch", "loc
 [actions]
 latest_major = true
 pin_format = "tag"
-allow = ["actions/*", "nixbuild/nix-quick-install-action", "nix-community/cache-nix-action", "Swatinem/rust-cache", "jaoppb/tools", "KSXGitHub/github-actions-deploy-aur"]
+allow = ["actions/*", "nixbuild/nix-quick-install-action", "nix-community/cache-nix-action", "Swatinem/rust-cache", "mozilla-actions/sccache-action", "jaoppb/tools", "KSXGitHub/github-actions-deploy-aur"]
 
 # The release: `tools release bump` opens the bump pull request (`just release-bump`) and
 # `tools release tag push` tags the merged commit (.github/workflows/tag-release.yml).
