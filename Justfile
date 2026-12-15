@@ -127,6 +127,11 @@ bench *args:
 bench-check:
     cargo bench --workspace --no-run
 
+# Show the sccache hit rates, to check that worktrees share compiled dependencies
+[group('build')]
+sccache-stats:
+    sccache --show-stats
+
 # Build the profiling profile (release with debug info) and record a performance profile of it with samply; SAMPLY_ARGS holds samply's options, the arguments go to cranky
 [group('profile')]
 record-profile *args:

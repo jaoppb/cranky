@@ -96,6 +96,9 @@
             pkgs.cargo-llvm-cov
             pkgs.actionlint
             pkgs.shellcheck
+            # The rustc wrapper below: one compile cache shared by every
+            # worktree, which each has a target/ of its own.
+            pkgs.sccache
             # genhtml, for `just coverage`.
             pkgs.lcov
             # The integration tests start their own D-Bus daemon and a
@@ -112,6 +115,13 @@
           buildInputs = [ pkgs.libxkbcommon ];
           # Checked by the Justfile's `_devshell` guard: recipes run only here.
           CRANKY_DEVSHELL = "1";
+          # Every cargo build, test and clippy run goes through sccache, whose
+          # cache directory is its default, ~/.cache/sccache. A caller that
+          # sets RUSTC_WRAPPER first, even to nothing, keeps its own value: CI
+          # uses that to choose its cache.
+          shellHook = ''
+            export RUSTC_WRAPPER="''${RUSTC_WRAPPER-sccache}"
+          '';
         };
       });
     };

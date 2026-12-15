@@ -23,7 +23,7 @@ Every recipe runs only inside the flake devShell (`nix develop`, or direnv with 
 
 | Task | Command |
 | --- | --- |
-| Build / run | `just build`, `just release`, `just run`, `just run-release`, `just clean` |
+| Build / run | `just build`, `just release`, `just run`, `just run-release`, `just clean`; `just sccache-stats` shows the hit rate of the compile cache the devShell wraps `rustc` with (`RUSTC_WRAPPER=sccache`, shared by every worktree; CI empties it and keeps `Swatinem/rust-cache`) |
 | Full gate | `just check` (fmt-check, lint, doc-check, arch-check, loc-check, test, deps-check, workflows-check, pkgbuild-check) |
 | Tests | `just test` (= `cargo test --workspace`: unit, architecture and integration), `just test-unit` (no running service needed), `just test-integration [name]` |
 | Single test | `cargo test <name>` — e.g. `cargo test test_find_module_clock_rhai_format` |
