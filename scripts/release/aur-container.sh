@@ -6,7 +6,8 @@
 #
 #   prepare  copies the PKGBUILD of each package PACKAGE_NAMES lists (aur.sh
 #            picks them from the mode and, in local mode, its arguments),
-#            points it at the local sources in local mode, resolves
+#            points it at the local sources and the workspace version
+#            (VERSION) in local mode, resolves
 #            cranky-git's pkgver in git mode, fills in its checksums and
 #            writes its .SRCINFO, and leaves the two files in
 #            /prepared/<package>. It builds nothing.
@@ -58,6 +59,12 @@ prepare() {
 			line+=" \"${name}::git+file://${dir}/cranky.git\""
 		fi
 		printf '\n%s )\n' "${line}" >>"${dir}/PKGBUILD"
+		# A bump does not write the PKGBUILDs (the release does), so a
+		# versioned package takes the workspace version its local sources are
+		# named for; cranky-git's pkgver() resolves its own.
+		if [[ ! -d "${dir}/cranky.git" ]]; then
+			printf 'pkgver=%s\n' "${VERSION}" >>"${dir}/PKGBUILD"
+		fi
 	fi
 	(
 		cd "${dir}"
