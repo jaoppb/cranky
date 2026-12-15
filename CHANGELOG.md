@@ -6,6 +6,8 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-15
+
 ### Fixed
 
 - On an output with a buffer scale above 1 (fractional scales such as 1.5 or 1.2), a bar no longer closes the Wayland connection with "buffer size is not an integer multiple of the buffer scale" when the compositor configures it to an odd size, and a bar that fails at startup or at runtime exits with a non-zero status instead of hanging, so `Restart=on-failure` restarts it (#425, #426).
@@ -360,7 +362,8 @@ Release-process changes only; no user-visible changes (fixes AUR package publish
 
 - Initial release of the Cranky Wayland bar for Hyprland, with a workspace module that styles the focused monitor.
 
-[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.16.1...HEAD
+[0.16.1]: https://github.com/jaoppb/cranky/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/jaoppb/cranky/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/jaoppb/cranky/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/jaoppb/cranky/compare/v0.13.0...v0.14.0
