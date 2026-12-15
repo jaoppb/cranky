@@ -24,7 +24,7 @@ Every recipe runs only inside the flake devShell (`nix develop`, or direnv with 
 | Task | Command |
 | --- | --- |
 | Build / run | `just build`, `just release`, `just run`, `just run-release`, `just clean` |
-| Full gate | `just check` (fmt-check, lint, doc-check, arch-check, loc-check, test, deps-check, workflows-check) |
+| Full gate | `just check` (fmt-check, lint, doc-check, arch-check, loc-check, test, deps-check, workflows-check, pkgbuild-check) |
 | Tests | `just test` (= `cargo test --workspace`: unit, architecture and integration), `just test-unit` (no running service needed), `just test-integration [name]` |
 | Single test | `cargo test <name>` — e.g. `cargo test test_find_module_clock_rhai_format` |
 | Lints | `just lint` (Clippy, `--workspace --all-targets --all-features -- -D warnings`), `just lint-fix` |
@@ -33,6 +33,7 @@ Every recipe runs only inside the flake devShell (`nix develop`, or direnv with 
 | LOC limit | `just loc-check` (= `scripts/lint-loc.sh`) |
 | Format | `just fmt`, `just fmt-check` |
 | Dependencies | `just deps-check` (`cargo deny check` against `deny.toml`; needs the network) |
+| PKGBUILDs | `just pkgbuild-check` (`tools release arch check`, offline: declared lines, bash syntax, `makepkg --printsrcinfo` when installed) |
 | Workflows | `just workflows-check` (actionlint, with shellcheck, then `just actions-check`: the `uses:` pins against `[actions]` of `tools.toml`; needs the network) |
 | Coverage | `just coverage-check` (fails under 80% lines), `just coverage` (HTML report) |
 | Benchmarks | `just bench` (criterion, `crates/app/benches/benchmarks.rs`), `just bench-check` (compile only) |

@@ -134,12 +134,12 @@ allow = ["actions/*", "nixbuild/nix-quick-install-action", "nix-community/cache-
 [release.version]
 source = "builtin:cargo"
 
-# The bump commit holds Cargo.toml, Cargo.lock and the changelog; the verify commands then
-# bring the Arch PKGBUILDs to the version, amending that commit, and run the gate on it.
-# `tools` cannot write more than one manifest yet (jaoppb/tools#206, tracked here as #297).
+# The bump commit holds Cargo.toml, Cargo.lock and the changelog; the verify command runs the
+# gate on it. The Arch PKGBUILDs are not touched: `tools release arch update` needs the published
+# release for the checksums, and the release workflow writes them (`tools release arch publish`).
 [release.bump]
 title = "chore(release): bump version to {version} (#{issue})"
-verify = ["scripts/sync-pkgbuild.sh", "just check"]
+verify = ["just check"]
 
 [release.changelog]
 file = "CHANGELOG.md"
