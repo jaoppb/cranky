@@ -6,6 +6,10 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+### Fixed
+
+- On an output with a buffer scale above 1 (fractional scales such as 1.5 or 1.2), a bar no longer closes the Wayland connection with "buffer size is not an integer multiple of the buffer scale" when the compositor configures it to an odd size, and a bar that fails at startup or at runtime exits with a non-zero status instead of hanging, so `Restart=on-failure` restarts it (#425, #426).
+
 ## [0.16.0] - 2026-12-15
 
 **Upgrading from 0.15.0.** See the **Breaking** entries under Changed:
