@@ -115,9 +115,13 @@
           buildInputs = [ pkgs.libxkbcommon ];
           # Checked by the Justfile's `_devshell` guard: recipes run only here.
           CRANKY_DEVSHELL = "1";
-          # Every cargo build, test and clippy run goes through sccache; the
-          # cache directory is its default, ~/.cache/sccache.
-          RUSTC_WRAPPER = "sccache";
+          # Every cargo build, test and clippy run goes through sccache, whose
+          # cache directory is its default, ~/.cache/sccache. A caller that
+          # sets RUSTC_WRAPPER first, even to nothing, keeps its own value: CI
+          # uses that to choose its cache.
+          shellHook = ''
+            export RUSTC_WRAPPER="''${RUSTC_WRAPPER-sccache}"
+          '';
         };
       });
     };
