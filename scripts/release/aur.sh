@@ -138,6 +138,7 @@ docker run --rm --label "$(container_label)" \
 	--volume "${PWD}/${out}/sources:/sources:ro" \
 	--volume "${PWD}/${out}/prepared:/prepared" \
 	--env MODE="${sources}" \
+	--env VERSION="${version:-}" \
 	--env PACKAGE_NAMES="${packages[*]}" \
 	archlinux:base-devel \
 	bash /workspace/scripts/release/aur-container.sh prepare
