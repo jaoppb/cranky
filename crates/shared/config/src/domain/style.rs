@@ -189,47 +189,6 @@ impl TooltipConfig {
         self.padding = padding;
         self
     }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn background(&self) -> &DrawingColor {
-        &self.background
-    }
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn border_color(&self) -> &DrawingColor {
-        &self.border_color
-    }
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn text_color(&self) -> &DrawingColor {
-        &self.text_color
-    }
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn font(&self) -> Option<&FontFamily> {
-        self.font.as_ref()
-    }
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn size(&self) -> Option<FontSize> {
-        self.size
-    }
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn radius(&self) -> BorderRadius {
-        self.radius
-    }
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn border_width(&self) -> BorderSize {
-        self.border_width
-    }
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn padding(&self) -> PaddingOffset {
-        self.padding
-    }
 }
 
 impl Default for TooltipConfig {
@@ -243,6 +202,53 @@ impl Default for TooltipConfig {
             radius: BorderRadius::new(4.0),
             border_width: BorderSize::new(1.0),
             padding: PaddingOffset::new(8),
+        }
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl TooltipConfig {
+        #[must_use]
+        pub(crate) const fn background(&self) -> &DrawingColor {
+            &self.background
+        }
+
+        #[must_use]
+        pub(crate) const fn border_color(&self) -> &DrawingColor {
+            &self.border_color
+        }
+
+        #[must_use]
+        pub(crate) const fn text_color(&self) -> &DrawingColor {
+            &self.text_color
+        }
+
+        #[must_use]
+        pub(crate) const fn font(&self) -> Option<&FontFamily> {
+            self.font.as_ref()
+        }
+
+        #[must_use]
+        pub(crate) const fn size(&self) -> Option<FontSize> {
+            self.size
+        }
+
+        #[must_use]
+        pub(crate) const fn radius(&self) -> BorderRadius {
+            self.radius
+        }
+
+        #[must_use]
+        pub(crate) const fn border_width(&self) -> BorderSize {
+            self.border_width
+        }
+
+        #[must_use]
+        pub(crate) const fn padding(&self) -> PaddingOffset {
+            self.padding
         }
     }
 }

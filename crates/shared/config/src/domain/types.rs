@@ -221,19 +221,25 @@ pub enum EngineSelection {
 }
 
 impl EngineSelection {
-    /// True when no engine was pinned, so Lua and then Rhai are tried.
-    #[cfg(test)]
-    #[must_use]
-    pub const fn is_auto(&self) -> bool {
-        matches!(self, Self::Auto)
-    }
-
     /// The pinned engine, or `None` when the engine is chosen automatically.
     #[must_use]
     pub const fn as_explicit(&self) -> Option<&EngineId> {
         match self {
             Self::Explicit(id) => Some(id),
             Self::Auto => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl EngineSelection {
+        /// True when no engine was pinned, so Lua and then Rhai are tried.
+        #[must_use]
+        pub const fn is_auto(&self) -> bool {
+            matches!(self, Self::Auto)
         }
     }
 }

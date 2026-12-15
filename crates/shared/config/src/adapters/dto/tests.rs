@@ -1,3 +1,5 @@
+use super::margin::{MarginConfigDto, PartialMarginConfigDto};
+use super::style::PopupConfigDto;
 use super::*;
 
 #[test]
