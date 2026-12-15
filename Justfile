@@ -37,7 +37,7 @@ run-release:
 
 # Run the full gate a pull request must pass: formatting, Clippy, documentation, architecture, LOC limits, tests, dependencies and workflows
 [group('quality')]
-check: fmt-check lint doc-check arch-check loc-check test deps-check workflows-check
+check: fmt-check lint doc-check arch-check loc-check test deps-check workflows-check pkgbuild-check
 
 # Format all code with rustfmt
 [group('quality')]
@@ -78,6 +78,11 @@ loc-check:
 [group('quality')]
 deps-check:
     cargo deny check
+
+# Check the Arch PKGBUILDs declared under [release.arch] of tools.toml, offline: declared lines, bash syntax and makepkg --printsrcinfo when makepkg is installed
+[group('quality')]
+pkgbuild-check:
+    tools release arch check
 
 # Lint the GitHub workflows and their shell scripts, then audit their `uses:` references against [actions] of tools.toml (requires actionlint and shellcheck; the audit reads GitHub through gh, so it needs the network and gh authentication or GH_TOKEN)
 [group('quality')]

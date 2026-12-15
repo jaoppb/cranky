@@ -424,35 +424,3 @@ fn test_utils_is_only_a_dev_dependency() {
         );
     }
 }
-
-#[cfg(test)]
-/// What an Arch `PKGBUILD` assigns to `pkgver`.
-fn pkgver(pkgbuild: &str) -> String {
-    pkgbuild
-        .lines()
-        .find_map(|line| line.strip_prefix("pkgver="))
-        .expect("the PKGBUILD sets pkgver")
-        .to_string()
-}
-
-/// A release is cut from one version: the tag must equal the workspace version
-/// (`.github/workflows/release.yml` checks that), and the Arch packages are
-/// published from the `PKGBUILD` files as they are at the tag.
-/// `scripts/sync-pkgbuild.sh` writes the PKGBUILD ones on a version bump; this fails when one was missed.
-/// `Cargo.lock` is not read here: cargo brings it up to date before a test runs.
-#[test]
-fn version_files_agree() {
-    let read = |path: &str| {
-        std::fs::read_to_string(workspace_root().join(path)).expect("Failed to read file")
-    };
-    let manifest: toml::Table = read("Cargo.toml").parse().expect("Manifest is valid TOML");
-    let version = manifest
-        .get("workspace")
-        .and_then(|workspace| workspace.get("package"))
-        .and_then(|package| package.get("version"))
-        .and_then(toml::Value::as_str)
-        .expect("Manifest has [workspace.package].version");
-
-    assert_eq!(pkgver(&read("contrib/arch/PKGBUILD")), version);
-    assert_eq!(pkgver(&read("contrib/arch/PKGBUILD-bin")), version);
-}
