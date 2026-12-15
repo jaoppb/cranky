@@ -121,63 +121,62 @@ impl SystrayItem {
         &self.path
     }
 
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn status(&self) -> &SystrayStatus {
-        &self.status
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn icon(&self) -> Option<&SystrayIcon> {
-        self.icon.as_ref()
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn menu_path(&self) -> Option<&ObjectPath> {
-        self.menu_path.as_ref()
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn item_id(&self) -> Option<&ItemId> {
-        self.item_id.as_ref()
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn category(&self) -> &SystrayCategory {
-        &self.category
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn window_id(&self) -> Option<WindowId> {
-        self.window_id
-    }
-
     /// Whether the item only offers its context menu.
     #[must_use]
     pub const fn item_is_menu(&self) -> ItemIsMenu {
         self.item_is_menu
     }
 
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn attention_icon(&self) -> Option<&SystrayIcon> {
-        self.attention_icon.as_ref()
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn overlay_icon(&self) -> Option<&SystrayIcon> {
-        self.overlay_icon.as_ref()
-    }
-
     /// The tooltip the item shows, if any.
     #[must_use]
     pub const fn tooltip(&self) -> Option<&SystrayTooltip> {
         self.tooltip.as_ref()
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl SystrayItem {
+        #[must_use]
+        pub(crate) const fn status(&self) -> &SystrayStatus {
+            &self.status
+        }
+
+        #[must_use]
+        pub(crate) const fn icon(&self) -> Option<&SystrayIcon> {
+            self.icon.as_ref()
+        }
+
+        #[must_use]
+        pub(crate) const fn menu_path(&self) -> Option<&ObjectPath> {
+            self.menu_path.as_ref()
+        }
+
+        #[must_use]
+        pub(crate) const fn item_id(&self) -> Option<&ItemId> {
+            self.item_id.as_ref()
+        }
+
+        #[must_use]
+        pub(crate) const fn category(&self) -> &SystrayCategory {
+            &self.category
+        }
+
+        #[must_use]
+        pub(crate) const fn window_id(&self) -> Option<WindowId> {
+            self.window_id
+        }
+
+        #[must_use]
+        pub(crate) const fn attention_icon(&self) -> Option<&SystrayIcon> {
+            self.attention_icon.as_ref()
+        }
+
+        #[must_use]
+        pub(crate) const fn overlay_icon(&self) -> Option<&SystrayIcon> {
+            self.overlay_icon.as_ref()
+        }
     }
 }

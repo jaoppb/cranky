@@ -11,12 +11,6 @@ impl WindowAddress {
     pub fn new(addr: impl Into<String>) -> Self {
         Self(addr.into())
     }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn as_str(&self) -> &str {
-        &self.0
-    }
 }
 
 /// The title of a window.
@@ -27,12 +21,6 @@ impl WindowTitle {
     #[must_use]
     pub fn new(title: impl Into<String>) -> Self {
         Self(title.into())
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn as_str(&self) -> &str {
-        &self.0
     }
 }
 
@@ -114,4 +102,23 @@ pub enum WindowManagerEvent {
         /// The title it has now.
         title: WindowTitle,
     },
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl WindowAddress {
+        #[must_use]
+        pub(crate) fn as_str(&self) -> &str {
+            &self.0
+        }
+    }
+
+    impl WindowTitle {
+        #[must_use]
+        pub(crate) fn as_str(&self) -> &str {
+            &self.0
+        }
+    }
 }

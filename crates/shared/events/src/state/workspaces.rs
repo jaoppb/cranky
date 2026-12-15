@@ -70,12 +70,6 @@ impl WorkspaceName {
     pub fn new(name: impl Into<String>) -> Self {
         Self(name.into())
     }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn as_str(&self) -> &str {
-        &self.0
-    }
 }
 
 impl std::fmt::Display for WorkspaceName {
@@ -238,5 +232,17 @@ mod tests {
             serde_json::to_string(&WorkspaceId::special("special:magic")).unwrap(),
             r#""special:magic""#
         );
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl WorkspaceName {
+        #[must_use]
+        pub(crate) fn as_str(&self) -> &str {
+            &self.0
+        }
     }
 }

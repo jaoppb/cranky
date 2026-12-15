@@ -175,72 +175,6 @@ impl CreateSystrayItemCommand {
         self.tooltip = tooltip;
         self
     }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn id(&self) -> &SystrayId {
-        &self.id
-    }
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn destination(&self) -> &Destination {
-        &self.destination
-    }
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn path(&self) -> &ObjectPath {
-        &self.path
-    }
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn status(&self) -> &SystrayStatus {
-        &self.status
-    }
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn icon(&self) -> Option<&SystrayIcon> {
-        self.icon.as_ref()
-    }
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn menu_path(&self) -> Option<&ObjectPath> {
-        self.menu_path.as_ref()
-    }
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn item_id(&self) -> Option<&ItemId> {
-        self.item_id.as_ref()
-    }
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn category(&self) -> &SystrayCategory {
-        &self.category
-    }
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn window_id(&self) -> Option<WindowId> {
-        self.window_id
-    }
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn item_is_menu(&self) -> ItemIsMenu {
-        self.item_is_menu
-    }
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn attention_icon(&self) -> Option<&SystrayIcon> {
-        self.attention_icon.as_ref()
-    }
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn overlay_icon(&self) -> Option<&SystrayIcon> {
-        self.overlay_icon.as_ref()
-    }
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn tooltip(&self) -> Option<&SystrayTooltip> {
-        self.tooltip.as_ref()
-    }
 }
 
 /// One call of an SNI action on a tray item: which action, and the pointer position its D-Bus
@@ -268,5 +202,77 @@ impl SystrayActionCall {
     #[must_use]
     pub const fn position(&self) -> Option<Position> {
         self.position
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl CreateSystrayItemCommand {
+        #[must_use]
+        pub(crate) const fn id(&self) -> &SystrayId {
+            &self.id
+        }
+
+        #[must_use]
+        pub(crate) const fn destination(&self) -> &Destination {
+            &self.destination
+        }
+
+        #[must_use]
+        pub(crate) const fn path(&self) -> &ObjectPath {
+            &self.path
+        }
+
+        #[must_use]
+        pub(crate) const fn status(&self) -> &SystrayStatus {
+            &self.status
+        }
+
+        #[must_use]
+        pub(crate) const fn icon(&self) -> Option<&SystrayIcon> {
+            self.icon.as_ref()
+        }
+
+        #[must_use]
+        pub(crate) const fn menu_path(&self) -> Option<&ObjectPath> {
+            self.menu_path.as_ref()
+        }
+
+        #[must_use]
+        pub(crate) const fn item_id(&self) -> Option<&ItemId> {
+            self.item_id.as_ref()
+        }
+
+        #[must_use]
+        pub(crate) const fn category(&self) -> &SystrayCategory {
+            &self.category
+        }
+
+        #[must_use]
+        pub(crate) const fn window_id(&self) -> Option<WindowId> {
+            self.window_id
+        }
+
+        #[must_use]
+        pub(crate) const fn item_is_menu(&self) -> ItemIsMenu {
+            self.item_is_menu
+        }
+
+        #[must_use]
+        pub(crate) const fn attention_icon(&self) -> Option<&SystrayIcon> {
+            self.attention_icon.as_ref()
+        }
+
+        #[must_use]
+        pub(crate) const fn overlay_icon(&self) -> Option<&SystrayIcon> {
+            self.overlay_icon.as_ref()
+        }
+
+        #[must_use]
+        pub(crate) const fn tooltip(&self) -> Option<&SystrayTooltip> {
+            self.tooltip.as_ref()
+        }
     }
 }

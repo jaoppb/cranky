@@ -131,11 +131,6 @@ impl ItemId {
     pub fn new(id: impl Into<String>) -> Self {
         Self(id.into())
     }
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn as_str(&self) -> &str {
-        &self.0
-    }
 }
 
 /// The id of the window an item belongs to.
@@ -148,11 +143,6 @@ impl WindowId {
     #[must_use]
     pub const fn new(id: u32) -> Self {
         Self(id)
-    }
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn value(self) -> u32 {
-        self.0
     }
 }
 
@@ -183,5 +173,24 @@ impl From<bool> for ItemIsMenu {
 impl From<ItemIsMenu> for bool {
     fn from(item_is_menu: ItemIsMenu) -> Self {
         matches!(item_is_menu, ItemIsMenu::MenuOnly)
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl ItemId {
+        #[must_use]
+        pub(crate) fn as_str(&self) -> &str {
+            &self.0
+        }
+    }
+
+    impl WindowId {
+        #[must_use]
+        pub(crate) const fn value(self) -> u32 {
+            self.0
+        }
     }
 }
