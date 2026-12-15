@@ -130,12 +130,6 @@ impl ChildSizesMap {
         self.0.insert(key, report);
     }
 
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn get(&self, key: &ModuleKey) -> Option<&Size> {
-        self.0.get(key).map(ChildReport::size)
-    }
-
     /// The size `key` last reported, falling back to the report of the same module's
     /// instance-less key in the same bar.
     #[must_use]

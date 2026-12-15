@@ -19,10 +19,12 @@ fn test_dynamic_value_and_module_options() {
 
     let options = ModuleOptions::new(map);
     assert_eq!(options.get("string_key").unwrap().as_str(), Some("hello"));
-    assert_eq!(options.get("bool_key").unwrap().as_bool(), Some(true));
-    assert_eq!(options.get("num_key").unwrap().as_f64(), Some(42.0));
-    assert_eq!(options.get("num_key").unwrap().as_i64(), Some(42));
-    assert_eq!(options.get("arr_key").unwrap().as_array().unwrap().len(), 1);
+    assert_eq!(options.get("bool_key"), Some(&DynamicValue::Bool(true)));
+    assert_eq!(options.get("num_key"), Some(&DynamicValue::Number(42.0)));
+    assert_eq!(
+        options.get("arr_key"),
+        Some(&DynamicValue::from(vec![DynamicValue::from("item1")]))
+    );
     assert!(!options.is_empty());
 }
 
@@ -46,7 +48,6 @@ fn test_module_key_and_child_sizes() {
     sizes.insert(key1.clone(), Size::new(100, 30));
     sizes.insert(key2.clone(), Size::new(80, 25));
 
-    assert_eq!(sizes.get(&key1), Some(&Size::new(100, 30)));
     assert_eq!(sizes.get_by_key_or_bare(&key2), Some(&Size::new(80, 25)));
     assert_eq!(sizes.get_by_key_or_bare(&key1), Some(&Size::new(100, 30)));
 }
