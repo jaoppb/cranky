@@ -1,0 +1,45 @@
+name: Changelog
+
+# A separate workflow so that adding or removing the skip-changelog label
+# re-runs only this check, not the whole of ci.yml. It is not a required
+# check. A pull request that touches crates/, assets/ or config.toml needs an
+# entry in CHANGELOG.md (see "Pull requests" in CONTRIBUTING.md), unless it
+# carries the skip-changelog label.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changelog:
+    name: Changelog Entry
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BASE_REF: ${{ github.base_ref }}
+      LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The check diffs the pull request against its merge base with the target branch.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Nix
+        uses: nixbuild/nix-quick-install-action@v36
+
+      # Read-only: the cache is the devShell's store, saved by ci.yml on `main`.
+      - name: Restore the Nix store
+        uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'rust-toolchain.toml') }}
+          save: false
+
+      - name: Check that the change is in CHANGELOG.md
+        run: nix develop -c just changelog-check "origin/${BASE_REF}" "${LABELS}"

@@ -143,6 +143,7 @@ CSS files in `assets/styles/`, embedded like widgets and resolved per module —
 - `area:tooling`
 - `area:docs`
 - `epic`
+- `skip-changelog`
 <!-- labels:end -->
 
 - **Milestone:** an open issue has the release milestone (`vX.Y.Z`) it ships in.
