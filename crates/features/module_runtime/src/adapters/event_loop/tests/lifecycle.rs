@@ -1,6 +1,6 @@
 use super::fixture::{ChannelEventLoop, MODULE, empty_hub, wired_event_loop};
 use crate::domain::render_pipeline::{EmbedReport, PipelineLayout};
-use crate::domain::{FloatingLayouts, PopupRenderLayout, RenderOutcome};
+use crate::domain::render_pipeline::{FloatingLayouts, PopupRenderLayout, RenderOutcome};
 use crate::test_support::TestModulePort;
 use cranky_primitives::geometry::{Position, Rect, Scale, Size};
 use cranky_primitives::{ModuleId, MonitorId};

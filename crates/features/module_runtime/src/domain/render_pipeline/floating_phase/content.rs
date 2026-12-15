@@ -133,20 +133,6 @@ pub struct PopupRenderLayout {
 }
 
 impl PopupRenderLayout {
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn new(
-        anchor_rect: Rect,
-        node: RenderNode,
-        offset: Option<PopupOffset>,
-    ) -> Self {
-        Self {
-            anchor_rect,
-            node,
-            offset,
-        }
-    }
-
     #[must_use]
     pub(crate) const fn anchor_rect(&self) -> Rect {
         self.anchor_rect
@@ -439,5 +425,25 @@ mod tests {
             "ERROR cranky_module_runtime::domain::render_pipeline::floating_phase::\
              content: Floating content layout calculation failed err=EngineError(\"no layout\")"
         ));
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl PopupRenderLayout {
+        #[must_use]
+        pub(crate) const fn new(
+            anchor_rect: Rect,
+            node: RenderNode,
+            offset: Option<PopupOffset>,
+        ) -> Self {
+            Self {
+                anchor_rect,
+                node,
+                offset,
+            }
+        }
     }
 }

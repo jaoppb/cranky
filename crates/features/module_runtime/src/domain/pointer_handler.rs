@@ -55,24 +55,6 @@ impl PointerHandler {
         Self::default()
     }
 
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn hovered_node(&self, monitor_id: &MonitorId) -> Option<&NodeRef> {
-        self.hovered.get(monitor_id)
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn active_node(&self, monitor_id: &MonitorId) -> Option<&NodeRef> {
-        self.active.get(monitor_id)
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn focused_node(&self, monitor_id: &MonitorId) -> Option<&NodeRef> {
-        self.focused.get(monitor_id)
-    }
-
     #[must_use]
     pub(crate) fn interaction_context(
         &self,
@@ -190,12 +172,6 @@ impl PointerOutcome {
     #[must_use]
     pub(crate) const fn has_state_changed(&self) -> bool {
         self.state_change.is_changed()
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn into_actions(self) -> Vec<PointerAction> {
-        self.actions
     }
 }
 
@@ -1149,5 +1125,34 @@ mod tests_hit_ref {
 
         assert_eq!(captured.anchor(), []);
         assert_eq!(captured.relative_path().as_slice(), &[0]);
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl PointerHandler {
+        #[must_use]
+        pub(crate) fn hovered_node(&self, monitor_id: &MonitorId) -> Option<&NodeRef> {
+            self.hovered.get(monitor_id)
+        }
+
+        #[must_use]
+        pub(crate) fn active_node(&self, monitor_id: &MonitorId) -> Option<&NodeRef> {
+            self.active.get(monitor_id)
+        }
+
+        #[must_use]
+        pub(crate) fn focused_node(&self, monitor_id: &MonitorId) -> Option<&NodeRef> {
+            self.focused.get(monitor_id)
+        }
+    }
+
+    impl PointerOutcome {
+        #[must_use]
+        pub(crate) fn into_actions(self) -> Vec<PointerAction> {
+            self.actions
+        }
     }
 }

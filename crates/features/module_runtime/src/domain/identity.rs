@@ -39,13 +39,6 @@ impl ModuleIdentity {
         self
     }
 
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn with_instance_id(mut self, instance_id: Option<ModuleInstanceId>) -> Self {
-        self.instance_id = instance_id;
-        self
-    }
-
     #[must_use]
     pub(crate) const fn with_surface(mut self, surface: LayoutSurface) -> Self {
         self.surface = surface;
@@ -84,12 +77,6 @@ impl ModuleIdentity {
         self.parent_id
     }
 
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn instance_id(&self) -> Option<&ModuleInstanceId> {
-        self.instance_id.as_ref()
-    }
-
     #[must_use]
     pub(crate) const fn surface(&self) -> LayoutSurface {
         self.surface
@@ -117,5 +104,23 @@ mod tests {
         assert_eq!(updated.id(), id);
         assert_eq!(updated.parent_id(), Some(parent_id));
         assert_eq!(updated.instance_id(), Some(&instance_id));
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl ModuleIdentity {
+        #[must_use]
+        pub(crate) fn with_instance_id(mut self, instance_id: Option<ModuleInstanceId>) -> Self {
+            self.instance_id = instance_id;
+            self
+        }
+
+        #[must_use]
+        pub(crate) const fn instance_id(&self) -> Option<&ModuleInstanceId> {
+            self.instance_id.as_ref()
+        }
     }
 }

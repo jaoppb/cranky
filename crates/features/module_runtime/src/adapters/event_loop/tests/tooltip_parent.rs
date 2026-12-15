@@ -2,7 +2,7 @@ use super::fixture::{PARENT, embed};
 use super::lifecycle::make_test_rect_node;
 use super::outcome::plain_event_loop;
 use crate::domain::render_pipeline::{EmbedReport, PipelineLayout};
-use crate::domain::{FloatingLayouts, RenderOutcome};
+use crate::domain::render_pipeline::{FloatingLayouts, RenderOutcome};
 use cranky_primitives::geometry::Scale;
 use cranky_primitives::{LayoutSurface, MonitorId};
 use cranky_render::layout_engine::domain::{DisplayCommand, FloatingKind, PopupTarget};

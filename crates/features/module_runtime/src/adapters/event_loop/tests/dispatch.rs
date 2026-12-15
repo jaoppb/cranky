@@ -2,7 +2,7 @@ use super::fixture::MODULE;
 use super::lifecycle::make_test_rect_node;
 use super::outcome::plain_event_loop;
 use crate::domain::render_pipeline::{EmbedReport, PipelineLayout};
-use crate::domain::{FloatingLayouts, RenderOutcome, SizeChange};
+use crate::domain::render_pipeline::{FloatingLayouts, RenderOutcome, SizeChange};
 use crate::ports::LayoutEvent;
 use cranky_events::core::{PointerButton, PointerEvent, SurfaceKind, SurfaceLifecycleEvent};
 use cranky_primitives::MonitorId;

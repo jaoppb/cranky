@@ -7,8 +7,6 @@ use crate::ports::{AnyModulePort, LayoutEventSender, ModuleHandles};
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_config::domain::MonitorPatterns;
 use cranky_events::signals::SignalHub;
-#[cfg(test)]
-use cranky_primitives::ModuleInstanceId;
 use cranky_primitives::{BarName, ChildBounds, LayoutSurface, ModuleId, MonitorId};
 use cranky_render::layout_engine::domain::DisplayCommandSender;
 use cranky_render::vdom::domain::UiCommandSender;
@@ -71,13 +69,6 @@ impl<
         self
     }
 
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn with_instance_id(mut self, instance_id: Option<ModuleInstanceId>) -> Self {
-        self.identity = self.identity.with_instance_id(instance_id);
-        self
-    }
-
     /// This context for a module whose tree is `surface`.
     #[must_use]
     pub fn with_surface(mut self, surface: LayoutSurface) -> Self {
@@ -122,12 +113,6 @@ impl<
     #[must_use]
     pub const fn parent_id(&self) -> Option<ModuleId> {
         self.identity.parent_id()
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn instance_id(&self) -> Option<&ModuleInstanceId> {
-        self.identity.instance_id()
     }
 
     /// Which of its parent's trees the module is embedded in.
@@ -243,6 +228,7 @@ mod tests {
     };
     use cranky_config::domain::Config;
     use cranky_events::signals::{HyprlandState, SignalKind};
+    use cranky_primitives::ModuleInstanceId;
     use cranky_primitives::SizeConstraint;
     use cranky_primitives::geometry::{Position, Rect, Size};
     use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
@@ -754,5 +740,29 @@ mod tests {
             assert_eq!(layouts[0].bounds().rect().width(), 80);
             assert_eq!(layouts[0].bounds().rect().height(), 24);
         });
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+    use cranky_primitives::ModuleInstanceId;
+
+    impl<
+        LS: LayoutEventSender + 'static,
+        DS: DisplayCommandSender + 'static,
+        US: UiCommandSender + 'static,
+    > ModuleContext<LS, DS, US>
+    {
+        #[must_use]
+        pub(crate) fn with_instance_id(mut self, instance_id: Option<ModuleInstanceId>) -> Self {
+            self.identity = self.identity.with_instance_id(instance_id);
+            self
+        }
+
+        #[must_use]
+        pub(crate) const fn instance_id(&self) -> Option<&ModuleInstanceId> {
+            self.identity.instance_id()
+        }
     }
 }
