@@ -1,4 +1,5 @@
-use crate::adapters::lua::{LuaMonitor, register_cranky_api};
+use crate::adapters::lua::api::register_cranky_api;
+use crate::adapters::lua::convert::LuaMonitor;
 use cranky_primitives::geometry::{Scale, Size};
 use cranky_primitives::{MonitorId, ScriptMonitorInfo, ScriptWorkspaceId};
 use mlua::Lua;

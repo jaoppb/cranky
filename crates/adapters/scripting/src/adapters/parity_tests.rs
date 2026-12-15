@@ -1,6 +1,6 @@
 //! The same element shapes, written as a Lua table and as a Rhai map, become the same node: the
 //! two engines read a script's output by different code, and these cases keep them from drifting.
-use crate::adapters::lua::LuaMonitor;
+use crate::adapters::lua::convert::LuaMonitor;
 use crate::adapters::lua::tests::support::{
     api_state, eval_node as lua_node, eval_node_error as lua_error,
 };
