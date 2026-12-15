@@ -1,13 +1,9 @@
 //! Implements the window manager port on Hyprland and runs the loop that feeds its events to the
 //! hub, over the raw access to Hyprland's command and event sockets, behind a trait so tests can
 //! fake them.
-#[cfg(test)]
-use super::inconsistency::{StateInconsistency, find_state_inconsistencies};
 use super::parser::{HyprMonitorDto, HyprWorkspaceDto};
 use super::signal_loop::run_event_loop;
 use crate::ports::{WindowManagerError, WindowManagerPort, WindowManagerState};
-#[cfg(test)]
-use cranky_events::signals::HyprlandState;
 use cranky_events::signals::SignalHub;
 use cranky_events::state::workspaces::{Monitor, MonitorName, Workspace, WorkspaceId};
 use std::collections::BTreeMap;
@@ -38,18 +34,6 @@ impl HyprlandAdapter {
         Self {
             provider: Arc::new(RealHyprlandProvider::new(app_env)),
         }
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn with_provider(provider: Arc<dyn HyprlandProvider>) -> Self {
-        Self { provider }
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn find_state_inconsistencies(state: &HyprlandState) -> Vec<StateInconsistency> {
-        find_state_inconsistencies(state)
     }
 
     /// Runs a background loop that listens to Hyprland event socket and pushes updates to the `SignalHub`.
@@ -251,5 +235,24 @@ mod tests {
         // These will likely fail in test env, but we want to exercise the wrapper logic
         let _ = provider.query_monitors();
         let _ = provider.query_workspaces();
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+    use crate::adapters::inconsistency::{StateInconsistency, find_state_inconsistencies};
+    use cranky_events::signals::HyprlandState;
+
+    impl HyprlandAdapter {
+        #[must_use]
+        pub(crate) fn with_provider(provider: Arc<dyn HyprlandProvider>) -> Self {
+            Self { provider }
+        }
+
+        #[must_use]
+        pub(crate) fn find_state_inconsistencies(state: &HyprlandState) -> Vec<StateInconsistency> {
+            find_state_inconsistencies(state)
+        }
     }
 }
