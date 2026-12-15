@@ -6,6 +6,8 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-15
+
 ### Changed
 
 - **Breaking:** every script callback (a click, scroll, slider or popup/panel dismissal handler) is called as `fn(ctx, ...bound)`: one context table (Lua) or map (Rhai) first, then the values bound with `ui.action.call(name, ...)`, replacing the positional arguments (`monitor`, `monitor, axis, amount`, `monitor, value, phase`). `ctx` has the same flat fields in both engines: `event` (`"click"`, `"scroll"`, `"slider"` or `"dismiss"`), `monitor` (absent, `nil`/`()`, when the call has none), `axis` and `amount` for a scroll, `value` and `phase` for a slider. A script in `modules/` that declares `function toggle(monitor)` must become `function toggle(ctx)` and read `ctx.monitor`. Rhai no longer retries a call with fewer arguments: a callback that exists with the wrong number of parameters now fails with a logged error instead of being skipped (an undefined function is still skipped). All built-in widgets use the new form.
@@ -355,7 +357,8 @@ Release-process changes only; no user-visible changes (fixes AUR package publish
 
 - Initial release of the Cranky Wayland bar for Hyprland, with a workspace module that styles the focused monitor.
 
-[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/jaoppb/cranky/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/jaoppb/cranky/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/jaoppb/cranky/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/jaoppb/cranky/compare/v0.12.0...v0.13.0
