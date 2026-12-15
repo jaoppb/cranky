@@ -131,29 +131,33 @@ pub struct PanelSurface {
 }
 
 #[cfg(test)]
-impl PanelSurface {
-    #[must_use]
-    pub(crate) const fn layer(&self) -> PanelLayer {
-        self.layer
-    }
+mod test_accessors {
+    use super::*;
 
-    #[must_use]
-    pub(crate) const fn anchor(&self) -> PanelAnchor {
-        self.anchor
-    }
+    impl PanelSurface {
+        #[must_use]
+        pub(crate) const fn layer(&self) -> PanelLayer {
+            self.layer
+        }
 
-    #[must_use]
-    pub(crate) const fn margin(&self) -> &MarginConfig {
-        &self.margin
-    }
+        #[must_use]
+        pub(crate) const fn anchor(&self) -> PanelAnchor {
+            self.anchor
+        }
 
-    #[must_use]
-    pub(crate) const fn exclusive_zone(&self) -> ExclusiveZone {
-        self.exclusive_zone
-    }
+        #[must_use]
+        pub(crate) const fn margin(&self) -> &MarginConfig {
+            &self.margin
+        }
 
-    #[must_use]
-    pub(crate) const fn keyboard(&self) -> KeyboardInteractivity {
-        self.keyboard
+        #[must_use]
+        pub(crate) const fn exclusive_zone(&self) -> ExclusiveZone {
+            self.exclusive_zone
+        }
+
+        #[must_use]
+        pub(crate) const fn keyboard(&self) -> KeyboardInteractivity {
+            self.keyboard
+        }
     }
 }

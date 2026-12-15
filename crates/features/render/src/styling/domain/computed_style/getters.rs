@@ -4,8 +4,6 @@ use crate::layout_engine::domain::{
     AlignItems, BoxMargin, FlexDirection, Gap, JustifyContent, PositionType,
 };
 use crate::styling::domain::grid_types::{DisplayMode, GridAutoFlow, GridLinePlacement, GridTrack};
-#[cfg(test)]
-use crate::styling::domain::values::Opacity;
 use crate::styling::domain::values::{CssLength, FlexGrow, FlexShrink};
 use cranky_config::domain::{BorderRadius, BorderSize, FontFamily, FontSize};
 use cranky_primitives::TextAlign;
@@ -153,11 +151,6 @@ impl ComputedStyle {
     pub(crate) const fn position(&self) -> Option<PositionType> {
         self.position
     }
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn opacity(&self) -> Option<Opacity> {
-        self.opacity
-    }
     #[must_use]
     pub(crate) const fn flex_grow(&self) -> Option<FlexGrow> {
         self.flex_grow
@@ -173,5 +166,18 @@ impl ComputedStyle {
     #[must_use]
     pub(crate) const fn align_self(&self) -> Option<AlignItems> {
         self.align_self
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+    use crate::styling::domain::values::Opacity;
+
+    impl ComputedStyle {
+        #[must_use]
+        pub(crate) const fn opacity(&self) -> Option<Opacity> {
+            self.opacity
+        }
     }
 }

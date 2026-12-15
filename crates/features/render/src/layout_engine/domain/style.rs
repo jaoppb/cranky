@@ -136,34 +136,38 @@ pub(crate) struct FlexStyle {
 }
 
 #[cfg(test)]
-impl FlexStyle {
-    #[must_use]
-    pub(crate) const fn direction(&self) -> FlexDirection {
-        self.direction
-    }
-    #[must_use]
-    pub(crate) const fn justify(&self) -> JustifyContent {
-        self.justify
-    }
-    #[must_use]
-    pub(crate) const fn align_items(&self) -> AlignItems {
-        self.align_items
-    }
-    #[must_use]
-    pub(crate) const fn padding(&self) -> &BoxMargin {
-        &self.padding
-    }
-    #[must_use]
-    pub(crate) const fn margin(&self) -> &BoxMargin {
-        &self.margin
-    }
-    #[must_use]
-    pub(crate) const fn gap(&self) -> Option<&Gap> {
-        self.gap.as_ref()
-    }
-    #[must_use]
-    pub(crate) const fn position(&self) -> PositionType {
-        self.position
+mod test_accessors {
+    use super::*;
+
+    impl FlexStyle {
+        #[must_use]
+        pub(crate) const fn direction(&self) -> FlexDirection {
+            self.direction
+        }
+        #[must_use]
+        pub(crate) const fn justify(&self) -> JustifyContent {
+            self.justify
+        }
+        #[must_use]
+        pub(crate) const fn align_items(&self) -> AlignItems {
+            self.align_items
+        }
+        #[must_use]
+        pub(crate) const fn padding(&self) -> &BoxMargin {
+            &self.padding
+        }
+        #[must_use]
+        pub(crate) const fn margin(&self) -> &BoxMargin {
+            &self.margin
+        }
+        #[must_use]
+        pub(crate) const fn gap(&self) -> Option<&Gap> {
+            self.gap.as_ref()
+        }
+        #[must_use]
+        pub(crate) const fn position(&self) -> PositionType {
+            self.position
+        }
     }
 }
 

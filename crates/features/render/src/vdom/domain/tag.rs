@@ -38,18 +38,6 @@ impl NodeTag {
             Self::Module => "module",
         }
     }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn is_container(self) -> bool {
-        matches!(self, Self::Flex | Self::Grid)
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn is_leaf(self) -> bool {
-        !self.is_container()
-    }
 }
 
 impl std::fmt::Display for NodeTag {
@@ -163,5 +151,22 @@ mod tests {
         assert!(read("true").is_err());
         assert!(read("null").is_err());
         assert!(read("[1]").is_err());
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl NodeTag {
+        #[must_use]
+        pub(crate) const fn is_container(self) -> bool {
+            matches!(self, Self::Flex | Self::Grid)
+        }
+
+        #[must_use]
+        pub(crate) const fn is_leaf(self) -> bool {
+            !self.is_container()
+        }
     }
 }

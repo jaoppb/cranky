@@ -82,14 +82,6 @@ impl<'a> StylePass<'a> {
         }
     }
 
-    /// A pass for a module of the `main` bar, which is what a test of the styling alone needs.
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn for_main_bar(resolver: &'a dyn StyleResolverPort) -> Self {
-        static MAIN: std::sync::LazyLock<BarName> = std::sync::LazyLock::new(BarName::main);
-        Self::new(resolver, &MAIN)
-    }
-
     /// This pass with the pointer `interaction` that drives `:hover`, `:active` and `:focus`.
     #[must_use]
     pub const fn with_interaction(mut self, interaction: Option<&'a InteractionContext>) -> Self {
@@ -303,5 +295,18 @@ impl VNode {
                 inherited: &InheritedStyle::default(),
             },
         )
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl<'a> StylePass<'a> {
+        #[must_use]
+        pub(crate) fn for_main_bar(resolver: &'a dyn StyleResolverPort) -> Self {
+            static MAIN: std::sync::LazyLock<BarName> = std::sync::LazyLock::new(BarName::main);
+            Self::new(resolver, &MAIN)
+        }
     }
 }

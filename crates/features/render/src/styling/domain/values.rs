@@ -134,12 +134,6 @@ impl Opacity {
         }
         Ok(Self(value))
     }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn value(self) -> f32 {
-        self.0
-    }
 }
 
 impl<'de> Deserialize<'de> for Opacity {
@@ -167,16 +161,6 @@ impl ProgressValue {
             return Err(StylingError::InvalidProgressValue(format!("{value}")));
         }
         Ok(Self(value))
-    }
-
-    /// Creates a new `ProgressValue` from a percentage value (0.0 to 100.0).
-    ///
-    /// # Errors
-    ///
-    /// Returns `StylingError::InvalidProgressValue` if `pct` is NaN or not in 0.0..=100.0.
-    #[cfg(test)]
-    pub(crate) fn from_percentage(pct: f32) -> Result<Self, StylingError> {
-        Self::new(pct / 100.0)
     }
 
     /// The value as a number.
@@ -321,5 +305,23 @@ mod orientation_tests {
             Orientation::Horizontal
         );
         assert_eq!(Orientation::parse_lenient(""), Orientation::Horizontal);
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl Opacity {
+        #[must_use]
+        pub(crate) const fn value(self) -> f32 {
+            self.0
+        }
+    }
+
+    impl ProgressValue {
+        pub(crate) fn from_percentage(pct: f32) -> Result<Self, StylingError> {
+            Self::new(pct / 100.0)
+        }
     }
 }
