@@ -163,6 +163,11 @@ repo-milestones-check *args:
 actions-check *args:
     tools actions check {{args}}
 
+# Fail when the change since <base> touches crates/, assets/ or config.toml without touching CHANGELOG.md, unless <labels> (comma-separated) has skip-changelog; reads no GitHub state
+[group('repo')]
+changelog-check base labels='':
+    tools changelog check --base {{base}} --labels '{{labels}}' --watch crates/ --watch assets/ --watch config.toml --changelog CHANGELOG.md --skip-label skip-changelog
+
 # Print the Status moves the Project cards need and the frozen cards, writing nothing; exits 1 when there are any (needs gh authentication, with the read:project scope while the board is private)
 [group('repo')]
 project-cards-check *args:
