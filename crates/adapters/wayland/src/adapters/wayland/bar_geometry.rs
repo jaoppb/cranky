@@ -42,15 +42,12 @@ pub(super) struct BarGeometry {
 }
 
 impl BarGeometry {
-    /// The geometry of `bar`, as resolved for its output, on a layer shell of `shell_version`,
-    /// with nothing known yet about its content or its output.
-    #[cfg(test)]
-    pub(super) fn from_bar(bar: &BarConfig, shell_version: u32) -> Self {
-        Self::from_bar_sized(bar, shell_version, &BarSizing::unknown())
-    }
-
     /// The geometry of `bar` as above, with its thickness and length worked out from `sizing`.
-    pub(super) fn from_bar_sized(bar: &BarConfig, shell_version: u32, sizing: &BarSizing) -> Self {
+    pub(in super::super) fn from_bar_sized(
+        bar: &BarConfig,
+        shell_version: u32,
+        sizing: &BarSizing,
+    ) -> Self {
         let root = bar.as_root();
         let thickness = sizing.thickness(bar);
         let length = sizing.length(bar);
@@ -469,5 +466,18 @@ mod tests {
         assert!(!BarGeometry::keyboard_fell_back(&on_demand, 4));
         let exclusive = on_demand.with_keyboard(KeyboardMode::Exclusive);
         assert!(!BarGeometry::keyboard_fell_back(&exclusive, 3));
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl BarGeometry {
+        /// The geometry of `bar`, as resolved for its output, on a layer shell of `shell_version`,
+        /// with nothing known yet about its content or its output.
+        pub(in super::super) fn from_bar(bar: &BarConfig, shell_version: u32) -> Self {
+            Self::from_bar_sized(bar, shell_version, &BarSizing::unknown())
+        }
     }
 }
