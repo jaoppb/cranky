@@ -144,6 +144,20 @@ verify = ["scripts/sync-pkgbuild.sh", "just check"]
 [release.changelog]
 file = "CHANGELOG.md"
 
+# `tools release arch publish` pushes these packages to the AUR (release.yml, `publish-aur`); the key
+# comes from the secret named by `ssh_key_env`. `PKGBUILD-git` is not declared: it follows main and
+# aur-git.yml publishes it.
+[[release.arch.packages]]
+file = "contrib/arch/PKGBUILD"
+aur = "cranky"
+
+[[release.arch.packages]]
+file = "contrib/arch/PKGBUILD-bin"
+aur = "cranky-bin"
+
+[release.arch.aur]
+ssh_key_env = "AUR_SSH_KEY"
+
 # The Status rules of the board, whose columns are the preset's statuses: Backlog, Ready,
 # In progress, In review, Done. An open card can be Ready only with one `type:*`, an `area:*`, a
 # milestone, the Project fields Priority and Effort (at most 8), no open blocker and no unstarted

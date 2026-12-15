@@ -18,6 +18,9 @@ on:
       - Justfile
       - contrib/arch/**
       - contrib/systemd/**
+      - tools.toml
+      - flake.nix
+      - flake.lock
 
 permissions:
   contents: read
@@ -88,3 +91,32 @@ jobs:
         env:
           PACKAGE: ${{ matrix.package }}
         run: scripts/release/aur.sh check "${PACKAGE}"
+
+  # `tools release arch publish --dry-run` as the release runs it, without a
+  # key: it clones the AUR repositories anonymously, stages each package, shows
+  # the diff and pushes nothing. The checked-in PKGBUILDs stand in for the
+  # prepared ones, so it runs at their version, which can trail the
+  # workspace's until a bump syncs them (#297).
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Nix
+        uses: nixbuild/nix-quick-install-action@v36
+
+      # Read-only: the cache is the devShell's store, saved by ci.yml on `main`.
+      - name: Restore the Nix store
+        uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'rust-toolchain.toml') }}
+          save: false
+
+      - name: Install makepkg
+        run: sudo apt-get install --yes --no-install-recommends makepkg pacman-package-manager
+
+      - name: Dry-run the AUR publication
+        run: nix develop -c tools release arch publish "$(sed -n 's/^pkgver=//p' contrib/arch/PKGBUILD)" --dry-run
