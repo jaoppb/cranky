@@ -10,8 +10,6 @@ pub mod slider_input;
 pub(crate) use change::Change;
 pub(crate) use identity::ModuleIdentity;
 pub(crate) use pointer_handler::{PointerAction, PointerHandler};
-#[cfg(test)]
-pub(crate) use render_pipeline::{FloatingLayouts, SizeChange};
 pub use render_pipeline::{
     LayoutContext, PopupRenderLayout, RenderOutcome, RenderPipeline, RenderServices,
 };

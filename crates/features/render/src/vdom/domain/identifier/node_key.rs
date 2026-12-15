@@ -59,18 +59,6 @@ impl NodeId {
     pub fn new() -> Self {
         Self(Uuid::new_v4())
     }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn from_uuid(uuid: Uuid) -> Self {
-        Self(uuid)
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn uuid(&self) -> &Uuid {
-        &self.0
-    }
 }
 
 impl Default for NodeId {
@@ -112,5 +100,22 @@ mod tests_node_id {
         assert_ne!(id1, id2);
         assert_eq!(id1, NodeId::from_uuid(*id1.uuid()));
         assert_eq!(id1.to_string(), id1.uuid().to_string());
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl NodeId {
+        #[must_use]
+        pub(crate) const fn from_uuid(uuid: Uuid) -> Self {
+            Self(uuid)
+        }
+
+        #[must_use]
+        pub(crate) const fn uuid(&self) -> &Uuid {
+            &self.0
+        }
     }
 }

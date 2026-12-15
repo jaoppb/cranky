@@ -1,6 +1,6 @@
 //! The `sys` table a Lua script sees: commands, environment, host name, logging and monitors.
 use super::support::api_state;
-use crate::adapters::lua::LuaMonitor;
+use crate::adapters::lua::convert::LuaMonitor;
 use crate::adapters::test_support::{file_appears, marker_path};
 use cranky_primitives::{MonitorFocus, MonitorId, ScriptMonitorInfo};
 

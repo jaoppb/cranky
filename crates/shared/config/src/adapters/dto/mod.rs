@@ -19,8 +19,4 @@ mod tests_defaults;
 #[cfg(test)]
 mod tests_rules;
 
-#[cfg(test)]
-use margin::*;
 pub use root::ConfigDto;
-#[cfg(test)]
-use style::*;

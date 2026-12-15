@@ -16,10 +16,4 @@ pub mod sync;
 pub(in crate::adapters) mod tests;
 pub mod vnode_parser;
 
-#[cfg(test)]
-pub(crate) use api::register_cranky_api;
-#[cfg(test)]
-pub(crate) use convert::LuaMonitor;
 pub use module::LuaModule;
-#[cfg(test)]
-pub(crate) use vnode_parser::value_to_vnode;

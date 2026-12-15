@@ -46,42 +46,6 @@ impl DynamicValue {
             _ => None,
         }
     }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn as_bool(&self) -> Option<bool> {
-        match self {
-            Self::Bool(flag) => Some(*flag),
-            _ => None,
-        }
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn as_f64(&self) -> Option<f64> {
-        match self {
-            Self::Number(number) => Some(*number),
-            _ => None,
-        }
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn as_i64(&self) -> Option<i64> {
-        match self {
-            Self::Number(number) => Some(crate::numeric::f64_to_i64(*number)),
-            _ => None,
-        }
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn as_array(&self) -> Option<&[Self]> {
-        match self {
-            Self::Array(arr) => Some(arr),
-            _ => None,
-        }
-    }
 }
 
 impl From<String> for DynamicValue {

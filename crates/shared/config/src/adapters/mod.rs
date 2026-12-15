@@ -76,21 +76,6 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
         }
     }
 
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn with_path(config_path: PathBuf, validator: V) -> Self {
-        Self::with_file(ConfigFile::Default(config_path), validator)
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn with_file(config_file: ConfigFile, validator: V) -> Self {
-        Self {
-            config_file,
-            validator: Arc::new(validator),
-        }
-    }
-
     /// Loads the initial configuration, falling back to the bundled placeholder if the default
     /// file does not exist; a file named explicitly must exist. A key the schema does not know
     /// is logged as a warning and ignored.
@@ -670,5 +655,25 @@ mod tests {
 
         assert_eq!(reloaded.unwrap().unwrap().root().height().value(), 60);
         assert!(logs.contains("metrics.cpu_mode"), "{logs}");
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
+        #[must_use]
+        pub(crate) fn with_path(config_path: PathBuf, validator: V) -> Self {
+            Self::with_file(ConfigFile::Default(config_path), validator)
+        }
+
+        #[must_use]
+        pub(crate) fn with_file(config_file: ConfigFile, validator: V) -> Self {
+            Self {
+                config_file,
+                validator: Arc::new(validator),
+            }
+        }
     }
 }

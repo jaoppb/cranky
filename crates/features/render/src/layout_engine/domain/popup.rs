@@ -1,10 +1,6 @@
 //! Popups, panels and tooltips: their identities, styled content and nesting chains.
 use crate::layout_engine::domain::styled_node::StyledNode;
 use crate::vdom::domain::{AnchorDirection, PanelSurface, PopupOffset};
-#[cfg(test)]
-use crate::vdom::domain::{ExclusiveZone, KeyboardInteractivity, PanelAnchor, PanelLayer};
-#[cfg(test)]
-use cranky_config::domain::MarginConfig;
 use cranky_primitives::geometry::Rect;
 use cranky_primitives::{BarName, ModuleId, MonitorId};
 use serde::{Deserialize, Serialize};
@@ -231,12 +227,6 @@ impl StyledPopup {
         &self.content
     }
 
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn anchor_direction(&self) -> AnchorDirection {
-        self.anchor_direction
-    }
-
     /// The shift of the popup from its anchor, if the module asked for one.
     #[must_use]
     pub const fn offset(&self) -> Option<PopupOffset> {
@@ -262,36 +252,6 @@ impl StyledPanel {
     #[must_use]
     pub(crate) fn content(&self) -> &StyledNode {
         &self.content
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn layer(&self) -> PanelLayer {
-        self.surface.layer()
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn anchor(&self) -> PanelAnchor {
-        self.surface.anchor()
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn margin(&self) -> &MarginConfig {
-        self.surface.margin()
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn exclusive_zone(&self) -> ExclusiveZone {
-        self.surface.exclusive_zone()
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn keyboard(&self) -> KeyboardInteractivity {
-        self.surface.keyboard()
     }
 }
 
@@ -512,5 +472,46 @@ mod tests {
 
         let result = descendants_deepest_first(&root, &links);
         assert_eq!(result, vec![under_first, under_second, second, first]);
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+    use crate::vdom::domain::{ExclusiveZone, KeyboardInteractivity, PanelAnchor, PanelLayer};
+    use cranky_config::domain::MarginConfig;
+
+    impl StyledPopup {
+        #[must_use]
+        pub(crate) const fn anchor_direction(&self) -> AnchorDirection {
+            self.anchor_direction
+        }
+    }
+
+    impl StyledPanel {
+        #[must_use]
+        pub(crate) const fn layer(&self) -> PanelLayer {
+            self.surface.layer()
+        }
+
+        #[must_use]
+        pub(crate) const fn anchor(&self) -> PanelAnchor {
+            self.surface.anchor()
+        }
+
+        #[must_use]
+        pub(crate) const fn margin(&self) -> &MarginConfig {
+            self.surface.margin()
+        }
+
+        #[must_use]
+        pub(crate) const fn exclusive_zone(&self) -> ExclusiveZone {
+            self.surface.exclusive_zone()
+        }
+
+        #[must_use]
+        pub(crate) const fn keyboard(&self) -> KeyboardInteractivity {
+            self.surface.keyboard()
+        }
     }
 }

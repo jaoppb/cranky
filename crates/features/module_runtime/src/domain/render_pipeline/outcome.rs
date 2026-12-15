@@ -101,18 +101,6 @@ impl PipelineLayout {
     pub(crate) const fn render_tree(&self) -> &RenderNode {
         &self.render_tree
     }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn floating(&self) -> &FloatingLayouts {
-        &self.floating
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn report(&self) -> &EmbedReport {
-        &self.report
-    }
 }
 
 /// Everything one render of a module on one monitor produced, for the event loop to dispatch: the
@@ -192,5 +180,22 @@ impl RenderOutcome {
     #[must_use]
     pub(crate) const fn scale(&self) -> Scale {
         self.scale
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl PipelineLayout {
+        #[must_use]
+        pub(crate) const fn floating(&self) -> &FloatingLayouts {
+            &self.floating
+        }
+
+        #[must_use]
+        pub(crate) const fn report(&self) -> &EmbedReport {
+            &self.report
+        }
     }
 }

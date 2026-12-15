@@ -79,13 +79,6 @@ impl RootConfig {
         self.height
     }
 
-    /// Vertical alignment set by `vertical_alignment` in `[root]`.
-    #[cfg(test)]
-    #[must_use]
-    pub const fn vertical_alignment(&self) -> VerticalAlignment {
-        self.vertical_alignment
-    }
-
     /// Margins applied to the bar's layer surface.
     #[must_use]
     pub const fn margin(&self) -> &MarginConfig {
@@ -98,5 +91,18 @@ impl RootConfig {
     #[must_use]
     pub const fn options(&self) -> &ModuleOptions {
         &self.options
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl RootConfig {
+        /// Vertical alignment set by `vertical_alignment` in `[root]`.
+        #[must_use]
+        pub const fn vertical_alignment(&self) -> VerticalAlignment {
+            self.vertical_alignment
+        }
     }
 }

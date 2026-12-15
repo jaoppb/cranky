@@ -40,12 +40,6 @@ pub(super) struct BarSizing {
 }
 
 impl BarSizing {
-    /// A sizing that knows neither: `auto` takes the default thickness and a percentage fills.
-    #[cfg(test)]
-    pub(super) const fn unknown() -> Self {
-        Self::new(None, None)
-    }
-
     /// The sizing of a bar whose content measured `measured_thickness` across its edge on an
     /// output `output` logical pixels large.
     pub(super) const fn new(measured_thickness: Option<u32>, output: Option<Size>) -> Self {
@@ -230,5 +224,17 @@ mod tests {
         assert!(is_runtime_sized(&bar(Edge::Top).with_size(BarSize::Auto)));
         let percent = bar(Edge::Top).with_length(BarLength::Percent(80.0));
         assert!(is_runtime_sized(&percent));
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl BarSizing {
+        /// A sizing that knows neither: `auto` takes the default thickness and a percentage fills.
+        pub(in super::super) const fn unknown() -> Self {
+            Self::new(None, None)
+        }
     }
 }

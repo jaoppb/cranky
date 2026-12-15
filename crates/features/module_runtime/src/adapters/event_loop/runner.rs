@@ -84,18 +84,6 @@ impl<
         }
     }
 
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn render_pipeline(&self) -> &RenderPipeline {
-        &self.render_pipeline
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn into_actor(self) -> crate::application::ModuleActor<F, LS, DS, US> {
-        crate::application::ModuleActor::new(self.port, self.ctx, self.services)
-    }
-
     pub(crate) fn discover_monitors<V>(&self, layouts: &HashMap<MonitorId, V>) -> Vec<MonitorId> {
         let seen: std::collections::HashSet<MonitorId>;
         let embedding = if self.ctx.parent_id().is_some() {
@@ -292,5 +280,28 @@ mod tests {
         assert_eq!(yielded, Some(EventLoopEvent::Shutdown));
         let line = format!("DEBUG {TARGET}: ModuleActor input_rx closed module=42\n");
         assert_eq!(logs, line);
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl<
+        F: CanvasFactory + 'static,
+        LS: LayoutEventSender + 'static,
+        DS: DisplayCommandSender + 'static,
+        US: UiCommandSender + 'static,
+    > EventLoop<F, LS, DS, US>
+    {
+        #[must_use]
+        pub(crate) const fn render_pipeline(&self) -> &RenderPipeline {
+            &self.render_pipeline
+        }
+
+        #[must_use]
+        pub(crate) fn into_actor(self) -> crate::application::ModuleActor<F, LS, DS, US> {
+            crate::application::ModuleActor::new(self.port, self.ctx, self.services)
+        }
     }
 }

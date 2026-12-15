@@ -228,12 +228,6 @@ impl BufferUserData {
         Self { busy }
     }
 
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn is_busy(&self) -> bool {
-        self.busy.load(Ordering::Acquire)
-    }
-
     /// Frees the buffer for drawing again: the compositor released it.
     pub(crate) fn mark_released(&self) {
         self.busy.store(false, Ordering::Release);
@@ -356,5 +350,17 @@ mod tests {
                 .iter()
                 .all(|&byte| byte == 0xBB)
         );
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl BufferUserData {
+        #[must_use]
+        pub(crate) fn is_busy(&self) -> bool {
+            self.busy.load(Ordering::Acquire)
+        }
     }
 }

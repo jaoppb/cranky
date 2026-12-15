@@ -26,11 +26,6 @@ impl CompositeLayers {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn remove(&mut self, module_id: ModuleId) {
-        self.layers.retain(|layer| layer.module_id() != module_id);
-    }
-
     #[must_use]
     pub(crate) fn get(&self, module_id: ModuleId) -> Option<&ModuleFrame> {
         self.layers
@@ -41,12 +36,6 @@ impl CompositeLayers {
     /// Layers from bottom to top.
     pub(crate) fn iter(&self) -> impl Iterator<Item = &ModuleFrame> {
         self.layers.iter()
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn is_empty(&self) -> bool {
-        self.layers.is_empty()
     }
 }
 
@@ -550,6 +539,22 @@ mod route_tests {
         ];
         for (prev, next, expected) in cases {
             assert_eq!(crossing(prev, next), expected);
+        }
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl CompositeLayers {
+        pub(crate) fn remove(&mut self, module_id: ModuleId) {
+            self.layers.retain(|layer| layer.module_id() != module_id);
+        }
+
+        #[must_use]
+        pub(crate) const fn is_empty(&self) -> bool {
+            self.layers.is_empty()
         }
     }
 }

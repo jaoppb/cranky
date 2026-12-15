@@ -56,21 +56,6 @@ impl BuiltinModules {
             .collect()
     }
 
-    /// [`Self::find_module_resolved`] with the default `[resolution]`, for tests that do not
-    /// care about the order.
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::find_module_resolved`].
-    #[cfg(test)]
-    pub(crate) fn find_module(
-        name: &cranky_primitives::ModuleName,
-        selection: &cranky_config::domain::EngineSelection,
-        app_env: &cranky_env::domain::AppEnvironment,
-    ) -> Result<Box<dyn AnyModulePort>, BuiltinError> {
-        Self::find_module_resolved(name, selection, (app_env, &ResolutionConfig::default()))
-    }
-
     /// Finds and instantiates a module matching the given name and engine selection, trying the
     /// copies in the order the `[resolution]` table gives.
     ///
@@ -270,3 +255,24 @@ mod time_table_tests;
 mod vertical_bar_helper_tests;
 #[cfg(test)]
 mod workspace_widget_tests;
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl BuiltinModules {
+        /// [`Self::find_module_resolved`] with the default `[resolution]`, for tests that do not
+        /// care about the order.
+        ///
+        /// # Errors
+        ///
+        /// As [`Self::find_module_resolved`].
+        pub(crate) fn find_module(
+            name: &cranky_primitives::ModuleName,
+            selection: &cranky_config::domain::EngineSelection,
+            app_env: &cranky_env::domain::AppEnvironment,
+        ) -> Result<Box<dyn AnyModulePort>, BuiltinError> {
+            Self::find_module_resolved(name, selection, (app_env, &ResolutionConfig::default()))
+        }
+    }
+}

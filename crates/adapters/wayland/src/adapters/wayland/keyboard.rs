@@ -103,14 +103,6 @@ impl KeyboardInput {
             .map_or_default(|keymap| escape_codes(&keymap));
     }
 
-    #[cfg(test)]
-    pub(crate) fn with_escape_code(code: u32) -> Self {
-        Self {
-            escape_codes: vec![code],
-            ..Self::default()
-        }
-    }
-
     /// Whether the evdev key `code` produces the Escape keysym.
     pub(crate) fn is_escape(&self, code: u32) -> bool {
         self.escape_codes.contains(&code)
@@ -374,5 +366,19 @@ mod tests {
         let mut input = input_with("");
         input.load_keymap(KeymapSource::new(XKB_V1, fd_with(&[0xff, 0xfe, 0]), 3));
         assert!(!input.is_escape(ESC_EVDEV));
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl KeyboardInput {
+        pub(crate) fn with_escape_code(code: u32) -> Self {
+            Self {
+                escape_codes: vec![code],
+                ..Self::default()
+            }
+        }
     }
 }

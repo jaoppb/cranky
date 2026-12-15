@@ -53,12 +53,6 @@ impl AdapterSupervisor {
         self.started.insert(kind);
     }
 
-    /// Whether `kind` was started, or marked started, already.
-    #[cfg(test)]
-    pub(crate) fn has_started(&self, kind: SignalKind) -> bool {
-        self.started.contains(&kind)
-    }
-
     /// Starts the adapter behind `kind` the first time it's asked for, and
     /// does nothing on every later call — including a failed first attempt,
     /// which is treated as terminal for the session rather than retried on
@@ -421,5 +415,17 @@ mod tests {
             ),
             "{logs}"
         );
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl AdapterSupervisor {
+        /// Whether `kind` was started, or marked started, already.
+        pub(crate) fn has_started(&self, kind: SignalKind) -> bool {
+            self.started.contains(&kind)
+        }
     }
 }

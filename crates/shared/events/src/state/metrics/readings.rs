@@ -75,12 +75,6 @@ impl Temperature {
             TemperatureMode::Disabled => None,
         }
     }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn value(&self) -> f32 {
-        self.0
-    }
 }
 
 /// The name of a disk.
@@ -221,16 +215,7 @@ pub struct SensorReading {
     temperature: Temperature,
 }
 
-impl SensorReading {
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn new(label: impl Into<String>, temperature: Temperature) -> Self {
-        Self {
-            label: label.into(),
-            temperature,
-        }
-    }
-}
+impl SensorReading {}
 
 /// The temperature readings of one pass: the one the bar shows and every plausible sensor.
 #[derive(Default, Debug, Clone, PartialEq)]
@@ -578,5 +563,27 @@ mod tests_network {
         ];
         let tiny = Duration::from_micros(1);
         assert_eq!(rates(&flood, None, tiny), (u64::MAX, 3_000_000));
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl Temperature {
+        #[must_use]
+        pub(crate) const fn value(&self) -> f32 {
+            self.0
+        }
+    }
+
+    impl SensorReading {
+        #[must_use]
+        pub(crate) fn new(label: impl Into<String>, temperature: Temperature) -> Self {
+            Self {
+                label: label.into(),
+                temperature,
+            }
+        }
     }
 }

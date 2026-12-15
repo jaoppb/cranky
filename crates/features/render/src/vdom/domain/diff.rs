@@ -151,12 +151,6 @@ impl DiffResult {
     pub const fn is_unchanged(&self) -> bool {
         self.patch.is_no_change()
     }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn patch(&self) -> &Patch {
-        &self.patch
-    }
 }
 
 #[cfg(test)]
@@ -168,5 +162,17 @@ mod tests {
         let res = DiffResult::unchanged();
         assert!(res.is_unchanged());
         assert_eq!(res.patch(), &Patch::NoChange);
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl DiffResult {
+        #[must_use]
+        pub(crate) const fn patch(&self) -> &Patch {
+            &self.patch
+        }
     }
 }

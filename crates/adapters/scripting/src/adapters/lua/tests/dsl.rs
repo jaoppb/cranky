@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod tests {
-    use crate::adapters::lua::{register_cranky_api, value_to_vnode};
+    use crate::adapters::lua::api::register_cranky_api;
+    use crate::adapters::lua::vnode_parser::value_to_vnode;
     use cranky_events::core::PointerButton;
     use cranky_render::vdom::domain::UiAction;
     use cranky_render::vdom::domain::{NodeTag, VNode};

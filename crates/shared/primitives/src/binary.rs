@@ -15,28 +15,10 @@ impl BinaryData {
         Self(data.into())
     }
 
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) fn into_vec(self) -> Vec<u8> {
-        self.0
-    }
-
     /// The bytes, borrowed.
     #[must_use]
     pub fn as_slice(&self) -> &[u8] {
         &self.0
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn len(&self) -> usize {
-        self.0.len()
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn is_empty(&self) -> bool {
-        self.0.is_empty()
     }
 }
 
@@ -103,8 +85,7 @@ mod tests {
         let raw = vec![1, 2, 3, 4, 5];
         let binary = BinaryData::new(raw.clone());
 
-        let into_v: Vec<u8> = binary.clone().into_vec();
-        assert_eq!(into_v, raw);
+        assert_eq!(binary.as_slice(), raw.as_slice());
 
         let from_slice: BinaryData = (&raw[..]).into();
         assert_eq!(from_slice, binary);

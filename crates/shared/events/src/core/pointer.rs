@@ -39,21 +39,6 @@ impl PointerButton {
         }
     }
 
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn to_raw(self) -> u32 {
-        match self {
-            Self::Left => 0x110,
-            Self::Right => 0x111,
-            Self::Middle => 0x112,
-            Self::Side => 0x113,
-            Self::Extra => 0x114,
-            Self::Forward => 0x115,
-            Self::Back => 0x116,
-            Self::Other(raw) => raw,
-        }
-    }
-
     /// The button a script calls `name`, or `None` when it is not a button name.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
@@ -231,5 +216,26 @@ impl PointerSerial {
 impl std::fmt::Display for PointerSerial {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.0)
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl PointerButton {
+        #[must_use]
+        pub(crate) const fn to_raw(self) -> u32 {
+            match self {
+                Self::Left => 0x110,
+                Self::Right => 0x111,
+                Self::Middle => 0x112,
+                Self::Side => 0x113,
+                Self::Extra => 0x114,
+                Self::Forward => 0x115,
+                Self::Back => 0x116,
+                Self::Other(raw) => raw,
+            }
+        }
     }
 }

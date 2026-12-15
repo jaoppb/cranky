@@ -182,33 +182,36 @@ impl CreateMetricsCommand {
         (self.system, self.devices, self.config)
     }
 
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn cpu_usage(&self) -> &CpuUsage {
-        &self.system.cpu.usage
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn memory(&self) -> &MemoryMetrics {
-        &self.system.memory
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn memory_used(&self) -> MemoryBytes {
-        self.system.memory.used()
-    }
-
-    #[cfg(test)]
-    #[must_use]
-    pub(crate) const fn network(&self) -> &NetworkMetrics {
-        &self.devices.network
-    }
-
     /// The speed data is sent at, as the snapshot reports it.
     #[must_use]
     pub const fn network_tx(&self) -> NetworkSpeed {
         self.devices.network.tx()
+    }
+}
+
+#[cfg(test)]
+mod test_accessors {
+    use super::*;
+
+    impl CreateMetricsCommand {
+        #[must_use]
+        pub(crate) const fn cpu_usage(&self) -> &CpuUsage {
+            &self.system.cpu.usage
+        }
+
+        #[must_use]
+        pub(crate) const fn memory(&self) -> &MemoryMetrics {
+            &self.system.memory
+        }
+
+        #[must_use]
+        pub(crate) const fn memory_used(&self) -> MemoryBytes {
+            self.system.memory.used()
+        }
+
+        #[must_use]
+        pub(crate) const fn network(&self) -> &NetworkMetrics {
+            &self.devices.network
+        }
     }
 }

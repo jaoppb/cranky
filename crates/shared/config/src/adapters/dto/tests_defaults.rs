@@ -1,6 +1,7 @@
 //! Tests that the margin and tooltip DTOs fall back the way `config.toml` documents when a field
 //! is left out or does not parse.
-use super::*;
+use super::margin::{MarginConfigDto, PartialMarginConfigDto};
+use super::style::TooltipConfigDto;
 use crate::domain::{BorderRadius, BorderSize, FontFamily, FontSize, PaddingOffset, TooltipConfig};
 use cranky_primitives::color::DrawingColor;
 

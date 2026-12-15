@@ -3,7 +3,7 @@
 use super::fixture::{ChannelEventLoop, PARENT, Wiring, embed, empty_hub, wired_event_loop};
 use super::lifecycle::make_test_rect_node;
 use crate::domain::render_pipeline::{EmbedReport, PipelineLayout};
-use crate::domain::{FloatingLayouts, RenderOutcome};
+use crate::domain::render_pipeline::{FloatingLayouts, RenderOutcome};
 use crate::ports::SurfaceParent;
 use crate::test_support::TestModulePort;
 use cranky_primitives::geometry::{Position, Scale, Size};
