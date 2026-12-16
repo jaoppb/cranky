@@ -230,3 +230,257 @@ fn test_calendar_fills_its_host_lua_and_rhai() {
         "lua and rhai must lay out identically"
     );
 }
+
+/// One calendar scenario: the moment the widget is refreshed to, its `first_day_of_week`, how
+/// many months it is navigated (negative goes back), and what the viewed month must render.
+struct CalendarCase {
+    name: &'static str,
+    unix_seconds: i64,
+    monday_first: Option<&'static str>,
+    months_forward: i32,
+    title: &'static str,
+    weekdays: [&'static str; 7],
+    leading: usize,
+    month_days: usize,
+    first_week: [&'static str; 7],
+    today_cell: Option<usize>,
+}
+
+const SUNDAY_FIRST: [&str; 7] = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+const MONDAY_FIRST: [&str; 7] = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+
+/// Every scenario, with values worked out independently of both scripts.
+const CASES: &[CalendarCase] = &[
+    CalendarCase {
+        name: "september 2026, sunday first",
+        unix_seconds: 1_789_473_600,
+        monday_first: None,
+        months_forward: 0,
+        title: "September 2026",
+        weekdays: SUNDAY_FIRST,
+        leading: 2,
+        month_days: 30,
+        first_week: ["30", "31", "1", "2", "3", "4", "5"],
+        today_cell: Some(16),
+    },
+    CalendarCase {
+        name: "september 2026, monday first",
+        unix_seconds: 1_789_473_600,
+        monday_first: Some("monday"),
+        months_forward: 0,
+        title: "September 2026",
+        weekdays: MONDAY_FIRST,
+        leading: 1,
+        month_days: 30,
+        first_week: ["31", "1", "2", "3", "4", "5", "6"],
+        today_cell: Some(15),
+    },
+    CalendarCase {
+        name: "february 2028 is a leap month",
+        unix_seconds: 1_833_796_800,
+        monday_first: None,
+        months_forward: 0,
+        title: "February 2028",
+        weekdays: SUNDAY_FIRST,
+        leading: 2,
+        month_days: 29,
+        first_week: ["30", "31", "1", "2", "3", "4", "5"],
+        today_cell: Some(11),
+    },
+    CalendarCase {
+        name: "february 2028, monday first",
+        unix_seconds: 1_833_796_800,
+        monday_first: Some("Monday"),
+        months_forward: 0,
+        title: "February 2028",
+        weekdays: MONDAY_FIRST,
+        leading: 1,
+        month_days: 29,
+        first_week: ["31", "1", "2", "3", "4", "5", "6"],
+        today_cell: Some(10),
+    },
+    CalendarCase {
+        name: "february 2000 is leap: divisible by 400",
+        unix_seconds: 950_184_000,
+        monday_first: None,
+        months_forward: 0,
+        title: "February 2000",
+        weekdays: SUNDAY_FIRST,
+        leading: 2,
+        month_days: 29,
+        first_week: ["30", "31", "1", "2", "3", "4", "5"],
+        today_cell: Some(11),
+    },
+    CalendarCase {
+        name: "february 1900 is not leap: divisible by 100",
+        unix_seconds: -2_205_489_600,
+        monday_first: None,
+        months_forward: 0,
+        title: "February 1900",
+        weekdays: SUNDAY_FIRST,
+        leading: 4,
+        month_days: 28,
+        first_week: ["28", "29", "30", "31", "1", "2", "3"],
+        today_cell: Some(13),
+    },
+    CalendarCase {
+        name: "february 2100 is not leap: divisible by 100",
+        unix_seconds: 4_105_944_000,
+        monday_first: None,
+        months_forward: 0,
+        title: "February 2100",
+        weekdays: SUNDAY_FIRST,
+        leading: 1,
+        month_days: 28,
+        first_week: ["31", "1", "2", "3", "4", "5", "6"],
+        today_cell: Some(10),
+    },
+    CalendarCase {
+        name: "next month wraps december into january",
+        unix_seconds: 1_797_336_000,
+        monday_first: None,
+        months_forward: 1,
+        title: "January 2027",
+        weekdays: SUNDAY_FIRST,
+        leading: 5,
+        month_days: 31,
+        first_week: ["27", "28", "29", "30", "31", "1", "2"],
+        today_cell: None,
+    },
+    CalendarCase {
+        name: "previous month wraps january into december",
+        unix_seconds: 1_768_478_400,
+        monday_first: None,
+        months_forward: -1,
+        title: "December 2025",
+        weekdays: SUNDAY_FIRST,
+        leading: 1,
+        month_days: 31,
+        first_week: ["30", "1", "2", "3", "4", "5", "6"],
+        today_cell: None,
+    },
+    CalendarCase {
+        name: "previous month wrap, monday first, no leading days",
+        unix_seconds: 1_768_478_400,
+        monday_first: Some("monday"),
+        months_forward: -1,
+        title: "December 2025",
+        weekdays: MONDAY_FIRST,
+        leading: 0,
+        month_days: 31,
+        first_week: ["1", "2", "3", "4", "5", "6", "7"],
+        today_cell: None,
+    },
+];
+
+/// The calendar of `engine_name` refreshed and navigated as `case` says.
+fn calendar_for(env: &TestHome, engine_name: &str, case: &CalendarCase) -> VNode {
+    let mut options = std::collections::HashMap::new();
+    if let Some(week_start) = case.monday_first {
+        options.insert(
+            "first_day_of_week".to_string(),
+            cranky_primitives::DynamicValue::String(week_start.to_string()),
+        );
+    }
+    let mut cal = init_builtin(env, ("calendar", engine_name), ModuleOptions::new(options));
+    refresh_time(cal.as_mut(), case.unix_seconds);
+    let function = if case.months_forward < 0 {
+        "prev_month"
+    } else {
+        "next_month"
+    };
+    for _ in 0..case.months_forward.unsigned_abs() {
+        cal.call_function(&FunctionName::new(function)).unwrap();
+    }
+    render_on(cal.as_ref(), "DP-1")
+}
+
+/// The `(text, is today)` of every cell of the day grid of the calendar `root`.
+fn day_cells(root: &VNode) -> Vec<(String, bool)> {
+    let grid = root.children()[2].children().iter();
+    let mut cells = Vec::new();
+    for cell in grid {
+        let mut texts = Vec::new();
+        super::tests::collect_texts(cell, &mut texts);
+        let is_today = cell
+            .class_names()
+            .is_some_and(|classes| classes.iter().any(|class| class.as_str() == "today"));
+        cells.push((texts.concat(), is_today));
+    }
+    cells
+}
+
+/// The texts of the seven weekday labels of the calendar `root`.
+fn weekday_labels(root: &VNode) -> Vec<String> {
+    let mut texts = Vec::new();
+    super::tests::collect_texts(&root.children()[1], &mut texts);
+    texts
+}
+
+/// The title text of the header of the calendar `root`.
+fn title_of(root: &VNode) -> String {
+    let mut texts = Vec::new();
+    super::tests::collect_texts(&root.children()[0], &mut texts);
+    texts.get(1).cloned().unwrap_or_default()
+}
+
+/// Checks the rendered calendar `root` against `case`.
+fn assert_case(root: &VNode, case: &CalendarCase, engine_name: &str) {
+    let label = format!("{engine_name}: {}", case.name);
+    assert_eq!(title_of(root), case.title, "{label}: title");
+    assert_eq!(weekday_labels(root), case.weekdays, "{label}: weekdays");
+
+    let cells = day_cells(root);
+    assert_eq!(cells.len(), 42, "{label}: cells");
+    let today: Vec<usize> = cells
+        .iter()
+        .enumerate()
+        .filter_map(|(index, (_, is_today))| is_today.then_some(index))
+        .collect();
+    assert_eq!(
+        today,
+        case.today_cell.into_iter().collect::<Vec<_>>(),
+        "{label}: today cell"
+    );
+    let texts: Vec<&str> = cells.iter().map(|(text, _)| text.as_str()).collect();
+    assert_eq!(
+        texts.get(..7),
+        Some(&case.first_week[..]),
+        "{label}: first week"
+    );
+    assert_month_span(&texts, case, &label);
+}
+
+/// Checks that the days of `texts` run from `1` after the leading days to the last day of the
+/// month, then restart at `1` for the trailing days.
+fn assert_month_span(texts: &[&str], case: &CalendarCase, label: &str) {
+    let first_day = texts.get(case.leading);
+    assert_eq!(
+        first_day,
+        Some(&"1"),
+        "{label}: day 1 follows the leading days"
+    );
+    let trailing_start = case.leading.saturating_add(case.month_days);
+    let last_day = case.month_days.to_string();
+    assert_eq!(
+        texts.get(trailing_start.saturating_sub(1)),
+        Some(&last_day.as_str()),
+        "{label}: last day of the month"
+    );
+    assert_eq!(
+        texts.get(trailing_start),
+        Some(&"1"),
+        "{label}: trailing days start after the month length"
+    );
+}
+
+/// Dates, week start, leap years and the year wrap, in both script engines.
+#[test]
+fn test_calendar_renders_expected_months_lua_and_rhai() {
+    let env = get_test_env();
+    for engine_name in ["lua", "rhai"] {
+        for case in CASES {
+            assert_case(&calendar_for(&env, engine_name, case), case, engine_name);
+        }
+    }
+}
