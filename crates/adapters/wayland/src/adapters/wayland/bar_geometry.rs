@@ -161,6 +161,12 @@ impl BarGeometry {
         ]
     }
 
+    /// Takes the exclusive zone away, as a hide starts: a bar that reserved space reserves none,
+    /// and a free one keeps ignoring the others' zones so it does not jump while it slides.
+    pub(super) fn release_zone(&self, layer_surface: &ZwlrLayerSurfaceV1) {
+        layer_surface.set_exclusive_zone(self.zone.min(0));
+    }
+
     /// Gives back the exclusive zone, as a hide took it away.
     pub(super) fn restore_zone(&self, layer_surface: &ZwlrLayerSurfaceV1) {
         layer_surface.set_exclusive_zone(self.zone);
@@ -212,11 +218,16 @@ fn is_cornered(bar: &BarConfig, length: u32) -> bool {
     length != 0 && bar.align() != BarAlign::Center
 }
 
-/// The thickness plus the margins on both sides across the edge, or 0 for a bar that reserves
-/// nothing.
+/// What a bar that reserves nothing sends as its zone: -1, which tells the compositor to ignore
+/// the zones of other bars, so the margins count from the output's edge. A zone of 0 would lay
+/// the bar out inside the space the other bars leave, adding their thickness to its margin.
+const FREE_ZONE: i32 = -1;
+
+/// The thickness plus the margins on both sides across the edge, or [`FREE_ZONE`] for a bar that
+/// reserves nothing.
 fn zone(bar: &BarConfig, thickness: u32, margin: &MarginConfig) -> i32 {
     if bar.exclusive() == Exclusivity::Free {
-        return 0;
+        return FREE_ZONE;
     }
     let across = match edge_axis(bar.edge()) {
         Axis::Horizontal => margin.top().value().saturating_add(margin.bottom().value()),
@@ -345,14 +356,34 @@ mod tests {
         assert_eq!(free.exclusive_edge, ExclusiveEdge::NotNeeded);
     }
 
-    /// A bar that is not exclusive reserves nothing and needs no edge named.
+    /// A bar that is not exclusive reserves nothing, ignores the zones of other bars (-1, not
+    /// 0, which would stack its margin on their thickness) and needs no edge named.
     #[test]
     fn test_a_free_bar_reserves_no_zone() {
         let free = bar(Edge::Left, BarLength::Pixels(200), BarAlign::Start)
             .with_exclusive(Exclusivity::Free);
         let geometry = geometry_of(&free, 5);
-        assert_eq!(geometry.zone, 0);
+        assert_eq!(geometry.zone, -1);
         assert_eq!(geometry.exclusive_edge, ExclusiveEdge::NotNeeded);
+    }
+
+    /// The drawer example: a free right-edge `auto` bar with a positive top margin fills the
+    /// edge, takes its margins from the output's edge and reserves nothing, so no negative
+    /// margin is needed.
+    #[test]
+    fn test_a_free_auto_bar_with_a_top_margin_fills_the_edge_without_a_negative_margin() {
+        let margin = MarginConfig::new(
+            AxisMargins::new(MarginOffset::new(48), MarginOffset::new(8)),
+            AxisMargins::new(MarginOffset::new(8), MarginOffset::new(0)),
+        );
+        let drawer = bar(Edge::Right, BarLength::Fill, BarAlign::Center)
+            .with_size(BarSize::Auto)
+            .with_margin(margin)
+            .with_exclusive(Exclusivity::Free);
+        let geometry = geometry_of(&drawer, 5);
+        assert_eq!(geometry.height, 0, "the compositor fills the edge");
+        assert_eq!(geometry.rest_margin(), [48, 8, 8, 0]);
+        assert_eq!(geometry.zone, -1);
     }
 
     /// The zone adds the margins across the edge: top and bottom for a horizontal bar, left and

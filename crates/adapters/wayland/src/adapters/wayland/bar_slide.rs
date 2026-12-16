@@ -169,7 +169,7 @@ impl WaylandState {
         let (Some(bar), Some(compositor)) = (self.bars.get(index), self.compositor.as_ref()) else {
             return;
         };
-        bar.layer_surface.set_exclusive_zone(0);
+        bar.geometry.release_zone(&bar.layer_surface);
         set_empty_input_region(compositor, &bar.surface, queue_handle);
         for module in bar.module_surfaces.values() {
             set_empty_input_region(compositor, &module.surface, queue_handle);
