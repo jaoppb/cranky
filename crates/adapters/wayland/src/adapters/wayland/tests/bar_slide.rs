@@ -8,7 +8,8 @@ use crate::adapters::wayland::tests::fixture::Fake;
 use crate::adapters::wayland::tests::fixture::wire::{Request, SET_INPUT_REGION, id};
 use crate::adapters::wayland::types::ConfigureGate;
 use cranky_config::domain::{
-    BarConfig, BarName, BarSize, BarsConfig, Config, Edge, PopupEmbed, RenderingMode, Visibility,
+    BarConfig, BarName, BarSize, BarsConfig, Config, Edge, Exclusivity, PopupEmbed, RenderingMode,
+    Visibility,
 };
 use cranky_events::signals::{BarSite, BarState, BarStatesMap};
 use cranky_primitives::geometry::Size;
@@ -316,4 +317,23 @@ fn callbacks_faster_than_the_frame_limit_do_not_move_the_bar() {
     assert_eq!(top_margins(&fake.requests(), layer), [-10]);
     state.step_slide(0, &clock(&fake, after(origin, 200)));
     assert!(state.bars[0].slide.is_none(), "ended at the duration");
+}
+
+/// A free bar keeps ignoring the other bars' zones while it hides and when it shows again, so it
+/// does not jump by their thickness mid-slide.
+#[test]
+fn a_free_bar_never_sends_a_zone_of_zero_while_it_slides() {
+    let fake = Fake::new();
+    let mut state = with_bar(&fake, Edge::Top);
+    let free = sliding_bar(Edge::Top).with_exclusive(Exclusivity::Free);
+    state.bars[0].geometry = BarGeometry::from_bar(&free, 5);
+    let layer = id(&state.bars[0].layer_surface);
+    let origin = Instant::now();
+    fake.requests();
+
+    hide(&mut state, &fake, origin);
+    state.step_slide(0, &clock(&fake, after(origin, 200)));
+    show(&mut state, &fake, after(origin, 300));
+
+    assert_eq!(zones(&fake.requests(), layer), [-1, -1]);
 }

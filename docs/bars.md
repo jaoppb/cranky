@@ -42,7 +42,7 @@ A bar name is 1 to 32 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`. A config w
 | `margin` | Space around the surface, `top`, `right`, `bottom` and `left`, in pixels. A negative value is allowed. The exclusive zone is the thickness plus the margins across the edge. |
 | `layer` | The layer-shell layer. See [Stacking](#stacking-layer-and-order). |
 | `order` | Order inside a layer. See [Stacking](#stacking-layer-and-order). |
-| `exclusive` | Whether the bar reserves its space. A drawer that floats over the windows sets it to `false`. |
+| `exclusive` | Whether the bar reserves its space. A drawer that floats over the windows sets it to `false`; it then ignores the space other bars reserve, so its margins count from the output's edge. |
 | `visible` | Whether the bar is shown at start. Runtime state (`cranky bar`, a module, Escape) is not stored in the file. |
 | `keyboard`, `dismiss` | See [Keyboard and dismissal](#keyboard-and-dismissal). |
 | `monitors` | Output-name patterns: globs (`DP-*`), and a leading `!` negates (`!DP-3`). A monitor that matches none of the bar's patterns gets no copy of it; unset means every monitor, including ones the config never mentions and ones plugged in later. |
