@@ -6,6 +6,10 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+### Fixed
+
+- The MPRIS widget keeps the player you picked by its bus name, per monitor: a player that sorts earlier starting up (a browser tab playing audio) no longer switches the widget to another player, cycling on one monitor leaves the others alone, and when the picked player goes away the widget shows the player MPRIS reports as active (#372).
+
 ## [0.16.1] - 2026-12-15
 
 ### Fixed
