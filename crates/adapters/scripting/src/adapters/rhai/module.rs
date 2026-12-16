@@ -3,10 +3,12 @@ use super::api::register_rhai_cranky_api;
 use super::dsl_bar::register_rhai_bar;
 use super::dsl_brightness::register_rhai_brightness;
 use super::dsl_metrics::register_rhai_metrics;
+use super::dsl_time::register_rhai_time;
 use super::helpers::create_initial_scope;
 use crate::adapters::shared::bar_command::BarOutbox;
 use crate::adapters::shared::brightness::BrightnessOutbox;
 use crate::adapters::shared::process_watch::ProcessWatchOutbox;
+use crate::adapters::shared::script_time::ScriptTime;
 use crate::ports::ModuleError;
 use cranky_events::signals::SignalKind;
 use cranky_module_runtime::ports::BarView;
@@ -30,6 +32,8 @@ pub struct RhaiModule {
     pub(super) brightness_outbox: BrightnessOutbox,
     /// The `sys.metrics.watch_processes` call the actor has not taken yet.
     pub(super) process_watch: ProcessWatchOutbox,
+    /// The time `sys.time.format` writes.
+    pub(super) time: ScriptTime,
     pub(crate) cached_subs: Vec<SignalKind>,
     pub(crate) cached_dbus_subs: Vec<cranky_dbus::domain::DBusSubscription>,
     pub(crate) cached_styles: Vec<cranky_render::styling::domain::StyleSheetName>,
@@ -42,6 +46,7 @@ struct Outboxes {
     bar: BarOutbox,
     brightness: BrightnessOutbox,
     process_watch: ProcessWatchOutbox,
+    time: ScriptTime,
 }
 
 /// An engine with the module API registered, each `sys` call filling its outbox.
@@ -52,6 +57,7 @@ fn engine_with_api(outboxes: &Outboxes) -> Engine {
     register_rhai_bar(&mut engine, &outboxes.bar);
     register_rhai_brightness(&mut engine, &outboxes.brightness);
     register_rhai_metrics(&mut engine, &outboxes.process_watch);
+    register_rhai_time(&mut engine, &outboxes.time);
     engine
 }
 
@@ -98,6 +104,7 @@ impl RhaiModule {
             bar_outbox: outboxes.bar,
             brightness_outbox: outboxes.brightness,
             process_watch: outboxes.process_watch,
+            time: outboxes.time,
             cached_subs: Vec::new(),
             cached_dbus_subs: Vec::new(),
             cached_styles: Vec::new(),

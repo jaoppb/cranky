@@ -53,46 +53,9 @@ fn on_popup_dismiss(ctx) {
     }
 }
 
-fn pad(value, width) {
-    let text = value.to_string();
-    while text.len() < width { text = "0" + text; }
-    text
-}
-
-fn expand(pattern, time) {
-    let yr = pad(time.year, 4);
-    let mo = pad(time.month, 2);
-    let da = pad(time.day, 2);
-    let h_24 = pad(time.hour, 2);
-    let m = pad(time.minute, 2);
-    let s = pad(time.second, 2);
-
-    let p = "AM";
-    let h_12 = time.hour;
-    if time.hour >= 12 { p = "PM"; }
-    if h_12 > 12 { h_12 = h_12 - 12; }
-    if h_12 == 0 { h_12 = 12; }
-    let h_12_str = pad(h_12, 2);
-
-    let result = pattern;
-    result.replace("%Y", yr);
-    result.replace("%m", mo);
-    result.replace("%d", da);
-    result.replace("%H", h_24);
-    result.replace("%M", m);
-    result.replace("%S", s);
-    result.replace("%I", h_12_str);
-    result.replace("%p", p);
-    result.replace("%R", `${h_24}:${m}`);
-    result.replace("%T", `${h_24}:${m}:${s}`);
-    result
-}
-
 fn refresh() {
-    if "time" in signals && type_of(signals.time) == "map" {
-        time_str = expand(format_str, signals.time);
-        vertical_str = expand(vertical_format_str, signals.time);
-    }
+    time_str = sys.time.format(format_str);
+    vertical_str = sys.time.format(vertical_format_str);
 }
 
 fn render(monitor) {

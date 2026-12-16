@@ -155,6 +155,17 @@ impl LocalTime {
         self.zone_name.as_deref()
     }
 
+    /// The time written as `pattern` says, in the C locale.
+    ///
+    /// The conversions are those of C's `strftime` (`%a %A %b %B %c %C %d %D %e %F %g %G %h %H %I
+    /// %j %k %l %m %M %n %p %P %r %R %s %S %t %T %u %U %V %w %W %x %X %y %Y %z %Z %%`), with the
+    /// flags `-` (no padding), `_` (spaces), `0` (zeros) and `^` (upper case). Text that is not a
+    /// conversion is kept as written.
+    #[must_use]
+    pub fn format(&self, pattern: &str) -> String {
+        crate::strftime::format(self, pattern)
+    }
+
     /// Where the zone was read from, or which fallback gave it.
     #[must_use]
     pub const fn source(&self) -> Source {

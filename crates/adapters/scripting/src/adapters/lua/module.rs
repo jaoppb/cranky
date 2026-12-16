@@ -1,11 +1,13 @@
 //! The Lua module type and, in tests, a loader for the built-in Lua widgets.
 use super::api::{
-    register_sys_bar, register_sys_brightness, register_sys_metrics, register_vdom_dsl,
+    register_sys_bar, register_sys_brightness, register_sys_metrics, register_sys_time,
+    register_vdom_dsl,
 };
 use super::bar::set_bar;
 use crate::adapters::shared::bar_command::BarOutbox;
 use crate::adapters::shared::brightness::BrightnessOutbox;
 use crate::adapters::shared::process_watch::ProcessWatchOutbox;
+use crate::adapters::shared::script_time::ScriptTime;
 use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::SignalKind;
 use cranky_module_runtime::ports::BarView;
@@ -29,6 +31,8 @@ pub struct LuaModule {
     pub(super) brightness_outbox: BrightnessOutbox,
     /// The `sys.metrics.watch_processes` call the actor has not taken yet.
     pub(super) process_watch: ProcessWatchOutbox,
+    /// The time `sys.time.format` writes.
+    pub(super) time: ScriptTime,
     pub(crate) cached_subs: Vec<SignalKind>,
     pub(crate) cached_dbus_subs: Vec<DBusSubscription>,
     pub(crate) cached_styles: Vec<cranky_render::styling::domain::StyleSheetName>,
@@ -47,6 +51,8 @@ impl LuaModule {
         let _ = register_sys_brightness(&lua, &brightness_outbox);
         let process_watch = ProcessWatchOutbox::default();
         let _ = register_sys_metrics(&lua, &process_watch);
+        let time = ScriptTime::default();
+        let _ = register_sys_time(&lua, &time);
         let bar = BarView::default();
         let _ = set_bar(&lua, &bar);
         Self {
@@ -57,6 +63,7 @@ impl LuaModule {
             bar_outbox,
             brightness_outbox,
             process_watch,
+            time,
             cached_subs: Vec::new(),
             cached_dbus_subs: Vec::new(),
             cached_styles: Vec::new(),

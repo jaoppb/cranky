@@ -46,22 +46,8 @@ function on_popup_dismiss(ctx)
 end
 
 function refresh()
-	local time = signals.time
-	if type(time) == "table" then
-		local ts = os.time({
-			year = time.year,
-			month = time.month,
-			day = time.day,
-			hour = time.hour,
-			min = time.minute,
-			sec = time.second,
-		})
-		time_str = os.date(format, ts)
-		vertical_str = os.date(vertical_format, ts)
-	else
-		time_str = os.date(format)
-		vertical_str = os.date(vertical_format)
-	end
+	time_str = sys.time.format(format)
+	vertical_str = sys.time.format(vertical_format)
 end
 
 -- One centred text per line of `vertical_str`, in a column.

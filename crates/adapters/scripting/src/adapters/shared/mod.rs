@@ -5,6 +5,7 @@ pub(in crate::adapters) mod bound_value;
 pub(in crate::adapters) mod brightness;
 pub(in crate::adapters) mod process_watch;
 pub(in crate::adapters) mod render;
+pub(in crate::adapters) mod script_time;
 pub(in crate::adapters) mod signals;
 pub(in crate::adapters) mod subscriptions;
 pub(in crate::adapters) mod sys;

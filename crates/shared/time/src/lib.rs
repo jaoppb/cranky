@@ -12,6 +12,7 @@ pub mod environment;
 mod local_time;
 pub mod posix_parse;
 pub mod posix_rule;
+pub mod strftime;
 pub mod tzif;
 pub mod zone;
 
