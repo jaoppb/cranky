@@ -222,6 +222,8 @@ async fn unplug_tells_the_popup_owner(bar: &mut Bar, plugged: &str) -> Outcome {
     bar.paint_frame(&root, (RED, Size::new(bar::OUTPUT_WIDTH, Bar::height())))?;
     bar.settle().await?;
     bar.open_popup(owner, plugged)?;
+    // Let the popup be configured while its bar still exists.
+    bar.settle().await?;
     let mut messages = bar.tap();
     sway::unplug(plugged).await?;
     bar.drive_until("the unplugged output to lose its bars", |bar| {
