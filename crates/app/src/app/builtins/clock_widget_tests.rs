@@ -35,13 +35,6 @@ fn noon_clock(env: &TestHome, engine_name: &str) -> Box<dyn AnyModulePort> {
     clock_mod
 }
 
-/// Calls `function` of `module`, failing the test with `failure` when the call errors.
-fn call(module: &mut dyn AnyModulePort, function: &str, failure: &str) {
-    module
-        .call_function(&FunctionName::new(function))
-        .expect(failure);
-}
-
 #[test]
 fn test_clock_popup_toggle_lua_and_rhai() {
     let env = get_test_env();
@@ -64,7 +57,7 @@ fn test_clock_popup_toggle_lua_and_rhai() {
 /// Checks that toggling the popup of `clock_mod` opens one embedding the calendar module.
 fn assert_toggle_opens_the_calendar(clock_mod: &mut dyn AnyModulePort, engine_name: &str) {
     // Toggle popup on
-    call(clock_mod, "toggle_popup", "Failed to call toggle_popup");
+    call_on_dp1(clock_mod, "toggle_popup");
     let node_after_toggle_on = render_on(clock_mod, "DP-1");
     assert!(
         node_after_toggle_on.popup().is_some(),
@@ -86,37 +79,22 @@ fn assert_toggle_opens_the_calendar(clock_mod: &mut dyn AnyModulePort, engine_na
     );
 }
 
-/// The calls that close, reopen and close again an open clock popup: the function, the
-/// failure message, whether the popup is open afterwards, and that state in words.
-const DISMISS_REOPEN_CLOSE: [(&str, &str, bool, &str); 3] = [
+/// The calls that close, reopen and close again an open clock popup: the function,
+/// whether the popup is open afterwards, and that state in words.
+const DISMISS_REOPEN_CLOSE: [(&str, bool, &str); 3] = [
     // Dismiss popup via on_popup_dismiss
-    (
-        "on_popup_dismiss",
-        "Failed to call on_popup_dismiss",
-        false,
-        "None after on_popup_dismiss",
-    ),
+    ("on_popup_dismiss", false, "None after on_popup_dismiss"),
     // Re-open popup
-    (
-        "toggle_popup",
-        "Failed to call toggle_popup after dismiss",
-        true,
-        "Some after re-opening",
-    ),
+    ("toggle_popup", true, "Some after re-opening"),
     // Toggle popup off
-    (
-        "toggle_popup",
-        "Failed to call toggle_popup second time",
-        false,
-        "None after toggle_popup off",
-    ),
+    ("toggle_popup", false, "None after toggle_popup off"),
 ];
 
 /// Checks that the open popup of `clock_mod` closes on dismiss, reopens on toggle and
 /// closes on a second toggle.
 fn assert_dismiss_reopen_and_close(clock_mod: &mut dyn AnyModulePort, engine_name: &str) {
-    for (function, failure, open, state) in DISMISS_REOPEN_CLOSE {
-        call(clock_mod, function, failure);
+    for (function, open, state) in DISMISS_REOPEN_CLOSE {
+        call_on_dp1(clock_mod, function);
         assert_eq!(
             render_on(clock_mod, "DP-1").popup().is_some(),
             open,

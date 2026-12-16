@@ -31,7 +31,7 @@ fn get_monitor_key(mon) {
     } else if type_of(mon) == "map" && "id" in mon {
         mon.id
     } else {
-        "default"
+        mon.to_string()
     }
 }
 
@@ -57,12 +57,7 @@ fn toggle_popup(ctx) {
 }
 
 fn on_popup_dismiss(ctx) {
-    let mon = ctx.monitor;
-    if mon == () || mon == "default" {
-        popup_monitors = #{};
-    } else {
-        popup_monitors.remove(get_monitor_key(mon));
-    }
+    popup_monitors.remove(get_monitor_key(ctx.monitor));
     sync_process_watch(sys, popup_monitors);
 }
 
@@ -224,7 +219,7 @@ fn render(monitor) {
         on_click: ui.action.script_call("toggle_popup"),
         children: children
     };
-    if get_monitor_key(monitor) in popup_monitors || "default" in popup_monitors {
+    if get_monitor_key(monitor) in popup_monitors {
         node.popup = ui.popup(#{
             content: ui.widget("metrics_popup", "metrics_popup"),
             anchor: "bottom"

@@ -30,7 +30,7 @@ fn get_monitor_key(mon) {
     } else if type_of(mon) == "map" && "id" in mon {
         mon.id
     } else {
-        "default"
+        mon.to_string()
     }
 }
 
@@ -45,14 +45,9 @@ fn toggle_popup(ctx) {
 }
 
 fn on_popup_dismiss(ctx) {
-    let mon = ctx.monitor;
-    if mon == () || mon == "default" {
-        popup_monitors = #{};
-    } else {
-        let key = get_monitor_key(mon);
-        if key in popup_monitors {
-            popup_monitors.remove(key);
-        }
+    let key = get_monitor_key(ctx.monitor);
+    if key in popup_monitors {
+        popup_monitors.remove(key);
     }
 }
 
@@ -192,7 +187,7 @@ fn render(monitor) {
             children: [ui.text(#{ text: percent_text(info.percent) })]
         });
     }
-    if key in popup_monitors || "default" in popup_monitors {
+    if key in popup_monitors {
         node.popup = build_popup(ui, brightness);
     }
     ui.flex(node)

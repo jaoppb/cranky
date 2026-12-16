@@ -393,9 +393,18 @@ fn test_the_step_is_a_module_option() {
     }
 }
 
+/// Calls `toggle_popup` of `module` as a click on `DP-1`.
+fn toggle_on_dp1(module: &mut dyn AnyModulePort) {
+    module
+        .call_function_with_args(&FunctionName::new("toggle_popup"), &click_on("DP-1"))
+        .unwrap();
+}
+
 /// The popup of `module` on `DP-1` after calling `function`, if it has one.
 fn popup_after(module: &mut dyn AnyModulePort, function: &str) -> Option<VNode> {
-    module.call_function(&FunctionName::new(function)).unwrap();
+    module
+        .call_function_with_args(&FunctionName::new(function), &click_on("DP-1"))
+        .unwrap();
     let tree = render_in_bar(module, &top_bar());
     tree.popup().map(|popup| popup.content().clone())
 }
@@ -516,10 +525,8 @@ fn test_lua_and_rhai_render_the_same_tree_closed_and_open() {
                 shape(&render_in_bar(lua.as_ref(), &bar)),
                 shape(&render_in_bar(rhai.as_ref(), &bar))
             );
-            lua.call_function(&FunctionName::new("toggle_popup"))
-                .unwrap();
-            rhai.call_function(&FunctionName::new("toggle_popup"))
-                .unwrap();
+            toggle_on_dp1(lua.as_mut());
+            toggle_on_dp1(rhai.as_mut());
             assert_eq!(
                 shape(&render_in_bar(lua.as_ref(), &bar)),
                 shape(&render_in_bar(rhai.as_ref(), &bar))
