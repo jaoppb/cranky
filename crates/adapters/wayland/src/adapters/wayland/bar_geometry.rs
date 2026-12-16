@@ -382,7 +382,7 @@ mod tests {
             .with_exclusive(Exclusivity::Free);
         let geometry = geometry_of(&drawer, 5);
         assert_eq!(geometry.height, 0, "the compositor fills the edge");
-        assert_eq!(geometry.rest_margin(), [48, 8, 8, 0]);
+        assert_eq!(geometry.rest_margin(), [48, 0, 8, 8]);
         assert_eq!(geometry.zone, -1);
     }
 

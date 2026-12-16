@@ -204,9 +204,9 @@ fn free_overlay_bar_is_created_on_its_layer_and_reserves_nothing() {
     assert_eq!(layer, LAYER_OVERLAY);
     assert_eq!(sent[0], (SET_ANCHOR, [BOTTOM | LEFT | RIGHT, 0, 0, 0]));
     assert_eq!(sent[1], (SET_SIZE, [0, 30, 0, 0]));
-    assert_eq!(sent[3], (SET_EXCLUSIVE_ZONE, [0; 4]));
+    assert_eq!(sent[3], (SET_EXCLUSIVE_ZONE, [u32::MAX, 0, 0, 0]), "-1");
     assert_eq!(sent[4], (SET_KEYBOARD_INTERACTIVITY, [0; 4]));
-    assert_eq!(sent.len(), 5, "no exclusive edge for a zone of 0");
+    assert_eq!(sent.len(), 5, "no exclusive edge for a free zone");
 }
 
 /// A state with `outputs` (named DP-1... by their order of the global ids) and `bars` configured.
