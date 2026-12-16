@@ -216,8 +216,11 @@ async fn plugged_output_lifecycle(
 /// Unplugs `plugged` with a popup open on it: its bars go, and the module that owns the popup is
 /// told it closed.
 async fn unplug_tells_the_popup_owner(bar: &mut Bar, plugged: &str) -> Outcome {
-    // A module's popup is open on the output that goes away.
+    // A module's popup is open on the output that goes away, over a bar sway has mapped.
     let owner = ModuleId::new(7);
+    let root = Frame::root_on(BarName::main(), ModuleId::new(1), plugged);
+    bar.paint_frame(&root, (RED, Size::new(bar::OUTPUT_WIDTH, Bar::height())))?;
+    bar.settle().await?;
     bar.open_popup(owner, plugged)?;
     let mut messages = bar.tap();
     sway::unplug(plugged).await?;

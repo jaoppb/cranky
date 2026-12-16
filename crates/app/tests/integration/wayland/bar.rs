@@ -38,16 +38,21 @@ pub(crate) type Probe = ((usize, usize), Rgb);
 pub(crate) struct Frame {
     bar: BarName,
     module: ModuleId,
-    output: &'static str,
+    output: String,
 }
 
 impl Frame {
     /// The root `module` of `bar`, painting on the sandbox's output.
-    pub(crate) const fn root(bar: BarName, module: ModuleId) -> Self {
+    pub(crate) fn root(bar: BarName, module: ModuleId) -> Self {
+        Self::root_on(bar, module, OUTPUT)
+    }
+
+    /// The root `module` of `bar`, painting on `output`.
+    pub(crate) fn root_on(bar: BarName, module: ModuleId, output: &str) -> Self {
         Self {
             bar,
             module,
-            output: OUTPUT,
+            output: output.to_string(),
         }
     }
 }
@@ -124,6 +129,13 @@ impl Bar {
             .borrow()
             .get(&MonitorId::new(output))
             .copied()
+    }
+
+    /// Turns the loop through one round trip with sway, so what was painted has been committed
+    /// and mapped by the time it returns.
+    pub(crate) async fn settle(&mut self) -> Outcome {
+        let shot = std::pin::pin!(Screenshot::take());
+        self.while_taking(shot).await.map(|_| ())
     }
 
     /// Everything sent to a module's queue from now on, as the module would see it.
@@ -212,7 +224,7 @@ impl Bar {
         // Premultiplied ARGB8888, little endian.
         let buffer = RenderBuffer::new([blue, green, red, 255].repeat(pixels), size);
         let placed = PlacedBuffer::new(Position::new(0, 0), buffer);
-        let painted = ModuleFrame::new(frame.module, MonitorId::new(frame.output), placed);
+        let painted = ModuleFrame::new(frame.module, MonitorId::new(&frame.output), placed);
         self.manager
             .submit_buffer(painted.with_bar(frame.bar.clone()));
         Ok(())
