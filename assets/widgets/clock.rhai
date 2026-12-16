@@ -32,7 +32,7 @@ fn get_monitor_key(mon) {
     } else if type_of(mon) == "map" && "id" in mon {
         mon.id
     } else {
-        "default"
+        mon.to_string()
     }
 }
 
@@ -47,14 +47,9 @@ fn toggle_popup(ctx) {
 }
 
 fn on_popup_dismiss(ctx) {
-    let mon = ctx.monitor;
-    if mon == () || mon == "default" {
-        popup_monitors = #{};
-    } else {
-        let key = get_monitor_key(mon);
-        if key in popup_monitors {
-            popup_monitors.remove(key);
-        }
+    let key = get_monitor_key(ctx.monitor);
+    if key in popup_monitors {
+        popup_monitors.remove(key);
     }
 }
 
@@ -118,7 +113,7 @@ fn render(monitor) {
         node.on_click = on_click_val;
     }
     let key = get_monitor_key(monitor);
-    if key in popup_monitors || "default" in popup_monitors {
+    if key in popup_monitors {
         node.popup = ui.popup(#{
             // `module` is a reserved keyword in Rhai — `widget` is the alias.
             content: ui.widget("calendar", "calendar"),

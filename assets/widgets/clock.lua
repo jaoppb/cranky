@@ -33,30 +33,16 @@ local function get_monitor_key(mon)
 	elseif type(mon) == "table" or type(mon) == "userdata" then
 		return mon.name or mon.id or tostring(mon)
 	end
-	return "default"
+	return tostring(mon)
 end
 
 function toggle_popup(ctx)
-	local mon = ctx.monitor
-	if mon == nil or mon == "default" then
-		show_popups["default"] = not show_popups["default"]
-	else
-		local key = get_monitor_key(mon)
-		show_popups[key] = not show_popups[key]
-	end
+	local key = get_monitor_key(ctx.monitor)
+	show_popups[key] = not show_popups[key]
 end
 
 function on_popup_dismiss(ctx)
-	local mon = ctx.monitor
-	if mon == nil or mon == "default" then
-		show_popups["default"] = false
-		for k in pairs(show_popups) do
-			show_popups[k] = false
-		end
-	else
-		local key = get_monitor_key(mon)
-		show_popups[key] = false
-	end
+	show_popups[get_monitor_key(ctx.monitor)] = false
 end
 
 function refresh()
@@ -100,9 +86,6 @@ function render(monitor)
 	end
 	local key = get_monitor_key(monitor)
 	local is_open = show_popups[key]
-	if is_open == nil then
-		is_open = show_popups["default"]
-	end
 	if is_open then
 		node.popup = ui.popup({
 			content = ui.module({ name = "calendar", class = "calendar" }),

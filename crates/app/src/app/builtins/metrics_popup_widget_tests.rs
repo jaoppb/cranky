@@ -94,12 +94,14 @@ fn test_processes_are_watched_only_while_a_popup_is_open_lua_and_rhai() {
 }
 
 #[test]
-fn test_dismissing_everywhere_stops_the_watch_lua_and_rhai() {
+fn test_dismissing_the_last_monitor_stops_the_watch_lua_and_rhai() {
     for engine in ENGINES {
         let mut module = module_with("metrics", engine, state_with(&serde_json::json!({})));
         call(module.as_mut(), "toggle_popup", Some("DP-1"));
         call(module.as_mut(), "toggle_popup", Some("DP-2"));
-        call(module.as_mut(), "on_popup_dismiss", None);
+        call(module.as_mut(), "on_popup_dismiss", Some("DP-1"));
+        assert!(popup_open(module.as_ref(), "DP-2"), "{engine}");
+        call(module.as_mut(), "on_popup_dismiss", Some("DP-2"));
         assert_eq!(module.take_process_watch(), Some(ProcessWatch::Stop));
         assert!(!popup_open(module.as_ref(), "DP-1"), "{engine}");
     }

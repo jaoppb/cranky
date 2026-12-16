@@ -6,8 +6,8 @@ use super::vertical_bar_helper_tests::{init_in_bar, render_in_bar, vertical_bar}
 use cranky_config::domain::Config;
 use cranky_events::signals::SignalHub;
 use cranky_events::state::battery::{BatteryDevice, BatteryReading, BatteryState, ChargeState};
-use cranky_module_runtime::ports::{AnyModulePort, BarView};
-use cranky_primitives::{BarName, DynamicValue, Edge, FunctionName, ModuleOptions};
+use cranky_module_runtime::ports::{AnyModulePort, BarView, ScriptArgs, ScriptCtx};
+use cranky_primitives::{BarName, DynamicValue, Edge, FunctionName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::VNode;
 use std::collections::HashMap;
 
@@ -209,13 +209,21 @@ fn test_a_vertical_bar_shows_only_the_icon_with_the_percentage_as_tooltip() {
     }
 }
 
+/// Calls the script function `function` of `module` as a click on `DP-1`.
+fn call_on_dp1(module: &mut dyn AnyModulePort, function: &str) {
+    let args = ScriptArgs::new(ScriptCtx::click(Some(&MonitorId::new("DP-1"))), &[]);
+    module
+        .call_function_with_args(&FunctionName::new(function), &args)
+        .unwrap();
+}
+
 /// The popup of `module` on `DP-1` after calling `function`, if it has one.
 fn popup_after(
     module: &mut dyn AnyModulePort,
     function: &str,
     bar: &BarView,
 ) -> Option<Vec<String>> {
-    module.call_function(&FunctionName::new(function)).unwrap();
+    call_on_dp1(module, function);
     let tree = render_in_bar(module, bar);
     tree.popup().map(|popup| texts(popup.content()))
 }
@@ -315,10 +323,8 @@ fn test_lua_and_rhai_render_the_same_tree_closed_and_open() {
                 shape(&render_in_bar(lua.as_ref(), &bar)),
                 shape(&render_in_bar(rhai.as_ref(), &bar))
             );
-            lua.call_function(&FunctionName::new("toggle_popup"))
-                .unwrap();
-            rhai.call_function(&FunctionName::new("toggle_popup"))
-                .unwrap();
+            call_on_dp1(lua.as_mut(), "toggle_popup");
+            call_on_dp1(rhai.as_mut(), "toggle_popup");
             assert_eq!(
                 shape(&render_in_bar(lua.as_ref(), &bar)),
                 shape(&render_in_bar(rhai.as_ref(), &bar))

@@ -28,7 +28,7 @@ local function get_monitor_key(mon)
 	elseif type(mon) == "table" or type(mon) == "userdata" then
 		return mon.name or mon.id or tostring(mon)
 	end
-	return "default"
+	return tostring(mon)
 end
 
 -- The top processes are sampled only while some monitor shows the popup.
@@ -37,8 +37,7 @@ local function sync_process_watch()
 end
 
 function toggle_popup(ctx)
-	local mon = ctx.monitor
-	local key = (mon == nil) and "default" or get_monitor_key(mon)
+	local key = get_monitor_key(ctx.monitor)
 	if show_popups[key] then
 		show_popups[key] = nil
 	else
@@ -48,12 +47,7 @@ function toggle_popup(ctx)
 end
 
 function on_popup_dismiss(ctx)
-	local mon = ctx.monitor
-	if mon == nil or mon == "default" then
-		show_popups = {}
-	else
-		show_popups[get_monitor_key(mon)] = nil
-	end
+	show_popups[get_monitor_key(ctx.monitor)] = nil
 	sync_process_watch()
 end
 
@@ -230,7 +224,7 @@ function render(monitor)
 		on_click = ui.action.call("toggle_popup"),
 		children = children,
 	}
-	if show_popups[get_monitor_key(monitor)] or show_popups["default"] then
+	if show_popups[get_monitor_key(monitor)] then
 		node.popup = ui.popup({
 			content = ui.module({ name = "metrics_popup", class = "metrics_popup" }),
 			anchor = "bottom",
