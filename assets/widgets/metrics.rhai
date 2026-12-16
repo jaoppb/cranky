@@ -1,16 +1,21 @@
-let state = #{
-    cpu: 0.0,
-    cores: 0,
-    ram_used: 0,
-    ram_total: 0,
-    swap_used: 0,
-    swap_total: 0,
-    net_tx: 0,
-    net_rx: 0,
-    temp: 0.0,
-    disks: [],
-    config: ()
-};
+// The state of a widget with no data yet.
+fn empty_state() {
+    #{
+        cpu: 0.0,
+        cores: 0,
+        ram_used: 0,
+        ram_total: 0,
+        swap_used: 0,
+        swap_total: 0,
+        net_tx: 0,
+        net_rx: 0,
+        temp: 0.0,
+        disks: [],
+        config: ()
+    }
+}
+
+let state = empty_state();
 let popup_monitors = #{};
 
 fn init() {
@@ -62,20 +67,22 @@ fn on_popup_dismiss(ctx) {
 }
 
 fn refresh() {
-    if "metrics" in signals && signals.metrics != () {
-        let m = signals.metrics;
-        state.cpu = m.cpu_usage;
-        state.cores = m.per_core.len();
-        state.ram_used = m.memory_used;
-        state.ram_total = m.memory_total;
-        state.swap_used = m.swap_used;
-        state.swap_total = m.swap_total;
-        state.net_tx = m.network_tx;
-        state.net_rx = m.network_rx;
-        state.temp = if "temperature" in m { m.temperature } else { () };
-        state.disks = m.disks;
-        state.config = m.config;
+    if !("metrics" in signals) || signals.metrics == () {
+        state = empty_state();
+        return;
     }
+    let m = signals.metrics;
+    state.cpu = m.cpu_usage;
+    state.cores = m.per_core.len();
+    state.ram_used = m.memory_used;
+    state.ram_total = m.memory_total;
+    state.swap_used = m.swap_used;
+    state.swap_total = m.swap_total;
+    state.net_tx = m.network_tx;
+    state.net_rx = m.network_rx;
+    state.temp = if "temperature" in m { m.temperature } else { () };
+    state.disks = m.disks;
+    state.config = m.config;
 }
 
 fn format_bytes(bytes) {

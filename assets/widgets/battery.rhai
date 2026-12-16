@@ -49,9 +49,7 @@ fn on_popup_dismiss(ctx) {
 }
 
 fn refresh() {
-    if "battery" in signals {
-        battery = signals.battery;
-    }
+    battery = if "battery" in signals { signals.battery } else { () };
 }
 
 // The style class of the charge: charging wins over low and critical.
