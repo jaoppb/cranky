@@ -3,27 +3,62 @@
 
 use super::tests::{get_test_env, init_builtin, refresh_time, render_on};
 use super::*;
+use cranky_config::domain::Config;
+use cranky_events::signals::SignalHub;
 use cranky_module_runtime::ports::{ScriptArgs, ScriptCtx};
 use cranky_primitives::{FunctionName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::{NodeTag, VNodeKind};
 use cranky_test_utils::TestHome;
 
-#[test]
-fn test_find_module_clock_rhai_format() {
+/// A `format` option and the text the clock shows at 2026-07-28T14:30:45Z (a Tuesday).
+const FORMAT_CASES: [(&str, &str); 7] = [
+    ("%H:%M", "14:30"),
+    ("%a %d %b %H:%M", "Tue 28 Jul 14:30"),
+    ("%A %B %e", "Tuesday July 28"),
+    ("%e|%k|%l", "28|14| 2"),
+    ("100%% %I:%M %p", "100% 02:30 PM"),
+    ("%F %T %Z", "2026-07-28 14:30:45 UTC"),
+    ("%-d.%-m.%y %j", "28.7.26 209"),
+];
+
+/// The text of the clock of `engine`, configured with the `format` option `format`.
+fn clock_text(engine: &str, format: &str, refresh: impl Fn(&mut dyn AnyModulePort)) -> String {
     let env = get_test_env();
-    let options = ModuleOptions::new(std::collections::HashMap::from([(
-        "format".to_string(),
-        cranky_primitives::DynamicValue::String("%H:%M".to_string()),
-    )]));
-    let mut clock_mod = init_builtin(&env, ("clock", "rhai"), options);
-    // 2026-07-28T14:30:45Z
-    refresh_time(clock_mod.as_mut(), 1_785_249_045);
+    let mut clock_mod = init_builtin(&env, ("clock", engine), option("format", format));
+    refresh(clock_mod.as_mut());
     let node = render_on(clock_mod.as_ref(), "DP-1");
-    assert_eq!(node.tag(), NodeTag::Text);
-    if let VNodeKind::Text { text } = node.kind() {
-        assert_eq!(text.as_str(), "14:30");
-    } else {
-        panic!("Expected Text node");
+    let VNodeKind::Text { text } = node.kind() else {
+        panic!("Expected a text node from the {engine} clock");
+    };
+    text.as_str().to_string()
+}
+
+/// Refreshes `module` with the time of 2026-07-28T14:30:45Z.
+fn at_2026_07_28(module: &mut dyn AnyModulePort) {
+    refresh_time(module, 1_785_249_045);
+}
+
+#[test]
+fn test_the_clock_formats_the_time_as_strftime_in_lua_and_rhai() {
+    for engine in ["lua", "rhai"] {
+        for (format, expected) in FORMAT_CASES {
+            let text = clock_text(engine, format, at_2026_07_28);
+            assert_eq!(text, expected, "{engine} with format {format:?}");
+        }
+    }
+}
+
+#[test]
+fn test_the_clock_shows_the_system_time_before_any_time_signal_in_lua_and_rhai() {
+    let hub = SignalHub::new(Config::default());
+    for engine in ["lua", "rhai"] {
+        let text = clock_text(engine, "%Y-%m-%d", |module| module.refresh(&hub, &[]));
+        let year = text
+            .split('-')
+            .next()
+            .and_then(|year| year.parse::<i64>().ok());
+        assert!(year.is_some_and(|year| year >= 2026), "{engine}: {text:?}");
+        assert_eq!(text.len(), 10, "{engine}: {text:?}");
     }
 }
 

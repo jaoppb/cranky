@@ -88,6 +88,7 @@ impl AnyModulePort for LuaModule {
     fn refresh(&mut self, hub: &SignalHub, changed: &[SignalKind]) {
         let start = Instant::now();
         log_refreshing(changed);
+        self.time.record(hub, changed);
         let lua = self.locked_state();
         match LuaStateSynchronizer::sync(&lua, hub, changed) {
             Ok(()) => log_refresh_completed(changed, start),

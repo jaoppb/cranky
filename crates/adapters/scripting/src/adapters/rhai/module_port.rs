@@ -66,6 +66,7 @@ impl AnyModulePort for RhaiModule {
     }
 
     fn refresh(&mut self, hub: &SignalHub, changed: &[SignalKind]) {
+        self.time.record(hub, changed);
         let (mut scope, engine) = self.locked_state();
         let monitors = RhaiStateSynchronizer::sync(
             &mut RhaiScript::new(&engine, &mut scope, &self.ast),
