@@ -1,6 +1,8 @@
 local player_map = {}
 local player_list = {}
-local active_idx = 1
+local active_player = nil
+-- The bus name each monitor chose, by monitor key; a name that left the bus is ignored.
+local selected = {}
 
 function init() end
 
@@ -14,81 +16,82 @@ end
 function refresh()
 	if signals.mpris and signals.mpris.players then
 		player_map = signals.mpris.players
+		active_player = signals.mpris.active_player
 		player_list = {}
 		for name, _ in pairs(player_map) do
 			table.insert(player_list, name)
 		end
 		table.sort(player_list)
-
-		-- Clamp active_idx to valid range
-		if active_idx > #player_list then
-			active_idx = #player_list
-		end
-		if active_idx < 1 then
-			active_idx = 1
-		end
 	else
 		player_map = {}
 		player_list = {}
-		active_idx = 1
+		active_player = nil
 	end
 end
 
--- ScriptCall callbacks for player cycling
-function cycle_prev(_)
-	if #player_list <= 1 then
-		return
+local function monitor_key(mon)
+	if type(mon) == "string" then
+		return mon
+	elseif type(mon) == "table" or type(mon) == "userdata" then
+		return mon.name or mon.id or tostring(mon)
 	end
-	active_idx = active_idx - 1
-	if active_idx < 1 then
-		active_idx = #player_list
-	end
+	return nil
 end
 
-function cycle_next(_)
-	if #player_list <= 1 then
-		return
-	end
-	active_idx = active_idx + 1
-	if active_idx > #player_list then
-		active_idx = 1
-	end
-end
-
-local function get_active_player()
+-- The bus name `key` shows: its own choice while that player is on the bus, else the player MPRIS
+-- reports as active, else the first by bus name.
+local function resolve_bus_name(key)
 	if #player_list == 0 then
 		return nil
 	end
-	local bus_name = player_list[active_idx]
-	return player_map[bus_name], bus_name
+	local chosen = key and selected[key]
+	if chosen and player_map[chosen] then
+		return chosen
+	end
+	if active_player and player_map[active_player] then
+		return active_player
+	end
+	return player_list[1]
 end
 
-local function get_player_display_name(idx)
-	local bus = player_list[idx]
+-- The bus name `step` places after the one `key` shows, wrapping around the sorted list.
+local function stepped_bus_name(key, step)
+	local current = resolve_bus_name(key)
+	for idx, name in ipairs(player_list) do
+		if name == current then
+			return player_list[(idx - 1 + step) % #player_list + 1]
+		end
+	end
+	return nil
+end
+
+local function cycle(ctx, step)
+	local key = monitor_key(ctx.monitor)
+	if key == nil or #player_list <= 1 then
+		return
+	end
+	selected[key] = stepped_bus_name(key, step)
+end
+
+-- ScriptCall callbacks for player cycling
+function cycle_prev(ctx)
+	cycle(ctx, -1)
+end
+
+function cycle_next(ctx)
+	cycle(ctx, 1)
+end
+
+local function get_player_display_name(bus)
 	local p = player_map[bus]
 	return (p and p.name) or bus
 end
 
-local function prev_player_name()
+local function neighbour_player_name(key, step)
 	if #player_list <= 1 then
 		return nil
 	end
-	local idx = active_idx - 1
-	if idx < 1 then
-		idx = #player_list
-	end
-	return get_player_display_name(idx)
-end
-
-local function next_player_name()
-	if #player_list <= 1 then
-		return nil
-	end
-	local idx = active_idx + 1
-	if idx > #player_list then
-		idx = 1
-	end
-	return get_player_display_name(idx)
+	return get_player_display_name(stepped_bus_name(key, step))
 end
 
 local function create_button(icon, cmd, tooltip_text, class_name)
@@ -124,7 +127,9 @@ local function create_button(icon, cmd, tooltip_text, class_name)
 end
 
 function render(monitor)
-	local p, bus_name = get_active_player()
+	local key = monitor_key(monitor)
+	local bus_name = resolve_bus_name(key)
+	local p = bus_name and player_map[bus_name]
 	if not p then
 		return ui.flex({ class = "container" })
 	end
@@ -167,7 +172,7 @@ function render(monitor)
 
 	-- Player cycling: left arrow
 	if #player_list > 1 then
-		local prev_name = prev_player_name()
+		local prev_name = neighbour_player_name(key, -1)
 		table.insert(children, create_button("󰅁", "cycle_prev", prev_name, "btn-cycle"))
 	end
 
@@ -197,7 +202,7 @@ function render(monitor)
 
 	-- Player cycling: right arrow
 	if #player_list > 1 then
-		local nxt = next_player_name()
+		local nxt = neighbour_player_name(key, 1)
 		table.insert(children, create_button("󰅂", "cycle_next", nxt, "btn-cycle"))
 	end
 

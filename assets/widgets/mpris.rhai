@@ -1,6 +1,8 @@
 let player_map = #{};
 let player_list = [];
-let active_idx = 0;
+let active_player = ();
+// The bus name each monitor chose, by monitor key; a name that left the bus is ignored.
+let selected = #{};
 
 fn init() {
 }
@@ -15,41 +17,67 @@ fn metadata() {
 fn refresh() {
     if "mpris" in signals && signals.mpris != () && "players" in signals.mpris {
         player_map = signals.mpris.players;
+        active_player = ();
+        if "active_player" in signals.mpris { active_player = signals.mpris.active_player; }
         player_list = player_map.keys();
         player_list.sort();
-
-        // Clamp active_idx to valid range
-        if active_idx >= player_list.len() { active_idx = player_list.len() - 1; }
-        if active_idx < 0 { active_idx = 0; }
     } else {
         player_map = #{};
         player_list = [];
-        active_idx = 0;
+        active_player = ();
     }
+}
+
+// Rhai functions cannot see the globals of the script, so the callbacks and render() read them and
+// pass them in.
+fn monitor_key(mon) {
+    if type_of(mon) == "string" {
+        mon
+    } else if type_of(mon) == "map" && "name" in mon {
+        mon.name
+    } else if type_of(mon) == "map" && "id" in mon {
+        mon.id
+    } else {
+        ()
+    }
+}
+
+// The bus name `key` shows: its own choice while that player is on the bus, else the player MPRIS
+// reports as active, else the first by bus name; "" when nothing is on the bus.
+fn resolve_bus_name(player_map, player_list, selected, active_player, key) {
+    if player_list.len() == 0 { return ""; }
+    if key != () && key in selected && selected[key] in player_map { return selected[key]; }
+    if active_player != () && active_player in player_map { return active_player; }
+    return player_list[0];
+}
+
+// The bus name `step` places after the one `key` shows, wrapping around the sorted list.
+fn stepped_bus_name(player_map, player_list, selected, active_player, key, step) {
+    let current = resolve_bus_name(player_map, player_list, selected, active_player, key);
+    let idx = player_list.index_of(current);
+    if idx < 0 { return ""; }
+    let count = player_list.len();
+    return player_list[(idx + step + count) % count];
+}
+
+fn cycle(player_map, player_list, selected, active_player, ctx, step) {
+    let key = monitor_key(ctx.monitor);
+    if key == () || player_list.len() <= 1 { return (); }
+    return [key, stepped_bus_name(player_map, player_list, selected, active_player, key, step)];
 }
 
 // ScriptCall callbacks for player cycling
 fn cycle_prev(ctx) {
-    if player_list.len() <= 1 { return; }
-    active_idx = active_idx - 1;
-    if active_idx < 0 { active_idx = player_list.len() - 1; }
+    let chosen = cycle(player_map, player_list, selected, active_player, ctx, -1);
+    if chosen != () { selected[chosen[0]] = chosen[1]; }
 }
 
 fn cycle_next(ctx) {
-    if player_list.len() <= 1 { return; }
-    active_idx = active_idx + 1;
-    if active_idx >= player_list.len() { active_idx = 0; }
+    let chosen = cycle(player_map, player_list, selected, active_player, ctx, 1);
+    if chosen != () { selected[chosen[0]] = chosen[1]; }
 }
 
-// Rhai functions cannot see the globals of the script, so render() reads them and passes them in.
-fn get_active_player(player_map, player_list, active_idx) {
-    if player_list.len() == 0 { return [(), ""]; }
-    let bus_name = player_list[active_idx];
-    return [player_map[bus_name], bus_name];
-}
-
-fn get_player_display_name(player_map, player_list, idx) {
-    let bus = player_list[idx];
+fn get_player_display_name(player_map, bus) {
     let p = player_map[bus];
     if "name" in p {
         return p.name;
@@ -57,18 +85,10 @@ fn get_player_display_name(player_map, player_list, idx) {
     return bus;
 }
 
-fn prev_player_name(player_map, player_list, active_idx) {
+fn neighbour_player_name(player_map, player_list, selected, active_player, key, step) {
     if player_list.len() <= 1 { return (); }
-    let idx = active_idx - 1;
-    if idx < 0 { idx = player_list.len() - 1; }
-    return get_player_display_name(player_map, player_list, idx);
-}
-
-fn next_player_name(player_map, player_list, active_idx) {
-    if player_list.len() <= 1 { return (); }
-    let idx = active_idx + 1;
-    if idx >= player_list.len() { idx = 0; }
-    return get_player_display_name(player_map, player_list, idx);
+    let bus = stepped_bus_name(player_map, player_list, selected, active_player, key, step);
+    return get_player_display_name(player_map, bus);
 }
 
 fn create_button(ui, icon, click_action, tooltip_text, class_name) {
@@ -93,13 +113,13 @@ fn create_button(ui, icon, click_action, tooltip_text, class_name) {
 }
 
 fn render(monitor) {
-    let p_res = get_active_player(player_map, player_list, active_idx);
-    if p_res[0] == () {
+    let key = monitor_key(monitor);
+    let bus_name = resolve_bus_name(player_map, player_list, selected, active_player, key);
+    if bus_name == "" {
         return ui.flex(#{ class: "container", children: [] });
     }
-    
-    let p = p_res[0];
-    let bus_name = p_res[1];
+
+    let p = player_map[bus_name];
 
     let title = "Unknown";
     if "track_name" in p {
@@ -161,7 +181,7 @@ fn render(monitor) {
 
     // Player cycling: left arrow
     if player_list.len() > 1 {
-        let prev_name = prev_player_name(player_map, player_list, active_idx);
+        let prev_name = neighbour_player_name(player_map, player_list, selected, active_player, key, -1);
         children.push(create_button(ui, "󰅁", ui.action.script_call("cycle_prev"), prev_name, "btn-cycle"));
     }
 
@@ -180,7 +200,7 @@ fn render(monitor) {
 
     // Player cycling: right arrow
     if player_list.len() > 1 {
-        let nxt = next_player_name(player_map, player_list, active_idx);
+        let nxt = neighbour_player_name(player_map, player_list, selected, active_player, key, 1);
         children.push(create_button(ui, "󰅂", ui.action.script_call("cycle_next"), nxt, "btn-cycle"));
     }
 
