@@ -54,7 +54,7 @@ impl WaylandState {
             .cloned()
             .collect();
         for kind in owned {
-            teardown_floating(self, &kind, TeardownCause::OwnerClosed);
+            teardown_floating(self, &kind, TeardownCause::BarClosed);
         }
         teardown_floating(self, &FloatingKind::Tooltip, TeardownCause::OwnerClosed);
     }

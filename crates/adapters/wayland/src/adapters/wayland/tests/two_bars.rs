@@ -5,10 +5,11 @@ use crate::adapters::wayland::command::SurfaceCommand;
 use crate::adapters::wayland::floating_anchor::{FloatingParentRole, resolve_anchor};
 use crate::adapters::wayland::state::WaylandState;
 use crate::adapters::wayland::surface_handler::handle_cmd;
+use crate::adapters::wayland::tests::fixture::pointer::drain;
 use crate::adapters::wayland::tests::fixture::wire::{Request, id};
 use crate::adapters::wayland::tests::fixture::{Fake, show_request, solid};
 use cranky_config::domain::PopupEmbed;
-use cranky_events::core::SurfaceKind;
+use cranky_events::core::{InteractionEvent, SurfaceKind, SurfaceLifecycleEvent};
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
 use cranky_primitives::{BarName, ModuleId, MonitorId};
@@ -197,4 +198,37 @@ fn an_output_scale_reaches_every_bar_on_it() {
 
     assert_eq!(state.bars[0].scale, 2);
     assert_eq!(state.bars[1].scale, 2);
+}
+
+/// An output going away tells the owner of each popup and panel it destroys, so no module keeps
+/// believing one is open; the tooltip has no owner to tell.
+#[test]
+fn an_output_going_away_tells_the_owners_their_floating_surfaces_closed() {
+    let fake = Fake::new();
+    let (mut state, _) = with_popups_and_a_second_output(&fake);
+    let panel = FloatingKind::Panel(
+        PopupTarget::new(ModuleId::new(6), MonitorId::new("DP-1")).with_bar(side()),
+    );
+    let floating = fake.floating(Size::new(2, 2), solid(2, 2, [0; 4]));
+    state.floating_surfaces.insert(panel, floating);
+    let mut rx = state.hub.pointer_router().tap();
+
+    state.destroy_bars_on("DP-1");
+
+    let dismissed = |module: u32, event| {
+        (
+            ModuleId::new(module),
+            MonitorId::new("DP-1"),
+            InteractionEvent::Lifecycle(event),
+        )
+    };
+    let mut sent = drain(&mut rx);
+    sent.sort_by_key(|message| message.0.value());
+    assert_eq!(
+        sent,
+        vec![
+            dismissed(5, SurfaceLifecycleEvent::PopupDismissed),
+            dismissed(6, SurfaceLifecycleEvent::PanelDismissed),
+        ]
+    );
 }

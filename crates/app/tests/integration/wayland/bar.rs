@@ -7,12 +7,15 @@ use cranky_config::domain::Config;
 use cranky_env::domain::{
     AppEnvironment, BaseDirectories, CrankyConfigDir, RustLog, XdgCacheHome, XdgDirs, XdgRuntimeDir,
 };
+use cranky_events::core::PointerMessage;
 use cranky_events::signals::SignalHub;
 use cranky_module_runtime::ports::SurfaceManagerPort;
-use cranky_primitives::geometry::{Position, Scale, Size};
+use cranky_primitives::geometry::{Position, Rect, Scale, Size};
 use cranky_primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
 use cranky_primitives::{BarName, ModuleId, MonitorId};
-use cranky_render::layout_engine::domain::DisplayCommand;
+use cranky_render::layout_engine::domain::{
+    DisplayCommand, FloatingKind, PopupTarget, ShowFloating,
+};
 use cranky_wayland::adapters::wayland::{WaylandAdapter, WaylandSurfaceManager};
 use cranky_wayland::ports::DisplayServerPort;
 use std::path::PathBuf;
@@ -121,6 +124,26 @@ impl Bar {
             .borrow()
             .get(&MonitorId::new(output))
             .copied()
+    }
+
+    /// Everything sent to a module's queue from now on, as the module would see it.
+    pub(crate) fn tap(&self) -> mpsc::UnboundedReceiver<PointerMessage> {
+        self.hub.pointer_router().tap()
+    }
+
+    /// Opens a popup of `module` on `output`, anchored at its top-left corner, as the app would
+    /// when the module asks for one.
+    pub(crate) fn open_popup(&mut self, module: ModuleId, output: &str) -> Outcome {
+        let target = PopupTarget::new(module, MonitorId::new(output));
+        let size = Size::new(40, 40);
+        let buffer = RenderBuffer::new([0, 0, 0, 255].repeat(1600), size);
+        let anchor = Rect::new(Position::new(0, 0), Size::new(10, 10));
+        let show = ShowFloating::new(FloatingKind::Popup(target), buffer, size)
+            .with_monitor_id(Some(MonitorId::new(output)))
+            .with_anchor_rect(Some(anchor));
+        self.adapter
+            .show_floating_surface(show)
+            .context("open a popup")
     }
 
     /// One turn of the app's loop: flush, then either socket events or a

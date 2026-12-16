@@ -10,6 +10,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 - The MPRIS widget keeps the player you picked by its bus name, per monitor: a player that sorts earlier starting up (a browser tab playing audio) no longer switches the widget to another player, cycling on one monitor leaves the others alone, and when the picked player goes away the widget shows the player MPRIS reports as active (#372).
 - A bar with `exclusive = false` (a drawer that floats over the windows) is no longer laid out inside the space other bars reserve: its margins count from the output's edge, so a right-edge `size = "auto"` bar with `margin.top = 48` fills the output's height less its margins under a 40 px top bar, with no negative margin (#296).
+- A module whose popup or panel is closed because its bar was hidden, or because the output it was on was removed or the config reloaded, is told it closed, as when the compositor dismisses it, so it no longer keeps state that says the popup is open and toggles it "closed" on the next click instead of opening it (#261).
 
 ## [0.16.1] - 2026-12-15
 

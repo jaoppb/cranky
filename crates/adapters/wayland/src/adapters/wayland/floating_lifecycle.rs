@@ -126,6 +126,10 @@ pub(super) enum TeardownCause {
     /// The owning module closed its own popup or panel: it already knows, so
     /// it gets no `PopupDismissed`/`PanelDismissed`.
     OwnerClosed,
+    /// The bar the popup or panel sits on went away or was hidden (an output
+    /// removed, a bar hidden, a reload): the owner survives it, so it is sent
+    /// its dismissal like a compositor-driven close.
+    BarClosed,
     /// Every other path (an exclusivity conflict, a compositor-driven
     /// `PopupDone`, Esc): the owner is sent its dismissal.
     External,
@@ -170,7 +174,7 @@ pub(super) fn teardown_floating(
         for child in floating.module_surfaces.values() {
             state.surface_to_id.remove(&child.surface);
         }
-        if index != last || cause == TeardownCause::External {
+        if index != last || cause != TeardownCause::OwnerClosed {
             notify_dismissed(state, surface_kind);
         }
     }
