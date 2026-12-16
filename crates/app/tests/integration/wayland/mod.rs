@@ -10,8 +10,9 @@ use crate::support::{Context, Outcome, ensure, ensure_eq};
 use bar::{Bar, Frame};
 use cranky_config::domain::MonitorPatterns;
 use cranky_config::domain::{BarConfig, BarName, BarSize, BarsConfig, Config, Edge};
-use cranky_primitives::ModuleId;
+use cranky_events::core::{InteractionEvent, SurfaceLifecycleEvent};
 use cranky_primitives::geometry::{Scale, Size};
+use cranky_primitives::{ModuleId, MonitorId};
 use sway::Rgb;
 
 const RED: Rgb = [255, 0, 0];
@@ -172,7 +173,7 @@ async fn runs_two_bars_on_one_output() -> Outcome {
 
 /// A bar that accepts every output and one that accepts only a later one: the later output gets
 /// both once it is plugged in, and loses both once it is unplugged, with the first output's bar
-/// untouched.
+/// untouched. A popup open on the unplugged output closes, and its owner is told.
 async fn follows_an_output_plugged_in_and_out() -> Outcome {
     let everywhere = BarConfig::named(BarName::main());
     let second = BarName::new("second").context("bar name")?;
@@ -205,13 +206,38 @@ async fn plugged_output_lifecycle(
             && bar.renders_requested() >= configured_before.saturating_add(2)
     })
     .await?;
+    unplug_tells_the_popup_owner(bar, plugged).await?;
+    ensure(
+        || bar.scale().is_some(),
+        || "the first output lost its bar with the other one".to_string(),
+    )
+}
+
+/// Unplugs `plugged` with a popup open on it: its bars go, and the module that owns the popup is
+/// told it closed.
+async fn unplug_tells_the_popup_owner(bar: &mut Bar, plugged: &str) -> Outcome {
+    // A module's popup is open on the output that goes away, over a bar sway has mapped.
+    let owner = ModuleId::new(7);
+    let root = Frame::root_on(BarName::main(), ModuleId::new(1), plugged);
+    bar.paint_frame(&root, (RED, Size::new(bar::OUTPUT_WIDTH, Bar::height())))?;
+    bar.settle().await?;
+    bar.open_popup(owner, plugged)?;
+    // Let the popup be configured while its bar still exists.
+    bar.settle().await?;
+    let mut messages = bar.tap();
     sway::unplug(plugged).await?;
     bar.drive_until("the unplugged output to lose its bars", |bar| {
         bar.scale_on(plugged).is_none()
     })
     .await?;
-    ensure(
-        || bar.scale().is_some(),
-        || "the first output lost its bar with the other one".to_string(),
-    )
+    ensure_eq(
+        "what the owner of the popup was told",
+        &std::iter::from_fn(|| messages.try_recv().ok()).collect::<Vec<_>>(),
+        &vec![(
+            owner,
+            MonitorId::new(plugged),
+            InteractionEvent::Lifecycle(SurfaceLifecycleEvent::PopupDismissed),
+        )],
+    )?;
+    Ok(())
 }

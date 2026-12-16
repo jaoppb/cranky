@@ -4,10 +4,12 @@
 use crate::adapters::wayland::command::SurfaceCommand;
 use crate::adapters::wayland::state::WaylandState;
 use crate::adapters::wayland::surface_handler::handle_cmd;
+use crate::adapters::wayland::tests::fixture::pointer::drain;
 use crate::adapters::wayland::tests::fixture::wire::{Request, id};
 use crate::adapters::wayland::tests::fixture::{Fake, solid};
 use crate::adapters::wayland::types::{ConfigureGate, Resume};
 use cranky_config::domain::{BarConfig, BarsConfig, Config, PopupEmbed, Visibility};
+use cranky_events::core::{InteractionEvent, SurfaceLifecycleEvent};
 use cranky_events::signals::{BarSite, BarState, BarStatesMap};
 use cranky_primitives::geometry::{Position, Size};
 use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
@@ -106,15 +108,23 @@ fn a_state_the_bar_is_already_in_sends_nothing() {
     assert_eq!(fake.requests().len(), 0);
 }
 
-/// Hiding closes the popups the bar owns and keeps those of other bars.
+/// What the module `module` is sent when its popup on DP-1 closes under it.
+fn popup_dismissed(module: u32) -> (ModuleId, MonitorId, InteractionEvent) {
+    let event = InteractionEvent::Lifecycle(SurfaceLifecycleEvent::PopupDismissed);
+    (ModuleId::new(module), MonitorId::new("DP-1"), event)
+}
+
+/// The popup of `module` on DP-1 that sits on `bar`.
+fn popup_of(bar: &BarName, module: u32) -> FloatingKind {
+    let target = PopupTarget::new(ModuleId::new(module), MonitorId::new("DP-1"));
+    FloatingKind::Popup(target.with_bar(bar.clone()))
+}
+
+/// Hiding closes the popups the bar owns, tells their owners, and keeps those of other bars.
 #[test]
 fn hiding_a_bar_closes_its_popups_and_keeps_the_others() {
     let fake = Fake::new();
     let mut state = with_two_bars(&fake);
-    let popup_of = |bar: &BarName, module: u32| {
-        let target = PopupTarget::new(ModuleId::new(module), MonitorId::new("DP-1"));
-        FloatingKind::Popup(target.with_bar(bar.clone()))
-    };
     for (bar, module) in [(side(), 5), (BarName::main(), 6)] {
         let floating = fake.floating(Size::new(2, 2), solid(2, 2, [0; 4]));
         state
@@ -122,12 +132,14 @@ fn hiding_a_bar_closes_its_popups_and_keeps_the_others() {
             .insert(popup_of(&bar, module), floating);
     }
 
+    let mut rx = state.hub.pointer_router().tap();
     state.apply_bar_states(
         &states(&[(&side(), Visibility::Hidden)]),
         &fake.queue_handle,
     );
 
     assert!(!state.floating_surfaces.contains_key(&popup_of(&side(), 5)));
+    assert_eq!(drain(&mut rx), vec![popup_dismissed(5)]);
     assert!(
         state
             .floating_surfaces
