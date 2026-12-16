@@ -23,6 +23,16 @@ fn order_rank(id) {
     if id > 0 { 0 } else { 1 }
 }
 
+// Replaces every character outside [A-Za-z0-9_-] with a dash, as the Lua widget does.
+fn id_safe(text) {
+    let safe = "";
+    for ch in text.chars() {
+        let keep = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-';
+        safe += if keep { ch.to_string() } else { "-" };
+    }
+    safe
+}
+
 fn refresh() {
     if !("hyprland" in signals) || signals.hyprland == () { return; }
     let hypr = signals.hyprland;
@@ -112,8 +122,8 @@ fn render(monitor) {
                 is_special = true;
             } else if type_of(ws.id) == "string" || ws.id < 0 {
                 is_special = true;
-                if label == ws.id.to_string() { label = "special"; }
             }
+            if is_special && (label == "" || label == ws.id.to_string()) { label = "special"; }
             let current_active = if has_special(special_id) && special_id != -1 { special_id } else { active_id };
             let is_visible = (ws.id == current_active);
             
@@ -150,10 +160,7 @@ fn render(monitor) {
             }
 
             // A special workspace's name has a colon, which an element id cannot hold.
-            let item_name = ws.id.to_string();
-            item_name.replace(":", "-");
-            item_name.replace(" ", "-");
-            let item_id = "ws-" + item_name;
+            let item_id = "ws-" + id_safe(ws.id.to_string());
 
             let box_node = ui.flex(#{
                 class: classes,
