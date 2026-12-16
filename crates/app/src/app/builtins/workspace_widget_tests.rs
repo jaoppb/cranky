@@ -182,3 +182,73 @@ fn test_the_workspace_stylesheet_stacks_the_container_only_in_a_vertical_bar() {
     let rule = vertical.split('}').next().unwrap();
     assert!(rule.contains("flex-direction: column"), "{rule}");
 }
+
+/// Workspace 7 and the special workspaces `specials` (id and name), on `DP-1`, with `open` as the
+/// special workspace the monitor reports open.
+fn state_with_specials(
+    specials: &[(cranky_events::state::workspaces::WorkspaceId, &str)],
+    open: Option<cranky_events::state::workspaces::WorkspaceId>,
+) -> cranky_events::signals::HyprlandState {
+    use cranky_events::state::workspaces::{
+        Monitor, MonitorName, Workspace, WorkspaceId, WorkspaceName,
+    };
+    let dp1 = MonitorName::new("DP-1");
+    let workspaces = std::iter::once((WorkspaceId::new(7), "7"))
+        .chain(specials.iter().map(|(id, name)| (id.clone(), *name)))
+        .map(|(id, name)| {
+            let workspace = Workspace::new(id.clone(), WorkspaceName::new(name), Some(dp1.clone()));
+            (id, workspace)
+        })
+        .collect();
+    let monitor = Monitor::new(dp1.clone(), WorkspaceId::new(7), open);
+    cranky_events::signals::HyprlandState::new(
+        workspaces,
+        [(dp1.clone(), monitor)].into(),
+        Some(dp1),
+    )
+}
+
+/// A special workspace whose name has a dot, or nothing after `special:`, gets the same id, label,
+/// class list and click in Lua and Rhai: the id holds only `[A-Za-z0-9_-]` and the empty label
+/// reads `special`.
+#[test]
+fn test_workspace_widget_builds_the_same_id_and_label_for_odd_special_names_lua_and_rhai() {
+    use cranky_events::state::workspaces::WorkspaceId;
+    let cases = [
+        ("special:my.ws", "my.ws", "ws-special-my-ws"),
+        ("special:", "special", "ws-special-"),
+    ];
+    for (name, label, id) in cases {
+        let special = WorkspaceId::special(name);
+        for engine in ["lua", "rhai"] {
+            let state = state_with_specials(&[(special.clone(), name)], Some(special.clone()));
+            let items = workspace_items(&render_workspace(engine, state));
+            let item = &items[1];
+            assert_eq!(item.0, label, "{engine} {name}");
+            assert!(item.1.contains(&format!("\"{id}\"")), "{engine}: {item:?}");
+            assert!(item.2.contains("active"), "{engine}: {item:?}");
+            let toggle = format!("toggle_special(\\\"{label}\\\")");
+            assert!(item.3.contains(&toggle), "{engine}: {item:?}");
+        }
+    }
+}
+
+/// A special id of -1 is Hyprland's "no workspace": it never makes a special item active, in
+/// Lua or Rhai, and the regular workspace stays active.
+#[test]
+fn test_workspace_widget_never_treats_special_id_minus_one_as_open_lua_and_rhai() {
+    use cranky_events::state::workspaces::WorkspaceId;
+    for engine in ["lua", "rhai"] {
+        let state = state_with_specials(
+            &[(WorkspaceId::new(-1), "special:none")],
+            Some(WorkspaceId::new(-1)),
+        );
+        let items = workspace_items(&render_workspace(engine, state));
+        let active: Vec<_> = items
+            .iter()
+            .filter(|item| item.2.contains("active"))
+            .map(|item| item.0.as_str())
+            .collect();
+        assert_eq!(active, ["7"], "{engine}: {items:?}");
+    }
+}

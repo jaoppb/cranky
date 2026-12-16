@@ -103,7 +103,9 @@ function render(monitor)
 				end
 			end
 
-			local active_ws = has_special(active_ids.special) and active_ids.special or active_ids.active
+			-- Id -1 is Hyprland's "no workspace", never an open special workspace.
+			local special_open = has_special(active_ids.special) and active_ids.special ~= -1
+			local active_ws = special_open and active_ids.special or active_ids.active
 			local is_visible = (ws.id == active_ws)
 
 			local exec_cmd
