@@ -1,16 +1,29 @@
+/* Four cards, two by two: CPU | Memory & Disks, then Processes | Network & Sensors. */
 .root {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 10px;
     padding: 12px;
-    gap: 4px;
-    min-width: 320px;
     background-color: #1a1b26;
     border-radius: 8px;
-    border: 1px solid #414868;
+    border: 2px solid #565f89;
+}
+
+.root:focus {
+    border-image-source: linear-gradient(45deg, #7aa2f7, #bb9af7);
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px;
+    background-color: #1f2335;
+    border: 1px solid #292e42;
+    border-radius: 6px;
 }
 
 .title {
-    margin-top: 6px;
     color: #7aa2f7;
     font-size: 13px;
     font-weight: bold;
@@ -22,19 +35,22 @@
     gap: 8px;
 }
 
+/* Fixed label, bar and value columns, so the RAM, SWP and disk bars line up. */
 .label {
-    min-width: 48px;
+    width: 104px;
     color: #7aa2f7;
     font-size: 12px;
 }
 
 .value {
+    width: 136px;
     color: #c0caf5;
     font-size: 12px;
+    text-align: right;
 }
 
 progress {
-    width: 120px;
+    width: 100px;
     height: 8px;
     background-color: #24283b;
     border-radius: 4px;
@@ -49,11 +65,39 @@ progress.critical {
     accent-color: #f7768e;
 }
 
+/* Per-core bars, two to a row (four above 16 cores), with narrower columns. */
+.cores {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    column-gap: 12px;
+    row-gap: 4px;
+}
+
+.cores.wide {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+.cores .label {
+    width: 20px;
+}
+
+.cores .value {
+    width: 36px;
+}
+
+.cores progress {
+    width: 64px;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
 .sort {
-    margin-top: 6px;
     color: #7aa2f7;
-    font-size: 13px;
-    font-weight: bold;
+    font-size: 12px;
 }
 
 .sort:hover {
@@ -64,16 +108,59 @@ progress.critical {
     display: flex;
     align-items: center;
     gap: 8px;
+    color: #c0caf5;
+    font-size: 12px;
+}
+
+.heading {
+    color: #565f89;
 }
 
 .pid {
-    min-width: 48px;
+    width: 56px;
+    color: #565f89;
+}
+
+.name {
+    width: 120px;
+}
+
+.cpu {
+    width: 48px;
+    text-align: right;
+}
+
+.mem {
+    width: 64px;
+    text-align: right;
+}
+
+.empty {
     color: #565f89;
     font-size: 12px;
 }
 
-.name {
-    min-width: 120px;
-    color: #c0caf5;
+/* Network and sensor rows: the key on the left, the value on the right. */
+.pair {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.key {
+    color: #7aa2f7;
     font-size: 12px;
+}
+
+.pair .value {
+    width: auto;
+}
+
+.value.warning {
+    color: #e0af68;
+}
+
+.value.critical {
+    color: #f7768e;
 }
