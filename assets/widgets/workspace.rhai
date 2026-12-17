@@ -127,10 +127,11 @@ fn render(monitor) {
             let current_active = if has_special(special_id) && special_id != -1 { special_id } else { active_id };
             let is_visible = (ws.id == current_active);
             
+            // The name goes to Hyprland as data, so quotes in it cannot break the command.
             let on_click_cmd = if is_special {
-                ui.action.exec("hyprctl dispatch 'hl.dsp.workspace.toggle_special(\"" + label + "\")'")
+                ui.action.hyprland.toggle_special(label)
             } else {
-                ui.action.exec("hyprctl dispatch 'hl.dsp.focus({ workspace = \"" + ws.id.to_string() + "\"})'")
+                ui.action.hyprland.focus_workspace(ws.id)
             };
             
             // A narrow bar shows only the first character of a special workspace's name.

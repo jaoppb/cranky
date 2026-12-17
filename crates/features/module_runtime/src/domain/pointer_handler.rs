@@ -132,6 +132,7 @@ impl PointerAction {
                 pos: Some(pos),
             }),
             UiAction::Exec(cmd_str) => Self::SendUi(UiCommand::Exec(cmd_str.clone())),
+            UiAction::Hyprland(dispatch) => Self::SendUi(UiCommand::Hyprland(dispatch.clone())),
             UiAction::Bar(command) => Self::SendBar(
                 command
                     .clone()
@@ -424,6 +425,18 @@ mod tests_actions {
                 "notify-send hi".into()
             ))]
         );
+    }
+
+    #[test]
+    fn a_hyprland_action_is_sent_to_the_app_with_its_argument_untouched() {
+        use cranky_events::state::workspaces::HyprlandDispatch;
+        let dispatch = HyprlandDispatch::ToggleSpecial("it's \"odd\"".into());
+        let action = PointerAction::for_ui_action(
+            &UiAction::Hyprland(dispatch.clone()),
+            &MonitorId::new("DP-1"),
+            Position::new(1, 2),
+        );
+        assert_eq!(action, PointerAction::SendUi(UiCommand::Hyprland(dispatch)));
     }
 
     #[test]

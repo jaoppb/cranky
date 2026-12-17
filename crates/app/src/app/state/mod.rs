@@ -558,6 +558,7 @@ impl<
         while let Some(cmd) = next {
             match cmd {
                 bar @ (UiCommand::HideBar(_) | UiCommand::Bar { .. }) => bar_commands.push(bar),
+                UiCommand::Hyprland(dispatch) => self.dispatch_to_hyprland(dispatch),
                 other => Self::apply_ui_command(other, sni).await,
             }
             next = self.ui_rx.try_recv().ok();
@@ -570,13 +571,24 @@ impl<
     async fn apply_ui_command(cmd: UiCommand, sni: &impl cranky_systray::ports::SniPort) {
         match cmd {
             UiCommand::Exec(cmd_str) => Self::exec_in_shell(cmd_str),
-            UiCommand::HideBar(_) | UiCommand::Bar { .. } => {}
+            UiCommand::HideBar(_) | UiCommand::Bar { .. } | UiCommand::Hyprland(_) => {}
             UiCommand::SystrayAction { id, action, pos } => {
                 log_systray_requested(&id, &action, pos);
                 let call = cranky_events::state::systray::SystrayActionCall::new(action, pos);
                 Self::trigger_systray_action(sni, &id, &call).await;
             }
         }
+    }
+
+    /// Sends `dispatch` to Hyprland's command socket on a blocking thread, without waiting for it;
+    /// a failure is logged.
+    fn dispatch_to_hyprland(&self, dispatch: cranky_events::state::workspaces::HyprlandDispatch) {
+        let Some(supervisor) = self.adapter_supervisor.as_ref() else {
+            log_hyprland_unavailable(&dispatch);
+            return;
+        };
+        let app_env = std::sync::Arc::clone(supervisor.app_env());
+        tokio::task::spawn_blocking(move || dispatch_and_log(&dispatch, &app_env));
     }
 
     /// Starts `sh -c cmd_str` without waiting for it.
@@ -921,6 +933,36 @@ fn log_lazy_spawn_failed(
     error: &cranky_module_runtime::ports::RegistryLoadError,
 ) {
     tracing::warn!(module = %key, parent = %parent, err = %error, "Lazy module spawn failed");
+}
+
+/// Sends `dispatch` to the Hyprland `app_env` finds, blocking until it answers, and logs a failure.
+fn dispatch_and_log(
+    dispatch: &cranky_events::state::workspaces::HyprlandDispatch,
+    app_env: &cranky_env::domain::AppEnvironment,
+) {
+    if let Err(error) = cranky_workspaces::adapters::dispatch::dispatch(dispatch, app_env) {
+        log_hyprland_dispatch_failed(dispatch, &error);
+    }
+}
+
+/// Logs that `dispatch` was dropped because the app has no environment to find Hyprland with yet.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_hyprland_unavailable(dispatch: &cranky_events::state::workspaces::HyprlandDispatch) {
+    tracing::warn!(
+        ?dispatch,
+        "Hyprland dispatch dropped: adapters not started yet"
+    );
+}
+
+/// Logs that Hyprland could not be reached or rejected `dispatch`.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_hyprland_dispatch_failed(
+    dispatch: &cranky_events::state::workspaces::HyprlandDispatch,
+    error: &cranky_workspaces::adapters::hyprland::HyprError,
+) {
+    tracing::warn!(?dispatch, %error, "Hyprland dispatch failed");
 }
 
 /// Logs that `action` is about to be triggered on the systray item `id`.

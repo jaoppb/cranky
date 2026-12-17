@@ -1,5 +1,6 @@
 use super::bar::set_bar;
 use super::dsl_brightness::BRIGHTNESS_NAMESPACE;
+use super::dsl_hyprland::HYPRLAND_NAMESPACE;
 use super::dsl_metrics::METRICS_NAMESPACE;
 use super::dsl_time::TIME_NAMESPACE;
 use cranky_module_runtime::ports::BarView;
@@ -77,12 +78,15 @@ pub(super) fn create_initial_scope() -> Scope<'static> {
 }
 
 /// The `ui` map a script starts with: an empty `element` map and the `action` map whose `_ns`
-/// marks `ui.action` calls.
+/// marks `ui.action` calls, holding the `hyprland` map of `ui.action.hyprland`.
 fn initial_ui_map() -> rhai::Map {
     let mut ui_map = rhai::Map::new();
     let ui_element_map = rhai::Map::new();
     let mut ui_action_map = rhai::Map::new();
     ui_action_map.insert("_ns".into(), Dynamic::from("ui.action"));
+    let mut ui_hyprland_map = rhai::Map::new();
+    ui_hyprland_map.insert("_ns".into(), Dynamic::from(HYPRLAND_NAMESPACE));
+    ui_action_map.insert("hyprland".into(), Dynamic::from(ui_hyprland_map));
     ui_map.insert("element".into(), Dynamic::from(ui_element_map));
     ui_map.insert("action".into(), Dynamic::from(ui_action_map));
     ui_map

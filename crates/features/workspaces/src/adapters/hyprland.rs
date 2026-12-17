@@ -112,12 +112,21 @@ fn parse_monitors(mon_json: &str) -> Result<FocusedMonitors, WindowManagerError>
     Ok((monitors, focused_monitor))
 }
 
+/// Why a request to Hyprland's sockets failed.
 #[derive(Error, Debug)]
-pub(crate) enum HyprError {
+pub enum HyprError {
+    /// No Hyprland session: `HYPRLAND_INSTANCE_SIGNATURE` is unset.
     #[error("Hyprland instance signature not found. Is Hyprland running?")]
     NoInstance,
+    /// The socket could not be reached, written or read.
     #[error("IO error: {0}")]
     InputOutput(#[from] std::io::Error),
+    /// Hyprland answered a dispatch with something other than `ok`.
+    #[error("Hyprland rejected the dispatch: {reply}")]
+    Rejected {
+        /// What Hyprland answered.
+        reply: String,
+    },
 }
 
 pub(crate) trait HyprlandProvider: Send + Sync {
@@ -179,7 +188,7 @@ impl HyprlandProvider for RealHyprlandProvider {
     }
 }
 
-fn query_socket(
+pub(super) fn query_socket(
     command: &str,
     app_env: &cranky_env::domain::AppEnvironment,
 ) -> Result<String, HyprError> {

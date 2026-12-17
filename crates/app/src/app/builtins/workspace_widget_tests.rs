@@ -83,7 +83,7 @@ fn test_workspace_widget_orders_and_marks_special_workspaces_lua_and_rhai() {
         assert!(magic.1.contains("ws-special-magic"), "{engine}: {magic:?}");
         assert!(magic.2.contains("active"), "{engine}: {magic:?}");
         assert!(
-            magic.3.contains("toggle_special(\\\"magic\\\")"),
+            magic.3.contains("ToggleSpecial(\"magic\")"),
             "{engine}: {magic:?}"
         );
         assert!(!items[0].2.contains("active"), "{engine}: {:?}", items[0]);
@@ -124,11 +124,15 @@ fn assert_vertical_items(items: &[(String, String, String, String)], context: &s
     assert_eq!(labels, ["7", "o", "m"], "{context}");
     assert!(items[2].2.contains("active"), "{context}: {:?}", items[2]);
     assert!(
-        items[2].3.contains("toggle_special(\\\"magic\\\")"),
+        items[2].3.contains("ToggleSpecial(\"magic\")"),
         "{context}: {:?}",
         items[2]
     );
-    assert!(items[0].3.contains("focus"), "{context}: {:?}", items[0]);
+    assert!(
+        items[0].3.contains("FocusWorkspace(7)"),
+        "{context}: {:?}",
+        items[0]
+    );
 }
 
 /// In a vertical bar a special workspace shows its first character, its click keeps the full
@@ -227,9 +231,34 @@ fn test_workspace_widget_builds_the_same_id_and_label_for_odd_special_names_lua_
             assert_eq!(item.0, label, "{engine} {name}");
             assert!(item.1.contains(&format!("\"{id}\"")), "{engine}: {item:?}");
             assert!(item.2.contains("active"), "{engine}: {item:?}");
-            let toggle = format!("toggle_special(\\\"{label}\\\")");
+            let toggle = format!("ToggleSpecial({label:?})");
             assert!(item.3.contains(&toggle), "{engine}: {item:?}");
         }
+    }
+}
+
+/// A special workspace named with `'`, `"` and `\` toggles that exact name, and a regular one
+/// focuses its number, through typed Hyprland actions in Lua and Rhai: no shell string is built.
+#[test]
+fn test_workspace_widget_clicks_send_typed_hyprland_dispatches_lua_and_rhai() {
+    use cranky_events::state::workspaces::{HyprlandDispatch, WorkspaceId};
+    use cranky_render::vdom::domain::{ClickHandlers, UiAction};
+    let name = r#"special:it's "odd" \ one"#;
+    let special = WorkspaceId::special(name);
+    let click = |dispatch| Some(ClickHandlers::from_single(UiAction::Hyprland(dispatch)));
+    for engine in ["lua", "rhai"] {
+        let state = state_with_specials(&[(special.clone(), name)], None);
+        let bar = render_workspace(engine, state);
+        let [regular, odd] = bar.children() else {
+            panic!("{engine}: two items expected, got {:?}", bar.children());
+        };
+        assert_eq!(
+            regular.on_click().cloned(),
+            click(HyprlandDispatch::FocusWorkspace(7)),
+            "{engine}"
+        );
+        let toggle = HyprlandDispatch::ToggleSpecial(r#"it's "odd" \ one"#.into());
+        assert_eq!(odd.on_click().cloned(), click(toggle), "{engine}");
     }
 }
 
