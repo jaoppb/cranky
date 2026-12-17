@@ -6,6 +6,8 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-17
+
 ### Added
 
 - `ui.action.hyprland.toggle_special(name)` and `ui.action.hyprland.focus_workspace(id)`, in Lua and Rhai, are click actions that send the dispatcher to Hyprland's command socket with the name as data, with no shell and no `hyprctl` (#375).
@@ -388,7 +390,8 @@ Release-process changes only; no user-visible changes (fixes AUR package publish
 
 - Initial release of the Cranky Wayland bar for Hyprland, with a workspace module that styles the focused monitor.
 
-[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.16.1...HEAD
+[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/jaoppb/cranky/compare/v0.16.1...v0.17.0
 [0.16.1]: https://github.com/jaoppb/cranky/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/jaoppb/cranky/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/jaoppb/cranky/compare/v0.14.0...v0.15.0
