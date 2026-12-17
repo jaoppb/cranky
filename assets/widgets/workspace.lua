@@ -121,7 +121,8 @@ function render(monitor)
 			-- A narrow bar shows only the first character of a special workspace's name.
 			local shown = label
 			if is_special and bar.orientation == "vertical" then
-				shown = label:sub(1, 1)
+				-- The first character, not the first byte, which can be half of one.
+				shown = label:sub(1, (utf8.offset(label, 2) or #label + 1) - 1)
 			end
 			local text_node = ui.text({
 				class = "label",

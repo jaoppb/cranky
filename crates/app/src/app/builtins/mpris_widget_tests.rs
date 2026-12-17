@@ -318,3 +318,47 @@ fn test_cycling_on_one_monitor_leaves_the_other_monitor_unchanged_lua_and_rhai()
         );
     }
 }
+
+/// A hub with one playing player on the track `title` by `artist`.
+fn hub_with_track(artist: &str, title: &str) -> SignalHub {
+    let mut player = PlayerState::new(PlayerName::new("Test Player"));
+    player.set_status(PlaybackStatus::Playing);
+    player.set_track_name(Some(TrackName::new(title)));
+    player.set_artist(Some(TrackArtist::new(artist)));
+    let players = HashMap::from([(BUS_NAME.to_string(), player)]);
+    let hub = SignalHub::new(Config::default());
+    hub.mpris_tx()
+        .send(MprisState::new(Some(PlayerName::new(BUS_NAME)), players))
+        .unwrap();
+    hub
+}
+
+/// A track longer than 30 characters with multibyte ones is cut after its 27th character and
+/// gets `...`, never inside a character, so Lua and Rhai show the same non-empty text.
+#[test]
+fn test_a_long_multibyte_track_is_cut_by_character_lua_and_rhai() {
+    let title = format!("x{}", "東京の夜".repeat(6));
+    let full = format!("Ñandú — {title}");
+    let expected = format!("{}...", full.chars().take(27).collect::<String>());
+    let hub = hub_with_track("Ñandú", &title);
+    let top = BarView::new(BarName::new("top").unwrap(), Edge::Top, 30);
+    for engine in ["lua", "rhai"] {
+        let shown = texts(&render_mpris(engine, &hub, &top));
+        assert_eq!(shown.last(), Some(&expected), "{engine}: {shown:?}");
+    }
+}
+
+/// A multibyte track of exactly 30 characters is shown whole in both engines, though it is far
+/// more than 30 bytes.
+#[test]
+fn test_a_multibyte_track_of_thirty_characters_is_not_cut_lua_and_rhai() {
+    let title = "東".repeat(22);
+    let full = format!("Ñandú — {title}");
+    assert_eq!(full.chars().count(), 30);
+    let hub = hub_with_track("Ñandú", &title);
+    let top = BarView::new(BarName::new("top").unwrap(), Edge::Top, 30);
+    for engine in ["lua", "rhai"] {
+        let shown = texts(&render_mpris(engine, &hub, &top));
+        assert_eq!(shown.last(), Some(&full), "{engine}: {shown:?}");
+    }
+}

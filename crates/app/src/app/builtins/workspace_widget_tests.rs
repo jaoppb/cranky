@@ -252,3 +252,20 @@ fn test_workspace_widget_never_treats_special_id_minus_one_as_open_lua_and_rhai(
         assert_eq!(active, ["7"], "{engine}: {items:?}");
     }
 }
+
+/// A vertical bar shows the whole first character of a special workspace whose name starts with a
+/// non-ASCII letter, in Lua and Rhai alike.
+#[test]
+fn test_a_vertical_bar_shows_a_non_ascii_first_character_lua_and_rhai() {
+    use super::vertical_bar_helper_tests::vertical_bar;
+    use cranky_events::state::workspaces::WorkspaceId;
+    use cranky_primitives::Edge;
+    let name = "special:Ñandú";
+    let special = WorkspaceId::special(name);
+    for engine in ["lua", "rhai"] {
+        let state = state_with_specials(&[(special.clone(), name)], Some(special.clone()));
+        let bar = vertical_bar(Edge::Left);
+        let items = workspace_items(&render_workspace_in_bar(engine, state, &bar));
+        assert_eq!(items[1].0, "Ñ", "{engine}: {items:?}");
+    }
+}
