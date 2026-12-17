@@ -120,6 +120,7 @@ mod tests {
             "metrics",
             "metrics_popup",
             "mpris",
+            "mpris_popup",
             "systray",
             "workspace",
         ];

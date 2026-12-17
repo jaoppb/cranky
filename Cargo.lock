@@ -808,6 +808,7 @@ dependencies = [
  "cranky-config",
  "cranky-dbus",
  "cranky-events",
+ "cranky-primitives",
  "cranky-test-utils",
  "thiserror 2.0.21",
  "tokio",

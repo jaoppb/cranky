@@ -124,6 +124,14 @@ impl AnyModulePort for RhaiModule {
     fn take_process_watch(&mut self) -> Option<cranky_events::signals::ProcessWatch> {
         self.process_watch.take()
     }
+
+    fn take_mpris_controls(&mut self) -> Vec<cranky_events::state::mpris::MprisControl> {
+        self.mpris.take_controls()
+    }
+
+    fn take_position_watch(&mut self) -> Option<cranky_events::signals::PositionWatch> {
+        self.mpris.take_watch()
+    }
 }
 
 impl RhaiModule {

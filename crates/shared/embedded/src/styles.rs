@@ -52,6 +52,13 @@ const STYLES: &[(&str, &str)] = &[
         )),
     ),
     (
+        "mpris_popup",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/styles/mpris_popup.css"
+        )),
+    ),
+    (
         "systray",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),

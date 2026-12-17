@@ -19,7 +19,7 @@ fn control(player: &str, command: MprisCommand) -> MprisControl {
 /// The one call that sending `command` to `spotify` makes, as the fake recorded it.
 fn call_of(command: MprisCommand) -> String {
     let bus = bus();
-    cranky_test_utils::block_on(send(&bus, &control("spotify", command))).unwrap();
+    cranky_test_utils::block_on(send(&bus, &control("spotify", command), None)).unwrap();
     let calls = bus.calls.lock().unwrap().clone();
     let [call] = calls.as_slice() else {
         panic!("one call expected, got {calls:?}");
@@ -54,7 +54,7 @@ fn a_name_that_is_not_a_bus_name_is_refused_without_a_call() {
     cranky_test_utils::block_on(async {
         let bus = bus();
         for player in ["", "a b", "a/b", "a\"; rm -rf ~"] {
-            let result = send(&bus, &control(player, MprisCommand::Next)).await;
+            let result = send(&bus, &control(player, MprisCommand::Next), None).await;
             assert!(
                 matches!(&result, Err(MprisControlError::InvalidPlayer { player: given }) if given == player),
                 "{player:?}: {result:?}"
@@ -68,7 +68,7 @@ fn a_name_that_is_not_a_bus_name_is_refused_without_a_call() {
 fn a_player_that_left_the_bus_is_a_bus_error() {
     cranky_test_utils::block_on(async {
         let bus = bus();
-        let result = send(&bus, &control("gone", MprisCommand::Stop)).await;
+        let result = send(&bus, &control("gone", MprisCommand::Stop), None).await;
         assert!(
             matches!(result, Err(MprisControlError::Bus(_))),
             "{result:?}"

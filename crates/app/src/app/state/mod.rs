@@ -596,14 +596,22 @@ impl<
     }
 
     /// Sends `control` to its media player over the shared D-Bus connection in a task of its own,
-    /// without waiting for it; a failure is logged.
+    /// without waiting for it, validated against the player's published state; a failure is
+    /// logged.
     fn control_mpris(&self, control: cranky_events::state::mpris::MprisControl) {
         let Some(supervisor) = self.adapter_supervisor.as_ref() else {
             log_mpris_unavailable(&control);
             return;
         };
         let conn = std::sync::Arc::clone(supervisor.dbus_conn());
-        tokio::spawn(control_and_log(conn, control));
+        let player = self
+            .hub()
+            .mpris_rx()
+            .borrow()
+            .players()
+            .get(control.player().as_str())
+            .cloned();
+        tokio::spawn(control_and_log(conn, control, player));
     }
 
     /// Starts `sh -c cmd_str` without waiting for it.
@@ -960,12 +968,16 @@ fn dispatch_and_log(
     }
 }
 
-/// Sends `control` to its player over `conn`, and logs a failure.
+/// Sends `control` to its player over `conn`, checked against `player`, the state the hub knows
+/// of it, and logs a failure.
 async fn control_and_log(
     conn: std::sync::Arc<dyn cranky_dbus::ports::DbusConnectionPort>,
     control: cranky_events::state::mpris::MprisControl,
+    player: Option<cranky_events::state::mpris::PlayerState>,
 ) {
-    if let Err(error) = cranky_mpris::adapters::zbus::control::send(conn.as_ref(), &control).await {
+    let sent =
+        cranky_mpris::adapters::zbus::control::send(conn.as_ref(), &control, player.as_ref()).await;
+    if let Err(error) = sent {
         log_mpris_control_failed(&control, &error);
     }
 }

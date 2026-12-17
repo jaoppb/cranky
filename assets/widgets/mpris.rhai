@@ -3,6 +3,8 @@ let player_list = [];
 let active_player = ();
 // The bus name each monitor chose, by monitor key; a name that left the bus is ignored.
 let selected = #{};
+// The monitors (by key) showing the popup of the player they show.
+let popup_monitors = #{};
 
 fn init() {
 }
@@ -58,6 +60,50 @@ fn stepped_bus_name(player_map, player_list, selected, active_player, key, step)
     if idx < 0 { return ""; }
     let count = player_list.len();
     return player_list[(idx + step + count) % count];
+}
+
+// The playback position is polled only while some monitor shows the popup.
+fn sync_position_watch(sys, popup_monitors) {
+    sys.mpris.watch_position(popup_monitors.len() > 0);
+}
+
+// A Rhai function cannot see the globals of the script, so the map goes in and out by value.
+fn toggled(popups, key) {
+    if key in popups {
+        popups.remove(key);
+    } else {
+        popups[key] = true;
+    }
+    popups
+}
+
+fn toggle_popup(ctx) {
+    let key = monitor_key(ctx.monitor);
+    if key == () { return; }
+    popup_monitors = toggled(popup_monitors, key);
+    sync_position_watch(sys, popup_monitors);
+}
+
+fn on_popup_dismiss(ctx) {
+    let key = monitor_key(ctx.monitor);
+    if key != () { popup_monitors.remove(key); }
+    sync_position_watch(sys, popup_monitors);
+}
+
+// `node` as an element, with the popup of the player `bus_name` when `key` has it open.
+fn with_popup(ui, popup_monitors, node, key, bus_name) {
+    if key != () && key in popup_monitors {
+        node.popup = ui.popup(#{
+            content: ui.widget(#{
+                name: "mpris_popup",
+                class: "mpris_popup",
+                instance_id: bus_name,
+                options: #{ player: bus_name }
+            }),
+            anchor: "bottom"
+        });
+    }
+    ui.flex(node)
 }
 
 fn cycle(player_map, player_list, selected, active_player, ctx, step) {
@@ -160,21 +206,25 @@ fn render(monitor) {
         ]
     });
 
-    // A vertical bar has no room for the track: one play/pause icon, the track in its tooltip
+    // A vertical bar has no room for the track: one play/pause icon, the track in its tooltip; a
+    // right click opens the popup
     if bar.orientation == "vertical" {
         let icon = "󰐊";
         if is_playing { icon = "󰏤"; }
-        return ui.flex(#{
+        return with_popup(ui, popup_monitors, #{
             class: "container",
             children: [
                 ui.flex(#{
                     class: "btn-play",
-                    on_click: ui.action.mpris.play_pause(bus_name),
+                    on_click: #{
+                        left: ui.action.mpris.play_pause(bus_name),
+                        right: ui.action.script_call("toggle_popup")
+                    },
                     tooltip: info_tooltip,
                     children: [ ui.text(#{ text: icon }) ]
                 })
             ]
-        });
+        }, key, bus_name);
     }
 
     let children = [];
@@ -213,14 +263,15 @@ fn render(monitor) {
     // Track info
     children.push(ui.flex(#{
         class: "track-info",
+        on_click: ui.action.script_call("toggle_popup"),
         tooltip: info_tooltip,
         children: [
             ui.text(#{ text: truncated_text })
         ]
     }));
 
-    return ui.flex(#{
+    return with_popup(ui, popup_monitors, #{
         class: "container",
         children: children,
-    });
+    }, key, bus_name);
 }

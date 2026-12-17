@@ -2,7 +2,7 @@ use super::bar::set_bar;
 use super::dsl_brightness::BRIGHTNESS_NAMESPACE;
 use super::dsl_hyprland::HYPRLAND_NAMESPACE;
 use super::dsl_metrics::METRICS_NAMESPACE;
-use super::dsl_mpris::MPRIS_NAMESPACE;
+use super::dsl_mpris::{MPRIS_NAMESPACE, SYS_MPRIS_NAMESPACE};
 use super::dsl_time::TIME_NAMESPACE;
 use cranky_module_runtime::ports::BarView;
 use cranky_primitives::{ScriptMonitorInfo, ScriptWorkspaceId};
@@ -110,6 +110,9 @@ fn initial_sys_map() -> rhai::Map {
     let mut sys_metrics_map = rhai::Map::new();
     sys_metrics_map.insert("_ns".into(), Dynamic::from(METRICS_NAMESPACE));
     sys_map.insert("metrics".into(), Dynamic::from(sys_metrics_map));
+    let mut sys_mpris_map = rhai::Map::new();
+    sys_mpris_map.insert("_ns".into(), Dynamic::from(SYS_MPRIS_NAMESPACE));
+    sys_map.insert("mpris".into(), Dynamic::from(sys_mpris_map));
     let mut sys_time_map = rhai::Map::new();
     sys_time_map.insert("_ns".into(), Dynamic::from(TIME_NAMESPACE));
     sys_map.insert("time".into(), Dynamic::from(sys_time_map));

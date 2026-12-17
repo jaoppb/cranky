@@ -2,8 +2,9 @@
 //! player name exactly as given.
 use crate::adapters::lua::tests::support::eval_node as lua_node;
 use crate::adapters::rhai::tests::support::render_body as rhai_node;
+use crate::adapters::shared::mpris::ValueVerb;
 use cranky_events::core::PointerButton;
-use cranky_events::state::mpris::{MprisCommand, MprisControl, PlayerName};
+use cranky_events::state::mpris::{MprisCommand, MprisControl, MprisNumber, PlayerName};
 use cranky_render::vdom::domain::{UiAction, VNode};
 
 /// The left-click action of `node`.
@@ -49,4 +50,22 @@ fn both_engines_carry_a_name_with_a_space_and_a_quote_verbatim() {
     let action = same_action(r#"next("a b\"c")"#);
     let control = MprisControl::new(PlayerName::new("a b\"c"), MprisCommand::Next);
     assert_eq!(action, UiAction::Mpris(control));
+}
+
+#[test]
+fn both_engines_send_each_verb_with_a_number_untouched() {
+    let verbs: [ValueVerb; 4] = [
+        ("seek", MprisCommand::Seek),
+        ("set_position", MprisCommand::SetPosition),
+        ("set_volume", MprisCommand::SetVolume),
+        ("step_volume", MprisCommand::StepVolume),
+    ];
+    for (verb, command) in verbs {
+        for (written, value) in [("-10.5", -10.5), ("10", 10.0), ("0.05", 0.05)] {
+            let action = same_action(&format!(r#"{verb}("spotify", {written})"#));
+            let control =
+                MprisControl::new(PlayerName::new("spotify"), command(MprisNumber::new(value)));
+            assert_eq!(action, UiAction::Mpris(control), "{verb} {written}");
+        }
+    }
 }

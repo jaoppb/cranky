@@ -364,6 +364,48 @@ mod tests {
         assert!(watchers.borrow().is_empty());
     }
 
+    /// The media player controls a script queued while a function ran, or while it refreshed,
+    /// reach the app, once.
+    #[test]
+    fn the_mpris_controls_a_script_queued_are_sent_after_a_call_and_after_a_refresh() {
+        use cranky_events::state::mpris::{MprisCommand, MprisControl, MprisNumber, PlayerName};
+        let rect = VNode::new_rect(ElementSelectors::default(), Interactions::default());
+        let seek = MprisCommand::Seek(MprisNumber::new(10.0));
+        let control = MprisControl::new(PlayerName::new("spotify"), seek);
+        let port = RecordingModulePort::new(rect, vec![]).queueing_mpris(vec![control.clone()]);
+        let (mut event_loop, wiring) = wired_event_loop(port, hub_with_dp1(1.0));
+        let call = PointerAction::CallFunction(FunctionName::new("pick").into(), None);
+
+        event_loop.execute_outcome(&PointerOutcome::new(vec![call], Change::Unchanged));
+        event_loop.refresh_port(&[]);
+
+        let sent: Vec<UiCommand> = wiring.sent.ui_commands.try_iter().collect();
+        assert_eq!(sent, [UiCommand::Mpris(control)]);
+    }
+
+    /// A script that asks for the positions reaches the hub as this module, and asking to stop
+    /// removes it again.
+    #[test]
+    fn a_script_watching_positions_reaches_the_hub_as_this_module() {
+        use cranky_events::signals::PositionWatch;
+        let rect = VNode::new_rect(ElementSelectors::default(), Interactions::default());
+        let port = RecordingModulePort::new(rect, vec![]).watching_positions(PositionWatch::Start);
+        let hub = hub_with_dp1(1.0);
+        let watchers = hub.position_watchers_rx();
+        let (mut event_loop, _wiring) = wired_event_loop(port, hub.clone());
+        assert!(watchers.borrow().is_empty());
+
+        event_loop.refresh_port(&[]);
+
+        let module = event_loop.ctx.id();
+        assert_eq!(
+            watchers.borrow().iter().copied().collect::<Vec<_>>(),
+            [module]
+        );
+        hub.watch_positions(module, PositionWatch::Stop);
+        assert!(watchers.borrow().is_empty());
+    }
+
     /// The command the tests' `SendUi` actions carry.
     fn exec_command() -> UiCommand {
         UiCommand::Exec("notify-send hi".to_string())

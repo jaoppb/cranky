@@ -8,9 +8,9 @@ use tokio::sync::{mpsc, watch};
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
 use cranky_dbus::domain::{
-    BusObject, BusType, DBusSubscription, DBusValue, Destination, Interface, NameChangedStream,
-    NameOwnerChanged, PropertiesMap, PropertyChangedStream, PropertyName, QualifiedMember,
-    SignalStream,
+    BusObject, BusType, DBusSubscription, DBusValue, Destination, Interface, MethodCall,
+    NameChangedStream, NameOwnerChanged, PropertiesMap, PropertyChangedStream, PropertyName,
+    QualifiedMember, SignalStream,
 };
 use cranky_dbus::ports::{DbusConnectionError, DbusConnectionPort};
 use cranky_events::state::mpris::MprisState;
@@ -37,6 +37,8 @@ pub(super) struct FakeBus {
     pub(super) name_watches: Mutex<Vec<BusType>>,
     /// Every `call_method`, as `bus destination path` and the debug form of the method.
     pub(super) calls: Mutex<Vec<String>>,
+    /// Every `call` with arguments, as `bus destination path` and the call itself.
+    pub(super) calls_with_args: Mutex<Vec<(String, MethodCall)>>,
     /// The bus names a method call reaches; a call to any other name fails.
     pub(super) callable: Vec<String>,
 }
@@ -91,6 +93,19 @@ impl DbusConnectionPort for FakeBus {
         Err(DbusConnectionError::MethodCallFailed(
             "no such player".into(),
         ))
+    }
+
+    async fn call(
+        &self,
+        object: &BusObject,
+        call: &MethodCall,
+    ) -> Result<DBusValue, DbusConnectionError> {
+        let target = describe(object);
+        self.calls_with_args
+            .lock()
+            .unwrap()
+            .push((target, call.clone()));
+        Ok(DBusValue::Null)
     }
 
     async fn get_all_properties(

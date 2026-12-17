@@ -1,8 +1,8 @@
 //! The port every `DBus` consumer talks to, and its error type.
 
 use crate::domain::{
-    BusObject, BusType, DBusSubscription, DBusValue, Destination, Interface, NameChangedStream,
-    PropertiesMap, PropertyChangedStream, QualifiedMember, SignalStream,
+    BusObject, BusType, DBusSubscription, DBusValue, Destination, Interface, MethodCall,
+    NameChangedStream, PropertiesMap, PropertyChangedStream, QualifiedMember, SignalStream,
 };
 use async_trait::async_trait;
 use thiserror::Error;
@@ -39,6 +39,18 @@ pub trait DbusConnectionPort: Send + Sync {
         &self,
         object: &BusObject,
         method: &QualifiedMember,
+    ) -> Result<DBusValue, DbusConnectionError>;
+
+    /// Call a method with arguments on a `DBus` interface and return the result as a `DBusValue`.
+    ///
+    /// # Errors
+    ///
+    /// Returns `DbusConnectionError` if an argument is invalid, or if the method call or
+    /// serialization fails.
+    async fn call(
+        &self,
+        object: &BusObject,
+        call: &MethodCall,
     ) -> Result<DBusValue, DbusConnectionError>;
 
     /// Get all properties from a `DBus` interface.
@@ -105,6 +117,14 @@ impl DbusConnectionPort for DisconnectedBus {
         Err(DbusConnectionError::NotInitialized(object.bus()))
     }
 
+    async fn call(
+        &self,
+        object: &BusObject,
+        _call: &MethodCall,
+    ) -> Result<DBusValue, DbusConnectionError> {
+        Err(DbusConnectionError::NotInitialized(object.bus()))
+    }
+
     async fn get_all_properties(
         &self,
         object: &BusObject,
@@ -136,5 +156,29 @@ impl DbusConnectionPort for DisconnectedBus {
         sub: DBusSubscription,
     ) -> Result<SignalStream, DbusConnectionError> {
         Err(DbusConnectionError::SubscriptionFailed(format!("{sub:?}")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::{DBusArg, Member, Path};
+
+    #[test]
+    fn a_call_on_a_disconnected_bus_is_not_initialized() {
+        let object = BusObject::new(
+            BusType::Session,
+            Destination::new("org.example"),
+            Path::new("/org/example"),
+        );
+        let call = MethodCall::new(
+            QualifiedMember::new(Interface::new("org.example.Interface"), Member::new("Do")),
+            vec![DBusArg::Int64(1)],
+        );
+        let result = cranky_test_utils::block_on(DisconnectedBus.call(&object, &call));
+        assert!(matches!(
+            result,
+            Err(DbusConnectionError::NotInitialized(BusType::Session))
+        ));
     }
 }

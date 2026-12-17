@@ -10,11 +10,15 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 - `ui.action.hyprland.toggle_special(name)` and `ui.action.hyprland.focus_workspace(id)`, in Lua and Rhai, are click actions that send the dispatcher to Hyprland's command socket with the name as data, with no shell and no `hyprctl` (#375).
 - `ui.action.mpris.play_pause(player)`, `next`, `previous`, `play`, `pause` and `stop`, in Lua and Rhai, are click actions that ask a media player over D-Bus, with no shell and no `playerctl`; `player` is a key of `signals.mpris.players` (#376).
+- `ui.action.mpris.seek(player, offset)`, `set_position(player, seconds)`, `set_volume(player, volume)` and `step_volume(player, delta)`, in Lua and Rhai, ask a media player over D-Bus to move its position or set its volume, and `sys.mpris` has the same four as calls for a script function, such as a slider's `on_change`; Cranky refuses a value out of range, an unknown player or one that cannot seek or be controlled with a warning, and sends nothing (#445).
+- `signals.mpris.players[...]` has `volume`, `position`, `length`, `can_seek`, `can_control` and `track_id`; `position` is read once a second, and only while a module calls the new `sys.mpris.watch_position(true)` (#445).
+- The built-in `mpris_popup` module and style sheet: the seek and volume controls of one player (#445).
 
 ### Changed
 
 - The metrics popup is a 2x2 grid of cards (CPU, Memory & Disks, Processes, Network & Sensors), so it fits a 1280x720 output: the per-core bars sit two to a row (four above 16 cores), the RAM, swap and disk bars line up in fixed columns, mount paths longer than 14 characters and process names longer than 16 are shortened with `…` at a character, processes get `PID` / `Name` / `CPU` / `MEM` headings and a `by CPU` / `by MEM` toggle, sensors turn yellow from 70 °C and red from 85 °C (158 / 185 °F), and the popup's border is the bar's, with its gradient on the focused monitor. A card with no data is left out (#428).
 - The built-in MPRIS widget controls players over D-Bus and no longer needs `playerctl` installed. Its Lua `create_button` takes an action (`ui.action.call(...)`, `ui.action.mpris.*(...)`) instead of a command string it told apart by a `playerctl` prefix, which matters to anyone who copied the widget (#376).
+- The built-in `mpris` widget opens a popup, per monitor, from its track text (a right click on the icon in a vertical bar), with the track, a seek slider, the transport buttons and a volume slider (#445).
 
 ### Fixed
 

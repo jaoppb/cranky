@@ -8,8 +8,10 @@ use cranky_dbus::domain::{
 };
 use cranky_dbus::ports::{DbusConnectionError, DbusConnectionPort};
 use cranky_events::state::mpris::{
-    AlbumArtUrl, MprisState, PlaybackStatus, PlayerName, PlayerState, TrackArtist, TrackName,
+    Ability, AlbumArtUrl, MprisNumber, MprisState, PlaybackStatus, PlayerName, PlayerState,
+    TrackArtist, TrackId, TrackName,
 };
+use cranky_primitives::numeric::i64_to_f64;
 
 pub(super) async fn add_player(
     conn: &Arc<dyn DbusConnectionPort>,
@@ -118,6 +120,15 @@ fn apply_player_change(
 }
 
 pub(super) fn update_state_from_props(state: &mut PlayerState, props: &PropertiesMap) {
+    apply_status(state, props);
+    apply_metadata(state, props);
+    apply_capabilities(state, props);
+    if let Some(volume) = float_of(props, "Volume") {
+        state.set_volume(Some(MprisNumber::new(volume)));
+    }
+}
+
+fn apply_status(state: &mut PlayerState, props: &PropertiesMap) {
     if let Some(DBusValue::String(status)) = props.get(&PropertyName::new("PlaybackStatus")) {
         state.set_status(match status.as_str() {
             "Playing" => PlaybackStatus::Playing,
@@ -126,18 +137,54 @@ pub(super) fn update_state_from_props(state: &mut PlayerState, props: &Propertie
             _ => PlaybackStatus::Unknown,
         });
     }
+}
 
-    if let Some(DBusValue::Dict(meta)) = props.get(&PropertyName::new("Metadata")) {
-        if let Some(DBusValue::String(title)) = meta.get("xesam:title") {
-            state.set_track_name(Some(TrackName::new(title)));
-        }
-        if let Some(DBusValue::Array(artists)) = meta.get("xesam:artist")
-            && let Some(DBusValue::String(artist)) = artists.first()
-        {
-            state.set_artist(Some(TrackArtist::new(artist)));
-        }
-        if let Some(DBusValue::String(url)) = meta.get("mpris:artUrl") {
-            state.set_album_art(Some(AlbumArtUrl::new(url)));
-        }
+/// Folds a `Metadata` dictionary into `state`; the length and track id the new dictionary does
+/// not carry are cleared, as they belonged to the track before.
+fn apply_metadata(state: &mut PlayerState, props: &PropertiesMap) {
+    let Some(DBusValue::Dict(meta)) = props.get(&PropertyName::new("Metadata")) else {
+        return;
+    };
+    if let Some(DBusValue::String(title)) = meta.get("xesam:title") {
+        state.set_track_name(Some(TrackName::new(title)));
+    }
+    if let Some(DBusValue::Array(artists)) = meta.get("xesam:artist")
+        && let Some(DBusValue::String(artist)) = artists.first()
+    {
+        state.set_artist(Some(TrackArtist::new(artist)));
+    }
+    if let Some(DBusValue::String(url)) = meta.get("mpris:artUrl") {
+        state.set_album_art(Some(AlbumArtUrl::new(url)));
+    }
+    state.set_length(micros_of(meta.get("mpris:length")));
+    let track_id = match meta.get("mpris:trackid") {
+        Some(DBusValue::String(track_id)) => Some(TrackId::new(track_id)),
+        _ => None,
+    };
+    state.set_track_id(track_id);
+}
+
+fn apply_capabilities(state: &mut PlayerState, props: &PropertiesMap) {
+    if let Some(DBusValue::Bool(able)) = props.get(&PropertyName::new("CanSeek")) {
+        state.set_can_seek(Ability::from(*able));
+    }
+    if let Some(DBusValue::Bool(able)) = props.get(&PropertyName::new("CanControl")) {
+        state.set_can_control(Ability::from(*able));
+    }
+}
+
+fn float_of(props: &PropertiesMap, name: &str) -> Option<f64> {
+    match props.get(&PropertyName::new(name)) {
+        Some(DBusValue::Float(float)) => Some(*float),
+        _ => None,
+    }
+}
+
+/// `value` as seconds when it is an integer count of microseconds, the unit MPRIS uses for
+/// lengths and positions.
+pub(super) fn micros_of(value: Option<&DBusValue>) -> Option<MprisNumber> {
+    match value {
+        Some(DBusValue::Int(micros)) => Some(MprisNumber::new(i64_to_f64(*micros) / 1_000_000.0)),
+        _ => None,
     }
 }

@@ -3,6 +3,8 @@ local player_list = {}
 local active_player = nil
 -- The bus name each monitor chose, by monitor key; a name that left the bus is ignored.
 local selected = {}
+-- The monitors (by key) showing the popup of the player they show.
+local show_popups = {}
 
 function init() end
 
@@ -63,6 +65,48 @@ local function stepped_bus_name(key, step)
 		end
 	end
 	return nil
+end
+
+-- The playback position is polled only while some monitor shows the popup.
+local function sync_position_watch()
+	sys.mpris.watch_position(next(show_popups) ~= nil)
+end
+
+function toggle_popup(ctx)
+	local key = monitor_key(ctx.monitor)
+	if key == nil then
+		return
+	end
+	if show_popups[key] then
+		show_popups[key] = nil
+	else
+		show_popups[key] = true
+	end
+	sync_position_watch()
+end
+
+function on_popup_dismiss(ctx)
+	local key = monitor_key(ctx.monitor)
+	if key ~= nil then
+		show_popups[key] = nil
+	end
+	sync_position_watch()
+end
+
+-- `node`, with the popup of the player `bus_name` when `key` has it open.
+local function with_popup(node, key, bus_name)
+	if key and show_popups[key] then
+		node.popup = ui.popup({
+			content = ui.module({
+				name = "mpris_popup",
+				class = "mpris_popup",
+				instance_id = bus_name,
+				options = { player = bus_name },
+			}),
+			anchor = "bottom",
+		})
+	end
+	return ui.flex(node)
 end
 
 local function cycle(ctx, step)
@@ -142,19 +186,23 @@ function render(monitor)
 		},
 	})
 
-	-- A vertical bar has no room for the track: one play/pause icon, the track in its tooltip
+	-- A vertical bar has no room for the track: one play/pause icon, the track in its tooltip; a
+	-- right click opens the popup
 	if bar.orientation == "vertical" then
-		return ui.flex({
+		return with_popup({
 			class = "container",
 			children = {
 				ui.flex({
 					class = "btn-play",
-					on_click = ui.action.mpris.play_pause(bus_name),
+					on_click = {
+						left = ui.action.mpris.play_pause(bus_name),
+						right = ui.action.call("toggle_popup"),
+					},
 					tooltip = info_tooltip,
 					children = { ui.text({ text = is_playing and "󰏤" or "󰐊" }) },
 				}),
 			},
-		})
+		}, key, bus_name)
 	end
 
 	local children = {}
@@ -209,6 +257,7 @@ function render(monitor)
 		children,
 		ui.flex({
 			class = "track-info",
+			on_click = ui.action.call("toggle_popup"),
 			tooltip = info_tooltip,
 			children = {
 				ui.text({ text = truncated_text }),
@@ -216,8 +265,8 @@ function render(monitor)
 		})
 	)
 
-	return ui.flex({
+	return with_popup({
 		class = "container",
 		children = children,
-	})
+	}, key, bus_name)
 end

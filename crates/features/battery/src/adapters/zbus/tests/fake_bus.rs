@@ -9,9 +9,9 @@ use tokio_stream::StreamExt;
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
 use cranky_dbus::domain::{
-    BusObject, BusType, DBusSubscription, DBusValue, Destination, Interface, NameChangedStream,
-    NameOwnerChanged, Path, PropertiesMap, PropertyChangedStream, PropertyName, QualifiedMember,
-    SignalStream,
+    BusObject, BusType, DBusSubscription, DBusValue, Destination, Interface, MethodCall,
+    NameChangedStream, NameOwnerChanged, Path, PropertiesMap, PropertyChangedStream, PropertyName,
+    QualifiedMember, SignalStream,
 };
 use cranky_dbus::ports::{DbusConnectionError, DbusConnectionPort};
 use cranky_events::state::battery::BatteryState;
@@ -88,6 +88,14 @@ impl DbusConnectionPort for FakeBus {
         Ok(DBusValue::Array(
             paths.into_iter().map(DBusValue::String).collect(),
         ))
+    }
+
+    async fn call(
+        &self,
+        object: &BusObject,
+        _call: &MethodCall,
+    ) -> Result<DBusValue, DbusConnectionError> {
+        Err(DbusConnectionError::NotInitialized(object.bus()))
     }
 
     async fn get_all_properties(

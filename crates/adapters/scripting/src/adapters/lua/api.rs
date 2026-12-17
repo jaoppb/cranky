@@ -4,9 +4,11 @@ use super::api_elements::{bar_command, create_ui_action_table, create_ui_element
 use super::convert::LuaMonitor;
 use crate::adapters::shared::bar_command::BarOutbox;
 use crate::adapters::shared::brightness::BrightnessOutbox;
+use crate::adapters::shared::mpris::{MprisOutbox, VALUE_VERBS};
 use crate::adapters::shared::process_watch::ProcessWatchOutbox;
 use crate::adapters::shared::script_time::ScriptTime;
 use crate::adapters::shared::sys::{env_var, hostname, run_shell_command};
+use cranky_events::state::mpris::MprisNumber;
 use cranky_primitives::ScriptMonitorInfo;
 use mlua::Lua;
 
@@ -210,6 +212,34 @@ pub(super) fn register_sys_brightness(lua: &Lua, outbox: &BrightnessOutbox) -> m
     lua.globals()
         .get::<mlua::Table>("sys")?
         .set("brightness", table)
+}
+
+/// Adds `sys.mpris.seek`, `set_position`, `set_volume` and `step_volume`, each taking the player
+/// and a number, and `sys.mpris.watch_position(bool)`, which queue the control and record the
+/// request in `outbox` for the module to hand on.
+///
+/// # Errors
+///
+/// Returns `mlua::Error` if the `sys` table is missing or a function cannot be set.
+pub(super) fn register_sys_mpris(lua: &Lua, outbox: &MprisOutbox) -> mlua::Result<()> {
+    let table = lua.create_table()?;
+    for (name, command) in VALUE_VERBS {
+        let queue = outbox.clone();
+        let function = lua.create_function(move |_, (player, value): (String, f64)| {
+            queue.push(player, command(MprisNumber::new(value)));
+            Ok(())
+        })?;
+        table.set(name, function)?;
+    }
+    let record = outbox.clone();
+    table.set(
+        "watch_position",
+        lua.create_function(move |_, watching: bool| {
+            record.watch(watching.into());
+            Ok(())
+        })?,
+    )?;
+    lua.globals().get::<mlua::Table>("sys")?.set("mpris", table)
 }
 
 /// Adds `sys.metrics.watch_processes(bool)`, which records in `outbox` whether the script wants

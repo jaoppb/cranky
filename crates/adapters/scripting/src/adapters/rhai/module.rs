@@ -3,10 +3,12 @@ use super::api::register_rhai_cranky_api;
 use super::dsl_bar::register_rhai_bar;
 use super::dsl_brightness::register_rhai_brightness;
 use super::dsl_metrics::register_rhai_metrics;
+use super::dsl_mpris::register_rhai_mpris;
 use super::dsl_time::register_rhai_time;
 use super::helpers::create_initial_scope;
 use crate::adapters::shared::bar_command::BarOutbox;
 use crate::adapters::shared::brightness::BrightnessOutbox;
+use crate::adapters::shared::mpris::MprisOutbox;
 use crate::adapters::shared::process_watch::ProcessWatchOutbox;
 use crate::adapters::shared::script_time::ScriptTime;
 use crate::ports::ModuleError;
@@ -32,6 +34,8 @@ pub struct RhaiModule {
     pub(super) brightness_outbox: BrightnessOutbox,
     /// The `sys.metrics.watch_processes` call the actor has not taken yet.
     pub(super) process_watch: ProcessWatchOutbox,
+    /// The controls `sys.mpris` queued and its position watch, which the actor has not taken yet.
+    pub(super) mpris: MprisOutbox,
     /// The time `sys.time.format` writes.
     pub(super) time: ScriptTime,
     pub(crate) cached_subs: Vec<SignalKind>,
@@ -46,6 +50,7 @@ struct Outboxes {
     bar: BarOutbox,
     brightness: BrightnessOutbox,
     process_watch: ProcessWatchOutbox,
+    mpris: MprisOutbox,
     time: ScriptTime,
 }
 
@@ -57,6 +62,7 @@ fn engine_with_api(outboxes: &Outboxes) -> Engine {
     register_rhai_bar(&mut engine, &outboxes.bar);
     register_rhai_brightness(&mut engine, &outboxes.brightness);
     register_rhai_metrics(&mut engine, &outboxes.process_watch);
+    register_rhai_mpris(&mut engine, &outboxes.mpris);
     register_rhai_time(&mut engine, &outboxes.time);
     engine
 }
@@ -104,6 +110,7 @@ impl RhaiModule {
             bar_outbox: outboxes.bar,
             brightness_outbox: outboxes.brightness,
             process_watch: outboxes.process_watch,
+            mpris: outboxes.mpris,
             time: outboxes.time,
             cached_subs: Vec::new(),
             cached_dbus_subs: Vec::new(),

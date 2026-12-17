@@ -12,7 +12,6 @@ pub(crate) fn register_rhai_cranky_api(engine: &mut Engine) {
     register_rhai_ui_elements(engine);
     register_rhai_ui_actions(engine);
     super::dsl_hyprland::register_rhai_hyprland(engine);
-    super::dsl_mpris::register_rhai_mpris(engine);
     register_rhai_sys(engine);
 
     // Standalone exec for backwards compatibility

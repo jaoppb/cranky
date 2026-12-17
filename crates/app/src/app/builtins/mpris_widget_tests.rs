@@ -11,8 +11,8 @@ use cranky_events::state::mpris::{
     TrackName,
 };
 use cranky_module_runtime::ports::{AnyModulePort, BarView, RenderContext, ScriptArgs, ScriptCtx};
-use cranky_primitives::{BarName, Edge, FunctionName, ModuleOptions, MonitorId};
-use cranky_render::vdom::domain::{UiAction, VNode};
+use cranky_primitives::{BarName, DynamicValue, Edge, FunctionName, ModuleOptions, MonitorId};
+use cranky_render::vdom::domain::{UiAction, VNode, VNodeKind};
 use std::collections::HashMap;
 
 /// The bus name of the one player of the test hub.
@@ -429,5 +429,198 @@ fn test_the_mpris_widget_builds_no_exec_action() {
             let tree = render_mpris(engine, &hub, &bar);
             assert!(!has_exec(&tree), "{engine} {:?}", bar.edge());
         }
+    }
+}
+
+/// Calls `function` of `module` as a click on `monitor`.
+fn click_function(module: &mut dyn AnyModulePort, function: &str, monitor: &str) {
+    cycle_on(module, function, monitor);
+}
+
+/// The mpris popup `module` renders on `monitor` in `bar`: the instance and `player` option of
+/// the `mpris_popup` it embeds, if it embeds one.
+fn popup_player(module: &dyn AnyModulePort, bar: &BarView, monitor: &str) -> Option<String> {
+    let monitor = MonitorId::new(monitor);
+    let tree = module.render(&RenderContext::new(&monitor, bar));
+    let popup = tree.popup()?;
+    let VNodeKind::Module {
+        name,
+        instance_id,
+        options,
+    } = popup.content().kind()
+    else {
+        panic!("a module in the popup: {:?}", popup.content());
+    };
+    assert_eq!(name.as_str(), "mpris_popup");
+    let instance = instance_id.as_ref()?.as_str().to_string();
+    let player = options.get("player").cloned();
+    assert_eq!(
+        player,
+        Some(DynamicValue::from(instance.as_str())),
+        "the instance is the player"
+    );
+    Some(instance)
+}
+
+/// A click on the track text opens the popup on that monitor only, of the player that monitor
+/// shows, and a second click closes it.
+#[test]
+fn test_clicking_the_track_toggles_the_popup_on_that_monitor_only_lua_and_rhai() {
+    let top = top_bar();
+    let hub = hub_with_players(&["a", "b"], Some("a"));
+    for engine in ["lua", "rhai"] {
+        let mut module = mpris_over(engine, &top, &hub);
+        assert_eq!(
+            popup_player(module.as_ref(), &top, "DP-1"),
+            None,
+            "{engine}"
+        );
+
+        click_function(module.as_mut(), "toggle_popup", "DP-1");
+        let open = popup_player(module.as_ref(), &top, "DP-1");
+        assert_eq!(open.as_deref(), Some("org.a"), "{engine}");
+        assert_eq!(
+            popup_player(module.as_ref(), &top, "DP-2"),
+            None,
+            "{engine}"
+        );
+
+        click_function(module.as_mut(), "toggle_popup", "DP-1");
+        assert_eq!(
+            popup_player(module.as_ref(), &top, "DP-1"),
+            None,
+            "{engine}"
+        );
+    }
+}
+
+/// The track text is what a click on the widget toggles the popup from, and it keeps its tooltip.
+#[test]
+fn test_the_track_text_calls_toggle_popup_and_keeps_its_tooltip_lua_and_rhai() {
+    let top = top_bar();
+    let hub = hub_with_players(&["a"], Some("a"));
+    for engine in ["lua", "rhai"] {
+        let module = mpris_over(engine, &top, &hub);
+        let tree = render_in_bar(module.as_ref(), &top);
+        let track = tree.children().last().expect("the track text");
+        assert!(
+            format!("{:?}", track.class_names()).contains("track-info"),
+            "{engine}"
+        );
+        assert!(track.tooltip().is_some(), "{engine}");
+        let Some(UiAction::ScriptCall(call)) = left_action(track) else {
+            panic!("{engine}: a script call");
+        };
+        assert!(format!("{call:?}").contains("toggle_popup"), "{engine}");
+    }
+}
+
+/// The popup follows the player its monitor shows when the player is cycled.
+#[test]
+fn test_the_popup_follows_a_cycle_lua_and_rhai() {
+    let top = top_bar();
+    let hub = hub_with_players(&["a", "b"], Some("a"));
+    for engine in ["lua", "rhai"] {
+        let mut module = mpris_over(engine, &top, &hub);
+        click_function(module.as_mut(), "toggle_popup", "DP-1");
+        click_function(module.as_mut(), "cycle_next", "DP-1");
+        let open = popup_player(module.as_ref(), &top, "DP-1");
+        assert_eq!(open.as_deref(), Some("org.b"), "{engine}");
+    }
+}
+
+/// Dismissing the popup closes it on that monitor only.
+#[test]
+fn test_dismissing_the_popup_closes_it_on_that_monitor_lua_and_rhai() {
+    let top = top_bar();
+    let hub = hub_with_players(&["a"], Some("a"));
+    for engine in ["lua", "rhai"] {
+        let mut module = mpris_over(engine, &top, &hub);
+        click_function(module.as_mut(), "toggle_popup", "DP-1");
+        click_function(module.as_mut(), "toggle_popup", "DP-2");
+        click_function(module.as_mut(), "on_popup_dismiss", "DP-1");
+        assert_eq!(
+            popup_player(module.as_ref(), &top, "DP-1"),
+            None,
+            "{engine}"
+        );
+        assert!(
+            popup_player(module.as_ref(), &top, "DP-2").is_some(),
+            "{engine}"
+        );
+    }
+}
+
+/// In a vertical bar a right click on the icon toggles the popup, and a left click still plays or
+/// pauses.
+#[test]
+fn test_the_vertical_icon_opens_the_popup_on_a_right_click_lua_and_rhai() {
+    let hub = hub_with_player(PlaybackStatus::Playing);
+    let bar = vertical_bar(Edge::Left);
+    for engine in ["lua", "rhai"] {
+        let mut module = mpris_over(engine, &bar, &hub);
+        let tree = render_in_bar(module.as_ref(), &bar);
+        let [button] = tree.children() else {
+            panic!("{engine}: one button");
+        };
+        let expected = MprisControl::new(PlayerName::new(BUS_NAME), MprisCommand::PlayPause);
+        assert_eq!(left_click_control(button), expected, "{engine}");
+        let right = button
+            .on_click()
+            .and_then(|handlers| handlers.get(PointerButton::Right));
+        let Some(UiAction::ScriptCall(call)) = right else {
+            panic!("{engine}: a script call on a right click");
+        };
+        assert!(format!("{call:?}").contains("toggle_popup"), "{engine}");
+
+        click_function(module.as_mut(), "toggle_popup", "DP-1");
+        assert_eq!(
+            popup_player(module.as_ref(), &bar, "DP-1").as_deref(),
+            Some(BUS_NAME),
+            "{engine}"
+        );
+    }
+}
+
+/// No popup is drawn while no player is shown, though the monitor asked for it.
+#[test]
+fn test_no_player_means_no_popup_lua_and_rhai() {
+    let top = top_bar();
+    let hub = SignalHub::new(Config::default());
+    for engine in ["lua", "rhai"] {
+        let mut module = mpris_over(engine, &top, &hub);
+        click_function(module.as_mut(), "toggle_popup", "DP-1");
+        assert_eq!(
+            popup_player(module.as_ref(), &top, "DP-1"),
+            None,
+            "{engine}"
+        );
+    }
+}
+
+/// The position watch `module` leaves after `function` is clicked on `monitor`.
+fn watch_after(
+    module: &mut dyn AnyModulePort,
+    function: &str,
+    monitor: &str,
+) -> Option<cranky_events::signals::PositionWatch> {
+    click_function(module, function, monitor);
+    module.take_position_watch()
+}
+
+/// The positions are polled only while some monitor shows the popup.
+#[test]
+fn test_the_position_is_watched_only_while_a_popup_is_open_lua_and_rhai() {
+    use cranky_events::signals::PositionWatch::{Start, Stop};
+    let top = top_bar();
+    let hub = hub_with_players(&["a"], Some("a"));
+    for engine in ["lua", "rhai"] {
+        let mut module = mpris_over(engine, &top, &hub);
+        assert_eq!(module.take_position_watch(), None, "{engine}");
+        let module = module.as_mut();
+        assert_eq!(watch_after(module, "toggle_popup", "DP-1"), Some(Start));
+        assert_eq!(watch_after(module, "toggle_popup", "DP-2"), Some(Start));
+        assert_eq!(watch_after(module, "on_popup_dismiss", "DP-1"), Some(Start));
+        assert_eq!(watch_after(module, "toggle_popup", "DP-2"), Some(Stop));
     }
 }

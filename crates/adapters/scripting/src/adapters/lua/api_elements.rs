@@ -8,7 +8,8 @@ use super::parser_props::{
     parse_common_props, parse_image_data_and_size, parse_panel_spec, parse_popup_spec,
 };
 use crate::adapters::shared::bar_command::{MonitorOption, command_from};
-use cranky_events::state::mpris::{MprisCommand, MprisControl, PlayerName};
+use crate::adapters::shared::mpris::VALUE_VERBS;
+use cranky_events::state::mpris::{MprisCommand, MprisControl, MprisNumber, PlayerName};
 use cranky_events::state::workspaces::HyprlandDispatch;
 use cranky_render::vdom::domain::{ImageContent, VNode};
 use mlua::{Lua, LuaSerdeExt};
@@ -59,7 +60,8 @@ fn hyprland_action(lua: &Lua, dispatch: &HyprlandDispatch) -> mlua::Result<mlua:
     Ok(table)
 }
 
-/// `ui.action.mpris`: `play_pause(player)`, `next`, `previous`, `play`, `pause` and `stop`, the
+/// `ui.action.mpris`: `play_pause(player)`, `next`, `previous`, `play`, `pause` and `stop`, and
+/// `seek`, `set_position`, `set_volume` and `step_volume` with a number after the player, the
 /// actions asking a media player over D-Bus, never through a shell.
 fn create_mpris_action_table(lua: &Lua) -> mlua::Result<mlua::Table> {
     let table = lua.create_table()?;
@@ -69,10 +71,17 @@ fn create_mpris_action_table(lua: &Lua) -> mlua::Result<mlua::Table> {
         };
         table.set(name, lua.create_function(function)?)?;
     }
+    for (name, command) in VALUE_VERBS {
+        let function = move |lua: &Lua, (player, value): (String, f64)| {
+            let command = command(MprisNumber::new(value));
+            mpris_action(lua, &MprisControl::new(PlayerName::new(player), command))
+        };
+        table.set(name, lua.create_function(function)?)?;
+    }
     Ok(table)
 }
 
-/// The `ui.action.mpris` verbs and the command each one sends.
+/// The `ui.action.mpris` verbs without a number and the command each one sends.
 const MPRIS_VERBS: [(&str, MprisCommand); 6] = [
     ("play_pause", MprisCommand::PlayPause),
     ("next", MprisCommand::Next),
