@@ -238,6 +238,8 @@ mod calendar_widget_tests;
 #[cfg(test)]
 mod clock_widget_tests;
 #[cfg(test)]
+mod metrics_popup_layout_tests;
+#[cfg(test)]
 mod metrics_popup_widget_tests;
 #[cfg(test)]
 mod metrics_widget_tests;

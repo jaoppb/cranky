@@ -6,6 +6,10 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+### Changed
+
+- The metrics popup is a 2x2 grid of cards (CPU, Memory & Disks, Processes, Network & Sensors), so it fits a 1280x720 output: the per-core bars sit two to a row (four above 16 cores), the RAM, swap and disk bars line up in fixed columns, mount paths longer than 14 characters and process names longer than 16 are shortened with `…` at a character, processes get `PID` / `Name` / `CPU` / `MEM` headings and a `by CPU` / `by MEM` toggle, sensors turn yellow from 70 °C and red from 85 °C (158 / 185 °F), and the popup's border is the bar's, with its gradient on the focused monitor. A card with no data is left out (#428).
+
 ### Fixed
 
 - The Lua MPRIS widget shortens a long track at a character, not at a byte, so a track with a non-ASCII artist or title (or the ` — ` it adds itself) is no longer cut inside a character and shown blank, and the vertical Lua workspace widget shows a whole first character for a special workspace whose name starts with a non-ASCII letter, as Rhai does (#367).

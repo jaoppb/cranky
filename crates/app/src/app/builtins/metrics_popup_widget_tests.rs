@@ -9,10 +9,10 @@ use cranky_module_runtime::ports::{AnyModulePort, ScriptArgs, ScriptCtx};
 use cranky_primitives::{FunctionName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::{NodeTag, VNodeKind};
 
-const ENGINES: [&str; 2] = ["lua", "rhai"];
+pub(super) const ENGINES: [&str; 2] = ["lua", "rhai"];
 
 /// A state read from the default one with the fields of `changes` replaced.
-fn state_with(changes: &serde_json::Value) -> MetricsState {
+pub(super) fn state_with(changes: &serde_json::Value) -> MetricsState {
     let mut json = serde_json::to_value(MetricsState::default()).unwrap();
     for (key, value) in changes.as_object().unwrap() {
         json[key] = value.clone();
@@ -21,7 +21,7 @@ fn state_with(changes: &serde_json::Value) -> MetricsState {
 }
 
 /// The built-in `name` for `engine`, refreshed with `state`.
-fn module_with(name: &str, engine: &str, state: MetricsState) -> Box<dyn AnyModulePort> {
+pub(super) fn module_with(name: &str, engine: &str, state: MetricsState) -> Box<dyn AnyModulePort> {
     let env = get_test_env();
     let mut module = init_builtin(&env, (name, engine), ModuleOptions::default());
     let hub = SignalHub::new(Config::default());
@@ -132,7 +132,7 @@ fn dashboard(engine: &str, state: MetricsState, calls: &[&str]) -> Vec<String> {
 }
 
 /// A state with two cores, memory, a swap, two processes and every device list filled.
-fn busy_state(process_sort: &str) -> MetricsState {
+pub(super) fn busy_state(process_sort: &str) -> MetricsState {
     let config = serde_json::json!({ "temperature": "celsius", "process_sort": process_sort });
     state_with(&serde_json::json!({
         "cpu_usage": 25.0,
@@ -155,8 +155,9 @@ fn busy_state(process_sort: &str) -> MetricsState {
     }))
 }
 
-/// What the dashboard shows for `busy_state`, text by text, sorted by CPU.
-const BUSY_DASHBOARD: [&str; 30] = [
+/// What the dashboard shows for `busy_state`, text by text, sorted by CPU: the CPU card, the
+/// Memory and Disks card, the Processes card, then the Network and Sensors card.
+const BUSY_DASHBOARD: [&str; 35] = [
     "CPU",
     "All",
     "25%",
@@ -169,7 +170,15 @@ const BUSY_DASHBOARD: [&str; 30] = [
     "1.0 KB / 2.0 KB",
     "SWP",
     "512.0 B / 1.0 KB",
-    "Processes (sorted by CPU)",
+    "Disks",
+    "/",
+    "250.0 B / 1000.0 B",
+    "Processes",
+    "by CPU",
+    "PID",
+    "Name",
+    "CPU",
+    "MEM",
     "7",
     "busy",
     "80.0%",
@@ -178,9 +187,6 @@ const BUSY_DASHBOARD: [&str; 30] = [
     "big",
     "5.0%",
     "4.0 KB",
-    "Disks",
-    "/",
-    "250.0 B / 1000.0 B",
     "Network",
     "wlan0",
     "▼1.5 KB/s ▲200.0 B/s",
@@ -200,27 +206,32 @@ fn test_the_dashboard_lists_cpu_memory_processes_and_devices_lua_and_rhai() {
     }
 }
 
+/// The toggle text and the PID of the first process of `texts`, right after the `MEM` heading.
+fn sort_and_first_pid(texts: &[String]) -> (String, String) {
+    let after = |label: &str| {
+        texts
+            .iter()
+            .skip_while(|text| *text != label)
+            .nth(1)
+            .unwrap()
+            .clone()
+    };
+    (after("Processes"), after("MEM"))
+}
+
 #[test]
 fn test_the_sort_toggle_switches_between_cpu_and_memory_lua_and_rhai() {
     for engine in ENGINES {
         let by_memory = dashboard(engine, busy_state("cpu"), &["toggle_sort"]);
-        let header = by_memory
-            .iter()
-            .position(|text| text.starts_with("Processes"))
-            .unwrap();
         assert_eq!(
-            by_memory.get(header),
-            Some(&"Processes (sorted by MEM)".to_string())
-        );
-        assert_eq!(
-            by_memory.get(header + 1).map(String::as_str),
-            Some("9"),
+            sort_and_first_pid(&by_memory),
+            ("by MEM".to_string(), "9".to_string()),
             "{engine}"
         );
         let back = dashboard(engine, busy_state("cpu"), &["toggle_sort", "toggle_sort"]);
         assert_eq!(
-            back.get(header + 1).map(String::as_str),
-            Some("7"),
+            sort_and_first_pid(&back),
+            ("by CPU".to_string(), "7".to_string()),
             "{engine}"
         );
     }
@@ -230,15 +241,9 @@ fn test_the_sort_toggle_switches_between_cpu_and_memory_lua_and_rhai() {
 fn test_process_sort_in_the_config_picks_the_first_view_lua_and_rhai() {
     for engine in ENGINES {
         let texts = dashboard(engine, busy_state("memory"), &[]);
-        assert!(
-            texts.contains(&"Processes (sorted by MEM)".to_string()),
-            "{engine}"
-        );
+        assert_eq!(sort_and_first_pid(&texts).0, "by MEM", "{engine}");
         let toggled = dashboard(engine, busy_state("memory"), &["toggle_sort"]);
-        assert!(
-            toggled.contains(&"Processes (sorted by CPU)".to_string()),
-            "{engine}"
-        );
+        assert_eq!(sort_and_first_pid(&toggled).0, "by CPU", "{engine}");
     }
 }
 
