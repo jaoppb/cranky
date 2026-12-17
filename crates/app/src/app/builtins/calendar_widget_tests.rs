@@ -3,7 +3,8 @@
 
 use super::tests::{get_test_env, init_builtin, refresh_time, render_on};
 use super::*;
-use cranky_primitives::{BarName, FunctionName, ModuleOptions};
+use cranky_module_runtime::ports::{ScriptArgs, ScriptCtx};
+use cranky_primitives::{BarName, FunctionName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::styling_bridge::StylePass;
 use cranky_render::vdom::domain::{NodeTag, VNode};
 use cranky_test_utils::TestHome;
@@ -390,9 +391,18 @@ fn calendar_for(env: &TestHome, engine_name: &str, case: &CalendarCase) -> VNode
         "next_month"
     };
     for _ in 0..case.months_forward.unsigned_abs() {
-        cal.call_function(&FunctionName::new(function)).unwrap();
+        call_on(cal.as_mut(), function, Some("DP-1"));
     }
     render_on(cal.as_ref(), "DP-1")
+}
+
+/// Calls the calendar function `function` as a click on `monitor` (none for a click that names
+/// no monitor).
+fn call_on(cal: &mut dyn AnyModulePort, function: &str, monitor: Option<&str>) {
+    let monitor = monitor.map(MonitorId::new);
+    let args = ScriptArgs::new(ScriptCtx::click(monitor.as_ref()), &[]);
+    cal.call_function_with_args(&FunctionName::new(function), &args)
+        .unwrap();
 }
 
 /// The `(text, is today)` of every cell of the day grid of the calendar `root`.
@@ -482,5 +492,83 @@ fn test_calendar_renders_expected_months_lua_and_rhai() {
         for case in CASES {
             assert_case(&calendar_for(&env, engine_name, case), case, engine_name);
         }
+    }
+}
+
+/// Paging on one monitor leaves the month of another unchanged, and `reset_today` brings back
+/// only the monitor it was called for, in both script engines.
+#[test]
+fn test_calendar_pages_each_monitor_on_its_own_lua_and_rhai() {
+    let env = get_test_env();
+    for engine_name in ["lua", "rhai"] {
+        let mut cal = init_builtin(&env, ("calendar", engine_name), ModuleOptions::default());
+        // 2026-09-16T12:00:00Z
+        refresh_time(cal.as_mut(), 1_789_473_600);
+        let title = |cal: &dyn AnyModulePort, monitor| title_of(&render_on(cal, monitor));
+
+        call_on(cal.as_mut(), "prev_month", Some("DP-1"));
+        call_on(cal.as_mut(), "prev_month", Some("DP-1"));
+        call_on(cal.as_mut(), "next_month", Some("DP-2"));
+        assert_eq!(title(cal.as_ref(), "DP-1"), "July 2026", "{engine_name}");
+        assert_eq!(title(cal.as_ref(), "DP-2"), "October 2026", "{engine_name}");
+        assert_eq!(
+            title(cal.as_ref(), "HDMI-1"),
+            "September 2026",
+            "{engine_name}"
+        );
+
+        call_on(cal.as_mut(), "reset_today", Some("DP-1"));
+        assert_eq!(
+            title(cal.as_ref(), "DP-1"),
+            "September 2026",
+            "{engine_name}"
+        );
+        assert_eq!(title(cal.as_ref(), "DP-2"), "October 2026", "{engine_name}");
+    }
+}
+
+/// A click that names no monitor pages nothing, and a monitor that never paged follows the
+/// time signal.
+#[test]
+fn test_calendar_ignores_a_click_without_a_monitor_lua_and_rhai() {
+    let env = get_test_env();
+    for engine_name in ["lua", "rhai"] {
+        let mut cal = init_builtin(&env, ("calendar", engine_name), ModuleOptions::default());
+        refresh_time(cal.as_mut(), 1_789_473_600);
+        call_on(cal.as_mut(), "next_month", None);
+        call_on(cal.as_mut(), "reset_today", None);
+        assert_eq!(
+            title_of(&render_on(cal.as_ref(), "DP-1")),
+            "September 2026",
+            "{engine_name}"
+        );
+        // 2026-10-16T12:00:00Z: a monitor that never paged moves on with the time.
+        refresh_time(cal.as_mut(), 1_792_152_000);
+        assert_eq!(
+            title_of(&render_on(cal.as_ref(), "DP-1")),
+            "October 2026",
+            "{engine_name}"
+        );
+    }
+}
+
+/// Before the first time signal the calendar shows the system's current month and highlights
+/// today, whatever the date.
+#[test]
+fn test_calendar_shows_today_before_the_first_time_signal_lua_and_rhai() {
+    let env = get_test_env();
+    for engine_name in ["lua", "rhai"] {
+        let mut cal = init_builtin(&env, ("calendar", engine_name), ModuleOptions::default());
+        let now = cranky_time::Clock::new().now();
+        let root = render_on(cal.as_ref(), "DP-1");
+        assert_eq!(title_of(&root), now.format("%B %Y"), "{engine_name}");
+        let today: Vec<String> = day_cells(&root)
+            .into_iter()
+            .filter_map(|(text, is_today)| is_today.then_some(text))
+            .collect();
+        assert_eq!(today, [now.format("%-d")], "{engine_name}");
+
+        call_on(cal.as_mut(), "next_month", Some("DP-1"));
+        assert_ne!(title_of(&render_on(cal.as_ref(), "DP-1")), title_of(&root));
     }
 }

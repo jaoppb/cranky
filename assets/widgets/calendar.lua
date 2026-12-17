@@ -1,9 +1,6 @@
 local first_day_of_week = "sunday"
-local today_year = 0
-local today_month = 0
-local today_day = 0
-local view_year = 0
-local view_month = 0
+-- The month paged to, by monitor key. A monitor with no entry shows today's month.
+local views = {}
 
 local month_names = {
 	"January",
@@ -56,43 +53,66 @@ function metadata()
 	}
 end
 
-function prev_month(_)
-	view_month = view_month - 1
-	if view_month < 1 then
-		view_month = 12
-		view_year = view_year - 1
+local function monitor_key(mon)
+	if type(mon) == "string" then
+		return mon
+	elseif type(mon) == "table" or type(mon) == "userdata" then
+		return mon.name or mon.id or tostring(mon)
 	end
+	return nil
 end
 
-function next_month(_)
-	view_month = view_month + 1
-	if view_month > 12 then
-		view_month = 1
-		view_year = view_year + 1
+-- Today's year, month and day: the latest time signal, else the system's time.
+local function today()
+	local year, month, day = string.match(sys.time.format("%Y %-m %-d"), "^(%d+) (%d+) (%d+)$")
+	return tonumber(year), tonumber(month), tonumber(day)
+end
+
+-- The month `key` shows: the one it paged to, else today's.
+local function view_of(key, today_year, today_month)
+	local view = key and views[key]
+	if view then
+		return view.year, view.month
 	end
+	return today_year, today_month
 end
 
-function reset_today(_)
-	view_year = today_year
-	view_month = today_month
+local function page(ctx, step)
+	local key = monitor_key(ctx.monitor)
+	if not key then
+		return
+	end
+	local today_year, today_month = today()
+	local year, month = view_of(key, today_year, today_month)
+	month = month + step
+	if month < 1 then
+		month = 12
+		year = year - 1
+	elseif month > 12 then
+		month = 1
+		year = year + 1
+	end
+	views[key] = { year = year, month = month }
 end
 
-function refresh()
-	local time = signals.time
-	if type(time) == "table" then
-		today_year, today_month, today_day = time.year, time.month, time.day
-		if view_year == 0 then
-			view_year = time.year
-			view_month = time.month
-		end
+function prev_month(ctx)
+	page(ctx, -1)
+end
+
+function next_month(ctx)
+	page(ctx, 1)
+end
+
+function reset_today(ctx)
+	local key = monitor_key(ctx.monitor)
+	if key then
+		views[key] = nil
 	end
 end
 
 function render(monitor)
-	if view_year == 0 then
-		view_year = 2026
-		view_month = 1
-	end
+	local today_year, today_month, today_day = today()
+	local view_year, view_month = view_of(monitor_key(monitor), today_year, today_month)
 
 	-- Header with navigation buttons and month/year title
 	local header_node = ui.flex({
