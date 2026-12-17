@@ -19,7 +19,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 ### Changed
 
 - The metrics popup is a 2x2 grid of cards (CPU, Memory & Disks, Processes, Network & Sensors), so it fits a 1280x720 output: the per-core bars sit two to a row (four above 16 cores), the RAM, swap and disk bars line up in fixed columns, mount paths longer than 14 characters and process names longer than 16 are shortened with `…` at a character, processes get `PID` / `Name` / `CPU` / `MEM` headings and a `by CPU` / `by MEM` toggle, sensors turn yellow from 70 °C and red from 85 °C (158 / 185 °F), and the popup's border is the bar's, with its gradient on the focused monitor. A card with no data is left out (#428).
-- The built-in MPRIS widget controls players over D-Bus and no longer needs `playerctl` installed. Its Lua `create_button` takes an action (`ui.action.call(...)`, `ui.action.mpris.*(...)`) instead of a command string it told apart by a `playerctl` prefix, which matters to anyone who copied the widget (#376).
+- **Breaking:** the built-in MPRIS widget controls players over D-Bus and no longer needs `playerctl` installed. Its Lua `create_button` takes an action (`ui.action.call(...)`, `ui.action.mpris.*(...)`) instead of a command string it told apart by a `playerctl` prefix, which matters to anyone who copied the widget (#376).
 - The built-in `mpris` widget opens a popup, per monitor, from its track text (a right click on the icon in a vertical bar), with the track, a seek slider, the transport buttons and a volume slider (#445).
 
 ### Fixed
