@@ -133,6 +133,7 @@ impl PointerAction {
             }),
             UiAction::Exec(cmd_str) => Self::SendUi(UiCommand::Exec(cmd_str.clone())),
             UiAction::Hyprland(dispatch) => Self::SendUi(UiCommand::Hyprland(dispatch.clone())),
+            UiAction::Mpris(control) => Self::SendUi(UiCommand::Mpris(control.clone())),
             UiAction::Bar(command) => Self::SendBar(
                 command
                     .clone()
@@ -437,6 +438,18 @@ mod tests_actions {
             Position::new(1, 2),
         );
         assert_eq!(action, PointerAction::SendUi(UiCommand::Hyprland(dispatch)));
+    }
+
+    #[test]
+    fn an_mpris_action_is_sent_to_the_app_with_its_control_untouched() {
+        use cranky_events::state::mpris::{MprisCommand, MprisControl, PlayerName};
+        let control = MprisControl::new(PlayerName::new("a b\""), MprisCommand::Next);
+        let action = PointerAction::for_ui_action(
+            &UiAction::Mpris(control.clone()),
+            &MonitorId::new("DP-1"),
+            Position::new(1, 2),
+        );
+        assert_eq!(action, PointerAction::SendUi(UiCommand::Mpris(control)));
     }
 
     #[test]

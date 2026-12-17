@@ -52,6 +52,11 @@ impl AdapterSupervisor {
         &self.app_env
     }
 
+    /// The shared session and system bus connection the D-Bus adapters and controls use.
+    pub(crate) const fn dbus_conn(&self) -> &Arc<dyn DbusConnectionPort> {
+        &self.dbus_conn
+    }
+
     /// Marks `kind` as already running at boot, so a later `ensure` for the
     /// same kind is a no-op instead of starting a second watcher.
     pub(crate) fn mark_started(&mut self, kind: SignalKind) {

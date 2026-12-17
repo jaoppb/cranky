@@ -809,6 +809,7 @@ dependencies = [
  "cranky-dbus",
  "cranky-events",
  "cranky-test-utils",
+ "thiserror 2.0.21",
  "tokio",
  "tokio-stream",
  "tracing",

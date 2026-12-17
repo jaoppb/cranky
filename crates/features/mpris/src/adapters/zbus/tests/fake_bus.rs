@@ -35,6 +35,10 @@ pub(super) struct FakeBus {
     pub(super) watched: Mutex<Vec<String>>,
     /// Every `NameOwnerChanged` subscription, by bus.
     pub(super) name_watches: Mutex<Vec<BusType>>,
+    /// Every `call_method`, as `bus destination path` and the debug form of the method.
+    pub(super) calls: Mutex<Vec<String>>,
+    /// The bus names a method call reaches; a call to any other name fails.
+    pub(super) callable: Vec<String>,
 }
 
 impl FakeBus {
@@ -73,9 +77,20 @@ impl DbusConnectionPort for FakeBus {
     async fn call_method(
         &self,
         object: &BusObject,
-        _method: &QualifiedMember,
+        method: &QualifiedMember,
     ) -> Result<DBusValue, DbusConnectionError> {
-        Err(DbusConnectionError::NotInitialized(object.bus()))
+        let call = format!("{} {method:?}", describe(object));
+        self.calls.lock().unwrap().push(call);
+        let reachable = self
+            .callable
+            .iter()
+            .any(|name| name == object.destination().as_str());
+        if reachable {
+            return Ok(DBusValue::Null);
+        }
+        Err(DbusConnectionError::MethodCallFailed(
+            "no such player".into(),
+        ))
     }
 
     async fn get_all_properties(

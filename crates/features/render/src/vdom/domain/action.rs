@@ -26,6 +26,8 @@ pub enum UiAction {
     Bar(BarCommand),
     /// Sends a dispatcher to Hyprland's command socket, as `ui.action.hyprland` builds it.
     Hyprland(cranky_events::state::workspaces::HyprlandDispatch),
+    /// Asks a media player to play, pause or change track, as `ui.action.mpris` builds it.
+    Mpris(cranky_events::state::mpris::MprisControl),
 }
 
 /// What a script does to a bar: show it, hide it, or flip it.
@@ -108,6 +110,8 @@ pub enum UiCommand {
     Exec(String),
     /// Sends a dispatcher to Hyprland.
     Hyprland(cranky_events::state::workspaces::HyprlandDispatch),
+    /// Sends a control to a media player.
+    Mpris(cranky_events::state::mpris::MprisControl),
     /// Performs an action on a tray item.
     SystrayAction {
         /// The item the action is for.

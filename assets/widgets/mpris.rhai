@@ -169,7 +169,7 @@ fn render(monitor) {
             children: [
                 ui.flex(#{
                     class: "btn-play",
-                    on_click: ui.action.exec("playerctl --player=" + bus_name + " play-pause"),
+                    on_click: ui.action.mpris.play_pause(bus_name),
                     tooltip: info_tooltip,
                     children: [ ui.text(#{ text: icon }) ]
                 })
@@ -186,17 +186,17 @@ fn render(monitor) {
     }
 
     // Prev Track button
-    children.push(create_button(ui, "󰒮", ui.action.exec("playerctl --player=" + bus_name + " previous"), "Previous Track", "btn-prev"));
+    children.push(create_button(ui, "󰒮", ui.action.mpris.previous(bus_name), "Previous Track", "btn-prev"));
 
     // Play/Pause button
     let status_icon = "󰐊";
     if is_playing { status_icon = "󰏤"; }
     let play_pause_ttip = "Play";
     if is_playing { play_pause_ttip = "Pause"; }
-    children.push(create_button(ui, status_icon, ui.action.exec("playerctl --player=" + bus_name + " play-pause"), play_pause_ttip, "btn-play"));
+    children.push(create_button(ui, status_icon, ui.action.mpris.play_pause(bus_name), play_pause_ttip, "btn-play"));
 
     // Next Track button
-    children.push(create_button(ui, "󰒭", ui.action.exec("playerctl --player=" + bus_name + " next"), "Next Track", "btn-next"));
+    children.push(create_button(ui, "󰒭", ui.action.mpris.next(bus_name), "Next Track", "btn-next"));
 
     // Player cycling: right arrow
     if player_list.len() > 1 {

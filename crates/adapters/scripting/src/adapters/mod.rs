@@ -10,6 +10,8 @@ mod ctx_parity_tests;
 mod hyprland_parity_tests;
 pub mod lua;
 #[cfg(test)]
+mod mpris_parity_tests;
+#[cfg(test)]
 mod parity_tests;
 #[cfg(test)]
 mod process_watch_parity_tests;

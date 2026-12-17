@@ -559,6 +559,7 @@ impl<
             match cmd {
                 bar @ (UiCommand::HideBar(_) | UiCommand::Bar { .. }) => bar_commands.push(bar),
                 UiCommand::Hyprland(dispatch) => self.dispatch_to_hyprland(dispatch),
+                UiCommand::Mpris(control) => self.control_mpris(control),
                 other => Self::apply_ui_command(other, sni).await,
             }
             next = self.ui_rx.try_recv().ok();
@@ -571,7 +572,10 @@ impl<
     async fn apply_ui_command(cmd: UiCommand, sni: &impl cranky_systray::ports::SniPort) {
         match cmd {
             UiCommand::Exec(cmd_str) => Self::exec_in_shell(cmd_str),
-            UiCommand::HideBar(_) | UiCommand::Bar { .. } | UiCommand::Hyprland(_) => {}
+            UiCommand::HideBar(_)
+            | UiCommand::Bar { .. }
+            | UiCommand::Hyprland(_)
+            | UiCommand::Mpris(_) => {}
             UiCommand::SystrayAction { id, action, pos } => {
                 log_systray_requested(&id, &action, pos);
                 let call = cranky_events::state::systray::SystrayActionCall::new(action, pos);
@@ -589,6 +593,17 @@ impl<
         };
         let app_env = std::sync::Arc::clone(supervisor.app_env());
         tokio::task::spawn_blocking(move || dispatch_and_log(&dispatch, &app_env));
+    }
+
+    /// Sends `control` to its media player over the shared D-Bus connection in a task of its own,
+    /// without waiting for it; a failure is logged.
+    fn control_mpris(&self, control: cranky_events::state::mpris::MprisControl) {
+        let Some(supervisor) = self.adapter_supervisor.as_ref() else {
+            log_mpris_unavailable(&control);
+            return;
+        };
+        let conn = std::sync::Arc::clone(supervisor.dbus_conn());
+        tokio::spawn(control_and_log(conn, control));
     }
 
     /// Starts `sh -c cmd_str` without waiting for it.
@@ -943,6 +958,33 @@ fn dispatch_and_log(
     if let Err(error) = cranky_workspaces::adapters::dispatch::dispatch(dispatch, app_env) {
         log_hyprland_dispatch_failed(dispatch, &error);
     }
+}
+
+/// Sends `control` to its player over `conn`, and logs a failure.
+async fn control_and_log(
+    conn: std::sync::Arc<dyn cranky_dbus::ports::DbusConnectionPort>,
+    control: cranky_events::state::mpris::MprisControl,
+) {
+    if let Err(error) = cranky_mpris::adapters::zbus::control::send(conn.as_ref(), &control).await {
+        log_mpris_control_failed(&control, &error);
+    }
+}
+
+/// Logs that `control` was dropped because the app has no D-Bus connection to send it on yet.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_mpris_unavailable(control: &cranky_events::state::mpris::MprisControl) {
+    tracing::warn!(?control, "MPRIS control dropped: adapters not started yet");
+}
+
+/// Logs that `control` did not reach its player.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_mpris_control_failed(
+    control: &cranky_events::state::mpris::MprisControl,
+    error: &cranky_mpris::adapters::zbus::control::MprisControlError,
+) {
+    tracing::warn!(?control, %error, "MPRIS control failed");
 }
 
 /// Logs that `dispatch` was dropped because the app has no environment to find Hyprland with yet.

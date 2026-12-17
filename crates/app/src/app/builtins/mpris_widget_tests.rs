@@ -7,7 +7,8 @@ use cranky_config::domain::Config;
 use cranky_events::core::PointerButton;
 use cranky_events::signals::SignalHub;
 use cranky_events::state::mpris::{
-    MprisState, PlaybackStatus, PlayerName, PlayerState, TrackArtist, TrackName,
+    MprisCommand, MprisControl, MprisState, PlaybackStatus, PlayerName, PlayerState, TrackArtist,
+    TrackName,
 };
 use cranky_module_runtime::ports::{AnyModulePort, BarView, RenderContext, ScriptArgs, ScriptCtx};
 use cranky_primitives::{BarName, Edge, FunctionName, ModuleOptions, MonitorId};
@@ -59,12 +60,12 @@ fn shape(tree: &VNode) -> String {
     )
 }
 
-/// The command a left click on `node` runs.
-fn left_click_command(node: &VNode) -> String {
+/// The control a left click on `node` sends to a player.
+fn left_click_control(node: &VNode) -> MprisControl {
     let handlers = node.on_click().expect("a click handler");
     match handlers.get(PointerButton::Left) {
-        Some(UiAction::Exec(command)) => command.clone(),
-        other => panic!("an exec action: {other:?}"),
+        Some(UiAction::Mpris(control)) => control.clone(),
+        other => panic!("an mpris action: {other:?}"),
     }
 }
 
@@ -76,8 +77,9 @@ fn assert_one_button_with_the_track(engine: &str, edge: Edge, hub: &SignalHub) {
         panic!("one button ({engine}, {edge:?}): {tree:?}")
     };
     assert_eq!(texts(button), ["󰏤"], "{engine} {edge:?}");
-    let command = left_click_command(button);
-    assert_eq!(command, format!("playerctl --player={BUS_NAME} play-pause"));
+    let control = left_click_control(button);
+    let expected = MprisControl::new(PlayerName::new(BUS_NAME), MprisCommand::PlayPause);
+    assert_eq!(control, expected, "{engine} {edge:?}");
     let tooltip = button.tooltip().expect("the track tooltip");
     let track = [
         "Title: Song",
@@ -158,25 +160,21 @@ fn hub_with_players(keys: &[&str], active: Option<&str>) -> SignalHub {
     hub
 }
 
-/// The `playerctl` target of the play/pause button of `tree`.
-fn play_pause_player(tree: &VNode) -> String {
-    let button = tree
-        .children()
+/// The button of `tree` whose classes include `class`.
+fn button_of<'tree>(tree: &'tree VNode, class: &str) -> &'tree VNode {
+    tree.children()
         .iter()
-        .find(|node| format!("{:?}", node.class_names()).contains("btn-play"))
-        .expect("a play/pause button");
-    left_click_command(button)
+        .find(|node| format!("{:?}", node.class_names()).contains(class))
+        .expect("a button with the class")
 }
 
 /// The player the play/pause button of `module` talks to on `monitor`.
 fn player_on(module: &dyn AnyModulePort, bar: &BarView, monitor: &str) -> String {
     let monitor = MonitorId::new(monitor);
     let tree = module.render(&RenderContext::new(&monitor, bar));
-    play_pause_player(&tree)
-        .strip_prefix("playerctl --player=")
-        .and_then(|rest| rest.strip_suffix(" play-pause"))
-        .expect("a playerctl command")
-        .to_string()
+    let control = left_click_control(button_of(&tree, "btn-play"));
+    assert_eq!(control.command(), MprisCommand::PlayPause);
+    control.player().as_str().to_string()
 }
 
 /// Clicks the cycle button `function` of `module` on `monitor`.
@@ -360,5 +358,76 @@ fn test_a_multibyte_track_of_thirty_characters_is_not_cut_lua_and_rhai() {
     for engine in ["lua", "rhai"] {
         let shown = texts(&render_mpris(engine, &hub, &top));
         assert_eq!(shown.last(), Some(&full), "{engine}: {shown:?}");
+    }
+}
+
+/// The left-click action of `node`, if it has one.
+fn left_action(node: &VNode) -> Option<&UiAction> {
+    node.on_click()?.get(PointerButton::Left)
+}
+
+/// What the two cycle buttons of `tree` call, in order.
+fn cycle_calls(tree: &VNode) -> Vec<String> {
+    let cycles = tree
+        .children()
+        .iter()
+        .filter(|node| format!("{:?}", node.class_names()).contains("btn-cycle"));
+    cycles
+        .map(|node| match left_action(node) {
+            Some(UiAction::ScriptCall(call)) => format!("{call:?}"),
+            other => panic!("a script call: {other:?}"),
+        })
+        .collect()
+}
+
+/// The horizontal buttons send previous, play/pause and next to the shown player, and the cycle
+/// buttons call the module's own functions, in both engines.
+#[test]
+fn test_the_horizontal_mpris_buttons_send_typed_controls_and_cycle_by_script_call() {
+    let top = top_bar();
+    let hub = hub_with_players(&["a", "b"], Some("a"));
+    let buttons = [
+        ("btn-prev", MprisCommand::Previous),
+        ("btn-play", MprisCommand::PlayPause),
+        ("btn-next", MprisCommand::Next),
+    ];
+    for engine in ["lua", "rhai"] {
+        let module = mpris_over(engine, &top, &hub);
+        let tree = render_in_bar(module.as_ref(), &top);
+        for (class, command) in buttons {
+            let control = left_click_control(button_of(&tree, class));
+            let expected = MprisControl::new(PlayerName::new("org.a"), command);
+            assert_eq!(control, expected, "{engine} {class}");
+        }
+        let cycles = cycle_calls(&tree);
+        assert_eq!(cycles.len(), 2, "{engine}");
+        assert!(cycles[0].contains("cycle_prev"), "{engine}: {cycles:?}");
+        assert!(cycles[1].contains("cycle_next"), "{engine}: {cycles:?}");
+    }
+}
+
+/// Whether `node` or anything under it, tooltip included, runs a shell command on a click.
+fn has_exec(node: &VNode) -> bool {
+    let buttons = [
+        PointerButton::Left,
+        PointerButton::Middle,
+        PointerButton::Right,
+    ];
+    let own = buttons.iter().any(|&button| {
+        let action = node.on_click().and_then(|handlers| handlers.get(button));
+        matches!(action, Some(UiAction::Exec(_)))
+    });
+    own || node.children().iter().any(has_exec) || node.tooltip().is_some_and(has_exec)
+}
+
+/// No node the widget renders runs a shell command, in either engine and either orientation.
+#[test]
+fn test_the_mpris_widget_builds_no_exec_action() {
+    let hub = hub_with_player(PlaybackStatus::Playing);
+    for engine in ["lua", "rhai"] {
+        for bar in [top_bar(), vertical_bar(Edge::Left)] {
+            let tree = render_mpris(engine, &hub, &bar);
+            assert!(!has_exec(&tree), "{engine} {:?}", bar.edge());
+        }
     }
 }
