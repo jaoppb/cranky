@@ -108,7 +108,7 @@ items = [
     { title = "v0.15.0", description = "Project infrastructure baseline and Hyprland 0.57 compatibility", state = "closed" },
     { title = "v0.16.0", description = "Compositor compatibility and follow-up fixes", state = "closed" },
     { title = "v0.16.1", description = "Patch fixes for v0.16.0", state = "closed" },
-    { title = "v0.17.0", description = "Built-in widget fixes and follow-up fixes from v0.16", state = "open" },
+    { title = "v0.17.0", description = "Built-in widget fixes and follow-up fixes from v0.16", state = "closed" },
     { title = "v0.18.0", description = "Shared widget code and widget housekeeping", state = "open" },
     { title = "v0.19.0", description = "Bars follow-ups", state = "open" },
     { title = "v0.20.0", description = "Local observability", state = "open" },
