@@ -94,7 +94,7 @@ local function neighbour_player_name(key, step)
 	return get_player_display_name(stepped_bus_name(key, step))
 end
 
-local function create_button(icon, cmd, tooltip_text, class_name)
+local function create_button(icon, action, tooltip_text, class_name)
 	local ttip = nil
 	if tooltip_text then
 		ttip = ui.flex({
@@ -105,20 +105,9 @@ local function create_button(icon, cmd, tooltip_text, class_name)
 		})
 	end
 
-	local click_action
-	if type(cmd) == "string" then
-		if cmd:match("^playerctl") then
-			click_action = ui.action.exec(cmd)
-		else
-			click_action = ui.action.call(cmd)
-		end
-	else
-		click_action = cmd
-	end
-
 	return ui.flex({
 		class = class_name or "btn",
-		on_click = click_action,
+		on_click = action,
 		tooltip = ttip,
 		children = {
 			ui.text({ text = icon }),
@@ -160,7 +149,7 @@ function render(monitor)
 			children = {
 				ui.flex({
 					class = "btn-play",
-					on_click = ui.action.exec("playerctl --player=" .. bus_name .. " play-pause"),
+					on_click = ui.action.mpris.play_pause(bus_name),
 					tooltip = info_tooltip,
 					children = { ui.text({ text = is_playing and "󰏤" or "󰐊" }) },
 				}),
@@ -173,13 +162,13 @@ function render(monitor)
 	-- Player cycling: left arrow
 	if #player_list > 1 then
 		local prev_name = neighbour_player_name(key, -1)
-		table.insert(children, create_button("󰅁", "cycle_prev", prev_name, "btn-cycle"))
+		table.insert(children, create_button("󰅁", ui.action.call("cycle_prev"), prev_name, "btn-cycle"))
 	end
 
 	-- Prev Track button
 	table.insert(
 		children,
-		create_button("󰒮", "playerctl --player=" .. bus_name .. " previous", "Previous Track", "btn-prev")
+		create_button("󰒮", ui.action.mpris.previous(bus_name), "Previous Track", "btn-prev")
 	)
 
 	-- Play/Pause button
@@ -188,7 +177,7 @@ function render(monitor)
 		children,
 		create_button(
 			status_icon,
-			"playerctl --player=" .. bus_name .. " play-pause",
+			ui.action.mpris.play_pause(bus_name),
 			is_playing and "Pause" or "Play",
 			"btn-play"
 		)
@@ -197,13 +186,13 @@ function render(monitor)
 	-- Next Track button
 	table.insert(
 		children,
-		create_button("󰒭", "playerctl --player=" .. bus_name .. " next", "Next Track", "btn-next")
+		create_button("󰒭", ui.action.mpris.next(bus_name), "Next Track", "btn-next")
 	)
 
 	-- Player cycling: right arrow
 	if #player_list > 1 then
 		local nxt = neighbour_player_name(key, 1)
-		table.insert(children, create_button("󰅂", "cycle_next", nxt, "btn-cycle"))
+		table.insert(children, create_button("󰅂", ui.action.call("cycle_next"), nxt, "btn-cycle"))
 	end
 
 	local max_width = 30

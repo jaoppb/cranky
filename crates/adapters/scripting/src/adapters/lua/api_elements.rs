@@ -8,6 +8,7 @@ use super::parser_props::{
     parse_common_props, parse_image_data_and_size, parse_panel_spec, parse_popup_spec,
 };
 use crate::adapters::shared::bar_command::{MonitorOption, command_from};
+use cranky_events::state::mpris::{MprisCommand, MprisControl, PlayerName};
 use cranky_events::state::workspaces::HyprlandDispatch;
 use cranky_render::vdom::domain::{ImageContent, VNode};
 use mlua::{Lua, LuaSerdeExt};
@@ -35,6 +36,7 @@ pub(super) fn create_ui_action_table(lua: &Lua) -> mlua::Result<mlua::Table> {
     action_table.set("systray", lua.create_function(systray_action)?)?;
     action_table.set("bar", lua.create_function(bar_action)?)?;
     action_table.set("hyprland", create_hyprland_action_table(lua)?)?;
+    action_table.set("mpris", create_mpris_action_table(lua)?)?;
     Ok(action_table)
 }
 
@@ -54,6 +56,36 @@ fn create_hyprland_action_table(lua: &Lua) -> mlua::Result<mlua::Table> {
 fn hyprland_action(lua: &Lua, dispatch: &HyprlandDispatch) -> mlua::Result<mlua::Table> {
     let table = lua.create_table()?;
     table.set("Hyprland", to_lua(lua, dispatch)?)?;
+    Ok(table)
+}
+
+/// `ui.action.mpris`: `play_pause(player)`, `next`, `previous`, `play`, `pause` and `stop`, the
+/// actions asking a media player over D-Bus, never through a shell.
+fn create_mpris_action_table(lua: &Lua) -> mlua::Result<mlua::Table> {
+    let table = lua.create_table()?;
+    for (name, command) in MPRIS_VERBS {
+        let function = move |lua: &Lua, player: String| {
+            mpris_action(lua, &MprisControl::new(PlayerName::new(player), command))
+        };
+        table.set(name, lua.create_function(function)?)?;
+    }
+    Ok(table)
+}
+
+/// The `ui.action.mpris` verbs and the command each one sends.
+const MPRIS_VERBS: [(&str, MprisCommand); 6] = [
+    ("play_pause", MprisCommand::PlayPause),
+    ("next", MprisCommand::Next),
+    ("previous", MprisCommand::Previous),
+    ("play", MprisCommand::Play),
+    ("pause", MprisCommand::Pause),
+    ("stop", MprisCommand::Stop),
+];
+
+/// The action sending `control` to a media player.
+fn mpris_action(lua: &Lua, control: &MprisControl) -> mlua::Result<mlua::Table> {
+    let table = lua.create_table()?;
+    table.set("Mpris", to_lua(lua, control)?)?;
     Ok(table)
 }
 

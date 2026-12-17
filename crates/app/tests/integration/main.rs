@@ -31,6 +31,7 @@ pub mod client;
 pub mod dbus;
 pub mod full;
 pub mod input;
+pub mod mpris;
 pub mod sandbox;
 pub mod support;
 pub mod systray;

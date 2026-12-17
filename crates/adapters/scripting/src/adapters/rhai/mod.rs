@@ -9,6 +9,7 @@ mod dsl_elements;
 mod dsl_hyprland;
 mod dsl_leaf;
 mod dsl_metrics;
+mod dsl_mpris;
 mod dsl_sys;
 mod dsl_time;
 mod helpers;
