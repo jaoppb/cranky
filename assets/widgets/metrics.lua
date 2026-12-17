@@ -1,16 +1,21 @@
-local state = {
-	cpu = 0.0,
-	cores = 0,
-	ram_used = 0,
-	ram_total = 0,
-	swap_used = 0,
-	swap_total = 0,
-	net_tx = 0,
-	net_rx = 0,
-	temp = 0,
-	disks = {},
-	config = nil,
-}
+-- The state of a widget with no data yet.
+local function empty_state()
+	return {
+		cpu = 0.0,
+		cores = 0,
+		ram_used = 0,
+		ram_total = 0,
+		swap_used = 0,
+		swap_total = 0,
+		net_tx = 0,
+		net_rx = 0,
+		temp = 0,
+		disks = {},
+		config = nil,
+	}
+end
+
+local state = empty_state()
 local show_popups = {}
 
 function init() end
@@ -52,19 +57,21 @@ function on_popup_dismiss(ctx)
 end
 
 function refresh()
-	if signals.metrics then
-		state.cpu = signals.metrics.cpu_usage
-		state.cores = #signals.metrics.per_core
-		state.ram_used = signals.metrics.memory_used
-		state.ram_total = signals.metrics.memory_total
-		state.swap_used = signals.metrics.swap_used
-		state.swap_total = signals.metrics.swap_total
-		state.net_tx = signals.metrics.network_tx
-		state.net_rx = signals.metrics.network_rx
-		state.temp = signals.metrics.temperature
-		state.disks = signals.metrics.disks
-		state.config = signals.metrics.config
+	if not signals.metrics then
+		state = empty_state()
+		return
 	end
+	state.cpu = signals.metrics.cpu_usage
+	state.cores = #signals.metrics.per_core
+	state.ram_used = signals.metrics.memory_used
+	state.ram_total = signals.metrics.memory_total
+	state.swap_used = signals.metrics.swap_used
+	state.swap_total = signals.metrics.swap_total
+	state.net_tx = signals.metrics.network_tx
+	state.net_rx = signals.metrics.network_rx
+	state.temp = signals.metrics.temperature
+	state.disks = signals.metrics.disks
+	state.config = signals.metrics.config
 end
 
 local function format_bytes(bytes)

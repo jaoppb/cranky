@@ -12,9 +12,7 @@ fn metadata() {
 }
 
 fn refresh() {
-    if "metrics" in signals && signals.metrics != () {
-        state = signals.metrics;
-    }
+    state = if "metrics" in signals { signals.metrics } else { () };
 }
 
 // The list the processes are shown by: what the user last picked, else `process_sort`.
@@ -147,6 +145,7 @@ fn process_rows(ui, s, by) {
         text: "Processes (sorted by " + label + ")",
         on_click: ui.action.script_call("toggle_sort")
     })];
+    if list == () { list = []; }
     for process in list {
         rows.push(process_row(ui, process));
     }

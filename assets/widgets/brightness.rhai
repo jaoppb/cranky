@@ -52,9 +52,7 @@ fn on_popup_dismiss(ctx) {
 }
 
 fn refresh() {
-    if "brightness" in signals {
-        brightness = signals.brightness;
-    }
+    brightness = if "brightness" in signals && signals.brightness != () { signals.brightness } else { #{} };
 }
 
 fn step_up(ctx) {
