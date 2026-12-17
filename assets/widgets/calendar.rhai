@@ -1,9 +1,6 @@
 let first_day_of_week = "sunday";
-let today_year = 0;
-let today_month = 0;
-let today_day = 0;
-let view_year = 0;
-let view_month = 0;
+// The month paged to, by monitor key. A monitor with no entry shows today's month.
+let views = #{};
 
 fn is_leap_year(y) {
     (y % 4 == 0 && y % 100 != 0) || (y % 400 == 0)
@@ -41,45 +38,76 @@ fn metadata() {
     }
 }
 
+fn monitor_key(mon) {
+    if type_of(mon) == "string" {
+        mon
+    } else if type_of(mon) == "map" && "name" in mon {
+        mon.name
+    } else if type_of(mon) == "map" && "id" in mon {
+        mon.id
+    } else {
+        ()
+    }
+}
+
+// Today's [year, month, day]: the latest time signal, else the system's time. `sys` is passed in
+// because a script function cannot read the module's globals.
+fn today(sys) {
+    let parts = sys.time.format("%Y %-m %-d").split(" ");
+    [parts[0].parse_int(), parts[1].parse_int(), parts[2].parse_int()]
+}
+
+// The [year, month] `key` shows: the one it paged to, else today's.
+fn view_of(views, key, now) {
+    if key != () && key in views {
+        return views[key];
+    }
+    [now[0], now[1]]
+}
+
+// The [year, month] `step` months from `view`.
+fn paged(view, step) {
+    let year = view[0];
+    let month = view[1] + step;
+    if month < 1 {
+        month = 12;
+        year = year - 1;
+    } else if month > 12 {
+        month = 1;
+        year = year + 1;
+    }
+    [year, month]
+}
+
 fn prev_month(ctx) {
-    view_month = view_month - 1;
-    if view_month < 1 {
-        view_month = 12;
-        view_year = view_year - 1;
+    let key = monitor_key(ctx.monitor);
+    if key != () {
+        views[key] = paged(view_of(views, key, today(sys)), -1);
     }
 }
 
 fn next_month(ctx) {
-    view_month = view_month + 1;
-    if view_month > 12 {
-        view_month = 1;
-        view_year = view_year + 1;
+    let key = monitor_key(ctx.monitor);
+    if key != () {
+        views[key] = paged(view_of(views, key, today(sys)), 1);
     }
 }
 
 fn reset_today(ctx) {
-    view_year = today_year;
-    view_month = today_month;
-}
-
-fn refresh() {
-    if "time" in signals && type_of(signals.time) == "map" {
-        let time = signals.time;
-        today_year = time.year;
-        today_month = time.month;
-        today_day = time.day;
-        if view_year == 0 {
-            view_year = time.year;
-            view_month = time.month;
-        }
+    let key = monitor_key(ctx.monitor);
+    if key != () {
+        views.remove(key);
     }
 }
 
 fn render(monitor) {
-    if view_year == 0 {
-        view_year = 2026;
-        view_month = 1;
-    }
+    let now = today(sys);
+    let today_year = now[0];
+    let today_month = now[1];
+    let today_day = now[2];
+    let view = view_of(views, monitor_key(monitor), now);
+    let view_year = view[0];
+    let view_month = view[1];
 
     let month_names = [
         "January", "February", "March", "April", "May", "June",
