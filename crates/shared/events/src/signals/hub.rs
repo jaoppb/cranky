@@ -22,7 +22,7 @@ use cranky_primitives::geometry::Scale;
 use cranky_primitives::{ChildSizesMap, ModuleId, ModuleSite, MonitorId};
 
 use super::bar_state::BarStatesMap;
-use super::demand::{ProcessDemand, ProcessWatch};
+use super::demand::{Demand, PositionWatch, ProcessWatch};
 use super::hyprland::HyprlandState;
 
 pub(crate) type ModuleSizesMap = HashMap<MonitorId, ChildSizesMap>;
@@ -44,7 +44,8 @@ pub struct SignalHub {
     dbus: (watch::Sender<DBusState>, watch::Receiver<DBusState>),
     systray: (watch::Sender<SystrayState>, watch::Receiver<SystrayState>),
     metrics: (watch::Sender<MetricsState>, watch::Receiver<MetricsState>),
-    process_demand: ProcessDemand,
+    process_demand: Demand,
+    position_demand: Demand,
     pointer: PointerRouter,
     mpris: (watch::Sender<MprisState>, watch::Receiver<MprisState>),
     battery: (watch::Sender<BatteryState>, watch::Receiver<BatteryState>),
@@ -84,7 +85,8 @@ impl SignalHub {
             dbus: watch::channel(DBusState::default()),
             systray: watch::channel(SystrayState::default()),
             metrics: watch::channel(MetricsState::default()),
-            process_demand: ProcessDemand::new(),
+            process_demand: Demand::new(),
+            position_demand: Demand::new(),
             mpris: watch::channel(MprisState::default()),
             battery: watch::channel(BatteryState::default()),
             brightness: watch::channel(BrightnessState::default()),
@@ -204,13 +206,31 @@ impl SignalHub {
     /// Records that `module` watches the top processes, or no longer does; the metrics sampler
     /// lists processes only while some module watches them.
     pub fn watch_processes(&self, module: ModuleId, watching: ProcessWatch) {
-        self.process_demand.set(module, watching);
+        match watching {
+            ProcessWatch::Start => self.process_demand.start(module),
+            ProcessWatch::Stop => self.process_demand.stop(module),
+        }
     }
 
     /// A receiver of the modules watching the top processes, empty while none does.
     #[must_use]
     pub fn process_watchers_rx(&self) -> watch::Receiver<HashSet<ModuleId>> {
         self.process_demand.subscribe()
+    }
+
+    /// Records that `module` wants the playback positions of the media players polled, or no
+    /// longer does; the MPRIS adapter polls them only while some module wants them.
+    pub fn watch_positions(&self, module: ModuleId, watching: PositionWatch) {
+        match watching {
+            PositionWatch::Start => self.position_demand.start(module),
+            PositionWatch::Stop => self.position_demand.stop(module),
+        }
+    }
+
+    /// A receiver of the modules wanting playback positions, empty while none does.
+    #[must_use]
+    pub fn position_watchers_rx(&self) -> watch::Receiver<HashSet<ModuleId>> {
+        self.position_demand.subscribe()
     }
 
     /// A sender that replaces the configuration.

@@ -167,6 +167,14 @@ mod tests {
             Err(DbusConnectionError::NotInitialized(object.bus()))
         }
 
+        async fn call(
+            &self,
+            object: &BusObject,
+            _call: &crate::domain::MethodCall,
+        ) -> Result<DBusValue, DbusConnectionError> {
+            Err(DbusConnectionError::NotInitialized(object.bus()))
+        }
+
         async fn get_all_properties(
             &self,
             object: &BusObject,

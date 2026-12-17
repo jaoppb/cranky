@@ -9,6 +9,6 @@ pub mod monitor_info;
 pub mod tests;
 
 pub use bar_state::*;
-pub use demand::ProcessWatch;
+pub use demand::{PositionWatch, ProcessWatch};
 pub use hub::*;
 pub use hyprland::*;

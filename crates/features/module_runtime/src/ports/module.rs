@@ -186,4 +186,18 @@ pub trait AnyModulePort: Send + Sync {
     fn take_process_watch(&mut self) -> Option<cranky_events::signals::ProcessWatch> {
         None
     }
+
+    /// The media player controls the script queued with `sys.mpris` since the last call, in
+    /// order, leaving the queue empty; the actor sends them to the app after each `refresh` and
+    /// script call.
+    fn take_mpris_controls(&mut self) -> Vec<cranky_events::state::mpris::MprisControl> {
+        Vec::new()
+    }
+
+    /// Whether the script asked, with `sys.mpris.watch_position`, for the playback positions to
+    /// be polled or not since the last call, leaving none; the actor tells the hub after each
+    /// `refresh` and script call.
+    fn take_position_watch(&mut self) -> Option<cranky_events::signals::PositionWatch> {
+        None
+    }
 }

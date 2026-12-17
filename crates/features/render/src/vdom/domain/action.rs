@@ -26,7 +26,8 @@ pub enum UiAction {
     Bar(BarCommand),
     /// Sends a dispatcher to Hyprland's command socket, as `ui.action.hyprland` builds it.
     Hyprland(cranky_events::state::workspaces::HyprlandDispatch),
-    /// Asks a media player to play, pause or change track, as `ui.action.mpris` builds it.
+    /// Asks a media player to play, pause, change track, seek or set the volume, as
+    /// `ui.action.mpris` builds it.
     Mpris(cranky_events::state::mpris::MprisControl),
 }
 

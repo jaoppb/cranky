@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 
 use crate::domain::{
-    BusObject, BusType, DBusValue, Destination, Interface, PropertiesMap, PropertyName,
-    QualifiedMember,
+    BusObject, BusType, DBusArg, DBusValue, Destination, Interface, MethodCall, PropertiesMap,
+    PropertyName, QualifiedMember,
 };
 use crate::ports::DbusConnectionError;
 
@@ -24,6 +24,27 @@ impl ZbusConnectionAdapter<Connected> {
                 Some(method.interface().as_str()),
                 method.member().as_str(),
                 &(),
+            )
+            .await
+            .map_err(|error| DbusConnectionError::MethodCallFailed(error.to_string()))?;
+        parse_body(&msg.body())
+            .map_err(|error| DbusConnectionError::MethodCallFailed(error.to_string()))
+    }
+
+    pub(crate) async fn call_impl(
+        &self,
+        object: &BusObject,
+        call: &MethodCall,
+    ) -> Result<DBusValue, DbusConnectionError> {
+        let conn = self.get_conn(object.bus())?;
+        let body = build_body(call.args())?;
+        let msg = conn
+            .call_method(
+                Some(object.destination().as_str()),
+                object.path().as_str(),
+                Some(call.member().interface().as_str()),
+                call.member().member().as_str(),
+                &body,
             )
             .await
             .map_err(|error| DbusConnectionError::MethodCallFailed(error.to_string()))?;
@@ -87,6 +108,35 @@ impl ZbusConnectionAdapter<Connected> {
     }
 }
 
+/// The message body that carries `args` as its arguments, in order.
+fn build_body(args: &[DBusArg]) -> Result<zbus::Structure<'static>, DbusConnectionError> {
+    let mut builder = zbus::Structure::builder();
+    for arg in args {
+        builder = builder.append_field(to_variant(arg)?);
+    }
+    builder
+        .build()
+        .map_err(|error| DbusConnectionError::MethodCallFailed(error.to_string()))
+}
+
+/// The zbus variant `arg` is sent as.
+fn to_variant(arg: &DBusArg) -> Result<zbus::Variant<'static>, DbusConnectionError> {
+    Ok(match arg {
+        DBusArg::Int64(integer) => zbus::Variant::I64(*integer),
+        DBusArg::Double(float) => zbus::Variant::F64(*float),
+        DBusArg::Str(text) => zbus::Variant::Str(text.clone().into()),
+        DBusArg::ObjectPath(path) => {
+            let path = zbus::ObjectPath::try_from(path.clone()).map_err(|error| {
+                DbusConnectionError::MethodCallFailed(format!(
+                    "invalid object path {path:?}: {error}"
+                ))
+            })?;
+            zbus::Variant::ObjectPath(path)
+        }
+        DBusArg::Variant(inner) => zbus::Variant::Variant(Box::new(to_variant(inner)?)),
+    })
+}
+
 /// The value a message body of any signature stands for: `Null` for no argument, the argument's
 /// own value for one (a variant is unwrapped) and an `Array` of each for several.
 ///
@@ -141,8 +191,8 @@ mod tests {
 
     use zbus::Variant;
 
-    use super::{parse_body, parse_value};
-    use crate::domain::DBusValue;
+    use super::{build_body, parse_body, parse_value, to_variant};
+    use crate::domain::{DBusArg, DBusValue};
 
     /// The value of the body of a signal that carries `body`.
     fn body_value<B>(body: &B) -> DBusValue
@@ -264,5 +314,60 @@ mod tests {
     #[test]
     fn an_unsupported_kind_becomes_null() {
         assert_eq!(parse_value(&Variant::from(5_u8)), DBusValue::Null);
+    }
+
+    #[test]
+    fn each_argument_becomes_the_variant_of_its_type() {
+        assert_eq!(to_variant(&DBusArg::Int64(-4)).unwrap(), Variant::I64(-4));
+        assert_eq!(
+            to_variant(&DBusArg::Double(0.5)).unwrap(),
+            Variant::F64(0.5)
+        );
+        assert_eq!(
+            to_variant(&DBusArg::Str("text".to_string())).unwrap(),
+            Variant::from("text")
+        );
+        let path = zbus::ObjectPath::try_from("/org/example/One").unwrap();
+        assert_eq!(
+            to_variant(&DBusArg::ObjectPath("/org/example/One".to_string())).unwrap(),
+            Variant::from(path)
+        );
+    }
+
+    #[test]
+    fn a_variant_argument_wraps_its_inner_argument() {
+        let wrapped = DBusArg::Variant(Box::new(DBusArg::Double(0.4)));
+        assert_eq!(
+            to_variant(&wrapped).unwrap(),
+            Variant::Variant(Box::new(Variant::F64(0.4)))
+        );
+    }
+
+    #[test]
+    fn a_bad_object_path_fails_the_call_before_it_is_sent() {
+        let error = to_variant(&DBusArg::ObjectPath("not a path".to_string())).unwrap_err();
+        assert!(error.to_string().contains("invalid object path"), "{error}");
+        assert!(build_body(&[DBusArg::ObjectPath(String::new())]).is_err());
+    }
+
+    #[test]
+    fn the_body_carries_the_arguments_in_order() {
+        let args = [
+            DBusArg::Str("a".to_string()),
+            DBusArg::Int64(2),
+            DBusArg::Variant(Box::new(DBusArg::Double(1.5))),
+        ];
+        let body = build_body(&args).unwrap();
+        let message = zbus::Message::signal("/a", "a.B", "C")
+            .build(&body)
+            .unwrap();
+        assert_eq!(
+            parse_body(&message.body()).unwrap(),
+            DBusValue::Array(vec![
+                DBusValue::String("a".to_string()),
+                DBusValue::Int(2),
+                DBusValue::Float(1.5),
+            ])
+        );
     }
 }

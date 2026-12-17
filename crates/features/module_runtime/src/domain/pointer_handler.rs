@@ -442,8 +442,17 @@ mod tests_actions {
 
     #[test]
     fn an_mpris_action_is_sent_to_the_app_with_its_control_untouched() {
-        use cranky_events::state::mpris::{MprisCommand, MprisControl, PlayerName};
+        use cranky_events::state::mpris::{MprisCommand, MprisControl, MprisNumber, PlayerName};
         let control = MprisControl::new(PlayerName::new("a b\""), MprisCommand::Next);
+        let action = PointerAction::for_ui_action(
+            &UiAction::Mpris(control.clone()),
+            &MonitorId::new("DP-1"),
+            Position::new(1, 2),
+        );
+        assert_eq!(action, PointerAction::SendUi(UiCommand::Mpris(control)));
+
+        let seek = MprisCommand::Seek(MprisNumber::new(-10.5));
+        let control = MprisControl::new(PlayerName::new("spotify"), seek);
         let action = PointerAction::for_ui_action(
             &UiAction::Mpris(control.clone()),
             &MonitorId::new("DP-1"),

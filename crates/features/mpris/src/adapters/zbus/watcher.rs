@@ -1,6 +1,8 @@
 //! Watches the session bus for MPRIS players appearing and leaving, keeping the hub's MPRIS
 //! state and active player up to date.
+use std::collections::HashSet;
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::sync::watch;
 use tokio_stream::StreamExt;
 
@@ -8,13 +10,19 @@ use cranky_dbus::domain::{BusType, NameChangedStream, NameOwnerChanged};
 use cranky_dbus::ports::{DbusConnectionError, DbusConnectionPort};
 use cranky_events::signals::SignalHub;
 use cranky_events::state::mpris::{MprisState, PlayerName};
+use cranky_primitives::ModuleId;
 
 use super::player::add_player;
+use super::position::{Schedule, follow_position_demand};
+
+/// How often the positions of the players are read while a module asks for them.
+const POSITION_EVERY: Duration = Duration::from_secs(1);
 
 /// Watches the session bus for MPRIS players and keeps the hub's MPRIS state current.
 pub struct ZbusMprisAdapter {
     conn: Arc<dyn DbusConnectionPort>,
     mpris_tx: watch::Sender<MprisState>,
+    position_watchers: watch::Receiver<HashSet<ModuleId>>,
 }
 
 impl std::fmt::Debug for ZbusMprisAdapter {
@@ -33,6 +41,7 @@ impl ZbusMprisAdapter {
         Self {
             conn,
             mpris_tx: hub.mpris_tx(),
+            position_watchers: hub.position_watchers_rx(),
         }
     }
 
@@ -43,9 +52,19 @@ impl ZbusMprisAdapter {
     /// Returns [`DbusConnectionError`] if subscribing or querying D-Bus fails.
     pub async fn start_watching(&self) -> Result<(), DbusConnectionError> {
         log_watcher_starting();
+        self.spawn_position_poll(POSITION_EVERY);
         self.load_initial_players().await?;
         self.watch_name_changes().await?;
         Ok(())
+    }
+
+    /// Starts sampling the positions every `every`, which it does only while a module asks.
+    pub(super) fn spawn_position_poll(&self, every: Duration) {
+        tokio::spawn(follow_position_demand(
+            self.conn.clone(),
+            self.mpris_tx.clone(),
+            Schedule::new(self.position_watchers.clone(), every),
+        ));
     }
 
     async fn load_initial_players(&self) -> Result<(), DbusConnectionError> {

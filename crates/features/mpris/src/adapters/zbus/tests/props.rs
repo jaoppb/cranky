@@ -3,7 +3,8 @@ use super::fake_bus::{metadata, props, text};
 use crate::adapters::zbus::player::update_state_from_props;
 use cranky_dbus::domain::{DBusValue, PropertiesMap};
 use cranky_events::state::mpris::{
-    AlbumArtUrl, PlaybackStatus, PlayerName, PlayerState, TrackArtist, TrackName,
+    Ability, AlbumArtUrl, MprisNumber, PlaybackStatus, PlayerName, PlayerState, TrackArtist,
+    TrackId, TrackName,
 };
 
 /// A player named `vlc` playing `Song` by `Artist`, with cover art `cover.png`.
@@ -98,4 +99,61 @@ fn test_metadata_without_an_entry_keeps_that_value() {
     let mut expected = full_player();
     expected.set_track_name(Some(TrackName::new("Next")));
     assert_eq!(applied(full_player(), &change), expected);
+}
+
+#[test]
+fn test_volume_capabilities_length_and_track_id_land_in_the_state() {
+    let meta = metadata(vec![
+        ("mpris:length", DBusValue::Int(200_500_000)),
+        ("mpris:trackid", text("/org/spotify/track/1")),
+    ]);
+    let change = props(vec![
+        ("Metadata", meta),
+        ("Volume", DBusValue::Float(0.75)),
+        ("CanSeek", DBusValue::Bool(true)),
+        ("CanControl", DBusValue::Bool(true)),
+    ]);
+    let state = applied(PlayerState::new(PlayerName::new("vlc")), &change);
+    assert_eq!(state.volume(), Some(MprisNumber::new(0.75)));
+    assert_eq!(state.length(), Some(MprisNumber::new(200.5)));
+    assert_eq!(
+        state.track_id().map(TrackId::as_str),
+        Some("/org/spotify/track/1")
+    );
+    assert_eq!(state.can_seek(), Ability::Able);
+    assert_eq!(state.can_control(), Ability::Able);
+}
+
+#[test]
+fn test_a_changed_volume_updates_only_the_volume() {
+    let mut start = full_player();
+    start.set_volume(Some(MprisNumber::new(0.2)));
+    let change = props(vec![("Volume", DBusValue::Float(0.9))]);
+    let mut expected = start.clone();
+    expected.set_volume(Some(MprisNumber::new(0.9)));
+    assert_eq!(applied(start, &change), expected);
+}
+
+#[test]
+fn test_a_new_track_clears_the_length_and_track_id_it_does_not_carry() {
+    let mut start = full_player();
+    start.set_length(Some(MprisNumber::new(90.0)));
+    start.set_track_id(Some(TrackId::new("/old")));
+    let change = props(vec![(
+        "Metadata",
+        metadata(vec![("xesam:title", text("Next"))]),
+    )]);
+    let state = applied(start, &change);
+    assert_eq!(state.length(), None);
+    assert_eq!(state.track_id(), None);
+}
+
+#[test]
+fn test_properties_of_the_wrong_type_are_ignored() {
+    let change = props(vec![
+        ("Volume", text("loud")),
+        ("CanSeek", DBusValue::Int(1)),
+        ("CanControl", text("yes")),
+    ]);
+    assert_eq!(applied(full_player(), &change), full_player());
 }

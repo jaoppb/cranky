@@ -130,6 +130,8 @@ pub struct RecordingModulePort {
     queued_bars: Vec<BarCommand>,
     queued_brightness: Vec<cranky_events::state::brightness::BrightnessRequest>,
     queued_process_watch: Option<cranky_events::signals::ProcessWatch>,
+    queued_mpris: Vec<cranky_events::state::mpris::MprisControl>,
+    queued_position_watch: Option<cranky_events::signals::PositionWatch>,
 }
 
 impl RecordingModulePort {
@@ -144,6 +146,8 @@ impl RecordingModulePort {
             queued_bars: Vec::new(),
             queued_brightness: Vec::new(),
             queued_process_watch: None,
+            queued_mpris: Vec::new(),
+            queued_position_watch: None,
         }
     }
 
@@ -174,6 +178,28 @@ impl RecordingModulePort {
         watching: cranky_events::signals::ProcessWatch,
     ) -> Self {
         self.queued_process_watch = Some(watching);
+        self
+    }
+
+    /// Makes the script hold `controls` as if it had queued them with `sys.mpris`; the next
+    /// `take_mpris_controls` hands them over.
+    #[must_use]
+    pub fn queueing_mpris(
+        mut self,
+        controls: Vec<cranky_events::state::mpris::MprisControl>,
+    ) -> Self {
+        self.queued_mpris = controls;
+        self
+    }
+
+    /// Makes the script hold `watching` as if it had called `sys.mpris.watch_position`; the next
+    /// `take_position_watch` hands it over.
+    #[must_use]
+    pub const fn watching_positions(
+        mut self,
+        watching: cranky_events::signals::PositionWatch,
+    ) -> Self {
+        self.queued_position_watch = Some(watching);
         self
     }
 
@@ -244,6 +270,14 @@ impl AnyModulePort for RecordingModulePort {
 
     fn take_process_watch(&mut self) -> Option<cranky_events::signals::ProcessWatch> {
         self.queued_process_watch.take()
+    }
+
+    fn take_mpris_controls(&mut self) -> Vec<cranky_events::state::mpris::MprisControl> {
+        std::mem::take(&mut self.queued_mpris)
+    }
+
+    fn take_position_watch(&mut self) -> Option<cranky_events::signals::PositionWatch> {
+        self.queued_position_watch.take()
     }
 }
 

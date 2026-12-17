@@ -10,8 +10,8 @@ pub use adapter::{Connected, Disconnected, ZbusConnectionAdapter};
 use async_trait::async_trait;
 
 use crate::domain::{
-    BusObject, BusType, DBusSubscription, DBusValue, Destination, Interface, NameChangedStream,
-    PropertiesMap, PropertyChangedStream, QualifiedMember, SignalStream,
+    BusObject, BusType, DBusSubscription, DBusValue, Destination, Interface, MethodCall,
+    NameChangedStream, PropertiesMap, PropertyChangedStream, QualifiedMember, SignalStream,
 };
 use crate::ports::{DbusConnectionError, DbusConnectionPort};
 
@@ -23,6 +23,14 @@ impl DbusConnectionPort for ZbusConnectionAdapter<Connected> {
         method: &QualifiedMember,
     ) -> Result<DBusValue, DbusConnectionError> {
         self.call_method_impl(object, method).await
+    }
+
+    async fn call(
+        &self,
+        object: &BusObject,
+        call: &MethodCall,
+    ) -> Result<DBusValue, DbusConnectionError> {
+        self.call_impl(object, call).await
     }
 
     async fn get_all_properties(

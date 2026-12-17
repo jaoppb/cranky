@@ -1,0 +1,79 @@
+/* Four rows: the track, the position, the transport buttons and the volume. */
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    background-color: #1a1b26;
+    border-radius: 8px;
+    border: 2px solid #565f89;
+}
+
+.root:focus {
+    border-image-source: linear-gradient(45deg, #7aa2f7, #bb9af7);
+}
+
+.info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.title {
+    color: #c0caf5;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.artist {
+    color: #7aa2f7;
+    font-size: 12px;
+}
+
+.player {
+    color: #565f89;
+    font-size: 11px;
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.row.disabled {
+    opacity: 0.4;
+}
+
+.time,
+.value {
+    color: #a9b1d6;
+    font-size: 12px;
+}
+
+.button {
+    color: #c0caf5;
+    font-size: 14px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background-color: #292e42;
+}
+
+.button:hover {
+    background-color: #414868;
+}
+
+.slider {
+    width: 140px;
+    height: 6px;
+    border-radius: 3px;
+    background-color: #414868;
+    accent-color: #7aa2f7;
+}
+
+.slider::handle {
+    width: 12px;
+    height: 12px;
+    border-radius: 6px;
+    background-color: #c0caf5;
+}

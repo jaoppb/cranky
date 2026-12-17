@@ -1,11 +1,12 @@
 //! The Lua module type and, in tests, a loader for the built-in Lua widgets.
 use super::api::{
-    register_sys_bar, register_sys_brightness, register_sys_metrics, register_sys_time,
-    register_vdom_dsl,
+    register_sys_bar, register_sys_brightness, register_sys_metrics, register_sys_mpris,
+    register_sys_time, register_vdom_dsl,
 };
 use super::bar::set_bar;
 use crate::adapters::shared::bar_command::BarOutbox;
 use crate::adapters::shared::brightness::BrightnessOutbox;
+use crate::adapters::shared::mpris::MprisOutbox;
 use crate::adapters::shared::process_watch::ProcessWatchOutbox;
 use crate::adapters::shared::script_time::ScriptTime;
 use cranky_dbus::domain::DBusSubscription;
@@ -31,11 +32,26 @@ pub struct LuaModule {
     pub(super) brightness_outbox: BrightnessOutbox,
     /// The `sys.metrics.watch_processes` call the actor has not taken yet.
     pub(super) process_watch: ProcessWatchOutbox,
+    /// The controls `sys.mpris` queued and its position watch, which the actor has not taken yet.
+    pub(super) mpris: MprisOutbox,
     /// The time `sys.time.format` writes.
     pub(super) time: ScriptTime,
     pub(crate) cached_subs: Vec<SignalKind>,
     pub(crate) cached_dbus_subs: Vec<DBusSubscription>,
     pub(crate) cached_styles: Vec<cranky_render::styling::domain::StyleSheetName>,
+}
+
+/// Registers `sys.brightness`, `sys.metrics` and `sys.mpris` on `lua`, returning what they fill.
+fn register_sys_outboxes(lua: &Lua) -> (BrightnessOutbox, ProcessWatchOutbox, MprisOutbox) {
+    let outboxes = (
+        BrightnessOutbox::default(),
+        ProcessWatchOutbox::default(),
+        MprisOutbox::default(),
+    );
+    let _ = register_sys_brightness(lua, &outboxes.0);
+    let _ = register_sys_metrics(lua, &outboxes.1);
+    let _ = register_sys_mpris(lua, &outboxes.2);
+    outboxes
 }
 
 impl LuaModule {
@@ -47,10 +63,7 @@ impl LuaModule {
         let _ = register_vdom_dsl(&lua);
         let bar_outbox = BarOutbox::default();
         let _ = register_sys_bar(&lua, &bar_outbox);
-        let brightness_outbox = BrightnessOutbox::default();
-        let _ = register_sys_brightness(&lua, &brightness_outbox);
-        let process_watch = ProcessWatchOutbox::default();
-        let _ = register_sys_metrics(&lua, &process_watch);
+        let (brightness_outbox, process_watch, mpris) = register_sys_outboxes(&lua);
         let time = ScriptTime::default();
         let _ = register_sys_time(&lua, &time);
         let bar = BarView::default();
@@ -63,6 +76,7 @@ impl LuaModule {
             bar_outbox,
             brightness_outbox,
             process_watch,
+            mpris,
             time,
             cached_subs: Vec::new(),
             cached_dbus_subs: Vec::new(),

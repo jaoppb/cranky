@@ -18,6 +18,7 @@ workspace = true
 [dependencies]
 cranky-dbus = { path = "../../shared/dbus" }
 cranky-events = { path = "../../shared/events" }
+cranky-primitives = { path = "../../shared/primitives" }
 tokio.workspace = true
 zbus.workspace = true
 thiserror.workspace = true

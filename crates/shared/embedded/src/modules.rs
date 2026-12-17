@@ -129,6 +129,20 @@ const MODULES: &[(&str, &str)] = &[
         )),
     ),
     (
+        "mpris_popup.lua",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/widgets/mpris_popup.lua"
+        )),
+    ),
+    (
+        "mpris_popup.rhai",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/widgets/mpris_popup.rhai"
+        )),
+    ),
+    (
         "mpris.lua",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -174,6 +188,7 @@ mod tests {
             "metrics",
             "metrics_popup",
             "mpris",
+            "mpris_popup",
             "battery",
             "brightness",
         ];

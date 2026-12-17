@@ -1,7 +1,7 @@
 //! The per-module actor: the event loop that waits on signal, layout and pointer events, and
 //! the events that wake it, merged from those channels.
 use super::dispatch::{Embedding, discover_monitors};
-use super::process_watch::ProcessWatchRelease;
+use super::process_watch::WatchRelease;
 use crate::application::ModuleContext;
 use crate::domain::{PointerHandler, RenderPipeline, RenderServices};
 use crate::ports::{AnyModulePort, LayoutEventSender};
@@ -105,7 +105,7 @@ impl<
     }
 
     pub(crate) async fn run(mut self) {
-        let _release = ProcessWatchRelease::new(self.ctx.hub().clone(), self.ctx.id());
+        let _release = WatchRelease::new(self.ctx.hub().clone(), self.ctx.id());
         let subs = self.port.subscriptions().to_vec();
         let mut events_stream = self.ctx.hub().subscribe_streams(&subs);
         let mut layout_engines: HashMap<MonitorId, TaffyLayoutAdapter> = HashMap::new();
@@ -172,6 +172,20 @@ impl<
         }
         if let Some(watching) = self.port.take_process_watch() {
             self.ctx.hub().watch_processes(self.ctx.id(), watching);
+        }
+        self.send_mpris_requests();
+    }
+
+    /// Sends the app the media player controls the script queued, and tells the hub whether it
+    /// wants the playback positions.
+    fn send_mpris_requests(&mut self) {
+        for control in self.port.take_mpris_controls() {
+            self.ctx
+                .ui_sender()
+                .send_ui_command(UiCommand::Mpris(control));
+        }
+        if let Some(watching) = self.port.take_position_watch() {
+            self.ctx.hub().watch_positions(self.ctx.id(), watching);
         }
     }
 
