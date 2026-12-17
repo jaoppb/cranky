@@ -106,10 +106,15 @@ if [[ "${mode}" == local || "${mode}" == check ]]; then
 		out+=-check
 	fi
 fi
+# A bump does not write the PKGBUILDs, so the release stages them at the
+# version of the tag it checked out, which the workspace holds.
+version=
+if [[ "${mode}" != git ]]; then
+	version="$(workspace_version)"
+fi
 rm -rf "${out}"
 mkdir -p "${out}/sources/cranky" "${out}/sources/cranky-bin" "${out}/sources/cranky-git" "${out}/prepared"
 if [[ "${sources}" == local ]]; then
-	version="$(workspace_version)"
 	# HEAD with any uncommitted change to a tracked file, as a commit object
 	# that no ref or stash entry points at. git stash create rewrites the index
 	# it reads, so it reads a copy, which side-by-side runs do not lock.
@@ -138,7 +143,7 @@ docker run --rm --label "$(container_label)" \
 	--volume "${PWD}/${out}/sources:/sources:ro" \
 	--volume "${PWD}/${out}/prepared:/prepared" \
 	--env MODE="${sources}" \
-	--env VERSION="${version:-}" \
+	--env VERSION="${version}" \
 	--env PACKAGE_NAMES="${packages[*]}" \
 	archlinux:base-devel \
 	bash /workspace/scripts/release/aur-container.sh prepare

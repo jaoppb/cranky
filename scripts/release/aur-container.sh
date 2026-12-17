@@ -7,7 +7,7 @@
 #   prepare  copies the PKGBUILD of each package PACKAGE_NAMES lists (aur.sh
 #            picks them from the mode and, in local mode, its arguments),
 #            points it at the local sources and the workspace version
-#            (VERSION) in local mode, resolves
+#            (VERSION) in local mode, or at the tag's version in release mode, resolves
 #            cranky-git's pkgver in git mode, fills in its checksums and
 #            writes its .SRCINFO, and leaves the two files in
 #            /prepared/<package>. It builds nothing.
@@ -41,6 +41,20 @@ stage() {
 	chown -R builder:builder "${dir}"
 }
 
+# Release mode: the checked-in PKGBUILD is at the previous release, so its
+# pkgver and pkgrel lines are rewritten in place (one pkgver stays) before
+# updpkgsums fills in the checksums of that version's sources.
+set_release_version() {
+	local file=$1 key
+	for key in pkgver pkgrel; do
+		if [[ "$(grep --count "^${key}=" "${file}")" != 1 ]]; then
+			echo "error: ${file} needs exactly one ${key}= line" >&2
+			exit 1
+		fi
+	done
+	sed -i -e "s/^pkgver=.*/pkgver=${VERSION}/" -e 's/^pkgrel=.*/pkgrel=1/' "${file}"
+}
+
 prepare() {
 	local name=$1 dir="${work}/$1"
 	stage "${name}" "/workspace/contrib/arch/$2"
@@ -65,6 +79,9 @@ prepare() {
 		if [[ ! -d "${dir}/cranky.git" ]]; then
 			printf 'pkgver=%s\n' "${VERSION}" >>"${dir}/PKGBUILD"
 		fi
+	fi
+	if [[ "${MODE}" == release ]]; then
+		set_release_version "${dir}/PKGBUILD"
 	fi
 	(
 		cd "${dir}"
