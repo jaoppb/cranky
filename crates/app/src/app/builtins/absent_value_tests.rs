@@ -234,3 +234,79 @@ fn test_a_refresh_that_publishes_no_signal_leaves_the_widget_empty_in_both_engin
         );
     }
 }
+
+/// The script lines of `engine` that drop `signal` from the `signals` the widget reads: the
+/// `absent` function removes the signal, the `unit` function leaves a unit (nil) value in its place.
+fn probe_functions(engine: &str, signal: &str) -> String {
+    if engine == "lua" {
+        return format!(
+            "\nfunction absent(_) signals.{signal} = nil end\n\
+             function unit(_) signals.{signal} = nil end\n"
+        );
+    }
+    format!(
+        "\nfn absent(ctx) {{ signals.remove(\"{signal}\"); }}\n\
+         fn unit(ctx) {{ signals.{signal} = (); }}\n"
+    )
+}
+
+/// The shape and texts of the widget `name` of `engine`, a copy of the built-in script with the
+/// probe functions added: it is refreshed from `hub` when `hub` is set, then `step` is called (if
+/// any) and the widget refreshes without a signal published, then it is rendered.
+fn probed_tree(
+    (name, signal, engine): (&str, &str, &str),
+    hub: Option<&SignalHub>,
+    step: Option<&str>,
+) -> (String, Vec<String>) {
+    let env = get_test_env();
+    let source = cranky_embedded::modules::source(name, engine).unwrap();
+    let dir = env.config_dir().as_path().join("modules");
+    std::fs::create_dir_all(&dir).unwrap();
+    let probed = format!("{source}{}", probe_functions(engine, signal));
+    std::fs::write(dir.join(format!("{name}.{engine}")), probed).unwrap();
+    let mut module = init_builtin(&env, (name, engine), ModuleOptions::default());
+    if let Some(hub) = hub {
+        let signals = module.subscriptions().to_vec();
+        module.refresh(hub, &signals);
+    }
+    if let Some(function) = step {
+        use cranky_module_runtime::ports::{ScriptArgs, ScriptCtx};
+        let args = ScriptArgs::new(ScriptCtx::click(None), &[]);
+        let name = cranky_primitives::FunctionName::new(function);
+        module.call_function_with_args(&name, &args).unwrap();
+        module.refresh(&SignalHub::new(Config::default()), &[]);
+    }
+    let tree = render_on(module.as_ref(), "DP-1");
+    let mut texts = Vec::new();
+    collect_texts(&tree, &mut texts);
+    (shape(&tree), texts)
+}
+
+/// Asserts the widget `key` of one engine renders its empty state after `filled` and then a loss
+/// of its signal, absent or unit.
+fn assert_resets_after_losing_signal(key: (&str, &str, &str), filled: &SignalHub) {
+    let initial = probed_tree(key, None, None);
+    let with_data = probed_tree(key, Some(filled), None);
+    assert_ne!(with_data, initial, "{key:?}: data renders");
+    for step in ["absent", "unit"] {
+        let after = probed_tree(key, Some(filled), Some(step));
+        assert_eq!(after, initial, "{key:?} after {step}");
+    }
+}
+
+/// A widget that saw data and then loses its signal, absent or unit, renders what it did before
+/// any data, in both engines: the Rhai widgets used to keep the previous value.
+#[test]
+fn test_a_signal_that_goes_absent_after_data_resets_the_widget_in_both_engines() {
+    let widgets: [(&str, &str, SignalHub); 4] = [
+        ("battery", "battery", hub_with_battery()),
+        ("brightness", "brightness", hub_with_brightness()),
+        ("metrics_popup", "metrics", hub_with_metrics()),
+        ("metrics", "metrics", hub_with_metrics()),
+    ];
+    for (name, signal, filled) in &widgets {
+        for engine in ["lua", "rhai"] {
+            assert_resets_after_losing_signal((name, signal, engine), filled);
+        }
+    }
+}
