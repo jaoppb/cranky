@@ -8,6 +8,7 @@ use super::parser_props::{
     parse_common_props, parse_image_data_and_size, parse_panel_spec, parse_popup_spec,
 };
 use crate::adapters::shared::bar_command::{MonitorOption, command_from};
+use cranky_events::state::workspaces::HyprlandDispatch;
 use cranky_render::vdom::domain::{ImageContent, VNode};
 use mlua::{Lua, LuaSerdeExt};
 
@@ -33,7 +34,27 @@ pub(super) fn create_ui_action_table(lua: &Lua) -> mlua::Result<mlua::Table> {
     );
     action_table.set("systray", lua.create_function(systray_action)?)?;
     action_table.set("bar", lua.create_function(bar_action)?)?;
+    action_table.set("hyprland", create_hyprland_action_table(lua)?)?;
     Ok(action_table)
+}
+
+/// `ui.action.hyprland`: `toggle_special(name)` and `focus_workspace(id)`, the actions sending
+/// that dispatcher to Hyprland with its argument as data, never through a shell.
+fn create_hyprland_action_table(lua: &Lua) -> mlua::Result<mlua::Table> {
+    let table = lua.create_table()?;
+    let toggle =
+        |lua: &Lua, name: String| hyprland_action(lua, &HyprlandDispatch::ToggleSpecial(name));
+    table.set("toggle_special", lua.create_function(toggle)?)?;
+    let focus = |lua: &Lua, id: i32| hyprland_action(lua, &HyprlandDispatch::FocusWorkspace(id));
+    table.set("focus_workspace", lua.create_function(focus)?)?;
+    Ok(table)
+}
+
+/// The action sending `dispatch` to Hyprland.
+fn hyprland_action(lua: &Lua, dispatch: &HyprlandDispatch) -> mlua::Result<mlua::Table> {
+    let table = lua.create_table()?;
+    table.set("Hyprland", to_lua(lua, dispatch)?)?;
+    Ok(table)
 }
 
 /// `ui.action.exec(cmd)`: the action running `cmd` as a shell command.

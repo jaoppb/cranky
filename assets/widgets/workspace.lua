@@ -108,11 +108,12 @@ function render(monitor)
 			local active_ws = special_open and active_ids.special or active_ids.active
 			local is_visible = (ws.id == active_ws)
 
-			local exec_cmd
+			-- The name goes to Hyprland as data, so quotes in it cannot break the command.
+			local click
 			if is_special then
-				exec_cmd = "hyprctl dispatch 'hl.dsp.workspace.toggle_special(\"" .. label .. "\")'"
+				click = ui.action.hyprland.toggle_special(label)
 			else
-				exec_cmd = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"" .. ws.id .. "\"})'"
+				click = ui.action.hyprland.focus_workspace(ws.id)
 			end
 
 			-- A special workspace's name has a colon, which an element id cannot hold.
@@ -144,7 +145,7 @@ function render(monitor)
 					class = classes,
 					id = item_id,
 					key = item_id,
-					on_click = ui.action.exec(exec_cmd),
+					on_click = click,
 					tooltip = ui.flex({
 						class = "tooltip",
 						children = {

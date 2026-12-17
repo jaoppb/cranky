@@ -24,6 +24,8 @@ pub enum UiAction {
     ScriptCall(super::script_call::ScriptCall),
     /// Shows, hides or toggles a bar, as `ui.action.bar` builds it.
     Bar(BarCommand),
+    /// Sends a dispatcher to Hyprland's command socket, as `ui.action.hyprland` builds it.
+    Hyprland(cranky_events::state::workspaces::HyprlandDispatch),
 }
 
 /// What a script does to a bar: show it, hide it, or flip it.
@@ -104,6 +106,8 @@ impl BarCommand {
 pub enum UiCommand {
     /// Runs a shell command.
     Exec(String),
+    /// Sends a dispatcher to Hyprland.
+    Hyprland(cranky_events::state::workspaces::HyprlandDispatch),
     /// Performs an action on a tray item.
     SystrayAction {
         /// The item the action is for.

@@ -6,6 +6,8 @@ mod bound_call_parity_tests;
 mod brightness_parity_tests;
 #[cfg(test)]
 mod ctx_parity_tests;
+#[cfg(test)]
+mod hyprland_parity_tests;
 pub mod lua;
 #[cfg(test)]
 mod parity_tests;

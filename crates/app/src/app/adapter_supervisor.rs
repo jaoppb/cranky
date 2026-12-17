@@ -47,6 +47,11 @@ impl AdapterSupervisor {
         }
     }
 
+    /// The environment the adapters find their sockets and directories through.
+    pub(crate) const fn app_env(&self) -> &Arc<AppEnvironment> {
+        &self.app_env
+    }
+
     /// Marks `kind` as already running at boot, so a later `ensure` for the
     /// same kind is a no-op instead of starting a second watcher.
     pub(crate) fn mark_started(&mut self, kind: SignalKind) {

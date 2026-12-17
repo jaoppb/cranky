@@ -6,6 +6,7 @@ mod bound_value;
 mod dsl_bar;
 mod dsl_brightness;
 mod dsl_elements;
+mod dsl_hyprland;
 mod dsl_leaf;
 mod dsl_metrics;
 mod dsl_sys;

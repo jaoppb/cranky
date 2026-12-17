@@ -1,5 +1,5 @@
 //! Value types for Hyprland workspaces and monitors, free of IPC and JSON concerns: the newtypes that
-//! identify them, a workspace and a monitor.
+//! identify them, a workspace, a monitor and the dispatchers a script can ask Hyprland for.
 use serde::Serialize;
 
 /// What identifies a workspace: Hyprland's number, or the name of a special workspace, which
@@ -34,6 +34,16 @@ impl std::fmt::Display for WorkspaceId {
             Self::Special(name) => write!(f, "{name}"),
         }
     }
+}
+
+/// A Hyprland dispatcher a script asked for, carrying its argument as data so it never passes
+/// through a shell or is spliced unescaped into Hyprland's Lua.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
+pub enum HyprlandDispatch {
+    /// Shows or hides the special workspace with this name (without the `special:` prefix).
+    ToggleSpecial(String),
+    /// Focuses the workspace with this number.
+    FocusWorkspace(i32),
 }
 
 /// The name of a monitor.
