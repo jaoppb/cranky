@@ -67,7 +67,12 @@
                 src = self;
                 cargoLock.lockFile = ./Cargo.lock;
                 nativeBuildInputs = [ pkgs.pkg-config ];
-                buildInputs = [ pkgs.libxkbcommon ];
+                # aws-lc: the TLS provider of `ui.image` https sources (ureq on rustls); nixpkgs
+                # makes aws-lc-sys link its system copy.
+                buildInputs = [
+                  pkgs.libxkbcommon
+                  pkgs.aws-lc
+                ];
                 # The gate runs every test inside the devShell; the build
                 # sandbox has no session bus and no compositor for them.
                 doCheck = false;
