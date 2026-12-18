@@ -8,6 +8,10 @@ use cranky_primitives::MonitorId;
 use cranky_render::vdom::domain::{ScriptNumber, ScriptValue};
 use std::collections::BTreeMap;
 
+/// The script function the runtime calls when a popup is dismissed on a monitor; the scripting
+/// adapters close that monitor's `sys.popup` state when they see it.
+pub const POPUP_DISMISS_FUNCTION: &str = "on_popup_dismiss";
+
 /// What a script callback is told about the event that called it: the first argument of every
 /// callback, a table in Lua and a map in Rhai with the same flat fields in both.
 ///

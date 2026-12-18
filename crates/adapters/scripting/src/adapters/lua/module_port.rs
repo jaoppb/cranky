@@ -126,6 +126,7 @@ impl AnyModulePort for LuaModule {
         name: &cranky_primitives::FunctionName,
         args: &ScriptArgs,
     ) -> Result<(), ModuleInitError> {
+        self.popups.close_on_dismissal(name, args);
         let res = {
             let lua = self.locked_state();
             let globals = lua.globals();

@@ -1,12 +1,13 @@
 //! The Lua module type and, in tests, a loader for the built-in Lua widgets.
 use super::api::{
     register_sys_bar, register_sys_brightness, register_sys_metrics, register_sys_mpris,
-    register_sys_time, register_vdom_dsl,
+    register_sys_popup, register_sys_time, register_vdom_dsl,
 };
 use super::bar::set_bar;
 use crate::adapters::shared::bar_command::BarOutbox;
 use crate::adapters::shared::brightness::BrightnessOutbox;
 use crate::adapters::shared::mpris::MprisOutbox;
+use crate::adapters::shared::popup::PopupState;
 use crate::adapters::shared::process_watch::ProcessWatchOutbox;
 use crate::adapters::shared::script_time::ScriptTime;
 use cranky_dbus::domain::DBusSubscription;
@@ -36,6 +37,8 @@ pub struct LuaModule {
     pub(super) mpris: MprisOutbox,
     /// The time `sys.time.format` writes.
     pub(super) time: ScriptTime,
+    /// The monitors `sys.popup` has the module's popup open on.
+    pub(super) popups: PopupState,
     pub(crate) cached_subs: Vec<SignalKind>,
     pub(crate) cached_dbus_subs: Vec<DBusSubscription>,
     pub(crate) cached_styles: Vec<cranky_render::styling::domain::StyleSheetName>,
@@ -54,6 +57,14 @@ fn register_sys_outboxes(lua: &Lua) -> (BrightnessOutbox, ProcessWatchOutbox, Mp
     outboxes
 }
 
+/// Registers `sys.time` and `sys.popup` on `lua`, returning the time and the popup state they use.
+fn register_sys_time_and_popup(lua: &Lua) -> (ScriptTime, PopupState) {
+    let state = (ScriptTime::default(), PopupState::default());
+    let _ = register_sys_time(lua, &state.0);
+    let _ = register_sys_popup(lua, &state.1);
+    state
+}
+
 impl LuaModule {
     /// Prepares a Lua state with the module API for `source` without running it, so script errors
     /// surface from `init`.
@@ -64,8 +75,7 @@ impl LuaModule {
         let bar_outbox = BarOutbox::default();
         let _ = register_sys_bar(&lua, &bar_outbox);
         let (brightness_outbox, process_watch, mpris) = register_sys_outboxes(&lua);
-        let time = ScriptTime::default();
-        let _ = register_sys_time(&lua, &time);
+        let (time, popups) = register_sys_time_and_popup(&lua);
         let bar = BarView::default();
         let _ = set_bar(&lua, &bar);
         Self {
@@ -78,6 +88,7 @@ impl LuaModule {
             process_watch,
             mpris,
             time,
+            popups,
             cached_subs: Vec::new(),
             cached_dbus_subs: Vec::new(),
             cached_styles: Vec::new(),

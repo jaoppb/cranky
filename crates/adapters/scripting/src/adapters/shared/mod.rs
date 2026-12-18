@@ -4,6 +4,7 @@ pub(in crate::adapters) mod bar_command;
 pub(in crate::adapters) mod bound_value;
 pub(in crate::adapters) mod brightness;
 pub(in crate::adapters) mod mpris;
+pub(in crate::adapters) mod popup;
 pub(in crate::adapters) mod process_watch;
 pub(in crate::adapters) mod render;
 pub(in crate::adapters) mod script_time;

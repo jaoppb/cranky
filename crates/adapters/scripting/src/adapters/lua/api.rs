@@ -5,6 +5,7 @@ use super::convert::LuaMonitor;
 use crate::adapters::shared::bar_command::BarOutbox;
 use crate::adapters::shared::brightness::BrightnessOutbox;
 use crate::adapters::shared::mpris::{MprisOutbox, VALUE_VERBS};
+use crate::adapters::shared::popup::{PopupState, monitor_rejected_message};
 use crate::adapters::shared::process_watch::ProcessWatchOutbox;
 use crate::adapters::shared::script_time::ScriptTime;
 use crate::adapters::shared::sys::{env_var, hostname, run_shell_command};
@@ -277,4 +278,72 @@ pub(super) fn register_sys_time(lua: &Lua, time: &ScriptTime) -> mlua::Result<()
         lua.create_function(move |_, pattern: String| Ok(source.format(&pattern)))?,
     )?;
     lua.globals().get::<mlua::Table>("sys")?.set("time", table)
+}
+
+/// Adds `sys.popup.toggle(monitor)`, `close(monitor)`, `is_open(monitor)` and `any_open()`,
+/// which keep in `popups` the monitors the module shows its popup on.
+///
+/// # Errors
+///
+/// Returns `mlua::Error` if the `sys` table is missing or a function cannot be set.
+pub(super) fn register_sys_popup(lua: &Lua, popups: &PopupState) -> mlua::Result<()> {
+    let table = lua.create_table()?;
+    set_popup_change(&table, lua, ("toggle", popups.clone(), PopupState::toggle))?;
+    set_popup_change(&table, lua, ("close", popups.clone(), PopupState::close))?;
+    set_popup_queries(&table, lua, popups)?;
+    lua.globals().get::<mlua::Table>("sys")?.set("popup", table)
+}
+
+/// Sets on `table` the function `name` that applies `change` to the monitor it is given, and
+/// does nothing for no monitor.
+fn set_popup_change(
+    table: &mlua::Table,
+    lua: &Lua,
+    (name, popups, change): (&'static str, PopupState, fn(&PopupState, &str)),
+) -> mlua::Result<()> {
+    table.set(
+        name,
+        lua.create_function(move |_, monitor: mlua::Value| {
+            if let Some(monitor) = popup_monitor(name, &monitor)? {
+                change(&popups, &monitor);
+            }
+            Ok(())
+        })?,
+    )
+}
+
+/// Sets `is_open` and `any_open` on `table`, reading `popups`.
+fn set_popup_queries(table: &mlua::Table, lua: &Lua, popups: &PopupState) -> mlua::Result<()> {
+    let state = popups.clone();
+    table.set(
+        "is_open",
+        lua.create_function(move |_, monitor: mlua::Value| {
+            let monitor = popup_monitor("is_open", &monitor)?;
+            Ok(monitor.is_some_and(|monitor| state.is_open(&monitor)))
+        })?,
+    )?;
+    let state = popups.clone();
+    table.set(
+        "any_open",
+        lua.create_function(move |_, (): ()| Ok(state.any_open()))?,
+    )
+}
+
+/// The id of the monitor a script passed to `sys.popup.<function>`: a string is the id, a
+/// monitor is asked for its id, and `nil` is no monitor.
+fn popup_monitor(function: &str, value: &mlua::Value) -> mlua::Result<Option<String>> {
+    match value {
+        mlua::Value::Nil => Ok(None),
+        mlua::Value::String(text) => Ok(Some(text.to_str()?.to_owned())),
+        mlua::Value::UserData(data) => data
+            .borrow::<LuaMonitor>()
+            .map(|monitor| Some(monitor.0.id().as_str().to_owned()))
+            .map_err(|_| rejected(function)),
+        _ => Err(rejected(function)),
+    }
+}
+
+/// The error for a `sys.popup.<function>` argument that is no monitor.
+fn rejected(function: &str) -> mlua::Error {
+    mlua::Error::runtime(monitor_rejected_message(function))
 }

@@ -16,7 +16,6 @@ fn empty_state() {
 }
 
 let state = empty_state();
-let popup_monitors = #{};
 
 fn init() {
 }
@@ -28,42 +27,19 @@ fn metadata() {
     }
 }
 
-fn get_monitor_key(mon) {
-    if type_of(mon) == "string" {
-        mon
-    } else if type_of(mon) == "map" && "name" in mon {
-        mon.name
-    } else if type_of(mon) == "map" && "id" in mon {
-        mon.id
-    } else {
-        mon.to_string()
-    }
-}
-
 // The top processes are sampled only while some monitor shows the popup.
-fn sync_process_watch(sys, popup_monitors) {
-    sys.metrics.watch_processes(popup_monitors.len() > 0);
-}
-
-// A Rhai function cannot see the globals of the script, so the maps go in and out by value.
-fn toggled(popups, key) {
-    if key in popups {
-        popups.remove(key);
-    } else {
-        popups[key] = true;
-    }
-    popups
+fn sync_process_watch(sys) {
+    sys.metrics.watch_processes(sys.popup.any_open());
 }
 
 fn toggle_popup(ctx) {
-    let mon = ctx.monitor;
-    popup_monitors = toggled(popup_monitors, get_monitor_key(mon));
-    sync_process_watch(sys, popup_monitors);
+    sys.popup.toggle(ctx.monitor);
+    sync_process_watch(sys);
 }
 
+// The popup is already closed by the time this runs.
 fn on_popup_dismiss(ctx) {
-    popup_monitors.remove(get_monitor_key(ctx.monitor));
-    sync_process_watch(sys, popup_monitors);
+    sync_process_watch(sys);
 }
 
 fn refresh() {
@@ -226,7 +202,7 @@ fn render(monitor) {
         on_click: ui.action.script_call("toggle_popup"),
         children: children
     };
-    if get_monitor_key(monitor) in popup_monitors {
+    if sys.popup.is_open(monitor) {
         node.popup = ui.popup(#{
             content: ui.widget("metrics_popup", "metrics_popup"),
             anchor: "bottom"

@@ -278,7 +278,7 @@ impl PointerHandler {
         match event {
             cranky_events::core::SurfaceLifecycleEvent::PopupDismissed => PointerOutcome::new(
                 vec![PointerAction::DismissCall(
-                    FunctionName::new("on_popup_dismiss"),
+                    FunctionName::new(crate::ports::POPUP_DISMISS_FUNCTION),
                     monitor_id.clone(),
                 )],
                 Change::Changed,
