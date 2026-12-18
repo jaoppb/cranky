@@ -18,14 +18,32 @@ local STATE_NAMES = {
 	unknown = "Unknown",
 }
 
+-- The option `name` when it is a number from 0 to 100; otherwise nil, with a warning that names it.
+local function percent_option(options, name)
+	local value = options[name]
+	if value == nil then
+		return nil
+	end
+	if type(value) == "number" and value >= 0 and value <= 100 then
+		return value
+	end
+	sys.log.warn(string.format("battery: option %s = %s is not a number from 0 to 100; keeping %s", name, tostring(value), tostring(name == "low" and low or critical)))
+	return nil
+end
+
 function init()
 	local options = config.module or config.options or {}
-	if options.low then
-		low = options.low
+	local new_low = percent_option(options, "low")
+	local new_critical = percent_option(options, "critical")
+	if (new_critical or critical) > (new_low or low) then
+		-- The pair would cross, so each option given is refused and keeps its default.
+		for name, value in pairs({ low = new_low, critical = new_critical }) do
+			sys.log.warn(string.format("battery: option %s = %s would put critical above low; keeping the default", name, tostring(value)))
+		end
+		new_low, new_critical = nil, nil
 	end
-	if options.critical then
-		critical = options.critical
-	end
+	low = new_low or low
+	critical = new_critical or critical
 	if options.show_percentage ~= nil then
 		show_percentage = options.show_percentage
 	end

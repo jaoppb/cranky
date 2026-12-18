@@ -4,11 +4,36 @@ let show_percentage = true;
 let battery = ();
 let popup_monitors = #{};
 
+// The option `name` when it is a number from 0 to 100, otherwise `()`. A Rhai function cannot see
+// the globals of the script, so the caller logs the refusal.
+fn percent_option(options, name) {
+    if !(name in options) { return (); }
+    let value = options[name];
+    let kind = type_of(value);
+    if (kind == "i64" || kind == "f64") && value >= 0 && value <= 100 { value } else { () }
+}
+
+fn rejected(name, value, kept) {
+    "battery: option " + name + " = " + value.to_string() + " is not a number from 0 to 100; keeping " + kept.to_string()
+}
+
 fn init() {
     popup_monitors = #{};
     let options = if "options" in config { config.options } else if "module" in config { config["module"] } else { config };
-    if "low" in options { low = options["low"]; }
-    if "critical" in options { critical = options["critical"]; }
+    let new_low = percent_option(options, "low");
+    let new_critical = percent_option(options, "critical");
+    if new_low == () && "low" in options { sys.log.warn(rejected("low", options["low"], low)); }
+    if new_critical == () && "critical" in options { sys.log.warn(rejected("critical", options["critical"], critical)); }
+    let effective_low = if new_low == () { low } else { new_low };
+    let effective_critical = if new_critical == () { critical } else { new_critical };
+    if effective_critical > effective_low {
+        // The pair would cross, so each option given is refused and keeps its default.
+        if new_low != () { sys.log.warn("battery: option low = " + new_low.to_string() + " would put critical above low; keeping the default"); }
+        if new_critical != () { sys.log.warn("battery: option critical = " + new_critical.to_string() + " would put critical above low; keeping the default"); }
+    } else {
+        low = effective_low;
+        critical = effective_critical;
+    }
     if "show_percentage" in options { show_percentage = options["show_percentage"]; }
 }
 

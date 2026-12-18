@@ -8,10 +8,23 @@ let popup_monitors = #{};
 let notch = 15.0;
 let scroll_sums = #{};
 
+// Whether `value` is an integer or a float (a NaN passes, and fails every comparison after).
+fn is_number(value) {
+    let kind = type_of(value);
+    kind == "i64" || kind == "f64"
+}
+
 fn init() {
     popup_monitors = #{};
     let options = if "options" in config { config.options } else if "module" in config { config["module"] } else { config };
-    if "step" in options { step = options["step"]; }
+    if "step" in options {
+        let value = options["step"];
+        if is_number(value) && value > 0 && value <= 100 {
+            step = value;
+        } else {
+            sys.log.warn("brightness: option step = " + value.to_string() + " is not a number above 0 and at most 100; keeping " + step.to_string());
+        }
+    }
     if "show_percentage" in options { show_percentage = options["show_percentage"]; }
 }
 
