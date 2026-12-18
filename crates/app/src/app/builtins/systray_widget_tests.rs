@@ -10,7 +10,7 @@ use cranky_events::state::systray::{
     SystrayTooltip, SystrayTooltipDescription, SystrayTooltipTitle,
 };
 use cranky_module_runtime::ports::BarView;
-use cranky_primitives::{BarName, Edge, ModuleOptions};
+use cranky_primitives::{BarName, DynamicValue, Edge, ModuleOptions};
 use cranky_render::vdom::domain::{KeyedTree, VNode};
 
 /// A hub with one tray item titled `Chat`.
@@ -72,13 +72,15 @@ fn shape(tree: &VNode) -> String {
 fn test_the_vertical_and_the_horizontal_tree_of_the_systray_are_the_same() {
     let hub = hub_with_chat_item();
     let top = BarView::new(BarName::new("top").unwrap(), Edge::Top, 30);
-    let horizontal = render_systray("lua", &hub, &top);
-    assert_eq!(texts(&horizontal), ["Chat"]);
-    assert_eq!(horizontal.children().len(), 1);
-    for edge in [Edge::Left, Edge::Right] {
-        let vertical = render_systray("lua", &hub, &vertical_bar(edge));
-        assert_eq!(texts(&vertical), texts(&horizontal), "{edge:?}");
-        assert_eq!(shape(&vertical), shape(&horizontal), "{edge:?}");
+    for engine in ["lua", "rhai"] {
+        let horizontal = render_systray(engine, &hub, &top);
+        assert_eq!(texts(&horizontal), ["Chat"], "{engine}");
+        assert_eq!(horizontal.children().len(), 1, "{engine}");
+        for edge in [Edge::Left, Edge::Right] {
+            let vertical = render_systray(engine, &hub, &vertical_bar(edge));
+            assert_eq!(texts(&vertical), texts(&horizontal), "{engine} {edge:?}");
+            assert_eq!(shape(&vertical), shape(&horizontal), "{engine} {edge:?}");
+        }
     }
 }
 
@@ -187,5 +189,143 @@ fn test_every_class_the_systray_emits_is_targeted_by_a_built_in_sheet() {
             has_rule(SYSTRAY_CSS, &selector) || has_rule(BASE_CSS, &selector),
             "no built-in sheet targets {selector}"
         );
+    }
+}
+
+/// A hub with one tray item per title in `titles`, listed in that order.
+fn hub_with_titles(titles: &[&str]) -> SignalHub {
+    use cranky_events::state::systray::{
+        CreateSystrayItemCommand, Destination, ObjectPath, SystrayAddress, SystrayItem,
+        SystrayItemParams, SystrayState, Title,
+    };
+    let items = titles
+        .iter()
+        .enumerate()
+        .map(|(index, title)| {
+            let destination = Destination::new(format!(":1.{index}"));
+            let address = SystrayAddress::new(destination, ObjectPath::new("/item"));
+            let params = SystrayItemParams::new(address.id(), address, Title::new(*title));
+            let item = SystrayItem::new(CreateSystrayItemCommand::new(params));
+            (item.id().clone(), item)
+        })
+        .collect();
+    let hub = SignalHub::new(Config::default());
+    hub.systray_tx().send(SystrayState::new(items)).unwrap();
+    hub
+}
+
+/// What the systray of `engine` renders on a top bar over `hub`, configured with the option
+/// `key` set to `value`.
+fn render_with_option(engine: &str, hub: &SignalHub, (key, value): (&str, DynamicValue)) -> VNode {
+    let bar = BarView::new(BarName::new("top").unwrap(), Edge::Top, 30);
+    let options = ModuleOptions::new(std::collections::HashMap::from([(key.to_string(), value)]));
+    let mut module = init_in_bar(("systray", engine), options, &bar);
+    let signals = module.subscriptions().to_vec();
+    module.refresh(hub, &signals);
+    render_in_bar(module.as_ref(), &bar)
+}
+
+/// The classes of each child of each item of `tree`.
+fn item_parts(tree: &VNode) -> Vec<Vec<String>> {
+    tree.children()
+        .iter()
+        .map(|item| {
+            item.children()
+                .iter()
+                .map(|part| format!("{:?}", part.class_names()))
+                .collect()
+        })
+        .collect()
+}
+
+#[test]
+fn test_the_systray_max_items_option_keeps_only_the_first_items_lua_and_rhai() {
+    let hub = hub_with_titles(&["One", "Two", "Three"]);
+    for engine in ["lua", "rhai"] {
+        let capped = render_with_option(engine, &hub, ("max_items", DynamicValue::Number(2.0)));
+        assert_eq!(texts(&capped), ["One", "Two"], "{engine}");
+        let roomy = render_with_option(engine, &hub, ("max_items", DynamicValue::Number(5.0)));
+        assert_eq!(texts(&roomy), ["One", "Two", "Three"], "{engine}");
+    }
+}
+
+#[test]
+fn test_the_systray_shows_at_most_six_items_by_default_lua_and_rhai() {
+    let hub = hub_with_titles(&["1", "2", "3", "4", "5", "6", "7", "8"]);
+    for engine in ["lua", "rhai"] {
+        let bar = BarView::new(BarName::new("top").unwrap(), Edge::Top, 30);
+        let tree = render_systray(engine, &hub, &bar);
+        assert_eq!(texts(&tree), ["1", "2", "3", "4", "5", "6"], "{engine}");
+    }
+}
+
+#[test]
+fn test_the_systray_show_icons_option_drops_the_icons_lua_and_rhai() {
+    let hub = hub_with_chat_item();
+    for engine in ["lua", "rhai"] {
+        let shown = render_with_option(engine, &hub, ("show_icons", DynamicValue::Bool(true)));
+        let [parts] = item_parts(&shown).try_into().unwrap();
+        assert_eq!(parts.len(), 2, "{engine}: {parts:?}");
+        assert!(parts[0].contains("icon-placeholder"), "{engine}: {parts:?}");
+        let hidden = render_with_option(engine, &hub, ("show_icons", DynamicValue::Bool(false)));
+        let [parts] = item_parts(&hidden).try_into().unwrap();
+        assert_eq!(parts.len(), 1, "{engine}: {parts:?}");
+        assert_eq!(texts(&hidden), ["Chat"], "{engine}");
+    }
+}
+
+#[test]
+fn test_the_systray_show_titles_option_drops_the_titles_lua_and_rhai() {
+    let hub = hub_with_chat_item();
+    for engine in ["lua", "rhai"] {
+        let shown = render_with_option(engine, &hub, ("show_titles", DynamicValue::Bool(true)));
+        assert_eq!(texts(&shown), ["Chat"], "{engine}");
+        let hidden = render_with_option(engine, &hub, ("show_titles", DynamicValue::Bool(false)));
+        assert!(texts(&hidden).is_empty(), "{engine}: {:?}", texts(&hidden));
+        let [parts] = item_parts(&hidden).try_into().unwrap();
+        assert_eq!(parts.len(), 1, "{engine}: {parts:?}");
+    }
+}
+
+#[test]
+fn test_the_systray_empty_label_option_replaces_the_empty_text_lua_and_rhai() {
+    let hub = SignalHub::new(Config::default());
+    for engine in ["lua", "rhai"] {
+        let default = render_with_option(engine, &hub, ("unrelated", DynamicValue::Null));
+        assert_eq!(texts(&default)[0], "systray: none", "{engine}");
+        let label = DynamicValue::String("nothing here".to_string());
+        let custom = render_with_option(engine, &hub, ("empty_label", label));
+        assert_eq!(texts(&custom)[0], "nothing here", "{engine}");
+    }
+}
+
+/// A left click asks the item for its `Primary` action and a right click for its `ContextMenu`,
+/// each addressed to the item's own id.
+#[test]
+fn test_the_systray_clicks_ask_the_item_for_primary_and_context_menu_lua_and_rhai() {
+    use cranky_events::core::PointerButton;
+    use cranky_events::state::systray::{SystrayActionName, SystrayId};
+    use cranky_render::vdom::domain::UiAction;
+    let hub = hub_with_titles(&["One", "Two"]);
+    let bar = BarView::new(BarName::new("top").unwrap(), Edge::Top, 30);
+    for engine in ["lua", "rhai"] {
+        let tree = render_systray(engine, &hub, &bar);
+        for (item, address) in tree.children().iter().zip([":1.0/item", ":1.1/item"]) {
+            let handlers = item.on_click().expect("a click handler on the item");
+            let ask = |action| UiAction::SystrayAction {
+                id: SystrayId::new(address),
+                action,
+                pos: None,
+            };
+            let left = handlers.get(PointerButton::Left);
+            assert_eq!(left, Some(&ask(SystrayActionName::Primary)), "{engine}");
+            let right = handlers.get(PointerButton::Right);
+            assert_eq!(
+                right,
+                Some(&ask(SystrayActionName::ContextMenu)),
+                "{engine}"
+            );
+            assert_eq!(handlers.get(PointerButton::Middle), None, "{engine}");
+        }
     }
 }

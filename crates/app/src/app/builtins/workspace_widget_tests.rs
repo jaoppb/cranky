@@ -298,3 +298,75 @@ fn test_a_vertical_bar_shows_a_non_ascii_first_character_lua_and_rhai() {
         assert_eq!(items[1].0, "Ñ", "{engine}: {items:?}");
     }
 }
+
+/// Workspaces 1 and 2 on `DP-1` (showing 1), 3 and 4 on `DP-2` (showing 4), with `focused` the
+/// monitor the pointer is on.
+fn two_monitor_state(focused: &str) -> cranky_events::signals::HyprlandState {
+    use cranky_events::state::workspaces::{
+        Monitor, MonitorName, Workspace, WorkspaceId, WorkspaceName,
+    };
+    let dp1 = MonitorName::new("DP-1");
+    let dp2 = MonitorName::new("DP-2");
+    let workspaces = [(1, &dp1), (2, &dp1), (3, &dp2), (4, &dp2)]
+        .into_iter()
+        .map(|(number, monitor)| {
+            let id = WorkspaceId::new(number);
+            let name = WorkspaceName::new(number.to_string());
+            (id.clone(), Workspace::new(id, name, Some(monitor.clone())))
+        })
+        .collect();
+    let monitors = [
+        (dp1.clone(), Monitor::new(dp1, WorkspaceId::new(1), None)),
+        (dp2.clone(), Monitor::new(dp2, WorkspaceId::new(4), None)),
+    ]
+    .into();
+    cranky_events::signals::HyprlandState::new(
+        workspaces,
+        monitors,
+        Some(MonitorName::new(focused)),
+    )
+}
+
+/// The label of every workspace item the widget of `engine` renders on `monitor`, with whether
+/// it is `active` and whether it is `focused`.
+fn items_on(
+    engine: &str,
+    monitor: &str,
+    state: cranky_events::signals::HyprlandState,
+) -> Vec<(String, bool, bool)> {
+    let env = get_test_env();
+    let mut module = init_builtin(&env, ("workspace", engine), ModuleOptions::default());
+    let hub = SignalHub::new(Config::default());
+    hub.hyprland_tx().send(state).unwrap();
+    module.refresh(&hub, &[SignalKind::Hyprland]);
+    let bar = render_on(module.as_ref(), monitor);
+    workspace_items(&bar)
+        .into_iter()
+        .map(|(label, _, classes, _)| {
+            let has = |class: &str| classes.contains(&format!("ClassName(\"{class}\")"));
+            (label, has("active"), has("focused"))
+        })
+        .collect()
+}
+
+/// Each monitor lists only its own workspaces, and only the active item of the focused monitor
+/// has `focused`; the focus follows the monitor the state names.
+#[test]
+fn test_each_monitor_lists_its_own_workspaces_and_only_the_focused_one_is_focused_lua_and_rhai() {
+    let item = |label: &str, active, focused| (label.to_string(), active, focused);
+    for engine in ["lua", "rhai"] {
+        let on_dp1 = items_on(engine, "DP-1", two_monitor_state("DP-1"));
+        let expected = [item("1", true, true), item("2", false, false)];
+        assert_eq!(on_dp1, expected, "{engine} DP-1, DP-1 focused");
+        let on_dp2 = items_on(engine, "DP-2", two_monitor_state("DP-1"));
+        let expected = [item("3", false, false), item("4", true, false)];
+        assert_eq!(on_dp2, expected, "{engine} DP-2, DP-1 focused");
+
+        let on_dp1 = items_on(engine, "DP-1", two_monitor_state("DP-2"));
+        let expected = [item("1", true, false), item("2", false, false)];
+        assert_eq!(on_dp1, expected, "{engine} DP-1, DP-2 focused");
+        let on_dp2 = items_on(engine, "DP-2", two_monitor_state("DP-2"));
+        let expected = [item("3", false, false), item("4", true, true)];
+        assert_eq!(on_dp2, expected, "{engine} DP-2, DP-2 focused");
+    }
+}
