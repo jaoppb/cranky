@@ -1,6 +1,11 @@
 local first_day_of_week = "sunday"
 -- The month paged to, by monitor key. A monitor with no entry shows today's month.
 local views = {}
+-- The weekday header, built once on first render.
+local weekdays_node
+-- The last cells built, by monitor key, with the (view, today) they were built for. A render with
+-- the same key reuses them: the cells change once a day or when the view pages.
+local cell_cache = {}
 
 local month_names = {
 	"January",
@@ -43,6 +48,8 @@ function init()
 	local options = config.module or config.options or {}
 	if options.first_day_of_week then
 		first_day_of_week = string.lower(options.first_day_of_week)
+		weekdays_node = nil
+		cell_cache = {}
 	end
 end
 
@@ -110,6 +117,67 @@ function reset_today(ctx)
 	end
 end
 
+-- The weekday header: its labels depend only on `first_day_of_week`.
+local function weekdays()
+	if weekdays_node then
+		return weekdays_node
+	end
+	local labels = (first_day_of_week == "monday")
+			and { "Mo", "Tu", "We", "Th", "Fr", "Sa", "Su" }
+		or { "Su", "Mo", "Tu", "We", "Th", "Fr", "Sa" }
+	local children = {}
+	for _, label in ipairs(labels) do
+		table.insert(children, ui.text({ class = "weekday", text = label }))
+	end
+	weekdays_node = ui.grid({ class = "weekdays", children = children })
+	return weekdays_node
+end
+
+-- The 42 day cells of the month (view_year, view_month), today highlighted.
+local function build_cells(view_year, view_month, today_year, today_month, today_day)
+	local first_dow = day_of_week(view_year, view_month, 1)
+	local leading_count = (first_day_of_week == "monday") and ((first_dow + 6) % 7) or first_dow
+
+	local prev_m = (view_month == 1) and 12 or (view_month - 1)
+	local prev_y = (view_month == 1) and (view_year - 1) or view_year
+	local prev_m_days = get_days_in_month(prev_y, prev_m)
+	local cur_m_days = get_days_in_month(view_year, view_month)
+
+	local day_children = {}
+
+	-- Leading days (previous month)
+	for i = leading_count - 1, 0, -1 do
+		table.insert(day_children, ui.text({ class = "day other-month", text = tostring(prev_m_days - i) }))
+	end
+
+	-- Current month days
+	for d = 1, cur_m_days do
+		local is_today = (view_year == today_year and view_month == today_month and d == today_day)
+		local class_name = is_today and "day today" or "day"
+		table.insert(day_children, ui.text({ class = class_name, text = tostring(d) }))
+	end
+
+	-- Trailing days (next month) to fill 42 cells (6 rows x 7 cols)
+	for d = 1, 42 - #day_children do
+		table.insert(day_children, ui.text({ class = "day other-month", text = tostring(d) }))
+	end
+	return day_children
+end
+
+local function cells_of(key, view_year, view_month, today_year, today_month, today_day)
+	if not key then
+		return build_cells(view_year, view_month, today_year, today_month, today_day)
+	end
+	local stamp = string.format("%d-%d-%d-%d-%d", view_year, view_month, today_year, today_month, today_day)
+	local cached = cell_cache[key]
+	if cached and cached.stamp == stamp then
+		return cached.cells
+	end
+	local cells = build_cells(view_year, view_month, today_year, today_month, today_day)
+	cell_cache[key] = { stamp = stamp, cells = cells }
+	return cells
+end
+
 function render(monitor)
 	local today_year, today_month, today_day = today()
 	local view_year, view_month = view_of(monitor_key(monitor), today_year, today_month)
@@ -136,86 +204,18 @@ function render(monitor)
 		},
 	})
 
-	-- Weekday headers
-	local weekday_labels = (first_day_of_week == "monday")
-			and { "Mo", "Tu", "We", "Th", "Fr", "Sa", "Su" }
-		or { "Su", "Mo", "Tu", "We", "Th", "Fr", "Sa" }
-
-	local weekday_children = {}
-	for _, label in ipairs(weekday_labels) do
-		table.insert(
-			weekday_children,
-			ui.text({
-				class = "weekday",
-				text = label,
-			})
-		)
-	end
-
-	local weekdays_node = ui.grid({
-		class = "weekdays",
-		children = weekday_children,
-	})
-
-	-- Days matrix calculation
-	local first_dow = day_of_week(view_year, view_month, 1)
-	local leading_count = (first_day_of_week == "monday") and ((first_dow + 6) % 7) or first_dow
-
-	local prev_m = (view_month == 1) and 12 or (view_month - 1)
-	local prev_y = (view_month == 1) and (view_year - 1) or view_year
-	local prev_m_days = get_days_in_month(prev_y, prev_m)
-	local cur_m_days = get_days_in_month(view_year, view_month)
-
-	local day_children = {}
-
-	-- Leading days (previous month)
-	for i = leading_count - 1, 0, -1 do
-		table.insert(
-			day_children,
-			ui.text({
-				class = "day other-month",
-				text = tostring(prev_m_days - i),
-			})
-		)
-	end
-
-	-- Current month days
-	for d = 1, cur_m_days do
-		local is_today = (view_year == today_year and view_month == today_month and d == today_day)
-		local class_name = is_today and "day today" or "day"
-		table.insert(
-			day_children,
-			ui.text({
-				class = class_name,
-				text = tostring(d),
-			})
-		)
-	end
-
-	-- Trailing days (next month) to fill 42 cells (6 rows x 7 cols)
-	local total_so_far = #day_children
-	local trailing_count = 42 - total_so_far
-	for d = 1, trailing_count do
-		table.insert(
-			day_children,
-			ui.text({
-				class = "day other-month",
-				text = tostring(d),
-			})
-		)
-	end
-
-	local days_grid_node = ui.grid({
-		class = "grid",
-		children = day_children,
-	})
+	local key = monitor_key(monitor)
+	local cells = cells_of(key, view_year, view_month, today_year, today_month, today_day)
 
 	return ui.flex({
 		class = "root",
 		children = {
 			header_node,
-			weekdays_node,
-			days_grid_node,
+			weekdays(),
+			ui.grid({
+				class = "grid",
+				children = cells,
+			}),
 		},
 	})
 end

@@ -1,6 +1,19 @@
 let first_day_of_week = "sunday";
 // The month paged to, by monitor key. A monitor with no entry shows today's month.
 let views = #{};
+// The weekday header, built once on first render.
+let weekdays_node = ();
+// The last cells built, by monitor key, with the (view, today) they were built for. A render with
+// the same key reuses them: the cells change once a day or when the view pages.
+let cell_cache = #{};
+
+const MONTH_NAMES = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+];
+const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+// Sakamoto's table.
+const SAKAMOTO = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
 
 fn is_leap_year(y) {
     (y % 4 == 0 && y % 100 != 0) || (y % 400 == 0)
@@ -10,24 +23,24 @@ fn get_days_in_month(y, m) {
     if m == 2 && is_leap_year(y) {
         return 29;
     }
-    let month_days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    month_days[m - 1]
+    global::MONTH_DAYS[m - 1]
 }
 
 // Sakamoto's algorithm: 0 = Sunday, 1 = Monday, ..., 6 = Saturday
 fn day_of_week(y, m, d) {
-    let t = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
     let adj_y = y;
     if m < 3 {
         adj_y = adj_y - 1;
     }
-    (adj_y + adj_y / 4 - adj_y / 100 + adj_y / 400 + t[m - 1] + d) % 7
+    (adj_y + adj_y / 4 - adj_y / 100 + adj_y / 400 + global::SAKAMOTO[m - 1] + d) % 7
 }
 
 fn init() {
     let options = if "options" in config { config.options } else if "module" in config { config["module"] } else { config };
     if "first_day_of_week" in options {
         first_day_of_week = options["first_day_of_week"].to_lower();
+        weekdays_node = ();
+        cell_cache = #{};
     }
 }
 
@@ -100,21 +113,70 @@ fn reset_today(ctx) {
     }
 }
 
-fn render(monitor) {
-    let now = today(sys);
-    let today_year = now[0];
-    let today_month = now[1];
-    let today_day = now[2];
-    let view = view_of(views, monitor_key(monitor), now);
+// The weekday header for a week starting on `first_day`. `ui` is passed in, like `sys` below,
+// because a script function cannot read the module's globals.
+fn build_weekdays(ui, first_day) {
+    let labels = if first_day == "monday" {
+        ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
+    } else {
+        ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
+    };
+    let children = [];
+    for label in labels {
+        children.push(ui.text(#{ class: "weekday", text: label }));
+    }
+    ui.grid(#{ class: "weekdays", children: children })
+}
+
+// The 42 day cells of `view` ([year, month]), today (`now`) highlighted.
+fn build_cells(ui, view, now, first_day) {
     let view_year = view[0];
     let view_month = view[1];
+    let first_dow = day_of_week(view_year, view_month, 1);
+    let leading_count = first_dow;
+    if first_day == "monday" {
+        leading_count = (first_dow + 6) % 7;
+    }
 
-    let month_names = [
-        "January", "February", "March", "April", "May", "June",
-        "July", "August", "September", "October", "November", "December"
-    ];
+    let prev = paged(view, -1);
+    let prev_m_days = get_days_in_month(prev[0], prev[1]);
+    let cur_m_days = get_days_in_month(view_year, view_month);
 
-    // Header
+    let cells = [];
+    for i in range(0, leading_count) {
+        let day_num = prev_m_days - (leading_count - 1 - i);
+        cells.push(ui.text(#{ class: "day other-month", text: `${day_num}` }));
+    }
+    for d in range(1, cur_m_days + 1) {
+        let is_today = view_year == now[0] && view_month == now[1] && d == now[2];
+        cells.push(ui.text(#{ class: if is_today { "day today" } else { "day" }, text: `${d}` }));
+    }
+    for td in range(1, 42 - cells.len() + 1) {
+        cells.push(ui.text(#{ class: "day other-month", text: `${td}` }));
+    }
+    cells
+}
+
+fn render(monitor) {
+    let now = today(sys);
+    let key = monitor_key(monitor);
+    let view = view_of(views, key, now);
+
+    if weekdays_node == () {
+        weekdays_node = build_weekdays(ui, first_day_of_week);
+    }
+    // The cells change once a day or when the view pages, so a render with the same (view, today)
+    // for the monitor reuses the last ones. A render with no monitor key builds them fresh.
+    let cells = if key == () {
+        build_cells(ui, view, now, first_day_of_week)
+    } else {
+        let stamp = `${view[0]}-${view[1]}-${now[0]}-${now[1]}-${now[2]}`;
+        if !(key in cell_cache) || cell_cache[key].stamp != stamp {
+            cell_cache[key] = #{ stamp: stamp, cells: build_cells(ui, view, now, first_day_of_week) };
+        }
+        cell_cache[key].cells
+    };
+
     let header_node = ui.flex(#{
         class: "header",
         children: [
@@ -125,7 +187,7 @@ fn render(monitor) {
             }),
             ui.text(#{
                 class: "title",
-                text: `${month_names[view_month - 1]} ${view_year}`,
+                text: `${MONTH_NAMES[view[1] - 1]} ${view[0]}`,
                 on_click: ui.action.script_call("reset_today")
             }),
             ui.text(#{
@@ -136,93 +198,12 @@ fn render(monitor) {
         ]
     });
 
-    // Weekdays
-    let weekday_labels = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-    if first_day_of_week == "monday" {
-        weekday_labels = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
-    }
-
-    let weekday_children = [];
-    for label in weekday_labels {
-        weekday_children.push(ui.text(#{
-            class: "weekday",
-            text: label
-        }));
-    }
-
-    let weekdays_node = ui.grid(#{
-        class: "weekdays",
-        children: weekday_children
-    });
-
-    // Days matrix
-    let first_dow = day_of_week(view_year, view_month, 1);
-    let leading_count = first_dow;
-    if first_day_of_week == "monday" {
-        leading_count = (first_dow + 6) % 7;
-    }
-
-    let prev_m = view_month - 1;
-    let prev_y = view_year;
-    if view_month == 1 {
-        prev_m = 12;
-        prev_y = view_year - 1;
-    }
-    let prev_m_days = get_days_in_month(prev_y, prev_m);
-    let cur_m_days = get_days_in_month(view_year, view_month);
-
-    let day_children = [];
-
-    // Leading days
-    if leading_count > 0 {
-        let i = leading_count - 1;
-        while i >= 0 {
-            let day_num = prev_m_days - i;
-            day_children.push(ui.text(#{
-                class: "day other-month",
-                text: `${day_num}`
-            }));
-            i = i - 1;
-        }
-    }
-
-    // Current month days
-    let d = 1;
-    while d <= cur_m_days {
-        let is_today = (view_year == today_year && view_month == today_month && d == today_day);
-        let class_name = "day";
-        if is_today {
-            class_name = "day today";
-        }
-        day_children.push(ui.text(#{
-            class: class_name,
-            text: `${d}`
-        }));
-        d = d + 1;
-    }
-
-    // Trailing days
-    let trailing_count = 42 - day_children.len();
-    let td = 1;
-    while td <= trailing_count {
-        day_children.push(ui.text(#{
-            class: "day other-month",
-            text: `${td}`
-        }));
-        td = td + 1;
-    }
-
-    let days_grid_node = ui.grid(#{
-        class: "grid",
-        children: day_children
-    });
-
     ui.flex(#{
         class: "root",
         children: [
             header_node,
             weekdays_node,
-            days_grid_node
+            ui.grid(#{ class: "grid", children: cells })
         ]
     })
 }
