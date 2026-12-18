@@ -5,13 +5,13 @@ use super::dsl::{
     parse_slider_table, parse_text_node, progress_from_value,
 };
 use super::parser_props::{
-    parse_common_props, parse_image_data_and_size, parse_panel_spec, parse_popup_spec,
+    parse_common_props, parse_image_content, parse_panel_spec, parse_popup_spec,
 };
 use crate::adapters::shared::bar_command::{MonitorOption, command_from};
 use crate::adapters::shared::mpris::VALUE_VERBS;
 use cranky_events::state::mpris::{MprisCommand, MprisControl, MprisNumber, PlayerName};
 use cranky_events::state::workspaces::HyprlandDispatch;
-use cranky_render::vdom::domain::{ImageContent, VNode};
+use cranky_render::vdom::domain::VNode;
 use mlua::{Lua, LuaSerdeExt};
 
 macro_rules! set_table_aliases {
@@ -269,15 +269,12 @@ fn rect_element(lua: &Lua, val: Option<mlua::Value>) -> mlua::Result<LuaVNode> {
     Ok(LuaVNode(parse_rect_node(lua, val)?))
 }
 
-/// `ui.image({ data = ..., pixel_size = ..., ... })`: an image reacts to no click or hover.
+/// `ui.image({ data = ..., pixel_size = ... })` or `ui.image({ src = ... })`: an image reacts to
+/// no click or hover.
 fn image_element(lua: &Lua, table: &mlua::Table) -> mlua::Result<LuaVNode> {
-    let (data, pixel_size) = parse_image_data_and_size(lua, table)?;
+    let image = parse_image_content(lua, table)?;
     let (selectors, interactions, attachments) = parse_common_props(lua, table)?;
-    let node = VNode::new_image(
-        ImageContent::new(data, pixel_size),
-        selectors,
-        interactions.into_tooltip(),
-    );
+    let node = VNode::new_image(image, selectors, interactions.into_tooltip());
     Ok(LuaVNode(attachments.attach_to(node)))
 }
 

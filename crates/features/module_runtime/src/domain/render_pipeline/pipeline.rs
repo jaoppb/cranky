@@ -7,12 +7,13 @@ use crate::domain::render_pipeline::outcome::{PipelineLayout, RenderOutcome};
 use crate::domain::render_pipeline::phases::{ScaledCanvasFactory, diff_pipeline, paint_pipeline};
 use crate::ports::AnyModulePort;
 use cranky_canvas::ports::canvas::CanvasFactory;
+use cranky_images::domain::picture::Status;
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::{ChildSizesMap, MonitorId};
 use cranky_render::layout_engine::domain::RenderNode;
 use cranky_render::layout_engine::ports::LayoutEnginePort;
-use cranky_render::vdom::domain::{InteractionContext, VNode};
+use cranky_render::vdom::domain::{ImageUses, InteractionContext, VNode};
 use std::collections::{HashMap, HashSet};
 
 /// Per-monitor state one module keeps between renders (its last VDOM and render trees, reported
@@ -26,6 +27,8 @@ pub struct RenderPipeline {
     vdom_trees: HashMap<MonitorId, VNode>,
     last_child_sizes: HashMap<MonitorId, Option<ChildSizesMap>>,
     last_interactions: HashMap<MonitorId, Option<InteractionContext>>,
+    /// The sources of the last tree laid out on each monitor and what the store had for them.
+    image_uses: HashMap<MonitorId, ImageUses>,
     /// Last `(StyledNode, RenderNode)` per floating kind — lets
     /// `layout_floating` skip re-laying-out unchanged floating content.
     popup_content_cache: FloatingCache,
@@ -97,6 +100,24 @@ impl RenderPipeline {
         &mut self.last_interactions
     }
 
+    #[must_use]
+    pub(crate) const fn image_uses(&self) -> &HashMap<MonitorId, ImageUses> {
+        &self.image_uses
+    }
+
+    pub(crate) const fn image_uses_mut(&mut self) -> &mut HashMap<MonitorId, ImageUses> {
+        &mut self.image_uses
+    }
+
+    /// Whether a picture the last layout of any monitor asked for is still loading.
+    #[must_use]
+    pub(crate) fn waits_for_images(&self) -> bool {
+        self.image_uses
+            .values()
+            .flatten()
+            .any(|(_, status)| *status == Status::Pending)
+    }
+
     /// Disjoint mutable borrows of all three floating-content caches at once.
     pub(crate) const fn floating_content_caches_mut(&mut self) -> FloatingContentCaches<'_> {
         FloatingContentCaches {
@@ -117,6 +138,7 @@ impl RenderPipeline {
         self.vdom_trees.retain(|id, _| live.contains(id));
         self.last_child_sizes.retain(|id, _| live.contains(id));
         self.last_interactions.retain(|id, _| live.contains(id));
+        self.image_uses.retain(|id, _| live.contains(id));
         self.popup_content_cache.retain(|id, _| live.contains(id));
         self.panel_content_cache.retain(|id, _| live.contains(id));
         self.tooltip_content_cache.retain(|id, _| live.contains(id));

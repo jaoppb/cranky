@@ -9,6 +9,7 @@ use super::tag::TextContent;
 use super::vnode::VNode;
 use crate::styling::domain::{ClassNameList, ElementId, Orientation, ProgressValue};
 use crate::vdom::domain::{ClickHandlers, UiAction};
+use cranky_images::domain::source::ImageSrc;
 use cranky_primitives::BinaryData;
 use cranky_primitives::geometry::Size;
 
@@ -98,11 +99,12 @@ impl ProgressBar {
     }
 }
 
-/// An image element's pixels: the RGBA data and its size in pixels.
+/// An image element's picture: the RGBA pixels and their size, or the source to load them from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImageContent {
     data: BinaryData,
     pixel_size: Size,
+    src: Option<ImageSrc>,
 }
 
 impl ImageContent {
@@ -112,6 +114,17 @@ impl ImageContent {
         Self {
             data: data.into(),
             pixel_size,
+            src: None,
+        }
+    }
+
+    /// An image loaded from `src`: it has no pixels until the render pipeline resolves it.
+    #[must_use]
+    pub fn from_src(src: ImageSrc) -> Self {
+        Self {
+            data: BinaryData::default(),
+            pixel_size: Size::new(0, 0),
+            src: Some(src),
         }
     }
 }
@@ -196,6 +209,7 @@ impl VNode {
         let kind = VNodeKind::Image {
             data: image.data,
             pixel_size: image.pixel_size,
+            src: image.src,
         };
         Self::from_kind(kind, selectors, Interactions::new(None, None, tooltip))
     }
@@ -331,14 +345,39 @@ mod tests {
     }
 
     #[test]
-    fn test_image_and_module_constructors_keep_each_attribute_in_place() {
+    fn test_image_constructor_keeps_each_attribute_in_place() {
         let image_content = ImageContent::new(vec![1, 2, 3, 4], Size::new(1, 1));
         let image = VNode::new_image(image_content, selectors("icon"), Some(tooltip("icon")));
         assert_attributes(&image, "icon", None);
         let data = BinaryData::new(vec![1, 2, 3, 4]);
         let pixel_size = Size::new(1, 1);
-        assert_eq!(image.kind(), &VNodeKind::Image { data, pixel_size });
+        let src = None;
+        let expected = VNodeKind::Image {
+            data,
+            pixel_size,
+            src,
+        };
+        assert_eq!(image.kind(), &expected);
+    }
 
+    #[test]
+    fn test_image_from_src_has_no_pixels_and_keeps_the_source() {
+        let src = ImageSrc::new("/cover.png");
+        let image = VNode::new_image(
+            ImageContent::from_src(src.clone()),
+            selectors("cover"),
+            None,
+        );
+        let expected = VNodeKind::Image {
+            data: BinaryData::default(),
+            pixel_size: Size::new(0, 0),
+            src: Some(src),
+        };
+        assert_eq!(image.kind(), &expected);
+    }
+
+    #[test]
+    fn test_module_constructor_keeps_each_attribute_in_place() {
         let options = ModuleOptions::new(HashMap::from([(
             "format".to_string(),
             DynamicValue::String("%H".to_string()),

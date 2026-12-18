@@ -3,11 +3,13 @@ pub(super) use super::vnode_parser::parse_popup_spec;
 use super::vnode_parser::value_to_vnode;
 use crate::adapters::shared::render::text_rejected_message;
 use cranky_events::core::PointerButton;
+use cranky_images::domain::source::ImageSrc;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::{BinaryData, ModuleOptions};
 use cranky_render::styling::domain::{ClassNameList, ElementId};
 use cranky_render::vdom::domain::{
-    ClickHandlers, ElementSelectors, Interactions, NodeKey, PanelSpec, PopupSpec, UiAction, VNode,
+    ClickHandlers, ElementSelectors, ImageContent, Interactions, NodeKey, PanelSpec, PopupSpec,
+    UiAction, VNode,
 };
 use mlua::{Lua, LuaSerdeExt};
 
@@ -40,13 +42,26 @@ fn parse_image_data(lua: &Lua, table: &mlua::Table) -> BinaryData {
     }
 }
 
-pub(super) fn parse_image_data_and_size(
-    lua: &Lua,
-    table: &mlua::Table,
-) -> mlua::Result<(BinaryData, Size)> {
-    let size = parse_pixel_size(table)?;
-    let data = parse_image_data(lua, table);
-    Ok((data, size))
+/// The picture of an image table: the source its `src` names, which wins over any `data`, else
+/// its `data` and `pixel_size`.
+///
+/// # Errors
+///
+/// Returns an error naming the type of a `src` that is not a string.
+pub(super) fn parse_image_content(lua: &Lua, table: &mlua::Table) -> mlua::Result<ImageContent> {
+    match table.get::<mlua::Value>("src")? {
+        mlua::Value::String(src) => {
+            Ok(ImageContent::from_src(ImageSrc::new(src.to_string_lossy())))
+        }
+        mlua::Value::Nil => Ok(ImageContent::new(
+            parse_image_data(lua, table),
+            parse_pixel_size(table)?,
+        )),
+        other => Err(mlua::Error::runtime(format!(
+            "invalid image src: {}, expected a string",
+            other.type_name()
+        ))),
+    }
 }
 
 /// The text of a text table: its `text` as a string or a number written out, empty when unset.

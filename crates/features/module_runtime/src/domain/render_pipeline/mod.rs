@@ -11,6 +11,8 @@ mod tests;
 #[cfg(test)]
 mod tests_changes;
 #[cfg(test)]
+mod tests_images;
+#[cfg(test)]
 mod tests_inputs;
 #[cfg(test)]
 mod tests_layout;

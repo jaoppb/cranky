@@ -62,10 +62,15 @@ fn content_update(node_id: NodeId, new_kind: &VNodeKind) -> Patch {
             new_value: *value,
             new_orientation: *orientation,
         },
-        VNodeKind::Image { data, pixel_size } => Patch::UpdateImage {
+        VNodeKind::Image {
+            data,
+            pixel_size,
+            src,
+        } => Patch::UpdateImage {
             node_id,
             new_data: data.clone(),
             new_pixel_size: *pixel_size,
+            new_src: src.clone(),
         },
         _ => Patch::NoChange,
     }

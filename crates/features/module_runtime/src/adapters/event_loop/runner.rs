@@ -24,9 +24,19 @@ use tokio::sync::watch::error::RecvError;
 pub(crate) enum EventLoopEvent {
     Signals(Vec<SignalKind>),
     ModuleSizesChanged,
+    ImagesSettled,
     LayoutChanged,
     Interaction(MonitorId, cranky_events::core::InteractionEvent),
     Shutdown,
+}
+
+/// The watch channels the loop listens to besides the signals and its inbox.
+pub(crate) struct Watches {
+    /// The sizes the embedded child modules report.
+    pub(crate) module_sizes:
+        tokio::sync::watch::Receiver<HashMap<MonitorId, cranky_primitives::ChildSizesMap>>,
+    /// The counter of the image store, which changes each time a load ends.
+    pub(crate) images: tokio::sync::watch::Receiver<u64>,
 }
 
 pub(crate) struct EventLoop<
@@ -113,12 +123,13 @@ impl<
         self.refresh_port(&subs);
         self.render_all_monitors(&mut layout_engines);
 
-        let mut module_sizes_rx = self.ctx.hub().module_sizes_rx();
+        let mut watches = Watches {
+            module_sizes: self.ctx.hub().module_sizes_rx(),
+            images: self.services.images.settled(),
+        };
 
         loop {
-            let event = self
-                .poll_next_event(&mut events_stream, &mut module_sizes_rx)
-                .await;
+            let event = self.poll_next_event(&mut events_stream, &mut watches).await;
             match self.apply_event(event, &subs) {
                 ControlFlow::Break(()) => break,
                 ControlFlow::Continue(true) => self.render_all_monitors(&mut layout_engines),
@@ -134,6 +145,7 @@ impl<
             EventLoopEvent::Shutdown => return ControlFlow::Break(()),
             EventLoopEvent::Signals(sigs) => self.refresh_for(&sigs),
             EventLoopEvent::ModuleSizesChanged => self.child_sizes_changed(),
+            EventLoopEvent::ImagesSettled => self.render_pipeline.waits_for_images(),
             EventLoopEvent::LayoutChanged => {
                 self.refresh_port(subs);
                 true
@@ -209,9 +221,7 @@ impl<
     pub(crate) async fn poll_next_event(
         &mut self,
         events_stream: &mut SelectAll<BoxStream<'static, SignalKind>>,
-        module_sizes_rx: &mut tokio::sync::watch::Receiver<
-            HashMap<MonitorId, cranky_primitives::ChildSizesMap>,
-        >,
+        watches: &mut Watches,
     ) -> EventLoopEvent {
         let ctx_id = self.ctx.id();
         let (layout_rx, input_rx) = self.ctx.rxs_mut();
@@ -220,7 +230,8 @@ impl<
             Some(sig) = events_stream.next(), if !events_stream.is_empty() => {
                 drain_signals(sig, events_stream)
             }
-            res = module_sizes_rx.changed() => watch_event(res, EventLoopEvent::ModuleSizesChanged),
+            res = watches.module_sizes.changed() => watch_event(res, EventLoopEvent::ModuleSizesChanged),
+            res = watches.images.changed() => watch_event(res, EventLoopEvent::ImagesSettled),
             res = layout_rx.changed() => watch_event(res, EventLoopEvent::LayoutChanged),
             res = input_rx.recv() => input_event(ctx_id, res),
         }

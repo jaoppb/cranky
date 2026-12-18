@@ -8,6 +8,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Added
 
+- `ui.image` takes `src`, a `file://` URL, an absolute path or an `https://` URL, in Lua and Rhai: the picture loads in the background, is cached (at most 32 sources, 512 px on the longer side, 16 MiB per source) and a failed load is logged and retried after a minute; an `https://` source makes Cranky send an outbound request (#467).
 - `object-fit` (`fill`, `contain`, `cover`, `none` and `scale-down`) on a `ui.image` node fits its picture into its box, centred; `fill` stays the default (#466).
 - `border-radius` now rounds the corners of a `ui.image` node, clipping its picture to the box (#466).
 - `sys.popup.toggle(monitor)`, `close(monitor)`, `is_open(monitor)` and `any_open()`, in Lua and Rhai, keep which monitors a module shows its popup on, and Cranky closes that state itself when the popup is dismissed, so a script needs no table of its own and no `on_popup_dismiss` for it; the built-in `clock` and `metrics` widgets use it (#364).

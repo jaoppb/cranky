@@ -1,5 +1,6 @@
 //! `ui.text`, `ui.progress`, `ui.rect` and `ui.image` in their positional and table forms.
-use super::support::{class_names, eval_node, text_of};
+use super::support::{class_names, eval_node, eval_node_error, text_of};
+use cranky_images::domain::source::ImageSrc;
 use cranky_primitives::geometry::Size;
 use cranky_render::vdom::domain::{NodeTag, VNodeKind};
 
@@ -50,7 +51,10 @@ fn test_lua_image_reads_data_size_class_and_tooltip_but_no_click() {
         r#"return ui.image({ data = "ab", pixel_size = { width = 1, height = 2 }, class = "i",
                              on_click = { Exec = "x" }, tooltip = ui.text("t") })"#,
     );
-    let VNodeKind::Image { data, pixel_size } = node.kind() else {
+    let VNodeKind::Image {
+        data, pixel_size, ..
+    } = node.kind()
+    else {
         panic!("expected an image node, got {:?}", node.kind());
     };
     assert_eq!(
@@ -60,6 +64,64 @@ fn test_lua_image_reads_data_size_class_and_tooltip_but_no_click() {
     assert_eq!(class_names(&node), ["i"]);
     assert_eq!(node.tooltip().map(text_of).as_deref(), Some("t"));
     assert!(node.on_click().is_none());
+}
+
+/// The data, size and source of an image node.
+fn image_parts(node: &cranky_render::vdom::domain::VNode) -> (Vec<u8>, Size, Option<ImageSrc>) {
+    let VNodeKind::Image {
+        data,
+        pixel_size,
+        src,
+    } = node.kind()
+    else {
+        panic!("expected an image node, got {:?}", node.kind());
+    };
+    (data.as_slice().to_vec(), *pixel_size, src.clone())
+}
+
+#[test]
+fn test_lua_image_src_is_kept_with_no_pixels_and_its_class() {
+    let node = eval_node(r#"return ui.image({ class = "cover", src = "/tmp/a.png" })"#);
+    let expected = (
+        Vec::new(),
+        Size::new(0, 0),
+        Some(ImageSrc::new("/tmp/a.png")),
+    );
+    assert_eq!(image_parts(&node), expected);
+    assert_eq!(class_names(&node), ["cover"]);
+}
+
+#[test]
+fn test_lua_image_src_wins_over_data_and_table_form_reads_it_too() {
+    let script =
+        r#"{ data = "ab", pixel_size = { width = 1, height = 2 }, src = "https://x/y.png" }"#;
+    let expected = (
+        Vec::new(),
+        Size::new(0, 0),
+        Some(ImageSrc::new("https://x/y.png")),
+    );
+    assert_eq!(
+        image_parts(&eval_node(&format!("return ui.image({script})"))),
+        expected
+    );
+    let table = format!(
+        r#"return {{ type = "image", {} }}"#,
+        script.trim_matches(['{', '}'])
+    );
+    assert_eq!(image_parts(&eval_node(&table)), expected);
+}
+
+#[test]
+fn test_lua_image_pixels_still_have_no_source() {
+    let node =
+        eval_node(r#"return ui.image({ data = "ab", pixel_size = { width = 1, height = 2 } })"#);
+    assert_eq!(image_parts(&node), (b"ab".to_vec(), Size::new(1, 2), None));
+}
+
+#[test]
+fn test_lua_image_src_that_is_not_a_string_is_an_error() {
+    let error = eval_node_error("return ui.image({ src = 42 })");
+    assert!(error.contains("invalid image src: integer"), "{error}");
 }
 
 #[test]

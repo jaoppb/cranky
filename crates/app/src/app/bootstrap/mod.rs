@@ -19,6 +19,7 @@ use cranky_control::instances::Answer;
 use cranky_env::domain::AppEnvironment;
 use cranky_env::ports::EnvironmentPort;
 use cranky_events::signals::SignalHub;
+use cranky_images::adapters::{LoadingImageStore, SystemFetcher};
 use cranky_module_runtime::ports::LayoutEvent;
 use cranky_render::layout_engine::domain::DisplayCommand;
 use cranky_render::styling::domain::StylingError;
@@ -312,7 +313,9 @@ fn build_core(
     let (wayland_adapter, surface_manager) =
         WaylandAdapter::new(hub.clone(), channels.display_tx().clone(), app_env.clone())?;
     let wayland_adapter = wayland_adapter.with_ui_commands(channels.ui_tx().clone());
-    let registry = Box::new(crate::app::registry::ModuleRegistry::new(app_env.clone()));
+    let images = Arc::new(LoadingImageStore::new(Arc::new(SystemFetcher::new())));
+    let registry =
+        Box::new(crate::app::registry::ModuleRegistry::new(app_env.clone()).with_images(images));
     let (deps, state_channels, system_tx) = channels.into_app_parts(hub, Arc::new(surface_manager));
     // The app starts from the configuration the hub holds, the initial one: it must be built
     // before the config watcher starts.
