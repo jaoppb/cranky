@@ -4,24 +4,24 @@
 }
 
 text {
-    color: #c0caf5;
+    color: var(--fg);
     font-size: 14px;
 }
 
 .normal {
-    color: #c0caf5;
+    color: var(--fg);
 }
 
 .charging {
-    color: #9ece6a;
+    color: var(--ok);
 }
 
 .low {
-    color: #e0af68;
+    color: var(--warn);
 }
 
 .critical {
-    color: #f7768e;
+    color: var(--danger);
 }
 
 .popup {
@@ -29,10 +29,10 @@ text {
     gap: 4px;
     padding: 8px 12px;
     border-radius: 8px;
-    background-color: #1e1e2e;
+    background-color: var(--surface);
 }
 
 .row {
-    color: #c0caf5;
+    color: var(--fg);
     font-size: 13px;
 }

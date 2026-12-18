@@ -11,7 +11,7 @@
 }
 
 .item:hover {
-    background-color: #292e42;
+    background-color: var(--surface-hover);
 }
 
 .icon {
@@ -22,18 +22,18 @@
 .icon-placeholder {
     width: 24px;
     height: 24px;
-    background-color: #c0caf5;
+    background-color: var(--fg);
     border-radius: 2px;
 }
 
 .title {
     font-size: 12px;
-    color: #c0caf5;
+    color: var(--fg);
 }
 
 .empty {
     font-size: 12px;
-    color: #565f89;
+    color: var(--muted);
 }
 
 /* A vertical bar stacks the icons in a column, each one centred on the bar. */
@@ -51,10 +51,10 @@
 .tooltip-title {
     font-size: 12px;
     font-weight: bold;
-    color: #c0caf5;
+    color: var(--fg);
 }
 
 .tooltip-desc {
     font-size: 11px;
-    color: #565f89;
+    color: var(--muted);
 }

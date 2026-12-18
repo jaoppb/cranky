@@ -1,5 +1,5 @@
 text {
-    color: #c0caf5;
+    color: var(--fg);
     font-size: 14px;
 }
 

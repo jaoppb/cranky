@@ -4,13 +4,13 @@
     flex-direction: column;
     gap: 8px;
     padding: 12px;
-    background-color: #1a1b26;
+    background-color: var(--bg);
     border-radius: 8px;
-    border: 2px solid #565f89;
+    border: 2px solid var(--muted);
 }
 
 .root:focus {
-    border-image-source: linear-gradient(45deg, #7aa2f7, #bb9af7);
+    border-image-source: var(--focus-ring);
 }
 
 .info {
@@ -20,18 +20,18 @@
 }
 
 .title {
-    color: #c0caf5;
+    color: var(--fg);
     font-size: 14px;
     font-weight: bold;
 }
 
 .artist {
-    color: #7aa2f7;
+    color: var(--accent);
     font-size: 12px;
 }
 
 .player {
-    color: #565f89;
+    color: var(--muted);
     font-size: 11px;
 }
 
@@ -47,33 +47,33 @@
 
 .time,
 .value {
-    color: #a9b1d6;
+    color: var(--fg-dim);
     font-size: 12px;
 }
 
 .button {
-    color: #c0caf5;
+    color: var(--fg);
     font-size: 14px;
     padding: 2px 6px;
     border-radius: 4px;
-    background-color: #292e42;
+    background-color: var(--surface-hover);
 }
 
 .button:hover {
-    background-color: #414868;
+    background-color: var(--outline);
 }
 
 .slider {
     width: 140px;
     height: 6px;
     border-radius: 3px;
-    background-color: #414868;
-    accent-color: #7aa2f7;
+    background-color: var(--outline);
+    accent-color: var(--accent);
 }
 
 .slider::handle {
     width: 12px;
     height: 12px;
     border-radius: 6px;
-    background-color: #c0caf5;
+    background-color: var(--fg);
 }

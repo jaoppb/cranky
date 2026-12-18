@@ -15,6 +15,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 - README.md and `config.toml` no longer show options no widget reads (`[modules.workspace]` `border_radius` and `active`, `[modules.systray]` `icon_size`, `[modules.mpris]` `show_icon`), the brightness comment in `config.toml` now matches the widget (scrolling steps it, a middle or right click does nothing), and the new `docs/widgets.md` lists every option, default, signal and function of the built-in widgets (#380).
 - The systray tooltip's title is now bold and its description smaller and muted, through `.tooltip-title` and `.tooltip-desc` in `systray.css`, and the calendar's previous and next buttons no longer carry the unused `btn` class, only `nav-btn` (#381).
 - The calendar no longer rebuilds its 42 day cells and weekday header every second: each monitor reuses them until the date or the month it shows changes, in Lua and Rhai, and `calendar.rhai` keeps its constant tables at the top of the script (#384).
+- **Breaking:** the built-in palette is declared once, as custom properties (`--bg`, `--fg`, `--muted`, `--accent`, …) on `*` in `base.css`, and every built-in sheet reads it through `var()`, so re-theming is one block. A `base.css` you ejected or overrode before this change lacks the block: eject it again, or copy the block in, or the built-in widgets lose their colours. A rule that sets `border` through `var()` and another that sets `border-image-source` through `var()` now resolve the same way every time (#382).
 
 ### Fixed
 

@@ -1,31 +1,46 @@
+/* The built-in palette, declared once: custom properties inherit, so every element of every
+   module and popup (each its own tree, all loaded with this sheet) resolves `var(--name)` from here.
+   Re-theme by editing this block. */
+* {
+    --bg: #1a1b26;
+    --fg: #c0caf5;
+    --fg-dim: #a9b1d6;
+    --fg-bright: #ffffff;
+    --muted: #565f89;
+    --outline: #414868;
+    --accent: #7aa2f7;
+    --accent-alt: #bb9af7;
+    --info: #7dcfff;
+    --ok: #9ece6a;
+    --warn: #e0af68;
+    --danger: #f7768e;
+    --surface: #1e1e2e;
+    --surface-card: #1f2335;
+    --surface-raised: #24283b;
+    --surface-hover: #292e42;
+    --surface-button: #313244;
+    --surface-active: #3b4261;
+    --focus-ring: linear-gradient(45deg, var(--accent), var(--accent-alt));
+}
+
 bar {
-    background-color: #1a1b26;
-    color: #c0caf5;
     font-family: "JetBrainsMono Nerd Font";
     font-size: 14px;
     height: 40px;
-    padding: 0 8px;
     gap: 8px;
-    border-radius: 8px;
-    border-width: 2px;
-    border-color: #565f89;
     margin: 8px 8px -8px 8px;
 }
 
-bar:focus {
-    border-image-source: linear-gradient(45deg, #7aa2f7, #bb9af7);
-}
-
 .tooltip {
-    background-color: #1e1e2e;
+    background-color: var(--surface);
     border-radius: 4px;
     padding: 4px 8px;
-    color: #ffffff;
+    color: var(--fg-bright);
 }
 
 .module-error {
-    background-color: #f7768e;
-    color: #1a1b26;
+    background-color: var(--danger);
+    color: var(--bg);
     padding: 4px 8px;
     border-radius: 4px;
     font-size: 12px;
