@@ -261,3 +261,38 @@ fn test_the_lua_and_the_rhai_clock_render_the_same_tree_in_a_vertical_bar() {
         .to_vec();
     assert_eq!(shapes[0], shapes[1]);
 }
+
+/// What a left click on the clock of `engine` does, with the module options `options`.
+fn clock_left_click(engine: &str, options: ModuleOptions) -> cranky_render::vdom::domain::UiAction {
+    use cranky_events::core::PointerButton;
+    let env = get_test_env();
+    let mut clock_mod = init_builtin(&env, ("clock", engine), options);
+    refresh_time(clock_mod.as_mut(), 1_785_249_045);
+    let node = render_on(clock_mod.as_ref(), "DP-1");
+    let handlers = node.on_click().expect("a click handler on the clock");
+    handlers
+        .get(PointerButton::Left)
+        .cloned()
+        .expect("an action on the left click")
+}
+
+#[test]
+fn test_the_clock_on_click_option_runs_that_command_instead_of_the_popup_lua_and_rhai() {
+    use cranky_render::vdom::domain::UiAction;
+    for engine in ["lua", "rhai"] {
+        let custom = clock_left_click(engine, option("on_click", "notify-send hi"));
+        assert_eq!(
+            custom,
+            UiAction::Exec("notify-send hi".to_string()),
+            "{engine}"
+        );
+        let default = clock_left_click(engine, ModuleOptions::default());
+        let UiAction::ScriptCall(call) = default else {
+            panic!("{engine}: a script call by default, got {default:?}");
+        };
+        assert!(
+            format!("{call:?}").contains("toggle_popup"),
+            "{engine}: {call:?}"
+        );
+    }
+}
