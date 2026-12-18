@@ -13,8 +13,13 @@ local LEVEL_ICONS = { "󰃞", "󰃟", "󰃠" }
 
 function init()
 	local options = config.module or config.options or {}
-	if options.step then
-		step = options.step
+	local value = options.step
+	if value ~= nil then
+		if type(value) == "number" and value > 0 and value <= 100 then
+			step = value
+		else
+			sys.log.warn(string.format("brightness: option step = %s is not a number above 0 and at most 100; keeping %s", tostring(value), step))
+		end
 	end
 	if options.show_percentage ~= nil then
 		show_percentage = options.show_percentage

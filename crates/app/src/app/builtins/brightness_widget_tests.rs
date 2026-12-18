@@ -393,6 +393,63 @@ fn test_the_step_is_a_module_option() {
     }
 }
 
+/// Initialises the widget of `engine` with `step` as its option, returning what it logged and the
+/// step a `step_down` click then asks for.
+fn step_after_option(
+    engine: &str,
+    step: DynamicValue,
+) -> (String, Vec<(String, BrightnessChange)>) {
+    let custom = ModuleOptions::new(HashMap::from([("step".to_string(), step)]));
+    let hub = hub_with(&[("DP-1", 70)]);
+    let mut module = None;
+    let logs = cranky_test_utils::capture_logs(|| {
+        module = Some(widget_with((engine, custom), &hub, &top_bar()));
+    });
+    let mut module = module.unwrap();
+    module
+        .call_function_with_args(&FunctionName::new("step_down"), &click_on("DP-1"))
+        .unwrap();
+    (logs, queued(module.as_mut()))
+}
+
+#[test]
+fn test_a_step_that_is_not_a_number_from_above_0_to_100_keeps_the_default_and_warns() {
+    let rejected = [
+        DynamicValue::String("10".to_string()),
+        DynamicValue::Bool(true),
+        DynamicValue::Array(vec![DynamicValue::Number(10.0)]),
+        DynamicValue::Map(HashMap::new()),
+        DynamicValue::Number(0.0),
+        DynamicValue::Number(-5.0),
+        DynamicValue::Number(100.5),
+        DynamicValue::Number(f64::NAN),
+        DynamicValue::Number(f64::INFINITY),
+    ];
+    for engine in ENGINES {
+        for value in &rejected {
+            let (logs, requests) = step_after_option(engine, value.clone());
+            assert!(logs.contains("option step"), "{engine} {value:?}: {logs}");
+            assert_eq!(requests, [step_of("DP-1", -5)], "{engine} {value:?}");
+        }
+    }
+}
+
+#[test]
+fn test_a_step_at_the_edges_of_the_range_is_accepted_without_a_warning() {
+    for engine in ENGINES {
+        for step in [1_i32, 100] {
+            let value = DynamicValue::Number(f64::from(step));
+            let (logs, requests) = step_after_option(engine, value);
+            assert!(!logs.contains("WARN"), "{engine} {step}: {logs}");
+            assert_eq!(
+                requests,
+                [step_of("DP-1", -i64::from(step))],
+                "{engine} {step}"
+            );
+        }
+    }
+}
+
 /// Calls `toggle_popup` of `module` as a click on `DP-1`.
 fn toggle_on_dp1(module: &mut dyn AnyModulePort) {
     module

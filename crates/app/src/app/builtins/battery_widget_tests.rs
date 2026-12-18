@@ -164,6 +164,106 @@ fn test_the_thresholds_are_module_options() {
     }
 }
 
+/// The options `entries`, each a name and its value.
+fn mixed_options(entries: &[(&str, DynamicValue)]) -> ModuleOptions {
+    ModuleOptions::new(
+        entries
+            .iter()
+            .map(|(key, value)| ((*key).to_string(), value.clone()))
+            .collect(),
+    )
+}
+
+/// What the widget of `engine` logs at init with `custom`, and the class a battery at
+/// `percentage` percent gets from it.
+fn class_with(engine: &str, custom: ModuleOptions, percentage: f64) -> (String, String) {
+    let hub = hub_with(percentage, ChargeState::Discharging);
+    let mut module = None;
+    let logs = cranky_test_utils::capture_logs(|| {
+        module = Some(widget_with((engine, custom), &hub, &top_bar()));
+    });
+    let tree = render_in_bar(module.unwrap().as_ref(), &top_bar());
+    (logs, label_class(&tree))
+}
+
+#[test]
+fn test_a_threshold_that_is_not_a_number_from_0_to_100_keeps_the_default_and_warns() {
+    let rejected = [
+        DynamicValue::String("50".to_string()),
+        DynamicValue::Bool(true),
+        DynamicValue::Map(HashMap::new()),
+        DynamicValue::Number(-1.0),
+        DynamicValue::Number(101.0),
+        DynamicValue::Number(f64::NAN),
+        DynamicValue::Number(f64::INFINITY),
+    ];
+    for engine in ENGINES {
+        for value in &rejected {
+            // The defaults are low 20 and critical 10: 15 is low, 5 is critical, 25 is normal.
+            let low = mixed_options(&[("low", value.clone())]);
+            let (logs, class) = class_with(engine, low, 25.0);
+            assert!(logs.contains("option low"), "{engine} {value:?}: {logs}");
+            assert!(class.contains("normal"), "{engine} {value:?}");
+            let critical = mixed_options(&[("critical", value.clone())]);
+            let (logs, class) = class_with(engine, critical, 15.0);
+            assert!(
+                logs.contains("option critical"),
+                "{engine} {value:?}: {logs}"
+            );
+            assert!(class.contains("low"), "{engine} {value:?}");
+        }
+    }
+}
+
+#[test]
+fn test_thresholds_at_the_edges_of_the_range_are_accepted_without_a_warning() {
+    for engine in ENGINES {
+        let both = options(&[("low", 100.0), ("critical", 0.0)]);
+        let (logs, class) = class_with(engine, both, 99.0);
+        assert!(!logs.contains("WARN"), "{engine}: {logs}");
+        assert!(class.contains("low"), "{engine}");
+        let equal = options(&[("low", 30.0), ("critical", 30.0)]);
+        let (logs, class) = class_with(engine, equal, 30.0);
+        assert!(!logs.contains("WARN"), "{engine}: {logs}");
+        assert!(class.contains("critical"), "{engine}");
+    }
+}
+
+#[test]
+fn test_a_threshold_that_would_put_critical_above_low_is_refused_and_warns() {
+    for engine in ENGINES {
+        // low 5 against the default critical 10, and critical 30 against the default low 20.
+        let (logs, class) = class_with(engine, options(&[("low", 5.0)]), 15.0);
+        assert!(logs.contains("option low"), "{engine}: {logs}");
+        assert!(class.contains("low"), "{engine}");
+        let (logs, class) = class_with(engine, options(&[("critical", 30.0)]), 25.0);
+        assert!(logs.contains("option critical"), "{engine}: {logs}");
+        assert!(class.contains("normal"), "{engine}");
+        // Both given and crossed: both are refused.
+        let crossed = options(&[("low", 40.0), ("critical", 60.0)]);
+        let (logs, class) = class_with(engine, crossed, 50.0);
+        assert!(
+            logs.contains("option low") && logs.contains("option critical"),
+            "{engine}"
+        );
+        assert!(class.contains("normal"), "{engine}");
+    }
+}
+
+#[test]
+fn test_a_valid_threshold_is_kept_beside_a_refused_one() {
+    for engine in ENGINES {
+        let mixed = mixed_options(&[
+            ("low", DynamicValue::Number(50.0)),
+            ("critical", DynamicValue::String("5".to_string())),
+        ]);
+        let (logs, class) = class_with(engine, mixed, 40.0);
+        assert!(logs.contains("option critical"), "{engine}: {logs}");
+        assert!(!logs.contains("option low"), "{engine}: {logs}");
+        assert!(class.contains("low"), "{engine}");
+    }
+}
+
 #[test]
 fn test_show_percentage_off_leaves_only_the_icon() {
     let off = ModuleOptions::new(HashMap::from([(

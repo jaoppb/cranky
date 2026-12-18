@@ -10,6 +10,10 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 - The systray tooltip's title is now bold and its description smaller and muted, through `.tooltip-title` and `.tooltip-desc` in `systray.css`, and the calendar's previous and next buttons no longer carry the unused `btn` class, only `nav-btn` (#381).
 
+### Fixed
+
+- The battery widget's `low` and `critical` and the brightness widget's `step` are checked at `init`, in Lua and Rhai alike: an option that is not a number, or is outside `0 <= critical <= low <= 100` (`0 < step <= 100`), keeps its default and logs a warning that names the option (#383).
+
 ## [0.17.0] - 2026-12-17
 
 ### Added
