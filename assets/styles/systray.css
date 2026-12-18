@@ -46,3 +46,15 @@
 .title:vertical {
     display: none;
 }
+
+/* A tooltip names the item in bold, then describes it in a smaller, muted line. */
+.tooltip-title {
+    font-size: 12px;
+    font-weight: bold;
+    color: #c0caf5;
+}
+
+.tooltip-desc {
+    font-size: 11px;
+    color: #565f89;
+}

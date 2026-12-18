@@ -9,6 +9,69 @@ use cranky_render::vdom::domain::styling_bridge::StylePass;
 use cranky_render::vdom::domain::{NodeTag, VNode};
 use cranky_test_utils::TestHome;
 
+/// Adds every class of `tree`, of everything under it and of its tooltip to `classes`.
+pub(super) fn collect_classes(tree: &VNode, classes: &mut std::collections::BTreeSet<String>) {
+    for class in tree.class_names().into_iter().flatten() {
+        classes.insert(class.as_str().to_string());
+    }
+    for child in tree.children().iter().chain(tree.tooltip()) {
+        collect_classes(child, classes);
+    }
+}
+
+/// Whether `css` has a rule whose selector list names `selector` as a class, bare or with a
+/// pseudo-class.
+pub(super) fn has_rule(css: &str, selector: &str) -> bool {
+    let mut bare = String::new();
+    for (index, part) in css.split("/*").enumerate() {
+        match (index, part.split_once("*/")) {
+            (0, _) => bare.push_str(part),
+            (_, Some((_, after))) => bare.push_str(after),
+            (_, None) => {}
+        }
+    }
+    bare.split('}')
+        .filter_map(|rule| rule.split_once('{'))
+        .flat_map(|(selectors, _)| selectors.split(','))
+        .any(|candidate| {
+            let candidate = candidate.trim();
+            candidate == selector
+                || candidate
+                    .strip_prefix(selector)
+                    .is_some_and(|rest| rest.starts_with(':'))
+        })
+}
+
+/// Every class the calendar emits is targeted by the calendar sheet or the base one, so no class
+/// name is a hook that does not exist.
+#[test]
+fn test_every_class_the_calendar_emits_is_targeted_by_a_built_in_sheet() {
+    let css = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/styles/calendar.css"
+    ));
+    let base = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/styles/base.css"
+    ));
+    let env = get_test_env();
+    for engine_name in ["lua", "rhai"] {
+        let mut module = init_builtin(&env, ("calendar", engine_name), ModuleOptions::default());
+        refresh_time(module.as_mut(), 1_788_264_000);
+        let mut classes = std::collections::BTreeSet::new();
+        collect_classes(&render_on(module.as_ref(), "DP-1"), &mut classes);
+        assert!(classes.contains("nav-btn"), "{engine_name}: {classes:?}");
+        assert!(!classes.contains("btn"), "{engine_name}: {classes:?}");
+        for class in &classes {
+            let selector = format!(".{class}");
+            assert!(
+                has_rule(css, &selector) || has_rule(base, &selector),
+                "{engine_name}: no built-in sheet targets {selector}"
+            );
+        }
+    }
+}
+
 #[test]
 fn test_find_module_calendar_lua_and_rhai() {
     let env = get_test_env();

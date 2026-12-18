@@ -119,7 +119,7 @@ function render(monitor)
 		class = "header",
 		children = {
 			ui.text({
-				class = "btn nav-btn",
+				class = "nav-btn",
 				text = "<",
 				on_click = ui.action.call("prev_month"),
 			}),
@@ -129,7 +129,7 @@ function render(monitor)
 				on_click = ui.action.call("reset_today"),
 			}),
 			ui.text({
-				class = "btn nav-btn",
+				class = "nav-btn",
 				text = ">",
 				on_click = ui.action.call("next_month"),
 			}),
