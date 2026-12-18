@@ -206,6 +206,17 @@ A slider only reacts to the pointer when its `on_change` is `ui.action.call(name
 
 **`sys.time.format(pattern)`** writes the time of the latest `signals.time` (the system's time before the first one) as the C `strftime` conversions `pattern` names, in the C locale, with the same result in Lua and Rhai: `%a %A %b %B %c %C %d %D %e %F %g %G %h %H %I %j %k %l %m %M %n %p %P %r %R %s %S %t %T %u %U %V %w %W %x %X %y %Y %z %Z %%`, and the flags `-` (no padding), `_` (spaces), `0` (zeros) and `^` (upper case) after the `%`. Text that is not a conversion is kept as written. The built-in `clock` module's `format` and `vertical_format` options go through it.
 
+**`sys.popup.toggle(monitor)`, `close(monitor)`, `is_open(monitor)` and `any_open()`** keep which monitors a module shows its popup on, the same in Lua and Rhai. `monitor` is `ctx.monitor` of a callback or the monitor `render` receives; `nil` / `()` does nothing and reads as closed, and any other value is an error. The state is per module and keyed by monitor, and Cranky closes it when the popup is dismissed, before it calls `on_popup_dismiss`, so that callback is only needed for something else the script does on a dismissal. In Rhai, do not name a script function `toggle`, `close`, `is_open` or `any_open`: a call on `sys.popup` would reach it instead.
+
+```lua
+function toggle_popup(ctx)
+	sys.popup.toggle(ctx.monitor)
+end
+
+-- in render(monitor):
+if sys.popup.is_open(monitor) then node.popup = ui.popup({ content = ui.module({ name = "calendar" }) }) end
+```
+
 An `:edge()` that names no edge matches nothing and is logged. The built-in `bar`, `clock`, `workspace`, `metrics`, `systray`, `mpris`, `battery` and `brightness` modules already lay themselves out for a left or right bar (the clock stacks its time, with a `vertical_format` option; mpris shows one play/pause icon; the battery and the brightness show their icon, with the percentage as a tooltip). The calendar only opens from the clock's popup, the metrics dashboard only from the metrics widget's, and the `mpris_popup` only from the mpris widget's.
 
 ## Recipes
