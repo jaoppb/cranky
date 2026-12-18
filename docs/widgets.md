@@ -1,0 +1,26 @@
+# Built-in widgets
+
+Each built-in widget is a script in `assets/widgets/` (Lua and Rhai, the same behaviour in both). A widget reads its options from `[modules.<name>]` in `config.toml`, or from `[bar.<name>.modules.<name>]` for one bar (see [`bars.md`](bars.md)); a key a widget does not read is ignored, so this page lists every one that does. A value of the wrong type is kept at its default only where the table says it is checked.
+
+Every script defines the four functions the runtime calls, `init()`, `metadata()`, `refresh()` and `render(monitor)` (the `bar` and the popup modules too); the "Functions" column lists the others, which a click, a scroll, a slider or a popup dismissal calls as `fn(ctx, ...)` (see "Callback context" in [`bars.md`](bars.md)).
+
+| Widget | Options (default) | Signals | Functions |
+| --- | --- | --- | --- |
+| `bar` | `left`, `center`, `right`: lists of module names (`[]`); they are the bar's `options`, not `[modules.bar]` | none | none |
+| `workspace` | none | `hyprland` | none |
+| `clock` | `format` (`"%H:%M:%S"`), `vertical_format` (`"%H\n%M"`), `on_click`: a shell command that replaces the popup toggle (unset) | `time` | `toggle_popup` |
+| `calendar` | `first_day_of_week`: `"sunday"` or `"monday"` (`"sunday"`) | `time` | `prev_month`, `next_month`, `reset_today` |
+| `systray` | `show_icons` (`true`), `show_titles` (`true`), `max_items` (`6`), `empty_label` (`"systray: none"`) | `systray` | none |
+| `metrics` | `cpu`, `memory`, `swap`, `disk`, `network`, `temperature`: `false` hides that metric even when `[metrics]` enables it (shown) | `metrics`, `processes` | `toggle_popup`, `on_popup_dismiss` |
+| `metrics_popup` | none (the process list size and order are `process_limit` and `process_sort` of `[metrics]`) | `metrics` | `toggle_sort` |
+| `mpris` | none | `mpris` | `toggle_popup`, `on_popup_dismiss`, `cycle_prev`, `cycle_next` |
+| `mpris_popup` | `player`: the bus name it shows; set by `mpris`, not by you | `mpris` | `seek_to`, `volume_to` |
+| `battery` | `low` (`20`) and `critical` (`10`): percentages from 0 to 100 with `critical <= low`, checked at `init` (a bad one keeps its default and logs a warning); `show_percentage` (`true`) | `battery` | `toggle_popup`, `on_popup_dismiss` |
+| `brightness` | `step`: percent per step, above 0 and at most 100 (`5`), checked at `init`; `show_percentage` (`true`) | `brightness` | `toggle_popup`, `on_popup_dismiss`, `step_up`, `step_down`, `scrolled`, `popup_up`, `popup_down`, `popup_slider` |
+
+## Notes
+
+- **`brightness`**: scrolling over the item steps by `step` (one step per 15 units scrolled), `-` and `+` step on a left click, and a middle or right click does nothing. `popup_up`, `popup_down` and `popup_slider` take the monitor's name after `ctx`.
+- **`metrics`**: a metric shows only when `[metrics]` enables it (`disk`, `network` and `temperature` are off unless set there) and its key here is not `false`.
+- **`clock`**: with `on_click` set, a click runs the command and the calendar popup no longer opens from the clock.
+- **`mpris` and `mpris_popup`**: the popup is one `mpris_popup` instance per player.

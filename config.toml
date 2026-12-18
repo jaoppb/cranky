@@ -131,12 +131,12 @@ disk_mount = "/"
 # process_limit = 8
 # process_sort = "cpu"
 
-[modules.workspace]
-border_radius = 4.0
-active = { background_color = "#565f89" }
-
 [modules.clock]
 format = "%H:%M:%S %d/%m/%Y"
+# vertical_format = "%H\n%M"
+
+# [modules.calendar]
+# first_day_of_week = "sunday"   # or "monday"
 
 [modules.metrics]
 network = false
@@ -145,10 +145,8 @@ temperature = false
 [modules.systray]
 show_icons = true
 show_titles = false
-icon_size = 22
-
-[modules.mpris]
-show_icon = true
+# max_items = 6
+# empty_label = "systray: none"
 
 # The battery shows nothing on a machine without one; it follows UPower on the system bus
 [modules.battery]
@@ -156,8 +154,9 @@ low = 20
 critical = 10
 show_percentage = true
 
-# The brightness follows the backlight of the monitors that have one, such as a laptop panel; the
-# middle and the right button of the bar item raise and lower it by `step` percent
+# The brightness follows the backlight of the monitors that have one, such as a laptop panel; scrolling
+# over the bar item steps it by `step` percent, and `-` and `+` step on a left click (a middle or
+# right click does nothing)
 [modules.brightness]
 step = 5
 show_percentage = true
