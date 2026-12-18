@@ -6,6 +6,10 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+### Added
+
+- `sys.popup.toggle(monitor)`, `close(monitor)`, `is_open(monitor)` and `any_open()`, in Lua and Rhai, keep which monitors a module shows its popup on, and Cranky closes that state itself when the popup is dismissed, so a script needs no table of its own and no `on_popup_dismiss` for it; the built-in `clock` and `metrics` widgets use it (#364).
+
 ### Changed
 
 - The systray tooltip's title is now bold and its description smaller and muted, through `.tooltip-title` and `.tooltip-desc` in `systray.css`, and the calendar's previous and next buttons no longer carry the unused `btn` class, only `nav-btn` (#381).

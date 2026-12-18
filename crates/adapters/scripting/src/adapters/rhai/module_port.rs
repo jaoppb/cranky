@@ -99,6 +99,7 @@ impl AnyModulePort for RhaiModule {
         name: &cranky_primitives::FunctionName,
         args: &ScriptArgs,
     ) -> Result<(), ModuleInitError> {
+        self.popups.close_on_dismissal(name, args);
         let res = {
             let (mut scope, engine) = self.locked_state();
             let mut script = RhaiScript::new(&engine, &mut scope, &self.ast);
