@@ -14,7 +14,9 @@ use cranky_primitives::{ChildModuleLayout, ChildReport, MonitorId};
 use cranky_render::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode, StyledNode};
 use cranky_render::layout_engine::ports::LayoutEnginePort;
 use cranky_render::vdom::domain::styling_bridge::StylePass;
-use cranky_render::vdom::domain::{VNode, substitute_failed_modules};
+use cranky_render::vdom::domain::{
+    VNode, has_image_sources, resolve_image_sources, substitute_failed_modules,
+};
 
 /// Records what this layout reports to its embedder and returns the change,
 /// if any: the unpinned size, not the pinned one (the embedder sizes the host
@@ -75,6 +77,24 @@ fn record_layout_inputs<F: CanvasFactory, E: LayoutEnginePort>(
     pipeline
         .vdom_trees_mut()
         .insert(monitor_id.clone(), diff.new_vdom().clone());
+}
+
+/// `vdom` with its `ui.image` sources replaced by the pixels the store has now, recording what
+/// the store answered for the monitor; `None` when the tree names no source.
+fn resolve_images<F: CanvasFactory, E: LayoutEnginePort>(
+    pipeline: &mut RenderPipeline,
+    vdom: &VNode,
+    ctx: &LayoutContext<'_, F, E>,
+) -> Option<VNode> {
+    if !has_image_sources(vdom) {
+        pipeline.image_uses_mut().remove(ctx.monitor_id);
+        return None;
+    }
+    let (resolved, uses) = resolve_image_sources(vdom, ctx.images);
+    pipeline
+        .image_uses_mut()
+        .insert(ctx.monitor_id.clone(), uses);
+    Some(resolved)
 }
 
 /// Resolves the styles of `vdom`, with each failed child module replaced by its placeholder.
@@ -140,7 +160,8 @@ fn relayout<F: CanvasFactory, E: LayoutEnginePort>(
     let monitor_id = ctx.monitor_id;
     record_layout_inputs(pipeline, diff, ctx);
     log_resolving_styles(monitor_id);
-    let styled_node = resolve_styles(diff.new_vdom(), ctx);
+    let resolved = resolve_images(pipeline, diff.new_vdom(), ctx);
+    let styled_node = resolve_styles(resolved.as_ref().unwrap_or_else(|| diff.new_vdom()), ctx);
     let render_node = calculate_bar_layout(styled_node, ctx)?;
     let child_layouts = render_node.collect_module_layouts();
 

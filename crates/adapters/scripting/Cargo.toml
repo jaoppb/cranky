@@ -18,6 +18,7 @@ workspace = true
 [dependencies]
 cranky-config = { path = "../../shared/config" }
 cranky-dbus = { path = "../../shared/dbus" }
+cranky-images = { path = "../../shared/images" }
 cranky-events = { path = "../../shared/events" }
 cranky-module-runtime = { path = "../../features/module_runtime" }
 cranky-primitives = { path = "../../shared/primitives" }

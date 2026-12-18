@@ -6,6 +6,7 @@
 use crate::domain::Change;
 use crate::ports::BarView;
 use cranky_canvas::ports::canvas::CanvasFactory;
+use cranky_images::ports::{ImageStorePort, NoImages};
 use cranky_primitives::geometry::{Rect, Scale};
 use cranky_primitives::{ChildSizesMap, ModuleKey, MonitorId, SizeConstraint};
 use cranky_render::layout_engine::ports::LayoutEnginePort;
@@ -29,6 +30,9 @@ pub struct LayoutContext<'a, F: CanvasFactory, E: LayoutEnginePort> {
     pub bar_view: &'a BarView,
     /// Resolves the module's stylesheets against each node of its tree.
     pub style_resolver: &'a dyn StyleResolverPort,
+    /// The pictures the module's `ui.image` sources name; asking it for one it does not know
+    /// starts loading it.
+    pub images: &'a dyn ImageStorePort,
     /// Terminal lazy-spawn failures for this module's own children, keyed by
     /// the failed child's `ModuleKey` — pre-filtered from the hub's
     /// site-keyed map, since this module only ever needs to know about its
@@ -88,6 +92,7 @@ impl<F: CanvasFactory, E: LayoutEnginePort> LayoutContext<'_, F, E> {
             monitor_id: self.monitor_id,
             bar: self.bar_view,
             vdom_diff,
+            images: self.images,
             bounds: self.current_bounds,
             child_sizes: self.current_child_sizes,
             interaction: self.interaction_context.as_ref(),
@@ -108,6 +113,9 @@ pub struct DiffInput<'a> {
     pub bar: &'a BarView,
     /// Compares the script's new tree with the one it rendered last on this monitor.
     pub vdom_diff: &'a dyn VdomDiffPort,
+    /// The pictures the tree's `ui.image` sources name, whose state decides whether a render
+    /// whose tree is equal is still new.
+    pub images: &'a dyn ImageStorePort,
     /// Where the module is placed on this monitor now, if anywhere.
     pub bounds: Option<Rect>,
     /// Sizes its embedded child modules reported on this monitor.
@@ -166,6 +174,7 @@ pub struct RenderServices<F: CanvasFactory> {
     pub(crate) canvas_factory: F,
     pub(crate) style_resolver: Arc<dyn StyleResolverPort>,
     pub(crate) vdom_diff: Arc<dyn VdomDiffPort>,
+    pub(crate) images: Arc<dyn ImageStorePort>,
 }
 
 impl<F: CanvasFactory> std::fmt::Debug for RenderServices<F> {
@@ -188,7 +197,16 @@ impl<F: CanvasFactory> RenderServices<F> {
             canvas_factory,
             style_resolver,
             vdom_diff,
+            images: Arc::new(NoImages::new()),
         }
+    }
+
+    /// These services reading the pictures of `ui.image` sources from `images`, instead of the
+    /// empty store they start with.
+    #[must_use]
+    pub fn with_images(mut self, images: Arc<dyn ImageStorePort>) -> Self {
+        self.images = images;
+        self
     }
 }
 

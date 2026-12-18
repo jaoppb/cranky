@@ -1,6 +1,8 @@
 //! The elements a Rhai script builds with `ui.text`, `ui.progress`, `ui.rect`, `ui.image`,
 //! `ui.module`, `ui.popup` and `ui.panel`, in each argument form.
 use super::support::{class_names, render_body, text_of};
+use cranky_images::domain::source::ImageSrc;
+use cranky_primitives::geometry::Size;
 use cranky_primitives::{DynamicValue, ModuleInstanceId, ModuleName, ModuleOptions};
 use cranky_render::styling::domain::Orientation;
 use cranky_render::vdom::domain::{AnchorDirection, NodeTag, PanelLayer, VNodeKind};
@@ -170,6 +172,50 @@ fn test_rhai_popup_and_panel_are_typed_with_or_without_the_ui_target() {
         ));
         assert_eq!(text_of(&node), "popup|panel", "{prefix}");
     }
+}
+
+/// The data, size and source of an image node.
+fn image_parts(node: &cranky_render::vdom::domain::VNode) -> (Vec<u8>, Size, Option<ImageSrc>) {
+    let VNodeKind::Image {
+        data,
+        pixel_size,
+        src,
+    } = node.kind()
+    else {
+        panic!("expected an image node, got {:?}", node.kind());
+    };
+    (data.as_slice().to_vec(), *pixel_size, src.clone())
+}
+
+#[test]
+fn test_rhai_image_src_is_kept_with_no_pixels_and_its_class() {
+    let node = render_body(r#"ui.image(#{ class: "cover", src: "/tmp/a.png" })"#);
+    let expected = (
+        Vec::new(),
+        Size::new(0, 0),
+        Some(ImageSrc::new("/tmp/a.png")),
+    );
+    assert_eq!(image_parts(&node), expected);
+    assert_eq!(class_names(&node), ["cover"]);
+}
+
+#[test]
+fn test_rhai_image_src_wins_over_data() {
+    let node = render_body(
+        r#"ui.image(#{ data: blob(2, 7), pixel_size: #{ width: 1, height: 2 }, src: "https://x/y.png" })"#,
+    );
+    let expected = (
+        Vec::new(),
+        Size::new(0, 0),
+        Some(ImageSrc::new("https://x/y.png")),
+    );
+    assert_eq!(image_parts(&node), expected);
+}
+
+#[test]
+fn test_rhai_image_pixels_still_have_no_source() {
+    let node = render_body("ui.image(#{ data: blob(2, 7), pixel_size: #{ width: 1, height: 2 } })");
+    assert_eq!(image_parts(&node), (vec![7, 7], Size::new(1, 2), None));
 }
 
 #[test]

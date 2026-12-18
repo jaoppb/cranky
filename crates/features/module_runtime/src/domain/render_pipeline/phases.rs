@@ -41,8 +41,8 @@ pub(crate) fn diff_pipeline(
 }
 
 /// Whether the tree must be styled and laid out again on the input's monitor: the script's tree
-/// differs from the last one, the interaction that restyles it changed, or no tree was laid out
-/// there yet.
+/// differs from the last one, the interaction that restyles it changed, a picture it names changed state, or no tree was
+/// laid out there yet.
 fn vdom_dirty(pipeline: &RenderPipeline, input: &DiffInput<'_>, new_vdom: &VNode) -> bool {
     let monitor_id = input.monitor_id;
     let diff_result = input
@@ -56,6 +56,19 @@ fn vdom_dirty(pipeline: &RenderPipeline, input: &DiffInput<'_>, new_vdom: &VNode
     !diff_result.is_unchanged()
         || interaction_changed
         || !pipeline.render_trees().contains_key(monitor_id)
+        || images_stale(pipeline, input)
+}
+
+/// Whether the store answers differently, for any source the last layout on the input's monitor
+/// used, than it did then: a load ended, or a failure is old enough to be tried again.
+fn images_stale(pipeline: &RenderPipeline, input: &DiffInput<'_>) -> bool {
+    pipeline
+        .image_uses()
+        .get(input.monitor_id)
+        .is_some_and(|uses| {
+            uses.iter()
+                .any(|(src, status)| input.images.status(src) != *status)
+        })
 }
 
 /// Whether the module is placed differently on the input's monitor than when it was last painted.

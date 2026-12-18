@@ -4,9 +4,15 @@ use super::slider::SliderSpec;
 use super::tag::TextContent;
 use super::vnode::VNode;
 use crate::styling::domain::{Orientation, ProgressValue};
+use cranky_images::domain::source::ImageSrc;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::{BinaryData, ModuleInstanceId, ModuleName, ModuleOptions};
 use serde::Deserialize;
+
+/// The size of a picture whose pixels are not there yet.
+const fn no_pixels() -> Size {
+    Size::new(0, 0)
+}
 
 /// What a node is: a container, text, a progress bar, a rect, an image or an embedded module.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -52,10 +58,15 @@ pub enum VNodeKind {
     /// A picture.
     #[serde(rename = "image")]
     Image {
-        /// The RGBA pixels.
+        /// The RGBA pixels; empty for a picture named by `src` until the pipeline resolves it.
+        #[serde(default)]
         data: BinaryData,
         /// The size of the picture in pixels.
+        #[serde(default = "no_pixels")]
         pixel_size: Size,
+        /// Where the picture is loaded from, when the script named it instead of giving pixels.
+        #[serde(default)]
+        src: Option<ImageSrc>,
     },
     /// A child module embedded with `ui.module`.
     #[serde(rename = "module")]

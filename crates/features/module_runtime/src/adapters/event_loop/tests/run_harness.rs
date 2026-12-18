@@ -1,7 +1,7 @@
 //! A run loop spawned on a current-thread runtime, with the log of its port, for the tests that
 //! drive it through the hub.
-use super::fixture::{Wiring, hub_with_dp1, wired_event_loop};
-use crate::test_support::{PortLog, RecordingModulePort};
+use super::fixture::{Wiring, hub_with_dp1, plain_services, wired_event_loop};
+use crate::test_support::{FakeImageStore, PortLog, RecordingModulePort};
 use cranky_events::core::{InteractionEvent, PointerButton, PointerEvent, SurfaceKind};
 use cranky_events::signals::SignalKind;
 use cranky_primitives::geometry::Position;
@@ -59,6 +59,19 @@ pub(super) async fn settle() {
 pub(super) async fn start(port: RecordingModulePort) -> Running {
     let log = port.log();
     let (event_loop, wiring) = wired_event_loop(port, hub_with_dp1(1.0));
+    let task = tokio::spawn(event_loop.run());
+    settle().await;
+    Running { wiring, log, task }
+}
+
+/// Spawns the run loop of `port` with `images` as its image store, and lets it start.
+pub(super) async fn start_with_images(
+    port: RecordingModulePort,
+    images: Arc<FakeImageStore>,
+) -> Running {
+    let log = port.log();
+    let (mut event_loop, wiring) = wired_event_loop(port, hub_with_dp1(1.0));
+    event_loop.services = plain_services().with_images(images);
     let task = tokio::spawn(event_loop.run());
     settle().await;
     Running { wiring, log, task }

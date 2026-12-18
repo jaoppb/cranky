@@ -6,6 +6,7 @@ mod embedded_report;
 pub(super) mod fixture;
 mod floating_dedup;
 mod floating_hold;
+mod images;
 mod lifecycle;
 mod monitor_focus;
 mod outcome;

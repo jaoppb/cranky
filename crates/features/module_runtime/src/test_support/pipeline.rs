@@ -69,6 +69,7 @@ static MAIN_BAR_VIEW: std::sync::LazyLock<crate::ports::BarView> =
 pub struct PipelineFixture<E> {
     resolver: MockStyleResolver,
     factory: MockCanvasFactory,
+    images: super::FakeImageStore,
     child_errors: std::collections::HashMap<cranky_primitives::ModuleKey, String>,
     engine: E,
     popup_engine: E,
@@ -77,6 +78,12 @@ pub struct PipelineFixture<E> {
 }
 
 impl<E: cranky_render::layout_engine::ports::LayoutEnginePort> PipelineFixture<E> {
+    /// The store the contexts this fixture builds read pictures from.
+    #[must_use]
+    pub const fn images(&self) -> &super::FakeImageStore {
+        &self.images
+    }
+
     /// A layout context on `monitor_id` over what the fixture owns.
     pub fn ctx<'a>(
         &'a mut self,
@@ -87,6 +94,7 @@ impl<E: cranky_render::layout_engine::ports::LayoutEnginePort> PipelineFixture<E
             bar_view: &MAIN_BAR_VIEW,
             scale: Scale::new(1.0),
             style_resolver: &self.resolver,
+            images: &self.images,
             child_errors: &self.child_errors,
             current_bounds: None,
             current_constraint: cranky_primitives::SizeConstraint::none(),

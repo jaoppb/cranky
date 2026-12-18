@@ -3,6 +3,7 @@ use super::identifier::NodeId;
 use super::tag::TextContent;
 use super::vnode::VNode;
 use crate::styling::domain::{Orientation, ProgressValue};
+use cranky_images::domain::source::ImageSrc;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::{BinaryData, ModuleInstanceId, ModuleName, ModuleOptions};
 
@@ -53,7 +54,7 @@ pub enum Patch {
         /// The orientation it has now.
         new_orientation: Orientation,
     },
-    /// An image's pixels changed.
+    /// An image's pixels or source changed.
     UpdateImage {
         /// The node that changed.
         node_id: NodeId,
@@ -61,6 +62,8 @@ pub enum Patch {
         new_data: BinaryData,
         /// The size it has now in pixels.
         new_pixel_size: Size,
+        /// The source it loads from now, when it names one.
+        new_src: Option<ImageSrc>,
     },
     /// An embedded module's name, instance or options changed.
     UpdateModule {

@@ -33,6 +33,7 @@ cranky-config = { path = "../shared/config" }
 cranky-dbus = { path = "../shared/dbus" }
 cranky-assets = { path = "../shared/assets" }
 cranky-embedded = { path = "../shared/embedded" }
+cranky-images = { path = "../shared/images" }
 cranky-primitives = { path = "../shared/primitives" }
 cranky-env = { path = "../shared/env" }
 tokio.workspace = true

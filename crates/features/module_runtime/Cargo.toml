@@ -20,6 +20,7 @@ cranky-canvas = { path = "../../shared/canvas" }
 cranky-config = { path = "../../shared/config" }
 cranky-dbus = { path = "../../shared/dbus" }
 cranky-events = { path = "../../shared/events" }
+cranky-images = { path = "../../shared/images" }
 cranky-primitives = { path = "../../shared/primitives" }
 cranky-render = { path = "../render" }
 taffy.workspace = true

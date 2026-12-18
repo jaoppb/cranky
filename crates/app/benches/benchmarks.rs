@@ -14,6 +14,7 @@ use cranky_canvas::ports::text::{TextFont, TextPlacement, TextRun};
 use cranky_config::domain::{AxisMargins, Config, FontFamily, FontSize, ModuleConfig};
 use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::{SignalHub, SignalKind};
+use cranky_images::ports::NoImages;
 use cranky_module_runtime::domain::render_pipeline::{DiffInput, LayoutContext, RenderPipeline};
 use cranky_module_runtime::ports::{
     AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext, ScriptArgs,
@@ -648,6 +649,7 @@ struct PipelineFixture {
     module: BenchMockModule,
     vdom_diff: DefaultVdomDiffAdapter,
     style_resolver: StaticStyleResolver,
+    images: NoImages,
 }
 
 impl PipelineFixture {
@@ -666,6 +668,7 @@ impl PipelineFixture {
             style_resolver: StaticStyleResolver {
                 style: computed_style,
             },
+            images: NoImages::new(),
         }
     }
 
@@ -675,6 +678,7 @@ impl PipelineFixture {
             monitor_id: &self.monitor_id,
             bar: &self.bar_view,
             vdom_diff: &self.vdom_diff,
+            images: &self.images,
             bounds: None,
             child_sizes: None,
             interaction: None,
@@ -702,6 +706,7 @@ macro_rules! layout_context {
             bar_view: &$fixture.bar_view,
             scale: Scale::new(1.0),
             style_resolver: &$fixture.style_resolver,
+            images: &$fixture.images,
             child_errors: $child_errors,
             current_bounds: None,
             current_constraint: cranky_primitives::SizeConstraint::none(),

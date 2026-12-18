@@ -103,9 +103,22 @@ pub(super) struct ModuleRegistry {
     /// Every signal some loaded module subscribes to, recomputed from `signal_subscriptions`.
     active_signals: HashSet<cranky_events::signals::SignalKind>,
     app_env: std::sync::Arc<cranky_env::domain::AppEnvironment>,
+    /// The pictures the modules' `ui.image` sources name, shared by every module's renders.
+    images: Arc<dyn cranky_images::ports::ImageStorePort>,
 }
 
 impl ModuleRegistry {
+    /// This registry, with its modules reading the pictures of `ui.image` sources from `images`
+    /// instead of an empty store.
+    #[must_use]
+    pub(crate) fn with_images(
+        mut self,
+        images: Arc<dyn cranky_images::ports::ImageStorePort>,
+    ) -> Self {
+        self.images = images;
+        self
+    }
+
     #[must_use]
     pub(crate) fn new(app_env: std::sync::Arc<cranky_env::domain::AppEnvironment>) -> Self {
         Self {
@@ -123,6 +136,7 @@ impl ModuleRegistry {
             signal_subscriptions: HashMap::new(),
             active_signals: HashSet::new(),
             app_env,
+            images: Arc::new(cranky_images::ports::NoImages::new()),
         }
     }
 
@@ -368,7 +382,8 @@ impl ModuleRegistry {
                 deps.canvas_factory().clone(),
                 style_resolver,
                 vdom_diff,
-            ),
+            )
+            .with_images(self.images.clone()),
         )
         .spawn();
         (sender, handle)

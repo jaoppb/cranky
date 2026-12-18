@@ -4,15 +4,15 @@
 //! popup a table describes.
 use super::convert::{LuaPopup, LuaVNode};
 use super::parser_props::{
-    parse_common_props, parse_image_data_and_size, parse_module_options, parse_text_content,
+    parse_common_props, parse_image_content, parse_module_options, parse_text_content,
     parse_ui_action,
 };
 use cranky_primitives::numeric::f64_to_f32;
 use cranky_primitives::{ModuleInstanceId, ModuleName};
 use cranky_render::styling::domain::{Orientation, ProgressValue};
 use cranky_render::vdom::domain::{
-    AnchorDirection, ImageContent, ModuleParams, PopupOffset, PopupSpec, ProgressBar, SliderParams,
-    SliderSpec, TextContent, VNode,
+    AnchorDirection, ModuleParams, PopupOffset, PopupSpec, ProgressBar, SliderParams, SliderSpec,
+    TextContent, VNode,
 };
 use mlua::{Lua, LuaSerdeExt};
 
@@ -42,8 +42,7 @@ fn table_to_vnode(lua: &Lua, table: mlua::Table) -> mlua::Result<VNode> {
         "slider" => VNode::new_progress(parse_slider_bar(lua, &table)?, selectors, interactions),
         "rect" => VNode::new_rect(selectors, interactions),
         "image" => {
-            let (data, pixel_size) = parse_image_data_and_size(lua, &table)?;
-            let image = ImageContent::new(data, pixel_size);
+            let image = parse_image_content(lua, &table)?;
             VNode::new_image(image, selectors, interactions.into_tooltip())
         }
         "module" => VNode::new_module(parse_module_params(lua, &table)?, selectors, interactions),

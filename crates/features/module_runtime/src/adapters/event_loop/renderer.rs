@@ -23,6 +23,11 @@ struct RenderPass<'a, E> {
     layout_engines: &'a mut HashMap<MonitorId, E>,
 }
 
+/// The engines that lay out popup, panel and tooltip content, new for each render.
+fn floating_engines<E: LayoutEnginePort + Default>() -> [E; 3] {
+    [E::default(), E::default(), E::default()]
+}
+
 impl<
     F: CanvasFactory + 'static,
     LS: LayoutEventSender + 'static,
@@ -114,13 +119,13 @@ impl<
         // need incremental diffing the way the bar tree does, and two
         // separate instances keep an open popup and an open panel from
         // diffing against each other's layout state.
-        let [mut popup_engine, mut panel_engine, mut tooltip_engine] =
-            [E::default(), E::default(), E::default()];
+        let [mut popup_engine, mut panel_engine, mut tooltip_engine] = floating_engines::<E>();
         let layout_ctx = LayoutContext {
             monitor_id,
             bar_view: &bar_view,
             scale: self.monitor_scale(monitor_id),
             style_resolver: self.services.style_resolver.as_ref(),
+            images: self.services.images.as_ref(),
             child_errors: pass.child_errors,
             current_bounds: current.map(|bounds| bounds.rect()),
             current_constraint: current

@@ -79,7 +79,10 @@ fn test_lua_table_image_reads_data_size_and_tooltip_but_no_click() {
         r#"return { type = "image", data = "abc", pixel_size = { width = 2, height = 3 },
                     on_click = { Exec = "x" }, tooltip = ui.text("tip") }"#,
     );
-    let VNodeKind::Image { data, pixel_size } = node.kind() else {
+    let VNodeKind::Image {
+        data, pixel_size, ..
+    } = node.kind()
+    else {
         panic!("expected an image node, got {:?}", node.kind());
     };
     assert_eq!(data.as_slice(), b"abc");

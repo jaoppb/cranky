@@ -7,6 +7,7 @@ use crate::vdom::domain::{
     ElementSelectors, ImageContent, Interactions, ModuleParams, NodeId, Patch, ProgressBar,
     TextContent, VNode,
 };
+use cranky_images::domain::source::ImageSrc;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::{BinaryData, DynamicValue, ModuleInstanceId, ModuleName, ModuleOptions};
 use std::collections::HashMap;
@@ -95,6 +96,7 @@ fn image_data_or_size_change_is_an_update_image_with_the_new_pair() {
             node_id,
             new_data: BinaryData::from(bytes),
             new_pixel_size: Size::new(width, 1),
+            new_src: None,
         })
     };
     assert_eq!(
@@ -108,6 +110,32 @@ fn image_data_or_size_change_is_an_update_image_with_the_new_pair() {
     assert_eq!(
         kind_patch(node_id, &old, &image(&[1, 2], 2)),
         expected(&[1, 2], 2)
+    );
+}
+
+#[test]
+fn image_source_change_is_an_update_image_with_the_new_source() {
+    let node_id = NodeId::new();
+    let from_src = |src: &str| {
+        VNode::new_image(
+            ImageContent::from_src(ImageSrc::new(src)),
+            ElementSelectors::default(),
+            None,
+        )
+    };
+    let old = from_src("/a.png");
+    assert_eq!(
+        kind_patch(node_id, &old, &from_src("/a.png")),
+        Some(Patch::NoChange)
+    );
+    assert_eq!(
+        kind_patch(node_id, &old, &from_src("/b.png")),
+        Some(Patch::UpdateImage {
+            node_id,
+            new_data: BinaryData::default(),
+            new_pixel_size: Size::new(0, 0),
+            new_src: Some(ImageSrc::new("/b.png")),
+        })
     );
 }
 

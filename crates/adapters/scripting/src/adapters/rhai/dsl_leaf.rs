@@ -161,8 +161,18 @@ fn register_rhai_rect_and_image(engine: &mut Engine) {
     });
 
     engine.register_fn("image", |_target: rhai::Map, props: rhai::Map| {
-        with_type(props, "image")
+        with_type(without_pixels_when_sourced(props), "image")
     });
+}
+
+/// `props` of an image, without the `data` and `pixel_size` a `src` overrules, as the Lua
+/// element drops them.
+fn without_pixels_when_sourced(mut props: rhai::Map) -> rhai::Map {
+    if props.contains_key("src") {
+        props.remove("data");
+        props.remove("pixel_size");
+    }
+    props
 }
 
 pub(super) fn register_rhai_leaf_elements(engine: &mut Engine) {

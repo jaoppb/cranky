@@ -73,7 +73,9 @@ pub(super) fn map_to_styled_node(
             slider,
         } => shell.into_progress((*value, *orientation), slider.as_ref()),
         VNodeKind::Rect => shell.into_rect(),
-        VNodeKind::Image { data, pixel_size } => shell.into_image(data.clone(), *pixel_size),
+        VNodeKind::Image {
+            data, pixel_size, ..
+        } => shell.into_image(data.clone(), *pixel_size),
         VNodeKind::Module {
             name,
             instance_id,
