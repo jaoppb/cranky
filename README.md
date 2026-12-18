@@ -117,12 +117,12 @@ fps_limit = 30
 [popup]
 behavior = "global"
 
-[modules.workspace]
-border_radius = 4.0
-active = { background_color = "#565f89" }
-
 [modules.clock]
 format = "%H:%M:%S %d/%m/%Y"
+# vertical_format = "%H\n%M"
+
+# [modules.calendar]
+# first_day_of_week = "sunday"   # or "monday"
 
 [modules.metrics]
 network = false
@@ -131,10 +131,8 @@ temperature = false
 [modules.systray]
 show_icons = true
 show_titles = false
-icon_size = 22
-
-[modules.mpris]
-show_icon = true
+# max_items = 6
+# empty_label = "systray: none"
 
 [modules.battery]
 low = 20
@@ -145,6 +143,8 @@ show_percentage = true
 step = 5
 show_percentage = true
 ```
+
+Every option a built-in widget reads, with its default, signals and functions, is in [`docs/widgets.md`](docs/widgets.md).
 
 ### Bars
 
