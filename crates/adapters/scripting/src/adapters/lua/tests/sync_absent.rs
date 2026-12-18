@@ -27,7 +27,7 @@ fn test_lua_sync_publishes_none_as_nil_so_fallbacks_apply() {
         local mpris = signals.mpris
         local player = mpris.players.bare
         return tostring(mpris.active_player == nil) .. "|" .. (player.track_name or "Unknown")
-            .. "|" .. (player.artist or "") .. "|" .. tostring(player.album_art == nil)
+            .. "|" .. (player.artist or "") .. "|" .. tostring(player.art_url == nil)
     "#;
     assert_eq!(
         lua.load(script).eval::<String>().unwrap(),

@@ -80,6 +80,15 @@ fn info_row(ui, p, player) {
     })
 }
 
+// The cover, when the player publishes one, left of the track's lines.
+fn track_row(ui, p, player) {
+    let children = [];
+    let art = field(p, "art_url");
+    if art != () { children.push(ui.image(#{ class: "cover", src: art })); }
+    children.push(info_row(ui, p, player));
+    ui.flex(#{ class: "track", children: children })
+}
+
 fn seek_row(ui, p, player) {
     let length = field(p, "length");
     let position = or_else(field(p, "position"), 0.0);
@@ -147,7 +156,7 @@ fn render(monitor) {
     ui.flex(#{
         class: "root",
         children: [
-            info_row(ui, state, player),
+            track_row(ui, state, player),
             seek_row(ui, state, player),
             transport_row(ui, player),
             volume_row(ui, state, player)

@@ -8,6 +8,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Added
 
+- The `mpris_popup` shows the cover of the track (`mpris:artUrl`) left of its title, artist and player, cropped to a 64 px square with rounded corners; a player with no art gets no cover box (#449).
 - `ui.image` takes `src`, a `file://` URL, an absolute path or an `https://` URL, in Lua and Rhai: the picture loads in the background, is cached (at most 32 sources, 512 px on the longer side, 16 MiB per source) and a failed load is logged and retried after a minute; an `https://` source makes Cranky send an outbound request (#467).
 - `object-fit` (`fill`, `contain`, `cover`, `none` and `scale-down`) on a `ui.image` node fits its picture into its box, centred; `fill` stays the default (#466).
 - `border-radius` now rounds the corners of a `ui.image` node, clipping its picture to the box (#466).
@@ -15,6 +16,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Changed
 
+- **Breaking:** the `album_art` field of `signals.mpris.players` is now `art_url`, and it is cleared when a track has no art (#449).
 - README.md and `config.toml` no longer show options no widget reads (`[modules.workspace]` `border_radius` and `active`, `[modules.systray]` `icon_size`, `[modules.mpris]` `show_icon`), the brightness comment in `config.toml` now matches the widget (scrolling steps it, a middle or right click does nothing), and the new `docs/widgets.md` lists every option, default, signal and function of the built-in widgets (#380).
 - The systray tooltip's title is now bold and its description smaller and muted, through `.tooltip-title` and `.tooltip-desc` in `systray.css`, and the calendar's previous and next buttons no longer carry the unused `btn` class, only `nav-btn` (#381).
 - The calendar no longer rebuilds its 42 day cells and weekday header every second: each monitor reuses them until the date or the month it shows changes, in Lua and Rhai, and `calendar.rhai` keeps its constant tables at the top of the script (#384).

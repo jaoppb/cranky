@@ -68,6 +68,16 @@ local function info_row(p)
 	})
 end
 
+-- The cover, when the player publishes one, left of the track's lines.
+local function track_row(p)
+	local children = {}
+	if p.art_url then
+		children[#children + 1] = ui.image({ class = "cover", src = p.art_url })
+	end
+	children[#children + 1] = info_row(p)
+	return ui.flex({ class = "track", children = children })
+end
+
 local function seek_row(p)
 	local enabled = p.can_seek == true and p.length ~= nil and p.length > 0
 	local max = enabled and p.length or 1
@@ -132,6 +142,6 @@ function render(_)
 	end
 	return ui.flex({
 		class = "root",
-		children = { info_row(state), seek_row(state), transport_row(), volume_row(state) },
+		children = { track_row(state), seek_row(state), transport_row(), volume_row(state) },
 	})
 end

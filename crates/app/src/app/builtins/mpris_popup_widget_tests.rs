@@ -7,9 +7,10 @@ use cranky_config::domain::Config;
 use cranky_events::core::PointerButton;
 use cranky_events::signals::SignalHub;
 use cranky_events::state::mpris::{
-    Ability, MprisCommand, MprisControl, MprisNumber, MprisState, PlaybackStatus, PlayerName,
-    PlayerState, TrackArtist, TrackId, TrackName,
+    Ability, ArtUrl, MprisCommand, MprisControl, MprisNumber, MprisState, PlaybackStatus,
+    PlayerName, PlayerState, TrackArtist, TrackId, TrackName,
 };
+use cranky_images::domain::source::ImageSrc;
 use cranky_module_runtime::ports::{AnyModulePort, ScriptArgs, ScriptCtx};
 use cranky_primitives::{DynamicValue, FunctionName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::{NodeTag, UiAction, VNode, VNodeKind};
@@ -297,5 +298,94 @@ fn a_player_missing_from_the_signal_renders_the_empty_root() {
         let root = render_on(module.as_ref(), "DP-1");
         assert!(root.children().is_empty(), "{engine}: {root:?}");
         assert!(classes(&root).contains("root"), "{engine}");
+    }
+}
+
+/// `able_player` with the cover at `url`.
+fn player_with_art(url: &str) -> PlayerState {
+    let mut player = able_player();
+    player.set_art_url(Some(ArtUrl::new(url)));
+    player
+}
+
+/// Whether `node` or anything under it is a picture.
+fn has_image(node: &VNode) -> bool {
+    matches!(node.kind(), VNodeKind::Image { .. }) || node.children().iter().any(has_image)
+}
+
+/// The tag, classes, left click and texts of `node` and everything under it, without the ids a
+/// render gives each node, so two renders of the same rows compare equal.
+fn shape(node: &VNode) -> String {
+    let kids: Vec<_> = node.children().iter().map(shape).collect();
+    let texts = if kids.is_empty() {
+        texts(node)
+    } else {
+        Vec::new()
+    };
+    let click = left_action(node);
+    format!(
+        "{:?} {} {click:?} {texts:?} {kids:?}",
+        node.tag(),
+        classes(node)
+    )
+}
+
+/// The shape of `rows` from the second on, which hold no cover.
+fn controls_shape(rows: &[VNode]) -> Vec<String> {
+    rows.iter().skip(1).map(shape).collect()
+}
+
+#[test]
+fn a_player_with_art_shows_the_cover_left_of_the_track_lines() {
+    let url = "https://example.org/cover.jpg";
+    for engine in ENGINES {
+        let module = popup_with(engine, Some(player_with_art(url)));
+        let rows = rows(module.as_ref());
+        assert!(classes(&rows[0]).contains("track"), "{engine}");
+        let [cover, info] = rows[0].children() else {
+            panic!("{engine}: a cover and the lines");
+        };
+        let VNodeKind::Image { data, src, .. } = cover.kind() else {
+            panic!("{engine}: the first child is a picture: {cover:?}");
+        };
+        assert!(data.as_slice().is_empty(), "{engine}");
+        assert_eq!(src.as_ref(), Some(&ImageSrc::new(url)), "{engine}");
+        assert!(classes(cover).contains("cover"), "{engine}");
+        assert!(classes(info).contains("info"), "{engine}");
+        assert_eq!(
+            texts(info),
+            [
+                "A very long song title that is not cut",
+                "Band",
+                "Test Player"
+            ],
+            "{engine}"
+        );
+    }
+}
+
+#[test]
+fn a_player_without_art_has_no_picture_and_only_the_lines_in_the_first_row() {
+    for engine in ENGINES {
+        let module = popup_with(engine, Some(able_player()));
+        let root = render_on(module.as_ref(), "DP-1");
+        assert!(!has_image(&root), "{engine}: {root:?}");
+        let [info] = root.children()[0].children() else {
+            panic!("{engine}: only the lines");
+        };
+        assert!(classes(info).contains("info"), "{engine}");
+    }
+}
+
+#[test]
+fn an_address_that_cannot_load_leaves_the_other_rows_as_without_art() {
+    for engine in ENGINES {
+        let plain = popup_with(engine, Some(able_player()));
+        let broken = popup_with(engine, Some(player_with_art("not a url")));
+        assert_eq!(
+            controls_shape(&rows(broken.as_ref())),
+            controls_shape(&rows(plain.as_ref())),
+            "{engine}"
+        );
     }
 }
