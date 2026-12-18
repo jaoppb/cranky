@@ -82,7 +82,6 @@ fn test_metadata_entries_of_the_wrong_shape_keep_the_previous_values() {
             DBusValue::Array(vec![DBusValue::Int(1), text("B")]),
         )]),
         metadata(vec![("xesam:artist", text("Not an array"))]),
-        text("not a dictionary"),
     ];
     for meta in shapes {
         let change = props(vec![("Metadata", meta.clone())]);
@@ -90,6 +89,12 @@ fn test_metadata_entries_of_the_wrong_shape_keep_the_previous_values() {
         expected.set_art_url(None);
         assert_eq!(applied(full_player(), &change), expected, "{meta:?}");
     }
+}
+
+#[test]
+fn test_metadata_that_is_not_a_dictionary_changes_nothing() {
+    let change = props(vec![("Metadata", text("not a dictionary"))]);
+    assert_eq!(applied(full_player(), &change), full_player());
 }
 
 #[test]
