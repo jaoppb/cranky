@@ -3,7 +3,7 @@ use super::target;
 use crate::adapters::tiny_skia::canvas::FontCache;
 use crate::adapters::tiny_skia::canvas::TinySkiaCosmicCanvas;
 use crate::ports::canvas::Canvas;
-use crate::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
+use crate::ports::draw::{BorderStroke, ImagePlacement, RgbaImage, RoundedRect};
 use crate::ports::text::Font;
 use cranky_config::domain::{FontFamily, FontSize};
 use cranky_primitives::color::{Color, DrawingColor};
@@ -142,7 +142,7 @@ fn image_is_stretched_from_its_pixels_over_its_logical_rect() {
     let pixmap = paint(100, 1.0, |canvas| {
         canvas.draw_image(
             RgbaImage::new(&image_data, Size::new(2, 1)),
-            Rect::new(Position::new(30, 40), Size::new(20, 10)),
+            ImagePlacement::unclipped(Rect::new(Position::new(30, 40), Size::new(20, 10))),
         );
     });
     let left = pixmap.pixel(31, 45).unwrap();
@@ -161,7 +161,7 @@ fn image_position_and_size_are_scaled() {
     let pixmap = paint(200, 2.0, |canvas| {
         canvas.draw_image(
             RgbaImage::new(&image_data, Size::new(2, 1)),
-            Rect::new(Position::new(30, 40), Size::new(20, 10)),
+            ImagePlacement::unclipped(Rect::new(Position::new(30, 40), Size::new(20, 10))),
         );
     });
     assert!(inked(&pixmap, 61, 81) && inked(&pixmap, 98, 98));

@@ -104,6 +104,55 @@ impl RoundedRect {
     pub(crate) const fn radius(&self) -> LogicalPx {
         self.radius
     }
+
+    /// Whether `area` reaches outside this rectangle.
+    #[must_use]
+    pub(crate) fn is_exceeded_by(&self, area: &Rect) -> bool {
+        let left = f64::from(area.x());
+        let top = f64::from(area.y());
+        let right = left + f64::from(area.width());
+        let bottom = top + f64::from(area.height());
+        let clip_left = f64::from(self.x.value());
+        let clip_top = f64::from(self.y.value());
+        left < clip_left
+            || top < clip_top
+            || right > clip_left + f64::from(self.width.value())
+            || bottom > clip_top + f64::from(self.height.value())
+    }
+}
+
+/// Where an image is drawn and which part of it stays visible.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ImagePlacement {
+    area: Rect,
+    clip: RoundedRect,
+}
+
+impl ImagePlacement {
+    /// Stretches the image over `area` and keeps only what falls inside `clip`.
+    #[must_use]
+    pub const fn new(area: Rect, clip: RoundedRect) -> Self {
+        Self { area, clip }
+    }
+
+    /// Stretches the image over `area` and keeps all of it: the clip is `area` with square
+    /// corners.
+    #[must_use]
+    pub fn unclipped(area: Rect) -> Self {
+        Self::new(area, RoundedRect::new(area, LogicalPx::new(0.0)))
+    }
+
+    /// The area the image is stretched over, in logical pixels.
+    #[must_use]
+    pub const fn area(&self) -> Rect {
+        self.area
+    }
+
+    /// The rounded box that bounds what stays visible.
+    #[must_use]
+    pub const fn clip(&self) -> RoundedRect {
+        self.clip
+    }
 }
 
 /// How a border is stroked: its color and its width in logical pixels.
@@ -150,8 +199,9 @@ impl<'a> RgbaImage<'a> {
         self.data
     }
 
+    /// The size of the image in pixels.
     #[must_use]
-    pub(crate) const fn size(&self) -> Size {
+    pub const fn size(&self) -> Size {
         self.size
     }
 }

@@ -1,10 +1,11 @@
 //! Paints a laid-out `RenderNode` tree onto a canvas: backgrounds, borders, text, progress bars
 //! and images, and places text leaves within their padded boxes.
+use super::image_fit::fitted_area;
 use super::render_node::RenderNode;
 use super::slider_painter::{SliderTrack, render_slider};
 use crate::styling::domain::{ComputedStyle, Orientation};
 use cranky_canvas::ports::canvas::Canvas;
-use cranky_canvas::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
+use cranky_canvas::ports::draw::{BorderStroke, ImagePlacement, RgbaImage, RoundedRect};
 use cranky_canvas::ports::text::{TextFont, TextPlacement, TextRun};
 use cranky_config::domain::BorderRadius;
 use cranky_primitives::TextAlignment;
@@ -201,11 +202,31 @@ impl RenderNode {
                 rect,
                 data,
                 pixel_size,
+                style,
                 ..
-            } => canvas.draw_image(RgbaImage::new(data, *pixel_size), *rect),
+            } => render_image(
+                canvas,
+                StyledBox::new(rect, style),
+                RgbaImage::new(data, *pixel_size),
+            ),
             _ => {}
         }
     }
+}
+
+/// Draws `image` fitted into its box as the style's `object-fit` says and clipped to the box
+/// with the style's `border-radius`.
+fn render_image(canvas: &mut dyn Canvas, styled: StyledBox<'_>, image: RgbaImage<'_>) {
+    let fit = styled.style().object_fit().unwrap_or_default();
+    let area = fitted_area(fit, *styled.rect(), image.size());
+    let radius = LogicalPx::new(
+        styled
+            .style()
+            .border_radius()
+            .map_or(0.0, BorderRadius::value),
+    );
+    let clip = RoundedRect::new(*styled.rect(), radius);
+    canvas.draw_image(image, ImagePlacement::new(area, clip));
 }
 
 /// A padding edge as whole pixels; negative padding counts as none.
@@ -239,7 +260,7 @@ fn text_alignment(rect: &Rect, style: &ComputedStyle) -> TextAlignment {
 mod tests {
     use super::super::render_node::RenderNode;
     use super::super::style::BoxMargin;
-    use crate::styling::domain::{ComputedStyle, Orientation, ProgressValue};
+    use crate::styling::domain::{ComputedStyle, ObjectFit, Orientation, ProgressValue};
     use crate::vdom::domain::{NodePath, SurfaceSpace, TextContent};
     use cranky_canvas::ports::canvas::{CanvasCall, RecordingCanvas};
     use cranky_config::domain::{AxisMargins, BorderRadius, BorderSize, FontFamily, FontSize};
@@ -274,12 +295,18 @@ mod tests {
 
     /// An image of `pixel_size` pixels, `data` holding them, laid out in `rect`.
     fn image_node(rect: Rect, data: Vec<u8>, pixel_size: Size) -> RenderNode {
+        styled_image_node(rect, (data, pixel_size), ComputedStyle::default())
+    }
+
+    /// An image of `picture` (pixels, size) laid out in `rect`, styled with `style`.
+    fn styled_image_node(rect: Rect, picture: (Vec<u8>, Size), style: ComputedStyle) -> RenderNode {
         RenderNode::Image {
             path: NodePath::root_in(SurfaceSpace::Bar),
             node_key: None,
             rect,
-            data: BinaryData::new(data),
-            pixel_size,
+            data: BinaryData::new(picture.0),
+            pixel_size: picture.1,
+            style,
             tooltip: None,
             popup: None,
             panel: None,
@@ -589,6 +616,27 @@ mod tests {
                 pixel_size: Size::new(3, 2),
                 logical_size: Size::new(30, 20),
                 position: Position::new(6, 8),
+                clip: [6.0, 8.0, 30.0, 20.0],
+                radius: 0.0,
+            }]
+        );
+    }
+
+    #[test]
+    fn test_image_is_fitted_into_its_rect_and_clipped_to_it_with_the_border_radius() {
+        let rect = Rect::new(Position::new(10, 20), Size::new(64, 64));
+        let mut style = ComputedStyle::default();
+        style.set_object_fit(ObjectFit::Cover);
+        style.set_border_radius(BorderRadius::new(6.0));
+        let image = styled_image_node(rect, (vec![0; 4], Size::new(200, 100)), style);
+        assert_eq!(
+            painted(&image).calls(),
+            [CanvasCall::Image {
+                pixel_size: Size::new(200, 100),
+                logical_size: Size::new(128, 64),
+                position: Position::new(-22, 20),
+                clip: [10.0, 20.0, 64.0, 64.0],
+                radius: 6.0,
             }]
         );
     }

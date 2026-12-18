@@ -146,6 +146,37 @@ impl<'de> Deserialize<'de> for Opacity {
     }
 }
 
+/// How a picture is fitted into its box, as CSS `object-fit` says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum ObjectFit {
+    /// Stretches the picture over the whole box; the default.
+    #[default]
+    Fill,
+    /// Scales the picture to fit entirely inside the box, keeping its aspect ratio.
+    Contain,
+    /// Scales the picture to cover the whole box, keeping its aspect ratio and cropping.
+    Cover,
+    /// Draws the picture at its own size.
+    None,
+    /// Draws the picture at its own size, or as `Contain` when that is larger than the box.
+    ScaleDown,
+}
+
+impl ObjectFit {
+    /// The fit `keyword` names (trimmed, in any case), or `None` for any other text.
+    #[must_use]
+    pub(crate) fn from_keyword(keyword: &str) -> Option<Self> {
+        match keyword.trim().to_ascii_lowercase().as_str() {
+            "fill" => Some(Self::Fill),
+            "contain" => Some(Self::Contain),
+            "cover" => Some(Self::Cover),
+            "none" => Some(Self::None),
+            "scale-down" => Some(Self::ScaleDown),
+            _ => None,
+        }
+    }
+}
+
 /// How full a progress element is, as a fraction within `0.0..=1.0`.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize, Default)]
 pub struct ProgressValue(f32);
@@ -236,6 +267,37 @@ mod flex_tests {
         let shrink_accepted =
             [0.0, 2.0, -0.5, f32::NAN].map(|shrink| FlexShrink::new(shrink).is_ok());
         assert_eq!(shrink_accepted, [true, true, false, false]);
+    }
+}
+
+#[cfg(test)]
+mod object_fit_tests {
+    use super::*;
+
+    #[test]
+    fn test_object_fit_keywords() {
+        let read = ["fill", "contain", "cover", "none", "scale-down"].map(ObjectFit::from_keyword);
+        assert_eq!(
+            read,
+            [
+                Some(ObjectFit::Fill),
+                Some(ObjectFit::Contain),
+                Some(ObjectFit::Cover),
+                Some(ObjectFit::None),
+                Some(ObjectFit::ScaleDown)
+            ]
+        );
+    }
+
+    #[test]
+    fn test_object_fit_ignores_case_and_whitespace() {
+        assert_eq!(ObjectFit::from_keyword("  CoVer "), Some(ObjectFit::Cover));
+    }
+
+    #[test]
+    fn test_object_fit_rejects_unknown_keywords() {
+        assert_eq!(ObjectFit::from_keyword("stretch"), None);
+        assert_eq!(ObjectFit::from_keyword(""), None);
     }
 }
 

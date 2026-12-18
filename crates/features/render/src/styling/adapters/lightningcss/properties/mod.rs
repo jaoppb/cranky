@@ -7,6 +7,7 @@ pub mod custom_properties;
 pub mod flex;
 pub mod gradient;
 pub mod grid;
+pub mod object_fit;
 pub mod relative_lengths;
 
 use box_model::{
@@ -22,6 +23,7 @@ use flex::{apply_flex_container_properties, apply_flex_item_properties};
 use grid::{
     apply_display_and_gap_properties, apply_grid_container_properties, apply_grid_item_properties,
 };
+use object_fit::apply_object_fit;
 pub(crate) use relative_lengths::{detect_relative_font_size, detect_relative_lengths};
 
 use crate::styling::domain::ComputedStyle;
@@ -44,7 +46,8 @@ pub(crate) fn parse_property_list(props: &[Property<'_>]) -> ComputedStyle {
             || apply_flex_container_properties(&mut style, prop)
             || apply_flex_item_properties(&mut style, prop)
             || apply_grid_container_properties(&mut style, prop)
-            || apply_grid_item_properties(&mut style, prop);
+            || apply_grid_item_properties(&mut style, prop)
+            || apply_object_fit(&mut style, prop);
     }
 
     style

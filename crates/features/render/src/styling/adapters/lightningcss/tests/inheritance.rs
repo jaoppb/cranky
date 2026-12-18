@@ -82,3 +82,9 @@ fn test_custom_property_inherits_and_var_resolves_through_vdom_tree() {
         Some(&DrawingColor::parse("#7aa2f7").unwrap())
     );
 }
+
+#[test]
+fn test_object_fit_is_not_inherited() {
+    let style = text_child_style("flex { object-fit: cover; }");
+    assert_eq!(style.object_fit(), None);
+}

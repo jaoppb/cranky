@@ -5,7 +5,7 @@ use crate::adapters::tiny_skia::canvas::TinySkiaCanvasFactory;
 use crate::adapters::tiny_skia::canvas::TinySkiaCosmicCanvas;
 use crate::adapters::tiny_skia::measurer::CosmicTextMeasurer;
 use crate::ports::canvas::{Canvas, CanvasFactory};
-use crate::ports::draw::{BorderStroke, PaintTarget, RgbaImage, RoundedRect};
+use crate::ports::draw::{BorderStroke, ImagePlacement, PaintTarget, RgbaImage, RoundedRect};
 use crate::ports::text::Font;
 use crate::ports::text::TextMeasurer;
 use crate::ports::text::{TextFont, TextPlacement, TextRun};
@@ -175,7 +175,7 @@ fn canvas_over_a_buffer_of_the_wrong_size_draws_nothing() {
         );
         canvas.draw_image(
             RgbaImage::new(&[255, 0, 0, 255], Size::new(1, 1)),
-            Rect::new(Position::new(0, 0), Size::new(4, 4)),
+            ImagePlacement::unclipped(Rect::new(Position::new(0, 0), Size::new(4, 4))),
         );
     }
     assert_eq!(data, vec![0; 10]);

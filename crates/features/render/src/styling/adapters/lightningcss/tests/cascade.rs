@@ -1,7 +1,7 @@
 use crate::styling::adapters::fs_loader::CompositeStyleResolver;
 use crate::styling::adapters::lightningcss::LightningCssAdapter;
 use crate::styling::domain::{
-    ClassName, ComputedStyle, ElementId, ElementIdentity, ElementQuery, InheritedStyle,
+    ClassName, ComputedStyle, ElementId, ElementIdentity, ElementQuery, InheritedStyle, ObjectFit,
     PseudoClass, StyleSheetName,
 };
 use crate::styling::ports::{CssParserPort, StyleResolverPort};
@@ -246,4 +246,17 @@ fn test_a_bar_pseudo_class_still_needs_the_interactive_one_beside_it() {
         root_background(".root:vertical:hover", &[PseudoClass::Hover]),
         black
     );
+}
+
+#[test]
+fn test_a_later_rule_sets_object_fit_over_an_earlier_one() {
+    let parsed = LightningCssAdapter::new()
+        .parse_stylesheet(
+            StyleSheetName::new("test").unwrap(),
+            "image { object-fit: cover; } image { object-fit: contain; }",
+        )
+        .unwrap();
+    let query = ElementQuery::new(ElementIdentity::new("image", None, &[]), &[], None);
+    let (style, _) = parsed.resolve_style(&query, &InheritedStyle::default());
+    assert_eq!(style.object_fit(), Some(ObjectFit::Contain));
 }

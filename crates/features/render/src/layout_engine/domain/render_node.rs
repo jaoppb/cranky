@@ -129,7 +129,7 @@ pub enum RenderNode {
         /// Layer-shell panel shown while present, its content not yet laid out.
         panel: Option<StyledPanel>,
     },
-    /// Image leaf; it carries no style and has no click or hover actions.
+    /// Image leaf; it has no click or hover actions.
     Image {
         /// Positional path of this node within its surface's tree.
         path: NodePath,
@@ -141,6 +141,8 @@ pub enum RenderNode {
         data: BinaryData,
         /// Size of `data` in pixels; the image is scaled to the laid-out box.
         pixel_size: Size,
+        /// Resolved CSS for this node: how the picture is fitted and how its corners are clipped.
+        style: ComputedStyle,
         /// Tree shown in a tooltip surface while the node is hovered, not yet laid out.
         tooltip: Option<Box<StyledNode>>,
         /// Popup shown anchored to this node while present, its content not yet laid out.

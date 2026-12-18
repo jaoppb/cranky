@@ -4,7 +4,7 @@ use crate::layout_engine::domain::{
     AlignItems, BoxMargin, FlexDirection, Gap, JustifyContent, PositionType,
 };
 use crate::styling::domain::grid_types::{DisplayMode, GridAutoFlow, GridLinePlacement, GridTrack};
-use crate::styling::domain::values::{CssLength, FlexGrow, FlexShrink};
+use crate::styling::domain::values::{CssLength, FlexGrow, FlexShrink, ObjectFit};
 use cranky_config::domain::{BorderRadius, BorderSize, FontFamily, FontSize};
 use cranky_primitives::TextAlign;
 use cranky_primitives::color::DrawingColor;
@@ -146,6 +146,10 @@ impl ComputedStyle {
     #[must_use]
     pub(crate) const fn grid_row(&self) -> Option<&GridLinePlacement> {
         self.grid_row.as_ref()
+    }
+    #[must_use]
+    pub(crate) const fn object_fit(&self) -> Option<ObjectFit> {
+        self.object_fit
     }
     #[must_use]
     pub(crate) const fn position(&self) -> Option<PositionType> {
