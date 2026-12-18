@@ -7,31 +7,31 @@
     padding: 4px 8px;
     border-radius: 4px;
     background-color: transparent;
-    color: #7aa2f7;
+    color: var(--accent);
     justify-content: center;
     align-items: center;
 }
 
 .item.active {
-    background-color: #3b4261;
-    color: #ffffff;
+    background-color: var(--surface-active);
+    color: var(--fg-bright);
 }
 
 .item.active.focused {
-    background-color: #565f89;
-    color: #ffffff;
+    background-color: var(--muted);
+    color: var(--fg-bright);
 }
 
 .item:hover {
-    background-color: #414868;
+    background-color: var(--outline);
 }
 
 .item.active:hover {
-    background-color: #414868;
+    background-color: var(--outline);
 }
 
 .item.active.focused:hover {
-    background-color: #414868;
+    background-color: var(--outline);
 }
 
 /* A vertical bar stacks the workspace items in a column, each one centred on the bar. */

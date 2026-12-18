@@ -126,7 +126,11 @@ impl DeclaredStyle {
         self.resolve_inheritable(&mut computed, inherited);
         self.resolve_font_relative(&mut computed, inherited);
         let own_custom = own_custom_properties(self.custom_properties, inherited);
-        for (name, raw_value) in &self.pending_vars {
+        // Name order, not hash order: properties that set the same field (`border` and
+        // `border-image-source` both set the border colour) must land the same way every time.
+        let mut pending: Vec<_> = self.pending_vars.iter().collect();
+        pending.sort_unstable_by_key(|(name, _)| name.as_str());
+        for (name, raw_value) in pending {
             let substituted = substitute_vars(raw_value, &own_custom);
             let reparsed = reparser.reparse(name, &substituted);
             computed.merge_with(&reparsed);

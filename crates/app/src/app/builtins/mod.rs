@@ -250,6 +250,8 @@ mod mpris_popup_widget_tests;
 #[cfg(test)]
 mod mpris_widget_tests;
 #[cfg(test)]
+mod palette_tests;
+#[cfg(test)]
 mod resolution_tests;
 #[cfg(test)]
 mod systray_widget_tests;

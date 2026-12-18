@@ -4,12 +4,12 @@
 }
 
 text {
-    color: #c0caf5;
+    color: var(--fg);
     font-size: 14px;
 }
 
 .icon {
-    color: #e0af68;
+    color: var(--warn);
 }
 
 .popup {
@@ -17,7 +17,7 @@ text {
     gap: 4px;
     padding: 8px 12px;
     border-radius: 8px;
-    background-color: #1e1e2e;
+    background-color: var(--surface);
 }
 
 .row {
@@ -26,36 +26,36 @@ text {
 }
 
 .name {
-    color: #c0caf5;
+    color: var(--fg);
     font-size: 13px;
 }
 
 .value {
-    color: #c0caf5;
+    color: var(--fg);
     font-size: 13px;
 }
 
 .button {
-    color: #7aa2f7;
+    color: var(--accent);
     font-size: 16px;
     padding: 0px 6px;
 }
 
 .button:hover {
-    color: #bb9af7;
+    color: var(--accent-alt);
 }
 
 .slider {
     width: 120px;
     height: 6px;
     border-radius: 3px;
-    background-color: #414868;
-    accent-color: #7aa2f7;
+    background-color: var(--outline);
+    accent-color: var(--accent);
 }
 
 .slider::handle {
     width: 12px;
     height: 12px;
     border-radius: 6px;
-    background-color: #c0caf5;
+    background-color: var(--fg);
 }
