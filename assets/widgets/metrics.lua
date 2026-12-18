@@ -16,7 +16,6 @@ local function empty_state()
 end
 
 local state = empty_state()
-local show_popups = {}
 
 function init() end
 
@@ -27,32 +26,18 @@ function metadata()
 	}
 end
 
-local function get_monitor_key(mon)
-	if type(mon) == "string" then
-		return mon
-	elseif type(mon) == "table" or type(mon) == "userdata" then
-		return mon.name or mon.id or tostring(mon)
-	end
-	return tostring(mon)
-end
-
 -- The top processes are sampled only while some monitor shows the popup.
 local function sync_process_watch()
-	sys.metrics.watch_processes(next(show_popups) ~= nil)
+	sys.metrics.watch_processes(sys.popup.any_open())
 end
 
 function toggle_popup(ctx)
-	local key = get_monitor_key(ctx.monitor)
-	if show_popups[key] then
-		show_popups[key] = nil
-	else
-		show_popups[key] = true
-	end
+	sys.popup.toggle(ctx.monitor)
 	sync_process_watch()
 end
 
-function on_popup_dismiss(ctx)
-	show_popups[get_monitor_key(ctx.monitor)] = nil
+-- The popup is already closed by the time this runs.
+function on_popup_dismiss(_)
 	sync_process_watch()
 end
 
@@ -231,7 +216,7 @@ function render(monitor)
 		on_click = ui.action.call("toggle_popup"),
 		children = children,
 	}
-	if show_popups[get_monitor_key(monitor)] then
+	if sys.popup.is_open(monitor) then
 		node.popup = ui.popup({
 			content = ui.module({ name = "metrics_popup", class = "metrics_popup" }),
 			anchor = "bottom",

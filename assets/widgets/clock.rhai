@@ -3,10 +3,8 @@ let vertical_format_str = "%H\n%M";
 let time_str = "";
 let vertical_str = "";
 let on_click_val = ();
-let popup_monitors = #{};
 
 fn init() {
-    popup_monitors = #{};
     let options = if "options" in config { config.options } else if "module" in config { config["module"] } else { config };
     if "format" in options { format_str = options["format"]; }
     if "vertical_format" in options { vertical_format_str = options["vertical_format"]; }
@@ -24,33 +22,8 @@ fn metadata() {
     }
 }
 
-fn get_monitor_key(mon) {
-    if type_of(mon) == "string" {
-        mon
-    } else if type_of(mon) == "map" && "name" in mon {
-        mon.name
-    } else if type_of(mon) == "map" && "id" in mon {
-        mon.id
-    } else {
-        mon.to_string()
-    }
-}
-
 fn toggle_popup(ctx) {
-    let mon = ctx.monitor;
-    let key = get_monitor_key(mon);
-    if key in popup_monitors {
-        popup_monitors.remove(key);
-    } else {
-        popup_monitors[key] = true;
-    }
-}
-
-fn on_popup_dismiss(ctx) {
-    let key = get_monitor_key(ctx.monitor);
-    if key in popup_monitors {
-        popup_monitors.remove(key);
-    }
+    sys.popup.toggle(ctx.monitor);
 }
 
 fn refresh() {
@@ -75,8 +48,7 @@ fn render(monitor) {
     if on_click_val != () {
         node.on_click = on_click_val;
     }
-    let key = get_monitor_key(monitor);
-    if key in popup_monitors {
+    if sys.popup.is_open(monitor) {
         node.popup = ui.popup(#{
             // `module` is a reserved keyword in Rhai — `widget` is the alias.
             content: ui.widget("calendar", "calendar"),
