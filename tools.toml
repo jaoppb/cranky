@@ -158,9 +158,20 @@ file = "CHANGELOG.md"
 file = "contrib/arch/PKGBUILD"
 aur = "cranky"
 
+# `arch check` and `arch publish` refuse a checksum array no `sums` entry covers. The release
+# digests are written by scripts/release/aur.sh, not by `arch update`, which this repository
+# does not run.
+[release.arch.packages.sums]
+sha256sums = { url = "https://github.com/{repo}/archive/{tag}.tar.gz" }
+
 [[release.arch.packages]]
 file = "contrib/arch/PKGBUILD-bin"
 aur = "cranky-bin"
+
+# Same as above. The array holds three digests (the tarball and the two service files), which
+# `arch update` could not write from one source; aur.sh fills them in.
+[release.arch.packages.sums]
+sha256sums = { url = "https://github.com/{repo}/releases/download/{tag}/cranky-{tag}-x86_64.tar.gz" }
 
 [release.arch.aur]
 ssh_key_env = "AUR_SSH_KEY"
