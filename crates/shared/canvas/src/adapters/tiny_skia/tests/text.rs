@@ -3,7 +3,7 @@ use crate::adapters::tiny_skia::canvas::FontCache;
 use crate::adapters::tiny_skia::canvas::TinySkiaCosmicCanvas;
 use crate::adapters::tiny_skia::measurer::CosmicTextMeasurer;
 use crate::ports::canvas::Canvas;
-use crate::ports::draw::RgbaImage;
+use crate::ports::draw::{ImagePlacement, RgbaImage};
 use crate::ports::text::Font;
 use crate::ports::text::TextMeasurer;
 use crate::ports::text::{TextFont, TextPlacement, TextRun};
@@ -73,7 +73,7 @@ fn test_canvas_draw_image() {
 
     canvas.draw_image(
         RgbaImage::new(&image_data, Size::new(2, 2)),
-        Rect::new(Position::new(10, 10), Size::new(20, 20)),
+        ImagePlacement::unclipped(Rect::new(Position::new(10, 10), Size::new(20, 20))),
     );
 }
 

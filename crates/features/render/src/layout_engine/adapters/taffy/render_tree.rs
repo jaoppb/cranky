@@ -247,7 +247,10 @@ fn rect_node(node: &StyledNode, rect: Rect) -> Option<RenderNode> {
 /// `node` laid out at `rect` when it is an image.
 fn image_node(node: &StyledNode, rect: Rect) -> Option<RenderNode> {
     let StyledNode::Image {
-        data, pixel_size, ..
+        data,
+        pixel_size,
+        style,
+        ..
     } = node
     else {
         return None;
@@ -259,6 +262,7 @@ fn image_node(node: &StyledNode, rect: Rect) -> Option<RenderNode> {
         rect,
         data: data.clone(),
         pixel_size: *pixel_size,
+        style: style.clone(),
         tooltip: carried.tooltip,
         popup: carried.popup,
         panel: carried.panel,

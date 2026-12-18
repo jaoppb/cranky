@@ -204,6 +204,12 @@ A slider only reacts to the pointer when its `on_change` is `ui.action.call(name
 .label:edge(left) { font-size: 10px; }
 ```
 
+**CSS on images**: a `ui.image` node takes `object-fit`, with `fill` (the default, the picture stretched over its box), `contain` (all of it, keeping its proportions), `cover` (the whole box, keeping its proportions and cropping what overflows), `none` (its own size, one image pixel per logical pixel) and `scale-down` (`none`, or `contain` when the picture is larger than the box); the picture is always centred, and `object-fit` is not inherited. `border-radius` rounds the corners of the image, clipping the picture to its box. An image with neither paints as before.
+
+```css
+.cover { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; }
+```
+
 **`sys.time.format(pattern)`** writes the time of the latest `signals.time` (the system's time before the first one) as the C `strftime` conversions `pattern` names, in the C locale, with the same result in Lua and Rhai: `%a %A %b %B %c %C %d %D %e %F %g %G %h %H %I %j %k %l %m %M %n %p %P %r %R %s %S %t %T %u %U %V %w %W %x %X %y %Y %z %Z %%`, and the flags `-` (no padding), `_` (spaces), `0` (zeros) and `^` (upper case) after the `%`. Text that is not a conversion is kept as written. The built-in `clock` module's `format` and `vertical_format` options go through it.
 
 **`sys.popup.toggle(monitor)`, `close(monitor)`, `is_open(monitor)` and `any_open()`** keep which monitors a module shows its popup on, the same in Lua and Rhai. `monitor` is `ctx.monitor` of a callback or the monitor `render` receives; `nil` / `()` does nothing and reads as closed, and any other value is an error. The state is per module and keyed by monitor, and Cranky closes it when the popup is dismissed, before it calls `on_popup_dismiss`, so that callback is only needed for something else the script does on a dismissal. In Rhai, do not name a script function `toggle`, `close`, `is_open` or `any_open`: a call on `sys.popup` would reach it instead.

@@ -3,11 +3,11 @@
 //! With the font cache it paints with, and the factory that builds a canvas over it.
 use super::measurer::CosmicTextMeasurer;
 use crate::ports::canvas::{Canvas, CanvasFactory};
-use crate::ports::draw::{BorderStroke, PaintTarget, RgbaImage, RoundedRect};
+use crate::ports::draw::{BorderStroke, ImagePlacement, PaintTarget, RgbaImage, RoundedRect};
 use crate::ports::text::{Font, TextPlacement, TextRun};
 use cosmic_text::{FontSystem, SwashCache};
 use cranky_primitives::color::DrawingColor;
-use cranky_primitives::geometry::{Rect, Scale};
+use cranky_primitives::geometry::Scale;
 use tiny_skia::PixmapMut;
 
 pub(crate) struct TinySkiaCosmicCanvas<'a> {
@@ -51,8 +51,8 @@ impl Canvas for TinySkiaCosmicCanvas<'_> {
         self.draw_text_impl(&run, placement);
     }
 
-    fn draw_image(&mut self, image: RgbaImage<'_>, area: Rect) {
-        self.draw_image_impl(image, area);
+    fn draw_image(&mut self, image: RgbaImage<'_>, placement: ImagePlacement) {
+        self.draw_image_impl(image, placement);
     }
 }
 

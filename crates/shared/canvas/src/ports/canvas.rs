@@ -1,12 +1,12 @@
 //! The drawing surface a render pipeline paints into, and the factory that makes one for each
 //! buffer.
-use super::draw::{BorderStroke, PaintTarget, RgbaImage, RoundedRect};
+use super::draw::{BorderStroke, ImagePlacement, PaintTarget, RgbaImage, RoundedRect};
 use super::text::{Font, TextPlacement, TextRun};
 use cranky_config::domain::{FontFamily, FontSize};
 use cranky_primitives::TextAlignment;
 use cranky_primitives::color::DrawingColor;
+use cranky_primitives::geometry::Scale;
 use cranky_primitives::geometry::{Position, Size};
-use cranky_primitives::geometry::{Rect, Scale};
 
 /// Makes the canvas and text measurer a render pipeline needs, from shared font state so text
 /// measures as it draws.
@@ -37,8 +37,9 @@ pub trait Canvas: Send + Sync {
     /// `placement.alignment().available_width()` per its `align()`.
     fn draw_text(&mut self, run: TextRun<'_>, placement: TextPlacement);
 
-    /// Draw `image` stretched over `area`.
-    fn draw_image(&mut self, image: RgbaImage<'_>, area: Rect);
+    /// Draw `image` stretched over `placement.area()`, keeping only what falls inside
+    /// `placement.clip()`.
+    fn draw_image(&mut self, image: RgbaImage<'_>, placement: ImagePlacement);
 }
 
 /// One request a [`RecordingCanvas`] received, with the values it was given; areas are
@@ -80,7 +81,7 @@ pub enum CanvasCall {
         /// How the text aligns within its box.
         alignment: TextAlignment,
     },
-    /// An image stretched over an area.
+    /// An image stretched over an area and clipped to a rounded box.
     Image {
         /// The size of the image in physical pixels.
         pixel_size: Size,
@@ -88,6 +89,10 @@ pub enum CanvasCall {
         logical_size: Size,
         /// The top-left corner of that area.
         position: Position,
+        /// The box the image is clipped to as `[x, y, width, height]` in logical pixels.
+        clip: [f32; 4],
+        /// The corner radius of that clip box in logical pixels.
+        radius: f32,
     },
 }
 
@@ -153,11 +158,15 @@ impl Canvas for RecordingCanvas {
         });
     }
 
-    fn draw_image(&mut self, image: RgbaImage<'_>, area: Rect) {
+    fn draw_image(&mut self, image: RgbaImage<'_>, placement: ImagePlacement) {
+        let area = placement.area();
+        let clip = placement.clip();
         self.calls.push(CanvasCall::Image {
             pixel_size: image.size(),
             logical_size: *area.size(),
             position: Position::new(area.x(), area.y()),
+            clip: area_of(&clip),
+            radius: clip.radius().value(),
         });
     }
 }

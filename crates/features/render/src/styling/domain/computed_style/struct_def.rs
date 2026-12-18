@@ -1,6 +1,6 @@
 //! The [`ComputedStyle`] struct, its flex and grid defaults, and the merge used by the cascade.
 use super::super::grid_types::{DisplayMode, GridAutoFlow, GridLinePlacement, GridTrack};
-use super::super::values::{CssLength, FlexGrow, FlexShrink, Opacity};
+use super::super::values::{CssLength, FlexGrow, FlexShrink, ObjectFit, Opacity};
 use crate::layout_engine::domain::{
     AlignItems, BoxMargin, FlexDirection, Gap, JustifyContent, PositionType,
 };
@@ -49,6 +49,7 @@ pub struct ComputedStyle {
     pub(crate) grid_row: Option<GridLinePlacement>,
     pub(crate) position: Option<PositionType>,
     pub(crate) opacity: Option<Opacity>,
+    pub(crate) object_fit: Option<ObjectFit>,
     pub(crate) flex_grow: Option<FlexGrow>,
     pub(crate) flex_shrink: Option<FlexShrink>,
     pub(crate) flex_basis: Option<CssLength>,
@@ -143,6 +144,7 @@ impl ComputedStyle {
     fn merge_position_opacity_and_flex_item(&mut self, other: &Self) {
         override_if_set(&mut self.position, other.position.as_ref());
         override_if_set(&mut self.opacity, other.opacity.as_ref());
+        override_if_set(&mut self.object_fit, other.object_fit.as_ref());
         override_if_set(&mut self.flex_grow, other.flex_grow.as_ref());
         override_if_set(&mut self.flex_shrink, other.flex_shrink.as_ref());
         override_if_set(&mut self.flex_basis, other.flex_basis.as_ref());
@@ -307,6 +309,7 @@ mod tests {
     fn set_item(style: &mut ComputedStyle, seed: Seed) {
         style.position = Some([PositionType::Absolute, PositionType::Relative][seed.flip()]);
         style.opacity = Some(Opacity::new(seed.number(25.0) / 100.0).unwrap());
+        style.object_fit = Some([ObjectFit::Cover, ObjectFit::ScaleDown][seed.flip()]);
         style.flex_grow = Some(FlexGrow::new(seed.number(26.0)).unwrap());
         style.flex_shrink = Some(FlexShrink::new(seed.number(27.0)).unwrap());
         style.flex_basis = Some(seed.pixels(28.0));

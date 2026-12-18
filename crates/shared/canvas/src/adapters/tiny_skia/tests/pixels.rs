@@ -5,7 +5,7 @@ use super::target;
 use crate::adapters::tiny_skia::canvas::FontCache;
 use crate::adapters::tiny_skia::canvas::TinySkiaCosmicCanvas;
 use crate::ports::canvas::Canvas;
-use crate::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
+use crate::ports::draw::{BorderStroke, ImagePlacement, RgbaImage, RoundedRect};
 use crate::ports::text::Font;
 use cranky_config::domain::{FontFamily, FontSize};
 use cranky_primitives::color::{Color, DrawingColor};
@@ -160,7 +160,7 @@ fn a_scaled_translucent_image_paints_the_same_pixels() {
     ];
     let area = Rect::new(Position::new(4, 3), Size::new(20, 10));
     let image = RgbaImage::new(&rgba, Size::new(2, 2));
-    let pixmap = painted(|canvas| canvas.draw_image(image, area));
+    let pixmap = painted(|canvas| canvas.draw_image(image, ImagePlacement::unclipped(area)));
     assert_eq!(digest(&pixmap), 0xa4d1_d510_565c_3731);
 }
 
@@ -168,6 +168,61 @@ fn a_scaled_translucent_image_paints_the_same_pixels() {
 fn an_image_shorter_than_its_size_paints_nothing() {
     let area = Rect::new(Position::new(0, 0), Size::new(20, 10));
     let image = RgbaImage::new(&[255, 0, 0, 255], Size::new(2, 2));
-    let pixmap = painted(|canvas| canvas.draw_image(image, area));
+    let pixmap = painted(|canvas| canvas.draw_image(image, ImagePlacement::unclipped(area)));
     assert!(pixmap.data().iter().all(|&byte| byte == 0));
+}
+
+/// A 1x1 red picture, stretched over `area` and clipped to `clip` with `radius`.
+fn red_picture(area: Rect, clip: Rect, radius: f32) -> Pixmap {
+    let placement = ImagePlacement::new(area, RoundedRect::new(clip, LogicalPx::new(radius)));
+    painted(|canvas| {
+        canvas.draw_image(
+            RgbaImage::new(&[255, 0, 0, 255], Size::new(1, 1)),
+            placement,
+        );
+    })
+}
+
+#[test]
+fn a_clip_radius_rounds_the_corners_of_an_image() {
+    let boxed = Rect::new(Position::new(0, 0), Size::new(8, 8));
+    let pixmap = red_picture(boxed, boxed, 4.0);
+    assert_eq!(pixmap.pixel(0, 0).unwrap().alpha(), 0);
+    assert_eq!(pixmap.pixel(6, 6).unwrap().alpha(), 255);
+}
+
+#[test]
+fn an_image_larger_than_its_clip_paints_only_inside_the_clip() {
+    // 2x1 picture, left red, right blue, covering a 4x4 box at (2, 2): drawn 8x4 at (0, 2).
+    let rgba = [255, 0, 0, 255, 0, 0, 255, 255];
+    let clip = Rect::new(Position::new(2, 2), Size::new(4, 4));
+    let area = Rect::new(Position::new(0, 2), Size::new(8, 4));
+    let placement = ImagePlacement::new(area, RoundedRect::new(clip, LogicalPx::new(0.0)));
+    let pixmap =
+        painted(|canvas| canvas.draw_image(RgbaImage::new(&rgba, Size::new(2, 1)), placement));
+    // The box is x 3..9, y 3..9 at scale 1.5; RGBA lands as BGRA, so red reads in `blue`.
+    let left = pixmap.pixel(3, 5).unwrap();
+    let right = pixmap.pixel(8, 5).unwrap();
+    assert!(left.blue() >= 200 && left.red() < 50, "{left:?}");
+    assert!(right.red() >= 200 && right.blue() < 30, "{right:?}");
+    for (column, row) in [(2, 5), (9, 5), (5, 2), (5, 9), (0, 5), (11, 5)] {
+        assert_eq!(
+            pixmap.pixel(column, row).unwrap().alpha(),
+            0,
+            "{column},{row}"
+        );
+    }
+}
+
+#[test]
+fn an_image_inside_a_square_clip_paints_as_if_unclipped() {
+    let area = Rect::new(Position::new(4, 3), Size::new(10, 10));
+    let roomy = Rect::new(Position::new(0, 0), Size::new(30, 30));
+    let unclipped = painted(|canvas| {
+        canvas.draw_image(
+            RgbaImage::new(&[255, 0, 0, 255], Size::new(1, 1)),
+            ImagePlacement::unclipped(area),
+        );
+    });
+    assert_eq!(unclipped.data(), red_picture(area, roomy, 0.0).data());
 }

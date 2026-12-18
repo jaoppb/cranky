@@ -5,7 +5,7 @@ use crate::layout_engine::domain::{
     AlignItems, BoxMargin, FlexDirection, Gap, JustifyContent, PositionType,
 };
 use crate::styling::domain::grid_types::{DisplayMode, GridAutoFlow, GridLinePlacement, GridTrack};
-use crate::styling::domain::values::{CssLength, FlexGrow, FlexShrink, Opacity};
+use crate::styling::domain::values::{CssLength, FlexGrow, FlexShrink, ObjectFit, Opacity};
 use cranky_config::domain::{BorderRadius, BorderSize, FontFamily, FontSize};
 use cranky_primitives::TextAlign;
 use cranky_primitives::color::DrawingColor;
@@ -119,6 +119,9 @@ impl ComputedStyle {
     }
     pub(crate) const fn set_position(&mut self, position: PositionType) {
         self.position = Some(position);
+    }
+    pub(crate) const fn set_object_fit(&mut self, object_fit: ObjectFit) {
+        self.object_fit = Some(object_fit);
     }
     pub(crate) const fn set_opacity(&mut self, opacity: Opacity) {
         self.opacity = Some(opacity);

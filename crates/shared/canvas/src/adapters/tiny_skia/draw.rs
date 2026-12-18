@@ -3,12 +3,12 @@ use super::canvas::{FontCache, TinySkiaCosmicCanvas};
 use super::glyph::{PlacedGlyph, ShapingFont};
 use super::paint::get_paint;
 use super::physical_box::PhysicalBox;
-use crate::ports::draw::{BorderStroke, RgbaImage, RoundedRect};
+use crate::ports::draw::{BorderStroke, ImagePlacement, RgbaImage, RoundedRect};
 use crate::ports::text::{TextPlacement, TextRun};
 use cosmic_text::{Buffer, PhysicalGlyph, SwashContent};
 use cranky_primitives::color::DrawingColor;
 use cranky_primitives::geometry::{LogicalPx, Rect as LogicalRect, Scale, Size};
-use tiny_skia::{FillRule, LineCap, LineJoin, Rect, Stroke, Transform};
+use tiny_skia::{FillRule, LineCap, LineJoin, Mask, PathBuilder, Rect, Stroke, Transform};
 
 impl TinySkiaCosmicCanvas<'_> {
     pub(crate) fn draw_rect_impl(&mut self, shape: RoundedRect, color: &DrawingColor) {
@@ -79,6 +79,30 @@ fn scaled_rect(shape: &RoundedRect, scale: Scale) -> Option<Rect> {
     Rect::from_xywh(physical_x, physical_y, physical_w, physical_h)
 }
 
+/// The mask that keeps an image inside its clip, in physical pixels of a `surface` of
+/// (width, height); `None` when the image needs none: the clip has square corners and holds the
+/// whole area.
+fn clip_mask(placement: &ImagePlacement, scale: Scale, surface: (u32, u32)) -> Option<Mask> {
+    let clip = placement.clip();
+    if clip.radius().value() <= 0.0 && !clip.is_exceeded_by(&placement.area()) {
+        return None;
+    }
+    let physical = scaled_rect(&clip, scale)?;
+    let radius = clip
+        .radius()
+        .apply_scale(scale)
+        .value()
+        .clamp(0.0, physical.width().min(physical.height()) / 2.0);
+    let path = if radius > 0.0 {
+        PhysicalBox::covering(physical).rounded_path(radius)?
+    } else {
+        PathBuilder::from_rect(physical)
+    };
+    let mut mask = Mask::new(surface.0, surface.1)?;
+    mask.fill_path(&path, FillRule::Winding, true, Transform::identity());
+    Some(mask)
+}
+
 /// A solid stroke `width` pixels wide with butt caps and mitred joins.
 const fn border_stroke(width: f32) -> Stroke {
     Stroke {
@@ -112,7 +136,8 @@ impl TinySkiaCosmicCanvas<'_> {
         for_each_mask_glyph(self.fonts, glyphs, |glyph| glyph.draw(pixmap, &paint));
     }
 
-    pub(crate) fn draw_image_impl(&mut self, image: RgbaImage<'_>, area: LogicalRect) {
+    pub(crate) fn draw_image_impl(&mut self, image: RgbaImage<'_>, placement: ImagePlacement) {
+        let scale = self.scale;
         let Some(pixmap) = &mut self.pixmap else {
             return;
         };
@@ -125,8 +150,9 @@ impl TinySkiaCosmicCanvas<'_> {
                 quality: tiny_skia::FilterQuality::Bilinear,
                 ..tiny_skia::PixmapPaint::default()
             };
-            let transform = image_transform(area, image.size(), self.scale);
-            pixmap.draw_pixmap(0, 0, image_pixmap, &paint, transform, None);
+            let transform = image_transform(placement.area(), image.size(), scale);
+            let mask = clip_mask(&placement, scale, (pixmap.width(), pixmap.height()));
+            pixmap.draw_pixmap(0, 0, image_pixmap, &paint, transform, mask.as_ref());
         }
     }
 }

@@ -1,11 +1,13 @@
 //! A canvas factory, canvas and measurer that draw nothing.
 
 use cranky_canvas::ports::canvas::{Canvas, CanvasFactory};
-use cranky_canvas::ports::draw::{BorderStroke, PaintTarget, RgbaImage, RoundedRect};
+use cranky_canvas::ports::draw::{
+    BorderStroke, ImagePlacement, PaintTarget, RgbaImage, RoundedRect,
+};
 use cranky_canvas::ports::text::Font;
 use cranky_canvas::ports::text::TextMeasurer;
 use cranky_canvas::ports::text::{TextFont, TextPlacement, TextRun};
-use cranky_primitives::geometry::{Rect, Scale, Size};
+use cranky_primitives::geometry::{Scale, Size};
 
 /// A canvas factory whose canvases draw nothing and whose measurer sizes every text 10 by 10.
 #[derive(Debug, Default, Clone)]
@@ -32,7 +34,7 @@ impl Canvas for MockCanvas {
 
     fn draw_text(&mut self, _run: TextRun<'_>, _placement: TextPlacement) {}
 
-    fn draw_image(&mut self, _image: RgbaImage<'_>, _area: Rect) {}
+    fn draw_image(&mut self, _image: RgbaImage<'_>, _placement: ImagePlacement) {}
 }
 
 /// A text measurer that reports every text as ten by ten pixels.

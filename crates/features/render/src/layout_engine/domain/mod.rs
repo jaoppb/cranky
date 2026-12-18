@@ -3,6 +3,7 @@
 pub mod canvas_renderer;
 pub mod commands;
 pub mod errors;
+mod image_fit;
 pub mod layout_root;
 pub mod node_ops;
 pub mod popup;
