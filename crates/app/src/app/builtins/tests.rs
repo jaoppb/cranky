@@ -75,33 +75,6 @@ pub(super) fn collect_texts(node: &cranky_render::vdom::domain::VNode, texts: &m
 }
 
 #[test]
-fn test_find_module_default_prioritizes_lua() {
-    use cranky_primitives::ModuleName;
-    let env = get_test_env();
-    let module =
-        BuiltinModules::find_module(&ModuleName::new("clock"), &EngineSelection::Auto, &env);
-    assert!(module.is_ok());
-}
-
-#[test]
-fn test_find_module_explicit_rhai() {
-    use cranky_primitives::ModuleName;
-    let env = get_test_env();
-    let selection = EngineSelection::Explicit(EngineId::new("rhai"));
-    let module = BuiltinModules::find_module(&ModuleName::new("clock"), &selection, &env);
-    assert!(module.is_ok());
-}
-
-#[test]
-fn test_find_module_explicit_lua() {
-    use cranky_primitives::ModuleName;
-    let env = get_test_env();
-    let selection = EngineSelection::Explicit(EngineId::new("lua"));
-    let module = BuiltinModules::find_module(&ModuleName::new("clock"), &selection, &env);
-    assert!(module.is_ok());
-}
-
-#[test]
 fn test_find_module_unsupported_engine() {
     use cranky_primitives::ModuleName;
     let env = get_test_env();
@@ -227,12 +200,22 @@ fn found_text(
 }
 
 #[test]
-fn test_find_module_auto_prefers_lua_over_rhai() {
+fn test_find_module_auto_order_is_lua_then_rhai() {
     let home = get_test_env();
     write_user_module(&home, "pick.lua", &lua_text_module("lua"));
     write_user_module(&home, "pick.rhai", &rhai_text_module("rhai"));
 
     assert_eq!(found_text(&home, "pick", &EngineSelection::Auto), "lua");
+}
+
+#[test]
+fn test_find_module_explicit_lua_skips_the_rhai_script() {
+    let home = get_test_env();
+    write_user_module(&home, "pick.lua", &lua_text_module("lua"));
+    write_user_module(&home, "pick.rhai", &rhai_text_module("rhai"));
+
+    let lua = EngineSelection::Explicit(EngineId::new("lua"));
+    assert_eq!(found_text(&home, "pick", &lua), "lua");
 }
 
 #[test]
