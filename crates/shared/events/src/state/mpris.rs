@@ -103,11 +103,11 @@ impl From<Ability> for bool {
     }
 }
 
-/// The address of the album art of the track a player is on.
+/// The address of the cover of the track a player is on, as the player publishes it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct AlbumArtUrl(String);
-impl AlbumArtUrl {
-    /// Wraps an album art address as reported.
+pub struct ArtUrl(String);
+impl ArtUrl {
+    /// Wraps a cover address as reported.
     #[must_use]
     pub fn new(val: impl Into<String>) -> Self {
         Self(val.into())
@@ -135,7 +135,7 @@ pub struct PlayerState {
     status: PlaybackStatus,
     track_name: Option<TrackName>,
     artist: Option<TrackArtist>,
-    album_art: Option<AlbumArtUrl>,
+    art_url: Option<ArtUrl>,
     volume: Option<MprisNumber>,
     position: Option<MprisNumber>,
     length: Option<MprisNumber>,
@@ -153,7 +153,7 @@ impl PlayerState {
             status: PlaybackStatus::Unknown,
             track_name: None,
             artist: None,
-            album_art: None,
+            art_url: None,
             volume: None,
             position: None,
             length: None,
@@ -175,9 +175,9 @@ impl PlayerState {
     pub fn set_artist(&mut self, artist: Option<TrackArtist>) {
         self.artist = artist;
     }
-    /// Records the album art of the track the player is on.
-    pub fn set_album_art(&mut self, album_art: Option<AlbumArtUrl>) {
-        self.album_art = album_art;
+    /// Records the cover address of the track the player is on.
+    pub fn set_art_url(&mut self, art_url: Option<ArtUrl>) {
+        self.art_url = art_url;
     }
     /// Records the volume, from 0 to 1, or that the player has none.
     pub const fn set_volume(&mut self, volume: Option<MprisNumber>) {

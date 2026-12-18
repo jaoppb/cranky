@@ -3,8 +3,8 @@ use super::fake_bus::{metadata, props, text};
 use crate::adapters::zbus::player::update_state_from_props;
 use cranky_dbus::domain::{DBusValue, PropertiesMap};
 use cranky_events::state::mpris::{
-    Ability, AlbumArtUrl, MprisNumber, PlaybackStatus, PlayerName, PlayerState, TrackArtist,
-    TrackId, TrackName,
+    Ability, ArtUrl, MprisNumber, PlaybackStatus, PlayerName, PlayerState, TrackArtist, TrackId,
+    TrackName,
 };
 
 /// A player named `vlc` playing `Song` by `Artist`, with cover art `cover.png`.
@@ -13,7 +13,7 @@ fn full_player() -> PlayerState {
     state.set_status(PlaybackStatus::Playing);
     state.set_track_name(Some(TrackName::new("Song")));
     state.set_artist(Some(TrackArtist::new("Artist")));
-    state.set_album_art(Some(AlbumArtUrl::new("cover.png")));
+    state.set_art_url(Some(ArtUrl::new("cover.png")));
     state
 }
 
@@ -64,7 +64,7 @@ fn test_metadata_sets_title_first_artist_and_art_url() {
     expected.set_status(PlaybackStatus::Paused);
     expected.set_track_name(Some(TrackName::new("Title")));
     expected.set_artist(Some(TrackArtist::new("First")));
-    expected.set_album_art(Some(AlbumArtUrl::new("art.jpg")));
+    expected.set_art_url(Some(ArtUrl::new("art.jpg")));
     let start = PlayerState::new(PlayerName::new("vlc"));
     assert_eq!(applied(start, &change), expected);
 }
@@ -86,7 +86,9 @@ fn test_metadata_entries_of_the_wrong_shape_keep_the_previous_values() {
     ];
     for meta in shapes {
         let change = props(vec![("Metadata", meta.clone())]);
-        assert_eq!(applied(full_player(), &change), full_player(), "{meta:?}");
+        let mut expected = full_player();
+        expected.set_art_url(None);
+        assert_eq!(applied(full_player(), &change), expected, "{meta:?}");
     }
 }
 
@@ -97,6 +99,7 @@ fn test_metadata_without_an_entry_keeps_that_value() {
         metadata(vec![("xesam:title", text("Next"))]),
     )]);
     let mut expected = full_player();
+    expected.set_art_url(None);
     expected.set_track_name(Some(TrackName::new("Next")));
     assert_eq!(applied(full_player(), &change), expected);
 }
@@ -146,6 +149,30 @@ fn test_a_new_track_clears_the_length_and_track_id_it_does_not_carry() {
     let state = applied(start, &change);
     assert_eq!(state.length(), None);
     assert_eq!(state.track_id(), None);
+}
+
+#[test]
+fn test_metadata_without_a_usable_art_url_clears_the_art() {
+    let missing = metadata(vec![("xesam:album", text("Album"))]);
+    let empty = metadata(vec![("mpris:artUrl", text("  "))]);
+    let not_a_string = metadata(vec![("mpris:artUrl", DBusValue::Int(1))]);
+    for meta in [missing, empty, not_a_string] {
+        let change = props(vec![("Metadata", meta.clone())]);
+        let mut expected = full_player();
+        expected.set_art_url(None);
+        assert_eq!(applied(full_player(), &change), expected, "{meta:?}");
+    }
+}
+
+#[test]
+fn test_metadata_with_a_new_art_url_replaces_the_old_one() {
+    let change = props(vec![(
+        "Metadata",
+        metadata(vec![("mpris:artUrl", text("file:///tmp/new.png"))]),
+    )]);
+    let mut expected = full_player();
+    expected.set_art_url(Some(ArtUrl::new("file:///tmp/new.png")));
+    assert_eq!(applied(full_player(), &change), expected);
 }
 
 #[test]

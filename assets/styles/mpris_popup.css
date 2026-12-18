@@ -1,4 +1,5 @@
-/* Four rows: the track, the position, the transport buttons and the volume. */
+/* Four rows: the track (its cover, when it has one, and its lines), the position, the transport
+   buttons and the volume. */
 .root {
     display: flex;
     flex-direction: column;
@@ -11,6 +12,19 @@
 
 .root:focus {
     border-image-source: var(--focus-ring);
+}
+
+.track {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.cover {
+    width: 64px;
+    height: 64px;
+    border-radius: 6px;
+    object-fit: cover;
 }
 
 .info {

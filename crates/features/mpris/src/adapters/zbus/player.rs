@@ -8,8 +8,8 @@ use cranky_dbus::domain::{
 };
 use cranky_dbus::ports::{DbusConnectionError, DbusConnectionPort};
 use cranky_events::state::mpris::{
-    Ability, AlbumArtUrl, MprisNumber, MprisState, PlaybackStatus, PlayerName, PlayerState,
-    TrackArtist, TrackId, TrackName,
+    Ability, ArtUrl, MprisNumber, MprisState, PlaybackStatus, PlayerName, PlayerState, TrackArtist,
+    TrackId, TrackName,
 };
 use cranky_primitives::numeric::i64_to_f64;
 
@@ -139,8 +139,16 @@ fn apply_status(state: &mut PlayerState, props: &PropertiesMap) {
     }
 }
 
-/// Folds a `Metadata` dictionary into `state`; the length and track id the new dictionary does
-/// not carry are cleared, as they belonged to the track before.
+/// The cover address in `value`: only a string that is not blank counts, anything else is no art.
+fn art_url_of(value: Option<&DBusValue>) -> Option<ArtUrl> {
+    match value {
+        Some(DBusValue::String(url)) if !url.trim().is_empty() => Some(ArtUrl::new(url)),
+        _ => None,
+    }
+}
+
+/// Folds a `Metadata` dictionary into `state`; the length, track id and art the new dictionary
+/// does not carry are cleared, as they belonged to the track before.
 fn apply_metadata(state: &mut PlayerState, props: &PropertiesMap) {
     let Some(DBusValue::Dict(meta)) = props.get(&PropertyName::new("Metadata")) else {
         return;
@@ -153,9 +161,7 @@ fn apply_metadata(state: &mut PlayerState, props: &PropertiesMap) {
     {
         state.set_artist(Some(TrackArtist::new(artist)));
     }
-    if let Some(DBusValue::String(url)) = meta.get("mpris:artUrl") {
-        state.set_album_art(Some(AlbumArtUrl::new(url)));
-    }
+    state.set_art_url(art_url_of(meta.get("mpris:artUrl")));
     state.set_length(micros_of(meta.get("mpris:length")));
     let track_id = match meta.get("mpris:trackid") {
         Some(DBusValue::String(track_id)) => Some(TrackId::new(track_id)),
