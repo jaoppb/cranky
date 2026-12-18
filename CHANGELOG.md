@@ -9,6 +9,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 ### Changed
 
 - The systray tooltip's title is now bold and its description smaller and muted, through `.tooltip-title` and `.tooltip-desc` in `systray.css`, and the calendar's previous and next buttons no longer carry the unused `btn` class, only `nav-btn` (#381).
+- The calendar no longer rebuilds its 42 day cells and weekday header every second: each monitor reuses them until the date or the month it shows changes, in Lua and Rhai, and `calendar.rhai` keeps its constant tables at the top of the script (#384).
 
 ## [0.17.0] - 2026-12-17
 

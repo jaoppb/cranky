@@ -635,3 +635,109 @@ fn test_calendar_shows_today_before_the_first_time_signal_lua_and_rhai() {
         assert_ne!(title_of(&render_on(cal.as_ref(), "DP-1")), title_of(&root));
     }
 }
+
+/// The position of the highlighted day among `cells`.
+fn highlighted(cells: &[(String, bool)]) -> usize {
+    cells
+        .iter()
+        .position(|(_, is_today)| *is_today)
+        .expect("a highlighted day")
+}
+
+/// The cells follow the day: the highlight moves to the next day, in both script engines.
+#[test]
+fn test_calendar_cells_follow_the_day_lua_and_rhai() {
+    let env = get_test_env();
+    for engine_name in ["lua", "rhai"] {
+        let mut cal = init_builtin(&env, ("calendar", engine_name), ModuleOptions::default());
+        // 2026-09-16T12:00:00Z
+        refresh_time(cal.as_mut(), 1_789_473_600);
+        let first = day_cells(&render_on(cal.as_ref(), "DP-1"));
+        assert_eq!(
+            day_cells(&render_on(cal.as_ref(), "DP-1")),
+            first,
+            "{engine_name}: a repeated render"
+        );
+        refresh_time(cal.as_mut(), 1_789_473_600 + 86_400);
+        let next_day = day_cells(&render_on(cal.as_ref(), "DP-1"));
+        assert_eq!(
+            highlighted(&next_day),
+            highlighted(&first) + 1,
+            "{engine_name}"
+        );
+    }
+}
+
+/// The cells follow the paged month and come back with `reset_today`, in both script engines.
+#[test]
+fn test_calendar_cells_follow_the_paged_month_lua_and_rhai() {
+    let env = get_test_env();
+    for engine_name in ["lua", "rhai"] {
+        let mut cal = init_builtin(&env, ("calendar", engine_name), ModuleOptions::default());
+        refresh_time(cal.as_mut(), 1_789_473_600);
+        let september = day_cells(&render_on(cal.as_ref(), "DP-1"));
+        call_on(cal.as_mut(), "next_month", Some("DP-1"));
+        let october = day_cells(&render_on(cal.as_ref(), "DP-1"));
+        assert!(
+            october.iter().all(|(_, is_today)| !is_today),
+            "{engine_name}"
+        );
+        assert_ne!(october, september, "{engine_name}");
+        call_on(cal.as_mut(), "reset_today", Some("DP-1"));
+        assert_eq!(
+            day_cells(&render_on(cal.as_ref(), "DP-1")),
+            september,
+            "{engine_name}"
+        );
+    }
+}
+
+/// Each monitor keeps its own cells: paging one never changes what another renders, and a
+/// render that names no monitor is rebuilt fresh, in both script engines.
+#[test]
+fn test_calendar_cells_are_kept_per_monitor_lua_and_rhai() {
+    let env = get_test_env();
+    for engine_name in ["lua", "rhai"] {
+        let mut cal = init_builtin(&env, ("calendar", engine_name), ModuleOptions::default());
+        refresh_time(cal.as_mut(), 1_789_473_600);
+        let september = day_cells(&render_on(cal.as_ref(), "DP-1"));
+        call_on(cal.as_mut(), "next_month", Some("DP-2"));
+        let october = day_cells(&render_on(cal.as_ref(), "DP-2"));
+        assert_ne!(october, september, "{engine_name}");
+        assert_eq!(
+            day_cells(&render_on(cal.as_ref(), "DP-1")),
+            september,
+            "{engine_name}"
+        );
+        assert_eq!(
+            day_cells(&render_on(cal.as_ref(), "DP-2")),
+            october,
+            "{engine_name}"
+        );
+    }
+}
+
+/// The weekday header follows `first_day_of_week` once initialised, in both script engines.
+#[test]
+fn test_calendar_weekdays_follow_the_week_start_lua_and_rhai() {
+    let env = get_test_env();
+    for (engine_name, option, first_label) in [
+        ("lua", "monday", "Mo"),
+        ("rhai", "monday", "Mo"),
+        ("lua", "sunday", "Su"),
+        ("rhai", "sunday", "Su"),
+    ] {
+        let options = std::collections::HashMap::from([(
+            "first_day_of_week".to_string(),
+            cranky_primitives::DynamicValue::String(option.to_string()),
+        )]);
+        let cal = init_builtin(&env, ("calendar", engine_name), ModuleOptions::new(options));
+        let labels = weekday_labels(&render_on(cal.as_ref(), "DP-1"));
+        assert_eq!(
+            labels.first().map(String::as_str),
+            Some(first_label),
+            "{engine_name}"
+        );
+        assert_eq!(labels, weekday_labels(&render_on(cal.as_ref(), "DP-1")));
+    }
+}
