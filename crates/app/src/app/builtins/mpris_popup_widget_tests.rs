@@ -313,9 +313,26 @@ fn has_image(node: &VNode) -> bool {
     matches!(node.kind(), VNodeKind::Image { .. }) || node.children().iter().any(has_image)
 }
 
-/// The classes, actions and texts of `rows` from the second on, which hold no cover.
-fn controls_shape(rows: &[VNode]) -> String {
-    format!("{:?}", rows.iter().skip(1).collect::<Vec<_>>())
+/// The tag, classes, left click and texts of `node` and everything under it, without the ids a
+/// render gives each node, so two renders of the same rows compare equal.
+fn shape(node: &VNode) -> String {
+    let kids: Vec<_> = node.children().iter().map(shape).collect();
+    let texts = if kids.is_empty() {
+        texts(node)
+    } else {
+        Vec::new()
+    };
+    let click = left_action(node);
+    format!(
+        "{:?} {} {click:?} {texts:?} {kids:?}",
+        node.tag(),
+        classes(node)
+    )
+}
+
+/// The shape of `rows` from the second on, which hold no cover.
+fn controls_shape(rows: &[VNode]) -> Vec<String> {
+    rows.iter().skip(1).map(shape).collect()
 }
 
 #[test]
