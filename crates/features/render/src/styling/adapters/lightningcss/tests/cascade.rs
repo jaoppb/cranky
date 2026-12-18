@@ -145,16 +145,35 @@ fn test_later_module_sheet_wins_at_equal_specificity() {
     );
 }
 
+/// A resolver over the shipped `base.css`, which holds the palette the sheets read through
+/// `var()`, and then the shipped sheet `name`.
+fn shipped_resolver_with_base(name: &str, css: &str) -> CompositeStyleResolver {
+    let parser = LightningCssAdapter::new();
+    let base = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../assets/styles/base.css"
+    ));
+    CompositeStyleResolver::new(
+        [("base", base), (name, css)]
+            .into_iter()
+            .map(|(sheet, text)| {
+                parser
+                    .parse_stylesheet(StyleSheetName::new(sheet).unwrap(), text)
+                    .unwrap()
+            })
+            .collect(),
+    )
+}
+
 #[test]
 fn test_workspace_hover_wins_over_active_focused() {
-    let parser = LightningCssAdapter::new();
-    let css = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../../assets/styles/workspace.css"
-    ));
-    let parsed = parser
-        .parse_stylesheet(StyleSheetName::new("workspace").unwrap(), css)
-        .unwrap();
+    let resolver = shipped_resolver_with_base(
+        "workspace",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/styles/workspace.css"
+        )),
+    );
 
     let classes = [
         ClassName::new("item").unwrap(),
@@ -166,7 +185,7 @@ fn test_workspace_hover_wins_over_active_focused() {
         &[PseudoClass::Hover],
         None,
     );
-    let (style, _) = parsed.resolve_style(&query, &InheritedStyle::default());
+    let (style, _) = resolver.resolve_style(&query, &InheritedStyle::default());
 
     // #414868 (the hover color), not #565f89 (active+focused) — hovering an
     // active, focused workspace item must still show the hover highlight.
