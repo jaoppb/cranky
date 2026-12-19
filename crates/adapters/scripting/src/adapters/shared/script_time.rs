@@ -1,10 +1,10 @@
-//! What both engines share of `sys.time.format`: the time of the latest `time` signal a module
+//! What both engines share of `sys.format.time`: the time of the latest `time` signal a module
 //! was given, and how it is written.
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_time::{Clock, LocalTime};
 use std::sync::{Arc, Mutex};
 
-/// The time `sys.time.format` writes: the latest the module was refreshed with.
+/// The time `sys.format.time` writes: the latest the module was refreshed with.
 #[derive(Debug, Clone, Default)]
 pub(in crate::adapters) struct ScriptTime {
     latest: Arc<Mutex<Option<LocalTime>>>,

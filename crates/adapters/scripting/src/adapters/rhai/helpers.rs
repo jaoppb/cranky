@@ -1,10 +1,10 @@
 use super::bar::set_bar;
 use super::dsl_brightness::BRIGHTNESS_NAMESPACE;
+use super::dsl_format::FORMAT_NAMESPACE;
 use super::dsl_hyprland::HYPRLAND_NAMESPACE;
 use super::dsl_metrics::METRICS_NAMESPACE;
 use super::dsl_mpris::{MPRIS_NAMESPACE, SYS_MPRIS_NAMESPACE};
 use super::dsl_popup::POPUP_NAMESPACE;
-use super::dsl_time::TIME_NAMESPACE;
 use cranky_module_runtime::ports::BarView;
 use cranky_primitives::{ScriptMonitorInfo, ScriptWorkspaceId};
 use rhai::{Dynamic, Scope};
@@ -114,9 +114,9 @@ fn initial_sys_map() -> rhai::Map {
     let mut sys_mpris_map = rhai::Map::new();
     sys_mpris_map.insert("_ns".into(), Dynamic::from(SYS_MPRIS_NAMESPACE));
     sys_map.insert("mpris".into(), Dynamic::from(sys_mpris_map));
-    let mut sys_time_map = rhai::Map::new();
-    sys_time_map.insert("_ns".into(), Dynamic::from(TIME_NAMESPACE));
-    sys_map.insert("time".into(), Dynamic::from(sys_time_map));
+    let mut sys_format_map = rhai::Map::new();
+    sys_format_map.insert("_ns".into(), Dynamic::from(FORMAT_NAMESPACE));
+    sys_map.insert("format".into(), Dynamic::from(sys_format_map));
     let mut sys_popup_map = rhai::Map::new();
     sys_popup_map.insert("_ns".into(), Dynamic::from(POPUP_NAMESPACE));
     sys_map.insert("popup".into(), Dynamic::from(sys_popup_map));

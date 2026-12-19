@@ -71,7 +71,7 @@ end
 
 -- Today's year, month and day: the latest time signal, else the system's time.
 local function today()
-	local year, month, day = string.match(sys.time.format("%Y %-m %-d"), "^(%d+) (%d+) (%d+)$")
+	local year, month, day = string.match(sys.format.time("%Y %-m %-d"), "^(%d+) (%d+) (%d+)$")
 	return tonumber(year), tonumber(month), tonumber(day)
 end
 

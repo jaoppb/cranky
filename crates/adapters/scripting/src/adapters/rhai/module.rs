@@ -2,10 +2,10 @@
 use super::api::register_rhai_cranky_api;
 use super::dsl_bar::register_rhai_bar;
 use super::dsl_brightness::register_rhai_brightness;
+use super::dsl_format::register_rhai_format;
 use super::dsl_metrics::register_rhai_metrics;
 use super::dsl_mpris::register_rhai_mpris;
 use super::dsl_popup::register_rhai_popup;
-use super::dsl_time::register_rhai_time;
 use super::helpers::create_initial_scope;
 use crate::adapters::shared::bar_command::BarOutbox;
 use crate::adapters::shared::brightness::BrightnessOutbox;
@@ -38,7 +38,7 @@ pub struct RhaiModule {
     pub(super) process_watch: ProcessWatchOutbox,
     /// The controls `sys.mpris` queued and its position watch, which the actor has not taken yet.
     pub(super) mpris: MprisOutbox,
-    /// The time `sys.time.format` writes.
+    /// The time `sys.format.time` writes.
     pub(super) time: ScriptTime,
     /// The monitors `sys.popup` has the module's popup open on.
     pub(super) popups: PopupState,
@@ -68,7 +68,7 @@ fn engine_with_api(outboxes: &Outboxes) -> Engine {
     register_rhai_brightness(&mut engine, &outboxes.brightness);
     register_rhai_metrics(&mut engine, &outboxes.process_watch);
     register_rhai_mpris(&mut engine, &outboxes.mpris);
-    register_rhai_time(&mut engine, &outboxes.time);
+    register_rhai_format(&mut engine, &outboxes.time);
     register_rhai_popup(&mut engine, &outboxes.popup);
     engine
 }

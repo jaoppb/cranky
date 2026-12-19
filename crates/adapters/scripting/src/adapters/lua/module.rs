@@ -1,8 +1,9 @@
 //! The Lua module type and, in tests, a loader for the built-in Lua widgets.
 use super::api::{
     register_sys_bar, register_sys_brightness, register_sys_metrics, register_sys_mpris,
-    register_sys_popup, register_sys_time, register_vdom_dsl,
+    register_sys_popup, register_vdom_dsl,
 };
+use super::api_format::register_sys_format;
 use super::bar::set_bar;
 use crate::adapters::shared::bar_command::BarOutbox;
 use crate::adapters::shared::brightness::BrightnessOutbox;
@@ -35,7 +36,7 @@ pub struct LuaModule {
     pub(super) process_watch: ProcessWatchOutbox,
     /// The controls `sys.mpris` queued and its position watch, which the actor has not taken yet.
     pub(super) mpris: MprisOutbox,
-    /// The time `sys.time.format` writes.
+    /// The time `sys.format.time` writes.
     pub(super) time: ScriptTime,
     /// The monitors `sys.popup` has the module's popup open on.
     pub(super) popups: PopupState,
@@ -57,10 +58,10 @@ fn register_sys_outboxes(lua: &Lua) -> (BrightnessOutbox, ProcessWatchOutbox, Mp
     outboxes
 }
 
-/// Registers `sys.time` and `sys.popup` on `lua`, returning the time and the popup state they use.
-fn register_sys_time_and_popup(lua: &Lua) -> (ScriptTime, PopupState) {
+/// Registers `sys.format` and `sys.popup` on `lua`, returning the time and the popup state they use.
+fn register_sys_format_and_popup(lua: &Lua) -> (ScriptTime, PopupState) {
     let state = (ScriptTime::default(), PopupState::default());
-    let _ = register_sys_time(lua, &state.0);
+    let _ = register_sys_format(lua, &state.0);
     let _ = register_sys_popup(lua, &state.1);
     state
 }
@@ -75,7 +76,7 @@ impl LuaModule {
         let bar_outbox = BarOutbox::default();
         let _ = register_sys_bar(&lua, &bar_outbox);
         let (brightness_outbox, process_watch, mpris) = register_sys_outboxes(&lua);
-        let (time, popups) = register_sys_time_and_popup(&lua);
+        let (time, popups) = register_sys_format_and_popup(&lua);
         let bar = BarView::default();
         let _ = set_bar(&lua, &bar);
         Self {

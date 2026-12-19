@@ -7,7 +7,6 @@ use crate::adapters::shared::brightness::BrightnessOutbox;
 use crate::adapters::shared::mpris::{MprisOutbox, VALUE_VERBS};
 use crate::adapters::shared::popup::{PopupState, monitor_rejected_message};
 use crate::adapters::shared::process_watch::ProcessWatchOutbox;
-use crate::adapters::shared::script_time::ScriptTime;
 use crate::adapters::shared::sys::{env_var, hostname, run_shell_command};
 use cranky_events::state::mpris::MprisNumber;
 use cranky_primitives::ScriptMonitorInfo;
@@ -262,22 +261,6 @@ pub(super) fn register_sys_metrics(lua: &Lua, outbox: &ProcessWatchOutbox) -> ml
     lua.globals()
         .get::<mlua::Table>("sys")?
         .set("metrics", table)
-}
-
-/// Adds `sys.time.format(pattern)`, which writes the time of the latest `time` signal (the
-/// system's time before the first one) as `pattern` says, like C's `strftime`.
-///
-/// # Errors
-///
-/// Returns `mlua::Error` if the `sys` table is missing or the function cannot be set.
-pub(super) fn register_sys_time(lua: &Lua, time: &ScriptTime) -> mlua::Result<()> {
-    let table = lua.create_table()?;
-    let source = time.clone();
-    table.set(
-        "format",
-        lua.create_function(move |_, pattern: String| Ok(source.format(&pattern)))?,
-    )?;
-    lua.globals().get::<mlua::Table>("sys")?.set("time", table)
 }
 
 /// Adds `sys.popup.toggle(monitor)`, `close(monitor)`, `is_open(monitor)` and `any_open()`,

@@ -2,6 +2,7 @@
 //! functions.
 pub mod api;
 mod api_elements;
+mod api_format;
 mod bar;
 mod bound_value;
 pub mod convert;
