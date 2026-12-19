@@ -3,6 +3,7 @@
 
 use criterion::measurement::WallTime;
 use criterion::{BenchmarkGroup, Criterion, criterion_group, criterion_main};
+use std::collections::HashMap;
 use std::fmt::Write;
 use std::hint::black_box;
 
@@ -19,6 +20,7 @@ use cranky_module_runtime::domain::render_pipeline::{DiffInput, LayoutContext, R
 use cranky_module_runtime::ports::{
     AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext, ScriptArgs,
 };
+use cranky_primitives::DynamicValue;
 use cranky_primitives::color::{Color, DrawingColor};
 use cranky_primitives::geometry::{LogicalPx, Position, Rect, Scale, Size};
 use cranky_primitives::{FunctionName, ModuleOptions, MonitorId, SizeConstraint, TextAlignment};
@@ -753,6 +755,114 @@ fn bench_pipeline(criterion: &mut Criterion) {
 // Criterion Entry Point
 // ----------------------------------------------------------------------------
 
+// ----------------------------------------------------------------------------
+// 7. Instances of One Bar Variant Benchmark
+// ----------------------------------------------------------------------------
+
+/// The script engine a bar's modules run on.
+#[derive(Clone, Copy)]
+enum Engine {
+    Lua,
+    Rhai,
+}
+
+impl Engine {
+    const fn extension(self) -> &'static str {
+        match self {
+            Self::Lua => "lua",
+            Self::Rhai => "rhai",
+        }
+    }
+}
+
+/// A list option of module names.
+fn name_list(names: &[&str]) -> DynamicValue {
+    DynamicValue::Array(
+        names
+            .iter()
+            .map(|name| DynamicValue::String((*name).to_string()))
+            .collect(),
+    )
+}
+
+/// The options of the default bar's root: its three slot lists.
+fn default_bar_options() -> ModuleOptions {
+    ModuleOptions::new(HashMap::from([
+        ("left".to_string(), name_list(&["workspace"])),
+        ("center".to_string(), name_list(&["clock"])),
+        ("right".to_string(), name_list(&["metrics", "systray"])),
+    ]))
+}
+
+/// One builtin module of `engine`, created from its embedded source and initialised with
+/// `options`, or `None` when the source is missing or `init` fails.
+fn spawn_builtin(
+    engine: Engine,
+    name: &str,
+    options: ModuleOptions,
+) -> Option<Box<dyn AnyModulePort>> {
+    let source = cranky_embedded::modules::source(name, engine.extension())?;
+    let mut module: Box<dyn AnyModulePort> = match engine {
+        Engine::Lua => Box::new(LuaModule::new(name.to_string(), source.to_string())),
+        Engine::Rhai => Box::new(RhaiModule::new(name.to_string(), source).ok()?),
+    };
+    let config = Config::default();
+    let bar_view = BarView::default();
+    let module_config = ModuleConfig::new(name.to_string().into(), options);
+    module
+        .init(&module_config, &InitContext::new(&config, &bar_view))
+        .ok()?;
+    Some(module)
+}
+
+/// The five modules of the default bar, or `None` when one cannot be created.
+fn spawn_default_bar(engine: Engine) -> Option<Vec<Box<dyn AnyModulePort>>> {
+    let root = spawn_builtin(engine, "bar", default_bar_options())?;
+    let mut modules = vec![root];
+    for name in ["workspace", "clock", "metrics", "systray"] {
+        modules.push(spawn_builtin(engine, name, ModuleOptions::default())?);
+    }
+    Some(modules)
+}
+
+/// What the event loop does for each module on a layout change: a refresh on its own
+/// subscriptions, then one render.
+fn tick_default_bar(modules: &mut [Box<dyn AnyModulePort>], hub: &SignalHub, bar: &BarView) {
+    let monitor_id = MonitorId::new("DP-1");
+    for module in modules {
+        let subscriptions = module.subscriptions().to_vec();
+        module.refresh(hub, &subscriptions);
+        black_box(module.render(black_box(&RenderContext::new(&monitor_id, bar))));
+    }
+}
+
+/// The init and tick benchmarks of the default bar on `engine`, named after `label`.
+fn bench_default_bar(group: &mut BenchmarkGroup<'_, WallTime>, engine: Engine, label: &str) {
+    if spawn_default_bar(engine).is_none() {
+        return;
+    }
+    group.bench_function(format!("{label}_default_bar_init"), |bencher| {
+        bencher.iter(|| black_box(spawn_default_bar(engine)));
+    });
+    let Some(mut modules) = spawn_default_bar(engine) else {
+        return;
+    };
+    let hub = SignalHub::new(Config::default());
+    let bar_view = BarView::default();
+    group.bench_function(format!("{label}_default_bar_tick"), |bencher| {
+        bencher.iter(|| tick_default_bar(&mut modules, &hub, &bar_view));
+    });
+}
+
+/// The cost of one variant of a bar: creating its five modules, and one refresh and render of
+/// each, on both engines.
+fn bench_instances(criterion: &mut Criterion) {
+    let mut group = criterion.benchmark_group("instances");
+    bench_default_bar(&mut group, Engine::Lua, "lua");
+    bench_default_bar(&mut group, Engine::Rhai, "rhai");
+    group.finish();
+}
+
 criterion_group!(
     benches,
     bench_vdom,
@@ -761,6 +871,7 @@ criterion_group!(
     bench_layout,
     bench_rendering,
     bench_scripting,
-    bench_pipeline
+    bench_pipeline,
+    bench_instances
 );
 criterion_main!(benches);
