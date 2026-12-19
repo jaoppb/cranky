@@ -30,17 +30,6 @@ function toggle_sort(_)
 	end
 end
 
-local function format_bytes(bytes)
-	local units = { "B", "KB", "MB", "GB", "TB" }
-	local i = 1
-	local amount = bytes
-	while amount >= 1024 and i < #units do
-		amount = amount / 1024
-		i = i + 1
-	end
-	return string.format("%.1f %s", amount, units[i])
-end
-
 local function percent_of(used, total)
 	if total <= 0 then
 		return 0
@@ -79,15 +68,6 @@ local function short_mount(path)
 		tail = path:sub(utf8.offset(path, -(MOUNT_CHARS - 1)))
 	end
 	return "…" .. tail:gsub("^(/?)[ \t]+", "%1")
-end
-
--- `name` cut from the end to `NAME_CHARS` characters, ending in `…` without whitespace before it.
-local function short_name(name)
-	if utf8.len(name) <= NAME_CHARS then
-		return name
-	end
-	local head = name:sub(1, utf8.offset(name, NAME_CHARS) - 1)
-	return head:gsub("[ \t]+$", "") .. "…"
 end
 
 local function title(text)
@@ -129,17 +109,17 @@ local function cpu_rows(s)
 	local overall = percent_of(s.cpu_usage, s.config.cpu == "percentage_nproc" and 100 * math.max(1, #s.per_core) or 100)
 	local cores = {}
 	for index, usage in ipairs(s.per_core) do
-		table.insert(cores, bar_row(tostring(index - 1), percent_of(usage, 100), string.format("%.0f%%", usage)))
+		table.insert(cores, bar_row(tostring(index - 1), percent_of(usage, 100), sys.format.number(usage, 0) .. "%"))
 	end
 	return {
 		title("CPU"),
-		bar_row("All", overall, string.format("%.0f%%", s.cpu_usage)),
+		bar_row("All", overall, sys.format.number(s.cpu_usage, 0) .. "%"),
 		ui.grid({ class = #s.per_core > 16 and "cores wide" or "cores", children = cores }),
 	}
 end
 
 local function usage_row(label, used, total)
-	local text = format_bytes(used) .. " / " .. format_bytes(total)
+	local text = sys.format.bytes(used) .. " / " .. sys.format.bytes(total)
 	return bar_row(label, percent_of(used, total), text)
 end
 
@@ -179,8 +159,8 @@ local function process_rows(s)
 	})
 	local rows = { header, process_row({ "PID", "Name", "CPU", "MEM" }, "process heading") }
 	for _, process in ipairs(list or {}) do
-		local cpu = string.format("%.1f%%", process.cpu)
-		table.insert(rows, process_row({ tostring(process.pid), short_name(process.name), cpu, format_bytes(process.memory_bytes) }, "process"))
+		local cpu = sys.format.number(process.cpu, 1) .. "%"
+		table.insert(rows, process_row({ tostring(process.pid), sys.format.truncate(process.name, NAME_CHARS), cpu, sys.format.bytes(process.memory_bytes) }, "process"))
 	end
 	if #rows == 2 then
 		table.insert(rows, ui.text({ class = "empty", text = "Sampling…" }))
@@ -205,7 +185,7 @@ local function network_rows(s)
 	end
 	local rows = { title("Network") }
 	for _, interface in ipairs(s.interfaces) do
-		local text = string.format("▼%s/s ▲%s/s", format_bytes(interface.rx), format_bytes(interface.tx))
+		local text = "▼" .. sys.format.bytes(interface.rx) .. "/s ▲" .. sys.format.bytes(interface.tx) .. "/s"
 		table.insert(rows, pair_row(interface.name, text))
 	end
 	return rows
@@ -233,7 +213,7 @@ local function sensor_rows(s)
 	local unit = fahrenheit and "°F" or "°C"
 	local rows = { title("Sensors") }
 	for _, sensor in ipairs(s.sensors) do
-		local text = string.format("%.1f%s", sensor.temperature, unit)
+		local text = sys.format.number(sensor.temperature, 1) .. unit
 		table.insert(rows, pair_row(sensor.label, text, temperature_class(sensor.temperature, fahrenheit)))
 	end
 	return rows

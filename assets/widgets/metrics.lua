@@ -59,17 +59,6 @@ function refresh()
 	state.config = signals.metrics.config
 end
 
-local function format_bytes(bytes)
-	local units = { "B", "KB", "MB", "GB", "TB" }
-	local i = 1
-	local amount = bytes
-	while amount >= 1024 and i < #units do
-		amount = amount / 1024
-		i = i + 1
-	end
-	return string.format("%.1f %s", amount, units[i])
-end
-
 local function find_disk(disks, mount)
 	for _, disk in ipairs(disks) do
 		if disk.mount_point == mount then
@@ -102,7 +91,7 @@ end
 
 local function usage_widget(label, mode, used, total)
 	if mode == "absolute" then
-		return { type = "text", label = label, text = format_bytes(used) }
+		return { type = "text", label = label, text = sys.format.bytes(used) }
 	end
 	local percent = 0
 	if total > 0 then
@@ -144,14 +133,14 @@ local function get_widgets()
 			{
 				type = "text",
 				label = "NET",
-				text = string.format("▼%s/s ▲%s/s", format_bytes(state.net_rx), format_bytes(state.net_tx)),
+				text = "▼" .. sys.format.bytes(state.net_rx) .. "/s ▲" .. sys.format.bytes(state.net_tx) .. "/s",
 			}
 		)
 	end
 
 	if state.config.temperature and is_enabled("temperature", state.config.temperature) then
 		local unit = state.config.temperature == "celsius" and "°C" or "°F"
-		local value = state.temp and string.format("%.1f", state.temp) or "--"
+		local value = state.temp and sys.format.number(state.temp, 1) or "--"
 		table.insert(widgets, { type = "text", label = "TMP", text = value .. unit })
 	end
 

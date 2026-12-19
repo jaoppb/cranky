@@ -44,9 +44,9 @@ local function format_time(seconds, missing)
 	local minutes = math.floor((total % 3600) / 60)
 	local rest = total % 60
 	if hours > 0 then
-		return string.format("%d:%02d:%02d", hours, minutes, rest)
+		return hours .. ":" .. sys.format.pad(minutes, 2) .. ":" .. sys.format.pad(rest, 2)
 	end
-	return string.format("%d:%02d", minutes, rest)
+	return minutes .. ":" .. sys.format.pad(rest, 2)
 end
 
 local function button(text, action)

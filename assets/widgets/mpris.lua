@@ -218,13 +218,7 @@ function render(monitor)
 	end
 
 	local max_width = 30
-	local truncated_text = display_text
-	-- Count and cut by character, as Rhai does: a byte cut can split a multibyte character.
-	local text_length = utf8.len(display_text)
-	if text_length and text_length > max_width then
-		local cut = utf8.offset(display_text, max_width - 2) - 1
-		truncated_text = display_text:sub(1, cut) .. "..."
-	end
+	local truncated_text = sys.format.truncate(display_text, max_width)
 
 	-- Track info
 	table.insert(

@@ -225,10 +225,7 @@ fn render(monitor) {
     }
 
     let max_width = 30;
-    let truncated_text = display_text;
-    if display_text.len() > max_width {
-        truncated_text = display_text.sub_string(0, max_width - 3) + "...";
-    }
+    let truncated_text = sys.format.truncate(display_text, max_width);
 
     // Track info
     children.push(ui.flex(#{

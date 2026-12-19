@@ -115,6 +115,22 @@ fn test_a_horizontal_bar_shows_the_icon_for_the_charge_and_the_percentage() {
     }
 }
 
+/// An exact tie rounds to the even percent, as printf does, the same in both engines.
+#[test]
+fn test_a_percentage_on_a_tie_rounds_to_even_in_lua_and_rhai() {
+    for engine in ENGINES {
+        for (percentage, shown) in [(62.5, "62%"), (63.5, "64%")] {
+            let hub = hub_with(percentage, ChargeState::Discharging);
+            let tree = render(engine, &hub, &top_bar());
+            assert_eq!(
+                texts(&tree).last().map(String::as_str),
+                Some(shown),
+                "{engine}"
+            );
+        }
+    }
+}
+
 #[test]
 fn test_a_charging_battery_shows_the_bolt_icon() {
     for engine in ENGINES {

@@ -117,7 +117,7 @@ function render(monitor)
 			end
 
 			-- A special workspace's name has a colon, which an element id cannot hold.
-			local item_id = "ws-" .. tostring(ws.id):gsub("[^%w_-]", "-")
+			local item_id = "ws-" .. sys.format.slug(tostring(ws.id))
 
 			-- A narrow bar shows only the first character of a special workspace's name.
 			local shown = label

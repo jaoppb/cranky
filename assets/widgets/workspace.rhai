@@ -23,16 +23,6 @@ fn order_rank(id) {
     if id > 0 { 0 } else { 1 }
 }
 
-// Replaces every character outside [A-Za-z0-9_-] with a dash, as the Lua widget does.
-fn id_safe(text) {
-    let safe = "";
-    for ch in text.chars() {
-        let keep = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-';
-        safe += if keep { ch.to_string() } else { "-" };
-    }
-    safe
-}
-
 fn refresh() {
     if !("hyprland" in signals) || signals.hyprland == () { return; }
     let hypr = signals.hyprland;
@@ -161,7 +151,7 @@ fn render(monitor) {
             }
 
             // A special workspace's name has a colon, which an element id cannot hold.
-            let item_id = "ws-" + id_safe(ws.id.to_string());
+            let item_id = "ws-" + sys.format.slug(ws.id.to_string());
 
             let box_node = ui.flex(#{
                 class: classes,

@@ -68,28 +68,22 @@ fn icon_for(info) {
     level_icons[index]
 }
 
-fn percent_text(value) {
-    (value + 0.5).floor().to_int().to_string() + "%"
+fn percent_text(sys, value) {
+    sys.format.number(value, 0) + "%"
 }
 
-fn pad(value, width) {
-    let text = value.to_string();
-    while text.len() < width { text = "0" + text; }
-    text
-}
-
-fn duration_text(seconds) {
+fn duration_text(sys, seconds) {
     let minutes = seconds / 60;
     if minutes < 60 { return minutes.to_string() + "m"; }
-    (minutes / 60).to_string() + "h " + pad(minutes % 60, 2) + "m"
+    (minutes / 60).to_string() + "h " + sys.format.pad(minutes % 60, 2) + "m"
 }
 
 // The time until the battery is empty or full, whichever it is heading for.
-fn remaining_text(info) {
+fn remaining_text(sys, info) {
     let seconds = info.time_to_empty;
     if info.state == "charging" { seconds = info.time_to_full; }
     if seconds == () { return "Unknown"; }
-    duration_text(seconds)
+    duration_text(sys, seconds)
 }
 
 fn state_name(state) {
@@ -104,28 +98,22 @@ fn state_name(state) {
     }
 }
 
-// One decimal, as the Lua widget prints it with `%.1f`.
-fn watts_text(value) {
-    let tenths = (value * 10.0 + 0.5).floor().to_int();
-    (tenths / 10).to_string() + "." + (tenths % 10).to_string()
-}
-
 fn row(ui, text) {
     ui.text(#{ class: "row", text: text })
 }
 
-fn popup_rows(ui, info) {
+fn popup_rows(ui, sys, info) {
     let rows = [
         row(ui, "State: " + state_name(info.state)),
-        row(ui, "Time remaining: " + remaining_text(info)),
-        row(ui, "Power: " + watts_text(info.power_draw_w) + " W")
+        row(ui, "Time remaining: " + remaining_text(sys, info)),
+        row(ui, "Power: " + sys.format.number(info.power_draw_w, 1) + " W")
     ];
     if info.health_pct != () {
-        rows.push(row(ui, "Health: " + percent_text(info.health_pct)));
+        rows.push(row(ui, "Health: " + percent_text(sys, info.health_pct)));
     }
     if info.devices.len() > 1 {
         for device in info.devices {
-            rows.push(row(ui, device.name + ": " + percent_text(device.percentage) + " (" + state_name(device.state) + ")"));
+            rows.push(row(ui, device.name + ": " + percent_text(sys, device.percentage) + " (" + state_name(device.state) + ")"));
         }
     }
     rows
@@ -141,7 +129,7 @@ fn render(monitor) {
     let vertical = bar.orientation == "vertical";
     let children = [ui.text(#{ class: class, text: icon_for(info) })];
     if show_percentage && !vertical {
-        children.push(ui.text(#{ class: class, text: percent_text(info.percentage) }));
+        children.push(ui.text(#{ class: class, text: percent_text(sys, info.percentage) }));
     }
 
     let node = #{
@@ -152,12 +140,12 @@ fn render(monitor) {
     if vertical {
         node.tooltip = ui.flex(#{
             class: "tooltip",
-            children: [ui.text(#{ text: percent_text(info.percentage) })]
+            children: [ui.text(#{ text: percent_text(sys, info.percentage) })]
         });
     }
     if sys.popup.is_open(monitor) {
         node.popup = ui.popup(#{
-            content: ui.flex(#{ class: "popup", children: popup_rows(ui, info) }),
+            content: ui.flex(#{ class: "popup", children: popup_rows(ui, sys, info) }),
             anchor: "bottom"
         });
     }
