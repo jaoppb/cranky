@@ -94,7 +94,7 @@ pub(super) fn test_deps(config: &Config) -> TestDeps {
 }
 
 /// A configuration with a `bar` root and nothing else.
-pub(super) const BAR_ONLY: &str = "[root]\nname = \"bar\"";
+pub(super) const BAR_ONLY: &str = "[bar.main]";
 
 /// A registry over a `/tmp` home that loaded a bare `bar` root, with the configuration it
 /// loaded, the root's id and the dependencies its actors are spawned with.

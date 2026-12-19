@@ -10,14 +10,13 @@ use super::bar_types::{
     KeyboardMode, MonitorPatterns, Visibility,
 };
 use super::margin::MarginConfig;
-use super::root::RootConfig;
 use super::style::PopupOverride;
 
 /// A persistent bar or a drawer: one entity, told apart only by its values.
 ///
 /// Until the issues that give each key its behaviour land, only `module`, `size`, `margin` and
-/// the options reach the running bar's root module, through [`BarConfig::as_root`]; its `edge`,
-/// `length`, `align`, `layer` and `exclusive` shape its layer surface.
+/// the options reach the running bar's root module; its `edge`, `length`, `align`, `layer` and
+/// `exclusive` shape its layer surface.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BarConfig {
     name: BarName,
@@ -39,7 +38,6 @@ pub struct BarConfig {
     popup: PopupOverride,
     animation: ModuleOptions,
     rules: Vec<BarRule>,
-    legacy_root: Option<RootConfig>,
 }
 
 impl Default for BarConfig {
@@ -72,51 +70,16 @@ impl BarConfig {
             popup: PopupOverride::default(),
             animation: ModuleOptions::default(),
             rules: Vec::new(),
-            legacy_root: None,
         }
     }
 
-    /// The bar `[root]` stands for: `main`, with `root`'s script, height, margin and options, and
-    /// `root` itself kept so the running bar sees every `[root]` key as before.
+    /// The pixels the bar is thick: its `size`, or the default thickness for `"auto"`.
     #[must_use]
-    pub fn from_root(root: RootConfig) -> Self {
-        Self {
-            module: root.name().clone(),
-            size: BarSize::Pixels(root.height().value()),
-            margin: *root.margin(),
-            options: root.options().clone(),
-            legacy_root: Some(root),
-            ..Self::default()
+    pub const fn height(&self) -> BarHeight {
+        match self.size {
+            BarSize::Pixels(pixels) => BarHeight::new(pixels),
+            BarSize::Auto => BarHeight::new(BarSize::default_pixels()),
         }
-    }
-
-    /// Whether `other` is the same bar, whichever way the file wrote it: `[root]` and the
-    /// `[bar.main]` that replaces it are the same bar, though only the first remembers its `[root]`.
-    #[must_use]
-    pub fn is_same_bar_as(&self, other: &Self) -> bool {
-        let bare = |bar: &Self| Self {
-            legacy_root: None,
-            ..bar.clone()
-        };
-        bare(self) == bare(other)
-    }
-
-    /// The settings of the single-bar model the running bar still reads: the `[root]` this bar
-    /// came from when there was one, else the script, pixel height (30 for `"auto"`), margin and
-    /// options of this bar.
-    #[must_use]
-    pub fn as_root(&self) -> RootConfig {
-        let height = match self.size {
-            BarSize::Pixels(pixels) => pixels,
-            BarSize::Auto => BarSize::default_pixels(),
-        };
-        self.legacy_root
-            .clone()
-            .unwrap_or_default()
-            .with_name(self.module.clone())
-            .with_height(BarHeight::new(height))
-            .with_margin(self.margin)
-            .with_options(self.options.clone())
     }
 }
 
@@ -151,7 +114,9 @@ impl BarConfig {
         self.dismiss = dismiss;
         self
     }
-    pub(crate) fn with_options(mut self, options: ModuleOptions) -> Self {
+    /// This bar with `options` as the options of its root module, slot lists included.
+    #[must_use]
+    pub fn with_options(mut self, options: ModuleOptions) -> Self {
         self.options = options;
         self
     }

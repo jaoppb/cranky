@@ -61,7 +61,7 @@ impl BarSizing {
             BarSize::Pixels(pixels) => pixels,
             BarSize::Auto => self
                 .measured_thickness
-                .unwrap_or_else(|| bar.as_root().height().value()),
+                .unwrap_or_else(|| bar.height().value()),
         };
         clamped(wanted, self.extent_across(bar.edge()))
     }
@@ -107,9 +107,8 @@ fn clamped(value: u32, limit: Option<u32>) -> u32 {
 }
 
 /// The margins of `bar` on both sides along its edge.
-fn margins_along(bar: &BarConfig) -> i32 {
-    let root = bar.as_root();
-    let margin = root.margin();
+const fn margins_along(bar: &BarConfig) -> i32 {
+    let margin = bar.margin();
     match edge_axis(bar.edge()) {
         Axis::Horizontal => margin.left().value().saturating_add(margin.right().value()),
         Axis::Vertical => margin.top().value().saturating_add(margin.bottom().value()),

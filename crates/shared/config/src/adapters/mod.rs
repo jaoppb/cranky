@@ -264,7 +264,7 @@ mod tests {
 
         // Should fallback to include_str!
         let config = adapter.load_initial().unwrap();
-        assert_eq!(config.root().height().value(), 40); // config.toml height is 40
+        assert_eq!(config.bars().running().height().value(), 40); // config.toml height is 40
     }
 
     #[test]
@@ -339,7 +339,7 @@ mod tests {
                     .unwrap()
                     .as_nanos()
             ));
-            std::fs::write(&file_path, "root = { height = 50 }").unwrap();
+            std::fs::write(&file_path, "bar = { main = { size = 50 } }").unwrap();
 
             let adapter = ConfigAdapter::with_path(file_path.clone(), MockValidator);
             let (config_tx, mut rx) = tokio::sync::watch::channel(Config::default());
@@ -350,7 +350,7 @@ mod tests {
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
 
             // Modify file
-            std::fs::write(&file_path, "root = { height = 60 }").unwrap();
+            std::fs::write(&file_path, "bar = { main = { size = 60 } }").unwrap();
 
             // Wait for event to propagate
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
@@ -388,7 +388,7 @@ mod tests {
 
     /// Waits, for as long as it takes, for the channel's config to reach `height`.
     async fn wait_for_height(rx: &mut tokio::sync::watch::Receiver<Config>, height: u32) {
-        while rx.borrow_and_update().root().height().value() != height {
+        while rx.borrow_and_update().bars().running().height().value() != height {
             rx.changed().await.unwrap();
         }
     }
@@ -396,13 +396,13 @@ mod tests {
     #[test]
     fn test_config_adapter_load_initial_reads_an_existing_file() {
         let path = fresh_config_path("initial");
-        std::fs::write(&path, "root = { height = 50 }").unwrap();
+        std::fs::write(&path, "bar = { main = { size = 50 } }").unwrap();
 
         let config = ConfigAdapter::with_path(path.clone(), MockValidator)
             .load_initial()
             .unwrap();
 
-        assert_eq!(config.root().height().value(), 50);
+        assert_eq!(config.bars().running().height().value(), 50);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
@@ -410,13 +410,13 @@ mod tests {
     fn test_config_adapter_watch_publishes_an_edit_that_parses() {
         cranky_test_utils::block_on(async {
             let path = fresh_config_path("reload");
-            std::fs::write(&path, "root = { height = 50 }").unwrap();
+            std::fs::write(&path, "bar = { main = { size = 50 } }").unwrap();
             let (config_tx, mut rx) = tokio::sync::watch::channel(Config::default());
             let watcher = ConfigAdapter::with_path(path.clone(), MockValidator)
                 .watch(config_tx)
                 .unwrap();
 
-            std::fs::write(&path, "root = { height = 60 }").unwrap();
+            std::fs::write(&path, "bar = { main = { size = 60 } }").unwrap();
 
             assert!(reaches_height(&mut rx, 60).await);
             drop(watcher);
@@ -440,13 +440,13 @@ mod tests {
     #[test]
     fn test_an_explicit_file_is_the_one_loaded() {
         let path = fresh_config_path("explicit");
-        std::fs::write(&path, "root = { height = 77 }").unwrap();
+        std::fs::write(&path, "bar = { main = { size = 77 } }").unwrap();
 
         let config = ConfigAdapter::with_file(ConfigFile::Explicit(path.clone()), MockValidator)
             .load_initial()
             .unwrap();
 
-        assert_eq!(config.root().height().value(), 77);
+        assert_eq!(config.bars().running().height().value(), 77);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
@@ -454,13 +454,13 @@ mod tests {
     fn test_the_watcher_follows_an_explicit_file_outside_the_config_dir() {
         cranky_test_utils::block_on(async {
             let path = fresh_config_path("explicit_watch");
-            std::fs::write(&path, "root = { height = 50 }").unwrap();
+            std::fs::write(&path, "bar = { main = { size = 50 } }").unwrap();
             let (config_tx, mut rx) = tokio::sync::watch::channel(Config::default());
             let adapter =
                 ConfigAdapter::with_file(ConfigFile::Explicit(path.clone()), MockValidator);
             let watcher = adapter.watch(config_tx).unwrap();
 
-            std::fs::write(&path, "root = { height = 61 }").unwrap();
+            std::fs::write(&path, "bar = { main = { size = 61 } }").unwrap();
 
             assert!(reaches_height(&mut rx, 61).await);
             drop(watcher);
@@ -496,20 +496,20 @@ mod tests {
     #[test]
     fn test_config_reloader_publishes_a_modified_file_that_parses() {
         let path = fresh_config_path("reloader_valid");
-        std::fs::write(&path, "root = { height = 60 }").unwrap();
+        std::fs::write(&path, "bar = { main = { size = 60 } }").unwrap();
         let (config_tx, mut rx) = tokio::sync::watch::channel(Config::default());
 
         reloader(path.clone(), &config_tx).handle(Ok(file_event(modified(), &path)));
 
         assert!(rx.has_changed().unwrap());
-        assert_eq!(rx.borrow_and_update().root().height().value(), 60);
+        assert_eq!(rx.borrow_and_update().bars().running().height().value(), 60);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
     #[test]
     fn test_config_reloader_ignores_a_modified_file_that_does_not_parse() {
         let path = fresh_config_path("reloader_invalid");
-        std::fs::write(&path, "root = { height = ").unwrap();
+        std::fs::write(&path, "bar = { main = { size = ").unwrap();
         let (config_tx, rx) = tokio::sync::watch::channel(Config::default());
 
         reloader(path.clone(), &config_tx).handle(Ok(file_event(modified(), &path)));
@@ -530,7 +530,7 @@ mod tests {
         reloader(path.clone(), &config_tx).handle(Ok(file_event(modified(), &path)));
 
         assert!(!rx.has_changed().unwrap(), "invalid bars publish nothing");
-        assert_eq!(rx.borrow().root().height().value(), 30);
+        assert_eq!(rx.borrow().bars().running().height().value(), 30);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
@@ -556,7 +556,7 @@ mod tests {
     #[test]
     fn test_config_reloader_reloads_only_on_a_modify_event() {
         let path = fresh_config_path("reloader_kinds");
-        std::fs::write(&path, "root = { height = 60 }").unwrap();
+        std::fs::write(&path, "bar = { main = { size = 60 } }").unwrap();
         let (config_tx, rx) = tokio::sync::watch::channel(Config::default());
         let reloader = reloader(path.clone(), &config_tx);
 
@@ -589,13 +589,22 @@ mod tests {
                 cranky_test_utils::TestHome::with_config_dir("config-xdg", "elsewhere/cranky");
             let path = home.config_dir().as_path().join("config.toml");
             std::fs::create_dir_all(home.config_dir().as_path()).unwrap();
-            std::fs::write(&path, "root = { height = 50 }").unwrap();
+            std::fs::write(&path, "bar = { main = { size = 50 } }").unwrap();
             let (config_tx, mut rx) = tokio::sync::watch::channel(Config::default());
             let adapter = ConfigAdapter::new(MockValidator, &home.env());
-            assert_eq!(adapter.load_initial().unwrap().root().height().value(), 50);
+            assert_eq!(
+                adapter
+                    .load_initial()
+                    .unwrap()
+                    .bars()
+                    .running()
+                    .height()
+                    .value(),
+                50
+            );
             let _watcher = adapter.watch(config_tx).unwrap();
 
-            std::fs::write(&path, "root = { height = 60 }").unwrap();
+            std::fs::write(&path, "bar = { main = { size = 60 } }").unwrap();
 
             assert!(reaches_height(&mut rx, 60).await);
         });
@@ -604,13 +613,20 @@ mod tests {
     #[test]
     fn test_load_initial_warns_about_an_unknown_key_and_still_loads() {
         let path = fresh_config_path("unknown_initial");
-        std::fs::write(&path, "[metrics]\ncpu_mode = \"x\"\n[root]\nheight = 50\n").unwrap();
+        std::fs::write(
+            &path,
+            "[metrics]\ncpu_mode = \"x\"\n[bar.main]\nsize = 50\n",
+        )
+        .unwrap();
         let adapter = ConfigAdapter::with_path(path, MockValidator);
 
         let mut loaded = None;
         let logs = cranky_test_utils::capture_logs(|| loaded = Some(adapter.load_initial()));
 
-        assert_eq!(loaded.unwrap().unwrap().root().height().value(), 50);
+        assert_eq!(
+            loaded.unwrap().unwrap().bars().running().height().value(),
+            50
+        );
         assert!(logs.contains("WARN"), "{logs}");
         assert!(logs.contains("metrics.cpu_mode"), "{logs}");
     }
@@ -646,14 +662,21 @@ mod tests {
     #[test]
     fn test_a_reload_warns_about_an_unknown_key_and_still_yields_the_config() {
         let path = fresh_config_path("unknown_reload");
-        std::fs::write(&path, "[metrics]\ncpu_mode = \"x\"\n[root]\nheight = 60\n").unwrap();
+        std::fs::write(
+            &path,
+            "[metrics]\ncpu_mode = \"x\"\n[bar.main]\nsize = 60\n",
+        )
+        .unwrap();
 
         let mut reloaded = None;
         let logs = cranky_test_utils::capture_logs(|| {
             reloaded = Some(read_updated_config(&path, &MockValidator));
         });
 
-        assert_eq!(reloaded.unwrap().unwrap().root().height().value(), 60);
+        assert_eq!(
+            reloaded.unwrap().unwrap().bars().running().height().value(),
+            60
+        );
         assert!(logs.contains("metrics.cpu_mode"), "{logs}");
     }
 }

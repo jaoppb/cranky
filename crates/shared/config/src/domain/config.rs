@@ -2,7 +2,6 @@
 use super::bars::BarsConfig;
 use super::module::ModulesConfig;
 use super::resolution::ResolutionConfig;
-use super::root::RootConfig;
 use super::style::{PopupConfig, TooltipConfig};
 use super::types::RenderingMode;
 
@@ -11,7 +10,6 @@ use super::types::RenderingMode;
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Config {
     bars: BarsConfig,
-    root: RootConfig,
     modules: ModulesConfig,
     rendering: RenderingMode,
     resolution: ResolutionConfig,
@@ -21,19 +19,9 @@ pub struct Config {
 }
 
 impl Config {
-    /// This configuration with its `[root]` table replaced; every table of `config.toml` is
-    /// optional and defaults on its own, so each one is set on its own.
-    #[must_use]
-    pub fn with_root(mut self, root: RootConfig) -> Self {
-        self.root = root;
-        self
-    }
-
-    /// This configuration with its named bars replaced, and the single-bar settings the running
-    /// bar reads taken from the one that runs ([`BarsConfig::running`]).
+    /// This configuration with its named bars replaced.
     #[must_use]
     pub fn with_bars(mut self, bars: BarsConfig) -> Self {
-        self.root = bars.running().as_root();
         self.bars = bars;
         self
     }
@@ -80,17 +68,10 @@ impl Config {
         self
     }
 
-    /// The bars, from the `[bar.<name>]` tables or the `[root]` alias.
+    /// The bars, from the `[bar.<name>]` tables.
     #[must_use]
     pub const fn bars(&self) -> &BarsConfig {
         &self.bars
-    }
-
-    /// Settings of the bar that runs, in the single-bar model: from `[root]`, or from the bar
-    /// `main` (else the first by name) of `[bar.<name>]`.
-    #[must_use]
-    pub const fn root(&self) -> &RootConfig {
-        &self.root
     }
 
     /// Per-module settings, from the `[modules]` table.

@@ -1,7 +1,7 @@
 //! The `config` table a Lua module reads: the bar's root settings and the module's options.
 use super::support::text_of;
 use crate::adapters::lua::LuaModule;
-use cranky_config::domain::{Config, ModuleConfig};
+use cranky_config::domain::{BarConfig, BarSize, BarsConfig, Config, ModuleConfig};
 use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::{DynamicValue, ModuleOptions, MonitorId};
 
@@ -22,25 +22,24 @@ fn labelled_config() -> ModuleConfig {
 
 #[test]
 fn test_lua_config_holds_the_root_settings_and_the_module_options() {
-    let full_config = Config::default();
+    let full_config = Config::default().with_bars(BarsConfig::new(vec![
+        BarConfig::default().with_size(BarSize::Pixels(42)),
+    ]));
     let mut module = LuaModule::new("configured".to_string(), CONFIG_SOURCE.to_string());
     module
         .init_in_main_bar(&labelled_config(), &full_config)
         .unwrap();
-    let expected = format!(
-        "{}|{}|hi|hi|true",
-        full_config.root().name().as_str(),
-        full_config.root().height().value()
-    );
     assert_eq!(
         text_of(&module.render_on(&MonitorId::new("DP-1"))),
-        expected
+        "bar|42|hi|hi|true"
     );
 }
 
 #[test]
 fn test_lua_config_is_created_again_when_the_script_removed_it() {
-    let full_config = Config::default();
+    let full_config = Config::default().with_bars(BarsConfig::new(vec![
+        BarConfig::default().with_size(BarSize::Pixels(42)),
+    ]));
     let mut module = LuaModule::new("configured".to_string(), CONFIG_SOURCE.to_string());
     module
         .init_in_main_bar(&labelled_config(), &full_config)

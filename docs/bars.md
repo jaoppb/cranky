@@ -30,7 +30,7 @@ monitors = ["DP-*", "!DP-3"]  # output-name globs; unset means every monitor
 
 Every key is optional and the values above are the defaults. The table is closed: an unknown key is an error, which is why the root module's own settings live in `options`. `cranky config check` reports every rule a bar breaks (a size below 1, a percentage outside 1 to 100, `monitors = []`, `dismiss` without a keyboard mode, a bad name) before you restart.
 
-A bar name is 1 to 32 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`. A config with no `[bar.*]` and no `[root]` gets one bar called `main`.
+A bar name is 1 to 32 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`. A config with no `[bar.*]` gets one bar called `main`.
 
 | Key | Meaning |
 | --- | --- |
@@ -330,7 +330,7 @@ Escape hides it again. Add `--instance <name>` or set `CRANKY_INSTANCE` if you r
 
 ## Migrating from `[root]`
 
-`[root]` is a deprecated alias of `[bar.main]`. It still loads and logs a warning; mixing it with any `[bar.*]` is an error. Moving over:
+`[root]`, the single-bar table of older versions, is no longer read: a config with one fails to load (and `cranky config check` reports it) with an error that names `cranky config migrate`. `[bar.main]` replaces it. Moving over:
 
 | `[root]` | `[bar.main]` |
 | --- | --- |
@@ -347,7 +347,7 @@ cranky config migrate            # print the migrated config
 cranky config migrate --write    # replace the file
 ```
 
-`--write` saves `<config>.bak` first and replaces the file atomically (`--force` overwrites an older backup). Comments and the order of the other keys are kept. It fails and writes nothing for a file that is not TOML, one that has both `[root]` and `[bar.*]`, or a result that would not resolve to the same bars. A config with no `[root]` is left alone.
+`--write` saves `<config>.bak` first and replaces the file atomically (`--force` overwrites an older backup). Comments and the order of the other keys are kept. It fails and writes nothing for a file that is not TOML, one that has both `[root]` and `[bar.*]` (it cannot tell which one wins), or a result that would not resolve to the same bars. A config with no `[root]` is left alone.
 
 The `.bak` file is the way back: an older cranky ignores `[bar.*]` and so would draw no bar of yours, so to return to it, restore `<config>.bak`.
 

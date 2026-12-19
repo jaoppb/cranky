@@ -167,9 +167,8 @@ mod tests {
     use crate::adapters::wayland::state::WaylandState;
     use crate::adapters::wayland::tests::fixture::Fake;
     use crate::ports::DisplayServerPort;
-    use cranky_config::domain::{BarConfig, BarsConfig, Config, PopupEmbed, RootConfig};
+    use cranky_config::domain::{BarConfig, BarSize, BarsConfig, Config, PopupEmbed};
     use cranky_events::core::SurfaceKind;
-    use cranky_primitives::geometry::BarHeight;
     use cranky_primitives::{ModuleId, MonitorId};
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
@@ -214,8 +213,7 @@ mod tests {
             state.bars.push(old);
             let config_tx = state.hub.config_tx();
             let mut adapter = adapter_over(&fake, state);
-            let root = RootConfig::default().with_height(BarHeight::new(40));
-            let bars = BarsConfig::new(vec![BarConfig::from_root(root)]);
+            let bars = BarsConfig::new(vec![BarConfig::default().with_size(BarSize::Pixels(40))]);
             config_tx
                 .send(Config::default().with_bars(bars))
                 .expect("config");

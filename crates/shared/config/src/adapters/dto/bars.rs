@@ -1,41 +1,35 @@
-//! Turns the `[bar.<name>]` tables, or the `[root]` they replace, into the domain bars, logging
-//! what a load changes or ignores.
+//! Turns the `[bar.<name>]` tables into the domain bars, logging what a load changes or ignores.
 use std::collections::BTreeMap;
 
-use tracing::{info, warn};
+use serde::de::IgnoredAny;
+use tracing::info;
 
-use crate::domain::{AnimationConfig, BarConfig, BarConfigError, BarName, BarsConfig};
+use crate::domain::{AnimationConfig, BarConfigError, BarName, BarsConfig};
 use cranky_primitives::ModuleOptions;
 
 use super::bar::BarConfigDto;
-use super::root::RootConfigDto;
 
-/// The bars of a document: the validated `[bar.<name>]` tables, or the bar `[root]` stands for,
-/// or the default bar `main`.
+/// The bars of a document: the validated `[bar.<name>]` tables, or the default bar `main`.
 ///
 /// # Errors
 ///
-/// Every rule any bar breaks, and `[root]` together with `[bar.*]`.
+/// Every rule any bar breaks, and a `[root]` table, which is no longer read.
 pub(super) fn into_bars(
-    root: Option<RootConfigDto>,
+    root: Option<IgnoredAny>,
     bars: BTreeMap<String, BarConfigDto>,
     animation: &ModuleOptions,
 ) -> Result<BarsConfig, Vec<BarConfigError>> {
-    let Some(mut root) = root else {
-        return declared_bars(bars, animation);
-    };
-    if !bars.is_empty() {
-        let mut errors = declared_bars(bars, animation).err().unwrap_or_default();
-        errors.push(BarConfigError::RootWithBars);
-        return Err(errors);
+    let declared = declared_bars(bars, animation);
+    let mut errors: Vec<BarConfigError> = root
+        .map(|_| BarConfigError::RootRemoved)
+        .into_iter()
+        .collect();
+    match declared {
+        Ok(bars) if errors.is_empty() => return Ok(bars),
+        Ok(_) => {}
+        Err(found) => errors.extend(found),
     }
-    log_root_deprecated();
-    let rules = root.unfocused_rule().into_iter().collect();
-    Ok(BarsConfig::new(vec![
-        BarConfig::from_root(root.into_domain())
-            .with_rules(rules)
-            .with_animation(animation.clone()),
-    ]))
+    Err(errors)
 }
 
 /// The bars of the `[bar.<name>]` tables, every error of every table collected.
@@ -63,15 +57,6 @@ fn declared_bars(
         log_ignored(bar.name(), bars.running().name(), ignored);
     }
     Ok(bars)
-}
-
-/// Logs that `[root]` is deprecated in favour of `[bar.main]`.
-///
-/// Out of line to keep its caller under `cognitive_complexity`.
-fn log_root_deprecated() {
-    warn!(
-        "[root] is deprecated: it loads as [bar.main]; run `cranky config migrate` to rewrite it"
-    );
 }
 
 /// Logs the keys of bar `name` that nothing reads yet, or that the whole bar is not drawn because

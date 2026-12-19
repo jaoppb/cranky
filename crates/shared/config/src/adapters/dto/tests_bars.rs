@@ -45,7 +45,7 @@ fn test_a_config_with_neither_table_has_the_default_bar_main() {
     assert_eq!(bar.name().as_str(), "main");
     assert_eq!(bar.module().as_str(), "bar");
     assert_eq!(bar.size(), BarSize::Pixels(30));
-    assert_eq!(load("").unwrap().root().height().value(), 30);
+    assert_eq!(load("").unwrap().bars().running().height().value(), 30);
 }
 
 #[test]
@@ -188,7 +188,7 @@ fn test_size_auto_is_accepted_and_the_running_bar_keeps_30_pixels() {
     let config = load("[bar.main]\nsize = \"auto\"\n").unwrap();
 
     assert_eq!(config.bars().running().size(), BarSize::Auto);
-    assert_eq!(config.root().height().value(), 30);
+    assert_eq!(config.bars().running().height().value(), 30);
 }
 
 #[test]
@@ -332,72 +332,14 @@ fn test_a_bar_name_is_one_to_thirty_two_characters_starting_with_a_letter_or_dig
 }
 
 #[test]
-fn test_root_together_with_a_bar_table_is_an_error() {
-    let errors = errors_of("[root]\nheight = 40\n[bar.side]\n");
-
-    assert_eq!(errors, [BarConfigError::RootWithBars]);
-}
-
-const OLD_ROOT: &str = r#"
-    [root]
-    name = "topbar"
-    height = 42
-    vertical_alignment = "bottom"
-    margin = { top = 1, bottom = 2, left = 3, right = 4 }
-    left = ["clock"]
-
-    [root.unfocused]
-    height = 24
-"#;
-
-#[test]
-fn test_root_alone_loads_as_the_bar_main_with_every_key_mapped() {
-    let config = load(OLD_ROOT).unwrap();
-
-    let bar = config.bars().running();
-    assert_eq!(
-        (
-            bar.name().as_str(),
-            bar.module().as_str(),
-            bar.size(),
-            bar.edge()
-        ),
-        ("main", "topbar", BarSize::Pixels(42), Edge::Top)
-    );
-    assert_eq!(bar.margin().bottom(), MarginOffset::new(2));
-    assert!(bar.options().get("left").is_some());
-    assert_eq!(config.bars().iter().count(), 1);
-}
-
-#[test]
-fn test_root_alone_keeps_the_running_bar_exactly_as_before() {
-    let config = load(OLD_ROOT).unwrap();
-
-    let root = config.root();
-    assert_eq!(
-        (root.name().as_str(), root.height().value()),
-        ("topbar", 42)
-    );
-    assert_eq!(
-        root.vertical_alignment(),
-        crate::domain::VerticalAlignment::Bottom
-    );
-    let unfocused = config
-        .bars()
-        .running()
-        .resolve("DP-1", MonitorFocus::Unfocused);
-    assert_eq!(unfocused.bar().as_root().height().value(), 24);
-}
-
-#[test]
 fn test_the_running_bar_is_the_first_by_order_then_name() {
     let by_name =
         load("[bar.zeta]\nsize = 10\n[bar.main]\nsize = 50\n[bar.alpha]\nsize = 20\n").unwrap();
-    assert_eq!(by_name.root().height().value(), 20);
+    assert_eq!(by_name.bars().running().height().value(), 20);
     assert_eq!(by_name.bars().iter().count(), 3);
 
     let by_order = load("[bar.alpha]\nsize = 20\n[bar.main]\nsize = 50\norder = -1\n").unwrap();
-    assert_eq!(by_order.root().height().value(), 50);
+    assert_eq!(by_order.bars().running().height().value(), 50);
 }
 
 #[test]
@@ -407,20 +349,33 @@ fn test_the_running_bar_reads_the_module_options_and_margin_of_its_table() {
     )
     .unwrap();
 
-    let root = config.root();
-    assert_eq!(root.name().as_str(), "custom");
-    assert_eq!(root.margin().top(), MarginOffset::new(6));
-    assert!(root.options().get("center").is_some());
+    let bar = config.bars().running();
+    assert_eq!(bar.module().as_str(), "custom");
+    assert_eq!(bar.margin().top(), MarginOffset::new(6));
+    assert!(bar.options().get("center").is_some());
 }
 
 #[test]
-fn test_root_logs_one_deprecation_naming_the_migrate_command() {
-    let logs = capture_logs(|| {
-        load("[root]\nheight = 40\n").unwrap();
-    });
+fn test_a_root_table_is_an_error_naming_the_migrate_command() {
+    let errors = errors_of("[root]\nheight = 40\n");
 
-    assert_eq!(logs.matches("[root] is deprecated").count(), 1, "{logs}");
-    assert!(logs.contains("cranky config migrate"));
+    assert_eq!(errors, [BarConfigError::RootRemoved]);
+    assert!(errors[0].to_string().contains("cranky config migrate"));
+}
+
+#[test]
+fn test_a_root_table_next_to_bar_tables_is_reported_with_the_other_errors() {
+    let errors = errors_of("[root]\n[bar.side]\nsize = 0\n");
+
+    assert!(errors.contains(&BarConfigError::RootRemoved), "{errors:?}");
+    assert!(errors.len() > 1, "{errors:?}");
+}
+
+#[test]
+fn test_a_root_table_with_a_valid_bar_is_still_an_error() {
+    let errors = errors_of("[root]\n[bar.side]\n");
+
+    assert_eq!(errors, [BarConfigError::RootRemoved]);
 }
 
 #[test]

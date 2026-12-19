@@ -1,24 +1,23 @@
-//! Serde shape of the top level of `config.toml` and of its `[root]` table, converting into the
-//! domain `Config` and `RootConfig`, plus the defaults and JSON helpers the other DTOs share.
+//! Serde shape of the top level of `config.toml`, converting into the domain `Config`, plus the
+//! defaults and JSON helpers the other DTOs share.
 use std::collections::{BTreeMap, HashMap};
 
 use serde::Deserialize;
 
-use crate::domain::{self, BarOverrides, BarRule, BarSize};
+use crate::domain;
 use crate::ports::FontValidatorPort;
-use cranky_primitives::geometry::BarHeight;
-use cranky_primitives::{DynamicValue, ModuleName, ModuleOptions, MonitorFocus};
+use cranky_primitives::{DynamicValue, ModuleOptions};
 
 use super::bar::BarConfigDto;
 use super::bars::{into_bars, root_animation_error};
-use super::margin::{MarginConfigDto, PartialMarginConfigDto};
 use super::module::ModulesConfigDto;
 use super::style::{PopupConfigDto, RenderingModeDto, TooltipConfigDto};
 
 /// The `config.toml` document as it is read, before it becomes a `Config`.
 #[derive(Debug, Deserialize, Default)]
 pub struct ConfigDto {
-    root: Option<RootConfigDto>,
+    /// The removed `[root]` table: only its presence is read, to fail the load naming the migration.
+    root: Option<serde::de::IgnoredAny>,
     #[serde(default)]
     bar: BTreeMap<String, BarConfigDto>,
     #[serde(default)]
@@ -69,104 +68,6 @@ impl ConfigDto {
             .with_tooltip(tooltip)
             .with_popup(popup))
     }
-}
-
-#[derive(Debug, Deserialize)]
-pub(super) struct RootConfigDto {
-    #[serde(default = "default_root_name")]
-    name: String,
-    #[serde(default = "default_height")]
-    height: u32,
-    #[serde(default)]
-    vertical_alignment: VerticalAlignmentDto,
-    #[serde(default)]
-    margin: MarginConfigDto,
-    #[serde(default)]
-    unfocused: Option<PartialRootConfigDto>,
-    #[serde(flatten)]
-    options: HashMap<String, serde_json::Value>,
-}
-
-impl Default for RootConfigDto {
-    fn default() -> Self {
-        Self {
-            name: default_root_name(),
-            height: default_height(),
-            vertical_alignment: VerticalAlignmentDto::default(),
-            margin: MarginConfigDto::default(),
-            unfocused: None,
-            options: HashMap::new(),
-        }
-    }
-}
-
-impl RootConfigDto {
-    #[must_use]
-    pub(crate) fn into_domain(self) -> domain::RootConfig {
-        domain::RootConfig::default()
-            .with_name(ModuleName::new(self.name))
-            .with_height(BarHeight::new(self.height))
-            .with_vertical_alignment(self.vertical_alignment.into_domain())
-            .with_margin(self.margin.into_domain())
-            .with_options(json_map_to_options(self.options))
-    }
-}
-
-#[derive(Debug, Deserialize, Default)]
-#[serde(rename_all = "lowercase")]
-enum VerticalAlignmentDto {
-    Top,
-    #[default]
-    Center,
-    Bottom,
-}
-
-impl VerticalAlignmentDto {
-    #[must_use]
-    pub(crate) const fn into_domain(self) -> domain::VerticalAlignment {
-        match self {
-            Self::Top => domain::VerticalAlignment::Top,
-            Self::Center => domain::VerticalAlignment::Center,
-            Self::Bottom => domain::VerticalAlignment::Bottom,
-        }
-    }
-}
-
-/// The `[root.unfocused]` table. Its `vertical_alignment`, which nothing ever read, is still
-/// accepted and ignored so an old file loads.
-#[derive(Debug, Deserialize, Default)]
-struct PartialRootConfigDto {
-    #[serde(default)]
-    height: Option<u32>,
-    #[serde(default)]
-    margin: Option<PartialMarginConfigDto>,
-    /// Accepted and ignored: nothing ever read it, and an old file still loads without a warning.
-    #[serde(default, rename = "vertical_alignment")]
-    _vertical_alignment: Option<serde_json::Value>,
-}
-
-impl RootConfigDto {
-    /// The rule `[root.unfocused]` stands for: its height as the bar's size and its margin, for a
-    /// monitor without focus. `None` when the file has no such table.
-    pub(super) fn unfocused_rule(&mut self) -> Option<BarRule> {
-        let unfocused = self.unfocused.take()?;
-        let mut overrides = BarOverrides::default();
-        if let Some(height) = unfocused.height {
-            overrides = overrides.with_size(BarSize::Pixels(height));
-        }
-        if let Some(margin) = unfocused.margin {
-            overrides = overrides.with_margin(margin.into_domain());
-        }
-        BarRule::new(None, Some(MonitorFocus::Unfocused), overrides)
-    }
-}
-
-pub(super) fn default_root_name() -> String {
-    "bar".to_string()
-}
-
-pub(super) const fn default_height() -> u32 {
-    30
 }
 
 pub(super) const fn default_true() -> bool {

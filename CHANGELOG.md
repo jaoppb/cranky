@@ -6,6 +6,10 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking:** the deprecated `[root]` table no longer loads: a config that still has one fails to load, and `cranky config check` reports it, with an error that names `cranky config migrate`, which still rewrites `[root]` as `[bar.main]` (#247).
+
 ## [0.18.0] - 2026-12-19
 
 ### Added

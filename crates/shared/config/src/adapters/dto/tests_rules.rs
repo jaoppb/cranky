@@ -149,25 +149,3 @@ fn test_a_rule_that_breaks_a_cross_key_rule_alone_is_an_error_at_load() {
         "{errors:?}"
     );
 }
-
-#[test]
-fn test_root_unfocused_becomes_one_unfocused_rule() {
-    let config =
-        load("[root]\nheight = 42\n[root.unfocused]\nheight = 24\nmargin = { top = 5 }\n").unwrap();
-
-    let bar = config.bars().running();
-    assert_eq!(bar.rules().len(), 1);
-    assert_eq!(bar.rules()[0].focused(), Some(MonitorFocus::Unfocused));
-    let focused = bar.resolve("DP-1", MonitorFocus::Focused);
-    assert_eq!(focused.bar().size(), BarSize::Pixels(42));
-    let unfocused = bar.resolve("DP-1", MonitorFocus::Unfocused);
-    assert_eq!(unfocused.bar().size(), BarSize::Pixels(24));
-    assert_eq!(unfocused.bar().margin().top(), MarginOffset::new(5));
-}
-
-#[test]
-fn test_a_root_without_unfocused_has_no_rule() {
-    let config = load("[root]\nheight = 42\n").unwrap();
-
-    assert_eq!(config.bars().running().rules(), []);
-}

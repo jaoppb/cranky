@@ -1,8 +1,6 @@
 //! How the read model lays out the bar's slots.
 
-use cranky_config::domain::{
-    BarConfig, BarOverrides, BarRule, BarSize, BarsConfig, Config, RootConfig,
-};
+use cranky_config::domain::{BarConfig, BarOverrides, BarRule, BarSize, BarsConfig, Config};
 use cranky_primitives::geometry::{BarWidth, Size};
 use cranky_primitives::{
     DynamicValue, ModuleId, ModuleName, ModuleOptions, MonitorFocus, MonitorId,
@@ -60,21 +58,22 @@ fn read_model_with(config: Config, modules: &[(&str, u32, Size)]) -> AppReadMode
 fn test_calculate_layout_unfocused() {
     let overrides = BarOverrides::default().with_size(BarSize::Pixels(20));
     let rule = BarRule::new(None, Some(MonitorFocus::Unfocused), overrides).expect("a rule");
-    let root_config = RootConfig::default().with_options(slots(&[("center", &["clock"])]));
-    let bar_config = BarConfig::from_root(root_config).with_rules(vec![rule]);
+    let bar_config = BarConfig::default()
+        .with_options(slots(&[("center", &["clock"])]))
+        .with_rules(vec![rule]);
     let config = Config::default().with_bars(BarsConfig::new(vec![bar_config.clone()]));
     let read_model = read_model_with(config.clone(), &[("clock", 1, Size::new(50, 10))]);
     let bar = MonitorBar::new(MonitorId::new("DP-1"), BarWidth::new(1920));
 
     // 1. Calculate with focused config
-    let layouts_focused = read_model.calculate_layout(&bar, config.root());
+    let layouts_focused = read_model.calculate_layout(&bar, config.bars().running());
     assert_eq!(layouts_focused.len(), 1);
     // height 30, available height = 30, module height = 10, y should be (30 - 10) / 2 = 10
     assert_eq!(layouts_focused[0].bounds().position().y(), 10);
 
     // 2. Calculate with the config the unfocused rule gives the bar
     let unfocused = bar_config.resolve("DP-1", MonitorFocus::Unfocused);
-    let layouts_unfocused = read_model.calculate_layout(&bar, &unfocused.bar().as_root());
+    let layouts_unfocused = read_model.calculate_layout(&bar, unfocused.bar());
     assert_eq!(layouts_unfocused.len(), 1);
     // height 20, available height = 20, module height = 10, y should be (20 - 10) / 2 = 5
     assert_eq!(layouts_unfocused[0].bounds().position().y(), 5);
@@ -83,7 +82,8 @@ fn test_calculate_layout_unfocused() {
 #[test]
 fn test_calculate_layout_left_right() {
     let options = slots(&[("left", &["m1", "m2"]), ("right", &["m3"])]);
-    let config = Config::default().with_root(RootConfig::default().with_options(options));
+    let bar_config = BarConfig::default().with_options(options);
+    let config = Config::default().with_bars(BarsConfig::new(vec![bar_config]));
     let read_model = read_model_with(
         config.clone(),
         &[
@@ -94,7 +94,7 @@ fn test_calculate_layout_left_right() {
     );
 
     let bar = MonitorBar::new(MonitorId::new("DP-1"), BarWidth::new(1920));
-    let layouts = read_model.calculate_layout(&bar, config.root());
+    let layouts = read_model.calculate_layout(&bar, config.bars().running());
     assert_eq!(layouts.len(), 3);
 
     let gap = 8;

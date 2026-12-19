@@ -104,19 +104,6 @@ impl PaddingOffset {
     }
 }
 
-/// Value of `vertical_alignment` in `[root]` (`top`, `center` or `bottom`); parsed and kept, but
-/// no layout code reads it yet.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum VerticalAlignment {
-    /// Aligned to the top edge.
-    Top,
-    /// Centred vertically; the default.
-    #[default]
-    Center,
-    /// Aligned to the bottom edge.
-    Bottom,
-}
-
 /// How the bar paces its frames, from the `[rendering]` table.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RenderingMode {

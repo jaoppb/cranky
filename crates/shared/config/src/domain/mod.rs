@@ -15,7 +15,6 @@ pub mod metrics;
 mod metrics_tests;
 pub mod module;
 pub mod resolution;
-pub mod root;
 pub mod style;
 #[cfg(test)]
 pub mod tests;
@@ -36,6 +35,5 @@ pub use margin::*;
 pub use metrics::*;
 pub use module::*;
 pub use resolution::*;
-pub use root::*;
 pub use style::*;
 pub use types::*;

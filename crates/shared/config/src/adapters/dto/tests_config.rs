@@ -2,15 +2,17 @@
 use super::*;
 
 const FULL_CONFIG: &str = r#"
-    [root]
-    name = "topbar"
-    height = 42
-    vertical_alignment = "bottom"
+    [bar.main]
+    module = "topbar"
+    size = 42
     margin = { top = 1, bottom = 2, left = 3, right = 4 }
+
+    [bar.main.options]
     left = ["clock"]
 
-    [root.unfocused]
-    height = 24
+    [[bar.main.rule]]
+    focused = false
+    size = 24
     margin = { top = 5, bottom = 6, left = 7, right = 8 }
 
     [modules.clock]
@@ -71,27 +73,23 @@ fn module<'config>(
 fn config_dto_carries_every_table_into_the_domain() {
     let config = parse_config(FULL_CONFIG).unwrap();
 
-    let root = config.root();
-    assert_eq!(root.name().as_str(), "topbar");
-    assert_eq!(root.height().value(), 42);
-    assert_eq!(
-        root.vertical_alignment(),
-        crate::domain::VerticalAlignment::Bottom
-    );
-    assert_eq!(sides(root.margin()), [1, 2, 3, 4]);
-    assert!(root.options().get("left").is_some());
+    let bar = config.bars().running();
+    assert_eq!(bar.module().as_str(), "topbar");
+    assert_eq!(bar.height().value(), 42);
+    assert_eq!(sides(bar.margin()), [1, 2, 3, 4]);
+    assert!(bar.options().get("left").is_some());
 }
 
 #[test]
-fn config_dto_carries_the_unfocused_root_table_into_the_domain() {
+fn config_dto_carries_the_unfocused_rule_into_the_domain() {
     let config = parse_config(FULL_CONFIG).unwrap();
 
     let resolved = config
         .bars()
         .running()
         .resolve("DP-1", cranky_primitives::MonitorFocus::Unfocused);
-    assert_eq!(resolved.bar().as_root().height().value(), 24);
-    assert_eq!(sides(resolved.bar().as_root().margin()), [5, 6, 7, 8]);
+    assert_eq!(resolved.bar().height().value(), 24);
+    assert_eq!(sides(resolved.bar().margin()), [5, 6, 7, 8]);
 }
 
 #[test]

@@ -42,6 +42,7 @@ clap.workspace = true
 toml.workspace = true
 tiny-skia.workspace = true
 zbus.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 cranky-time = { path = "../shared/time" }
 notify.workspace = true

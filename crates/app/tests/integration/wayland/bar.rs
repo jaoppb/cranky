@@ -105,7 +105,7 @@ impl Bar {
 
     /// Height the bar asks for, from the default configuration.
     pub(crate) fn height() -> u32 {
-        Config::default().root().height().value()
+        Config::default().bars().running().height().value()
     }
 
     fn height_pixels() -> Outcome<usize> {
