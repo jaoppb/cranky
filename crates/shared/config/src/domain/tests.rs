@@ -59,14 +59,6 @@ fn test_partial_margin_overrides_each_side_it_sets() {
 }
 
 #[test]
-fn test_root_config_defaults() {
-    let root = RootConfig::default();
-    assert_eq!(root.name().as_str(), "bar");
-    assert_eq!(root.height().value(), 30);
-    assert_eq!(root.vertical_alignment(), VerticalAlignment::Center);
-}
-
-#[test]
 fn test_modules_config() {
     let mut modules_map = HashMap::new();
     modules_map.insert(

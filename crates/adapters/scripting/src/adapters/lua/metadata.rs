@@ -2,7 +2,7 @@ use super::convert::to_lua;
 use crate::adapters::shared::subscriptions::{
     SubscriptionSet, dbus_subscription_from, with_default_style,
 };
-use cranky_config::domain::{ModuleConfig, RootConfig};
+use cranky_config::domain::{BarConfig, ModuleConfig};
 use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::SignalKind;
 use cranky_module_runtime::ports::ModuleInitError;
@@ -16,8 +16,8 @@ pub(super) fn setup_config_tables(
 ) -> Result<(), ModuleInitError> {
     let globals = lua.globals();
     let config_table = config_table(lua, &globals).map_err(|error| script_error(&error))?;
-    let root_config_table =
-        root_config_table(lua, full_config.root()).map_err(|error| script_error(&error))?;
+    let root_config_table = root_config_table(lua, full_config.bars().running())
+        .map_err(|error| script_error(&error))?;
     config_table
         .set("root", root_config_table)
         .map_err(|error| script_error(&error))?;
@@ -50,11 +50,11 @@ fn config_table(lua: &Lua, globals: &mlua::Table) -> mlua::Result<mlua::Table> {
     Ok(table)
 }
 
-/// The `config.root` table: the bar's name and height.
-fn root_config_table(lua: &Lua, root_config: &RootConfig) -> mlua::Result<mlua::Table> {
+/// The `config.root` table: the running bar's script name and height.
+fn root_config_table(lua: &Lua, bar: &BarConfig) -> mlua::Result<mlua::Table> {
     let root_config_table = lua.create_table()?;
-    root_config_table.set("name", root_config.name().as_str())?;
-    root_config_table.set("height", root_config.height().value())?;
+    root_config_table.set("name", bar.module().as_str())?;
+    root_config_table.set("height", bar.height().value())?;
     Ok(root_config_table)
 }
 

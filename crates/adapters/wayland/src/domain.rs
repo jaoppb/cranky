@@ -1,7 +1,6 @@
 //! The bar's pure model: its laid-out module bounds and slot packing, and which surface a module's
 //! own subsurface is parented to.
-use cranky_config::domain::Config;
-use cranky_config::domain::RootConfig;
+use cranky_config::domain::{BarConfig, Config};
 use cranky_primitives::DynamicValue;
 use cranky_primitives::geometry::Position;
 use cranky_primitives::geometry::{BarWidth, Rect};
@@ -192,14 +191,10 @@ impl AppReadModel {
         self.root_modules = root_modules;
     }
 
-    /// The layout of the bar's modules on `bar`, in slot order, as `root_config` lays them out.
+    /// The layout of the bar's modules on `bar`, in slot order, as `bar_config` lays them out.
     #[must_use]
-    pub fn calculate_layout(
-        &self,
-        bar: &MonitorBar,
-        root_config: &RootConfig,
-    ) -> Vec<ModuleLayout> {
-        let bar_height = root_config.height().value();
+    pub fn calculate_layout(&self, bar: &MonitorBar, bar_config: &BarConfig) -> Vec<ModuleLayout> {
+        let bar_height = bar_config.height().value();
         let bar_width = bar.width.value();
         let root_size = Size::new(bar_width, bar_height);
         let mut layouts: Vec<ModuleLayout> =
@@ -212,7 +207,7 @@ impl AppReadModel {
         let row = SlotRow {
             model: self,
             bar: &bar.bar,
-            root_config,
+            bar_config,
             monitor: &bar.monitor,
             height: i32::try_from(bar_height).unwrap_or(0),
             width: i32::try_from(bar_width).unwrap_or(0),
@@ -254,7 +249,7 @@ impl AppReadModel {
 struct SlotRow<'a> {
     model: &'a AppReadModel,
     bar: &'a BarName,
-    root_config: &'a RootConfig,
+    bar_config: &'a BarConfig,
     monitor: &'a MonitorId,
     height: i32,
     width: i32,
@@ -267,7 +262,7 @@ impl SlotRow<'_> {
     /// The modules named in the root option `key`, in order, each name standing for every
     /// instance it has in this row's bar.
     fn slot_module_ids(&self, key: &str) -> Vec<ModuleId> {
-        let Some(DynamicValue::Array(values)) = self.root_config.options().get(key) else {
+        let Some(DynamicValue::Array(values)) = self.bar_config.options().get(key) else {
             return Vec::new();
         };
         values
@@ -349,7 +344,7 @@ impl SlotRow<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cranky_primitives::geometry::BarHeight;
+    use cranky_config::domain::{BarSize, BarsConfig};
     use cranky_primitives::{ModuleOptions, SizeConstraint};
 
     const BAR_WIDTH: u32 = 1000;
@@ -369,10 +364,10 @@ mod tests {
         for (id, name) in (1_u32..).zip(declared) {
             name_to_ids.insert(ModuleName::new(*name), vec![ModuleId::new(id)]);
         }
-        let root = RootConfig::default()
-            .with_height(BarHeight::new(BAR_HEIGHT))
+        let bar = BarConfig::default()
+            .with_size(BarSize::Pixels(BAR_HEIGHT))
             .with_options(ModuleOptions::new(options));
-        let config = Config::default().with_root(root);
+        let config = Config::default().with_bars(BarsConfig::new(vec![bar]));
         let mut read_model = AppReadModel::new(config, BTreeMap::new());
         read_model.name_to_ids = name_to_ids;
         let reported = (1_u32..)
@@ -389,7 +384,7 @@ mod tests {
         read_model
             .calculate_layout(
                 &MonitorBar::new(MonitorId::new(monitor), BarWidth::new(BAR_WIDTH)),
-                read_model.config().root(),
+                read_model.config().bars().running(),
             )
             .iter()
             .map(|layout| (layout.id(), *layout.bounds()))
@@ -531,7 +526,8 @@ mod tests {
         let layout_of = |bar: BarName| {
             let monitor_bar = MonitorBar::new(MonitorId::new("DP-1"), BarWidth::new(BAR_WIDTH));
             let monitor_bar = monitor_bar.named(bar);
-            let layouts = read_model.calculate_layout(&monitor_bar, read_model.config().root());
+            let layouts =
+                read_model.calculate_layout(&monitor_bar, read_model.config().bars().running());
             layouts.iter().map(ModuleLayout::id).collect::<Vec<_>>()
         };
 

@@ -54,7 +54,7 @@ fn loaded_with(
     home: &cranky_test_utils::TestHome,
     name: &str,
 ) -> (ModuleRegistry, Config, TestDeps) {
-    let toml = format!("[root]\nname = \"bar\"\nleft = [\"{name}\"]");
+    let toml = format!("[bar.main.options]\nleft = [\"{name}\"]");
     let (registry, config) = loaded(home.env(), &toml);
     let deps = test_deps(&config);
     (registry, config, deps)

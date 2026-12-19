@@ -212,7 +212,7 @@ fn test_a_script_of_an_engine_the_module_does_not_pin_is_not_checked() {
     write(&user_file(&home, "modules/clock.rhai"), BROKEN_RHAI);
     write(
         &user_file(&home, "config.toml"),
-        "[root]\ncenter = [\"clock\"]\n[modules.clock]\nengine = \"lua\"\n",
+        "[bar.main.options]\ncenter = [\"clock\"]\n[modules.clock]\nengine = \"lua\"\n",
     );
 
     assert!(report(&home, &[]).is_valid());
@@ -223,7 +223,7 @@ fn test_a_module_without_a_script_and_an_unknown_engine_are_problems() {
     let home = TestHome::new("check-not-found");
     write(
         &user_file(&home, "config.toml"),
-        "[root]\nleft = [\"ghost\"]\n[modules.clock]\nengine = \"cobol\"\n",
+        "[bar.main.options]\nleft = [\"ghost\"]\n[modules.clock]\nengine = \"cobol\"\n",
     );
 
     let problems = problems(&home, &[]);
@@ -266,7 +266,7 @@ fn test_a_declared_style_sheet_that_does_not_exist_names_its_module() {
     write(&user_file(&home, "modules/mine.lua"), SHEET_LESS_MODULE);
     write(
         &user_file(&home, "config.toml"),
-        "[root]\nleft = [\"mine\"]\n",
+        "[bar.main.options]\nleft = [\"mine\"]\n",
     );
 
     let problems = problems(&home, &[]);
@@ -316,7 +316,7 @@ fn test_a_lua_script_that_loads_but_fails_in_init_is_a_problem() {
     write(&script, LUA_BAD_INIT);
     write(
         &user_file(&home, "config.toml"),
-        "[root]\nleft = [\"mine\"]\n",
+        "[bar.main.options]\nleft = [\"mine\"]\n",
     );
 
     let problems = problems(&home, &[]);
@@ -333,7 +333,7 @@ fn test_a_rhai_init_that_throws_is_not_a_problem_because_the_bar_ignores_it() {
     write(&user_file(&home, "modules/mine.rhai"), RHAI_BAD_INIT);
     write(
         &user_file(&home, "config.toml"),
-        "[root]\nleft = [\"mine\"]\n",
+        "[bar.main.options]\nleft = [\"mine\"]\n",
     );
 
     // Only the missing sheet it declares is found, as the bar's init() skips the error.
@@ -347,7 +347,7 @@ fn test_a_declared_style_sheet_that_does_not_parse_names_its_module() {
     write(&user_file(&home, "styles/nope.css"), BROKEN_SHEET);
     write(
         &user_file(&home, "config.toml"),
-        "[root]\nleft = [\"mine\"]\n",
+        "[bar.main.options]\nleft = [\"mine\"]\n",
     );
 
     let problems = problems(&home, &[]);
@@ -382,7 +382,7 @@ fn test_the_modules_checked_are_the_root_then_the_section_names_then_the_unplace
     let home = TestHome::new("check-configured");
     write(
         &user_file(&home, "config.toml"),
-        "[root]\nname = \"top\"\nleft = [\"zeta\", \"off\", \"beta\", \"zeta\"]\n\
+        "[bar.main]\nmodule = \"top\"\n[bar.main.options]\nleft = [\"zeta\", \"off\", \"beta\", \"zeta\"]\n\
          [modules.zeta]\nenable = true\n[modules.alpha]\nenable = true\n\
          [modules.off]\nenable = false\n[modules.top]\nenable = true\n",
     );
@@ -394,4 +394,17 @@ fn test_the_modules_checked_are_the_root_then_the_section_names_then_the_unplace
         .collect();
 
     assert_eq!(names, ["top", "zeta", "off", "beta", "alpha"]);
+}
+
+#[test]
+fn test_a_root_table_is_a_config_problem_naming_the_migration() {
+    let home = TestHome::new("check-root-removed");
+    write(&user_file(&home, "config.toml"), "[root]\nheight = 40\n");
+
+    let report = report(&home, &[]);
+
+    assert!(!report.is_valid());
+    let text = report.render(Format::Text);
+    assert!(text.contains("[root] is no longer read"), "{text}");
+    assert!(text.contains("cranky config migrate"), "{text}");
 }

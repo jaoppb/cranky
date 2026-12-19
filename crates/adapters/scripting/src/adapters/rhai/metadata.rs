@@ -2,7 +2,7 @@ use super::api::RhaiScript;
 use crate::adapters::shared::subscriptions::{
     SubscriptionSet, dbus_subscription_from, with_default_style,
 };
-use cranky_config::domain::{ModuleConfig, RootConfig};
+use cranky_config::domain::{BarConfig, ModuleConfig};
 use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::SignalKind;
 use cranky_module_runtime::ports::ModuleInitError;
@@ -14,7 +14,7 @@ pub(super) fn setup_config_maps(
     config: &ModuleConfig,
     full_config: &cranky_config::domain::Config,
 ) -> Result<(), ModuleInitError> {
-    let root_map = root_config_map(full_config.root());
+    let root_map = root_config_map(full_config.bars().running());
     let options_rhai = options_map(script, config)?;
 
     let scope = script.scope_mut();
@@ -33,16 +33,16 @@ pub(super) fn setup_config_maps(
     Ok(())
 }
 
-/// The `config.root` map: the bar's name and height.
-fn root_config_map(root_config: &RootConfig) -> rhai::Map {
+/// The `config.root` map: the running bar's script name and height.
+fn root_config_map(bar: &BarConfig) -> rhai::Map {
     let mut root_map = rhai::Map::new();
     root_map.insert(
         "name".into(),
-        Dynamic::from(root_config.name().as_str().to_string()),
+        Dynamic::from(bar.module().as_str().to_string()),
     );
     root_map.insert(
         "height".into(),
-        Dynamic::from(i64::from(root_config.height().value())),
+        Dynamic::from(i64::from(bar.height().value())),
     );
     root_map
 }

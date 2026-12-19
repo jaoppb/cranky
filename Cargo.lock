@@ -681,6 +681,7 @@ dependencies = [
  "lightningcss",
  "notify",
  "rhai",
+ "serde",
  "serde_json",
  "taffy",
  "thiserror 2.0.21",

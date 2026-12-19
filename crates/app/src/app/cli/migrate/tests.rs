@@ -142,7 +142,7 @@ fn test_an_empty_root_becomes_a_main_bar_on_the_top_edge() {
 }
 
 #[test]
-fn test_the_migrated_config_loads_without_the_deprecation_warning() {
+fn test_the_migrated_config_loads_without_a_warning() {
     let home = TestHome::new("migrate-no-warning");
     let path = written(&home, "config.toml", COMMENTED);
     let migrated = migrate(&path, &[]).unwrap();
@@ -153,7 +153,7 @@ fn test_the_migrated_config_loads_without_the_deprecation_warning() {
         dto.into_domain(&verify_font()).unwrap();
     });
 
-    assert!(!logs.contains("deprecated"), "{logs}");
+    assert!(!logs.contains("WARN"), "{logs}");
 }
 
 fn verify_font() -> impl cranky_config::ports::FontValidatorPort {
@@ -323,4 +323,32 @@ fn test_a_missing_config_is_a_read_error() {
     let error = migrate(&config_path(&home, "absent.toml"), &[]).unwrap_err();
 
     assert!(matches!(error, MigrateError::Read { .. }), "{error}");
+}
+
+const LEGACY: &str = "[root]\nname = \"top\"\nheight = 40\nmargin = 3\nleft = [\"clock\"]\n\
+                      [root.unfocused]\nheight = 20\n";
+
+#[test]
+fn test_verify_accepts_the_bar_the_root_stood_for() {
+    let migrated = "[bar.main]\nmodule = \"top\"\nsize = 40\nmargin = 3\n\
+                    [bar.main.options]\nleft = [\"clock\"]\n\
+                    [[bar.main.rule]]\nfocused = false\nsize = 20\n";
+
+    super::verify::same_bars(LEGACY, migrated).unwrap();
+}
+
+#[test]
+fn test_verify_refuses_a_migration_that_changes_a_value() {
+    for changed in [
+        "[bar.main]\nmodule = \"top\"\nsize = 41\nmargin = 3\n[bar.main.options]\nleft = [\"clock\"]\n[[bar.main.rule]]\nfocused = false\nsize = 20\n",
+        "[bar.main]\nmodule = \"top\"\nsize = 40\nmargin = 3\n[bar.main.options]\nleft = [\"clock\"]\n",
+        "[bar.main]\nsize = 40\nmargin = 3\n[bar.main.options]\nleft = [\"clock\"]\n[[bar.main.rule]]\nfocused = false\nsize = 20\n",
+    ] {
+        let error = super::verify::same_bars(LEGACY, changed).unwrap_err();
+
+        assert!(
+            matches!(error, MigrateError::Mismatch(_)),
+            "{error}: {changed}"
+        );
+    }
 }

@@ -12,8 +12,7 @@ use cranky_primitives::{
 use std::collections::HashMap;
 
 const BAR_WITH_CLOCK: &str = r#"
-    [root]
-    name = "bar"
+    [bar.main.options]
     left = ["clock"]
 "#;
 

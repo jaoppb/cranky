@@ -1,4 +1,4 @@
-//! The ways a `[bar.<name>]` table, or the mix of `[root]` and bars, can be invalid.
+//! The ways a `[bar.<name>]` table, or a leftover `[root]`, can be invalid.
 use thiserror::Error;
 
 /// One validation rule a bar configuration broke; a load reports every one it finds.
@@ -133,9 +133,9 @@ pub enum BarConfigError {
     /// The top-level `[animation]` table is invalid.
     #[error("[animation]: {0}")]
     InvalidRootAnimation(super::animation::AnimationError),
-    /// `[root]` and `[bar.*]` are both present.
-    #[error("[root] cannot be mixed with [bar.*]; run cranky config migrate")]
-    RootWithBars,
+    /// The config has a `[root]` table, which is no longer read.
+    #[error("[root] is no longer read: run `cranky config migrate` to rewrite it as [bar.main]")]
+    RootRemoved,
 }
 
 impl From<cranky_primitives::InvalidBarName> for BarConfigError {

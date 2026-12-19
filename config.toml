@@ -44,8 +44,8 @@
 # monitors = ["eDP-1"]
 # edge = "bottom"
 
-# `[root]`, the single-bar table of older versions, still loads as [bar.main] and logs a
-# deprecation warning; `cranky config migrate` rewrites it. See docs/bars.md for the full guide.
+# `[root]`, the single-bar table of older versions, is no longer read and fails the load;
+# `cranky config migrate` rewrites it as [bar.main]. See docs/bars.md for the full guide.
 [bar.main]
 size = 40
 margin = { top = 8, right = 8, bottom = -8, left = 8 }

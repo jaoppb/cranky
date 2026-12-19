@@ -14,8 +14,7 @@ fn test_module_registry_load() {
     let (registry, _config) = loaded(
         home.env(),
         r#"
-            [root]
-            name = "bar"
+            [bar.main.options]
             left = ["clock"]
         "#,
     );
@@ -81,7 +80,7 @@ fn load_in_main_bar(
 #[test]
 fn test_per_site_module_identity() {
     let mut registry = ModuleRegistry::new(env_at(std::path::Path::new("/tmp")));
-    let config = config_from("[root]\nname = \"bar\"");
+    let config = config_from("[bar.main]");
     let calendar = ModuleConfig::new(ModuleName::new("calendar"), ModuleOptions::default());
     let (parent_a, parent_b) = (ModuleId::new(100), ModuleId::new(200));
     let bar = BarConfig::default();
@@ -119,8 +118,7 @@ fn test_module_registry_load_errors() {
     let mut registry = ModuleRegistry::new(home.env());
     let config = config_from(
         r#"
-            [root]
-            name = "bar"
+            [bar.main.options]
             left = ["nonexistent"]
         "#,
     );
@@ -137,7 +135,7 @@ fn test_module_registry_load_errors() {
 #[test]
 fn a_disabled_module_is_not_loaded() {
     let home = cranky_test_utils::TestHome::new("registry");
-    let toml = "[root]\nname = \"bar\"\n[modules.calendar]\nenable = false";
+    let toml = "[bar.main]\n[modules.calendar]\nenable = false";
     let (registry, _config) = loaded(home.env(), toml);
     assert!(
         !registry
@@ -151,7 +149,7 @@ fn a_disabled_module_is_not_loaded() {
 #[test]
 fn the_root_configured_under_modules_is_loaded_once_with_those_options() {
     let home = cranky_test_utils::TestHome::new("registry");
-    let toml = "[root]\nname = \"bar\"\n[modules.bar]\nlabel = \"from-modules\"";
+    let toml = "[bar.main]\n[modules.bar]\nlabel = \"from-modules\"";
     let (registry, config) = loaded(home.env(), toml);
     let bar = ModuleName::new("bar");
     let [root] = registry.name_to_ids[&bar].as_slice() else {
@@ -171,11 +169,11 @@ fn the_root_configured_under_modules_is_loaded_once_with_those_options() {
     );
 }
 
-/// A root without a `[modules.<root>]` entry is configured from the `[root]` options.
+/// A root without a `[modules.<root>]` entry is configured from the options of its bar.
 #[test]
 fn the_root_without_a_modules_entry_takes_the_root_options() {
     let home = cranky_test_utils::TestHome::new("registry");
-    let (registry, config) = loaded(home.env(), "[root]\nname = \"bar\"\nlabel = \"x\"");
+    let (registry, config) = loaded(home.env(), "[bar.main.options]\nlabel = \"x\"");
     let root = *TestRegistryPort::root_modules(&registry)
         .get(&BarName::main())
         .unwrap();
@@ -183,7 +181,7 @@ fn the_root_without_a_modules_entry_takes_the_root_options() {
         .module_configs
         .get(&root)
         .map(ModuleConfig::options);
-    assert_eq!(root_options, Some(config.root().options()));
+    assert_eq!(root_options, Some(config.bars().running().options()));
 }
 
 /// A name the sections repeat, or that `[modules]` already configures, is loaded once,
@@ -192,8 +190,7 @@ fn the_root_without_a_modules_entry_takes_the_root_options() {
 fn a_section_module_already_loaded_is_not_loaded_again() {
     let home = cranky_test_utils::TestHome::new("registry");
     let toml = r#"
-        [root]
-        name = "bar"
+        [bar.main.options]
         left = ["clock", 7, "calendar"]
         right = ["clock", "calendar"]
         [modules.clock]
@@ -213,7 +210,7 @@ fn a_section_module_already_loaded_is_not_loaded_again() {
 fn an_unsupported_engine_is_reported_with_the_engine_and_module() {
     let home = cranky_test_utils::TestHome::new("registry");
     let mut registry = ModuleRegistry::new(home.env());
-    let toml = "[root]\nname = \"bar\"\nleft = [\"clock\"]\n[modules.clock]\nengine = \"python\"";
+    let toml = "[bar.main.options]\nleft = [\"clock\"]\n[modules.clock]\nengine = \"python\"";
     let result = TestRegistryPort::load(&mut registry, &config_from(toml));
     assert_eq!(
         result,
@@ -229,7 +226,7 @@ fn a_failing_init_is_reported_with_the_module_name_and_its_error() {
     let home = cranky_test_utils::TestHome::new("registry");
     write_user_module(home.path(), "failing.lua", FAILING_INIT);
     let mut registry = ModuleRegistry::new(home.env());
-    let toml = "[root]\nname = \"bar\"\nleft = [\"failing\"]";
+    let toml = "[bar.main.options]\nleft = [\"failing\"]";
     match TestRegistryPort::load(&mut registry, &config_from(toml)) {
         Err(RegistryLoadError::ModuleInit {
             module_name,
@@ -256,7 +253,7 @@ const WATCHER: &str = r#"
 fn a_loaded_module_records_its_subscriptions_styles_and_configuration() {
     let home = cranky_test_utils::TestHome::new("registry");
     write_user_module(home.path(), "watcher.lua", WATCHER);
-    let (registry, _config) = loaded(home.env(), "[root]\nname = \"bar\"\nleft = [\"watcher\"]");
+    let (registry, _config) = loaded(home.env(), "[bar.main.options]\nleft = [\"watcher\"]");
     let watcher = ModuleName::new("watcher");
     let [id] = registry.name_to_ids[&watcher].as_slice() else {
         panic!("expected one watcher module");
@@ -277,7 +274,7 @@ fn a_loaded_module_records_its_subscriptions_styles_and_configuration() {
 #[test]
 fn a_failed_load_still_uses_up_an_id() {
     let mut registry = ModuleRegistry::new(env_at(std::path::Path::new("/tmp")));
-    let config = config_from("[root]\nname = \"bar\"");
+    let config = config_from("[bar.main]");
     let module = |name: &str| ModuleConfig::new(ModuleName::new(name), ModuleOptions::default());
     assert!(load_in_main_bar(&mut registry, &module("does-not-exist"), &config).is_err());
     let id = load_in_main_bar(&mut registry, &module("calendar"), &config).unwrap();
@@ -288,7 +285,7 @@ fn a_failed_load_still_uses_up_an_id() {
 fn loading_a_module_logs_the_sheets_it_depends_on() {
     let home = cranky_test_utils::TestHome::new("registry");
     let mut registry = ModuleRegistry::new(home.env());
-    let config = config_from("[root]\nname = \"bar\"\nleft = [\"clock\"]");
+    let config = config_from("[bar.main.options]\nleft = [\"clock\"]");
     let logs = cranky_test_utils::capture_logs(|| {
         TestRegistryPort::load(&mut registry, &config).unwrap();
     });

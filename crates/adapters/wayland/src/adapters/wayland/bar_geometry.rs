@@ -58,10 +58,9 @@ impl BarGeometry {
         shell_version: u32,
         sizing: &BarSizing,
     ) -> Self {
-        let root = bar.as_root();
         let thickness = sizing.thickness(bar);
         let length = sizing.length(bar);
-        let margin = *root.margin();
+        let margin = *bar.margin();
         let (width, height) = match edge_axis(bar.edge()) {
             Axis::Horizontal => (length, thickness),
             Axis::Vertical => (thickness, length),

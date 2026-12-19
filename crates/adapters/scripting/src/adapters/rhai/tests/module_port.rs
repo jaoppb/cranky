@@ -3,7 +3,7 @@
 use super::support::{call_error, init_module, rendered_text};
 use crate::adapters::rhai::RhaiModule;
 use crate::adapters::test_support::hub_with_monitors;
-use cranky_config::domain::{Config, ModuleConfig};
+use cranky_config::domain::{BarConfig, BarSize, BarsConfig, Config, ModuleConfig};
 use cranky_module_runtime::ports::{AnyModulePort, ScriptArgs, ScriptCtx};
 use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::{DynamicValue, FunctionName, ModuleOptions, MonitorId};
@@ -119,16 +119,12 @@ fn test_rhai_config_holds_the_root_settings_and_the_module_options() {
         "label".to_string(),
         DynamicValue::String("hi".to_string()),
     )]);
-    let full_config = Config::default();
+    let full_config = Config::default().with_bars(BarsConfig::new(vec![
+        BarConfig::default().with_size(BarSize::Pixels(42)),
+    ]));
     let config = ModuleConfig::new("configured".into(), ModuleOptions::new(options));
     module.init_in_main_bar(&config, &full_config).unwrap();
-    let root = full_config.root();
-    let expected = format!(
-        "{}|{}|hi|hi|hi",
-        root.name().as_str(),
-        root.height().value()
-    );
-    assert_eq!(rendered_text(&module, "DP-1"), expected);
+    assert_eq!(rendered_text(&module, "DP-1"), "bar|42|hi|hi|hi");
 }
 
 #[test]

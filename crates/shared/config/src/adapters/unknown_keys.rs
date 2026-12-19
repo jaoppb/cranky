@@ -1,7 +1,7 @@
 //! Parses `config.toml` and collects the keys no DTO reads, so a typo or an outdated key is
 //! reported instead of silently falling back to its default.
 //!
-//! Tables that are open by design (module options, the extra keys of `[root]`)
+//! Tables that are open by design (module options)
 //! are flattened into maps, which consume every key they hold, so they report nothing.
 use crate::adapters::dto::ConfigDto;
 use std::cell::RefCell;
@@ -25,7 +25,7 @@ pub(super) fn parse(content: &str) -> Result<(ConfigDto, Vec<String>), toml::de:
 }
 
 /// `path` without the `?` segments `serde_ignored` puts where a table went through a flattened
-/// field, so `root.?.unfocused.?.bogus` reads `root.unfocused.bogus`.
+/// field, so `modules.?.clock.bogus` reads `modules.clock.bogus`.
 fn readable(path: &str) -> String {
     path.split('.')
         .filter(|segment| *segment != "?")
@@ -76,18 +76,8 @@ mod tests {
 
     #[test]
     fn open_tables_report_nothing() {
-        let open = "[root]\nheight = 30\nanything = 1\n[modules.clock]\nformat = \"x\"\n\
-                    [bar.main.options]\nfree = true\n\
-                    [root.unfocused]\nvertical_alignment = \"top\"\n";
+        let open = "[modules.clock]\nformat = \"x\"\n[bar.main.options]\nfree = true\n";
         assert_eq!(unknown(open), Vec::<String>::new());
-    }
-
-    #[test]
-    fn a_key_in_a_table_under_root_is_reported_without_flatten_markers() {
-        assert_eq!(
-            unknown("[root.unfocused]\nbogus = 1\n"),
-            ["root.unfocused.bogus"]
-        );
     }
 
     #[test]
