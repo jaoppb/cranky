@@ -36,7 +36,7 @@ pub(crate) struct ConfigDir {
 impl ConfigDir {
     /// Writes a configuration whose bar is `height` pixels tall and `colour` from edge to edge.
     pub(crate) fn create(colour: Rgb, height: u32) -> Outcome<Self> {
-        let toml = format!("[root]\nname = \"{PROBE}\"\nheight = {height}\n");
+        let toml = format!("[bar.main]\nmodule = \"{PROBE}\"\nsize = {height}\n");
         Self::write(colour, &toml, SCRIPT)
     }
 
