@@ -1,10 +1,8 @@
 local player_map = {}
 local player_list = {}
 local active_player = nil
--- The bus name each monitor chose, by monitor key; a name that left the bus is ignored.
+-- The bus name each monitor chose, by monitor id; a name that left the bus is ignored.
 local selected = {}
--- The monitors (by key) showing the popup of the player they show.
-local show_popups = {}
 
 function init() end
 
@@ -29,15 +27,6 @@ function refresh()
 		player_list = {}
 		active_player = nil
 	end
-end
-
-local function monitor_key(mon)
-	if type(mon) == "string" then
-		return mon
-	elseif type(mon) == "table" or type(mon) == "userdata" then
-		return mon.name or mon.id or tostring(mon)
-	end
-	return nil
 end
 
 -- The bus name `key` shows: its own choice while that player is on the bus, else the player MPRIS
@@ -67,35 +56,20 @@ local function stepped_bus_name(key, step)
 	return nil
 end
 
--- The playback position is polled only while some monitor shows the popup.
-local function sync_position_watch()
-	sys.mpris.watch_position(next(show_popups) ~= nil)
-end
-
 function toggle_popup(ctx)
-	local key = monitor_key(ctx.monitor)
-	if key == nil then
-		return
-	end
-	if show_popups[key] then
-		show_popups[key] = nil
-	else
-		show_popups[key] = true
-	end
-	sync_position_watch()
+	sys.popup.toggle(ctx.monitor)
+	sys.mpris.watch_position(sys.popup.any_open())
 end
 
-function on_popup_dismiss(ctx)
-	local key = monitor_key(ctx.monitor)
-	if key ~= nil then
-		show_popups[key] = nil
-	end
-	sync_position_watch()
+-- The popup is already closed by the time this runs; the playback position is polled only while
+-- some monitor shows it.
+function on_popup_dismiss(_)
+	sys.mpris.watch_position(sys.popup.any_open())
 end
 
--- `node`, with the popup of the player `bus_name` when `key` has it open.
-local function with_popup(node, key, bus_name)
-	if key and show_popups[key] then
+-- `node`, with the popup of the player `bus_name` when `monitor` has it open.
+local function with_popup(node, monitor, bus_name)
+	if sys.popup.is_open(monitor) then
 		node.popup = ui.popup({
 			content = ui.module({
 				name = "mpris_popup",
@@ -110,7 +84,7 @@ local function with_popup(node, key, bus_name)
 end
 
 local function cycle(ctx, step)
-	local key = monitor_key(ctx.monitor)
+	local key = ctx.monitor
 	if key == nil or #player_list <= 1 then
 		return
 	end
@@ -160,7 +134,7 @@ local function create_button(icon, action, tooltip_text, class_name)
 end
 
 function render(monitor)
-	local key = monitor_key(monitor)
+	local key = monitor.id
 	local bus_name = resolve_bus_name(key)
 	local p = bus_name and player_map[bus_name]
 	if not p then
@@ -202,7 +176,7 @@ function render(monitor)
 					children = { ui.text({ text = is_playing and "󰏤" or "󰐊" }) },
 				}),
 			},
-		}, key, bus_name)
+		}, monitor, bus_name)
 	end
 
 	local children = {}
@@ -268,5 +242,5 @@ function render(monitor)
 	return with_popup({
 		class = "container",
 		children = children,
-	}, key, bus_name)
+	}, monitor, bus_name)
 end
