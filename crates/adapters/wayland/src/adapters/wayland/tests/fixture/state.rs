@@ -29,6 +29,7 @@ impl Fake {
         state.layer_shell = Some(self.layer_shell.clone());
         state.xdg_wm_base = Some(self.xdg_wm_base.clone());
         state.shm = Some(self.shm.clone());
+        state.outputs.viewporter = Some(self.viewporter.clone());
         state
     }
 }

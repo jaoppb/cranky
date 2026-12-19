@@ -6,6 +6,14 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+### Added
+
+- `dismiss = ["click_outside"]` hides a bar on a mouse press outside it, on its output: a transparent surface under the shown bar takes the press, which the window below does not get; with a popup of the bar open, the first press closes the popup. It needs no `keyboard` mode (only `escape` does now) and `wp_viewporter` from the compositor (#256).
+
+### Changed
+
+- **Breaking:** `focus_lost` is no longer a value of `dismiss`: a config that lists it fails to load, with the valid values in the error, and `escape` is the only value that needs a `keyboard` mode (#256).
+
 ### Removed
 
 - **Breaking:** the deprecated `[root]` table no longer loads: a config that still has one fails to load, and `cranky config check` reports it, with an error that names `cranky config migrate`, which still rewrites `[root]` as `[bar.main]` (#247).

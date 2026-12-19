@@ -15,8 +15,8 @@ What it shows:
 
 - `[bar.drawer]` with `visible = false`, `exclusive = false`, `layer = "overlay"` and
   `size = "auto"`, and a `slide` animation;
-- `keyboard = "exclusive"` with `dismiss = ["escape"]`, so Escape hides the drawer (`focus_lost` is
-  not supported yet);
+- `keyboard = "exclusive"` with `dismiss = ["escape", "click_outside"]`, so Escape or a click
+  outside the drawer hides it;
 - `ui.action.bar("toggle", "drawer")` on the button, and `signals.bars` to paint it pressed while the
   drawer is shown.
 

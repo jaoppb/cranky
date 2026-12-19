@@ -5,19 +5,16 @@ use super::bar_error::BarConfigError;
 use super::bar_types::{DismissTrigger, KeyboardMode};
 
 impl BarConfig {
-    /// Every rule between `keyboard` and `dismiss` this bar breaks: dismissing needs a keyboard
-    /// mode, `focus_lost` is not supported yet, and `exclusive` needs `escape` as a way out.
+    /// Every rule between `keyboard` and `dismiss` this bar breaks: `escape` needs a keyboard mode
+    /// (`click_outside` needs none), and `exclusive` needs `escape` as a way out.
     #[must_use]
     pub fn validate(&self) -> Vec<BarConfigError> {
         let bar = || self.name().as_str().to_string();
         let dismiss = self.dismiss();
         let keyboard = self.keyboard();
         let mut errors = Vec::new();
-        if !dismiss.is_empty() && keyboard == KeyboardMode::None {
-            errors.push(BarConfigError::DismissNeedsKeyboard { bar: bar() });
-        }
-        if dismiss.contains(&DismissTrigger::FocusLost) {
-            errors.push(BarConfigError::FocusLostNotSupported { bar: bar() });
+        if dismiss.contains(&DismissTrigger::Escape) && keyboard == KeyboardMode::None {
+            errors.push(BarConfigError::EscapeNeedsKeyboard { bar: bar() });
         }
         if keyboard == KeyboardMode::Exclusive && !dismiss.contains(&DismissTrigger::Escape) {
             errors.push(BarConfigError::ExclusiveNeedsEscape { bar: bar() });
@@ -30,6 +27,17 @@ impl BarConfig {
 }
 
 impl BarConfig {
+    /// Whether this bar, or any of its rules, lists `trigger` in `dismiss`.
+    #[must_use]
+    pub fn ever_dismisses_on(&self, trigger: DismissTrigger) -> bool {
+        self.dismiss().contains(&trigger)
+            || self.rules().iter().any(|rule| {
+                rule.overrides()
+                    .dismiss()
+                    .is_some_and(|dismiss| dismiss.contains(&trigger))
+            })
+    }
+
     /// The animation this bar has, its `[animation]` layers merged and read.
     ///
     /// # Errors

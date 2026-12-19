@@ -32,6 +32,7 @@ impl WaylandState {
         }
         self.close_floating_of(index);
         let mut bar = self.bars.remove(index);
+        self.forget_backdrop_pointer(&bar);
         self.surface_to_id.remove(&bar.surface);
         for (_, module_surface) in bar.module_surfaces.drain() {
             self.surface_to_id.remove(&module_surface.surface);
@@ -40,6 +41,18 @@ impl WaylandState {
         }
         bar.layer_surface.destroy();
         bar.surface.destroy();
+    }
+
+    /// Forgets the pointer being over the backdrop of `bar`, which is about to be destroyed.
+    fn forget_backdrop_pointer(&mut self, bar: &WaylandBar) {
+        let on_backdrop = bar.backdrop.as_ref().is_some_and(|backdrop| {
+            self.pointer_surface
+                .as_ref()
+                .is_some_and(|surface| backdrop.owns(surface))
+        });
+        if on_backdrop {
+            self.pointer_surface = None;
+        }
     }
 
     /// Closes the popups and panels the bar at `index` owns on its output, and the tooltip.

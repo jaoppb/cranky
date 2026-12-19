@@ -19,10 +19,15 @@ use wayland_client::protocol::{
     wl_surface,
 };
 use wayland_client::{Connection, Dispatch, Proxy, QueueHandle, delegate_noop};
+use wayland_protocols::wp::viewporter::client::{
+    wp_viewport::WpViewport, wp_viewporter::WpViewporter,
+};
 use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_shell_v1;
 use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_shell_v1::ZwlrLayerShellV1;
 
 delegate_noop!(WaylandState: WlRegion);
+delegate_noop!(WaylandState: WpViewporter);
+delegate_noop!(WaylandState: WpViewport);
 
 impl Dispatch<WlRegistry, ()> for WaylandState {
     fn event(
@@ -92,6 +97,7 @@ fn on_global(state: &mut WaylandState, interface: &str, global: &AnnouncedGlobal
         "zwlr_layer_shell_v1" => state.layer_shell = Some(global.bind()),
         "xdg_wm_base" => state.xdg_wm_base = Some(global.bind_at_most(5)),
         "wl_subcompositor" => state.subcompositor = Some(global.bind()),
+        "wp_viewporter" => state.outputs.viewporter = Some(global.bind_at_most(1)),
         "zxdg_output_manager_v1" => {
             state.outputs.manager = Some(global.bind_at_most(MANAGER_VERSION));
         }
@@ -271,7 +277,7 @@ mod dispatch_registry_tests {
     }
 
     /// One global of each interface the bar binds, and one it ignores.
-    const ANNOUNCED: [(u32, &str, u32); 8] = [
+    const ANNOUNCED: [(u32, &str, u32); 9] = [
         (1, "wl_compositor", 4),
         (2, "wl_shm", 1),
         (3, "zwlr_layer_shell_v1", 4),
@@ -280,6 +286,7 @@ mod dispatch_registry_tests {
         (6, "wl_output", 4),
         (7, "wl_seat", 7),
         (8, "wp_viewporter", 1),
+        (9, "wp_fractional_scale_manager_v1", 1),
     ];
 
     /// Each announced global the bar uses is bound, `xdg_wm_base` at version
@@ -298,6 +305,10 @@ mod dispatch_registry_tests {
             state.seat.as_ref().map(Proxy::version),
         ];
         assert_eq!(versions, [4, 1, 4, 5, 1, 7].map(Some));
+        assert_eq!(
+            state.outputs.viewporter.as_ref().map(Proxy::version),
+            Some(1)
+        );
         let outputs: Vec<(u32, &str, i32)> = state
             .outputs
             .iter()

@@ -3,7 +3,7 @@
 use cranky_primitives::MonitorFocus;
 
 use super::*;
-use crate::domain::{BarConfigError, BarSize, Edge, MarginOffset};
+use crate::domain::{BarConfigError, BarSize, DismissTrigger, Edge, MarginOffset};
 
 struct AnyFamily;
 
@@ -148,4 +148,19 @@ fn test_a_rule_that_breaks_a_cross_key_rule_alone_is_an_error_at_load() {
         matches!(errors[0], BarConfigError::RuleInvalidAlone { index: 1, .. }),
         "{errors:?}"
     );
+}
+
+#[test]
+fn test_a_rule_can_set_dismiss_to_click_outside() {
+    let config = load(
+        "[bar.main]\nkeyboard = \"on_demand\"\ndismiss = [\"escape\"]\n\
+         [[bar.main.rule]]\nfocused = true\ndismiss = [\"click_outside\"]\n",
+    )
+    .unwrap();
+    let bar = config.bars().running();
+
+    let focused = bar.resolve("DP-1", MonitorFocus::Focused);
+    assert_eq!(focused.bar().dismiss(), [DismissTrigger::ClickOutside]);
+    let other = bar.resolve("DP-1", MonitorFocus::Unfocused);
+    assert_eq!(other.bar().dismiss(), [DismissTrigger::Escape]);
 }

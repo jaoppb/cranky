@@ -50,8 +50,8 @@ pub enum KeyboardMode {
 pub enum DismissTrigger {
     /// The Escape key.
     Escape,
-    /// The bar losing keyboard focus.
-    FocusLost,
+    /// A pointer press outside the bar, on its output.
+    ClickOutside,
 }
 
 /// Whether a bar reserves its space on the output.
