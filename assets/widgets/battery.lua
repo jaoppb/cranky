@@ -2,7 +2,6 @@ local low = 20
 local critical = 10
 local show_percentage = true
 local battery = nil
-local show_popups = {}
 
 -- One icon per tenth of the charge, then the icon of a battery that is charging.
 local LEVEL_ICONS = { "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹" }
@@ -56,22 +55,8 @@ function metadata()
 	}
 end
 
-local function get_monitor_key(mon)
-	if type(mon) == "string" then
-		return mon
-	elseif type(mon) == "table" or type(mon) == "userdata" then
-		return mon.name or mon.id or tostring(mon)
-	end
-	return tostring(mon)
-end
-
 function toggle_popup(ctx)
-	local key = get_monitor_key(ctx.monitor)
-	show_popups[key] = not show_popups[key]
-end
-
-function on_popup_dismiss(ctx)
-	show_popups[get_monitor_key(ctx.monitor)] = false
+	sys.popup.toggle(ctx.monitor)
 end
 
 function refresh()
@@ -174,8 +159,7 @@ function render(monitor)
 			children = { ui.text({ text = percent_text(info.percentage) }) },
 		})
 	end
-	local key = get_monitor_key(monitor)
-	if show_popups[key] then
+	if sys.popup.is_open(monitor) then
 		node.popup = build_popup(info)
 	end
 	return ui.flex(node)
