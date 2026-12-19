@@ -2,7 +2,6 @@ let low = 20;
 let critical = 10;
 let show_percentage = true;
 let battery = ();
-let popup_monitors = #{};
 
 // The option `name` when it is a number from 0 to 100, otherwise `()`. A Rhai function cannot see
 // the globals of the script, so the caller logs the refusal.
@@ -18,7 +17,6 @@ fn rejected(name, value, kept) {
 }
 
 fn init() {
-    popup_monitors = #{};
     let options = if "options" in config { config.options } else if "module" in config { config["module"] } else { config };
     let new_low = percent_option(options, "low");
     let new_critical = percent_option(options, "critical");
@@ -44,33 +42,8 @@ fn metadata() {
     }
 }
 
-fn get_monitor_key(mon) {
-    if type_of(mon) == "string" {
-        mon
-    } else if type_of(mon) == "map" && "name" in mon {
-        mon.name
-    } else if type_of(mon) == "map" && "id" in mon {
-        mon.id
-    } else {
-        mon.to_string()
-    }
-}
-
 fn toggle_popup(ctx) {
-    let mon = ctx.monitor;
-    let key = get_monitor_key(mon);
-    if key in popup_monitors {
-        popup_monitors.remove(key);
-    } else {
-        popup_monitors[key] = true;
-    }
-}
-
-fn on_popup_dismiss(ctx) {
-    let key = get_monitor_key(ctx.monitor);
-    if key in popup_monitors {
-        popup_monitors.remove(key);
-    }
+    sys.popup.toggle(ctx.monitor);
 }
 
 fn refresh() {
@@ -182,8 +155,7 @@ fn render(monitor) {
             children: [ui.text(#{ text: percent_text(info.percentage) })]
         });
     }
-    let key = get_monitor_key(monitor);
-    if key in popup_monitors {
+    if sys.popup.is_open(monitor) {
         node.popup = ui.popup(#{
             content: ui.flex(#{ class: "popup", children: popup_rows(ui, info) }),
             anchor: "bottom"

@@ -1,7 +1,6 @@
 local step = 5
 local show_percentage = true
 local brightness = {}
-local show_popups = {}
 
 -- The scroll distance that makes one step, a notch of a mouse wheel, and what each monitor has
 -- scrolled towards the next one (positive is brighter).
@@ -33,51 +32,29 @@ function metadata()
 	}
 end
 
-local function get_monitor_key(mon)
-	if type(mon) == "string" then
-		return mon
-	elseif type(mon) == "table" or type(mon) == "userdata" then
-		return mon.name or mon.id or tostring(mon)
-	end
-	return tostring(mon)
-end
-
 function toggle_popup(ctx)
-	local key = get_monitor_key(ctx.monitor)
-	show_popups[key] = not show_popups[key]
-end
-
-function on_popup_dismiss(ctx)
-	show_popups[get_monitor_key(ctx.monitor)] = false
+	sys.popup.toggle(ctx.monitor)
 end
 
 function refresh()
 	brightness = signals.brightness or {}
 end
 
--- Moves the monitor `mon` by `delta` points.
-local function move(mon, delta)
-	sys.brightness.step(get_monitor_key(mon), delta)
-end
-
 function step_up(ctx)
-	local mon = ctx.monitor
-	move(mon, step)
+	sys.brightness.step(ctx.monitor, step)
 end
 
 function step_down(ctx)
-	local mon = ctx.monitor
-	move(mon, -step)
+	sys.brightness.step(ctx.monitor, -step)
 end
 
 -- Scrolling up, or to the right, is brighter. The distance adds up per monitor, so a touchpad
 -- steps once for every notch it covers, and turning back drops what was left over.
 function scrolled(ctx)
-	local mon, axis, amount = ctx.monitor, ctx.axis, ctx.amount
+	local key, axis, amount = ctx.monitor, ctx.axis, ctx.amount
 	if axis ~= "vertical" and axis ~= "horizontal" then
 		return
 	end
-	local key = get_monitor_key(mon)
 	local delta = (axis == "vertical") and -amount or amount
 	local sum = scroll_sums[key] or 0
 	if sum * delta < 0 then
@@ -85,11 +62,11 @@ function scrolled(ctx)
 	end
 	sum = sum + delta
 	while sum >= NOTCH do
-		move(key, step)
+		sys.brightness.step(key, step)
 		sum = sum - NOTCH
 	end
 	while sum <= -NOTCH do
-		move(key, -step)
+		sys.brightness.step(key, -step)
 		sum = sum + NOTCH
 	end
 	scroll_sums[key] = sum
@@ -160,8 +137,7 @@ local function build_popup()
 end
 
 function render(monitor)
-	local key = get_monitor_key(monitor)
-	local info = brightness[key]
+	local info = brightness[monitor.id]
 	if info == nil then
 		return ui.flex({ class = "container" })
 	end
@@ -189,7 +165,7 @@ function render(monitor)
 			children = { ui.text({ text = percent_text(info.percent) }) },
 		})
 	end
-	if show_popups[key] then
+	if sys.popup.is_open(monitor) then
 		node.popup = build_popup()
 	end
 	return ui.flex(node)

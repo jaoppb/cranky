@@ -1,7 +1,7 @@
 //! Tests of the built-in brightness widget, run against the Lua and the Rhai script so the two
 //! stay mirrored.
 
-use super::tests::collect_texts;
+use super::tests::{collect_texts, render_on};
 use super::vertical_bar_helper_tests::{init_in_bar, render_in_bar, vertical_bar};
 use cranky_config::domain::Config;
 use cranky_events::core::PointerButton;
@@ -686,5 +686,33 @@ fn test_dragging_a_row_slider_sets_its_own_monitor_on_every_phase() {
             set("HDMI-A-5", 50),
         ];
         assert_eq!(queued(module.as_mut()), expected, "{engine}");
+    }
+}
+
+#[test]
+fn test_the_popup_opens_and_closes_per_monitor_lua_and_rhai() {
+    for engine in ENGINES {
+        let hub = hub_with(&[("DP-1", 70), ("DP-2", 40)]);
+        let mut module = widget(engine, &hub, &top_bar());
+        let click = |module: &mut dyn AnyModulePort, function: &str, monitor: &str| {
+            module
+                .call_function_with_args(&FunctionName::new(function), &click_on(monitor))
+                .unwrap();
+        };
+        let open_on = |module: &dyn AnyModulePort, monitor: &str| {
+            render_on(module, monitor).popup().is_some()
+        };
+
+        click(module.as_mut(), "toggle_popup", "DP-1");
+        assert!(open_on(module.as_ref(), "DP-1"), "{engine}");
+        assert!(!open_on(module.as_ref(), "DP-2"), "{engine}");
+
+        click(module.as_mut(), "toggle_popup", "DP-2");
+        click(module.as_mut(), "on_popup_dismiss", "DP-1");
+        assert!(!open_on(module.as_ref(), "DP-1"), "{engine}");
+        assert!(open_on(module.as_ref(), "DP-2"), "{engine}");
+
+        click(module.as_mut(), "toggle_popup", "DP-2");
+        assert!(!open_on(module.as_ref(), "DP-2"), "{engine}");
     }
 }

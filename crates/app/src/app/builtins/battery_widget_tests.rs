@@ -1,7 +1,7 @@
 //! Tests of the built-in battery widget, run against the Lua and the Rhai script so the two stay
 //! mirrored.
 
-use super::tests::collect_texts;
+use super::tests::{collect_texts, render_on};
 use super::vertical_bar_helper_tests::{init_in_bar, render_in_bar, vertical_bar};
 use cranky_config::domain::Config;
 use cranky_events::signals::SignalHub;
@@ -430,5 +430,36 @@ fn test_lua_and_rhai_render_the_same_tree_closed_and_open() {
                 shape(&render_in_bar(rhai.as_ref(), &bar))
             );
         }
+    }
+}
+
+/// Calls `function` of `module` as a click on `monitor`.
+fn click_function(module: &mut dyn AnyModulePort, function: &str, monitor: &str) {
+    let args = ScriptArgs::new(ScriptCtx::click(Some(&MonitorId::new(monitor))), &[]);
+    module
+        .call_function_with_args(&FunctionName::new(function), &args)
+        .unwrap();
+}
+
+#[test]
+fn test_the_popup_opens_and_closes_per_monitor_lua_and_rhai() {
+    for engine in ENGINES {
+        let hub = hub_with(73.0, ChargeState::Discharging);
+        let mut module = widget(engine, &hub, &top_bar());
+        let open_on = |module: &dyn AnyModulePort, monitor: &str| {
+            render_on(module, monitor).popup().is_some()
+        };
+
+        click_function(module.as_mut(), "toggle_popup", "DP-1");
+        assert!(open_on(module.as_ref(), "DP-1"), "{engine}");
+        assert!(!open_on(module.as_ref(), "DP-2"), "{engine}");
+
+        click_function(module.as_mut(), "toggle_popup", "DP-2");
+        click_function(module.as_mut(), "on_popup_dismiss", "DP-1");
+        assert!(!open_on(module.as_ref(), "DP-1"), "{engine}");
+        assert!(open_on(module.as_ref(), "DP-2"), "{engine}");
+
+        click_function(module.as_mut(), "toggle_popup", "DP-2");
+        assert!(!open_on(module.as_ref(), "DP-2"), "{engine}");
     }
 }

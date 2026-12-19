@@ -1,10 +1,8 @@
 let player_map = #{};
 let player_list = [];
 let active_player = ();
-// The bus name each monitor chose, by monitor key; a name that left the bus is ignored.
+// The bus name each monitor chose, by monitor id; a name that left the bus is ignored.
 let selected = #{};
-// The monitors (by key) showing the popup of the player they show.
-let popup_monitors = #{};
 
 fn init() {
 }
@@ -32,18 +30,6 @@ fn refresh() {
 
 // Rhai functions cannot see the globals of the script, so the callbacks and render() read them and
 // pass them in.
-fn monitor_key(mon) {
-    if type_of(mon) == "string" {
-        mon
-    } else if type_of(mon) == "map" && "name" in mon {
-        mon.name
-    } else if type_of(mon) == "map" && "id" in mon {
-        mon.id
-    } else {
-        ()
-    }
-}
-
 // The bus name `key` shows: its own choice while that player is on the bus, else the player MPRIS
 // reports as active, else the first by bus name; "" when nothing is on the bus.
 fn resolve_bus_name(player_map, player_list, selected, active_player, key) {
@@ -62,37 +48,20 @@ fn stepped_bus_name(player_map, player_list, selected, active_player, key, step)
     return player_list[(idx + step + count) % count];
 }
 
-// The playback position is polled only while some monitor shows the popup.
-fn sync_position_watch(sys, popup_monitors) {
-    sys.mpris.watch_position(popup_monitors.len() > 0);
-}
-
-// A Rhai function cannot see the globals of the script, so the map goes in and out by value.
-fn toggled(popups, key) {
-    if key in popups {
-        popups.remove(key);
-    } else {
-        popups[key] = true;
-    }
-    popups
-}
-
 fn toggle_popup(ctx) {
-    let key = monitor_key(ctx.monitor);
-    if key == () { return; }
-    popup_monitors = toggled(popup_monitors, key);
-    sync_position_watch(sys, popup_monitors);
+    sys.popup.toggle(ctx.monitor);
+    sys.mpris.watch_position(sys.popup.any_open());
 }
 
+// The popup is already closed by the time this runs; the playback position is polled only while
+// some monitor shows it.
 fn on_popup_dismiss(ctx) {
-    let key = monitor_key(ctx.monitor);
-    if key != () { popup_monitors.remove(key); }
-    sync_position_watch(sys, popup_monitors);
+    sys.mpris.watch_position(sys.popup.any_open());
 }
 
-// `node` as an element, with the popup of the player `bus_name` when `key` has it open.
-fn with_popup(ui, popup_monitors, node, key, bus_name) {
-    if key != () && key in popup_monitors {
+// `node` as an element, with the popup of the player `bus_name` when `is_open`.
+fn with_popup(ui, is_open, node, bus_name) {
+    if is_open {
         node.popup = ui.popup(#{
             content: ui.widget(#{
                 name: "mpris_popup",
@@ -107,7 +76,7 @@ fn with_popup(ui, popup_monitors, node, key, bus_name) {
 }
 
 fn cycle(player_map, player_list, selected, active_player, ctx, step) {
-    let key = monitor_key(ctx.monitor);
+    let key = ctx.monitor;
     if key == () || player_list.len() <= 1 { return (); }
     return [key, stepped_bus_name(player_map, player_list, selected, active_player, key, step)];
 }
@@ -159,7 +128,8 @@ fn create_button(ui, icon, click_action, tooltip_text, class_name) {
 }
 
 fn render(monitor) {
-    let key = monitor_key(monitor);
+    let key = monitor.id;
+    let is_open = sys.popup.is_open(monitor);
     let bus_name = resolve_bus_name(player_map, player_list, selected, active_player, key);
     if bus_name == "" {
         return ui.flex(#{ class: "container", children: [] });
@@ -211,7 +181,7 @@ fn render(monitor) {
     if bar.orientation == "vertical" {
         let icon = "󰐊";
         if is_playing { icon = "󰏤"; }
-        return with_popup(ui, popup_monitors, #{
+        return with_popup(ui, is_open, #{
             class: "container",
             children: [
                 ui.flex(#{
@@ -224,7 +194,7 @@ fn render(monitor) {
                     children: [ ui.text(#{ text: icon }) ]
                 })
             ]
-        }, key, bus_name);
+        }, bus_name);
     }
 
     let children = [];
@@ -270,8 +240,8 @@ fn render(monitor) {
         ]
     }));
 
-    return with_popup(ui, popup_monitors, #{
+    return with_popup(ui, is_open, #{
         class: "container",
         children: children,
-    }, key, bus_name);
+    }, bus_name);
 }
