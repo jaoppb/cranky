@@ -331,13 +331,13 @@ fn hub_with_track(artist: &str, title: &str) -> SignalHub {
     hub
 }
 
-/// A track longer than 30 characters with multibyte ones is cut after its 27th character and
-/// gets `...`, never inside a character, so Lua and Rhai show the same non-empty text.
+/// A track longer than 30 characters with multibyte ones is cut after its 29th character and
+/// gets `…`, never inside a character, so Lua and Rhai show the same non-empty text.
 #[test]
 fn test_a_long_multibyte_track_is_cut_by_character_lua_and_rhai() {
     let title = format!("x{}", "東京の夜".repeat(6));
     let full = format!("Ñandú — {title}");
-    let expected = format!("{}...", full.chars().take(27).collect::<String>());
+    let expected = format!("{}…", full.chars().take(29).collect::<String>());
     let hub = hub_with_track("Ñandú", &title);
     let top = BarView::new(BarName::new("top").unwrap(), Edge::Top, 30);
     for engine in ["lua", "rhai"] {

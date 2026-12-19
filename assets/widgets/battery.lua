@@ -84,7 +84,7 @@ local function icon_for(info)
 end
 
 local function percent_text(value)
-	return math.floor(value + 0.5) .. "%"
+	return sys.format.number(value, 0) .. "%"
 end
 
 local function duration_text(seconds)
@@ -92,7 +92,7 @@ local function duration_text(seconds)
 	if minutes < 60 then
 		return minutes .. "m"
 	end
-	return string.format("%dh %02dm", math.floor(minutes / 60), minutes % 60)
+	return math.floor(minutes / 60) .. "h " .. sys.format.pad(minutes % 60, 2) .. "m"
 end
 
 -- The time until the battery is empty or full, whichever it is heading for.
@@ -115,7 +115,7 @@ local function popup_rows(info)
 	local rows = {
 		row("State: " .. (STATE_NAMES[info.state] or "Unknown")),
 		row("Time remaining: " .. remaining_text(info)),
-		row(string.format("Power: %.1f W", info.power_draw_w)),
+		row("Power: " .. sys.format.number(info.power_draw_w, 1) .. " W"),
 	}
 	if info.health_pct ~= nil then
 		table.insert(rows, row("Health: " .. percent_text(info.health_pct)))

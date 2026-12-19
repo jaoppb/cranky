@@ -31,8 +31,8 @@ function toggle_popup(ctx)
 end
 
 function refresh()
-	time_str = sys.time.format(format)
-	vertical_str = sys.time.format(vertical_format)
+	time_str = sys.format.time(format)
+	vertical_str = sys.format.time(vertical_format)
 end
 
 -- One centred text per line of `vertical_str`, in a column.

@@ -66,7 +66,7 @@ fn monitor_key(mon) {
 // Today's [year, month, day]: the latest time signal, else the system's time. `sys` is passed in
 // because a script function cannot read the module's globals.
 fn today(sys) {
-    let parts = sys.time.format("%Y %-m %-d").split(" ");
+    let parts = sys.format.time("%Y %-m %-d").split(" ");
     [parts[0].parse_int(), parts[1].parse_int(), parts[2].parse_int()]
 }
 

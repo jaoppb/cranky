@@ -8,6 +8,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Added
 
+- `sys.format.bytes(value)`, `number(value, decimals)`, `pad(value, width)`, `truncate(text, max_chars [, ellipsis])` and `slug(text)`, in Lua and Rhai, write numbers and text the same way in both engines: 1024 steps from `B` to `TB`, printf-style rounding, zeros after the sign, cuts counted in characters with the ellipsis inside the limit; a wrong argument type is a script error and an out-of-range one is clamped (#458).
 - The `mpris_popup` shows the cover of the track (`mpris:artUrl`) left of its title, artist and player, cropped to a 64 px square with rounded corners; a player with no art gets no cover box (#449).
 - `ui.image` takes `src`, a `file://` URL, an absolute path or an `https://` URL, in Lua and Rhai: the picture loads in the background, is cached (at most 32 sources, 512 px on the longer side, 16 MiB per source) and a failed load is logged and retried after a minute; an `https://` source makes Cranky send an outbound request (#467).
 - `object-fit` (`fill`, `contain`, `cover`, `none` and `scale-down`) on a `ui.image` node fits its picture into its box, centred; `fill` stays the default (#466).
@@ -16,6 +17,8 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Changed
 
+- **Breaking:** `sys.time.format(pattern)` is now `sys.format.time(pattern)`, and `sys.time` is gone: a script in `modules/` that calls the old name fails until it is renamed (#458).
+- The built-in widgets print through `sys.format` instead of formatters of their own, so Lua and Rhai now agree on exact ties (a battery at 62.5% reads `62%`, as printf rounds), the `mpris` title is cut at 30 characters with `…` instead of `...` and loses a space before it, and a workspace id with a multibyte character gets one `-` per character in Lua as in Rhai (#458).
 - The built-in `battery`, `brightness` and `mpris` widgets keep their popup state in `sys.popup` instead of a table of their own, in Lua and Rhai; a copy of one of them in `modules/` that you built on `show_popups` or `popup_monitors` is unaffected, and `brightness` and `mpris` now key their per-monitor state by the monitor's `id` (#457).
 - **Breaking:** the `album_art` field of `signals.mpris.players` is now `art_url`, and it is cleared when a track has no art (#449).
 - README.md and `config.toml` no longer show options no widget reads (`[modules.workspace]` `border_radius` and `active`, `[modules.systray]` `icon_size`, `[modules.mpris]` `show_icon`), the brightness comment in `config.toml` now matches the widget (scrolling steps it, a middle or right click does nothing), and the new `docs/widgets.md` lists every option, default, signal and function of the built-in widgets (#380).

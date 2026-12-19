@@ -7,6 +7,8 @@ mod brightness_parity_tests;
 #[cfg(test)]
 mod ctx_parity_tests;
 #[cfg(test)]
+mod format_parity_tests;
+#[cfg(test)]
 mod hyprland_parity_tests;
 pub mod lua;
 #[cfg(test)]

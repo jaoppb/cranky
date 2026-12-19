@@ -30,29 +30,6 @@ fn toggle_sort(ctx) {
     }
 }
 
-// One decimal, as the Lua widget prints it with `%.1f`.
-fn one_decimal(value) {
-    let negative = value < 0.0;
-    let tenths = (value.abs() * 10.0 + 0.5).floor().to_int();
-    let text = (tenths / 10).to_string() + "." + (tenths % 10).to_string();
-    if negative { "-" + text } else { text }
-}
-
-fn whole(value) {
-    (value + 0.5).floor().to_int().to_string()
-}
-
-fn format_bytes(bytes) {
-    let units = ["B", "KB", "MB", "GB", "TB"];
-    let i = 0;
-    let amount = bytes.to_float();
-    while amount >= 1024.0 && i < (units.len() - 1) {
-        amount = amount / 1024.0;
-        i += 1;
-    }
-    one_decimal(amount) + " " + units[i]
-}
-
 fn percent_of(used, total) {
     if total <= 0.0 { return 0.0; }
     let percent = used / total * 100.0;
@@ -105,16 +82,6 @@ fn short_mount(path) {
     "…" + trim_cut(path.sub_string(path.len() - (mount_chars() - 1)))
 }
 
-// `name` cut from the end to `name_chars()` characters, ending in `…` without whitespace before it.
-fn short_name(name) {
-    if name.len() <= name_chars() { return name; }
-    let head = name.sub_string(0, name_chars() - 1);
-    while head.len() > 0 && blank(head[head.len() - 1]) {
-        head = head.sub_string(0, head.len() - 1);
-    }
-    head + "…"
-}
-
 fn title(ui, text) {
     ui.text(#{ class: "title", text: text })
 }
@@ -141,7 +108,7 @@ fn pair_row(ui, key, value_text, value_class) {
     })
 }
 
-fn cpu_rows(ui, s) {
+fn cpu_rows(ui, sys, s) {
     if s.config.cpu == "disabled" { return []; }
     let scale = 100.0;
     if s.config.cpu == "percentage_nproc" {
@@ -150,26 +117,26 @@ fn cpu_rows(ui, s) {
     let cores = [];
     let index = 0;
     for usage in s.per_core {
-        cores.push(bar_row(ui, index.to_string(), percent_of(usage, 100.0), whole(usage) + "%"));
+        cores.push(bar_row(ui, index.to_string(), percent_of(usage, 100.0), sys.format.number(usage, 0) + "%"));
         index += 1;
     }
     let grid_class = if s.per_core.len() > 16 { "cores wide" } else { "cores" };
     [
         title(ui, "CPU"),
-        bar_row(ui, "All", percent_of(s.cpu_usage, scale), whole(s.cpu_usage) + "%"),
+        bar_row(ui, "All", percent_of(s.cpu_usage, scale), sys.format.number(s.cpu_usage, 0) + "%"),
         ui.grid(#{ class: grid_class, children: cores })
     ]
 }
 
-fn usage_row(ui, label, used, total) {
-    let text = format_bytes(used) + " / " + format_bytes(total);
+fn usage_row(ui, sys, label, used, total) {
+    let text = sys.format.bytes(used) + " / " + sys.format.bytes(total);
     bar_row(ui, label, percent_of(used.to_float(), total.to_float()), text)
 }
 
-fn memory_rows(ui, s) {
-    let rows = [title(ui, "Memory"), usage_row(ui, "RAM", s.memory_used, s.memory_total)];
+fn memory_rows(ui, sys, s) {
+    let rows = [title(ui, "Memory"), usage_row(ui, sys, "RAM", s.memory_used, s.memory_total)];
     if s.swap_total > 0 {
-        rows.push(usage_row(ui, "SWP", s.swap_used, s.swap_total));
+        rows.push(usage_row(ui, sys, "SWP", s.swap_used, s.swap_total));
     }
     rows
 }
@@ -186,7 +153,7 @@ fn process_row(ui, cells, row_class) {
     })
 }
 
-fn process_rows(ui, s, by) {
+fn process_rows(ui, sys, s, by) {
     let list = if by == "memory" { s.processes.by_memory } else { s.processes.by_cpu };
     let header = ui.flex(#{
         class: "header",
@@ -204,9 +171,9 @@ fn process_rows(ui, s, by) {
     for process in list {
         let cells = [
             process.pid.to_string(),
-            short_name(process.name),
-            one_decimal(process.cpu) + "%",
-            format_bytes(process.memory_bytes)
+            sys.format.truncate(process.name, name_chars()),
+            sys.format.number(process.cpu, 1) + "%",
+            sys.format.bytes(process.memory_bytes)
         ];
         rows.push(process_row(ui, cells, "process"));
     }
@@ -216,20 +183,20 @@ fn process_rows(ui, s, by) {
     rows
 }
 
-fn disk_rows(ui, s) {
+fn disk_rows(ui, sys, s) {
     if s.disks.len() == 0 { return []; }
     let rows = [title(ui, "Disks")];
     for disk in s.disks {
-        rows.push(usage_row(ui, short_mount(disk.mount_point), disk.used_bytes, disk.total_bytes));
+        rows.push(usage_row(ui, sys, short_mount(disk.mount_point), disk.used_bytes, disk.total_bytes));
     }
     rows
 }
 
-fn network_rows(ui, s) {
+fn network_rows(ui, sys, s) {
     if s.interfaces.len() == 0 { return []; }
     let rows = [title(ui, "Network")];
     for interface in s.interfaces {
-        let text = "▼" + format_bytes(interface.rx) + "/s ▲" + format_bytes(interface.tx) + "/s";
+        let text = "▼" + sys.format.bytes(interface.rx) + "/s ▲" + sys.format.bytes(interface.tx) + "/s";
         rows.push(pair_row(ui, interface.name, text, "value"));
     }
     rows
@@ -248,13 +215,13 @@ fn temperature_class(degrees, fahrenheit) {
     }
 }
 
-fn sensor_rows(ui, s) {
+fn sensor_rows(ui, sys, s) {
     if s.sensors.len() == 0 { return []; }
     let fahrenheit = s.config.temperature == "fahrenheit";
     let unit = if fahrenheit { "°F" } else { "°C" };
     let rows = [title(ui, "Sensors")];
     for sensor in s.sensors {
-        let text = one_decimal(sensor.temperature) + unit;
+        let text = sys.format.number(sensor.temperature, 1) + unit;
         rows.push(pair_row(ui, sensor.label, text, temperature_class(sensor.temperature, fahrenheit)));
     }
     rows
@@ -273,9 +240,9 @@ fn render(monitor) {
         return ui.grid(#{ class: "root", children: [] });
     }
     let cards = [];
-    cards = add_card(ui, cards, cpu_rows(ui, state));
-    cards = add_card(ui, cards, memory_rows(ui, state) + disk_rows(ui, state));
-    cards = add_card(ui, cards, process_rows(ui, state, current_sort(sort, state)));
-    cards = add_card(ui, cards, network_rows(ui, state) + sensor_rows(ui, state));
+    cards = add_card(ui, cards, cpu_rows(ui, sys, state));
+    cards = add_card(ui, cards, memory_rows(ui, sys, state) + disk_rows(ui, sys, state));
+    cards = add_card(ui, cards, process_rows(ui, sys, state, current_sort(sort, state)));
+    cards = add_card(ui, cards, network_rows(ui, sys, state) + sensor_rows(ui, sys, state));
     ui.grid(#{ class: "root", children: cards })
 }

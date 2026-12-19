@@ -27,8 +27,8 @@ fn toggle_popup(ctx) {
 }
 
 fn refresh() {
-    time_str = sys.time.format(format_str);
-    vertical_str = sys.time.format(vertical_format_str);
+    time_str = sys.format.time(format_str);
+    vertical_str = sys.format.time(vertical_format_str);
 }
 
 fn render(monitor) {

@@ -37,12 +37,8 @@ fn field(p, name) {
     if name in p { p[name] } else { () }
 }
 
-fn two_digits(number) {
-    if number < 10 { "0" + number.to_string() } else { number.to_string() }
-}
-
 // `seconds` as m:ss, or h:mm:ss from an hour on; `missing` when there are none.
-fn format_time(seconds, missing) {
+fn format_time(sys, seconds, missing) {
     if seconds == () { return missing; }
     let total = seconds.to_int();
     if total < 0 { total = 0; }
@@ -50,9 +46,9 @@ fn format_time(seconds, missing) {
     let minutes = (total % 3600) / 60;
     let rest = total % 60;
     if hours > 0 {
-        return hours.to_string() + ":" + two_digits(minutes) + ":" + two_digits(rest);
+        return hours.to_string() + ":" + sys.format.pad(minutes, 2) + ":" + sys.format.pad(rest, 2);
     }
-    minutes.to_string() + ":" + two_digits(rest)
+    minutes.to_string() + ":" + sys.format.pad(rest, 2)
 }
 
 fn button(ui, text, action) {
@@ -89,7 +85,7 @@ fn track_row(ui, p, player) {
     ui.flex(#{ class: "track", children: children })
 }
 
-fn seek_row(ui, p, player) {
+fn seek_row(ui, sys, p, player) {
     let length = field(p, "length");
     let position = or_else(field(p, "position"), 0.0);
     let enabled = field(p, "can_seek") == true && length != () && length > 0.0;
@@ -107,9 +103,9 @@ fn seek_row(ui, p, player) {
         class: row_class(enabled),
         children: [
             button(ui, "-10s", back),
-            ui.text(#{ class: "time", text: format_time(field(p, "position"), "0:00") }),
+            ui.text(#{ class: "time", text: format_time(sys, field(p, "position"), "0:00") }),
             ui.slider(position, slider),
-            ui.text(#{ class: "time", text: format_time(length, "--:--") }),
+            ui.text(#{ class: "time", text: format_time(sys, length, "--:--") }),
             button(ui, "+10s", forward)
         ]
     })
@@ -157,7 +153,7 @@ fn render(monitor) {
         class: "root",
         children: [
             track_row(ui, state, player),
-            seek_row(ui, state, player),
+            seek_row(ui, sys, state, player),
             transport_row(ui, player),
             volume_row(ui, state, player)
         ]

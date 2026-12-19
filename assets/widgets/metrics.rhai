@@ -61,18 +61,6 @@ fn refresh() {
     state.config = m.config;
 }
 
-fn format_bytes(bytes) {
-    let units = ["B", "KB", "MB", "GB", "TB"];
-    let i = 0;
-    let amount = bytes.to_float();
-    while amount >= 1024.0 && i < (units.len() - 1) {
-        amount = amount / 1024.0;
-        i += 1;
-    }
-    let rounded = (amount * 10.0).round() / 10.0;
-    rounded.to_string() + " " + units[i]
-}
-
 fn find_disk(disks, mount) {
     for disk in disks {
         if disk.mount_point == mount {
@@ -103,9 +91,9 @@ fn is_enabled(metric_name, global_mode, cfg) {
     true
 }
 
-fn usage_widget(label, mode, used, total) {
+fn usage_widget(sys, label, mode, used, total) {
     if mode == "absolute" {
-        return #{ type: "text", label: label, text: format_bytes(used) };
+        return #{ type: "text", label: label, text: sys.format.bytes(used) };
     }
     let percent = 0.0;
     if total > 0 {
@@ -114,7 +102,7 @@ fn usage_widget(label, mode, used, total) {
     #{ type: "bar", label: label, value: percent, max: 100.0 }
 }
 
-fn get_widgets(s, cfg) {
+fn get_widgets(sys, s, cfg) {
     let widgets = [];
     if s.config == () { return widgets; }
 
@@ -127,27 +115,27 @@ fn get_widgets(s, cfg) {
     }
 
     if "memory" in s.config && is_enabled("memory", s.config.memory, cfg) {
-        widgets.push(usage_widget("RAM", s.config.memory, s.ram_used, s.ram_total));
+        widgets.push(usage_widget(sys, "RAM", s.config.memory, s.ram_used, s.ram_total));
     }
 
     if "swap" in s.config && is_enabled("swap", s.config.swap, cfg) && s.swap_total > 0 {
-        widgets.push(usage_widget("SWP", s.config.swap, s.swap_used, s.swap_total));
+        widgets.push(usage_widget(sys, "SWP", s.config.swap, s.swap_used, s.swap_total));
     }
 
     let mount = if "disk_mount" in s.config { s.config.disk_mount } else { "/" };
     let d = find_disk(s.disks, mount);
     if "disk" in s.config && is_enabled("disk", s.config.disk, cfg) && d != () {
-        widgets.push(usage_widget("DSK", s.config.disk, d.used_bytes, d.total_bytes));
+        widgets.push(usage_widget(sys, "DSK", s.config.disk, d.used_bytes, d.total_bytes));
     }
 
     if "network" in s.config && is_enabled("network", s.config.network, cfg) {
-        let text_val = "▼" + format_bytes(s.net_rx) + "/s ▲" + format_bytes(s.net_tx) + "/s";
+        let text_val = "▼" + sys.format.bytes(s.net_rx) + "/s ▲" + sys.format.bytes(s.net_tx) + "/s";
         widgets.push(#{ type: "text", label: "NET", text: text_val });
     }
 
     if "temperature" in s.config && is_enabled("temperature", s.config.temperature, cfg) {
         let unit = if s.config.temperature == "celsius" { "°C" } else { "°F" };
-        let value = if s.temp == () { "--" } else { ((s.temp * 10.0).round() / 10.0).to_string() };
+        let value = if s.temp == () { "--" } else { sys.format.number(s.temp, 1) };
         let text_val = value + unit;
         widgets.push(#{ type: "text", label: "TMP", text: text_val });
     }
@@ -160,7 +148,7 @@ fn render(monitor) {
         return ui.flex(#{ class: "container", children: [] });
     }
     
-    let widgets = get_widgets(state, config);
+    let widgets = get_widgets(sys, state, config);
     if widgets.len() == 0 {
         return ui.flex(#{ class: "container", children: [] });
     }
