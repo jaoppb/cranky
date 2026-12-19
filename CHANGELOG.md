@@ -6,6 +6,8 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-19
+
 ### Added
 
 - `sys.format.bytes(value)`, `number(value, decimals)`, `pad(value, width)`, `truncate(text, max_chars [, ellipsis])` and `slug(text)`, in Lua and Rhai, write numbers and text the same way in both engines: 1024 steps from `B` to `TB`, printf-style rounding, zeros after the sign, cuts counted in characters with the ellipsis inside the limit; a wrong argument type is a script error and an out-of-range one is clamped (#458).
@@ -414,7 +416,8 @@ Release-process changes only; no user-visible changes (fixes AUR package publish
 
 - Initial release of the Cranky Wayland bar for Hyprland, with a workspace module that styles the focused monitor.
 
-[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/jaoppb/cranky/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/jaoppb/cranky/compare/v0.16.1...v0.17.0
 [0.16.1]: https://github.com/jaoppb/cranky/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/jaoppb/cranky/compare/v0.15.0...v0.16.0
