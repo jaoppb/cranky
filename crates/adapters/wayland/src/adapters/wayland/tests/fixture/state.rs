@@ -30,6 +30,7 @@ impl Fake {
         state.xdg_wm_base = Some(self.xdg_wm_base.clone());
         state.shm = Some(self.shm.clone());
         state.outputs.viewporter = Some(self.viewporter.clone());
+        state.outputs.alpha_modifier = Some(self.alpha_modifier.clone());
         state
     }
 }

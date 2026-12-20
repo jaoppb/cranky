@@ -1,6 +1,7 @@
 //! One module frame on its own subsurface: what showing it takes, the creating, resizing, moving
 //! and committing of that subsurface, and where it goes: its parent surface and that parent's
 //! module surfaces.
+use super::super::bar_fade::AlphaSource;
 use super::super::command::SurfaceCommand;
 use super::super::input_region::{is_click_through, set_empty_input_region};
 use super::super::state::{WaylandState, allocate_buffer};
@@ -22,6 +23,7 @@ use wayland_client::protocol::wl_compositor::WlCompositor;
 use wayland_client::protocol::wl_shm::WlShm;
 use wayland_client::protocol::wl_subcompositor::WlSubcompositor;
 use wayland_client::protocol::wl_surface::WlSurface;
+use wayland_protocols::wp::alpha_modifier::v1::client::wp_alpha_modifier_v1::WpAlphaModifierV1;
 
 /// One module frame for a subsurface, with what showing it takes: its
 /// parent, its bar and that bar's scale, the globals and the queue.
@@ -35,6 +37,8 @@ pub(super) struct SubsurfaceFrame<'a> {
     shm: WlShm,
     xdg_runtime_dir: PathBuf,
     queue_handle: &'a QueueHandle<WaylandState>,
+    /// The multiplier a fading bar has, with what makes the module's alpha object.
+    dim: Option<(u32, WpAlphaModifierV1)>,
 }
 
 impl<'a> SubsurfaceFrame<'a> {
@@ -58,6 +62,7 @@ impl<'a> SubsurfaceFrame<'a> {
         let compositor = owned_global(state.compositor.as_ref(), "Compositor")?;
         let subcompositor = owned_global(state.subcompositor.as_ref(), "Subcompositor")?;
         let xdg_runtime_dir = state.app_env.xdg_runtime_dir().as_path().clone();
+        let dim = state.dimming(bar_index, parent);
         Ok(Some(Self {
             cmd,
             parent,
@@ -68,6 +73,7 @@ impl<'a> SubsurfaceFrame<'a> {
             shm,
             xdg_runtime_dir,
             queue_handle,
+            dim,
         }))
     }
 
@@ -128,6 +134,7 @@ impl<'a> SubsurfaceFrame<'a> {
             size: self.size(),
             x: 0,
             y: 0,
+            alpha: None,
         })
     }
 
@@ -143,6 +150,9 @@ impl<'a> SubsurfaceFrame<'a> {
             module_surface.size = self.size();
         }
         module_surface.move_to(self.cmd.position());
+        if let Some((factor, manager)) = &self.dim {
+            module_surface.dim(*factor, &AlphaSource::new(manager, self.queue_handle));
+        }
         copy_surface_data(&mut module_surface.shm_buffer, self.cmd.buffer().data());
         attach_and_commit(
             &module_surface.surface,

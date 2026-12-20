@@ -1,5 +1,6 @@
 //! The surfaces the Wayland state keeps per output: bars, module subsurfaces and floating popups.
 use super::bar_backdrop::Backdrop;
+use super::bar_fade::BarFade;
 use super::bar_geometry::BarGeometry;
 use super::bar_resize::ResizeBudget;
 use super::bar_transition::BarSlide;
@@ -16,6 +17,8 @@ use std::ops::{Deref, DerefMut};
 use wayland_client::protocol::{
     wl_output::WlOutput, wl_subsurface::WlSubsurface, wl_surface::WlSurface,
 };
+use wayland_protocols::wp::alpha_modifier::v1::client::wp_alpha_modifier_surface_v1::WpAlphaModifierSurfaceV1;
+use wayland_protocols::wp::alpha_modifier::v1::client::wp_alpha_modifier_v1::WpAlphaModifierV1;
 use wayland_protocols::wp::viewporter::client::wp_viewporter::WpViewporter;
 use wayland_protocols::xdg::shell::client::{xdg_popup::XdgPopup, xdg_surface::XdgSurface};
 use wayland_protocols::xdg::xdg_output::zv1::client::{
@@ -103,6 +106,8 @@ pub(crate) struct OutputList {
     pub(crate) manager: Option<ZxdgOutputManagerV1>,
     /// Stretches a backdrop over its output; absent on a compositor without `wp_viewporter`.
     pub(crate) viewporter: Option<WpViewporter>,
+    /// Fades a surface; absent on a compositor without `wp_alpha_modifier_v1`.
+    pub(crate) alpha_modifier: Option<WpAlphaModifierV1>,
 }
 
 impl Deref for OutputList {
@@ -186,6 +191,8 @@ pub(crate) struct WaylandBar {
     /// The surface that takes a press outside the bar; none when neither the bar nor a rule of it
     /// lists `click_outside`, or the compositor has no `wp_viewporter`.
     pub(super) backdrop: Option<Backdrop>,
+    /// The bar's own alpha object and whether a dropped fade was reported.
+    pub(super) fade: BarFade,
 }
 
 /// What a bar shows again when it is configured after being hidden.
@@ -205,6 +212,9 @@ pub(crate) struct ModuleSurface {
     pub(crate) size: Size,
     pub(crate) x: i32,
     pub(crate) y: i32,
+    /// The object that fades this surface with its bar; none until the bar first fades, and
+    /// always none inside a popup or panel.
+    pub(super) alpha: Option<WpAlphaModifierSurfaceV1>,
 }
 
 impl ModuleSurface {
@@ -246,6 +256,7 @@ impl FloatingSurface {
 
 impl Drop for ModuleSurface {
     fn drop(&mut self) {
+        self.release();
         self.subsurface.destroy();
         self.surface.destroy();
     }
@@ -254,6 +265,7 @@ impl Drop for ModuleSurface {
 impl Drop for WaylandBar {
     fn drop(&mut self) {
         self.module_surfaces.clear();
+        self.fade.release();
         self.layer_surface.destroy();
         self.surface.destroy();
     }

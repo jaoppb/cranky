@@ -1,6 +1,7 @@
 //! Tests of the Wayland adapter, sharing the compositor-less fixture in `fixture`.
 mod adapter;
 mod backdrop;
+mod bar_fade;
 mod bar_resize;
 mod bar_slide;
 mod bar_visibility;
