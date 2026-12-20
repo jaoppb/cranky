@@ -3,11 +3,12 @@
 
 pub mod config;
 
-use crate::support::{Context, Failure, Outcome, ensure, within};
+use crate::support::{Context, Failure, Outcome, WAIT, ensure, within, within_for};
 use crate::wayland::sway::{Rgb, Screenshot};
 use config::ConfigDir;
 use std::path::PathBuf;
-use std::process::Stdio;
+use std::process::{ExitStatus, Stdio};
+use std::time::Duration;
 use tokio::process::{Child, Command};
 
 /// A running `cranky`, killed when dropped. It reads its sockets from the environment of the case,
@@ -16,23 +17,29 @@ use tokio::process::{Child, Command};
 pub(crate) struct RunningApp {
     process: Child,
     log: PathBuf,
+    state: PathBuf,
 }
 
 impl RunningApp {
     /// Starts the app on `config`, its output kept in a log for the failures.
     pub(crate) fn start(config: &ConfigDir) -> Outcome<Self> {
         let log = config.home().join("cranky.log");
+        let state = config.home().join("state");
         let file = std::fs::File::create(&log).context("create the app log")?;
         let process = Command::new(env!("CARGO_BIN_EXE_cranky"))
             .env("XDG_CONFIG_HOME", config.home())
-            .env("XDG_STATE_HOME", config.home().join("state"))
+            .env("XDG_STATE_HOME", &state)
             .stdin(Stdio::null())
             .stdout(file.try_clone().context("share the app log")?)
             .stderr(file)
             .kill_on_drop(true)
             .spawn()
             .context("start cranky")?;
-        Ok(Self { process, log })
+        Ok(Self {
+            process,
+            log,
+            state,
+        })
     }
 
     /// Runs `cranky <args>` against this app, as a user's keybind would, and returns its exit
@@ -111,25 +118,64 @@ impl RunningApp {
         Screenshot::take().await?.shows_bar(colour, height)
     }
 
-    /// Ends the app with SIGTERM and waits for it to go. The app has no shutdown of its own to
-    /// ask for, so the signal's default action ends it, and nothing runs on the way out.
-    pub(crate) async fn stop(mut self) -> Outcome {
-        self.ensure_running()?;
+    /// What the bar wrote to its log file, `cranky.log.<date>` in its state directory, which has
+    /// everything only once the log guard flushed it: what proves a clean stop.
+    pub(crate) fn logged_on_disk(&self) -> String {
+        let directory = self.state.join("cranky").join("default");
+        let Ok(entries) = std::fs::read_dir(directory) else {
+            return String::new();
+        };
+        entries
+            .flatten()
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("cranky.log.")
+            })
+            .filter_map(|entry| std::fs::read_to_string(entry.path()).ok())
+            .collect()
+    }
+
+    /// Sends the app the signal `name` (`TERM`, `INT`, `HUP`) without waiting for it to go.
+    pub(crate) async fn send(&self, name: &str) -> Outcome {
         let pid = self
             .process
             .id()
             .context("the app has no process id")?
             .to_string();
         // `kill` is a shell builtin: no program beyond `sh` is needed.
+        let script = format!("kill -{name} \"$0\"");
         let sent = Command::new("sh")
-            .args(["-c", "kill -TERM \"$0\"", &pid])
+            .args(["-c", &script, &pid])
             .status()
             .await
-            .context("send SIGTERM")?;
-        ensure(|| sent.success(), || format!("kill ended with {sent}"))?;
-        within("the app to exit after SIGTERM", self.process.wait())
+            .context(&format!("send SIG{name}"))?;
+        ensure(|| sent.success(), || format!("kill ended with {sent}"))
+    }
+
+    /// Waits up to `deadline` for the app to exit, and returns how it ended.
+    pub(crate) async fn exit_within(&mut self, deadline: Duration) -> Outcome<ExitStatus> {
+        within_for(deadline, "the app to exit", self.process.wait())
             .await?
-            .map(|_| ())
             .map_err(|error| Failure::new(format!("wait for the app: {error}")))
+    }
+
+    /// Ends the app with SIGTERM and waits for it to go, returning how it ended: the bar stops by
+    /// itself on the signal, and its deadline ends it if it does not.
+    pub(crate) async fn stop(&mut self) -> Outcome<ExitStatus> {
+        self.ensure_running()?;
+        self.send("TERM").await?;
+        self.exit_within(WAIT).await
+    }
+
+    /// Ends the app as [`RunningApp::stop`] does, and fails, with what the app logged, unless it
+    /// exited with status 0.
+    pub(crate) async fn stop_cleanly(mut self) -> Outcome {
+        let status = self.stop().await?;
+        ensure(
+            || status.success(),
+            || format!("cranky did not stop cleanly ({status}):\n{}", self.logged()),
+        )
     }
 }

@@ -6,6 +6,8 @@ After=graphical-session.target
 [Service]
 ExecStart=/usr/bin/cranky
 Restart=on-failure
+# A bar that did not stop in time was ended by SIGKILL (#395): do not bring it back.
+RestartPreventExitStatus=SIGKILL
 
 [Install]
 WantedBy=graphical-session.target

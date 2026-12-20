@@ -7,6 +7,7 @@
 mod bars;
 mod drawer;
 mod instance;
+mod shutdown;
 
 use crate::app::RunningApp;
 use crate::app::config::ConfigDir;
@@ -38,7 +39,6 @@ pub(crate) fn cases() -> Vec<Case> {
         case!(full::hides_a_bar_on_escape),
         case!(full::hides_a_bar_on_a_click_outside),
         case!(full::fades_a_bar_out_and_in),
-        case!(full::ends_on_sigterm),
         case!(full::focuses_a_second_client),
         case!(full::delivers_a_key_to_the_focused_client),
         case!(full::opens_the_calendar_beside_a_left_bar),
@@ -46,6 +46,7 @@ pub(crate) fn cases() -> Vec<Case> {
     cases.extend(drawer::cases());
     cases.extend(bars::cases());
     cases.extend(instance::cases());
+    cases.extend(shutdown::cases());
     cases
 }
 
@@ -79,7 +80,7 @@ async fn runs_the_click_action_of_a_module() -> Outcome {
     devices.move_pointer(OUTPUT_WIDTH / 2, PROBE_HEIGHT / 2)?;
     devices.click()?;
     within("the click action to run", file_exists(&marker)).await?;
-    app.stop().await
+    app.stop_cleanly().await
 }
 
 /// `cranky bar hide` takes the bar off the screen and `cranky bar show` brings back its frame, and
@@ -95,7 +96,7 @@ async fn hides_and_shows_a_bar_by_command() -> Outcome {
     hidden_by(&mut app, &["bar", "hide"]).await?;
     shown_by(&mut app, &["bar", "show"]).await?;
     hidden_by(&mut app, &["bar", "toggle", "main"]).await?;
-    app.stop().await
+    app.stop_cleanly().await
 }
 
 /// Runs `args`, which must be accepted, and waits until the bar has left the screen.
@@ -143,7 +144,7 @@ async fn hides_a_bar_on_escape() -> Outcome {
     )
     .await??;
     shown_by(&mut app, &["bar", "show"]).await?;
-    app.stop().await
+    app.stop_cleanly().await
 }
 
 /// A bar that fades is hidden and shown by command, twice: each show is seen at the module's exact
@@ -158,7 +159,7 @@ async fn fades_a_bar_out_and_in() -> Outcome {
         hidden_by(&mut app, &["bar", "hide"]).await?;
         shown_by(&mut app, &["bar", "show"]).await?;
     }
-    app.stop().await
+    app.stop_cleanly().await
 }
 
 /// A click on a bar that lists `click_outside` runs its action and leaves it on screen (its
@@ -174,7 +175,7 @@ async fn hides_a_bar_on_a_click_outside() -> Outcome {
     click_outside(&mut app, &mut devices).await?;
     shown_by(&mut app, &["bar", "show"]).await?;
     click_outside(&mut app, &mut devices).await?;
-    app.stop().await
+    app.stop_cleanly().await
 }
 
 /// A click on the bar runs its action and leaves it on screen.
@@ -199,11 +200,6 @@ async fn click_outside(app: &mut RunningApp, devices: &mut Devices) -> Outcome {
     )
     .await??;
     Ok(())
-}
-
-async fn ends_on_sigterm() -> Outcome {
-    let (_devices, _config, app) = started().await?;
-    app.stop().await
 }
 
 async fn focuses_a_second_client() -> Outcome {
@@ -266,7 +262,7 @@ async fn opens_the_calendar_beside_a_left_bar() -> Outcome {
         .and_then(|found| found)
         .map_err(|failure| crate::support::Failure::new(format!("{failure}\n{}", app.logged())))?;
     ensure_beside_the_bar(bounds)?;
-    app.stop().await
+    app.stop_cleanly().await
 }
 
 /// Fails unless `bounds`, the calendar's box, is right of the left bar and inside the output.

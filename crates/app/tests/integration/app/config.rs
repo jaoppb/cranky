@@ -17,6 +17,20 @@ function render(monitor)
 end
 "#;
 
+/// What the frozen probe logs from `render` before it stops answering.
+pub(crate) const FROZEN_MARKER: &str = "the probe is about to freeze";
+
+/// The script of a bar whose `render` never returns: scripts have no instruction limit and run
+/// on the thread of the bar, so it stands for a module stuck in a loop.
+const FROZEN_SCRIPT: &str = r#"function init() end
+function metadata() return { subscriptions = {}, styles = { "probe" } } end
+function refresh() end
+function render(monitor)
+	sys.log.info("the probe is about to freeze")
+	while true do end
+end
+"#;
+
 /// The script of a bar that hosts the built-in clock, whose click opens its calendar popup.
 const CLOCK_SCRIPT: &str = r#"function init() end
 function metadata() return { subscriptions = {}, styles = { "probe" } } end
@@ -38,6 +52,13 @@ impl ConfigDir {
     pub(crate) fn create(colour: Rgb, height: u32) -> Outcome<Self> {
         let toml = format!("[bar.main]\nmodule = \"{PROBE}\"\nsize = {height}\n");
         Self::write(colour, &toml, SCRIPT)
+    }
+
+    /// Writes a configuration whose only module freezes the bar in `render`, after logging
+    /// [`FROZEN_MARKER`]; it never paints.
+    pub(crate) fn create_frozen() -> Outcome<Self> {
+        let toml = format!("[bar.main]\nmodule = \"{PROBE}\"\nsize = 40\n");
+        Self::write([255, 0, 255], &toml, FROZEN_SCRIPT)
     }
 
     /// Writes a configuration whose bar, `height` pixels tall and `colour`, takes the keyboard

@@ -36,6 +36,8 @@ tokio = { version = "1.54", features = [
 	"sync",
 	"time",
 ] }
+# Ending the process with SIGKILL when a stop is not honoured in time (#395)
+rustix = { version = "1.1", default-features = false, features = ["process"] }
 # Wayland
 wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "unstable", "staging"] }

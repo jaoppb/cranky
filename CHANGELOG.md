@@ -6,8 +6,13 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+### Added
+
+- The bar stops cleanly on SIGTERM, SIGINT and SIGHUP (SIGHUP unless the bar inherited it ignored, as under `nohup`): it flushes its log, writes `Received SIGTERM, stopping.` and `Cranky stopped.`, and exits with status 0. A bar a script has frozen is ended by SIGKILL 3 seconds after the first signal, or at once by a second signal sent 500 ms or more after the first, so `pkill`, `systemctl stop` and Ctrl-C still end it (#395).
+
 ### Changed
 
+- `contrib/systemd/cranky.service` and `cranky-uwsm.service` gain `RestartPreventExitStatus=SIGKILL`: a bar force-ended after a stop that did not finish in time is not restarted, and the unit shows as failed. A bar killed by `kill -9` or the kernel's out-of-memory killer is no longer restarted either. A frozen bar that is signalled now dies by SIGKILL, not by the signal sent (#395).
 - The log moved from `$XDG_CACHE_HOME/cranky/cranky.log.<date>` (`~/.cache/cranky`) to `$XDG_STATE_HOME/cranky/<instance>/cranky.log.<date>` (`~/.local/state/cranky/<instance>/`), so each instance has its own log, clearing the cache no longer erases it, and only the newest 30 files are kept. The folders are private to you (mode 0700); when one cannot be made, the bar logs to stdout alone and warns on stderr. `cranky config paths` shows the folder as `state dir` (`state_dir` in JSON). The old files in the cache folder are not touched: you can delete them (#394).
 
 - **Breaking:** a bar started without `--instance` or `CRANKY_INSTANCE` is the instance `default`, no longer the one named by `$WAYLAND_DISPLAY`: its control socket is `$XDG_RUNTIME_DIR/cranky/default.sock`, and a command with no name reaches it whatever the session. A second session sets `CRANKY_INSTANCE`. `.` and `..` are refused as instance names. A package upgrade does not restart the user service, so a bar started before the upgrade still owns `<display>.sock` and the new client finds no bar: restart it after upgrading (`systemctl --user restart cranky`, or log out) (#393).

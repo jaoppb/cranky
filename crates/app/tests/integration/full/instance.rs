@@ -33,5 +33,5 @@ async fn refuses_a_second_unnamed_bar() -> Outcome {
     )?;
     app.until_bar_shows(super::PROBE, super::probe_height()?)
         .await?;
-    app.stop().await
+    app.stop_cleanly().await
 }

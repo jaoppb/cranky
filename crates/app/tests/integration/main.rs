@@ -12,7 +12,8 @@
 //! - [`app`]: the real `cranky` binary, run on the sandbox's compositor with a configuration the
 //!   case writes (a root module that is a Lua script of its own). Waiting for its first frame is a
 //!   bounded poll of `grim` screenshots until the module's colour is on screen, never a sleep.
-//!   It has no shutdown to ask for, so [`app::RunningApp::stop`] sends SIGTERM.
+//!   [`app::RunningApp::stop_cleanly`] sends SIGTERM and fails unless the bar exits with status 0,
+//!   and [`app::RunningApp::logged_on_disk`] reads the log file the bar flushed on its way out.
 //! - [`input`]: a virtual pointer and keyboard. The sandbox has no input device, so its seat has
 //!   neither, and `swaymsg` and `wtype` cannot reach a client through it; these devices must exist
 //!   before the clients that are to receive input connect.

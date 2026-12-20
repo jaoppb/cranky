@@ -5,6 +5,7 @@ mod channels;
 mod control;
 mod error;
 mod secondary;
+mod shutdown;
 mod tracing_setup;
 mod watchers;
 
@@ -27,10 +28,12 @@ use cranky_render::vdom::domain::UiCommand;
 use cranky_wayland::adapters::wayland::WaylandAdapter;
 pub use error::BootError;
 use secondary::init_secondary_adapters;
+use shutdown::StopSignal;
 use std::io::Write;
 use std::sync::Arc;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 use tracing::{error, info, info_span};
+use tracing_appender::non_blocking::WorkerGuard;
 use tracing_setup::init_tracing;
 use watchers::start_file_watchers;
 
@@ -44,6 +47,11 @@ type BarApp = CrankyApp<
     mpsc::Sender<UiCommand>,
     crate::app::registry::WatchLayoutSender,
 >;
+
+/// A step of the bar still to run. It is boxed because the watchers it holds across its awaits are
+/// not `Send`, which `clippy::future_not_send` rejects of an `async fn` or an `impl Future`, and
+/// because the future is large.
+type BootFuture<'a> = std::pin::Pin<Box<dyn Future<Output = Result<(), BootError>> + 'a>>;
 
 /// Parses the command line, then runs its command: the bar, on a single-threaded Tokio runtime
 /// until the application loop exits.
@@ -109,17 +117,29 @@ fn run_instances(cli: &Cli, format: Format) -> Result<(), BootError> {
     print_output(&render_instances(&instances, format))
 }
 
-/// Runs the bar with the environment the command line `cli` adjusts.
+/// Runs the bar with the environment the command line `cli` adjusts, until it fails or a stop
+/// signal asks it to go.
 ///
 /// # Errors
 ///
-/// Returns a [`BootError`] on the failures [`run`] lists.
+/// Returns a [`BootError`] on the failures [`run`] lists, or [`BootError::Signals`] when the stop
+/// signals cannot be handled.
 fn run_bar(cli: &Cli) -> Result<(), BootError> {
-    block_on_then_detach(build_runtime()?, async {
+    // First, so a signal during boot is handled and a frozen bar still dies on its deadline.
+    let stop = shutdown::install()?;
+    block_on_then_detach(build_runtime()?, run_until_stopped(cli, stop))
+}
+
+/// Starts the logs, runs the bar until it ends or `stop` resolves, and logs how it ended.
+///
+/// Its last act is the shutdown point: the log guard is dropped right after the last line, which
+/// flushes the file. A stop on a signal is a success.
+fn run_until_stopped(cli: &Cli, stop: oneshot::Receiver<StopSignal>) -> BootFuture<'_> {
+    Box::pin(async move {
         let env_adapter = cranky_env::adapters::OsEnvironmentAdapter;
         let app_env = Arc::new(cli.apply(env_adapter.read_environment()?)?);
 
-        let _guard = init_tracing(&app_env);
+        let guard = init_tracing(&app_env);
 
         let main_span = info_span!("cranky_main");
         let _main_enter = main_span.enter();
@@ -127,39 +147,106 @@ fn run_bar(cli: &Cli) -> Result<(), BootError> {
         info!("Starting Cranky bar (Hexagonal + Reactive)...");
 
         // What fails from here on is logged, so `cranky.log` keeps it when stderr goes nowhere.
-        let outcome = async {
-            // 1. Initial configuration and Core Hub
-            let (config_adapter, hub) = load_config(&app_env)?;
-
-            // Take the instance name before touching Wayland, so a second bar on the same name
-            // fails here, and starts serving once the application is built.
-            let control_endpoint = control::claim_instance(&app_env)?;
-
-            // 2. Initialize Wayland and Core App
-            let (wayland_adapter, mut app, system_tx) = build_core(&hub, &app_env)?;
-
-            // 3. Initialize secondary adapters, and wire the supervisor in for
-            // later on-demand starts triggered by a lazily-spawned module. It
-            // reads its `[metrics]` settings from the hub, which still holds the
-            // initial configuration: the config watcher starts below.
-            let (bus, adapter_supervisor) =
-                init_secondary_adapters(&hub, &app_env, &app.active_signals()).await;
-            app.set_adapter_supervisor(adapter_supervisor);
-            app.set_control(control::serve(control_endpoint));
-
-            let _config_watcher = config_adapter.watch(hub.config_tx())?;
-            let _file_watchers = start_file_watchers(&app_env, system_tx)?;
-
-            // 5. Start the Core App Orchestrator
-            info!("Cranky started successfully.");
-            app.run(wayland_adapter, bus).await?;
-
-            Ok(())
-        }
-        .await;
-        log_boot_failure(&outcome);
+        let outcome = until_stopped(boot(&app_env), stop).await;
+        shutdown_point(&outcome, guard);
         outcome
     })
+}
+
+/// What the bar does last: logs the failure of `outcome` if any, then the closing line, then drops
+/// the log `guard`, which flushes the file.
+fn shutdown_point(outcome: &Result<(), BootError>, guard: Option<WorkerGuard>) {
+    log_boot_failure(outcome);
+    log_stopped();
+    drop(guard);
+}
+
+/// Runs `boot` until it ends, or until `stop` resolves with a signal, which is logged and ends
+/// the bar with success; `boot` is dropped then, wherever it was awaiting.
+///
+/// A `stop` whose sender went away never resolves: the signal thread dying is not a stop.
+async fn until_stopped(
+    boot: impl Future<Output = Result<(), BootError>>,
+    stop: oneshot::Receiver<StopSignal>,
+) -> Result<(), BootError> {
+    tokio::select! {
+        outcome = boot => outcome,
+        signal = stop_requested(stop) => {
+            log_signal(signal);
+            Ok(())
+        }
+    }
+}
+
+/// The signal that asks the bar to stop; pending forever when the signal thread is gone.
+async fn stop_requested(stop: oneshot::Receiver<StopSignal>) -> StopSignal {
+    match stop.await {
+        Ok(signal) => signal,
+        Err(_) => std::future::pending().await,
+    }
+}
+
+/// Loads the configuration, builds the core and runs the application loop.
+fn boot(app_env: &Arc<AppEnvironment>) -> BootFuture<'_> {
+    Box::pin(async move {
+        // 1. Initial configuration and Core Hub
+        let (config_adapter, hub) = load_config(app_env)?;
+
+        // Take the instance name before touching Wayland, so a second bar on the same name
+        // fails here, and starts serving once the application is built.
+        let control_endpoint = control::claim_instance(app_env)?;
+
+        // 2. Initialize Wayland and Core App
+        let (wayland_adapter, mut app, system_tx) = build_core(&hub, app_env)?;
+
+        // 3. Secondary adapters and the supervisor.
+        let bus = wire_secondary(&mut app, &hub, app_env).await;
+        app.set_control(control::serve(control_endpoint));
+
+        let _config_watcher = config_adapter.watch(hub.config_tx())?;
+        let _file_watchers = start_file_watchers(app_env, system_tx)?;
+
+        // 5. Start the Core App Orchestrator
+        log_started();
+        app.run(wayland_adapter, bus).await?;
+
+        Ok(())
+    })
+}
+
+/// Initializes the secondary adapters, and wires the supervisor into `app` for later on-demand
+/// starts triggered by a lazily-spawned module. It reads its `[metrics]` settings from the hub,
+/// which still holds the initial configuration: the config watcher starts after.
+async fn wire_secondary(
+    app: &mut BarApp,
+    hub: &Arc<SignalHub>,
+    app_env: &Arc<AppEnvironment>,
+) -> crate::app::state::BusAdapters<cranky_systray::adapters::SniAdapter> {
+    let (bus, adapter_supervisor) =
+        init_secondary_adapters(hub, app_env, &app.active_signals()).await;
+    app.set_adapter_supervisor(adapter_supervisor);
+    bus
+}
+
+/// Logs that the bar is up, at info level under the `cranky::app::bootstrap` target.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_started() {
+    info!("Cranky started successfully.");
+}
+
+/// Logs the signal that stops the bar, at info level under the `cranky::app::bootstrap` target.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_signal(signal: StopSignal) {
+    info!("Received {}, stopping.", signal.name());
+}
+
+/// Logs the last line of the bar, at info level under the `cranky::app::bootstrap` target.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_stopped() {
+    info!("Cranky stopped.");
 }
 
 /// Logs the boot failure `outcome` holds, if any, with its causes, so `cranky.log` keeps it when
@@ -380,6 +467,57 @@ mod tests {
             check_result(&broken),
             Err(BootError::Check { problems: 1 })
         ));
+    }
+
+    /// Starts a blocking task that ends only when `blocked` is released.
+    async fn start_blocked(blocked: std::sync::mpsc::Receiver<()>) {
+        tokio::runtime::Handle::current().spawn_blocking(move || blocked.recv());
+        tokio::task::yield_now().await;
+    }
+
+    #[test]
+    fn test_the_runtime_ends_without_waiting_for_a_blocking_task_that_never_ends() {
+        let runtime = build_runtime().unwrap();
+        let (release, blocked) = std::sync::mpsc::channel::<()>();
+        let (done_tx, done) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            block_on_then_detach(runtime, start_blocked(blocked));
+            done_tx.send(()).unwrap();
+        });
+
+        let returned = done.recv_timeout(std::time::Duration::from_secs(5));
+
+        release.send(()).unwrap();
+        assert!(
+            returned.is_ok(),
+            "block_on_then_detach waited for the blocking task"
+        );
+    }
+
+    #[test]
+    fn test_a_stop_ends_a_bar_that_would_never_end_with_success() {
+        let (stop_tx, stop_rx) = oneshot::channel();
+        stop_tx.send(StopSignal::Term).unwrap();
+
+        let outcome = cranky_test_utils::block_on(until_stopped(
+            std::future::pending::<Result<(), BootError>>(),
+            stop_rx,
+        ));
+
+        assert!(outcome.is_ok());
+    }
+
+    #[test]
+    fn test_a_signal_thread_that_went_away_is_not_a_stop() {
+        let (stop_tx, stop_rx) = oneshot::channel();
+        drop(stop_tx);
+
+        let outcome = cranky_test_utils::block_on(until_stopped(
+            std::future::ready(Err(BootError::Signals(std::io::Error::other("boot ended")))),
+            stop_rx,
+        ));
+
+        assert!(matches!(outcome, Err(BootError::Signals(_))));
     }
 
     #[test]
