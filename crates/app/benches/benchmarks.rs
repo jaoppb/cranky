@@ -17,6 +17,7 @@ use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_images::ports::NoImages;
 use cranky_module_runtime::domain::render_pipeline::{DiffInput, LayoutContext, RenderPipeline};
+use cranky_module_runtime::domain::{ModuleStats, StatsKey, StatsTable};
 use cranky_module_runtime::ports::{
     AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext, ScriptArgs,
 };
@@ -762,13 +763,19 @@ struct PassBench {
     child_errors: HashMap<cranky_primitives::ModuleKey, String>,
 }
 
+/// The entry of a table a module's passes are counted in, as the registry hands it to a module.
+fn stats_entry() -> std::sync::Arc<ModuleStats> {
+    let key = cranky_primitives::ModuleKey::from_name(cranky_primitives::BarName::main(), "bench");
+    StatsTable::default().entry(&StatsKey::from(&key))
+}
+
 impl PassBench {
     fn new() -> Self {
         Self {
             fixture: PipelineFixture::new(),
             canvas_factory: TinySkiaCanvasFactory::new(),
             engines: LayoutEngines::default(),
-            pipeline: RenderPipeline::new(),
+            pipeline: RenderPipeline::new().with_stats(stats_entry()),
             child_errors: HashMap::new(),
         }
     }
