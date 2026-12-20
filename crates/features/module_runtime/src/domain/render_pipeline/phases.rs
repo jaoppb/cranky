@@ -4,9 +4,10 @@
 //! layout, the paint phase paints a laid-out tree into a buffer of physical pixels at the
 //! monitor's scale, and the measurer also answers embedded child modules' sizes.
 use super::context::{DiffInput, PipelineDiff};
+use super::pass_log::PassSite;
 use super::pipeline::RenderPipeline;
 use crate::domain::Change;
-use crate::domain::stats::{PassTimings, Segment};
+use crate::domain::stats::{PassEnd, PassTimings, Segment};
 use crate::ports::{AnyModulePort, RenderContext};
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_canvas::ports::draw::PaintTarget;
@@ -43,6 +44,7 @@ pub(crate) fn diff_pipeline(
     if !diff.vdom_dirty() && !diff.bounds_changed() && !diff.child_sizes_changed() {
         pipeline.stats().record_skipped(monitor_id, &timings);
         log_render_skipped(monitor_id);
+        PassSite::new(pipeline.label(), monitor_id).log(&timings, PassEnd::Skipped);
         return None;
     }
     Some(PipelineDiff { timings, ..diff })

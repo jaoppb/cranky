@@ -14,6 +14,7 @@ mod monitor_focus;
 mod outcome;
 mod outcome_events;
 mod pointer_routing;
+mod refresh_stats;
 mod render_all;
 mod render_scale;
 mod resume;

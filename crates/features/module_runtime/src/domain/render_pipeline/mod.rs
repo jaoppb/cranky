@@ -4,6 +4,7 @@ pub mod context;
 pub mod floating_phase;
 pub mod layout_phase;
 pub mod outcome;
+mod pass_log;
 pub mod phases;
 pub mod pipeline;
 #[cfg(test)]

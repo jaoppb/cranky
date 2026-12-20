@@ -278,3 +278,54 @@ fn a_pipeline_made_with_no_entry_counts_into_a_private_one() {
     pass(&mut pipeline, &TestModulePort::new(text("a")), None);
     assert_eq!(row(pipeline.stats(), "DP-1").renders(), 1);
 }
+
+/// The debug lines of the passes of `port` on `DP-1`, one pass each of `bounds`.
+fn debug_lines(port: &TestModulePort, bounds: &[Option<Rect>]) -> Vec<String> {
+    let mut pipeline = RenderPipeline::new().with_label(Some("main/clock".to_string()));
+    let logs = cranky_test_utils::capture_logs(|| {
+        for bounds in bounds {
+            pass(&mut pipeline, port, *bounds);
+        }
+    });
+    logs.lines()
+        .filter(|line| line.contains("DEBUG"))
+        .map(str::to_string)
+        .collect()
+}
+
+#[test]
+fn a_painted_render_logs_one_line_with_four_durations() {
+    let lines = debug_lines(&TestModulePort::new(text("a")), &[Some(bounds(20))]);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    let line = &lines[0];
+    assert!(line.contains("rendered"), "{line}");
+    assert!(line.contains("module=\"main/clock\""), "{line}");
+    assert!(line.contains("monitor=DP-1"), "{line}");
+    for stage in ["script_us=", "diff_us=", "layout_us=", "paint_us="] {
+        assert!(line.contains(stage), "{stage} in {line}");
+    }
+}
+
+#[test]
+fn a_render_that_painted_nothing_logs_three_durations() {
+    let lines = debug_lines(&TestModulePort::new(text("a")), &[None]);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains("layout_us="), "{}", lines[0]);
+    assert!(!lines[0].contains("paint_us="), "{}", lines[0]);
+}
+
+#[test]
+fn a_skipped_render_logs_one_line_with_two_durations() {
+    let lines = debug_lines(&TestModulePort::new(text("a")), &[None, None]);
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    let line = &lines[1];
+    assert!(line.contains("render skipped"), "{line}");
+    assert!(
+        line.contains("script_us=") && line.contains("diff_us="),
+        "{line}"
+    );
+    assert!(
+        !line.contains("layout_us=") && !line.contains("paint_us="),
+        "{line}"
+    );
+}

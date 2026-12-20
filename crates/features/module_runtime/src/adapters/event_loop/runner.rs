@@ -3,6 +3,7 @@
 use super::dispatch::{Embedding, discover_monitors};
 use super::process_watch::WatchRelease;
 use crate::application::ModuleContext;
+use crate::domain::stats::StatsKey;
 use crate::domain::{PointerHandler, RenderPipeline, RenderServices};
 use crate::ports::{AnyModulePort, LayoutEventSender};
 use cranky_canvas::ports::canvas::CanvasFactory;
@@ -82,7 +83,9 @@ impl<
         ctx: ModuleContext<LS, DS, US>,
         services: RenderServices<F>,
     ) -> Self {
-        let render_pipeline = RenderPipeline::new().with_stats(Arc::clone(ctx.stats()));
+        let render_pipeline = RenderPipeline::new()
+            .with_stats(Arc::clone(ctx.stats()))
+            .with_label(ctx.key().map(|key| StatsKey::from(key).to_string()));
         Self {
             port,
             ctx,
@@ -170,6 +173,7 @@ impl<
 
     /// Refreshes the script for `sigs`, then sends the bar commands it queued.
     pub(super) fn refresh_port(&mut self, sigs: &[SignalKind]) {
+        self.ctx.stats().record_refresh(sigs);
         self.port.refresh(self.ctx.hub(), sigs);
         self.send_bar_commands();
     }
