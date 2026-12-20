@@ -2,7 +2,7 @@
 
 The rules for anyone, agent or human, who changes Cranky. [`CONTRIBUTING.md`](CONTRIBUTING.md) is the procedure (setting up, filing an issue, opening a pull request, releasing); the rules it relies on are stated here, once.
 
-Cranky is a modular Wayland bar for Hyprland. Rust 2024 edition, single binary (`crates/app/src/main.rs`) + library (`crates/app/src/lib.rs`). The repository is a Cargo workspace with a virtual root (no package of its own): the `cranky` package in `crates/app`, one crate per feature under `crates/features/` (`render`, `control`, `metrics`, `mpris`, `systray`, `workspaces`, `module_runtime`), one per adapter under `crates/adapters/` (`scripting`, `wayland`) and one per shared unit under `crates/shared/` (`primitives`, `env`, `embedded`, `assets`, `images`, `dbus`, `config`, `canvas`, `events`, `time`, `unsafe` and the `test-utils` helpers). `cargo build` and `cargo run` at the root build and run the `cranky` binary (`default-members`), and cargo commands that must cover everything take `--workspace` (the `just` recipes already do).
+Cranky is a modular Wayland bar for Hyprland. Rust 2024 edition, single binary (`crates/app/src/main.rs`) + library (`crates/app/src/lib.rs`). The repository is a Cargo workspace with a virtual root (no package of its own): the `cranky` package in `crates/app`, one crate per feature under `crates/features/` (`render`, `control`, `metrics`, `mpris`, `systray`, `workspaces`, `module_runtime`), one per adapter under `crates/adapters/` (`scripting`, `wayland`) and one per shared unit under `crates/shared/` (`primitives`, `env`, `fs`, `embedded`, `assets`, `images`, `dbus`, `config`, `canvas`, `events`, `time`, `unsafe` and the `test-utils` helpers). `cargo build` and `cargo run` at the root build and run the `cranky` binary (`default-members`), and cargo commands that must cover everything take `--workspace` (the `just` recipes already do).
 
 ## Conventions
 
@@ -76,7 +76,7 @@ crates/adapters/  the display server and the scripting engines: scripting, wayla
 crates/features/  vertical slices, each with domain/ ports/ adapters/ (render is the virtual
                   DOM, its styling and its layout, one unit)
 crates/shared/    cross-cutting infra, one crate per unit: assets, canvas, config, dbus,
-                  embedded, env, events, images, primitives, time, unsafe, test-utils
+                  embedded, env, events, fs, images, primitives, time, unsafe, test-utils
 ```
 
 Each feature and shared unit repeats the same shape: `domain/` (pure logic and value types), `ports/` (traits), `adapters/` (concrete impls wrapping a crate — taffy, lightningcss, tiny-skia, zbus, mlua, rhai, wayland-client).

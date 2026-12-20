@@ -231,7 +231,7 @@ mod tests {
     fn test_real_provider_paths() {
         let app_env = std::sync::Arc::new(cranky_env::domain::AppEnvironment::new(
             cranky_env::domain::BaseDirectories::new(cranky_env::domain::XdgDirs::new(
-                cranky_env::domain::XdgCacheHome::new(std::path::PathBuf::from("/")),
+                cranky_env::domain::XdgStateHome::new(std::path::PathBuf::from("/")),
                 cranky_env::domain::CrankyConfigDir::new(std::path::PathBuf::from(
                     "/.config/cranky",
                 )),

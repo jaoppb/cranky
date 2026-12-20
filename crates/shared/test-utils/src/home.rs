@@ -91,7 +91,7 @@ fn build_env(
 ) -> cranky_env::domain::AppEnvironment {
     cranky_env::domain::AppEnvironment::new(
         cranky_env::domain::BaseDirectories::new(cranky_env::domain::XdgDirs::new(
-            cranky_env::domain::XdgCacheHome::new(home.join("cache")),
+            cranky_env::domain::XdgStateHome::new(home.join("state")),
             cranky_env::domain::CrankyConfigDir::new(config.to_path_buf()),
             cranky_env::domain::XdgRuntimeDir::new(home.join("runtime")),
         )),

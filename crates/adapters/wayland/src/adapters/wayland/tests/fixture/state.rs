@@ -4,7 +4,7 @@ use super::Fake;
 use crate::adapters::wayland::state::WaylandState;
 use cranky_config::domain::{Config, PopupConfig, PopupEmbed};
 use cranky_env::domain::{
-    AppEnvironment, BaseDirectories, CrankyConfigDir, RustLog, XdgCacheHome, XdgDirs, XdgRuntimeDir,
+    AppEnvironment, BaseDirectories, CrankyConfigDir, RustLog, XdgDirs, XdgRuntimeDir, XdgStateHome,
 };
 use cranky_events::signals::SignalHub;
 use std::path::PathBuf;
@@ -47,7 +47,7 @@ pub fn environment_with_runtime_dir(runtime_dir: PathBuf) -> Arc<AppEnvironment>
     let tmp = || PathBuf::from("/tmp");
     Arc::new(AppEnvironment::new(
         BaseDirectories::new(XdgDirs::new(
-            XdgCacheHome::new(tmp()),
+            XdgStateHome::new(tmp()),
             CrankyConfigDir::new(tmp()),
             XdgRuntimeDir::new(runtime_dir),
         )),

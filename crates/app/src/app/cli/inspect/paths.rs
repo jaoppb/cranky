@@ -95,12 +95,13 @@ impl Line {
     }
 }
 
-/// The resolved config file, config directory and assets directory, as `format` says.
+/// The resolved config file, config directory, assets directory and instance state directory, as `format` says.
 pub(super) fn render(env: &AppEnvironment, origins: &PathOrigins, format: Format) -> String {
     let lines = [
         ("config_file", config_file(env, origins)),
         ("config_dir", config_dir(env)),
         ("assets_dir", assets_dir(origins)),
+        ("state_dir", state_dir(env)),
     ];
     match format {
         Format::Json => {
@@ -137,4 +138,8 @@ fn assets_dir(origins: &PathOrigins) -> Line {
         .map_or_else(Line::assets_unset, |(path, origin)| {
             Line::dir("assets dir", path, *origin)
         })
+}
+
+fn state_dir(env: &AppEnvironment) -> Line {
+    Line::dir("state dir", &env.state_dir(), Origin::Instance)
 }

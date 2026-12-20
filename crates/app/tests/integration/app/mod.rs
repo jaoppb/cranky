@@ -25,6 +25,7 @@ impl RunningApp {
         let file = std::fs::File::create(&log).context("create the app log")?;
         let process = Command::new(env!("CARGO_BIN_EXE_cranky"))
             .env("XDG_CONFIG_HOME", config.home())
+            .env("XDG_STATE_HOME", config.home().join("state"))
             .stdin(Stdio::null())
             .stdout(file.try_clone().context("share the app log")?)
             .stderr(file)

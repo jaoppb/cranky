@@ -27,17 +27,28 @@ impl HomeDir {
     }
 }
 
-/// `$XDG_CACHE_HOME`, or `~/.cache` when unset; the log files are written under it.
+/// `$XDG_STATE_HOME`, or `~/.local/state` when it is unset, empty or not an absolute path, as the
+/// XDG Base Directory specification requires; the logs of each instance are kept under it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct XdgCacheHome(PathBuf);
-impl XdgCacheHome {
+pub struct XdgStateHome(PathBuf);
+impl XdgStateHome {
     /// Wraps the path as resolved; it is not checked to exist.
     #[must_use]
     pub const fn new(path: PathBuf) -> Self {
         Self(path)
     }
 
-    /// The directory the cache and the log files live under.
+    /// Resolves the directory from the value of `$XDG_STATE_HOME` (`None` when unset) and the
+    /// home directory.
+    #[must_use]
+    pub fn resolve(xdg_state_home: Option<&str>, home: &HomeDir) -> Self {
+        let xdg = xdg_state_home
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute());
+        Self(xdg.unwrap_or_else(|| home.as_path().join(".local").join("state")))
+    }
+
+    /// The directory the state of every instance lives under.
     #[must_use]
     pub const fn as_path(&self) -> &PathBuf {
         &self.0
@@ -93,5 +104,32 @@ impl HyprlandInstanceSignature {
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn home() -> HomeDir {
+        HomeDir::new(PathBuf::from("/home/someone"))
+    }
+
+    #[test]
+    fn test_an_absolute_state_home_is_used() {
+        let state = XdgStateHome::resolve(Some("/data/state"), &home());
+        assert_eq!(state.as_path(), &PathBuf::from("/data/state"));
+    }
+
+    #[test]
+    fn test_an_unset_empty_or_relative_state_home_falls_back_to_local_state() {
+        for value in [None, Some(""), Some("state")] {
+            let state = XdgStateHome::resolve(value, &home());
+            assert_eq!(
+                state.as_path(),
+                &PathBuf::from("/home/someone/.local/state"),
+                "{value:?}"
+            );
+        }
     }
 }

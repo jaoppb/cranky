@@ -16,6 +16,7 @@ async fn refuses_a_second_unnamed_bar() -> Outcome {
     let (_devices, config, mut app) = super::started().await?;
     let second = Command::new(env!("CARGO_BIN_EXE_cranky"))
         .env("XDG_CONFIG_HOME", config.home())
+        .env("XDG_STATE_HOME", config.home().join("state"))
         .stdin(Stdio::null())
         .output()
         .await

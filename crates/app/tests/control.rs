@@ -39,6 +39,7 @@ impl Runtime {
             .env("HOME", &self.0)
             .env("XDG_RUNTIME_DIR", &self.0)
             .env("XDG_CONFIG_HOME", self.0.join("config"))
+            .env("XDG_STATE_HOME", self.0.join("state"))
             .output()
             .unwrap()
     }
@@ -52,6 +53,7 @@ impl Runtime {
             .env("HOME", &self.0)
             .env("XDG_RUNTIME_DIR", &self.0)
             .env("XDG_CONFIG_HOME", self.0.join("config"))
+            .env("XDG_STATE_HOME", self.0.join("state"))
             .env("WAYLAND_DISPLAY", display)
             .output()
             .unwrap()

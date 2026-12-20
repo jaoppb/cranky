@@ -208,7 +208,7 @@ mod tests {
     fn test_env() -> Arc<AppEnvironment> {
         Arc::new(AppEnvironment::new(
             cranky_env::domain::BaseDirectories::new(cranky_env::domain::XdgDirs::new(
-                cranky_env::domain::XdgCacheHome::new(std::path::PathBuf::from("/tmp")),
+                cranky_env::domain::XdgStateHome::new(std::path::PathBuf::from("/tmp")),
                 cranky_env::domain::CrankyConfigDir::new(std::path::PathBuf::from(
                     "/tmp/.config/cranky",
                 )),

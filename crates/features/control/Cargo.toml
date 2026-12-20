@@ -17,6 +17,7 @@ workspace = true
 
 [dependencies]
 cranky-env = { path = "../../shared/env" }
+cranky-fs = { path = "../../shared/fs" }
 tokio.workspace = true
 thiserror.workspace = true
 serde.workspace = true

@@ -1,17 +1,17 @@
 //! The environment the app runs in, bundled once at startup.
 use super::{
     AssetsDir, ConfigFile, CrankyConfigDir, HyprlandInstanceSignature, InstanceName, RustLog,
-    XdgCacheHome, XdgRuntimeDir,
+    XdgRuntimeDir, XdgStateHome,
 };
 use std::path::PathBuf;
 
-/// The directories derived from the XDG variables: cache, cranky config and runtime.
+/// The directories derived from the XDG variables: state, cranky config and runtime.
 ///
 /// Unlike the other two, `config` is the `cranky` subdirectory of the config base, not
 /// `$XDG_CONFIG_HOME` itself.
 #[derive(Debug)]
 pub struct XdgDirs {
-    cache: XdgCacheHome,
+    state: XdgStateHome,
     config: CrankyConfigDir,
     runtime: XdgRuntimeDir,
 }
@@ -19,9 +19,9 @@ pub struct XdgDirs {
 impl XdgDirs {
     /// Bundles the three directories as already resolved.
     #[must_use]
-    pub const fn new(cache: XdgCacheHome, config: CrankyConfigDir, runtime: XdgRuntimeDir) -> Self {
+    pub const fn new(state: XdgStateHome, config: CrankyConfigDir, runtime: XdgRuntimeDir) -> Self {
         Self {
-            cache,
+            state,
             config,
             runtime,
         }
@@ -117,10 +117,23 @@ impl AppEnvironment {
         self.instance.clone().unwrap_or_else(InstanceName::unnamed)
     }
 
-    /// Where the cache and the log files are kept.
+    /// Where the state of every instance is kept.
     #[must_use]
-    pub const fn xdg_cache_home(&self) -> &XdgCacheHome {
-        &self.directories.xdg.cache
+    pub const fn xdg_state_home(&self) -> &XdgStateHome {
+        &self.directories.xdg.state
+    }
+
+    /// The folder that holds the state directory of every instance: `cranky` under the state home.
+    #[must_use]
+    pub fn state_root(&self) -> PathBuf {
+        self.xdg_state_home().as_path().join("cranky")
+    }
+
+    /// Where this instance keeps what it writes (logs, and later stats and crash reports): its
+    /// name under [`state_root`](Self::state_root). Nothing is created.
+    #[must_use]
+    pub fn state_dir(&self) -> PathBuf {
+        self.state_root().join(self.instance().as_str())
     }
 
     /// The resolved directory of the user's configuration, modules and styles.
@@ -157,7 +170,7 @@ mod tests {
     fn test_app_environment_keeps_each_value_in_its_place() {
         let env = AppEnvironment::new(
             BaseDirectories::new(XdgDirs::new(
-                XdgCacheHome::new(PathBuf::from("/var/cache/someone")),
+                XdgStateHome::new(PathBuf::from("/var/state/someone")),
                 CrankyConfigDir::new(PathBuf::from("/etc/someone/cranky")),
                 XdgRuntimeDir::new(PathBuf::from("/run/user/1000")),
             )),
@@ -165,8 +178,8 @@ mod tests {
             Some(HyprlandInstanceSignature::new("abc123".to_string())),
         );
         assert_eq!(
-            env.xdg_cache_home().as_path(),
-            Path::new("/var/cache/someone")
+            env.xdg_state_home().as_path(),
+            Path::new("/var/state/someone")
         );
         assert_eq!(env.config_dir().as_path(), Path::new("/etc/someone/cranky"));
         assert_eq!(env.xdg_runtime_dir().as_path(), Path::new("/run/user/1000"));
@@ -178,10 +191,19 @@ mod tests {
         );
     }
 
+    #[test]
+    fn test_each_instance_has_its_own_state_dir_under_cranky() {
+        let default = plain_env();
+        let dev = plain_env().with_instance(InstanceName::parse("dev").unwrap());
+        assert_eq!(default.state_root(), Path::new("/state/cranky"));
+        assert_eq!(default.state_dir(), Path::new("/state/cranky/default"));
+        assert_eq!(dev.state_dir(), Path::new("/state/cranky/dev"));
+    }
+
     fn plain_env() -> AppEnvironment {
         AppEnvironment::new(
             BaseDirectories::new(XdgDirs::new(
-                XdgCacheHome::new(PathBuf::from("/cache")),
+                XdgStateHome::new(PathBuf::from("/state")),
                 CrankyConfigDir::new(PathBuf::from("/cfg/cranky")),
                 XdgRuntimeDir::new(PathBuf::from("/run")),
             )),
