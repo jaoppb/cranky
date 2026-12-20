@@ -1,11 +1,11 @@
 //! Implementations of the environment port.
 //!
-//! Reads `HOME`, `XDG_CACHE_HOME`, `XDG_CONFIG_HOME`, `XDG_RUNTIME_DIR`, `RUST_LOG`,
+//! Reads `HOME`, `XDG_STATE_HOME`, `XDG_CONFIG_HOME`, `XDG_RUNTIME_DIR`, `RUST_LOG`,
 //! and `HYPRLAND_INSTANCE_SIGNATURE` from the process environment, with
 //! fallbacks for the optional ones.
 use crate::domain::{
     AppEnvironment, BaseDirectories, CrankyConfigDir, HomeDir, HyprlandInstanceSignature, RustLog,
-    XdgCacheHome, XdgDirs, XdgRuntimeDir,
+    XdgDirs, XdgRuntimeDir, XdgStateHome,
 };
 use crate::ports::{EnvironmentError, EnvironmentPort};
 use std::env;
@@ -35,10 +35,9 @@ impl EnvironmentPort for OsEnvironmentAdapter {
             env::var("HOME").map_err(|_| EnvironmentError::MissingVariable("HOME".to_string()))?;
         let home_path = PathBuf::from(&home);
 
-        let xdg_cache_home =
-            env::var("XDG_CACHE_HOME").map_or_else(|_| home_path.join(".cache"), PathBuf::from);
-
         let home_dir = HomeDir::new(home_path);
+        let xdg_state_home =
+            XdgStateHome::resolve(env::var("XDG_STATE_HOME").ok().as_deref(), &home_dir);
         let config_dir =
             CrankyConfigDir::resolve(env::var("XDG_CONFIG_HOME").ok().as_deref(), &home_dir);
 
@@ -51,7 +50,7 @@ impl EnvironmentPort for OsEnvironmentAdapter {
 
         Ok(AppEnvironment::new(
             BaseDirectories::new(XdgDirs::new(
-                XdgCacheHome::new(xdg_cache_home),
+                xdg_state_home,
                 config_dir,
                 XdgRuntimeDir::new(PathBuf::from(xdg_runtime_dir)),
             )),

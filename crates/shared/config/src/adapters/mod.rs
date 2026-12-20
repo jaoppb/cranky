@@ -271,7 +271,7 @@ mod tests {
     fn test_config_adapter_new() {
         let app_env = std::sync::Arc::new(cranky_env::domain::AppEnvironment::new(
             cranky_env::domain::BaseDirectories::new(cranky_env::domain::XdgDirs::new(
-                cranky_env::domain::XdgCacheHome::new(std::path::PathBuf::from("/tmp")),
+                cranky_env::domain::XdgStateHome::new(std::path::PathBuf::from("/tmp")),
                 cranky_env::domain::CrankyConfigDir::new(std::path::PathBuf::from(
                     "/tmp/elsewhere/cranky",
                 )),

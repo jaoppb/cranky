@@ -5,7 +5,7 @@ use super::sway::{Rgb, Screenshot};
 use crate::support::{Context, Outcome, within};
 use cranky_config::domain::Config;
 use cranky_env::domain::{
-    AppEnvironment, BaseDirectories, CrankyConfigDir, RustLog, XdgCacheHome, XdgDirs, XdgRuntimeDir,
+    AppEnvironment, BaseDirectories, CrankyConfigDir, RustLog, XdgDirs, XdgRuntimeDir, XdgStateHome,
 };
 use cranky_events::core::PointerMessage;
 use cranky_events::signals::SignalHub;
@@ -69,7 +69,7 @@ pub(crate) struct Bar {
 fn environment_at(dir: PathBuf) -> Arc<AppEnvironment> {
     Arc::new(AppEnvironment::new(
         BaseDirectories::new(XdgDirs::new(
-            XdgCacheHome::new(dir.clone()),
+            XdgStateHome::new(dir.clone()),
             CrankyConfigDir::new(dir.join(".config/cranky")),
             XdgRuntimeDir::new(dir),
         )),

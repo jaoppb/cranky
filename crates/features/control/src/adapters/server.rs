@@ -2,10 +2,11 @@
 //! its socket, and the server that hands each client connection to its own task.
 use super::connection::{Channels, converse};
 use super::error::EndpointError;
-use super::paths::{ControlPaths, ensure_private};
+use super::paths::ControlPaths;
 use crate::domain::ControlRequest;
 use crate::messages::ControlEvent;
 use cranky_env::domain::InstanceName;
+use cranky_fs::ensure_private;
 use std::fs::{self, File, OpenOptions, Permissions, TryLockError};
 use std::io::ErrorKind;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};

@@ -1,24 +1,14 @@
 use crate::domain::ErrorReply;
+use cranky_fs::PrivateDirError;
 use std::path::PathBuf;
 use thiserror::Error;
 
 /// Why a bar could not take its control socket.
 #[derive(Error, Debug)]
 pub enum EndpointError {
-    /// The socket directory cannot be created or made private.
-    #[error("cannot prepare the control socket directory {path}: {source}")]
-    Directory {
-        /// The directory.
-        path: PathBuf,
-        /// What went wrong.
-        source: std::io::Error,
-    },
-    /// The socket directory exists but is not a directory, or belongs to someone else.
-    #[error("{path} is not a directory of yours, so cranky will not put its control socket there")]
-    UnsafeDirectory {
-        /// The directory.
-        path: PathBuf,
-    },
+    /// The socket directory cannot be made private to the user.
+    #[error("cannot prepare the control socket directory: {0}")]
+    Directory(#[from] PrivateDirError),
     /// The lock file cannot be opened or locked.
     #[error("cannot lock {path}: {source}")]
     Lock {

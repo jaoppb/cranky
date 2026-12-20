@@ -59,7 +59,7 @@ pub(super) fn config_from(toml: &str) -> Config {
 pub(super) fn env_at(home: &std::path::Path) -> Arc<AppEnvironment> {
     Arc::new(AppEnvironment::new(
         cranky_env::domain::BaseDirectories::new(cranky_env::domain::XdgDirs::new(
-            cranky_env::domain::XdgCacheHome::new(home.to_path_buf()),
+            cranky_env::domain::XdgStateHome::new(home.to_path_buf()),
             cranky_env::domain::CrankyConfigDir::new(home.join(".config/cranky")),
             cranky_env::domain::XdgRuntimeDir::new(home.to_path_buf()),
         )),

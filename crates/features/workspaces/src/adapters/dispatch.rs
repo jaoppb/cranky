@@ -113,11 +113,11 @@ mod tests {
     fn env_with_socket(runtime: &std::path::Path) -> cranky_env::domain::AppEnvironment {
         use cranky_env::domain::{
             AppEnvironment, BaseDirectories, CrankyConfigDir, HyprlandInstanceSignature, RustLog,
-            XdgCacheHome, XdgDirs, XdgRuntimeDir,
+            XdgDirs, XdgRuntimeDir, XdgStateHome,
         };
         AppEnvironment::new(
             BaseDirectories::new(XdgDirs::new(
-                XdgCacheHome::new(runtime.to_path_buf()),
+                XdgStateHome::new(runtime.to_path_buf()),
                 CrankyConfigDir::new(runtime.to_path_buf()),
                 XdgRuntimeDir::new(runtime.to_path_buf()),
             )),

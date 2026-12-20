@@ -216,7 +216,7 @@ fn test_paths_name_the_xdg_origin_of_a_config_dir_taken_from_the_variable() {
     let env = || {
         cranky_env::domain::AppEnvironment::new(
             cranky_env::domain::BaseDirectories::new(cranky_env::domain::XdgDirs::new(
-                cranky_env::domain::XdgCacheHome::new("/cache".into()),
+                cranky_env::domain::XdgStateHome::new("/state".into()),
                 cranky_env::domain::CrankyConfigDir::resolve(
                     Some("/etc/xdg"),
                     &cranky_env::domain::HomeDir::new("/home/x".into()),
@@ -251,7 +251,7 @@ fn test_the_paths_text_names_each_origin_and_flags_missing_paths() {
     );
 
     let lines: Vec<&str> = text.lines().collect();
-    assert_eq!(lines.len(), 3, "{text}");
+    assert_eq!(lines.len(), 4, "{text}");
     assert!(
         lines[0].starts_with("config file") && lines[0].ends_with("(default, missing)"),
         "{text}"
@@ -264,6 +264,27 @@ fn test_the_paths_text_names_each_origin_and_flags_missing_paths() {
         lines[2].starts_with("assets dir") && lines[2].ends_with("(flag, missing)"),
         "{text}"
     );
+    assert!(
+        lines[3].starts_with("state dir") && lines[3].ends_with("(instance, missing)"),
+        "{text}"
+    );
+}
+
+#[test]
+fn test_paths_report_the_state_dir_of_the_instance_without_creating_it() {
+    let home = TestHome::new("inspect-paths-state");
+    let state = home.path().join("state/cranky/dev");
+
+    let document = json(
+        &home,
+        &["--instance", "dev"],
+        Inspect::ConfigPaths(Format::Json),
+    );
+
+    assert_eq!(document["state_dir"]["path"], state.to_str().unwrap());
+    assert_eq!(document["state_dir"]["origin"], "instance");
+    assert_eq!(document["state_dir"]["exists"], false);
+    assert!(!state.exists());
 }
 
 #[test]
@@ -272,7 +293,7 @@ fn test_an_unset_assets_dir_says_the_builtins_come_from_the_binary() {
 
     let text = run(&home, &[], Inspect::ConfigPaths(Format::Text));
 
-    assert!(text.lines().last().unwrap().contains("unset"), "{text}");
+    assert!(text.lines().nth(2).unwrap().contains("unset"), "{text}");
 }
 
 #[test]
@@ -295,16 +316,17 @@ fn test_paths_report_existing_directories_and_files_as_existing() {
     let assets = home.assets_path();
     std::fs::create_dir_all(&assets).unwrap();
     write(&home.config_dir().as_path().join("config.toml"), "");
+    std::fs::create_dir_all(home.path().join("state/cranky/default")).unwrap();
     let args = ["--assets-dir", assets.to_str().unwrap()];
 
     let document = json(&home, &args, Inspect::ConfigPaths(Format::Json));
 
-    for key in ["config_file", "config_dir", "assets_dir"] {
+    for key in ["config_file", "config_dir", "assets_dir", "state_dir"] {
         assert_eq!(document[key]["exists"], true, "{key}");
     }
     let text = run(&home, &args, Inspect::ConfigPaths(Format::Text));
     assert!(!text.contains("missing"), "{text}");
-    assert!(text.lines().last().unwrap().ends_with("(flag)"), "{text}");
+    assert!(text.lines().nth(2).unwrap().ends_with("(flag)"), "{text}");
 }
 
 /// Writes `config.toml` into `home`'s config directory.

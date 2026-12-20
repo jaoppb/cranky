@@ -86,7 +86,7 @@ Three read-only commands show which copy of a module or style sheet the bar woul
 | --- | --- |
 | `cranky module list` | Every module (builtin, in your `modules/` folder or in the assets directory) with its engine, where it loads from and the file. |
 | `cranky style list` | The same for style sheets, without the engine. |
-| `cranky config paths` | The config file, the config directory and the assets directory, each with the rule that picked it and whether it exists. |
+| `cranky config paths` | The config file, the config directory, the assets directory and the state directory of the instance (where its logs go), each with the rule that picked it and whether it exists. |
 
 A module is shown once, as the copy the bar loads when no engine is pinned, in the order of `[resolution]` (see below; by default your override first, then the assets directory, then the binary, trying Lua before Rhai in each place), with a module that pins an `engine` in `[modules.<name>]` resolved for that engine. The text table ends with a `resolution:` line and the JSON has a `resolution` object with `order` and `prefer_engine`. The origin is `user`, `assets_dir` or `embedded`, and `path` is `null` for `embedded`. A script that fails to parse is still listed as the winner; the bar skips it at load time.
 
@@ -98,7 +98,7 @@ A module is shown once, as the copy the bar loads when no engine is pinned, in t
 {"config_file":{"path":"/home/me/.config/cranky/config.toml","origin":"default","exists":true},"config_dir":{"path":"/home/me/.config/cranky","origin":"xdg","exists":true},"assets_dir":{"path":null,"origin":"unset","exists":null}}
 ```
 
-For `config paths`, `origin` is `flag`, `env`, `xdg`, `default` or, for an assets directory nobody gave, `unset` (then `path` and `exists` are `null`). A path that does not exist is reported with `"exists":false` instead of stopping the command, so a wrong `--assets-dir` shows up here. The exit code is 0, or 2 for a usage error.
+For `config paths`, `origin` is `flag`, `env`, `xdg`, `default`, `instance` (the state directory, named after the instance) or, for an assets directory nobody gave, `unset` (then `path` and `exists` are `null`). A path that does not exist is reported with `"exists":false` instead of stopping the command, so a wrong `--assets-dir` shows up here. The exit code is 0, or 2 for a usage error.
 
 ```toml
 [bar.main]

@@ -23,6 +23,7 @@ fn cranky(args: &[&str], variables: &[(&str, &str)]) -> Output {
         .env("HOME", &home)
         .env("XDG_RUNTIME_DIR", &home)
         .env("XDG_CONFIG_HOME", home.join("config"))
+        .env("XDG_STATE_HOME", home.join("state"))
         .envs(variables.iter().copied())
         .output()
         .unwrap();
@@ -260,6 +261,20 @@ fn test_config_paths_names_the_rule_behind_each_path_without_a_compositor() {
 }
 
 #[test]
+fn test_config_paths_shows_the_state_dir_of_the_instance_without_a_compositor() {
+    let document = paths_json(&["config", "paths", "--json"], &[]);
+    assert_eq!(document["state_dir"]["origin"], "instance");
+    assert!(
+        document["state_dir"]["path"]
+            .as_str()
+            .unwrap()
+            .ends_with("/state/cranky/default"),
+        "{document}"
+    );
+    assert_eq!(document["state_dir"]["exists"], false);
+}
+
+#[test]
 fn test_config_paths_prefers_the_flag_to_the_variable_and_ignores_an_empty_variable() {
     let document = paths_json(
         &["--config", "/etc/flag.toml", "config", "paths", "--json"],
@@ -444,10 +459,10 @@ fn failed_boot_with_log() -> (Output, String) {
         .env("HOME", &home)
         .env("XDG_RUNTIME_DIR", &home)
         .env("XDG_CONFIG_HOME", home.join("config"))
-        .env("XDG_CACHE_HOME", home.join("cache"))
+        .env("XDG_STATE_HOME", home.join("state"))
         .output()
         .unwrap();
-    let log = std::fs::read_dir(home.join("cache/cranky"))
+    let log = std::fs::read_dir(home.join("state/cranky/default"))
         .unwrap()
         .map(|entry| std::fs::read_to_string(entry.unwrap().path()).unwrap())
         .collect::<String>();

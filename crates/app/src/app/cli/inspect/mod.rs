@@ -44,6 +44,8 @@ pub(super) enum Origin {
     Xdg,
     /// The built-in default.
     Default,
+    /// Derived from the instance name, under the state home.
+    Instance,
 }
 
 impl Origin {
@@ -54,6 +56,7 @@ impl Origin {
             Self::Env => "env",
             Self::Xdg => "xdg",
             Self::Default => "default",
+            Self::Instance => "instance",
         }
     }
 }

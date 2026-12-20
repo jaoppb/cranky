@@ -8,6 +8,8 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Changed
 
+- The log moved from `$XDG_CACHE_HOME/cranky/cranky.log.<date>` (`~/.cache/cranky`) to `$XDG_STATE_HOME/cranky/<instance>/cranky.log.<date>` (`~/.local/state/cranky/<instance>/`), so each instance has its own log, clearing the cache no longer erases it, and only the newest 30 files are kept. The folders are private to you (mode 0700); when one cannot be made, the bar logs to stdout alone and warns on stderr. `cranky config paths` shows the folder as `state dir` (`state_dir` in JSON). The old files in the cache folder are not touched: you can delete them (#394).
+
 - **Breaking:** a bar started without `--instance` or `CRANKY_INSTANCE` is the instance `default`, no longer the one named by `$WAYLAND_DISPLAY`: its control socket is `$XDG_RUNTIME_DIR/cranky/default.sock`, and a command with no name reaches it whatever the session. A second session sets `CRANKY_INSTANCE`. `.` and `..` are refused as instance names. A package upgrade does not restart the user service, so a bar started before the upgrade still owns `<display>.sock` and the new client finds no bar: restart it after upgrading (`systemctl --user restart cranky`, or log out) (#393).
 
 ## [0.19.0] - 2026-12-20
