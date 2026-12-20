@@ -1,5 +1,7 @@
 //! Serde shape of one `[[bar.<name>.rule]]` entry, closed to the keys a rule may hold, and its
 //! conversion into the domain `BarRule`.
+use std::collections::BTreeMap;
+
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
@@ -7,7 +9,7 @@ use crate::domain::{
     BarAlign, BarConfigError, BarLayer, BarOverrides, BarRule, DismissTrigger, Edge, Exclusivity,
     KeyboardMode,
 };
-use cranky_primitives::MonitorFocus;
+use cranky_primitives::{ModuleOptions, MonitorFocus};
 
 use super::bar::{SizeDto, Table, length_of, monitors_of, popup_of, size_of};
 use super::margin::PartialMarginConfigDto;
@@ -34,18 +36,22 @@ pub(super) struct RuleDto {
     popup: Table,
     #[serde(default)]
     animation: Table,
+    options: Option<Table>,
+    modules: Option<BTreeMap<String, Table>>,
     visible: Option<IgnoredAny>,
     module: Option<IgnoredAny>,
-    options: Option<IgnoredAny>,
-    modules: Option<IgnoredAny>,
 }
 
 /// Why `visible` has no place in a rule.
 const VISIBLE_REASON: &str =
     "it has runtime state behind it, which a rule re-applied on every focus change would fight";
 
-/// Why `module`, `options` and `modules` have no place in a rule.
-const CONTENT_REASON: &str = "one module instance serves every output of the bar, so there is nothing per monitor to apply it to; use a second bar with its own monitors";
+/// Why `module` has no place in a rule.
+const MODULE_REASON: &str =
+    "a different root module is a different bar; use a second bar with its own monitors";
+
+/// Why `options` and `modules` have no place in a rule that states `focused`.
+const FOCUS_CONTENT_REASON: &str = "content that followed focus would respawn the bar's scripts on every focus move; state only monitors, or use a second bar";
 
 /// Where a rule is: the bar it belongs to and its place in the file, from 1.
 struct Place<'a> {
@@ -94,23 +100,23 @@ impl RuleDto {
 
     /// Records each key of this entry that no rule may set.
     fn refused_keys(&self, place: &Place<'_>, errors: &mut Vec<BarConfigError>) {
+        let focused = self.focused.is_some();
+        let content = focused.then_some(FOCUS_CONTENT_REASON);
         let refused = [
-            ("visible", self.visible.is_some(), VISIBLE_REASON),
-            ("module", self.module.is_some(), CONTENT_REASON),
-            ("options", self.options.is_some(), CONTENT_REASON),
-            ("modules", self.modules.is_some(), CONTENT_REASON),
+            ("visible", self.visible.is_some(), Some(VISIBLE_REASON)),
+            ("module", self.module.is_some(), Some(MODULE_REASON)),
+            ("options", self.options.is_some(), content),
+            ("modules", self.modules.is_some(), content),
         ];
-        errors.extend(
-            refused
-                .into_iter()
-                .filter(|(_, set, _)| *set)
-                .map(|(key, _, reason)| BarConfigError::RuleKeyNotOverridable {
-                    bar: place.bar.to_string(),
-                    index: place.index,
-                    key,
-                    reason,
-                }),
-        );
+        errors.extend(refused.into_iter().filter_map(|(key, set, reason)| {
+            let reason = reason.filter(|_| set)?;
+            Some(BarConfigError::RuleKeyNotOverridable {
+                bar: place.bar.to_string(),
+                index: place.index,
+                key,
+                reason,
+            })
+        }));
     }
 
     /// The keys this entry overrides.
@@ -125,7 +131,9 @@ impl RuleDto {
             .map(|length| length_of(Some(length), bar, errors));
         let overrides = BarOverrides::default()
             .with_popup(popup_of(self.popup, bar, errors))
-            .with_animation(json_map_to_options(self.animation));
+            .with_animation(json_map_to_options(self.animation))
+            .with_options(json_map_to_options(self.options.unwrap_or_default()))
+            .with_modules(modules_of(self.modules.unwrap_or_default()));
         let overrides = set(overrides, self.edge, BarOverrides::with_edge);
         let overrides = set(overrides, size, BarOverrides::with_size);
         let overrides = set(overrides, length, BarOverrides::with_length);
@@ -139,6 +147,14 @@ impl RuleDto {
         let margin = self.margin.map(PartialMarginConfigDto::into_domain);
         set(overrides, margin, BarOverrides::with_margin)
     }
+}
+
+/// The options of each module of `modules`.
+fn modules_of(modules: BTreeMap<String, Table>) -> BTreeMap<String, ModuleOptions> {
+    modules
+        .into_iter()
+        .map(|(module, table)| (module, json_map_to_options(table)))
+        .collect()
 }
 
 /// `overrides` with `value` set through `setter` when there is one.

@@ -86,13 +86,8 @@ fn test_a_rule_without_a_condition_is_an_error() {
 
 #[test]
 fn test_a_key_that_is_not_per_monitor_is_refused_with_its_reason() {
-    for key in [
-        "visible = false",
-        "module = \"x\"",
-        "options = {}",
-        "modules = {}",
-    ] {
-        let toml_str = format!("[bar.main]\n[[bar.main.rule]]\nfocused = true\n{key}\n");
+    for key in ["visible = false", "module = \"x\""] {
+        let toml_str = format!("[bar.main]\n[[bar.main.rule]]\nmonitors = [\"a\"]\n{key}\n");
         let errors = load(&toml_str).unwrap_err();
 
         let [BarConfigError::RuleKeyNotOverridable { key: refused, .. }] = errors.as_slice() else {
@@ -163,4 +158,39 @@ fn test_a_rule_can_set_dismiss_to_click_outside() {
     assert_eq!(focused.bar().dismiss(), [DismissTrigger::ClickOutside]);
     let other = bar.resolve("DP-1", MonitorFocus::Unfocused);
     assert_eq!(other.bar().dismiss(), [DismissTrigger::Escape]);
+}
+
+fn refusal_reason(toml_str: &str) -> &'static str {
+    let errors = load(toml_str).unwrap_err();
+    let [BarConfigError::RuleKeyNotOverridable { reason, .. }] = errors.as_slice() else {
+        panic!("{errors:?}");
+    };
+    reason
+}
+
+#[test]
+fn test_content_in_a_rule_that_states_focused_is_refused_with_the_focus_reason() {
+    for condition in ["focused = true", "monitors = [\"a\"]\nfocused = false"] {
+        for key in ["options = { a = 1 }", "modules = { clock = { a = 1 } }"] {
+            let toml_str = format!("[bar.main]\n[[bar.main.rule]]\n{condition}\n{key}\n");
+            assert!(refusal_reason(&toml_str).contains("every focus move"));
+        }
+    }
+}
+
+#[test]
+fn test_content_in_a_rule_with_monitors_parses_into_its_overrides() {
+    let config = load(
+        "[bar.main]\n[[bar.main.rule]]\nmonitors = [\"DP-1\"]\noptions = { left = [\"a\"] }\n\
+         modules = { clock = { format = \"x\" } }\n",
+    )
+    .unwrap();
+
+    let rule = &config.bars().running().rules()[0];
+    assert!(rule.is_content());
+    let bar = rule
+        .overrides()
+        .apply_content(config.bars().running().clone());
+    assert!(bar.options().get("left").is_some());
+    assert!(bar.module_options("clock").unwrap().get("format").is_some());
 }

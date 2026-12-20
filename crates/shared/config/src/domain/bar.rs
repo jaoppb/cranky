@@ -273,6 +273,9 @@ impl BarConfig {
     pub const fn options(&self) -> &ModuleOptions {
         &self.options
     }
+    pub(crate) const fn modules(&self) -> &BTreeMap<String, ModuleOptions> {
+        &self.modules
+    }
     /// The names of the modules this bar configures under `[bar.<name>.modules]`, sorted.
     pub fn module_names(&self) -> impl Iterator<Item = &str> {
         self.modules.keys().map(String::as_str)
