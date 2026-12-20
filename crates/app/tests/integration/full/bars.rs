@@ -36,7 +36,7 @@ async fn paints_every_widget_inside_a_left_bar() -> Outcome {
         .and_then(|found| found)
         .map_err(|failure| Failure::new(format!("{failure}\n{}", app.logged())))?;
     ensure_inside_the_column(found)?;
-    app.stop().await
+    app.stop_cleanly().await
 }
 
 /// Waits until the bar, the clock's text and a metrics track are on screen, and returns their boxes.

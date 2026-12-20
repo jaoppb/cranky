@@ -82,7 +82,7 @@ async fn leaves_the_keyboard_with_the_window(language: &str) -> Outcome {
     window_gets_escape(&mut devices, &mut client).await?;
     drawer_stays_and_window_keeps_focus(&app).await?;
     click_outside(&mut devices, &app).await?;
-    app.stop().await
+    app.stop_cleanly().await
 }
 
 /// A click on the button opens the drawer and paints the button pressed.
@@ -139,7 +139,7 @@ async fn toggle_closes(language: &str) -> Outcome {
     click_button(&mut devices, PRESSED).await?;
     closed("the toggle to close the drawer", &app).await?;
     stays_closed(&app).await?;
-    app.stop().await
+    app.stop_cleanly().await
 }
 
 /// A click on the empty desktop, outside the top bar and the drawer, closes an open drawer, and
@@ -152,7 +152,7 @@ async fn closes_on_a_click_outside(language: &str) -> Outcome {
     devices.click()?;
     closed("a click outside to close the drawer", &app).await?;
     stays_closed(&app).await?;
-    app.stop().await
+    app.stop_cleanly().await
 }
 
 /// The button looks released and the drawer does not come back.

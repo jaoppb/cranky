@@ -8,6 +8,8 @@ After=graphical-session.target
 # Wraps the execution in its own cgroup slice via UWSM
 ExecStart=/usr/bin/uwsm app -- /usr/bin/cranky
 Restart=on-failure
+# A bar that did not stop in time was ended by SIGKILL (#395): do not bring it back.
+RestartPreventExitStatus=SIGKILL
 
 [Install]
 WantedBy=graphical-session.target
