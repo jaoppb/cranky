@@ -5,7 +5,7 @@ use crate::domain::{ModuleIdentity, ModuleStats, RenderServices, StatsKey};
 use crate::ports::DynSurfaceManager;
 use crate::ports::{AnyModulePort, LayoutEventSender, ModuleHandles};
 use cranky_canvas::ports::canvas::CanvasFactory;
-use cranky_config::domain::MonitorPatterns;
+use cranky_config::domain::VariantOutputs;
 use cranky_events::signals::SignalHub;
 use cranky_primitives::{BarName, ChildBounds, LayoutSurface, ModuleId, ModuleKey, MonitorId};
 use cranky_render::layout_engine::domain::DisplayCommandSender;
@@ -96,9 +96,9 @@ impl<
     }
 
     /// This context for a module that renders only on the outputs `monitors` accepts, every
-    /// output when it is `None`.
+    /// output by default.
     #[must_use]
-    pub fn with_monitors(mut self, monitors: Option<MonitorPatterns>) -> Self {
+    pub fn with_monitors(mut self, monitors: VariantOutputs) -> Self {
         self.identity = self.identity.with_monitors(monitors);
         self
     }
@@ -122,9 +122,9 @@ impl<
         self.identity.bar()
     }
 
-    /// The patterns of the outputs the module renders on; `None` stands for every output.
+    /// The outputs the module renders on.
     #[must_use]
-    pub const fn monitors(&self) -> Option<&MonitorPatterns> {
+    pub const fn monitors(&self) -> &VariantOutputs {
         self.identity.monitors()
     }
 
@@ -251,7 +251,7 @@ mod tests {
         ChannelDisplaySender, ChannelLayoutSender, ChannelUiSender, MockCanvasFactory,
         MockDisplaySender, MockLayoutSender, MockSurfaceManager, MockUiSender, TestModulePort,
     };
-    use cranky_config::domain::Config;
+    use cranky_config::domain::{Config, MonitorPatterns};
     use cranky_events::signals::{HyprlandState, SignalKind};
     use cranky_primitives::ModuleInstanceId;
     use cranky_primitives::SizeConstraint;
@@ -449,17 +449,17 @@ mod tests {
         );
         let ctx = ModuleContext::new(ModuleId::new(1), handles, layout_rx);
         assert_eq!(ctx.bar(), &BarName::main());
-        assert!(ctx.monitors().is_none());
+        assert!(ctx.monitors().accepts("anything"));
 
         let side = BarName::new("side").unwrap();
         let ctx = ctx
             .with_bar(side.clone())
-            .with_monitors(MonitorPatterns::new(vec!["DP-*".to_string()]));
+            .with_monitors(VariantOutputs::of_bar(MonitorPatterns::new(vec![
+                "DP-*".to_string(),
+            ])));
         assert_eq!(ctx.bar(), &side);
-        assert!(
-            ctx.monitors()
-                .is_some_and(|patterns| patterns.accepts("DP-1"))
-        );
+        assert!(ctx.monitors().accepts("DP-1"));
+        assert!(!ctx.monitors().accepts("HDMI-A-1"));
     }
 
     const ALL_SUBS: [SignalKind; 4] = [

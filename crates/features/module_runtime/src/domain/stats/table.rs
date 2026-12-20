@@ -96,6 +96,19 @@ mod tests {
     }
 
     #[test]
+    fn test_two_content_variants_of_a_bar_share_one_entry() {
+        use cranky_primitives::ContentVariant;
+        let table = StatsTable::default();
+        let plain = key("main", "clock", None);
+        let ruled = plain.clone().in_variant(ContentVariant::new(vec![1]));
+        assert_ne!(plain, ruled);
+        let first = table.entry(&StatsKey::from(&plain));
+        let second = table.entry(&StatsKey::from(&ruled));
+        assert!(Arc::ptr_eq(&first, &second));
+        assert_eq!(StatsKey::from(&ruled).to_string(), "main/clock");
+    }
+
+    #[test]
     fn test_the_same_name_in_another_bar_is_another_entry() {
         let table = StatsTable::default();
         let main = table.entry(&StatsKey::from(&key("main", "clock", None)));

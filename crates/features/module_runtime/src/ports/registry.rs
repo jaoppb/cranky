@@ -6,7 +6,7 @@ use super::layout::{LayoutEventSender, LayoutSender};
 use async_trait::async_trait;
 use cranky_config::domain::Config;
 use cranky_events::signals::SignalKind;
-use cranky_primitives::{LayoutSurface, ModuleId, ModuleKey, ModuleOptions};
+use cranky_primitives::{ContentVariant, LayoutSurface, ModuleId, ModuleKey, ModuleOptions};
 use cranky_render::layout_engine::domain::DisplayCommandSender;
 use cranky_render::vdom::domain::UiCommandSender;
 
@@ -148,8 +148,30 @@ pub trait ModuleRegistryPort<
         setup: ModuleSetup<'_, Fact, LS, DS, US>,
     ) -> Result<std::collections::HashMap<ModuleId, Snd>, RegistryLoadError>;
 
-    /// The module each bar itself runs as, by bar name.
-    fn root_modules(&self) -> &std::collections::BTreeMap<cranky_primitives::BarName, ModuleId>;
+    /// Loads and spawns the content variant `variant` of a bar, an actor for each of its
+    /// modules, and hands back the sender of each one's layout bounds. Nothing of the variant
+    /// stays loaded when one of its modules fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns `RegistryLoadError` if a module of the variant can't be found or initialised.
+    fn spawn_variant(
+        &mut self,
+        variant: &(cranky_primitives::BarName, ContentVariant),
+        setup: ModuleSetup<'_, Fact, LS, DS, US>,
+    ) -> Result<std::collections::HashMap<ModuleId, Snd>, RegistryLoadError>;
+
+    /// Stops the content variant `variant` of a bar and forgets every module of it, the lazily
+    /// embedded ones included. Returns their ids.
+    fn drop_variant(
+        &mut self,
+        variant: &(cranky_primitives::BarName, ContentVariant),
+    ) -> Vec<ModuleId>;
+
+    /// The module each content variant of each bar itself runs as, by bar name and variant.
+    fn root_modules(
+        &self,
+    ) -> &std::collections::BTreeMap<(cranky_primitives::BarName, ContentVariant), ModuleId>;
     /// The id of every loaded module.
     fn module_ids(&self) -> &[ModuleId];
     /// Derived on the fly from each site's `ModuleKey` — there is no

@@ -131,6 +131,14 @@ impl ChildSizesMap {
         self.0.insert(key, report);
     }
 
+    /// Forgets the reports of every module of `variant` of `bar`; true when there were any.
+    pub fn forget_variant(&mut self, bar: &BarName, variant: &ContentVariant) -> bool {
+        let before = self.0.len();
+        self.0
+            .retain(|key, _| key.bar() != bar || key.variant() != variant);
+        self.0.len() != before
+    }
+
     /// The size `key` last reported, falling back to the report of the same module's
     /// instance-less key in the same bar.
     #[must_use]

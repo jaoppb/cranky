@@ -131,7 +131,9 @@ pub(in super::super) fn on_outputs(
         .collect();
     event_loop.ctx = event_loop
         .ctx
-        .with_monitors(cranky_config::domain::MonitorPatterns::new(patterns));
+        .with_monitors(cranky_config::domain::VariantOutputs::of_bar(
+            cranky_config::domain::MonitorPatterns::new(patterns),
+        ));
     event_loop
 }
 

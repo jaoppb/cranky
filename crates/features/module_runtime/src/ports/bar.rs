@@ -1,12 +1,14 @@
 //! What a module may know about the bar it sits in, and what one render call is made for.
 use cranky_config::domain::{BarConfig, BarSize, Config};
-use cranky_primitives::{BarName, Edge, MonitorFocus, MonitorId, Orientation};
+use cranky_primitives::{
+    BarName, BarVariant, ContentVariant, Edge, MonitorFocus, MonitorId, Orientation,
+};
 
 /// The bar a module sits in as its script sees it: the bar's name, the edge it sits on, and its
 /// thickness in pixels, `0` while the thickness is not a measured number of pixels.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BarView {
-    name: BarName,
+    home: BarVariant,
     edge: Edge,
     size: u32,
 }
@@ -22,7 +24,18 @@ impl BarView {
     /// The view of the bar `name` on `edge`, `size` pixels thick.
     #[must_use]
     pub const fn new(name: BarName, edge: Edge, size: u32) -> Self {
-        Self { name, edge, size }
+        Self {
+            home: BarVariant::of_bar(name),
+            edge,
+            size,
+        }
+    }
+
+    /// This view of the content variant `variant` of its bar.
+    #[must_use]
+    pub fn in_variant(mut self, variant: ContentVariant) -> Self {
+        self.home = BarVariant::new(self.home.bar().clone(), variant);
+        self
     }
 
     /// The view of `bar`: its edge, and its pixel size, `0` for `size = "auto"` until the bar is
@@ -56,7 +69,13 @@ impl BarView {
     /// The bar's name.
     #[must_use]
     pub const fn name(&self) -> &BarName {
-        &self.name
+        self.home.bar()
+    }
+
+    /// The bar and the content variant the module sits in, which keys the modules it embeds.
+    #[must_use]
+    pub const fn home(&self) -> &BarVariant {
+        &self.home
     }
 
     /// The edge the bar sits on.

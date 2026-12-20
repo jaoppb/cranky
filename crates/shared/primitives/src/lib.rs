@@ -36,4 +36,4 @@ pub use layout::{
 pub use monitor::{ScriptMonitorInfo, ScriptWorkspaceId};
 pub use options::ModuleOptions;
 pub use text_align::{TextAlign, TextAlignment};
-pub use variant::ContentVariant;
+pub use variant::{BarVariant, ContentVariant};

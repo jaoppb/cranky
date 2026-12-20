@@ -3,6 +3,10 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use super::bar::BarName;
+use super::ids::{ModuleInstanceId, ModuleName};
+use super::layout::ModuleKey;
+
 /// The set of a bar's content rules that match one output, as the sorted positions (from 0) of
 /// those rules among the bar's rules; the default is the variant no content rule matches.
 ///
@@ -51,6 +55,47 @@ impl fmt::Display for ContentVariant {
             .map(|position| position.saturating_add(1).to_string())
             .collect();
         write!(f, "[{}]", numbers.join(","))
+    }
+}
+
+/// One content variant of one bar: where every module of the variant, and every module it
+/// embeds, is keyed.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct BarVariant {
+    bar: BarName,
+    variant: ContentVariant,
+}
+
+impl BarVariant {
+    /// The variant `variant` of the bar `bar`.
+    #[must_use]
+    pub const fn new(bar: BarName, variant: ContentVariant) -> Self {
+        Self { bar, variant }
+    }
+
+    /// The only variant of the bar `bar`, when it has no content rule.
+    #[must_use]
+    pub const fn of_bar(bar: BarName) -> Self {
+        Self::new(bar, ContentVariant::none())
+    }
+
+    /// The bar.
+    #[must_use]
+    pub const fn bar(&self) -> &BarName {
+        &self.bar
+    }
+
+    /// The content variant of the bar.
+    #[must_use]
+    pub const fn variant(&self) -> &ContentVariant {
+        &self.variant
+    }
+
+    /// The key of the module `name`, with the instance `instance_id` when one is embedded, in
+    /// this variant.
+    #[must_use]
+    pub fn key(&self, name: ModuleName, instance_id: Option<ModuleInstanceId>) -> ModuleKey {
+        ModuleKey::new(self.bar.clone(), name, instance_id).in_variant(self.variant.clone())
     }
 }
 

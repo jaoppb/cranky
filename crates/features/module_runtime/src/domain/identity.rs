@@ -1,6 +1,6 @@
 //! Who a module actor is: its `ModuleId`, the parent that embedded it, its instance id and the
 //! surface it was embedded on.
-use cranky_config::domain::MonitorPatterns;
+use cranky_config::domain::VariantOutputs;
 use cranky_primitives::{BarName, LayoutSurface, ModuleId, ModuleInstanceId, ModuleKey};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,8 +16,8 @@ pub(crate) struct ModuleIdentity {
     surface: LayoutSurface,
     /// The bar the module belongs to: the key of every module it embeds names it too.
     bar: BarName,
-    /// The outputs the module's bar accepts; `None` accepts every output.
-    monitors: Option<MonitorPatterns>,
+    /// The outputs the module's bar variant runs on.
+    monitors: VariantOutputs,
     /// The site's key, when the registry gave one; tests build identities without.
     key: Option<ModuleKey>,
 }
@@ -31,7 +31,7 @@ impl ModuleIdentity {
             instance_id: None,
             surface: LayoutSurface::Bar,
             bar: BarName::main(),
-            monitors: None,
+            monitors: VariantOutputs::of_bar(None),
             key: None,
         }
     }
@@ -55,7 +55,7 @@ impl ModuleIdentity {
     }
 
     #[must_use]
-    pub(crate) fn with_monitors(mut self, monitors: Option<MonitorPatterns>) -> Self {
+    pub(crate) fn with_monitors(mut self, monitors: VariantOutputs) -> Self {
         self.monitors = monitors;
         self
     }
@@ -77,8 +77,8 @@ impl ModuleIdentity {
     }
 
     #[must_use]
-    pub(crate) const fn monitors(&self) -> Option<&MonitorPatterns> {
-        self.monitors.as_ref()
+    pub(crate) const fn monitors(&self) -> &VariantOutputs {
+        &self.monitors
     }
 
     #[must_use]
