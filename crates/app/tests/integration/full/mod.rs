@@ -36,6 +36,7 @@ pub(crate) fn cases() -> Vec<Case> {
         case!(full::hides_and_shows_a_bar_by_command),
         case!(full::hides_a_bar_on_escape),
         case!(full::hides_a_bar_on_a_click_outside),
+        case!(full::fades_a_bar_out_and_in),
         case!(full::ends_on_sigterm),
         case!(full::focuses_a_second_client),
         case!(full::delivers_a_key_to_the_focused_client),
@@ -140,6 +141,21 @@ async fn hides_a_bar_on_escape() -> Outcome {
     )
     .await??;
     shown_by(&mut app, &["bar", "show"]).await?;
+    app.stop().await
+}
+
+/// A bar that fades is hidden and shown by command, twice: each show is seen at the module's exact
+/// colour, so every surface ends opaque, and the second round reuses the alpha objects, which the
+/// compositor would kill the app over if it were asked for another.
+async fn fades_a_bar_out_and_in() -> Outcome {
+    sway::set_scale(crate::wayland::bar::OUTPUT, 1).await?;
+    let config = ConfigDir::create_fade(PROBE, PROBE_HEIGHT)?;
+    let mut app = RunningApp::start(&config)?;
+    app.until_bar_shows(PROBE, probe_height()?).await?;
+    for _ in 0..2 {
+        hidden_by(&mut app, &["bar", "hide"]).await?;
+        shown_by(&mut app, &["bar", "show"]).await?;
+    }
     app.stop().await
 }
 
