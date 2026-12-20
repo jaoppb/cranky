@@ -52,15 +52,9 @@ pub enum BarConfigError {
         /// The bar.
         bar: String,
     },
-    /// `dismiss` is set while `keyboard = "none"`, so the bar never has keyboard focus to lose.
-    #[error("bar \"{bar}\": dismiss needs keyboard = \"on_demand\" or \"exclusive\"")]
-    DismissNeedsKeyboard {
-        /// The bar.
-        bar: String,
-    },
-    /// `focus_lost` in `dismiss`: compositors do not report a click away reliably yet.
-    #[error("bar \"{bar}\": dismiss = [\"focus_lost\"] is not supported yet, see #256")]
-    FocusLostNotSupported {
+    /// `escape` in `dismiss` while `keyboard = "none"`, so the bar never gets the key.
+    #[error("bar \"{bar}\": \"escape\" in dismiss needs keyboard = \"on_demand\" or \"exclusive\"")]
+    EscapeNeedsKeyboard {
         /// The bar.
         bar: String,
     },

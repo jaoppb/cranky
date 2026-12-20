@@ -107,6 +107,12 @@ impl BarOverrides {
 }
 
 impl BarOverrides {
+    /// The `dismiss` list these overrides replace the bar's with, when they set one.
+    #[must_use]
+    pub fn dismiss(&self) -> Option<&[DismissTrigger]> {
+        self.dismiss.as_deref()
+    }
+
     /// `bar` with these overrides laid over it: scalars and `dismiss` replace, `margin`, `popup`
     /// and `animation` merge key by key.
     #[must_use]

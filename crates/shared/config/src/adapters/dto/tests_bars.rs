@@ -268,28 +268,65 @@ fn test_empty_monitors_is_an_error_and_unset_is_not() {
 }
 
 #[test]
-fn test_dismiss_with_no_keyboard_is_an_error() {
-    let errors = errors_of("[bar.main]\ndismiss = [\"escape\"]\n");
+fn test_escape_needs_a_keyboard_mode() {
+    let expected = [BarConfigError::EscapeNeedsKeyboard { bar: "main".into() }];
 
+    assert_eq!(errors_of("[bar.main]\ndismiss = [\"escape\"]\n"), expected);
     assert_eq!(
-        errors,
-        [BarConfigError::DismissNeedsKeyboard { bar: "main".into() }]
+        errors_of("[bar.main]\ndismiss = [\"escape\", \"click_outside\"]\n"),
+        expected
     );
 }
 
 #[test]
-fn test_focus_lost_is_not_supported_yet_with_any_keyboard_mode() {
-    for keyboard in ["on_demand", "exclusive"] {
-        let errors = errors_of(&format!(
-            "[bar.main]\nkeyboard = \"{keyboard}\"\ndismiss = [\"escape\", \"focus_lost\"]\n"
-        ));
-        assert_eq!(
-            errors,
-            [BarConfigError::FocusLostNotSupported { bar: "main".into() }]
-        );
-    }
-    let message = BarConfigError::FocusLostNotSupported { bar: "main".into() }.to_string();
-    assert!(message.contains("#256"), "{message}");
+fn test_click_outside_needs_no_keyboard() {
+    let config = load("[bar.main]\ndismiss = [\"click_outside\"]\n").unwrap();
+
+    assert_eq!(
+        config.bars().running().validate(),
+        Vec::<BarConfigError>::new()
+    );
+    assert_eq!(
+        config.bars().running().dismiss(),
+        [DismissTrigger::ClickOutside]
+    );
+}
+
+#[test]
+fn test_focus_lost_is_no_longer_a_dismiss_value() {
+    let error = toml::from_str::<ConfigDto>("[bar.main]\ndismiss = [\"focus_lost\"]\n")
+        .unwrap_err()
+        .to_string();
+
+    assert!(error.contains("focus_lost"), "{error}");
+    assert!(error.contains("click_outside"), "{error}");
+}
+
+#[test]
+fn test_exclusive_with_click_outside_alone_still_needs_escape() {
+    let errors = errors_of("[bar.main]\nkeyboard = \"exclusive\"\ndismiss = [\"click_outside\"]\n");
+
+    assert_eq!(
+        errors,
+        [BarConfigError::ExclusiveNeedsEscape { bar: "main".into() }]
+    );
+}
+
+#[test]
+fn test_ever_dismisses_on_looks_at_the_bar_and_at_its_rules() {
+    let plain = default_bar();
+    let listed = load("[bar.main]\ndismiss = [\"click_outside\"]\n").unwrap();
+    let by_rule =
+        load("[bar.main]\n[[bar.main.rule]]\nfocused = true\ndismiss = [\"click_outside\"]\n")
+            .unwrap();
+    let only_escape =
+        load("[bar.main]\nkeyboard = \"on_demand\"\ndismiss = [\"escape\"]\n").unwrap();
+
+    let ever = |bar: &crate::domain::BarConfig| bar.ever_dismisses_on(DismissTrigger::ClickOutside);
+    assert!(!ever(&plain));
+    assert!(ever(listed.bars().running()));
+    assert!(ever(by_rule.bars().running()));
+    assert!(!ever(only_escape.bars().running()));
 }
 
 #[test]

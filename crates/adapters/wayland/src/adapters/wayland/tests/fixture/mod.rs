@@ -1,6 +1,7 @@
 //! A compositor-less `WaylandState` for unit tests: protocol objects are
 //! bound over a socket pair nobody reads from, so requests are just queued.
 
+mod backdrop;
 mod bar;
 mod output;
 pub mod pointer;
@@ -33,6 +34,7 @@ use wayland_client::protocol::{
     wl_surface::WlSurface,
 };
 use wayland_client::{Connection, Dispatch, EventQueue, QueueHandle};
+use wayland_protocols::wp::viewporter::client::wp_viewporter::WpViewporter;
 use wayland_protocols::xdg::shell::client::xdg_surface::{Event as XdgSurfaceEvent, XdgSurface};
 use wayland_protocols::xdg::shell::client::xdg_wm_base::XdgWmBase;
 use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_shell_v1::{
@@ -50,6 +52,7 @@ pub(crate) struct Fake {
     shm: WlShm,
     xdg_wm_base: XdgWmBase,
     layer_shell: ZwlrLayerShellV1,
+    viewporter: WpViewporter,
 }
 
 impl Fake {
@@ -70,6 +73,7 @@ impl Fake {
         let shm = registry.bind(3, 1, &queue_handle, ());
         let xdg_wm_base = registry.bind(4, 3, &queue_handle, ());
         let layer_shell = registry.bind(5, version, &queue_handle, ());
+        let viewporter = registry.bind(6, 1, &queue_handle, ());
         Self {
             server,
             connection,
@@ -80,6 +84,7 @@ impl Fake {
             shm,
             xdg_wm_base,
             layer_shell,
+            viewporter,
         }
     }
 
@@ -186,6 +191,7 @@ impl Fake {
             slide: None,
             budget: ResizeBudget::default(),
             pending_resize: None,
+            backdrop: None,
         }
     }
 

@@ -162,6 +162,7 @@ fn move_bar_to_layer(bar: &mut WaylandBar, layer: BarLayer) {
         bar.output_name
     );
     bar.layer = layer;
+    bar.move_backdrop_to(layer_of(layer));
     bar.layer_surface.set_layer(layer_of(layer));
     bar.surface.commit();
 }
@@ -639,6 +640,32 @@ mod tests {
             .filter(|request| request.object == layer_surface && request.opcode == SET_LAYER)
             .count();
         assert_eq!((state.bars[0].layer, moves), (BarLayer::Overlay, 1));
+    }
+
+    /// A rule that changes the layer moves the backdrop of the bar before the bar.
+    #[test]
+    fn a_layer_change_moves_the_backdrop_before_the_bar() {
+        const SET_LAYER: u16 = 8;
+        let fake = Fake::new();
+        let mut state = fake.state(PopupEmbed::Composite);
+        let mut bar = fake.bar("DP-1", 1);
+        bar.backdrop = Some(fake.backdrop());
+        let backdrop = id(bar.backdrop.as_ref().unwrap().layer_surface());
+        let layer_surface = id(&bar.layer_surface);
+        state.bars.push(bar);
+        let overlay = BarOverrides::default().with_layer(BarLayer::Overlay);
+        let config = config_with_rules(vec![rule(&["DP-1"], None, overlay)]);
+        fake.requests();
+
+        render_with(&mut state, config);
+
+        let moved: Vec<u32> = fake
+            .requests()
+            .iter()
+            .filter(|request| request.opcode == SET_LAYER)
+            .map(|request| request.object)
+            .collect();
+        assert_eq!(moved, [backdrop, layer_surface]);
     }
 
     /// A rule that is valid alone and over the whole file but breaks a cross-key rule on one

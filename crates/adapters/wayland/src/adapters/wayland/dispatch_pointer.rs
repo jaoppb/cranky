@@ -8,6 +8,7 @@
 //! Pointer buttons and scrolling run under an emulated implicit grab: a composited child has no
 //! surface of its own for the compositor's implicit grab to hold, so while any button is held the
 //! target is frozen here instead.
+use super::bar_dismiss::press_outside;
 use super::state::WaylandState;
 use crate::composite::{PointerTarget, crossing, hit};
 use cranky_events::core::{
@@ -278,10 +279,28 @@ fn press_or_release(
     button_state: WEnum<wl_pointer::ButtonState>,
 ) {
     match button_state {
-        WEnum::Value(wl_pointer::ButtonState::Pressed) => press(state, button),
+        WEnum::Value(wl_pointer::ButtonState::Pressed) => {
+            if !press_on_backdrop(state) {
+                press(state, button);
+            }
+        }
         WEnum::Value(wl_pointer::ButtonState::Released) => release(state, button),
         _ => {}
     }
+}
+
+/// Dismisses the bar whose backdrop the pointer is over, if it is over one; whether it was. Only
+/// a press counts: on Hyprland the release after a popup's grab ends is all the backdrop gets.
+fn press_on_backdrop(state: &mut WaylandState) -> bool {
+    let Some(index) = state
+        .pointer_surface
+        .as_ref()
+        .and_then(|surface| state.backdrop_bar(surface))
+    else {
+        return false;
+    };
+    press_outside(state, index);
+    true
 }
 
 pub(super) fn handle_pointer_axis(

@@ -9,7 +9,7 @@ use crate::ports::DisplayServerError;
 use cranky_config::domain::{DismissTrigger, Edge, PopupConfig};
 use cranky_env::domain::AppEnvironment;
 use cranky_events::core::SurfaceKind;
-use cranky_events::signals::{BarStatesMap, SignalHub};
+use cranky_events::signals::{BarSite, BarStatesMap, SignalHub};
 use cranky_primitives::geometry::{Scale, Size};
 use cranky_primitives::{BarName, ModuleId, MonitorId};
 use cranky_render::layout_engine::domain::{DisplayCommand, FloatingKind};
@@ -145,18 +145,19 @@ impl WaylandState {
         })
     }
 
-    /// Whether bar `bar` on `output` lists `escape` in its `dismiss`, as its matching rules resolve
-    /// it while that output has its focus.
-    pub(crate) fn dismisses_on_escape(&self, bar: &BarName, output: &MonitorId) -> bool {
+    /// Whether the bar at `site` lists `trigger` in its `dismiss`, as its matching rules resolve
+    /// it while its output has its focus.
+    pub(crate) fn dismisses_on(&self, site: &BarSite, trigger: DismissTrigger) -> bool {
+        let output = site.output();
         let focus = self.hub.hyprland_rx().borrow().focus_of(output.as_str());
         let rx = self.hub.config_rx();
         let config = rx.borrow();
-        config.bars().get(bar).is_some_and(|found| {
+        config.bars().get(site.bar()).is_some_and(|found| {
             found
                 .resolve(output.as_str(), focus)
                 .bar()
                 .dismiss()
-                .contains(&DismissTrigger::Escape)
+                .contains(&trigger)
         })
     }
 

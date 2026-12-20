@@ -1,5 +1,6 @@
 # A quick-settings drawer: a button in the top bar opens a bar on the right edge, which slides in
-# over the windows and closes on Escape, on its own close button or on the same toggle.
+# over the windows and closes on Escape, on a click outside it, on its own close button or on the
+# same toggle.
 #
 # Copy this directory's files into your cranky config directory ($XDG_CONFIG_HOME/cranky, else
 # ~/.config/cranky), then run `cranky config check`.
@@ -25,7 +26,7 @@ exclusive = false
 visible = false
 # Escape needs the keyboard: the drawer takes it while it is shown.
 keyboard = "exclusive"
-dismiss = ["escape"]
+dismiss = ["escape", "click_outside"]
 
 [bar.drawer.animation]
 kind = "slide"

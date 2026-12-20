@@ -221,7 +221,7 @@ fn test_a_rule_invalid_alone_is_an_error_naming_its_place() {
         BarConfigError::RuleInvalidAlone {
             bar: "main".into(),
             index: 1,
-            reason: "bar \"main\": dismiss needs keyboard = \"on_demand\" or \"exclusive\"".into(),
+            reason: "bar \"main\": \"escape\" in dismiss needs keyboard = \"on_demand\" or \"exclusive\"".into(),
         }
     );
 }

@@ -24,11 +24,11 @@ order = 0                     # inside a layer, lower reserves its space first
 exclusive = true              # reserve the bar's space, so windows do not cover it
 visible = true                # shown at start; false makes a bar you open by name
 keyboard = "none"             # "none", "on_demand" or "exclusive"
-dismiss = []                  # "escape"
+dismiss = []                  # "escape", "click_outside"
 monitors = ["DP-*", "!DP-3"]  # output-name globs; unset means every monitor
 ```
 
-Every key is optional and the values above are the defaults. The table is closed: an unknown key is an error, which is why the root module's own settings live in `options`. `cranky config check` reports every rule a bar breaks (a size below 1, a percentage outside 1 to 100, `monitors = []`, `dismiss` without a keyboard mode, a bad name) before you restart.
+Every key is optional and the values above are the defaults. The table is closed: an unknown key is an error, which is why the root module's own settings live in `options`. `cranky config check` reports every rule a bar breaks (a size below 1, a percentage outside 1 to 100, `monitors = []`, `"escape"` in `dismiss` without a keyboard mode, a bad name) before you restart.
 
 A bar name is 1 to 32 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`. A config with no `[bar.*]` gets one bar called `main`.
 
@@ -110,9 +110,11 @@ edge = "bottom"
 - `on_demand`: takes it when the compositor decides (a click, a hover). It needs layer-shell version 4; below that the bar logs a warning and behaves as `none`.
 - `exclusive`: takes it as soon as the bar is shown and keeps it until the bar hides.
 
-`dismiss = ["escape"]` closes the popups the bar has open on Escape and, pressed again, hides the bar through the same path as `cranky bar hide`, with its slide and its exclusive zone. `dismiss` needs a `keyboard` other than `none`, and `keyboard = "exclusive"` needs `escape` in `dismiss`, so a bar cannot lock your keyboard with no way out.
+`dismiss = ["escape"]` closes the popups the bar has open on Escape and, pressed again, hides the bar through the same path as `cranky bar hide`, with its slide and its exclusive zone. `escape` needs a `keyboard` other than `none`, and `keyboard = "exclusive"` needs `escape` in `dismiss`, so a bar cannot lock your keyboard with no way out.
 
-Per compositor: on Hyprland, `on_demand` focus arrives at once. On sway it only arrives after a hover or a click while a window is focused, so `on_demand` with `escape` does not catch the key right after the bar opens; use `exclusive` for a drawer. `dismiss = ["focus_lost"]` is not supported yet (see [Known limits](#known-limits)) and is a config error.
+Per compositor: on Hyprland, `on_demand` focus arrives at once. On sway it only arrives after a hover or a click while a window is focused, so `on_demand` with `escape` does not catch the key right after the bar opens; use `exclusive` for a drawer.
+
+`dismiss = ["click_outside"]` hides the bar on a mouse press outside it, on its output: while the bar is shown, a transparent surface as large as the output sits under it and takes the press. Like Escape, the first press closes the popups the bar has open and the next one hides the bar, through the same path as `cranky bar hide`. Only a press counts (not a scroll, not a movement), and only on the output of the bar. The click is consumed: the window under the bar never sees the press that closes it. Any press outside the bar dismisses it, a press on another Cranky bar included, so the toggle button of an open drawer closes it and it stays closed. It needs no `keyboard` mode, and the compositor must offer `wp_viewporter`: without it a bar that lists `click_outside` logs a warning and Escape and the toggle still work. A rule that changes `dismiss` while the bar is shown takes effect the next time the bar is shown. `focus_lost` is not a value of `dismiss`: a config that lists it fails to load.
 
 ### Animation
 
@@ -326,7 +328,7 @@ Escape hides it again. Add `--instance <name>` or set `CRANKY_INSTANCE` if you r
 
 ### A quick-settings drawer
 
-`examples/drawer/` has a full worked drawer in Lua and in Rhai: a button in the top bar toggles an overlay bar on the right edge with `ui.action.bar` and `signals.bars`, and Escape or the same button closes it. Copy one of its two directories into your config directory; its README lists what each part shows.
+`examples/drawer/` has a full worked drawer in Lua and in Rhai: a button in the top bar toggles an overlay bar on the right edge with `ui.action.bar` and `signals.bars`, and Escape, a click outside it or the same button closes it. Copy one of its two directories into your config directory; its README lists what each part shows.
 
 ## Migrating from `[root]`
 
@@ -353,7 +355,8 @@ The `.bak` file is the way back: an older cranky ignores `[bar.*]` and so would 
 
 ## Known limits
 
-- **Dismissing by clicking away** is not supported (#256). Hyprland does not deliver the keyboard-leave event on a click, so `focus_lost` cannot be relied on; use Escape or a toggle.
+- **The click that dismisses a bar is consumed** (`click_outside`): a client cannot pass a click on, so the window or the desktop under the bar never gets it.
+- **A surface of another program above the backdrop** keeps its clicks and does not dismiss the bar: layer-shell does not define the stacking inside one layer, so a program mapped after the bar on the same layer or on a higher one sits above the backdrop.
 - **Stacking inside one layer** is the compositor's choice; only `layer` is guaranteed.
 - **Popups embedding modules as subsurfaces** (`embed = "subsurface"`) do not render live on Hyprland 0.56.2 and older; keep `composite`.
 - **`size = "auto"`** follows the content and stops after 8 resizes in a row if the content keeps answering the bar's size with another; a warning is logged.

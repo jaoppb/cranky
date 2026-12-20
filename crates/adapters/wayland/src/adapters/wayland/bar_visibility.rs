@@ -12,6 +12,7 @@ use cranky_primitives::{BarName, MonitorId};
 use std::time::Instant;
 use tracing::debug;
 use wayland_client::QueueHandle;
+use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::ZwlrLayerSurfaceV1;
 
 impl WaylandState {
     /// What the bar `bar` should be doing on output `output`: what the published states say,
@@ -53,11 +54,22 @@ impl WaylandState {
         }
     }
 
+    /// Whether a configure of `layer_surface` is to be acknowledged. A surface the compositor has
+    /// taken off the screen has had the configures it had not heard back about discarded, so
+    /// acknowledging one that crossed the unmapping on the wire is a protocol error; the configure
+    /// that follows the next map is acknowledged instead, and covers it.
+    pub(super) fn takes_ack(&self, layer_surface: &ZwlrLayerSurfaceV1) -> bool {
+        self.bars
+            .iter()
+            .all(|bar| bar_takes_ack(bar, layer_surface))
+    }
+
     /// Hides the bar at `index`: its popups and panels close, then it slides out when it is
     /// configured to, or an empty commit makes the compositor take it off the screen and give its
     /// exclusive zone back.
     fn hide_bar(&mut self, index: usize, clock: &SlideClock<'_>) {
         self.close_floating_of(index);
+        self.unmap_backdrop(index);
         let animated = self.animates(index);
         let Some(bar) = self.bars.get_mut(index) else {
             return;
@@ -78,6 +90,7 @@ impl WaylandState {
     /// unmapped one waits for the compositor's configure, which attaches the frames its modules
     /// held meanwhile, and slides in when it is configured to.
     fn show_bar(&mut self, index: usize, clock: &SlideClock<'_>) {
+        self.map_backdrop(index);
         let animated = self.animates(index);
         let Some(bar) = self.bars.get_mut(index) else {
             return;
@@ -126,6 +139,17 @@ impl WaylandState {
         }
         self.step_slide(index, &SlideClock::new(Instant::now(), queue_handle));
     }
+}
+
+/// Whether a configure of `layer_surface` is for `bar` or its backdrop and arrives while that
+/// surface is off the screen, which is the one case it is not acknowledged.
+fn bar_takes_ack(bar: &WaylandBar, layer_surface: &ZwlrLayerSurfaceV1) -> bool {
+    if &bar.layer_surface == layer_surface {
+        return bar.visibility == Visibility::Shown || bar.slide.is_some();
+    }
+    bar.backdrop
+        .as_ref()
+        .is_none_or(|backdrop| !backdrop.is_layer_surface(layer_surface) || backdrop.is_mapped())
 }
 
 /// What `states` say `bar` should be doing, else what its config says; `None` for a bar the

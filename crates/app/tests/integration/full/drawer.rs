@@ -1,6 +1,6 @@
 //! The quick-settings drawer of `examples/drawer`, in Lua and in Rhai: the example's own files on
 //! the real app, a button in the top bar opening a drawer on the right edge that Escape and the
-//! same button close.
+//! same button close, and a click outside both.
 
 use crate::app::RunningApp;
 use crate::app::config::ConfigDir;
@@ -31,6 +31,8 @@ pub(super) fn cases() -> Vec<Case> {
         case!(drawer::rhai_opens_on_the_button_and_closes_on_escape),
         case!(drawer::lua_toggle_closes_an_open_drawer),
         case!(drawer::rhai_toggle_closes_an_open_drawer),
+        case!(drawer::lua_closes_on_a_click_outside),
+        case!(drawer::rhai_closes_on_a_click_outside),
     ]
 }
 
@@ -48,6 +50,14 @@ async fn lua_toggle_closes_an_open_drawer() -> Outcome {
 
 async fn rhai_toggle_closes_an_open_drawer() -> Outcome {
     toggle_closes("rhai").await
+}
+
+async fn lua_closes_on_a_click_outside() -> Outcome {
+    closes_on_a_click_outside("lua").await
+}
+
+async fn rhai_closes_on_a_click_outside() -> Outcome {
+    closes_on_a_click_outside("rhai").await
 }
 
 /// The example of `language` running, its button on screen and its drawer not.
@@ -78,6 +88,19 @@ async fn toggle_closes(language: &str) -> Outcome {
     opened(&app).await?;
     click_button(&mut devices, PRESSED).await?;
     closed("the toggle to close the drawer", &app).await?;
+    stays_closed(&app).await?;
+    app.stop().await
+}
+
+/// A click on the empty desktop, outside the top bar and the drawer, closes an open drawer, and
+/// it stays closed.
+async fn closes_on_a_click_outside(language: &str) -> Outcome {
+    let (mut devices, app) = started(language).await?;
+    click_button(&mut devices, BUTTON).await?;
+    opened(&app).await?;
+    devices.move_pointer(100, OUTPUT_HEIGHT / 2)?;
+    devices.click()?;
+    closed("a click outside to close the drawer", &app).await?;
     stays_closed(&app).await?;
     app.stop().await
 }

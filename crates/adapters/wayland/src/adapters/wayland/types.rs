@@ -1,4 +1,5 @@
 //! The surfaces the Wayland state keeps per output: bars, module subsurfaces and floating popups.
+use super::bar_backdrop::Backdrop;
 use super::bar_geometry::BarGeometry;
 use super::bar_resize::ResizeBudget;
 use super::bar_transition::BarSlide;
@@ -15,6 +16,7 @@ use std::ops::{Deref, DerefMut};
 use wayland_client::protocol::{
     wl_output::WlOutput, wl_subsurface::WlSubsurface, wl_surface::WlSurface,
 };
+use wayland_protocols::wp::viewporter::client::wp_viewporter::WpViewporter;
 use wayland_protocols::xdg::shell::client::{xdg_popup::XdgPopup, xdg_surface::XdgSurface};
 use wayland_protocols::xdg::xdg_output::zv1::client::{
     zxdg_output_manager_v1::ZxdgOutputManagerV1, zxdg_output_v1::ZxdgOutputV1,
@@ -92,13 +94,15 @@ pub(crate) struct WaylandOutputInfo {
     pub(crate) xdg_output: Option<ZxdgOutputV1>,
 }
 
-/// The outputs the compositor announced, and the manager that reports their logical size when
-/// it has one. It stands for the list of outputs.
+/// The outputs the compositor announced, the manager that reports their logical size when
+/// it has one, and the global that stretches a surface over one. It stands for the list of outputs.
 #[derive(Default)]
 pub(crate) struct OutputList {
     infos: Vec<WaylandOutputInfo>,
     /// Absent on a compositor without `zxdg_output_manager_v1`.
     pub(crate) manager: Option<ZxdgOutputManagerV1>,
+    /// Stretches a backdrop over its output; absent on a compositor without `wp_viewporter`.
+    pub(crate) viewporter: Option<WpViewporter>,
 }
 
 impl Deref for OutputList {
@@ -179,6 +183,9 @@ pub(crate) struct WaylandBar {
     /// The size last asked of the compositor that its configure has not confirmed, a zero axis
     /// being one the compositor sizes; a newer resize replaces it.
     pub(super) pending_resize: Option<Size>,
+    /// The surface that takes a press outside the bar; none when neither the bar nor a rule of it
+    /// lists `click_outside`, or the compositor has no `wp_viewporter`.
+    pub(super) backdrop: Option<Backdrop>,
 }
 
 /// What a bar shows again when it is configured after being hidden.

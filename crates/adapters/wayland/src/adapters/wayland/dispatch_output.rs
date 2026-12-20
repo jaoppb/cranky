@@ -1,3 +1,4 @@
+use super::bar_backdrop::on_backdrop_configure;
 use super::bar_geometry::physical_size;
 use super::state::WaylandState;
 use super::types::{WaylandBar, WaylandOutputInfo};
@@ -86,19 +87,26 @@ impl Dispatch<ZwlrLayerSurfaceV1, ()> for WaylandState {
         _conn: &Connection,
         queue_handle: &QueueHandle<Self>,
     ) {
-        if let zwlr_layer_surface_v1::Event::Configure {
+        let zwlr_layer_surface_v1::Event::Configure {
             serial,
             width,
             height,
         } = event
-        {
+        else {
+            return;
+        };
+        if state.takes_ack(proxy) {
             proxy.ack_configure(serial);
-            let configure = LayerConfigure {
-                layer_surface: proxy,
-                size: Size::new(width, height),
-            };
-            on_layer_surface_configure(state, &configure, queue_handle);
         }
+        let size = Size::new(width, height);
+        if on_backdrop_configure(state, proxy, size) {
+            return;
+        }
+        let configure = LayerConfigure {
+            layer_surface: proxy,
+            size,
+        };
+        on_layer_surface_configure(state, &configure, queue_handle);
     }
 }
 

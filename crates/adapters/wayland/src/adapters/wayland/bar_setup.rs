@@ -1,5 +1,8 @@
 //! A bar's layer surface: which outputs get one, how it is opened, and the
 //! geometry it reserves on its output.
+use super::bar_backdrop::{
+    Backdrop, BackdropNeed, BackdropPlace, BackdropSource, log_backdrop_failed, log_no_viewporter,
+};
 use super::bar_geometry::{BarGeometry, ExclusiveEdge, physical_size};
 use super::bar_resize::ResizeBudget;
 use super::bar_sizing::BarSizing;
@@ -8,13 +11,14 @@ use super::state::{WaylandState, allocate_buffer, bound_global};
 use super::types::{ConfigureGate, Resume, WaylandBar, WaylandOutputInfo};
 use crate::adapters::shm::ShmSource;
 use crate::ports::DisplayServerError;
-use cranky_config::domain::{BarConfig, BarLayer, Visibility, accepts_output};
+use cranky_config::domain::{BarConfig, BarLayer, DismissTrigger, Visibility, accepts_output};
 use std::collections::HashMap;
 use tracing::{debug, warn};
 use wayland_client::protocol::{
     wl_compositor::WlCompositor, wl_output::WlOutput, wl_surface::WlSurface,
 };
 use wayland_client::{Proxy, QueueHandle};
+use wayland_protocols::wp::viewporter::client::wp_viewporter::WpViewporter;
 use wayland_protocols_wlr::layer_shell::v1::client::{
     zwlr_layer_shell_v1::{Layer, ZwlrLayerShellV1},
     zwlr_layer_surface_v1::ZwlrLayerSurfaceV1,
@@ -30,12 +34,15 @@ struct BarSpec {
     layer: Layer,
     geometry: BarGeometry,
     visibility: Visibility,
+    /// Whether the bar, or a rule of it, lists `click_outside`: asked of the unresolved bar.
+    backdrop: BackdropNeed,
 }
 
 /// The globals a bar is opened from.
 struct BarGlobals<'a> {
     compositor: &'a WlCompositor,
     layer_shell: &'a ZwlrLayerShellV1,
+    viewporter: Option<&'a WpViewporter>,
     shm: ShmSource<'a>,
 }
 
@@ -66,8 +73,8 @@ impl WaylandState {
                 let focus = monitor_focus(&self.hub, &info.name);
                 bars.into_iter()
                     .filter(|bar| self.is_missing(bar, info))
-                    .map(|bar| bar.resolve(&info.name, focus))
-                    .map(|resolved| self.spec_for(resolved.bar(), info))
+                    .map(|bar| (backdrop_need(bar), bar.resolve(&info.name, focus)))
+                    .map(|(need, resolved)| self.spec_for(resolved.bar(), info).wanting(need))
                     .collect::<Vec<_>>()
             })
             .collect()
@@ -91,6 +98,7 @@ impl WaylandState {
         Ok(BarGlobals {
             compositor: bound_global(self.compositor.as_ref(), "Compositor")?,
             layer_shell: bound_global(self.layer_shell.as_ref(), "Layer shell")?,
+            viewporter: self.outputs.viewporter.as_ref(),
             shm: ShmSource::new(
                 bound_global(self.shm.as_ref(), "SHM")?,
                 self.app_env.xdg_runtime_dir().as_path(),
@@ -100,6 +108,12 @@ impl WaylandState {
 }
 
 impl BarSpec {
+    /// This spec with the backdrop `need` says.
+    const fn wanting(mut self, need: BackdropNeed) -> Self {
+        self.backdrop = need;
+        self
+    }
+
     /// The surface `bar` gets on `info`'s output, on a layer shell of `shell_version`.
     fn new(bar: &BarConfig, info: &WaylandOutputInfo, shell_version: u32) -> Self {
         Self {
@@ -110,6 +124,7 @@ impl BarSpec {
             layer: layer_of(bar.layer()),
             geometry: BarGeometry::from_bar_sized(bar, shell_version, &sizing_on(info)),
             visibility: bar.visible(),
+            backdrop: BackdropNeed::None,
         }
     }
 }
@@ -121,7 +136,7 @@ impl BarGlobals<'_> {
         spec: &BarSpec,
         queue_handle: &QueueHandle<WaylandState>,
     ) -> Result<WaylandBar, DisplayServerError> {
-        let (surface, layer_surface) = self.open_layer_surface(spec, queue_handle);
+        let (backdrop, surface, layer_surface) = self.open_surfaces(spec, queue_handle);
         let size = spec.geometry.initial_size();
         let shm_buffer = allocate_buffer(self.shm, physical_size(size, spec.scale), queue_handle)?;
         Ok(WaylandBar {
@@ -144,7 +159,55 @@ impl BarGlobals<'_> {
             slide: None,
             budget: ResizeBudget::default(),
             pending_resize: None,
+            backdrop,
         })
+    }
+
+    /// The backdrop `spec`'s bar needs, created before the bar's own surface so it stacks under
+    /// it, and asked to map when the bar starts shown and lists `click_outside` now. A bar whose
+    /// backdrop cannot be had still opens, without it.
+    fn open_backdrop(
+        &self,
+        spec: &BarSpec,
+        queue_handle: &QueueHandle<WaylandState>,
+    ) -> Option<Backdrop> {
+        if spec.backdrop == BackdropNeed::None {
+            return None;
+        }
+        let Some(viewporter) = self.viewporter else {
+            log_no_viewporter(&spec.name);
+            return None;
+        };
+        let source = BackdropSource {
+            compositor: self.compositor,
+            layer_shell: self.layer_shell,
+            viewporter,
+            shm: self.shm,
+        };
+        let place = BackdropPlace {
+            output: Some(&spec.output),
+            layer: spec.layer,
+        };
+        let mut backdrop = Backdrop::open(&source, &place, queue_handle)
+            .inspect_err(|error| log_backdrop_failed(&spec.name, error))
+            .ok()?;
+        let listed = spec.bar.dismiss().contains(&DismissTrigger::ClickOutside);
+        if listed && spec.visibility == Visibility::Shown {
+            backdrop.request_map();
+        }
+        Some(backdrop)
+    }
+
+    /// The backdrop of `spec`'s bar, if it has one, and the bar's own surfaces, opened in that order
+    /// so the backdrop stacks under the bar.
+    fn open_surfaces(
+        &self,
+        spec: &BarSpec,
+        queue_handle: &QueueHandle<WaylandState>,
+    ) -> (Option<Backdrop>, WlSurface, ZwlrLayerSurfaceV1) {
+        let backdrop = self.open_backdrop(spec, queue_handle);
+        let (surface, layer_surface) = self.open_layer_surface(spec, queue_handle);
+        (backdrop, surface, layer_surface)
     }
 
     /// A surface at `spec`'s scale with a layer surface on `spec`'s layer,
@@ -167,6 +230,15 @@ impl BarGlobals<'_> {
         spec.geometry.apply(&layer_surface);
         surface.commit();
         (surface, layer_surface)
+    }
+}
+
+/// Whether `bar`, or a rule of it, lists `click_outside` in `dismiss`.
+fn backdrop_need(bar: &BarConfig) -> BackdropNeed {
+    if bar.ever_dismisses_on(DismissTrigger::ClickOutside) {
+        BackdropNeed::Wanted
+    } else {
+        BackdropNeed::None
     }
 }
 

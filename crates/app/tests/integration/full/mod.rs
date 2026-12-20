@@ -35,6 +35,7 @@ pub(crate) fn cases() -> Vec<Case> {
         case!(full::runs_the_click_action_of_a_module),
         case!(full::hides_and_shows_a_bar_by_command),
         case!(full::hides_a_bar_on_escape),
+        case!(full::hides_a_bar_on_a_click_outside),
         case!(full::ends_on_sigterm),
         case!(full::focuses_a_second_client),
         case!(full::delivers_a_key_to_the_focused_client),
@@ -110,7 +111,7 @@ async fn accepted(app: &RunningApp, args: &[&str]) -> Outcome {
     let status = app.command(args).await?;
     ensure(
         || status.success(),
-        || format!("{args:?} ended with {status}"),
+        || format!("{args:?} ended with {status}\n{}", app.logged()),
     )
 }
 
@@ -140,6 +141,46 @@ async fn hides_a_bar_on_escape() -> Outcome {
     .await??;
     shown_by(&mut app, &["bar", "show"]).await?;
     app.stop().await
+}
+
+/// A click on a bar that lists `click_outside` runs its action and leaves it on screen (its
+/// backdrop is under it); a click elsewhere on the output, the empty desktop, hides it, and the
+/// backdrop is mapped again each time the bar is shown.
+async fn hides_a_bar_on_a_click_outside() -> Outcome {
+    sway::set_scale(crate::wayland::bar::OUTPUT, 1).await?;
+    let mut devices = Devices::connect(OUTPUT_WIDTH, OUTPUT_HEIGHT)?;
+    let config = ConfigDir::create_click_outside(PROBE, PROBE_HEIGHT)?;
+    let mut app = RunningApp::start(&config)?;
+    app.until_bar_shows(PROBE, probe_height()?).await?;
+    clicks_on_the_bar_keep_it(&mut app, &mut devices, &config).await?;
+    click_outside(&mut app, &mut devices).await?;
+    shown_by(&mut app, &["bar", "show"]).await?;
+    click_outside(&mut app, &mut devices).await?;
+    app.stop().await
+}
+
+/// A click on the bar runs its action and leaves it on screen.
+async fn clicks_on_the_bar_keep_it(
+    app: &mut RunningApp,
+    devices: &mut Devices,
+    config: &ConfigDir,
+) -> Outcome {
+    devices.move_pointer(OUTPUT_WIDTH / 2, PROBE_HEIGHT / 2)?;
+    devices.click()?;
+    within("the click action to run", file_exists(&config.marker())).await?;
+    app.until_bar_shows(PROBE, probe_height()?).await
+}
+
+/// Clicks the middle of the output, below the bar, and waits until the bar has left the screen.
+async fn click_outside(app: &mut RunningApp, devices: &mut Devices) -> Outcome {
+    devices.move_pointer(OUTPUT_WIDTH / 2, OUTPUT_HEIGHT / 2)?;
+    devices.click()?;
+    within(
+        "a click outside to hide the bar",
+        app.until_bar_is_gone(PROBE, probe_height()?),
+    )
+    .await??;
+    Ok(())
 }
 
 async fn ends_on_sigterm() -> Outcome {
