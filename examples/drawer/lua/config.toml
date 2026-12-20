@@ -1,6 +1,6 @@
 # A quick-settings drawer: a button in the top bar opens a bar on the right edge, which slides in
-# over the windows and closes on Escape, on a click outside it, on its own close button or on the
-# same toggle.
+# over the windows and closes on a click outside it, on its own close button or on the same
+# toggle. It never takes the keyboard: you keep typing in the focused window while it is open.
 #
 # Copy this directory's files into your cranky config directory ($XDG_CONFIG_HOME/cranky, else
 # ~/.config/cranky), then run `cranky config check`.
@@ -24,9 +24,10 @@ margin = { top = 48, right = 8, bottom = 8, left = 0 }
 layer = "overlay"
 exclusive = false
 visible = false
-# Escape needs the keyboard: the drawer takes it while it is shown.
-keyboard = "exclusive"
-dismiss = ["escape", "click_outside"]
+# No `keyboard` key: the drawer never takes the keyboard, so typing stays in the focused window.
+# A click outside the drawer closes it. For Escape instead, set keyboard = "exclusive" and
+# dismiss = ["escape", "click_outside"]: the drawer then takes every key while it is shown.
+dismiss = ["click_outside"]
 
 [bar.drawer.animation]
 kind = "slide"
