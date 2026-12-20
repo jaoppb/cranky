@@ -3,6 +3,7 @@
 use super::bar_backdrop::{
     Backdrop, BackdropNeed, BackdropPlace, BackdropSource, log_backdrop_failed, log_no_viewporter,
 };
+use super::bar_fade::BarFade;
 use super::bar_geometry::{BarGeometry, ExclusiveEdge, physical_size};
 use super::bar_resize::ResizeBudget;
 use super::bar_sizing::BarSizing;
@@ -138,13 +139,12 @@ impl BarGlobals<'_> {
     ) -> Result<WaylandBar, DisplayServerError> {
         let (backdrop, surface, layer_surface) = self.open_surfaces(spec, queue_handle);
         let size = spec.geometry.initial_size();
-        let shm_buffer = allocate_buffer(self.shm, physical_size(size, spec.scale), queue_handle)?;
         Ok(WaylandBar {
             bar_name: spec.bar.name().clone(),
             output_name: spec.name.clone(),
             surface,
             layer_surface,
-            shm_buffer,
+            shm_buffer: allocate_buffer(self.shm, physical_size(size, spec.scale), queue_handle)?,
             width: size.width(),
             height: size.height(),
             geometry: spec.geometry,
@@ -160,6 +160,7 @@ impl BarGlobals<'_> {
             budget: ResizeBudget::default(),
             pending_resize: None,
             backdrop,
+            fade: BarFade::default(),
         })
     }
 

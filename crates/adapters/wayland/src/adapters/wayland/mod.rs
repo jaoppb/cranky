@@ -3,6 +3,7 @@
 mod adapter;
 mod bar_backdrop;
 mod bar_dismiss;
+mod bar_fade;
 mod bar_geometry;
 mod bar_resize;
 mod bar_setup;

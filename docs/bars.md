@@ -122,12 +122,14 @@ Per compositor: on sway, `on_demand` with `escape` does not catch the key right 
 
 ```toml
 [animation]               # the default for every bar
-kind = "slide"            # "slide" or "none" (the default)
+kind = "slide"            # "slide", "fade", "slide_fade" or "none" (the default)
 duration_ms = 180         # 0 to 5000; 0 is "none"
 easing = "ease_out"       # linear, ease_in, ease_out, ease_in_out or cubic_bezier(x1, y1, x2, y2)
 ```
 
-A slide moves the bar through its own edge (up for a top bar, left for a left one), so no module repaints. The bar's space goes back to the windows when a hide starts and is taken again when a show starts. A toggle in the middle of a slide turns around from where the bar is. A sliding-out bar takes no pointer input and its popups close at once. Resolution, key by key: the defaults, `[animation]`, `[bar.<name>.animation]`, then a matching rule's `animation`. A `cubic_bezier` x value must be between 0 and 1.
+A slide moves the bar through its own edge (up for a top bar, left for a left one), so no module repaints. The bar's space goes back to the windows when a hide starts and is taken again when a show starts. A toggle in the middle of a slide turns around from where the bar is. A bar on its way out takes no pointer input and its popups close at once. Resolution, key by key: the defaults, `[animation]`, `[bar.<name>.animation]`, then a matching rule's `animation`. A `cubic_bezier` x value must be between 0 and 1.
+
+A fade changes the opacity of the bar and of every module in place, and `slide_fade` does both at once, with the same `duration_ms` and `easing`. The compositor applies the opacity (`wp_alpha_modifier_v1`, which sway and Hyprland have), so no module repaints; without it `fade` behaves as `none` and `slide_fade` as `slide`, with one warning in the log. Everything said of the slide holds for a fade (the bar's space, the turnaround, pointer input, popups). Each surface is blended on its own, so in the middle of a fade the bar's background shows faintly through its modules. Hyprland also animates layer surfaces itself when they are mapped and unmapped, which stacks with the fade; a layer rule that turns its animation off for the `cranky` namespace leaves only cranky's (the rule syntax differs between Hyprland versions, so see its documentation).
 
 Separately, `[rendering]` still sets the frame limit; a slide steps no more often than `fps_limit` allows and still ends on time.
 

@@ -3,7 +3,9 @@
 use std::time::Duration;
 
 use super::*;
-use crate::domain::{AnimationConfig, AnimationError, BarConfigError, BarName, Easing};
+use crate::domain::{
+    AnimationConfig, AnimationError, AnimationKind, BarConfigError, BarName, Easing,
+};
 use cranky_primitives::{ModuleOptions, MonitorFocus};
 
 struct AnyFamily;
@@ -94,6 +96,59 @@ fn a_zero_duration_behaves_as_none() {
     assert!(!resolved(toml, "main").is_animated());
 }
 
+#[test]
+fn fade_and_slide_fade_are_kinds() {
+    let cases = [
+        ("slide", AnimationKind::Slide, true, false),
+        ("fade", AnimationKind::Fade, false, true),
+        ("slide_fade", AnimationKind::SlideFade, true, true),
+        ("none", AnimationKind::None, false, false),
+    ];
+
+    for (written, kind, slides, fades) in cases {
+        let toml = format!("[animation]\nkind = \"{written}\"\n\n[bar.main]\n");
+        let animation = resolved(&toml, "main");
+
+        assert_eq!(animation.kind(), kind, "{written}");
+        assert_eq!(animation.is_animated(), kind != AnimationKind::None);
+        assert_eq!(kind.slides(), slides, "{written}");
+        assert_eq!(kind.fades(), fades, "{written}");
+    }
+}
+
+#[test]
+fn a_zero_duration_fade_behaves_as_none() {
+    let toml = "[animation]\nkind = \"fade\"\nduration_ms = 0\n\n[bar.main]\n";
+
+    assert!(!resolved(toml, "main").is_animated());
+}
+
+#[test]
+fn a_rule_changes_the_kind_of_the_bar_table() {
+    let toml = r#"
+        [bar.main.animation]
+        kind = "slide"
+
+        [[bar.main.rule]]
+        focused = true
+        animation = { kind = "fade" }
+    "#;
+    let config = load(toml).unwrap();
+    let bar = config.bars().running();
+
+    let focused = bar.resolve("DP-1", MonitorFocus::Focused);
+    let unfocused = bar.resolve("DP-1", MonitorFocus::Unfocused);
+
+    assert_eq!(
+        focused.bar().resolved_animation().unwrap().kind(),
+        AnimationKind::Fade
+    );
+    assert_eq!(
+        unfocused.bar().resolved_animation().unwrap().kind(),
+        AnimationKind::Slide
+    );
+}
+
 fn only_error(toml_str: &str) -> BarConfigError {
     let mut errors = load(toml_str).unwrap_err();
     assert_eq!(errors.len(), 1, "{errors:?}");
@@ -103,6 +158,12 @@ fn only_error(toml_str: &str) -> BarConfigError {
 #[test]
 fn an_unknown_kind_is_an_error() {
     let error = only_error("[bar.main.animation]\nkind = \"spin\"\n");
+
+    let text = error.to_string();
+    assert!(
+        text.contains("\"fade\"") && text.contains("\"slide_fade\""),
+        "{text}"
+    );
 
     assert!(matches!(
         error,

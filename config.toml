@@ -72,7 +72,9 @@ fps_limit = 30
 # unless asked: the default is kind = "none". A slide moves the bar through its own edge (up for
 # a top bar, left for a left bar) by its margin, so no module repaints, and it hands the bar's
 # space back to the windows when a hide starts and takes it again when a show starts. A toggle in
-# the middle of a slide turns around from where the bar is. A duration of 0 behaves as "none".
+# the middle of a slide turns around from where the bar is. A fade changes the bar's opacity in
+# place and "slide_fade" does both; they need wp_alpha_modifier_v1 from the compositor, without
+# which "fade" is "none" and "slide_fade" is "slide". A duration of 0 behaves as "none".
 # `cranky config check` reports an unknown kind or easing, a duration_ms outside 0 to 5000 and a
 # cubic_bezier with an x value outside 0 to 1.
 #
@@ -80,7 +82,7 @@ fps_limit = 30
 # [bar.<name>.animation], then a matching [[bar.<name>.rule]]'s `animation`.
 #
 # [animation]
-# kind = "slide"           # "slide" or "none"
+# kind = "slide"           # "slide", "fade", "slide_fade" or "none"
 # duration_ms = 180        # 0 to 5000
 # easing = "ease_out"      # "linear", "ease_in", "ease_out", "ease_in_out"
 #                          # or "cubic_bezier(x1, y1, x2, y2)"

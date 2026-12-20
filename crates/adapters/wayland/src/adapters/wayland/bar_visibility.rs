@@ -64,7 +64,7 @@ impl WaylandState {
             .all(|bar| bar_takes_ack(bar, layer_surface))
     }
 
-    /// Hides the bar at `index`: its popups and panels close, then it slides out when it is
+    /// Hides the bar at `index`: its popups and panels close, then it makes its transition when it is
     /// configured to, or an empty commit makes the compositor take it off the screen and give its
     /// exclusive zone back.
     fn hide_bar(&mut self, index: usize, clock: &SlideClock<'_>) {
@@ -86,9 +86,9 @@ impl WaylandState {
         bar.surface.commit();
     }
 
-    /// Shows the bar at `index` again. A bar still sliding out turns around where it is; an
+    /// Shows the bar at `index` again. A bar still in its hide transition turns around where it is; an
     /// unmapped one waits for the compositor's configure, which attaches the frames its modules
-    /// held meanwhile, and slides in when it is configured to.
+    /// held meanwhile, and makes its transition in when it is configured to.
     fn show_bar(&mut self, index: usize, clock: &SlideClock<'_>) {
         self.map_backdrop(index);
         let animated = self.animates(index);
@@ -117,12 +117,14 @@ impl WaylandState {
         }
     }
 
-    /// Whether the bar at `index` slides when it changes state: it is already sliding, or its
-    /// animation moves it and it is mapped to be seen.
-    fn animates(&self, index: usize) -> bool {
+    /// Whether the bar at `index` makes a transition when it changes state: it is already in
+    /// one, or its animation changes something the compositor can do. A fade it cannot do is
+    /// reported once.
+    fn animates(&mut self, index: usize) -> bool {
+        self.warn_lost_fade(index);
         self.bars
             .get(index)
-            .is_some_and(|bar| bar.slide.is_some() || self.animation_of(index).is_animated())
+            .is_some_and(|bar| bar.slide.is_some() || self.effect_of(index).is_some())
     }
 
     /// Attaches the frames the bar at `index` held, now that it can take them.

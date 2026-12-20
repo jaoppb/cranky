@@ -19,6 +19,7 @@ impl Fake {
             size: Size::new(1, 1),
             x: 0,
             y: 0,
+            alpha: None,
         }
     }
 }

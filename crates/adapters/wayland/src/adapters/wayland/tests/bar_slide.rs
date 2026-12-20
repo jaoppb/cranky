@@ -18,12 +18,12 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 /// `wl_surface.{attach,commit,frame}`.
-const ATTACH: u16 = 1;
-const FRAME: u16 = 3;
-const COMMIT: u16 = 6;
+pub(super) const ATTACH: u16 = 1;
+pub(super) const FRAME: u16 = 3;
+pub(super) const COMMIT: u16 = 6;
 /// `zwlr_layer_surface_v1.{set_exclusive_zone,set_margin}`.
 const SET_ZONE: u16 = 2;
-const SET_MARGIN: u16 = 3;
+pub(super) const SET_MARGIN: u16 = 3;
 
 const THICKNESS: u32 = 40;
 
@@ -57,12 +57,12 @@ fn with_bar(fake: &Fake, edge: Edge) -> WaylandState {
     state
 }
 
-fn states(visibility: Visibility) -> BarStatesMap {
+pub(super) fn states(visibility: Visibility) -> BarStatesMap {
     let site = BarSite::new(BarName::main(), MonitorId::new("DP-1"));
     BarStatesMap::from([(site, BarState::new(visibility))])
 }
 
-fn sent(requests: &[Request], object: u32, opcode: u16) -> Vec<Request> {
+pub(super) fn sent(requests: &[Request], object: u32, opcode: u16) -> Vec<Request> {
     requests
         .iter()
         .filter(|request| request.object == object && request.opcode == opcode)
@@ -71,7 +71,7 @@ fn sent(requests: &[Request], object: u32, opcode: u16) -> Vec<Request> {
 }
 
 /// The margins (top, right, bottom, left) of the last `set_margin` in `requests`.
-fn last_margin(requests: &[Request], layer_surface: u32) -> [i32; 4] {
+pub(super) fn last_margin(requests: &[Request], layer_surface: u32) -> [i32; 4] {
     let request = sent(requests, layer_surface, SET_MARGIN)
         .pop()
         .expect("a set_margin");
@@ -89,28 +89,28 @@ fn zones(requests: &[Request], layer_surface: u32) -> Vec<i32> {
 }
 
 /// The top margins set on `layer_surface`, in order.
-fn top_margins(requests: &[Request], layer_surface: u32) -> Vec<i32> {
+pub(super) fn top_margins(requests: &[Request], layer_surface: u32) -> Vec<i32> {
     sent(requests, layer_surface, SET_MARGIN)
         .iter()
         .map(|request| i32::from_ne_bytes(request.args[0].to_ne_bytes()))
         .collect()
 }
 
-fn after(origin: Instant, millis: u64) -> Instant {
+pub(super) fn after(origin: Instant, millis: u64) -> Instant {
     origin
         .checked_add(Duration::from_millis(millis))
         .expect("an instant")
 }
 
-fn clock(fake: &Fake, now: Instant) -> SlideClock<'_> {
+pub(super) fn clock(fake: &Fake, now: Instant) -> SlideClock<'_> {
     SlideClock::new(now, &fake.queue_handle)
 }
 
-fn hide(state: &mut WaylandState, fake: &Fake, now: Instant) {
+pub(super) fn hide(state: &mut WaylandState, fake: &Fake, now: Instant) {
     state.apply_bar_states_at(&states(Visibility::Hidden), &clock(fake, now));
 }
 
-fn show(state: &mut WaylandState, fake: &Fake, now: Instant) {
+pub(super) fn show(state: &mut WaylandState, fake: &Fake, now: Instant) {
     state.apply_bar_states_at(&states(Visibility::Shown), &clock(fake, now));
 }
 

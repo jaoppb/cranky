@@ -15,6 +15,7 @@ mod subsurface;
 pub mod wire;
 
 use crate::adapters::shm::{ShmBuffer, ShmSource};
+use crate::adapters::wayland::bar_fade::BarFade;
 use crate::adapters::wayland::bar_geometry::BarGeometry;
 use crate::adapters::wayland::bar_resize::ResizeBudget;
 use crate::adapters::wayland::state::WaylandState;
@@ -34,6 +35,7 @@ use wayland_client::protocol::{
     wl_surface::WlSurface,
 };
 use wayland_client::{Connection, Dispatch, EventQueue, QueueHandle};
+use wayland_protocols::wp::alpha_modifier::v1::client::wp_alpha_modifier_v1::WpAlphaModifierV1;
 use wayland_protocols::wp::viewporter::client::wp_viewporter::WpViewporter;
 use wayland_protocols::xdg::shell::client::xdg_surface::{Event as XdgSurfaceEvent, XdgSurface};
 use wayland_protocols::xdg::shell::client::xdg_wm_base::XdgWmBase;
@@ -53,6 +55,7 @@ pub(crate) struct Fake {
     xdg_wm_base: XdgWmBase,
     layer_shell: ZwlrLayerShellV1,
     viewporter: WpViewporter,
+    alpha_modifier: WpAlphaModifierV1,
 }
 
 impl Fake {
@@ -74,6 +77,7 @@ impl Fake {
         let xdg_wm_base = registry.bind(4, 3, &queue_handle, ());
         let layer_shell = registry.bind(5, version, &queue_handle, ());
         let viewporter = registry.bind(6, 1, &queue_handle, ());
+        let alpha_modifier = registry.bind(7, 1, &queue_handle, ());
         Self {
             server,
             connection,
@@ -85,7 +89,13 @@ impl Fake {
             xdg_wm_base,
             layer_shell,
             viewporter,
+            alpha_modifier,
         }
+    }
+
+    /// The wire id of the `wp_alpha_modifier_v1` global, the target of `get_surface`.
+    pub(crate) fn alpha_modifier_id(&self) -> u32 {
+        wire::id(&self.alpha_modifier)
     }
 
     /// The wire id of the layer-shell global, the target of `get_layer_surface`.
@@ -167,8 +177,7 @@ impl Fake {
     }
 
     /// A configured bar on `(bar, output)` with buffer scale `scale`.
-    pub(crate) fn bar_of(&self, site: (BarName, &str), scale: i32) -> WaylandBar {
-        let (bar, name) = site;
+    pub(crate) fn bar_of(&self, (bar, name): (BarName, &str), scale: i32) -> WaylandBar {
         let surface = self.compositor.create_surface(&self.queue_handle, ());
         let layer_surface = self.layer_surface_of(&surface);
         WaylandBar {
@@ -192,6 +201,7 @@ impl Fake {
             budget: ResizeBudget::default(),
             pending_resize: None,
             backdrop: None,
+            fade: BarFade::default(),
         }
     }
 

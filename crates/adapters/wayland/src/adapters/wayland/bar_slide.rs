@@ -1,6 +1,8 @@
-//! Sliding a bar through its edge: the layer surface is moved by its margin, one commit per
-//! frame, and the module subsurfaces follow it, so no module repaints.
-use super::bar_transition::{BarSlide, Pacing, Target, Transition};
+//! Sliding and fading a bar: the layer surface is moved by its margin and every surface of the
+//! bar is dimmed by its alpha multiplier, one commit per frame, and the module subsurfaces follow
+//! the root, so no module repaints.
+use super::bar_fade::{AlphaSource, fade, restore_opacity};
+use super::bar_transition::{BarSlide, Effect, Pacing, Target, Transition};
 use super::input_region::set_empty_input_region;
 use super::state::WaylandState;
 use super::types::WaylandBar;
@@ -9,6 +11,7 @@ use cranky_primitives::{BarName, MonitorId};
 use std::time::{Duration, Instant};
 use wayland_client::protocol::wl_callback::{self, WlCallback};
 use wayland_client::{Connection, Dispatch, QueueHandle};
+use wayland_protocols::wp::alpha_modifier::v1::client::wp_alpha_modifier_v1::WpAlphaModifierV1;
 
 /// Which bar a frame callback paces.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,6 +87,7 @@ impl WaylandState {
         let SlideRequest { index, target } = request;
         let now = clock.now();
         let animation = self.animation_of(index);
+        let effect = self.effect_of(index).unwrap_or(Effect::Slide);
         let Some(bar) = self.bars.get(index) else {
             return;
         };
@@ -92,17 +96,8 @@ impl WaylandState {
             return;
         };
         bar.slide = Some(bar.slide.map_or_else(
-            || BarSlide {
-                transition: Transition::start(target, now, &animation),
-                edge,
-                pacing: Pacing::Idle,
-                last_step: None,
-            },
-            |slide| BarSlide {
-                transition: slide.transition.reversed(now),
-                last_step: None,
-                ..slide
-            },
+            || BarSlide::new(Transition::start(target, now, &animation), edge, effect),
+            |slide| slide.turned(now),
         ));
         self.step_slide(index, clock);
     }
@@ -123,6 +118,7 @@ impl WaylandState {
     /// nothing on screen).
     pub(super) fn step_slide(&mut self, index: usize, clock: &SlideClock<'_>) {
         let interval = self.step_interval();
+        let alpha = self.outputs.alpha_modifier.clone();
         let Some(bar) = self.bars.get_mut(index) else {
             return;
         };
@@ -135,7 +131,7 @@ impl WaylandState {
             return;
         }
         if !slide.is_throttled(now, interval) {
-            place(bar, now);
+            advance(bar, clock, alpha.as_ref());
         }
         if bar.configure.is_configured() {
             request_next_frame(bar, clock.queue);
@@ -157,10 +153,14 @@ impl WaylandState {
         match slide.transition.target() {
             Target::Hidden => {
                 bar.surface.attach(None, 0, 0);
+                restore_opacity(bar);
                 bar.surface.commit();
             }
-            Target::Shown if bar.configure.is_configured() => bar.surface.commit(),
-            Target::Shown => {}
+            Target::Shown if bar.configure.is_configured() => {
+                restore_opacity(bar);
+                bar.surface.commit();
+            }
+            Target::Shown => restore_opacity(bar),
         }
     }
 
@@ -227,12 +227,25 @@ impl WaylandState {
     }
 }
 
-/// Moves `bar` to where its slide has it at `now`, and notes the step.
+/// Takes the step of `bar`'s transition at the moment of `clock`: moves it, then dims it when
+/// the compositor can; the root's commit is the caller's.
+fn advance(bar: &mut WaylandBar, clock: &SlideClock<'_>, alpha: Option<&WpAlphaModifierV1>) {
+    place(bar, clock.now());
+    if let Some(manager) = alpha {
+        fade(bar, clock.now(), &AlphaSource::new(manager, clock.queue()));
+    }
+}
+
+/// Notes the step of `bar`'s transition at `now`, and moves the bar to where its slide has it
+/// when it slides.
 fn place(bar: &mut WaylandBar, now: Instant) {
     let Some(slide) = bar.slide.as_mut() else {
         return;
     };
     slide.last_step = Some(now);
+    if !slide.effect.slides() {
+        return;
+    }
     let position = slide.transition.position_at(now);
     let [top, right, bottom, left] = bar.geometry.slid_margin(slide.edge, position);
     bar.layer_surface.set_margin(top, right, bottom, left);

@@ -22,8 +22,10 @@ pub enum AnimationError {
         /// The key as written.
         key: String,
     },
-    /// `kind` is neither `"slide"` nor `"none"`.
-    #[error("unknown animation kind {value}; expected \"slide\" or \"none\"")]
+    /// `kind` is none of `"slide"`, `"fade"`, `"slide_fade"` and `"none"`.
+    #[error(
+        "unknown animation kind {value}; expected \"slide\", \"fade\", \"slide_fade\" or \"none\""
+    )]
     UnknownKind {
         /// What `kind` was set to, as written.
         value: String,
@@ -58,6 +60,24 @@ pub enum AnimationKind {
     None,
     /// The bar slides through its own edge.
     Slide,
+    /// The bar fades in place.
+    Fade,
+    /// The bar slides through its own edge while it fades.
+    SlideFade,
+}
+
+impl AnimationKind {
+    /// Whether the bar moves through its edge.
+    #[must_use]
+    pub const fn slides(self) -> bool {
+        matches!(self, Self::Slide | Self::SlideFade)
+    }
+
+    /// Whether the bar's opacity changes.
+    #[must_use]
+    pub const fn fades(self) -> bool {
+        matches!(self, Self::Fade | Self::SlideFade)
+    }
 }
 
 /// One resolved animation: its kind, how long it runs and how it eases.
@@ -90,19 +110,26 @@ impl AnimationConfig {
         })
     }
 
-    /// Whether showing and hiding the bar moves it: the kind is `slide` and the duration is not 0.
+    /// What changes when the bar is shown or hidden.
     #[must_use]
-    pub const fn is_animated(&self) -> bool {
-        matches!(self.kind, AnimationKind::Slide) && self.duration_ms > 0
+    pub const fn kind(&self) -> AnimationKind {
+        self.kind
     }
 
-    /// How long a full slide takes.
+    /// Whether showing and hiding the bar makes a transition: the kind is not `none` and the
+    /// duration is not 0.
+    #[must_use]
+    pub const fn is_animated(&self) -> bool {
+        !matches!(self.kind, AnimationKind::None) && self.duration_ms > 0
+    }
+
+    /// How long a full transition takes.
     #[must_use]
     pub fn duration(&self) -> Duration {
         Duration::from_millis(u64::from(self.duration_ms))
     }
 
-    /// The curve the slide follows.
+    /// The curve the transition follows.
     #[must_use]
     pub const fn easing(&self) -> Easing {
         self.easing
@@ -112,6 +139,8 @@ impl AnimationConfig {
 fn kind_of(value: &DynamicValue) -> Result<AnimationKind, AnimationError> {
     match value {
         DynamicValue::String(text) if text == "slide" => Ok(AnimationKind::Slide),
+        DynamicValue::String(text) if text == "fade" => Ok(AnimationKind::Fade),
+        DynamicValue::String(text) if text == "slide_fade" => Ok(AnimationKind::SlideFade),
         DynamicValue::String(text) if text == "none" => Ok(AnimationKind::None),
         other => Err(AnimationError::UnknownKind {
             value: written(other),
