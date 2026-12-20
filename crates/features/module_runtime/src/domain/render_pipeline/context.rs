@@ -4,6 +4,7 @@
 //! result the diff phase passes to the layout phase,
 //! the adapters injected when the actor is built, and the embedded-child settle state.
 use crate::domain::Change;
+use crate::domain::stats::PassTimings;
 use crate::ports::BarView;
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_images::ports::{ImageStorePort, NoImages};
@@ -144,9 +145,16 @@ pub struct PipelineDiff {
     pub(super) vdom: Change,
     pub(super) bounds: Change,
     pub(super) child_sizes: Change,
+    /// What the script and the diff phase took, for the pass to write with the rest.
+    pub(super) timings: PassTimings,
 }
 
 impl PipelineDiff {
+    #[must_use]
+    pub(crate) const fn timings(&self) -> PassTimings {
+        self.timings
+    }
+
     #[must_use]
     pub(crate) const fn new_vdom(&self) -> &VNode {
         &self.new_vdom

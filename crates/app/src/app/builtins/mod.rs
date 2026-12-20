@@ -254,6 +254,8 @@ mod palette_tests;
 #[cfg(test)]
 mod resolution_tests;
 #[cfg(test)]
+mod stats_tests;
+#[cfg(test)]
 mod systray_widget_tests;
 #[cfg(test)]
 mod tests;

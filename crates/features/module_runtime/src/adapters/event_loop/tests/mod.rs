@@ -1,11 +1,13 @@
 mod bar_context;
 mod child_layouts;
+mod context_stats;
 mod discover_monitors;
 mod dispatch;
 mod embedded_report;
 pub(super) mod fixture;
 mod floating_dedup;
 mod floating_hold;
+mod floating_stats;
 mod images;
 mod lifecycle;
 mod monitor_focus;

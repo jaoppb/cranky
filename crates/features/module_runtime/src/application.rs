@@ -1,13 +1,13 @@
 //! The module actor and the context it owns: its identity, the signal hub, its surface manager
 //! and the channels it sends layout, display and UI commands through.
 use crate::adapters::EventLoop;
-use crate::domain::{ModuleIdentity, RenderServices};
+use crate::domain::{ModuleIdentity, ModuleStats, RenderServices, StatsKey};
 use crate::ports::DynSurfaceManager;
 use crate::ports::{AnyModulePort, LayoutEventSender, ModuleHandles};
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_config::domain::MonitorPatterns;
 use cranky_events::signals::SignalHub;
-use cranky_primitives::{BarName, ChildBounds, LayoutSurface, ModuleId, MonitorId};
+use cranky_primitives::{BarName, ChildBounds, LayoutSurface, ModuleId, ModuleKey, MonitorId};
 use cranky_render::layout_engine::domain::DisplayCommandSender;
 use cranky_render::vdom::domain::UiCommandSender;
 use std::collections::HashMap;
@@ -24,6 +24,7 @@ pub struct ModuleContext<
     handles: ModuleHandles<LS, DS, US>,
     layout_rx: watch::Receiver<HashMap<MonitorId, ChildBounds>>,
     pointer_rx: cranky_events::core::PointerInbox,
+    stats: Arc<ModuleStats>,
 }
 
 impl<
@@ -59,7 +60,18 @@ impl<
             handles,
             layout_rx,
             pointer_rx,
+            stats: Arc::new(ModuleStats::new()),
         }
+    }
+
+    /// This context for the module at the site `key`: its render stats are the entry of the
+    /// key's bar and name in the handles' table, shared by every copy of the name and made here
+    /// when this is the first.
+    #[must_use]
+    pub fn with_key(mut self, key: ModuleKey) -> Self {
+        self.stats = self.handles.stats().entry(&StatsKey::from(&key));
+        self.identity = self.identity.with_key(key);
+        self
     }
 
     /// This context for a module embedded in `parent_id`, or for the root when it is `None`.
@@ -89,6 +101,19 @@ impl<
     pub fn with_monitors(mut self, monitors: Option<MonitorPatterns>) -> Self {
         self.identity = self.identity.with_monitors(monitors);
         self
+    }
+
+    /// The site's key, `None` for a context that was given none.
+    #[must_use]
+    pub const fn key(&self) -> Option<&ModuleKey> {
+        self.identity.key()
+    }
+
+    /// The render stats entry this module's passes are written into: a private one that is in no
+    /// table unless the context was given a key.
+    #[must_use]
+    pub const fn stats(&self) -> &Arc<ModuleStats> {
+        &self.stats
     }
 
     /// The bar the module belongs to.

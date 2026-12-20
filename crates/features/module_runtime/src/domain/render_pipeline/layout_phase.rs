@@ -5,8 +5,9 @@ use super::floating_phase::{
     FloatingEngine, FloatingEngines, FloatingLayouts, FloatingPass, apply_gate, layout_floating,
 };
 use super::outcome::{EmbedReport, PipelineLayout, SizeChange};
-use super::phases::ModuleSizeMeasurer;
+use super::phases::{ModuleSizeMeasurer, timed};
 use super::pipeline::RenderPipeline;
+use crate::domain::stats::Segment;
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_canvas::ports::text::Font;
 use cranky_primitives::geometry::{Position, Size};
@@ -150,6 +151,21 @@ fn log_layout_failed(monitor_id: &MonitorId, error: &LayoutError) {
     tracing::error!(monitor = %monitor_id, err = ?error, "Module layout calculation failed");
 }
 
+/// The diffed tree with its image sources and styles resolved, timed as `layout.styles`.
+fn styled_tree<F: CanvasFactory, E: LayoutEnginePort>(
+    pipeline: &mut RenderPipeline,
+    diff: &PipelineDiff,
+    ctx: &LayoutContext<'_, F, E>,
+) -> StyledNode {
+    let (styled_node, took) = timed(|| {
+        log_resolving_styles(ctx.monitor_id);
+        let resolved = resolve_images(pipeline, diff.new_vdom(), ctx);
+        resolve_styles(resolved.as_ref().unwrap_or_else(|| diff.new_vdom()), ctx)
+    });
+    pipeline.pass.set(Segment::LayoutStyles, took);
+    styled_node
+}
+
 /// Lays the diffed tree out again and keeps it as the monitor's tree: the tree, its size change
 /// and the modules it embeds; `None` when the layout fails.
 fn relayout<F: CanvasFactory, E: LayoutEnginePort>(
@@ -159,10 +175,10 @@ fn relayout<F: CanvasFactory, E: LayoutEnginePort>(
 ) -> Option<(RenderNode, Option<SizeChange>, Vec<ChildModuleLayout>)> {
     let monitor_id = ctx.monitor_id;
     record_layout_inputs(pipeline, diff, ctx);
-    log_resolving_styles(monitor_id);
-    let resolved = resolve_images(pipeline, diff.new_vdom(), ctx);
-    let styled_node = resolve_styles(resolved.as_ref().unwrap_or_else(|| diff.new_vdom()), ctx);
-    let render_node = calculate_bar_layout(styled_node, ctx)?;
+    let styled_node = styled_tree(pipeline, diff, ctx);
+    let (render_node, took) = timed(|| calculate_bar_layout(styled_node, ctx));
+    pipeline.pass.set(Segment::LayoutTree, took);
+    let render_node = render_node?;
     let child_layouts = render_node.collect_module_layouts();
 
     pipeline
@@ -197,7 +213,7 @@ pub(crate) fn layout_pipeline<F: CanvasFactory, E: LayoutEnginePort>(
 
     drop(diff);
 
-    let floating = floating_layouts(pipeline, &render_node, ctx);
+    let floating = timed_floating_layouts(pipeline, &render_node, ctx);
     child_layouts.extend(floating.module_layouts());
 
     let rounds = pipeline.embed.gate_rounds_mut().entry(monitor_id.clone());
@@ -208,6 +224,19 @@ pub(crate) fn layout_pipeline<F: CanvasFactory, E: LayoutEnginePort>(
         floating,
         EmbedReport::new(size_change, child_layouts),
     ))
+}
+
+/// `floating_layouts`, timed as `layout.floating` when any content was laid out.
+fn timed_floating_layouts<F: CanvasFactory, E: LayoutEnginePort>(
+    pipeline: &mut RenderPipeline,
+    render_node: &RenderNode,
+    ctx: &mut LayoutContext<'_, F, E>,
+) -> FloatingLayouts {
+    let (floating, took) = timed(|| floating_layouts(pipeline, render_node, ctx));
+    if floating.any_open() {
+        pipeline.pass.set(Segment::LayoutFloating, took);
+    }
+    floating
 }
 
 /// Lays out the floating content open in `render_node`, each kind with its own engine and cache.

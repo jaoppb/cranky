@@ -6,10 +6,14 @@ pub mod pointer_handler;
 pub mod render_pipeline;
 pub mod scroll;
 pub mod slider_input;
+pub mod stats;
 
 pub(crate) use change::Change;
 pub(crate) use identity::ModuleIdentity;
 pub(crate) use pointer_handler::{PointerAction, PointerHandler};
 pub use render_pipeline::{
     LayoutContext, PopupRenderLayout, RenderOutcome, RenderPipeline, RenderServices,
+};
+pub use stats::{
+    ModuleStats, MonitorStats, PassEnd, PassTimings, Segment, SegmentStats, StatsKey, StatsTable,
 };

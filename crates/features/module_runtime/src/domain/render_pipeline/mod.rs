@@ -16,9 +16,11 @@ mod tests_images;
 mod tests_inputs;
 #[cfg(test)]
 mod tests_layout;
+#[cfg(test)]
+mod tests_stats;
 
 pub use context::*;
 pub use floating_phase::*;
 pub use outcome::*;
-pub(crate) use phases::{ScaledCanvasFactory, paint_pipeline};
+pub(crate) use phases::{ScaledCanvasFactory, paint_timed};
 pub use pipeline::*;
