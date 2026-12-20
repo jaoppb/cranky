@@ -6,6 +6,8 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-20
+
 ### Added
 
 - `kind = "fade"` and `kind = "slide_fade"` in `[animation]`, `[bar.<name>.animation]` and a rule's `animation`: a bar fades in place, or slides through its edge while it fades, when it is shown and hidden, with the same `duration_ms`, `easing`, turnaround and exclusive-zone rules as `"slide"`. The compositor applies the opacity through `wp_alpha_modifier_v1`, so no module repaints; without it `fade` behaves as `none` and `slide_fade` as `slide`, with a warning. `examples/drawer` uses `slide_fade` (#249).
@@ -430,7 +432,8 @@ Release-process changes only; no user-visible changes (fixes AUR package publish
 
 - Initial release of the Cranky Wayland bar for Hyprland, with a workspace module that styles the focused monitor.
 
-[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/jaoppb/cranky/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/jaoppb/cranky/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/jaoppb/cranky/compare/v0.16.1...v0.17.0
 [0.16.1]: https://github.com/jaoppb/cranky/compare/v0.16.0...v0.16.1
