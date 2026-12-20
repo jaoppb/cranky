@@ -106,7 +106,7 @@ fn fade_and_slide_fade_are_kinds() {
     ];
 
     for (written, kind, slides, fades) in cases {
-        let toml = format!("[animation]\nkind = \"{written}\"\n");
+        let toml = format!("[animation]\nkind = \"{written}\"\n\n[bar.main]\n");
         let animation = resolved(&toml, "main");
 
         assert_eq!(animation.kind(), kind, "{written}");
@@ -118,7 +118,7 @@ fn fade_and_slide_fade_are_kinds() {
 
 #[test]
 fn a_zero_duration_fade_behaves_as_none() {
-    let toml = "[animation]\nkind = \"fade\"\nduration_ms = 0\n";
+    let toml = "[animation]\nkind = \"fade\"\nduration_ms = 0\n\n[bar.main]\n";
 
     assert!(!resolved(toml, "main").is_animated());
 }
