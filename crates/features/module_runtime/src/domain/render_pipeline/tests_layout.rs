@@ -115,6 +115,10 @@ fn a_layout_traces_its_steps_and_an_unchanged_render_its_skip() {
          style resolution, layout, and canvas render monitor=DP-1",
     ]
     .map(|line| line.replace("{T}", TARGET));
-    let lines: Vec<&str> = logs.lines().collect();
+    // The debug line of each pass is `pass_log`'s, tested in `tests_stats`.
+    let lines: Vec<&str> = logs
+        .lines()
+        .filter(|line| line.starts_with("TRACE"))
+        .collect();
     assert_eq!(lines, expected);
 }

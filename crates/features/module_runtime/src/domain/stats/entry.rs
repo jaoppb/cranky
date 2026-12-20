@@ -2,6 +2,7 @@
 use super::pass::{PassEnd, PassTimings};
 use super::rows::MonitorStats;
 use super::segment::Segment;
+use cranky_events::signals::SignalKind;
 use cranky_primitives::MonitorId;
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -15,6 +16,7 @@ use std::time::{Duration, Instant};
 pub struct ModuleStats {
     since: Instant,
     rows: Mutex<HashMap<MonitorId, MonitorStats>>,
+    refreshes: Mutex<HashMap<SignalKind, u64>>,
 }
 
 impl Default for ModuleStats {
@@ -30,6 +32,7 @@ impl ModuleStats {
         Self {
             since: Instant::now(),
             rows: Mutex::new(HashMap::new()),
+            refreshes: Mutex::new(HashMap::new()),
         }
     }
 
@@ -43,6 +46,29 @@ impl ModuleStats {
     #[must_use]
     pub fn snapshot(&self) -> HashMap<MonitorId, MonitorStats> {
         self.rows().clone()
+    }
+
+    /// An owned copy of how many times the script was refreshed for each signal; a signal that
+    /// never woke it has no key.
+    #[must_use]
+    pub fn refreshes(&self) -> HashMap<SignalKind, u64> {
+        self.refreshes_lock().clone()
+    }
+
+    /// Counts one refresh for each of `signals`; an empty slice counts nothing.
+    pub(crate) fn record_refresh(&self, signals: &[SignalKind]) {
+        for signal in signals {
+            self.refreshes_lock()
+                .entry(*signal)
+                .and_modify(|count| *count = count.saturating_add(1))
+                .or_insert(1);
+        }
+    }
+
+    fn refreshes_lock(&self) -> MutexGuard<'_, HashMap<SignalKind, u64>> {
+        self.refreshes
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Writes a pass on `monitor` that the differ stopped, with its segments, in one lock.
@@ -95,6 +121,18 @@ mod tests {
 
     fn row(stats: &ModuleStats, name: &str) -> MonitorStats {
         stats.snapshot().remove(&monitor(name)).unwrap()
+    }
+
+    #[test]
+    fn test_a_refresh_moves_only_the_counts_of_its_signals() {
+        let stats = ModuleStats::new();
+        stats.record_refresh(&[SignalKind::Time]);
+        stats.record_refresh(&[SignalKind::Time, SignalKind::Hyprland]);
+        stats.record_refresh(&[]);
+        let refreshes = stats.refreshes();
+        assert_eq!(refreshes.get(&SignalKind::Time), Some(&2));
+        assert_eq!(refreshes.get(&SignalKind::Hyprland), Some(&1));
+        assert_eq!(refreshes.len(), 2);
     }
 
     #[test]

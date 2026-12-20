@@ -1,13 +1,14 @@
 //! The state a module keeps across renders, per monitor, and the phase methods that run against it.
 use super::context::EmbedState;
 use super::floating_phase::{FloatingCache, FloatingContentCaches};
+use super::pass_log::PassSite;
 use crate::domain::render_pipeline::context::{DiffInput, LayoutContext, PipelineDiff};
 use crate::domain::render_pipeline::layout_phase::layout_pipeline;
 use crate::domain::render_pipeline::outcome::{PipelineLayout, RenderOutcome};
 use crate::domain::render_pipeline::phases::{
     ScaledCanvasFactory, diff_pipeline, paint_timed, timed,
 };
-use crate::domain::stats::{ModuleStats, PassTimings, Segment};
+use crate::domain::stats::{ModuleStats, PassEnd, PassTimings, Segment};
 use crate::ports::AnyModulePort;
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_images::domain::picture::Status;
@@ -41,6 +42,8 @@ pub struct RenderPipeline {
     /// Where every pass is counted: the entry of the module's name, or a private one that is in no
     /// table.
     stats: Arc<ModuleStats>,
+    /// The `<bar>/<module>` name the debug line of a pass carries, empty when the module has none.
+    label: String,
     /// The timings of the pass in flight, written to `stats` when it ends.
     pub(super) pass: PassTimings,
 }
@@ -58,6 +61,17 @@ impl RenderPipeline {
     pub fn with_stats(mut self, stats: Arc<ModuleStats>) -> Self {
         self.stats = stats;
         self
+    }
+
+    /// This pipeline naming `label`, a `<bar>/<module>` name, in its debug line of each pass.
+    #[must_use]
+    pub fn with_label(mut self, label: Option<String>) -> Self {
+        self.label = label.unwrap_or_default();
+        self
+    }
+
+    pub(super) fn label(&self) -> &str {
+        &self.label
     }
 
     /// The entry this pipeline counts its passes in.
@@ -216,6 +230,7 @@ impl RenderPipeline {
         let outcome = self.laid_out_and_painted(diff, &mut ctx);
         let pass = std::mem::take(&mut self.pass);
         self.stats.record_rendered(ctx.monitor_id, &pass);
+        PassSite::new(&self.label, ctx.monitor_id).log(&pass, PassEnd::Rendered);
         outcome
     }
 
