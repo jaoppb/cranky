@@ -1,0 +1,1263 @@
+diff --git a/crates/adapters/wayland/src/adapters/wayland/bar_fade.rs b/crates/adapters/wayland/src/adapters/wayland/bar_fade.rs
+index d3e8c68a..5e3d7bd2 100644
+--- a/crates/adapters/wayland/src/adapters/wayland/bar_fade.rs
++++ b/crates/adapters/wayland/src/adapters/wayland/bar_fade.rs
+@@ -92,7 +92,8 @@ pub(super) fn fade(bar: &mut WaylandBar, now: Instant, source: &AlphaSource<'_>)
+     let Some(slide) = bar.slide.filter(|slide| slide.effect.fades()) else {
+         return;
+     };
+-    let factor = multiplier(slide.transition.position_at(now));
++    let position = slide.transition.position_at(now);
++    let factor = multiplier(crate::spike::fade_hold().map_or(position, |hold| position.min(hold)));
+     bar.fade.object(&bar.surface, source).set_multiplier(factor);
+     for module in bar.module_surfaces.values_mut() {
+         module.dim(factor, source);
+diff --git a/crates/adapters/wayland/src/adapters/wayland/bar_setup.rs b/crates/adapters/wayland/src/adapters/wayland/bar_setup.rs
+index 7c189127..be8f4346 100644
+--- a/crates/adapters/wayland/src/adapters/wayland/bar_setup.rs
++++ b/crates/adapters/wayland/src/adapters/wayland/bar_setup.rs
+@@ -161,6 +161,7 @@ impl BarGlobals<'_> {
+             pending_resize: None,
+             backdrop,
+             fade: BarFade::default(),
++            composite: crate::spike::BarComposite::default(),
+         })
+     }
+ 
+diff --git a/crates/adapters/wayland/src/adapters/wayland/bar_slide.rs b/crates/adapters/wayland/src/adapters/wayland/bar_slide.rs
+index 32d6c885..1bdd0782 100644
+--- a/crates/adapters/wayland/src/adapters/wayland/bar_slide.rs
++++ b/crates/adapters/wayland/src/adapters/wayland/bar_slide.rs
+@@ -126,7 +126,7 @@ impl WaylandState {
+             return;
+         };
+         let now = clock.now();
+-        if slide.transition.is_done_at(now) {
++        if slide.transition.is_done_at(now) && crate::spike::fade_hold().is_none() {
+             self.finish_slide(index);
+             return;
+         }
+@@ -199,6 +199,9 @@ impl WaylandState {
+     /// Ends every slide whose deadline has passed at `now`, for the compositors that send no
+     /// frame callback to a surface they do not show.
+     pub(super) fn expire_slides(&mut self, now: Instant) {
++        if crate::spike::fade_hold().is_some() {
++            return;
++        }
+         let expired: Vec<usize> = self
+             .bars
+             .iter()
+diff --git a/crates/adapters/wayland/src/adapters/wayland/dispatch_pointer.rs b/crates/adapters/wayland/src/adapters/wayland/dispatch_pointer.rs
+index 013b1961..849dcc82 100644
+--- a/crates/adapters/wayland/src/adapters/wayland/dispatch_pointer.rs
++++ b/crates/adapters/wayland/src/adapters/wayland/dispatch_pointer.rs
+@@ -54,6 +54,16 @@ pub(super) fn route(
+         let target = (child.module_id, child.monitor_id, SurfaceKind::Bar);
+         return Some((target, child.local));
+     }
++    // Spike #484: a module composited into the bar's one buffer.
++    let layer = state
++        .bars
++        .iter()
++        .find(|bar| &bar.surface == surface)
++        .and_then(|bar| hit(&bar.composite.layers, bar.scale, pos));
++    if let Some(child) = layer {
++        let target = (child.module_id, child.monitor_id, SurfaceKind::Bar);
++        return Some((target, child.local));
++    }
+     let target = state.surface_to_id.get(surface)?;
+     Some((target.clone(), pos))
+ }
+diff --git a/crates/adapters/wayland/src/adapters/wayland/floating_anchor.rs b/crates/adapters/wayland/src/adapters/wayland/floating_anchor.rs
+index a79aa12a..f15c22cd 100644
+--- a/crates/adapters/wayland/src/adapters/wayland/floating_anchor.rs
++++ b/crates/adapters/wayland/src/adapters/wayland/floating_anchor.rs
+@@ -4,7 +4,7 @@ use super::floating_lifecycle::{TeardownCause, teardown_floating};
+ use super::popup_placement::PopupPlacement;
+ use super::state::WaylandState;
+ use super::tooltip_anchor::resolve_tooltip_anchor;
+-use super::types::{ModuleSurface, WaylandBar};
++use super::types::WaylandBar;
+ use cranky_config::domain::Visibility;
+ use cranky_primitives::geometry::{Rect, Size};
+ use cranky_primitives::{ModuleId, MonitorId};
+@@ -136,10 +136,7 @@ fn bar_parent(
+     bar: &WaylandBar,
+     module_id: ModuleId,
+ ) -> (FloatingParentRole, Option<ChildPlacement>) {
+-    let placement = bar
+-        .module_surfaces
+-        .get(&module_id)
+-        .map(ModuleSurface::placement);
++    let placement = bar.child_placement(module_id);
+     (
+         FloatingParentRole::Layer(bar.layer_surface.clone()),
+         placement,
+diff --git a/crates/adapters/wayland/src/adapters/wayland/surface_handler/mod.rs b/crates/adapters/wayland/src/adapters/wayland/surface_handler/mod.rs
+index 06eb01e4..65bb488f 100644
+--- a/crates/adapters/wayland/src/adapters/wayland/surface_handler/mod.rs
++++ b/crates/adapters/wayland/src/adapters/wayland/surface_handler/mod.rs
+@@ -58,7 +58,14 @@ pub(super) fn handle_cmd(
+ 
+     let embed = state.popup_config_for(cmd.bar(), cmd.monitor_id()).embed();
+     match cmd.parent() {
++        None if crate::spike::bar_is_composite() => {
++            handle_composite_root(state, queue_handle, cmd)
++        }
+         None => handle_bar_surface(state, queue_handle, cmd),
++        Some(SurfaceParent::Bar) if crate::spike::bar_is_composite() => {
++            handle_bar_layer(state, index, cmd);
++            Ok(())
++        }
+         Some(SurfaceParent::Floating(kind)) if embed == PopupEmbed::Composite => {
+             handle_composite_child(state, kind, cmd);
+             Ok(())
+@@ -88,6 +95,88 @@ fn bar_index(state: &WaylandState, cmd: &SurfaceCommand) -> Option<usize> {
+     state.bar_position(cmd.bar(), cmd.monitor_id().as_str())
+ }
+ 
++/// Spike #484: the root's frame becomes the base of the bar's one buffer.
++fn handle_composite_root(
++    state: &mut WaylandState,
++    queue_handle: &QueueHandle<WaylandState>,
++    cmd: &SurfaceCommand,
++) -> Result<(), DisplayServerError> {
++    let (Some(shm), Some(bar)) = (
++        state.shm.clone(),
++        bar_index(state, cmd).and_then(|index| state.bars.get_mut(index)),
++    ) else {
++        return Ok(());
++    };
++    let size = *cmd.buffer().size();
++    if bar.shm_buffer.width() != size.width() || bar.shm_buffer.height() != size.height() {
++        let source = ShmSource::new(&shm, state.app_env.xdg_runtime_dir().as_path());
++        bar.shm_buffer = allocate_buffer(source, size, queue_handle)?;
++        bar.composite.composed.clear();
++    }
++    // A root that painted the same pixels again (a hover that changes none of them) is not a
++    // reason to rebuild the bar.
++    if !bar.composite.composed.is_empty()
++        && bar
++            .composite
++            .base
++            .as_ref()
++            .is_some_and(|base| base.data() == cmd.buffer().data())
++    {
++        return Ok(());
++    }
++    bar.composite.base = Some(cmd.buffer().clone());
++    let whole = crate::spike::Area {
++        x: 0,
++        y: 0,
++        w: usize::try_from(size.width()).unwrap_or(0),
++        h: usize::try_from(size.height()).unwrap_or(0),
++    };
++    repaint_bar(bar, whole);
++    state.surface_to_id.insert(
++        bar.surface.clone(),
++        (cmd.module_id(), cmd.monitor_id().clone(), SurfaceKind::Bar),
++    );
++    Ok(())
++}
++
++/// Spike #484: a bar module's frame becomes a layer of the bar's one buffer; only what it
++/// covered and covers is rebuilt.
++fn handle_bar_layer(state: &mut WaylandState, index: usize, cmd: &SurfaceCommand) {
++    let Some(bar) = state.bars.get_mut(index) else {
++        return;
++    };
++    let before = bar.composite.area_of(cmd.module_id(), bar.scale);
++    bar.composite.layers.upsert(cmd.frame().clone());
++    let after = bar.composite.area_of(cmd.module_id(), bar.scale);
++    repaint_bar(bar, before.union(after));
++}
++
++/// Rebuilds `damage` of the bar's blend, copies what the shm slot misses and commits that much.
++fn repaint_bar(bar: &mut super::types::WaylandBar, damage: crate::spike::Area) {
++    let dims = (
++        usize::try_from(bar.shm_buffer.width()).unwrap_or(0),
++        usize::try_from(bar.shm_buffer.height()).unwrap_or(0),
++    );
++    let copy = bar.composite.rebuild(dims, bar.scale, damage);
++    if copy.w == 0 || copy.h == 0 {
++        return;
++    }
++    crate::spike::copy_area(
++        bar.shm_buffer.mmap_mut(),
++        &bar.composite.composed,
++        dims.0,
++        copy,
++    );
++    let to = |value: usize| i32::try_from(value).unwrap_or(i32::MAX);
++    bar.surface.set_buffer_scale(bar.scale);
++    bar.surface
++        .attach(Some(bar.shm_buffer.current_buffer()), 0, 0);
++    bar.surface
++        .damage_buffer(to(copy.x), to(copy.y), to(copy.w), to(copy.h));
++    bar.surface.commit();
++    bar.shm_buffer.swap_buffers();
++}
++
+ /// The root module paints its own layer-surface buffer directly — no
+ /// subsurface, no parent (`SurfaceCommand::parent() == None`).
+ fn handle_bar_surface(
+diff --git a/crates/adapters/wayland/src/adapters/wayland/tests/fixture/mod.rs b/crates/adapters/wayland/src/adapters/wayland/tests/fixture/mod.rs
+index ee0187d5..12db01a3 100644
+--- a/crates/adapters/wayland/src/adapters/wayland/tests/fixture/mod.rs
++++ b/crates/adapters/wayland/src/adapters/wayland/tests/fixture/mod.rs
+@@ -202,6 +202,7 @@ impl Fake {
+             pending_resize: None,
+             backdrop: None,
+             fade: BarFade::default(),
++            composite: crate::spike::BarComposite::default(),
+         }
+     }
+ 
+diff --git a/crates/adapters/wayland/src/adapters/wayland/types.rs b/crates/adapters/wayland/src/adapters/wayland/types.rs
+index eb716054..eda321db 100644
+--- a/crates/adapters/wayland/src/adapters/wayland/types.rs
++++ b/crates/adapters/wayland/src/adapters/wayland/types.rs
+@@ -193,6 +193,29 @@ pub(crate) struct WaylandBar {
+     pub(super) backdrop: Option<Backdrop>,
+     /// The bar's own alpha object and whether a dropped fade was reported.
+     pub(super) fade: BarFade,
++    /// Spike #484: the bar painted into one buffer.
++    pub(crate) composite: crate::spike::BarComposite,
++}
++
++impl WaylandBar {
++    /// Where `module_id` sits in the bar: a composited layer first, else its subsurface.
++    pub(super) fn child_placement(&self, module_id: ModuleId) -> Option<ChildPlacement> {
++        self.composite
++            .layers
++            .get(module_id)
++            .map(|layer| {
++                ChildPlacement::new(
++                    layer.position().x(),
++                    layer.position().y(),
++                    *layer.buffer().size(),
++                )
++            })
++            .or_else(|| {
++                self.module_surfaces
++                    .get(&module_id)
++                    .map(ModuleSurface::placement)
++            })
++    }
+ }
+ 
+ /// What a bar shows again when it is configured after being hidden.
+diff --git a/crates/adapters/wayland/src/lib.rs b/crates/adapters/wayland/src/lib.rs
+index d754723a..704c5d97 100644
+--- a/crates/adapters/wayland/src/lib.rs
++++ b/crates/adapters/wayland/src/lib.rs
+@@ -4,3 +4,4 @@ pub mod adapters;
+ pub mod composite;
+ pub mod domain;
+ pub mod ports;
++pub mod spike;
+diff --git a/crates/adapters/wayland/src/spike.rs b/crates/adapters/wayland/src/spike.rs
+new file mode 100644
+index 00000000..88084a6f
+--- /dev/null
++++ b/crates/adapters/wayland/src/spike.rs
+@@ -0,0 +1,265 @@
++//! Spike #484, throwaway: the compositing kernels the benches and the bar prototype share.
++use crate::composite::{CompositeLayers, PixelsMut};
++use cranky_primitives::Size;
++use cranky_primitives::render::ModuleFrame;
++
++/// A rectangle in physical pixels.
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
++pub struct Area {
++    /// Left edge.
++    pub x: usize,
++    /// Top edge.
++    pub y: usize,
++    /// Width.
++    pub w: usize,
++    /// Height.
++    pub h: usize,
++}
++
++impl Area {
++    /// The part of this area inside `other`.
++    #[must_use]
++    pub fn clipped(self, other: Self) -> Self {
++        let x0 = self.x.max(other.x);
++        let y0 = self.y.max(other.y);
++        let x1 = (self.x + self.w).min(other.x + other.w);
++        let y1 = (self.y + self.h).min(other.y + other.h);
++        Self {
++            x: x0,
++            y: y0,
++            w: x1.saturating_sub(x0),
++            h: y1.saturating_sub(y0),
++        }
++    }
++
++    /// The smallest area holding both; an empty one is ignored.
++    #[must_use]
++    pub fn union(self, other: Self) -> Self {
++        if self.w == 0 || self.h == 0 {
++            return other;
++        }
++        if other.w == 0 || other.h == 0 {
++            return self;
++        }
++        let x0 = self.x.min(other.x);
++        let y0 = self.y.min(other.y);
++        let x1 = (self.x + self.w).max(other.x + other.w);
++        let y1 = (self.y + self.h).max(other.y + other.h);
++        Self {
++            x: x0,
++            y: y0,
++            w: x1 - x0,
++            h: y1 - y0,
++        }
++    }
++}
++
++/// One module's pixels (premultiplied, 4 bytes a pixel) and where they sit, in physical pixels.
++#[derive(Debug, Clone)]
++pub struct Layer {
++    /// Where the layer sits in the bar.
++    pub area: Area,
++    /// Its pixels, `area.w * area.h * 4` bytes.
++    pub data: Vec<u8>,
++}
++
++/// The rebuild the popups use today: the whole base copied, every layer blended pixel by pixel.
++pub fn rebuild_existing(dst: &mut [u8], size: Size, base: &[u8], frames: &[ModuleFrame]) {
++    let mut layers = CompositeLayers::default();
++    for frame in frames {
++        layers.upsert(frame.clone());
++    }
++    let mut pixels = PixelsMut::new(dst, size);
++    pixels.copy_from(base);
++    pixels.blend_layers(&layers, 1);
++}
++
++/// The rebuild the popups use today, the layers already built (the fair one to time).
++pub fn rebuild_existing_layers(dst: &mut [u8], size: Size, base: &[u8], layers: &ExistingLayers) {
++    let mut pixels = PixelsMut::new(dst, size);
++    pixels.copy_from(base);
++    pixels.blend_layers(&layers.0, 1);
++}
++
++/// The popup path's own layer set, opaque to the bench.
++#[derive(Debug, Default)]
++pub struct ExistingLayers(CompositeLayers);
++
++impl ExistingLayers {
++    /// The layers of `frames`, bottom to top.
++    #[must_use]
++    pub fn of(frames: &[ModuleFrame]) -> Self {
++        let mut layers = CompositeLayers::default();
++        for frame in frames {
++            layers.upsert(frame.clone());
++        }
++        Self(layers)
++    }
++}
++
++/// Rebuilds `clip` of `dst` (rows `width` pixels wide): the base copied row by row, then every
++/// layer that touches it blended over, row by row.
++pub fn rebuild(dst: &mut [u8], width: usize, base: &[u8], layers: &[Layer], clip: Area) {
++    rebuild_from(
++        dst,
++        width,
++        base,
++        layers.iter().map(|layer| (layer.area, layer.data.as_slice())),
++        clip,
++    );
++}
++
++/// [`rebuild`] over borrowed layers.
++pub fn rebuild_from<'a>(
++    dst: &mut [u8],
++    width: usize,
++    base: &[u8],
++    layers: impl Iterator<Item = (Area, &'a [u8])>,
++    clip: Area,
++) {
++    if clip.w == 0 || clip.h == 0 {
++        return;
++    }
++    copy_area(dst, base, width, clip);
++    for (area, data) in layers {
++        let layer = BorrowedLayer { area, data };
++        let part = layer.area.clipped(clip);
++        if part.w == 0 || part.h == 0 {
++            continue;
++        }
++        for row in part.y..part.y + part.h {
++            let dst_start = (row * width + part.x) * 4;
++            let src_start = ((row - layer.area.y) * layer.area.w + (part.x - layer.area.x)) * 4;
++            let (Some(dst_row), Some(src_row)) = (
++                dst.get_mut(dst_start..dst_start + part.w * 4),
++                layer.data.get(src_start..src_start + part.w * 4),
++            ) else {
++                continue;
++            };
++            blend_row(dst_row, src_row);
++        }
++    }
++}
++
++struct BorrowedLayer<'a> {
++    area: Area,
++    data: &'a [u8],
++}
++
++/// Copies `clip` of `src` into the same place of `dst`, both in rows `width` pixels wide.
++pub fn copy_area(dst: &mut [u8], src: &[u8], width: usize, clip: Area) {
++    for row in clip.y..clip.y + clip.h {
++        let start = (row * width + clip.x) * 4;
++        let end = start + clip.w * 4;
++        if let (Some(dst_row), Some(src_row)) = (dst.get_mut(start..end), src.get(start..end)) {
++            dst_row.copy_from_slice(src_row);
++        }
++    }
++}
++
++/// Premultiplied source-over of one row, with the opaque and the transparent pixel short-cut.
++fn blend_row(dst: &mut [u8], src: &[u8]) {
++    for (dst_px, src_px) in dst.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
++        let alpha = src_px[3];
++        if alpha == 255 {
++            dst_px.copy_from_slice(src_px);
++        } else if alpha != 0 {
++            let inv = 255 - u32::from(alpha);
++            for (dst_channel, src_channel) in dst_px.iter_mut().zip(src_px) {
++                let scaled = u32::from(*dst_channel) * inv + 128;
++                let scaled = (scaled + (scaled >> 8)) >> 8;
++                *dst_channel = (u32::from(*src_channel) + scaled).min(255) as u8;
++            }
++        }
++    }
++}
++
++/// How a bar is put on screen, from `CRANKY_SPIKE_BAR_EMBED`: one buffer unless it says
++/// `subsurface`.
++#[must_use]
++pub fn bar_is_composite() -> bool {
++    static MODE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    *MODE.get_or_init(|| {
++        std::env::var("CRANKY_SPIKE_BAR_EMBED").map_or(true, |value| value != "subsurface")
++    })
++}
++
++/// The position a fade stops at and stays, from `CRANKY_SPIKE_FADE_HOLD` (0 shown, 1 hidden),
++/// so a screenshot can catch it.
++#[must_use]
++pub fn fade_hold() -> Option<f64> {
++    static HOLD: std::sync::OnceLock<Option<f64>> = std::sync::OnceLock::new();
++    *HOLD.get_or_init(|| {
++        std::env::var("CRANKY_SPIKE_FADE_HOLD")
++            .ok()
++            .and_then(|value| value.parse().ok())
++    })
++}
++
++/// How many pixels the composite path has rebuilt and copied, for the damage check.
++pub static REBUILT_PIXELS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++
++/// A bar painted into one buffer: the root's last frame, every module's last frame over it, the
++/// blend of both, and what the shm slots still miss.
++#[derive(Debug, Default)]
++pub(crate) struct BarComposite {
++    pub(crate) base: Option<cranky_primitives::render::RenderBuffer>,
++    pub(crate) layers: CompositeLayers,
++    pub(crate) composed: Vec<u8>,
++    /// What the frame before changed: the other shm slot is one frame behind.
++    pub(crate) previous: Area,
++    /// How many of the next commits must copy everything (after a resize: both slots are new).
++    pub(crate) stale: u8,
++}
++
++impl BarComposite {
++    /// The physical area the layer of `module_id` covers, at `scale`.
++    pub(crate) fn area_of(&self, module_id: cranky_primitives::ModuleId, scale: i32) -> Area {
++        self.layers
++            .get(module_id)
++            .map_or_else(Area::default, |layer| area_of(layer, scale))
++    }
++
++    /// Rebuilds `damage` of the blend, in rows `width` wide and `height` tall, and returns the
++    /// area the shm slot being written needs.
++    pub(crate) fn rebuild(&mut self, (width, height): (usize, usize), scale: i32, damage: Area) -> Area {
++        let whole = Area { x: 0, y: 0, w: width, h: height };
++        let len = width * height * 4;
++        let mut damage = damage.clipped(whole);
++        if self.composed.len() != len {
++            self.composed = vec![0; len];
++            self.stale = 2;
++            damage = whole;
++        }
++        let Some(base) = &self.base else {
++            return Area::default();
++        };
++        let layers = self
++            .layers
++            .iter()
++            .map(|layer| (area_of(layer, scale), layer.buffer().data()));
++        rebuild_from(&mut self.composed, width, base.data(), layers, damage);
++        let copy = if self.stale > 0 {
++            self.stale -= 1;
++            whole
++        } else {
++            damage.union(self.previous)
++        };
++        self.previous = damage;
++        REBUILT_PIXELS.fetch_add(
++            (copy.w * copy.h) as u64,
++            std::sync::atomic::Ordering::Relaxed,
++        );
++        copy
++    }
++}
++
++fn area_of(layer: &ModuleFrame, scale: i32) -> Area {
++    let scale = usize::try_from(scale).unwrap_or(1);
++    Area {
++        x: usize::try_from(layer.position().x()).unwrap_or(0) * scale,
++        y: usize::try_from(layer.position().y()).unwrap_or(0) * scale,
++        w: layer.buffer().width() as usize,
++        h: layer.buffer().height() as usize,
++    }
++}
+diff --git a/crates/app/Cargo.toml b/crates/app/Cargo.toml
+index 7872ee1f..f18bb139 100644
+--- a/crates/app/Cargo.toml
++++ b/crates/app/Cargo.toml
+@@ -76,3 +76,7 @@ harness = false
+ [[bench]]
+ name = "benchmarks"
+ harness = false
++
++[[bench]]
++name = "spike484"
++harness = false
+diff --git a/crates/app/benches/spike484.rs b/crates/app/benches/spike484.rs
+new file mode 100644
+index 00000000..e2e94e83
+--- /dev/null
++++ b/crates/app/benches/spike484.rs
+@@ -0,0 +1,349 @@
++//! Spike #484, throwaway: what one bar buffer costs per frame, against today's subsurfaces.
++//!
++//! Kernels (criterion): one module of 12 repaints, the bar's pixels are brought up to date.
++//! Contention (printed table): 12 modules paint and submit at the same instant.
++use criterion::{Criterion, criterion_group};
++use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
++use cranky_canvas::ports::canvas::{Canvas, CanvasFactory};
++use cranky_canvas::ports::draw::{PaintTarget, RoundedRect};
++use cranky_canvas::ports::text::{Font, TextFont, TextPlacement, TextRun};
++use cranky_config::domain::{FontFamily, FontSize};
++use cranky_primitives::color::{Color, DrawingColor};
++use cranky_primitives::geometry::{LogicalPx, Position, Rect, Scale, Size};
++use cranky_primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
++use cranky_primitives::{ModuleId, MonitorId, TextAlignment};
++use cranky_wayland::spike::{Area, ExistingLayers, Layer, copy_area, rebuild, rebuild_existing_layers};
++use std::hint::black_box;
++use std::sync::{Arc, Barrier, Mutex};
++use std::time::{Duration, Instant};
++
++const MODULES: usize = 12;
++
++/// What a module's pixels look like.
++#[derive(Clone, Copy)]
++enum Content {
++    /// Every pixel half transparent: every pixel is blended.
++    Worst,
++    /// Text on a transparent background: 15% opaque, 10% antialiased, 75% transparent.
++    Text,
++}
++
++fn pixel(content: Content, index: usize) -> [u8; 4] {
++    match content {
++        Content::Worst => [60, 70, 80, 128],
++        Content::Text => match index % 20 {
++            0..=2 => [200, 210, 240, 255],
++            3..=4 => [100, 105, 120, 128],
++            _ => [0, 0, 0, 0],
++        },
++    }
++}
++
++/// A bar of `width` x `height` physical pixels: an opaque base and 12 modules tiled over all of it.
++struct Bar {
++    width: usize,
++    height: usize,
++    base: Vec<u8>,
++    layers: Vec<Layer>,
++    existing: ExistingLayers,
++}
++
++impl Bar {
++    fn new(width: usize, height: usize, content: Content) -> Self {
++        let base = [30_u8, 30, 46, 255].repeat(width * height);
++        let module_width = width / MODULES;
++        let layers: Vec<Layer> = (0..MODULES)
++            .map(|index| Layer {
++                area: Area {
++                    x: index * module_width,
++                    y: 0,
++                    w: module_width,
++                    h: height,
++                },
++                data: (0..module_width * height)
++                    .flat_map(|at| pixel(content, at))
++                    .collect(),
++            })
++            .collect();
++        let frames: Vec<ModuleFrame> = layers
++            .iter()
++            .enumerate()
++            .map(|(index, layer)| {
++                let size = Size::new(layer.area.w as u32, layer.area.h as u32);
++                ModuleFrame::new(
++                    ModuleId::new(index as u32),
++                    MonitorId::new("DP-1"),
++                    PlacedBuffer::new(
++                        Position::new(layer.area.x as i32, 0),
++                        RenderBuffer::new(layer.data.clone(), size),
++                    ),
++                )
++            })
++            .collect();
++        Self {
++            width,
++            height,
++            base,
++            existing: ExistingLayers::of(&frames),
++            layers,
++        }
++    }
++
++    fn whole(&self) -> Area {
++        Area {
++            x: 0,
++            y: 0,
++            w: self.width,
++            h: self.height,
++        }
++    }
++
++    fn bytes(&self) -> usize {
++        self.width * self.height * 4
++    }
++}
++
++fn kernels(criterion: &mut Criterion) {
++    let cases = [
++        ("3840x64", 3840, 64),
++        ("1920x32", 1920, 32),
++    ];
++    for (label, width, height) in cases {
++        for (content_label, content) in [("worst", Content::Worst), ("text", Content::Text)] {
++            let bar = Bar::new(width, height, content);
++            let mut group = criterion.benchmark_group(format!("spike484/{label}/{content_label}"));
++            bench_kernels(&mut group, &bar);
++            group.finish();
++        }
++    }
++}
++
++fn bench_kernels(
++    group: &mut criterion::BenchmarkGroup<'_, criterion::measurement::WallTime>,
++    bar: &Bar,
++) {
++    let mut shm = vec![0_u8; bar.bytes()];
++    let changed = bar.layers[5].area;
++    // A double-buffered shm slot is one frame behind: it also needs what the frame before changed.
++    let two = changed.union(bar.layers[6].area);
++
++    // Today: the module's buffer is copied into its own subsurface's shm slot.
++    let mut module_shm = vec![0_u8; bar.layers[5].data.len()];
++    group.bench_function("today_copy_one_module", |bencher| {
++        bencher.iter(|| module_shm.copy_from_slice(black_box(&bar.layers[5].data)));
++    });
++    group.bench_function("today_copy_root", |bencher| {
++        bencher.iter(|| shm.copy_from_slice(black_box(&bar.base)));
++    });
++
++    // (a) adapter-side composite.
++    let size = Size::new(bar.width as u32, bar.height as u32);
++    group.bench_function("a_full_existing_blend", |bencher| {
++        bencher.iter(|| rebuild_existing_layers(&mut shm, size, &bar.base, &bar.existing));
++    });
++    group.bench_function("a_full_row_blend", |bencher| {
++        bencher.iter(|| rebuild(&mut shm, bar.width, &bar.base, &bar.layers, bar.whole()));
++    });
++    group.bench_function("a_clipped_one_module", |bencher| {
++        bencher.iter(|| rebuild(&mut shm, bar.width, &bar.base, &bar.layers, changed));
++    });
++    group.bench_function("a_clipped_two_modules", |bencher| {
++        bencher.iter(|| rebuild(&mut shm, bar.width, &bar.base, &bar.layers, two));
++    });
++
++    // (a) as prototyped: one module's area rebuilt in the adapter's own blend, then what both shm
++    // slots miss copied over.
++    let mut composed = bar.base.clone();
++    group.bench_function("a_prototype_blend_then_copy", |bencher| {
++        bencher.iter(|| {
++            rebuild(&mut composed, bar.width, &bar.base, &bar.layers, changed);
++            copy_area(&mut shm, &composed, bar.width, two);
++        });
++    });
++    // (a) a root frame: is it the frame it already has?
++    let same = bar.base.clone();
++    group.bench_function("a_root_unchanged_check", |bencher| {
++        bencher.iter(|| black_box(&same) == black_box(&bar.base));
++    });
++
++    // (b1) shared canvas, blended by the module's actor under a lock, then copied to shm.
++    let shared = Mutex::new(bar.base.clone());
++    group.bench_function("b1_shared_blend_then_copy", |bencher| {
++        bencher.iter(|| {
++            {
++                let mut canvas = shared.lock().unwrap();
++                rebuild(&mut canvas, bar.width, &bar.base, &bar.layers, changed);
++            }
++            let canvas = shared.lock().unwrap();
++            copy_area(&mut shm, &canvas, bar.width, two);
++        });
++    });
++    // (b2) shared canvas painted into directly: the base is put back under the module, the
++    // module paints (not timed here: every design pays it), the area is copied to shm.
++    group.bench_function("b2_shared_direct_paint_overhead", |bencher| {
++        bencher.iter(|| {
++            {
++                let mut canvas = shared.lock().unwrap();
++                copy_area(&mut canvas, &bar.base, bar.width, changed);
++            }
++            let canvas = shared.lock().unwrap();
++            copy_area(&mut shm, &canvas, bar.width, two);
++        });
++    });
++}
++
++// ---------------------------------------------------------------------------------------------
++// Contention: 12 modules paint and submit at once.
++// ---------------------------------------------------------------------------------------------
++
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++enum Design {
++    /// Own buffer, handed to the adapter through its pending map (today, and design (a)).
++    OwnBuffer,
++    /// Own buffer, then blended into the shared canvas under its lock.
++    SharedBlend,
++    /// Painted straight into the shared canvas, the lock held across the paint.
++    SharedPaint,
++}
++
++struct Shared {
++    width: usize,
++    height: usize,
++    base: Vec<u8>,
++    canvas: Mutex<Vec<u8>>,
++    pending: Mutex<Vec<Option<Vec<u8>>>>,
++}
++
++fn paint(factory: &mut TinySkiaCanvasFactory, pixels: &mut [u8], size: Size, origin: i32) {
++    let mut canvas = factory.create_canvas(
++        PaintTarget::new(pixels, size, Scale::new(2.0)),
++        Font::new(FontFamily::new(String::new()), FontSize::new(14.0)),
++    );
++    canvas.draw_rect(
++        RoundedRect::new(
++            Rect::new(Position::new(origin + 2, 4), Size::new(156, 24)),
++            LogicalPx::new(4.0),
++        ),
++        DrawingColor::Solid(Color::rgb(49, 50, 68)),
++    );
++    canvas.draw_text(
++        TextRun::new(
++            "12:34:56 Sun 20",
++            TextFont::new(None, Some(FontSize::new(13.0))),
++            DrawingColor::Solid(Color::rgb(205, 214, 244)),
++        ),
++        TextPlacement::new(Position::new(origin + 8, 8), TextAlignment::default()),
++    );
++}
++
++/// One module frame: paint and hand over. Returns nothing; the caller times it.
++fn frame(design: Design, shared: &Shared, index: usize, factory: &mut TinySkiaCanvasFactory) {
++    let module_width = shared.width / MODULES;
++    let area = Area {
++        x: index * module_width,
++        y: 0,
++        w: module_width,
++        h: shared.height,
++    };
++    let module_size = Size::new(module_width as u32, shared.height as u32);
++    match design {
++        Design::OwnBuffer => {
++            let mut data = vec![0_u8; module_width * shared.height * 4];
++            paint(factory, &mut data, module_size, 0);
++            shared.pending.lock().unwrap()[index] = Some(data);
++        }
++        Design::SharedBlend => {
++            let mut data = vec![0_u8; module_width * shared.height * 4];
++            paint(factory, &mut data, module_size, 0);
++            let layer = [Layer { area, data }];
++            let mut canvas = shared.canvas.lock().unwrap();
++            rebuild(&mut canvas, shared.width, &shared.base, &layer, area);
++        }
++        Design::SharedPaint => {
++            let mut canvas = shared.canvas.lock().unwrap();
++            copy_area(&mut canvas, &shared.base, shared.width, area);
++            let size = Size::new(shared.width as u32, shared.height as u32);
++            // Logical origin: the canvas scale is 2.
++            paint(factory, &mut canvas, size, (area.x / 2) as i32);
++        }
++    }
++}
++
++fn percentile(sorted: &[Duration], per_mille: usize) -> Duration {
++    sorted[(sorted.len() - 1) * per_mille / 1000]
++}
++
++/// Runs `rounds` rounds of `threads` modules framing at once; returns every module frame time.
++fn contend(design: Design, threads: usize, rounds: usize) -> Vec<Duration> {
++    let (width, height) = (3840, 64);
++    let base = [30_u8, 30, 46, 255].repeat(width * height);
++    let shared = Arc::new(Shared {
++        width,
++        height,
++        canvas: Mutex::new(base.clone()),
++        base,
++        pending: Mutex::new(vec![None; MODULES]),
++    });
++    let barrier = Arc::new(Barrier::new(threads));
++    let handles: Vec<_> = (0..threads)
++        .map(|index| {
++            let (shared, barrier) = (Arc::clone(&shared), Arc::clone(&barrier));
++            std::thread::spawn(move || {
++                let mut factory = TinySkiaCanvasFactory::new();
++                // Warm the font system and the glyph cache.
++                for _ in 0..20 {
++                    frame(design, &shared, index, &mut factory);
++                }
++                let mut times = Vec::with_capacity(rounds);
++                for _ in 0..rounds {
++                    barrier.wait();
++                    let started = Instant::now();
++                    frame(design, &shared, index, &mut factory);
++                    times.push(started.elapsed());
++                    std::thread::sleep(Duration::from_micros(300));
++                }
++                times
++            })
++        })
++        .collect();
++    let mut all: Vec<Duration> = handles
++        .into_iter()
++        .flat_map(|handle| handle.join().unwrap())
++        .collect();
++    all.sort();
++    all
++}
++
++fn contention_report() {
++    println!("\nspike484 contention: module frame time (paint + hand-over), 3840x64 bar, 320x64 module, scale 2");
++    println!("{:<14} {:>8} {:>10} {:>10} {:>10} {:>10}", "design", "modules", "median", "p90", "p99", "max");
++    for design in [Design::OwnBuffer, Design::SharedBlend, Design::SharedPaint] {
++        for threads in [1, MODULES] {
++            let times = contend(design, threads, 400);
++            println!(
++                "{:<14} {:>8} {:>10.1?} {:>10.1?} {:>10.1?} {:>10.1?}",
++                format!("{design:?}"),
++                threads,
++                percentile(&times, 500),
++                percentile(&times, 900),
++                percentile(&times, 990),
++                percentile(&times, 1000),
++            );
++        }
++    }
++    println!();
++}
++
++criterion_group!(benches, kernels);
++
++fn main() {
++    let wants_contention = std::env::args().any(|arg| arg == "contention");
++    let filtered = std::env::args().skip(1).any(|arg| !arg.starts_with('-'));
++    if wants_contention || !filtered {
++        contention_report();
++    }
++    if !wants_contention {
++        benches();
++        Criterion::default().configure_from_args().final_summary();
++    }
++}
+diff --git a/crates/app/tests/integration/app/config.rs b/crates/app/tests/integration/app/config.rs
+index f8da9941..1a03b548 100644
+--- a/crates/app/tests/integration/app/config.rs
++++ b/crates/app/tests/integration/app/config.rs
+@@ -26,6 +26,40 @@ function render(monitor)
+ end
+ "#;
+ 
++const SPIKE_ROOT: &str = r#"function init() end
++function metadata() return { subscriptions = {}, styles = { "probe" } } end
++function refresh() end
++function render(monitor)
++	return ui.flex({ class = "root", on_click = ui.action.exec("touch {marker}"), children = { ui.module("inner") } })
++end
++"#;
++
++const SPIKE_INNER: &str = r#"local tall = false
++local scrolled = false
++function init() end
++function metadata() return { subscriptions = {}, styles = { "inner" } } end
++function refresh() end
++function grow() tall = not tall end
++function wheel(ctx) scrolled = true end
++function render(monitor)
++	local class = "box"
++	if tall then class = class .. " tall" end
++	if scrolled then class = class .. " scrolled" end
++	return ui.flex({
++		class = class,
++		on_click = { left = ui.action.call("grow"), right = ui.action.exec("touch {marker}") },
++		on_scroll = ui.action.call("wheel"),
++		children = {},
++	})
++end
++"#;
++
++const SPIKE_INNER_CSS: &str = ".box { width: 200px; height: 40px; background-color: #00ff00; }
++.box:hover { background-color: #ffff00; }
++.box.tall { height: 80px; }
++.box.scrolled, .box.scrolled:hover { background-color: #00ffff; }
++";
++
+ /// A throwaway `XDG_CONFIG_HOME` holding the probe module, inside the sandbox's runtime directory
+ /// and so removed with it.
+ #[derive(Debug)]
+@@ -106,6 +140,26 @@ impl ConfigDir {
+         Ok(config)
+     }
+ 
++    /// Spike #484: a blue root that embeds the module `inner`, a green 200 by 40 box that turns
++    /// yellow under the pointer, cyan once scrolled, 80 tall once clicked, and creates
++    /// `inner-clicked` when clicked. `toml` is the bar's table.
++    pub(crate) fn create_spike(toml: &str, root_css: &str) -> Outcome<Self> {
++        let config = Self::write([0, 0, 255], toml, SPIKE_ROOT)?;
++        let dir = config.cranky_dir();
++        let inner = SPIKE_INNER.replace(
++            "{marker}",
++            &config.home.join("inner-clicked").to_string_lossy(),
++        );
++        for (file, content) in [
++            ("modules/inner.lua", inner.as_str()),
++            ("styles/inner.css", SPIKE_INNER_CSS),
++            ("styles/probe.css", root_css),
++        ] {
++            std::fs::write(dir.join(file), content).context(&format!("write {file}"))?;
++        }
++        Ok(config)
++    }
++
+     /// Writes `toml`, the probe's `script` and a style sheet painting it `colour`.
+     fn write(colour: Rgb, toml: &str, script: &str) -> Outcome<Self> {
+         let runtime = std::env::var_os("XDG_RUNTIME_DIR").context("XDG_RUNTIME_DIR is not set")?;
+diff --git a/crates/app/tests/integration/app/mod.rs b/crates/app/tests/integration/app/mod.rs
+index 375f6060..c16df51e 100644
+--- a/crates/app/tests/integration/app/mod.rs
++++ b/crates/app/tests/integration/app/mod.rs
+@@ -21,10 +21,16 @@ pub(crate) struct RunningApp {
+ impl RunningApp {
+     /// Starts the app on `config`, its output kept in a log for the failures.
+     pub(crate) fn start(config: &ConfigDir) -> Outcome<Self> {
++        Self::start_with(config, &[])
++    }
++
++    /// Spike #484: starts the app on `config` with `envs` added to its environment.
++    pub(crate) fn start_with(config: &ConfigDir, envs: &[(&str, &str)]) -> Outcome<Self> {
+         let log = config.home().join("cranky.log");
+         let file = std::fs::File::create(&log).context("create the app log")?;
+         let process = Command::new(env!("CARGO_BIN_EXE_cranky"))
+             .env("XDG_CONFIG_HOME", config.home())
++            .envs(envs.iter().copied())
+             .stdin(Stdio::null())
+             .stdout(file.try_clone().context("share the app log")?)
+             .stderr(file)
+diff --git a/crates/app/tests/integration/full/mod.rs b/crates/app/tests/integration/full/mod.rs
+index 93d20170..6e72e01c 100644
+--- a/crates/app/tests/integration/full/mod.rs
++++ b/crates/app/tests/integration/full/mod.rs
+@@ -7,6 +7,7 @@
+ mod bars;
+ mod drawer;
+ mod instance;
++mod spike484;
+ 
+ use crate::app::RunningApp;
+ use crate::app::config::ConfigDir;
+@@ -46,6 +47,7 @@ pub(crate) fn cases() -> Vec<Case> {
+     cases.extend(drawer::cases());
+     cases.extend(bars::cases());
+     cases.extend(instance::cases());
++    cases.extend(spike484::cases());
+     cases
+ }
+ 
+diff --git a/crates/app/tests/integration/full/spike484.rs b/crates/app/tests/integration/full/spike484.rs
+new file mode 100644
+index 00000000..56e75738
+--- /dev/null
++++ b/crates/app/tests/integration/full/spike484.rs
+@@ -0,0 +1,213 @@
++//! Spike #484, throwaway: a bar painted into one buffer, on the sandbox's sway.
++
++use super::{OUTPUT_HEIGHT, OUTPUT_WIDTH, file_exists};
++use crate::app::RunningApp;
++use crate::app::config::ConfigDir;
++use crate::cases::{Case, case};
++use crate::input::Devices;
++use crate::support::{Context, Failure, Outcome, ensure, within};
++use crate::wayland::sway::{self, Rgb, Screenshot};
++use std::time::Duration;
++
++const GREEN: Rgb = [0, 255, 0];
++const BLUE: Rgb = [0, 0, 255];
++const YELLOW: Rgb = [255, 255, 0];
++const CYAN: Rgb = [0, 255, 255];
++
++/// A point inside the embedded module, and one on the root beside it.
++const INNER: (usize, usize) = (100, 20);
++const ROOT: (usize, usize) = (700, 20);
++
++const ROOT_CSS: &str = ".root { width: 100%; height: 100%; background-color: #0000ff; }\n";
++const FIXED: &str = "[bar.main]\nmodule = \"probe\"\nsize = 40\n";
++
++pub(super) fn cases() -> Vec<Case> {
++    vec![
++        case!(spike484::routes_the_pointer_and_damages_only_the_module),
++        case!(spike484::fades_as_one_group),
++        case!(spike484::fades_surface_by_surface_today),
++        case!(spike484::follows_its_content_when_auto),
++    ]
++}
++
++async fn pixel(point: (usize, usize)) -> Outcome<Rgb> {
++    Screenshot::take()
++        .await?
++        .pixel(point.0, point.1)
++        .context("the screenshot is smaller than the probe")
++}
++
++async fn until(what: &str, point: (usize, usize), colour: Rgb) -> Outcome {
++    let seen = within(what, async {
++        loop {
++            match pixel(point).await {
++                Ok(found) if found == colour => return Ok(()),
++                Ok(_) => tokio::time::sleep(Duration::from_millis(20)).await,
++                Err(failure) => return Err(failure),
++            }
++        }
++    })
++    .await;
++    match seen {
++        Ok(result) => result,
++        Err(_) => Err(Failure::new(format!(
++            "{what}: {point:?} is {:?}, not {colour:?}",
++            pixel(point).await?
++        ))),
++    }
++}
++
++async fn start(toml: &str, css: &str, envs: &[(&str, &str)]) -> Outcome<(Devices, ConfigDir, RunningApp)> {
++    sway::set_scale(crate::wayland::bar::OUTPUT, 1).await?;
++    let devices = Devices::connect(OUTPUT_WIDTH, OUTPUT_HEIGHT)?;
++    let config = ConfigDir::create_spike(toml, css)?;
++    let app = RunningApp::start_with(&config, envs)?;
++    until("the embedded module to be painted", INNER, GREEN).await?;
++    until("the root to be painted", ROOT, BLUE).await?;
++    Ok((devices, config, app))
++}
++
++/// The last `wl_surface.damage_buffer` the app sent, as `x, y, w, h`.
++fn last_damage(app: &RunningApp) -> Option<String> {
++    app.logged()
++        .lines()
++        .rev()
++        .find_map(|line| line.split("damage_buffer(").nth(1).map(str::to_string))
++        .map(|rest| rest.trim_end_matches(')').to_string())
++}
++
++/// Hover, leave, click and scroll reach the module under the pointer, with no surface of its own,
++/// and a module that repaints damages only its own rectangle of the bar.
++async fn routes_the_pointer_and_damages_only_the_module() -> Outcome {
++    let (mut devices, config, app) = start(FIXED, ROOT_CSS, &[("WAYLAND_DEBUG", "1")]).await?;
++    let (root_marker, inner_marker) = (config.marker(), config.home().join("inner-clicked"));
++
++    // Twice: the first repaint after a resize still copies the whole bar into the second slot.
++    for _ in 0..2 {
++        devices.move_pointer(700, 20)?;
++        until("the module to be green", INNER, GREEN).await?;
++        devices.move_pointer(100, 20)?;
++        until("the hovered module to turn yellow", INNER, YELLOW).await?;
++    }
++    let damage = last_damage(&app).unwrap_or_default();
++    ensure(
++        || damage == "0, 0, 200, 40",
++        || {
++            let logged = app.logged();
++            let lines: Vec<&str> = logged
++                .lines()
++                .filter(|line| line.contains("damage_buffer") || line.contains("Module UI updated") || line.contains("pointer"))
++                .map(|line| &line[line.len().saturating_sub(110)..])
++                .collect::<Vec<_>>();
++            let tail = &lines[lines.len().saturating_sub(25)..];
++            format!("a hover on the module damaged {damage}, not its 200 by 40\n{}", tail.join("\n"))
++        },
++    )?;
++    ensure(
++        || !app.logged().contains("get_subsurface"),
++        || "the composite bar made a subsurface".to_string(),
++    )?;
++
++    devices.move_pointer(700, 20)?;
++    until("the left module to turn green again", INNER, GREEN).await?;
++    devices.click()?;
++    within("the root's click action to run", file_exists(&root_marker)).await?;
++    ensure(
++        || !inner_marker.exists(),
++        || "a click on the root reached the module".to_string(),
++    )?;
++
++    devices.move_pointer(100, 20)?;
++    devices.scroll(15.0)?;
++    until("the scrolled module to turn cyan", INNER, CYAN).await?;
++    until("the root to stay blue", ROOT, BLUE).await?;
++    app.stop().await
++}
++
++fn half(colour: Rgb, under: Rgb) -> Rgb {
++    [0, 1, 2].map(|at| u8::try_from((u16::from(colour[at]) + u16::from(under[at]) + 1) / 2).unwrap_or(0))
++}
++
++fn near(found: Rgb, wanted: Rgb) -> bool {
++    found.iter().zip(wanted).all(|(found, wanted)| found.abs_diff(wanted) <= 2)
++}
++
++const FADE: &str = "[bar.main]\nmodule = \"probe\"\nsize = 40\n\n[bar.main.animation]\nkind = \"fade\"\nduration_ms = 150\neasing = \"linear\"\n";
++
++/// Hides a fading bar that stops half way, and returns the module's pixel, the root's and the
++/// desktop's once they are still.
++async fn held_half_way(envs: &[(&str, &str)]) -> Outcome<(Rgb, Rgb, Rgb)> {
++    let mut envs = envs.to_vec();
++    envs.push(("CRANKY_SPIKE_FADE_HOLD", "0.5"));
++    let (_devices, _config, app) = start(FADE, ROOT_CSS, &envs).await?;
++    let status = app.command(&["bar", "hide"]).await?;
++    ensure(|| status.success(), || format!("bar hide ended with {status}"))?;
++    tokio::time::sleep(Duration::from_millis(600)).await;
++    let shot = Screenshot::take().await?;
++    let at = |point: (usize, usize)| shot.pixel(point.0, point.1).context("a short screenshot");
++    let seen = (at(INNER)?, at(ROOT)?, at((100, 400))?);
++    app.stop().await?;
++    Ok(seen)
++}
++
++/// One buffer: at half opacity the module's opaque pixel is half itself and half the desktop,
++/// with none of the root's colour in it.
++async fn fades_as_one_group() -> Outcome {
++    let (inner, root, desktop) = held_half_way(&[]).await?;
++    std::fs::write(
++        "/tmp/skills/cranky-v020/484/pixels-composite.txt",
++        format!("module {inner:?} root {root:?} desktop {desktop:?}\n"),
++    )
++    .ok();
++    ensure(
++        || near(inner, half(GREEN, desktop)),
++        || format!("the module is {inner:?}, not {:?}", half(GREEN, desktop)),
++    )?;
++    ensure(
++        || near(root, half(BLUE, desktop)),
++        || format!("the root is {root:?}, not {:?}", half(BLUE, desktop)),
++    )
++}
++
++/// Today's subsurfaces, for contrast: the root shows through the module.
++async fn fades_surface_by_surface_today() -> Outcome {
++    let (inner, root, desktop) =
++        held_half_way(&[("CRANKY_SPIKE_BAR_EMBED", "subsurface")]).await?;
++    std::fs::write(
++        "/tmp/skills/cranky-v020/484/pixels-subsurface.txt",
++        format!("module {inner:?} root {root:?} desktop {desktop:?}\n"),
++    )
++    .ok();
++    let bleed = half(GREEN, half(BLUE, desktop));
++    ensure(
++        || near(inner, bleed),
++        || format!("the module is {inner:?}, not the bleed {bleed:?}"),
++    )
++}
++
++/// A `size = "auto"` bar grows and shrinks with the module composited into it.
++async fn follows_its_content_when_auto() -> Outcome {
++    let css = ".root { width: 100%; background-color: #0000ff; }\n";
++    let toml = "[bar.main]\nmodule = \"probe\"\nsize = \"auto\"\n";
++    let (mut devices, _config, app) = start(toml, css, &[]).await?;
++    let below = (100, 60);
++    ensure(
++        || true,
++        || String::new(),
++    )?;
++    let before = pixel(below).await?;
++    ensure(|| before != GREEN, || "the bar starts 80 tall".to_string())?;
++    devices.move_pointer(100, 20)?;
++    devices.click()?;
++    // Under the pointer the module is yellow.
++    within("the bar to grow with its module", async { while !pixel(below).await.is_ok_and(|found| found == YELLOW || found == GREEN) { tokio::time::sleep(Duration::from_millis(20)).await; } }).await?;
++    until("the root to grow with it", (700, 60), BLUE).await?;
++    devices.click()?;
++    within("the bar to shrink again", async {
++        while pixel(below).await.is_ok_and(|found| found == YELLOW || found == GREEN) {
++            tokio::time::sleep(Duration::from_millis(20)).await;
++        }
++    })
++    .await?;
++    app.stop().await
++}
+diff --git a/crates/app/tests/integration/input.rs b/crates/app/tests/integration/input.rs
+index 5a021f59..0fc069de 100644
+--- a/crates/app/tests/integration/input.rs
++++ b/crates/app/tests/integration/input.rs
+@@ -116,6 +116,17 @@ impl Devices {
+         self.settle()
+     }
+ 
++    /// Spike #484: scrolls the wheel down by `amount` where the pointer is.
++    pub(crate) fn scroll(&mut self, amount: f64) -> Outcome {
++        self.pointer.axis(
++            self.now(),
++            wayland_client::protocol::wl_pointer::Axis::VerticalScroll,
++            amount,
++        );
++        self.pointer.frame();
++        self.settle()
++    }
++
+     /// Presses and releases the key with the evdev code `code`, in whatever surface has focus.
+     pub(crate) fn press_key(&mut self, code: u32) -> Outcome {
+         for state in [KeyState::Pressed, KeyState::Released] {
+diff --git a/crates/app/tests/integration/wayland/sway.rs b/crates/app/tests/integration/wayland/sway.rs
+index 01f951d4..8616b89d 100644
+--- a/crates/app/tests/integration/wayland/sway.rs
++++ b/crates/app/tests/integration/wayland/sway.rs
+@@ -202,7 +202,7 @@ impl Screenshot {
+             .unwrap_or(Ok(true))
+     }
+ 
+-    fn pixel(&self, x: usize, y: usize) -> Option<Rgb> {
++    pub(crate) fn pixel(&self, x: usize, y: usize) -> Option<Rgb> {
+         let start = y.checked_mul(self.width)?.checked_add(x)?.checked_mul(3)?;
+         let end = start.checked_add(3)?;
+         self.pixels.get(start..end)?.try_into().ok()
