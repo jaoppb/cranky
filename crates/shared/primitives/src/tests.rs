@@ -138,3 +138,17 @@ fn test_script_monitor_info_display_name_is_its_name_or_else_its_id() {
     assert_eq!(named.display_name(), "DisplayPort-2");
     assert_eq!(base.with_name(String::new()).display_name(), "DP-2");
 }
+
+#[test]
+fn a_module_key_prints_and_compares_its_variant() {
+    use crate::ContentVariant;
+    let plain = key("main", "clock", None);
+    let ruled = plain.clone().in_variant(ContentVariant::new(vec![1]));
+    let both = key("main", "clock", Some("left")).in_variant(ContentVariant::new(vec![0, 2]));
+
+    assert_eq!(ruled.to_string(), "main[2]/clock");
+    assert_eq!(both.to_string(), "main[1,3]/clock:left");
+    assert_eq!(plain.to_string(), "main/clock");
+    assert_ne!(plain, ruled);
+    assert_eq!(both.without_instance().variant(), both.variant());
+}

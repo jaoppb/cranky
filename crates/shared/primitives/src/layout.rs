@@ -12,6 +12,7 @@ use super::bar::BarName;
 use super::geometry::{Rect, Size};
 use super::ids::{ModuleId, ModuleInstanceId, ModuleName};
 use super::options::ModuleOptions;
+use super::variant::ContentVariant;
 
 /// Strongly-typed layout descriptor for a child module in a container
 #[derive(Debug, Clone, PartialEq)]
@@ -143,16 +144,17 @@ impl ChildSizesMap {
     pub fn report_by_key_or_bare(&self, key: &ModuleKey) -> Option<&ChildReport> {
         self.0.get(key).or_else(|| {
             key.instance_id()?;
-            self.0
-                .get(&ModuleKey::new(key.bar().clone(), key.name().clone(), None))
+            self.0.get(&key.without_instance())
         })
     }
 }
 
-/// Strongly-typed key identifying a module invocation (name + optional instance ID)
+/// Strongly-typed key identifying a module invocation (bar, content variant, name and optional
+/// instance ID)
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ModuleKey {
     bar: BarName,
+    variant: ContentVariant,
     name: ModuleName,
     instance_id: Option<ModuleInstanceId>,
 }
@@ -167,8 +169,25 @@ impl ModuleKey {
     ) -> Self {
         Self {
             bar,
+            variant: ContentVariant::none(),
             name,
             instance_id,
+        }
+    }
+
+    /// This key in the content variant `variant` of its bar.
+    #[must_use]
+    pub fn in_variant(mut self, variant: ContentVariant) -> Self {
+        self.variant = variant;
+        self
+    }
+
+    /// This key without its instance: the module's only instance in the same bar and variant.
+    #[must_use]
+    pub fn without_instance(&self) -> Self {
+        Self {
+            instance_id: None,
+            ..self.clone()
         }
     }
 
@@ -177,6 +196,7 @@ impl ModuleKey {
     pub fn from_name(bar: BarName, name: impl Into<ModuleName>) -> Self {
         Self {
             bar,
+            variant: ContentVariant::default(),
             name: name.into(),
             instance_id: None,
         }
@@ -186,6 +206,12 @@ impl ModuleKey {
     #[must_use]
     pub const fn bar(&self) -> &BarName {
         &self.bar
+    }
+
+    /// The content variant of the bar the module instance belongs to.
+    #[must_use]
+    pub const fn variant(&self) -> &ContentVariant {
+        &self.variant
     }
 
     /// The name of the module's script.
@@ -204,9 +230,9 @@ impl ModuleKey {
 impl fmt::Display for ModuleKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(id) = &self.instance_id {
-            write!(f, "{}/{}:{id}", self.bar, self.name)
+            write!(f, "{}{}/{}:{id}", self.bar, self.variant, self.name)
         } else {
-            write!(f, "{}/{}", self.bar, self.name)
+            write!(f, "{}{}/{}", self.bar, self.variant, self.name)
         }
     }
 }
