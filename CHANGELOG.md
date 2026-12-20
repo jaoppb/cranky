@@ -8,6 +8,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Added
 
+- `kind = "fade"` and `kind = "slide_fade"` in `[animation]`, `[bar.<name>.animation]` and a rule's `animation`: a bar fades in place, or slides through its edge while it fades, when it is shown and hidden, with the same `duration_ms`, `easing`, turnaround and exclusive-zone rules as `"slide"`. The compositor applies the opacity through `wp_alpha_modifier_v1`, so no module repaints; without it `fade` behaves as `none` and `slide_fade` as `slide`, with a warning. `examples/drawer` uses `slide_fade` (#249).
 - `dismiss = ["click_outside"]` hides a bar on a mouse press outside it, on its output: a transparent surface under the shown bar takes the press, which the window below does not get; with a popup of the bar open, the first press closes the popup. It needs no `keyboard` mode (only `escape` does now) and `wp_viewporter` from the compositor (#256).
 
 ### Changed

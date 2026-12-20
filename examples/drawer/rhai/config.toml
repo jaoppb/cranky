@@ -1,6 +1,6 @@
-# A quick-settings drawer: a button in the top bar opens a bar on the right edge, which slides in
-# over the windows and closes on a click outside it, on its own close button or on the same
-# toggle. It never takes the keyboard: you keep typing in the focused window while it is open.
+# A quick-settings drawer: a button in the top bar opens a bar on the right edge, which slides and
+# fades in over the windows and closes on a click outside it, on its own close button or on the
+# same toggle. It never takes the keyboard: you keep typing in the focused window while it is open.
 #
 # Copy this directory's files into your cranky config directory ($XDG_CONFIG_HOME/cranky, else
 # ~/.config/cranky), then run `cranky config check`.
@@ -30,6 +30,6 @@ visible = false
 dismiss = ["click_outside"]
 
 [bar.drawer.animation]
-kind = "slide"
+kind = "slide_fade"
 duration_ms = 180
 easing = "ease_out"
