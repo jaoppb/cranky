@@ -682,6 +682,7 @@ dependencies = [
  "lightningcss",
  "notify",
  "rhai",
+ "rustix",
  "serde",
  "serde_json",
  "taffy",

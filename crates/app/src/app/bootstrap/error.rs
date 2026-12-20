@@ -15,6 +15,10 @@ pub enum BootError {
     /// The Tokio runtime could not be built.
     #[error(transparent)]
     Runtime(std::io::Error),
+    /// The stop signals could not be handled: the signal thread's runtime, a registration or the
+    /// thread itself failed.
+    #[error("Cannot handle the stop signals: {0}")]
+    Signals(std::io::Error),
     /// A required environment variable is unset or not valid Unicode.
     #[error(transparent)]
     Environment(#[from] EnvironmentError),
