@@ -3,7 +3,6 @@ use crate::app::cli::{CliError, EjectError, MigrateError};
 use crate::app::state::AppError;
 use cranky_config::adapters::ConfigAdapterError;
 use cranky_control::adapters::{ClientError, EndpointError};
-use cranky_env::domain::InstanceNameError;
 use cranky_env::ports::EnvironmentError;
 use cranky_wayland::ports::DisplayServerError;
 use std::error::Error;
@@ -46,9 +45,6 @@ pub enum BootError {
     /// The module script directories could not be watched.
     #[error(transparent)]
     ScriptWatcher(#[from] ScriptWatchError),
-    /// The instance name is missing or invalid.
-    #[error(transparent)]
-    Instance(#[from] InstanceNameError),
     /// The control socket cannot be taken, usually because another bar owns the instance name.
     #[error(transparent)]
     ControlEndpoint(#[from] EndpointError),

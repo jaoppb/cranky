@@ -43,6 +43,20 @@ impl Runtime {
             .unwrap()
     }
 
+    /// Runs `cranky` like [`Self::cranky`], inside a session whose display is `display`.
+    #[cfg(test)]
+    fn cranky_in_session(&self, args: &[&str], display: &str) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_cranky"))
+            .args(args)
+            .env_clear()
+            .env("HOME", &self.0)
+            .env("XDG_RUNTIME_DIR", &self.0)
+            .env("XDG_CONFIG_HOME", self.0.join("config"))
+            .env("WAYLAND_DISPLAY", display)
+            .output()
+            .unwrap()
+    }
+
     /// A listener on the socket of `instance`, in a directory made as the bar makes it.
     #[cfg(test)]
     fn listen(&self, instance: &str) -> UnixListener {
@@ -225,17 +239,57 @@ fn test_the_socket_directory_is_private() {
 }
 
 #[test]
-fn test_without_an_instance_name_the_command_says_so() {
+fn test_an_unnamed_client_targets_the_default_socket() {
     let runtime = Runtime::new();
 
     let output = runtime.cranky(&["module", "reload"]);
 
-    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
     assert!(
-        stderr(&output).contains("WAYLAND_DISPLAY"),
+        stderr(&output).contains("default.sock"),
         "{}",
         stderr(&output)
     );
+}
+
+#[test]
+fn test_an_unnamed_client_ignores_the_wayland_display() {
+    let runtime = Runtime::new();
+    let listener = runtime.listen("default");
+    let bar = fake_bar(&listener, "{\"ok\":true}\n");
+
+    let output = runtime.cranky_in_session(&["module", "reload", "a"], "wayland-7");
+
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(bar.join().unwrap().contains("\"a\""));
+}
+
+#[test]
+fn test_a_second_unnamed_bar_is_refused_with_the_instance_hint() {
+    let runtime = Runtime::new();
+    let _running = runtime.listen("default");
+
+    let output = runtime.cranky_in_session(&["run"], "wayland-7");
+
+    assert_eq!(output.status.code(), Some(1));
+    let message = stderr(&output);
+    assert!(message.contains("already running"), "{message}");
+    assert!(message.contains("--instance"), "{message}");
+    assert!(
+        runtime.socket("default").exists(),
+        "the running bar keeps its socket"
+    );
+}
+
+#[test]
+fn test_the_dot_names_are_usage_errors() {
+    let runtime = Runtime::new();
+
+    for name in [".", ".."] {
+        let output = runtime.cranky(&["module", "reload", "--instance", name]);
+
+        assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
+    }
 }
 
 #[test]

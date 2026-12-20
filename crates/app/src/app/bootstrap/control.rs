@@ -19,16 +19,8 @@ const REQUEST_CAPACITY: usize = 16;
 const EVENT_CAPACITY: usize = 64;
 
 /// The control socket paths of the instance `app_env` names.
-///
-/// # Errors
-///
-/// Returns [`BootError::Instance`] when no instance name was given and `WAYLAND_DISPLAY` is
-/// unset or invalid.
-fn paths_of(app_env: &AppEnvironment) -> Result<ControlPaths, BootError> {
-    Ok(ControlPaths::new(
-        app_env.xdg_runtime_dir(),
-        &app_env.instance()?,
-    ))
+fn paths_of(app_env: &AppEnvironment) -> ControlPaths {
+    ControlPaths::new(app_env.xdg_runtime_dir(), &app_env.instance())
 }
 
 /// Takes the instance name for this bar, which is what stops a second bar from starting on the
@@ -36,11 +28,12 @@ fn paths_of(app_env: &AppEnvironment) -> Result<ControlPaths, BootError> {
 ///
 /// # Errors
 ///
-/// Returns a [`BootError`] when the name is invalid or taken, or the socket cannot be set up.
+/// Returns a [`BootError`] when the name is taken or the socket cannot be set up.
 pub(super) fn claim_instance(app_env: &AppEnvironment) -> Result<ControlEndpoint, BootError> {
-    let instance = app_env.instance()?;
-    let paths = ControlPaths::new(app_env.xdg_runtime_dir(), &instance);
-    Ok(ControlEndpoint::bind(&paths, &instance)?)
+    Ok(ControlEndpoint::bind(
+        &paths_of(app_env),
+        &app_env.instance(),
+    )?)
 }
 
 /// Starts serving `endpoint` and returns the receiver of the commands clients send, and the
@@ -61,13 +54,13 @@ pub(super) fn serve(
 ///
 /// # Errors
 ///
-/// Returns a [`BootError`] when the instance name is invalid, no bar listens, or the bar
+/// Returns a [`BootError`] when no bar listens, or the bar
 /// refuses the command.
 pub(super) fn send_command(
     app_env: &AppEnvironment,
     command: &ControlCommand,
 ) -> Result<(), BootError> {
-    Ok(send(&paths_of(app_env)?, command)?)
+    Ok(send(&paths_of(app_env), command)?)
 }
 
 /// Sends `command` to the running bar of the instance `app_env` names and returns what it
@@ -75,13 +68,13 @@ pub(super) fn send_command(
 ///
 /// # Errors
 ///
-/// Returns a [`BootError`] when the instance name is invalid, no bar listens, or the bar
+/// Returns a [`BootError`] when no bar listens, or the bar
 /// refuses the command.
 pub(super) fn request_answer(
     app_env: &AppEnvironment,
     command: &ControlCommand,
 ) -> Result<Answer, BootError> {
-    Ok(request(&paths_of(app_env)?, command)?)
+    Ok(request(&paths_of(app_env), command)?)
 }
 
 /// Subscribes to `topics` on the running bar of the instance `app_env` names and writes each
@@ -89,10 +82,10 @@ pub(super) fn request_answer(
 ///
 /// # Errors
 ///
-/// Returns a [`BootError`] when the instance name is invalid, no bar listens, the bar refuses
+/// Returns a [`BootError`] when no bar listens, the bar refuses
 /// the topics or closes the connection, or stdout cannot be written.
 pub(super) fn stream_events(app_env: &AppEnvironment, topics: &[String]) -> Result<(), BootError> {
-    let mut client = PersistentClient::connect(&paths_of(app_env)?)?;
+    let mut client = PersistentClient::connect(&paths_of(app_env))?;
     client.subscribe(topics)?;
     let mut stdout = std::io::stdout().lock();
     write_events(|| client.next_event(), &mut stdout)

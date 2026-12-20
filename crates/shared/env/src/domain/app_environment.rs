@@ -1,7 +1,7 @@
 //! The environment the app runs in, bundled once at startup.
 use super::{
-    AssetsDir, ConfigFile, CrankyConfigDir, HyprlandInstanceSignature, InstanceName,
-    InstanceNameError, RustLog, XdgCacheHome, XdgRuntimeDir,
+    AssetsDir, ConfigFile, CrankyConfigDir, HyprlandInstanceSignature, InstanceName, RustLog,
+    XdgCacheHome, XdgRuntimeDir,
 };
 use std::path::PathBuf;
 
@@ -51,7 +51,6 @@ pub struct AppEnvironment {
     config_file: Option<PathBuf>,
     assets_dir: Option<AssetsDir>,
     instance: Option<InstanceName>,
-    wayland_display: Option<String>,
 }
 
 impl AppEnvironment {
@@ -69,7 +68,6 @@ impl AppEnvironment {
             config_file: None,
             assets_dir: None,
             instance: None,
-            wayland_display: None,
         }
     }
 
@@ -88,18 +86,10 @@ impl AppEnvironment {
         self
     }
 
-    /// Names the instance explicitly, which wins over `$WAYLAND_DISPLAY`.
+    /// Names the instance explicitly, instead of `default`.
     #[must_use]
     pub fn with_instance(mut self, instance: InstanceName) -> Self {
         self.instance = Some(instance);
-        self
-    }
-
-    /// Records `$WAYLAND_DISPLAY` (`None` when unset), the instance name when none is given; it
-    /// is not checked until [`Self::instance`] is asked for.
-    #[must_use]
-    pub fn with_wayland_display(mut self, display: Option<String>) -> Self {
-        self.wayland_display = display;
         self
     }
 
@@ -120,18 +110,11 @@ impl AppEnvironment {
         self.assets_dir.as_ref()
     }
 
-    /// The name of this instance: the explicit one, else `$WAYLAND_DISPLAY`.
-    ///
-    /// # Errors
-    ///
-    /// Returns an [`InstanceNameError`] when no name was given and `$WAYLAND_DISPLAY` is unset
-    /// or not a valid name, which only a command that needs the instance reports.
-    pub fn instance(&self) -> Result<InstanceName, InstanceNameError> {
-        if let Some(instance) = &self.instance {
-            return Ok(instance.clone());
-        }
-        let display = self.wayland_display.as_deref();
-        InstanceName::parse(display.ok_or(InstanceNameError::Unset)?)
+    /// The name of this instance: the explicit one, else `default`, whatever `$WAYLAND_DISPLAY`
+    /// holds.
+    #[must_use]
+    pub fn instance(&self) -> InstanceName {
+        self.instance.clone().unwrap_or_else(InstanceName::unnamed)
     }
 
     /// Where the cache and the log files are kept.
@@ -235,26 +218,13 @@ mod tests {
     }
 
     #[test]
-    fn test_instance_prefers_the_explicit_name_over_the_display() {
-        let env = plain_env()
-            .with_wayland_display(Some("wayland-1".to_string()))
-            .with_instance(InstanceName::parse("dev").unwrap());
-        assert_eq!(env.instance().unwrap().as_str(), "dev");
+    fn test_instance_is_the_explicit_name_when_given() {
+        let env = plain_env().with_instance(InstanceName::parse("dev").unwrap());
+        assert_eq!(env.instance().as_str(), "dev");
     }
 
     #[test]
-    fn test_instance_falls_back_to_the_display() {
-        let env = plain_env().with_wayland_display(Some("wayland-1".to_string()));
-        assert_eq!(env.instance().unwrap().as_str(), "wayland-1");
-    }
-
-    #[test]
-    fn test_instance_is_checked_only_when_asked_for() {
-        assert_eq!(plain_env().instance(), Err(InstanceNameError::Unset));
-        let env = plain_env().with_wayland_display(Some("/run/user/1000/wayland-1".to_string()));
-        assert_eq!(
-            env.instance(),
-            Err(InstanceNameError::InvalidCharacter('/'))
-        );
+    fn test_instance_without_a_name_is_default() {
+        assert_eq!(plain_env().instance().as_str(), "default");
     }
 }

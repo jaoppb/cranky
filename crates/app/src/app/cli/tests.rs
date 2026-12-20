@@ -199,7 +199,7 @@ fn test_apply_puts_the_options_into_the_environment() {
     let env = cli.apply(home.fresh_env()).unwrap();
 
     assert_eq!(env.config_file().path(), Path::new("/tmp/dev.toml"));
-    assert_eq!(env.instance().unwrap().as_str(), "dev");
+    assert_eq!(env.instance().as_str(), "dev");
 }
 
 #[test]
