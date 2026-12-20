@@ -1,8 +1,9 @@
 # Quick-settings drawer
 
 A worked example of a bar that starts hidden: a button in the top bar opens a drawer on the right
-edge, which slides in over the windows and closes on Escape, on its own close button or on the same
-button.
+edge, which slides in over the windows and closes on a click outside it, on its own close button or
+on the same button. It never takes the keyboard, so you keep typing in the focused window while it
+is open.
 
 `lua/` and `rhai/` hold the same example in each language: a `config.toml`, two modules
 (`drawer_toggle`, the button, and `quick_settings`, the drawer) and a style sheet. They are not
@@ -15,8 +16,10 @@ What it shows:
 
 - `[bar.drawer]` with `visible = false`, `exclusive = false`, `layer = "overlay"` and
   `size = "auto"`, and a `slide` animation;
-- `keyboard = "exclusive"` with `dismiss = ["escape", "click_outside"]`, so Escape or a click
-  outside the drawer hides it;
+- no `keyboard` key (so `"none"`) with `dismiss = ["click_outside"]`: the drawer leaves the keyboard
+  with the focused window and a click outside it hides it. For a drawer that closes on Escape, set
+  `keyboard = "exclusive"` and `dismiss = ["escape", "click_outside"]`; it then takes every key while
+  shown;
 - `ui.action.bar("toggle", "drawer")` on the button, and `signals.bars` to paint it pressed while the
   drawer is shown.
 

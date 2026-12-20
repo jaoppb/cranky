@@ -293,6 +293,15 @@ fn test_click_outside_needs_no_keyboard() {
 }
 
 #[test]
+fn test_a_bar_that_lists_only_click_outside_keeps_keyboard_none() {
+    let config = load("[bar.main]\ndismiss = [\"click_outside\"]\n").unwrap();
+    let bar = config.bars().running();
+
+    assert_eq!(bar.keyboard(), KeyboardMode::None);
+    assert_eq!(bar.validate(), Vec::<BarConfigError>::new());
+}
+
+#[test]
 fn test_focus_lost_is_no_longer_a_dismiss_value() {
     let error = toml::from_str::<ConfigDto>("[bar.main]\ndismiss = [\"focus_lost\"]\n")
         .unwrap_err()
