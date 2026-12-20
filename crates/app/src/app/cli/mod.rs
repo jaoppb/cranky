@@ -249,7 +249,7 @@ fn instance_arg() -> Arg {
         .value_name("NAME")
         .global(true)
         .value_parser(parse_instance)
-        .help("The name of this instance: letters, digits, '.', '_' and '-'. Default: $WAYLAND_DISPLAY")
+        .help("The name of this instance: letters, digits, '.', '_' and '-', but not '.' or '..'. Default: default")
 }
 
 /// Checks an instance name, which makes a bad one a usage error.

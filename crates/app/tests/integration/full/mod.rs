@@ -6,6 +6,7 @@
 
 mod bars;
 mod drawer;
+mod instance;
 
 use crate::app::RunningApp;
 use crate::app::config::ConfigDir;
@@ -44,6 +45,7 @@ pub(crate) fn cases() -> Vec<Case> {
     ];
     cases.extend(drawer::cases());
     cases.extend(bars::cases());
+    cases.extend(instance::cases());
     cases
 }
 

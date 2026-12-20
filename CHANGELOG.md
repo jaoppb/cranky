@@ -6,6 +6,10 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** a bar started without `--instance` or `CRANKY_INSTANCE` is the instance `default`, no longer the one named by `$WAYLAND_DISPLAY`: its control socket is `$XDG_RUNTIME_DIR/cranky/default.sock`, and a command with no name reaches it whatever the session. A second session sets `CRANKY_INSTANCE`. `.` and `..` are refused as instance names. A package upgrade does not restart the user service, so a bar started before the upgrade still owns `<display>.sock` and the new client finds no bar: restart it after upgrading (`systemctl --user restart cranky`, or log out) (#393).
+
 ## [0.19.0] - 2026-12-20
 
 ### Added
