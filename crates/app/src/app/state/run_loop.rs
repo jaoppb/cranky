@@ -190,7 +190,17 @@ impl<
                 self.ensure_active_adapters().await;
             }
             SignalChange::Hyprland(state) => self.handle_hyprland_changed(&state, display),
-            SignalChange::MonitorScales => self.prune_removed_monitors(),
+            SignalChange::MonitorScales => self.handle_outputs_changed(display).await,
+        }
+    }
+
+    /// Drops what a removed output left, then starts the content variants the outputs now live run
+    /// and stops those none runs, with the adapters their modules subscribe to.
+    pub(super) async fn handle_outputs_changed(&mut self, display: &mut impl DisplayServerPort) {
+        self.prune_removed_monitors();
+        if self.reconcile_variants() {
+            self.ensure_active_adapters().await;
+            let _ = display.render_all(&self.read_model, &self.layout_senders);
         }
     }
 

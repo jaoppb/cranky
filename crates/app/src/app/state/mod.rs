@@ -24,6 +24,7 @@ mod control;
 mod run_loop;
 mod script_bars;
 mod stats;
+mod variants;
 
 use run_loop::{LoopPorts, SignalReceivers};
 
@@ -75,6 +76,12 @@ pub(super) struct CrankyApp<
     system_rx: mpsc::Receiver<SystemCommand>,
     layout_senders: HashMap<ModuleId, Snd>,
     registry: Box<R>,
+    /// The content variants of bars that failed to load since the configuration last changed, so
+    /// that a change of outputs does not try them again.
+    failed_variants: std::collections::HashSet<(
+        cranky_primitives::BarName,
+        cranky_primitives::ContentVariant,
+    )>,
     /// The monitor Hyprland last reported focused, empty until it reports one.
     focused_monitor: String,
     /// `None` until `set_adapter_supervisor` is called — `bootstrap` wires it
@@ -183,6 +190,7 @@ impl<
             system_rx: channels.system,
             layout_senders: HashMap::new(),
             registry,
+            failed_variants: std::collections::HashSet::new(),
             focused_monitor: String::new(),
             adapter_supervisor: None,
             control_rx: None,
@@ -746,6 +754,7 @@ impl<
         self.read_model.set_config(new_config);
         self.reconcile_bar_states();
         self.read_model.module_sizes_mut().clear();
+        self.failed_variants.clear();
 
         self.registry.clear();
         if let Err(error) = self.registry.load(self.read_model.config()) {
@@ -762,6 +771,7 @@ impl<
             .set_root_modules(self.registry.root_modules().clone());
         self.refresh_module_lists();
         self.layout_senders = self.registry.spawn_all(&self.deps);
+        self.reconcile_variants();
     }
 
     fn handle_hyprland_changed(

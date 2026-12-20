@@ -1,15 +1,16 @@
-use cranky_config::domain::{BarConfig, ModuleConfig, MonitorPatterns};
+use cranky_config::domain::{ModuleConfig, VariantOutputs};
 
 use cranky_module_runtime::ports::{AnyModulePort, ModuleRegistryPort};
 
 use cranky_module_runtime::ports::{BarView, InitContext};
-use cranky_primitives::{BarName, ModuleId, ModuleOptions};
+use cranky_primitives::{BarName, ContentVariant, ModuleId, ModuleOptions};
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::app::builtins;
 
 mod bars;
+mod variants;
 use bars::BarScope;
 pub(in crate::app) use bars::bar_modules;
 
@@ -33,23 +34,27 @@ struct ModuleSiteInfo {
     key: cranky_primitives::ModuleKey,
     parent: Option<ModuleId>,
     surface: cranky_primitives::LayoutSurface,
-    /// The outputs the site's bar accepts; `None` accepts every output.
-    monitors: Option<MonitorPatterns>,
+    /// The outputs the site's bar variant runs on.
+    monitors: VariantOutputs,
 }
 
 impl ModuleSiteInfo {
-    /// The site of a module of `bar` the configuration declares: keyed by its name alone, in its
-    /// parent's bar tree, on the outputs `bar` accepts.
+    /// The site of a module of the bar `scope` loads, which the configuration declares: keyed by
+    /// its name alone in the scope's variant, in its parent's bar tree, on the outputs of that
+    /// variant.
     fn configured(
-        bar: &BarConfig,
+        scope: &BarScope<'_>,
         name: cranky_primitives::ModuleName,
         parent: Option<ModuleId>,
     ) -> Self {
+        let bar = scope.bar();
+        let key = cranky_primitives::ModuleKey::from_name(bar.name().clone(), name)
+            .in_variant(scope.variant().clone());
         Self {
-            key: cranky_primitives::ModuleKey::from_name(bar.name().clone(), name),
+            key,
             parent,
             surface: cranky_primitives::LayoutSurface::Bar,
-            monitors: bar.monitors().cloned(),
+            monitors: bar.outputs_of(scope.variant()),
         }
     }
 
@@ -69,8 +74,8 @@ struct LoadedModule {
 pub(super) struct ModuleRegistry {
     modules: HashMap<ModuleId, Box<dyn AnyModulePort>>,
     module_configs: HashMap<ModuleId, ModuleConfig>,
-    /// The root of every bar, by bar name.
-    root_modules: std::collections::BTreeMap<BarName, ModuleId>,
+    /// The root of every content variant of every bar, by bar name and variant.
+    root_modules: std::collections::BTreeMap<(BarName, ContentVariant), ModuleId>,
     module_ids: Vec<ModuleId>,
     name_to_ids: HashMap<cranky_primitives::ModuleName, Vec<ModuleId>>,
     /// Every module site's durable facts, keyed by its `ModuleId`. The
@@ -86,15 +91,15 @@ pub(super) struct ModuleRegistry {
     /// full config reloads, so a lazily-minted `ModuleId` can never collide
     /// with a config-declared one.
     next_module_id: u32,
-    /// Every actor `spawn_module_lazy` has handed off to its own task,
+    /// Every actor `spawn_module_lazy` and `spawn_variant` have handed off to their own task,
     /// keyed by its `ModuleId`. Unlike a config-declared module's actor
     /// (spawned via `spawn_all`/`reload_module`, which live for the whole
-    /// registry generation they belong to), a lazily spawned actor has no
+    /// registry generation they belong to), such an actor has no
     /// other owner — nothing else calls `clear()`'s `abort()` on it — so
-    /// without this it would keep running forever past a config hot-reload,
-    /// orphaned and able to collide with a freshly re-minted `ModuleId`
-    /// once `next_module_id` resets.
-    lazy_actor_handles: HashMap<ModuleId, tokio::task::JoinHandle<()>>,
+    /// without this it would keep running forever past a config hot-reload
+    /// or the end of its variant, orphaned and able to collide with a freshly
+    /// re-minted `ModuleId` once `next_module_id` resets.
+    actor_handles: HashMap<ModuleId, tokio::task::JoinHandle<()>>,
     dbus_subscriptions: Vec<cranky_dbus::domain::DBusSubscription>,
     style_to_modules: HashMap<StyleSheetName, HashSet<cranky_primitives::ModuleName>>,
     /// The signals each loaded module subscribes to, so a reload that drops one can recompute
@@ -130,7 +135,7 @@ impl ModuleRegistry {
             sites: HashMap::new(),
             site_index: HashMap::new(),
             next_module_id: 0,
-            lazy_actor_handles: HashMap::new(),
+            actor_handles: HashMap::new(),
             dbus_subscriptions: Vec::new(),
             style_to_modules: HashMap::new(),
             signal_subscriptions: HashMap::new(),
@@ -146,7 +151,7 @@ impl ModuleRegistry {
         // `next_module_id` resetting below means its old id can be handed
         // to a brand-new actor. Abort first, so that reuse never races a
         // still-running orphan.
-        for (_, handle) in self.lazy_actor_handles.drain() {
+        for (_, handle) in self.actor_handles.drain() {
             handle.abort();
         }
 
@@ -278,6 +283,11 @@ impl ModuleRegistry {
     fn record_signal_subscriptions(&mut self, id: ModuleId, module: &dyn AnyModulePort) {
         self.signal_subscriptions
             .insert(id, module.subscriptions().to_vec());
+        self.recompute_active_signals();
+    }
+
+    /// Recomputes the active signals from what every loaded module subscribes to.
+    fn recompute_active_signals(&mut self) {
         self.active_signals = self
             .signal_subscriptions
             .values()
@@ -332,10 +342,10 @@ impl ModuleRegistry {
         cranky_module_runtime::ports::RegistryLoadError,
     > {
         let (parent, surface) = (site.parent(), site.surface());
-        let monitors = self
-            .sites
-            .get(&parent)
-            .and_then(|info| info.monitors.clone());
+        let monitors = self.sites.get(&parent).map_or_else(
+            || VariantOutputs::of_bar(None),
+            |info| info.monitors.clone(),
+        );
         let (key, options) = site.into_key_and_options();
         let cfg = lazy_module_config(setup.config(), &key, &options);
         let loaded = self.load_single_module(&cfg, (setup.config(), key.bar()))?;
@@ -351,7 +361,7 @@ impl ModuleRegistry {
         );
 
         let (sender, handle) = self.spawn_site_actor(loaded, setup.deps());
-        self.lazy_actor_handles.insert(id, handle);
+        self.actor_handles.insert(id, handle);
 
         Ok(cranky_module_runtime::ports::SpawnedModule::new(id, sender))
     }
@@ -423,7 +433,10 @@ impl ModuleRegistry {
         });
 
         let bar = site.map_or_else(BarName::main, |site_info| site_info.key.bar().clone());
-        let monitors = site.and_then(|site_info| site_info.monitors.clone());
+        let monitors = site.map_or_else(
+            || VariantOutputs::of_bar(None),
+            |site_info| site_info.monitors.clone(),
+        );
 
         let ctx = cranky_module_runtime::application::ModuleContext::new(
             id,
@@ -451,7 +464,7 @@ impl ModuleRegistry {
         for child in &children {
             let LoadedModule { id, module } =
                 self.load_single_module(child, (scope.config(), scope.bar().name()))?;
-            let site = ModuleSiteInfo::configured(scope.bar(), child.name().clone(), Some(root_id));
+            let site = ModuleSiteInfo::configured(scope, child.name().clone(), Some(root_id));
             self.record_site(id, site);
             self.modules.insert(id, module);
         }
@@ -471,10 +484,11 @@ impl ModuleRegistry {
         let bar = scope.bar();
         self.record_site(
             root_id,
-            ModuleSiteInfo::configured(bar, root_cfg.name().clone(), None),
+            ModuleSiteInfo::configured(scope, root_cfg.name().clone(), None),
         );
         self.modules.insert(root_id, root_module);
-        self.root_modules.insert(bar.name().clone(), root_id);
+        self.root_modules
+            .insert((bar.name().clone(), scope.variant().clone()), root_id);
         Ok(root_id)
     }
 
@@ -498,7 +512,12 @@ fn lazy_module_config(
 ) -> ModuleConfig {
     config.bars().get(key.bar()).map_or_else(
         || ModuleConfig::new(key.name().clone(), call.clone()),
-        |bar| BarScope::new(config, bar).module(key.name(), call),
+        |bar| {
+            let variant = bar.in_variant(key.variant());
+            BarScope::new(config, &variant)
+                .in_variant(key.variant().clone())
+                .module(key.name(), call)
+        },
     )
 }
 
@@ -572,7 +591,22 @@ impl<
     US: cranky_render::vdom::domain::UiCommandSender + 'static,
 > ModuleRegistryPort<Fact, LS, DS, US, WatchLayoutSender> for ModuleRegistry
 {
-    fn root_modules(&self) -> &std::collections::BTreeMap<BarName, ModuleId> {
+    fn spawn_variant(
+        &mut self,
+        variant: &(BarName, ContentVariant),
+        setup: cranky_module_runtime::ports::ModuleSetup<'_, Fact, LS, DS, US>,
+    ) -> Result<
+        std::collections::HashMap<ModuleId, WatchLayoutSender>,
+        cranky_module_runtime::ports::RegistryLoadError,
+    > {
+        self.load_and_spawn_variant(variant, &setup)
+    }
+
+    fn drop_variant(&mut self, variant: &(BarName, ContentVariant)) -> Vec<ModuleId> {
+        self.forget_variant(variant)
+    }
+
+    fn root_modules(&self) -> &std::collections::BTreeMap<(BarName, ContentVariant), ModuleId> {
         &self.root_modules
     }
 
@@ -629,7 +663,7 @@ impl<
     ) -> Result<(), cranky_module_runtime::ports::RegistryLoadError> {
         self.clear();
 
-        for bar in config.bars().iter() {
+        for bar in config.bars().iter().filter(|bar| !bar.has_content_rules()) {
             self.load_bar(&BarScope::new(config, bar))?;
         }
 

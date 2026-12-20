@@ -133,7 +133,7 @@ fn test_clear_aborts_orphaned_lazy_actors() {
         let registry = &mut bar.registry;
 
         let abort_handle = registry
-            .lazy_actor_handles
+            .actor_handles
             .get(&id)
             .expect("the lazily spawned actor's JoinHandle must be tracked")
             .abort_handle();
@@ -144,7 +144,7 @@ fn test_clear_aborts_orphaned_lazy_actors() {
 
         registry.clear();
         assert!(
-            registry.lazy_actor_handles.is_empty(),
+            registry.actor_handles.is_empty(),
             "clear() must drop every tracked handle"
         );
         assert_task_stops(&abort_handle).await;

@@ -174,8 +174,10 @@ pub(super) async fn send_all<T>(tx: &mpsc::Sender<T>, items: impl IntoIterator<I
 pub(super) fn bar_embedding_clock() -> FakeRegistry {
     let mut registry = FakeRegistry::default();
     let (bar, clock) = (ModuleName::new("bar"), ModuleName::new("clock"));
-    registry.root_modules =
-        std::collections::BTreeMap::from([(cranky_primitives::BarName::main(), ModuleId::new(0))]);
+    registry.root_modules = std::collections::BTreeMap::from([(
+        crate::app::test_fakes::plain_variant(cranky_primitives::BarName::main()),
+        ModuleId::new(0),
+    )]);
     registry.module_ids = vec![ModuleId::new(0), ModuleId::new(1)];
     registry.module_names = HashMap::from([
         (ModuleId::new(0), bar.clone()),

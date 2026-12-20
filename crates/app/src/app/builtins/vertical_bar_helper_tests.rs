@@ -87,7 +87,7 @@ pub(super) fn lay_out_bar(tree: &VNode, edge: Edge, (width, height): (u32, u32))
     let resolver = bar_style_resolver();
     let nodes = InteractedNodes::new(None, None, None);
     let context = InteractionContext::new(nodes, MonitorFocus::Focused).with_bar_edge(edge);
-    let main = BarName::main();
+    let main = cranky_primitives::BarVariant::of_bar(BarName::main());
     let pass = StylePass::new(&resolver, &main).with_interaction(Some(&context));
     let root = LayoutRoot::new(
         tree.resolve_styles(&pass),

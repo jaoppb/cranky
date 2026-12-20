@@ -40,11 +40,12 @@ pub(super) fn render_outputs<Snd: LayoutSender>(
         let Some(bounds) = fit_bar_to_config(bar, &inputs) else {
             continue;
         };
-        if let Some(root_id) = read_model.root_modules().get(&bar.bar_name) {
+        let output = MonitorId::new(&bar.output_name);
+        if let Some(root_id) = read_model.root_on(&bar.bar_name, &output) {
             all_layouts_by_module
-                .entry(*root_id)
+                .entry(root_id)
                 .or_default()
-                .insert(MonitorId::new(&bar.output_name), bounds);
+                .insert(output, bounds);
         }
     }
     send_layouts(&all_layouts_by_module, layout_senders);
@@ -80,16 +81,13 @@ impl RenderInputs<'_> {
             .iter()
             .find(|info| info.name == bar.output_name)
             .and_then(|info| info.extent.size(info.scale));
+        let output_id = MonitorId::new(&bar.output_name);
         let measured = self
             .read_model
-            .root_modules()
-            .get(&bar.bar_name)
+            .root_on(&bar.bar_name, &output_id)
             .and_then(|root| {
-                let sizes = self
-                    .read_model
-                    .module_sizes()
-                    .get(&MonitorId::new(&bar.output_name))?;
-                sizes.get(root)
+                let sizes = self.read_model.module_sizes().get(&output_id)?;
+                sizes.get(&root)
             })
             .map(|size| match edge_axis(config.edge()) {
                 Axis::Horizontal => size.height(),
@@ -268,10 +266,24 @@ mod tests {
     /// The roots map of a model whose only bar, `main`, runs `root`.
     fn main_root(
         root: Option<ModuleId>,
-    ) -> std::collections::BTreeMap<cranky_primitives::BarName, ModuleId> {
-        root.map(|id| (cranky_primitives::BarName::main(), id))
-            .into_iter()
-            .collect()
+    ) -> std::collections::BTreeMap<
+        (
+            cranky_primitives::BarName,
+            cranky_primitives::ContentVariant,
+        ),
+        ModuleId,
+    > {
+        root.map(|id| {
+            (
+                (
+                    cranky_primitives::BarName::main(),
+                    cranky_primitives::ContentVariant::none(),
+                ),
+                id,
+            )
+        })
+        .into_iter()
+        .collect()
     }
 
     #[test]
@@ -489,10 +501,11 @@ mod tests {
             BarConfig::named(named("main")),
             BarConfig::named(named("side")),
         ]);
-        let roots = std::collections::BTreeMap::from([
-            (named("main"), ModuleId::new(1)),
-            (named("side"), ModuleId::new(2)),
-        ]);
+        let root = |name: &str, id: u32| {
+            let key = (named(name), cranky_primitives::ContentVariant::none());
+            (key, ModuleId::new(id))
+        };
+        let roots = std::collections::BTreeMap::from([root("main", 1), root("side", 2)]);
         let read_model = AppReadModel::new(Config::default().with_bars(bars), roots);
         let senders = HashMap::from([
             (ModuleId::new(1), RecordingSender::default()),

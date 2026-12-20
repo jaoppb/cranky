@@ -1,19 +1,35 @@
 //! What each bar loads: its root, the modules it places and the options layered on each of them.
 use cranky_config::domain::{BarConfig, Config, ModuleConfig};
-use cranky_primitives::{DynamicValue, ModuleName, ModuleOptions};
+use cranky_primitives::{ContentVariant, DynamicValue, ModuleName, ModuleOptions};
 use std::collections::HashSet;
 
 /// A bar of a configuration, which decides what the bar loads and how each module is configured.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(super) struct BarScope<'a> {
     config: &'a Config,
     bar: &'a BarConfig,
+    variant: ContentVariant,
 }
 
 impl<'a> BarScope<'a> {
-    /// The scope of `bar` within `config`.
+    /// The scope of `bar` within `config`, in the variant no content rule matches.
     pub(super) const fn new(config: &'a Config, bar: &'a BarConfig) -> Self {
-        Self { config, bar }
+        Self {
+            config,
+            bar,
+            variant: ContentVariant::none(),
+        }
+    }
+
+    /// This scope in `variant`, whose content `bar` already carries.
+    pub(super) fn in_variant(mut self, variant: ContentVariant) -> Self {
+        self.variant = variant;
+        self
+    }
+
+    /// The content variant of the bar this scope loads.
+    pub(super) const fn variant(&self) -> &ContentVariant {
+        &self.variant
     }
 
     /// The bar itself.

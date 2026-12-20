@@ -236,6 +236,21 @@ fn test_a_module_without_a_script_and_an_unknown_engine_are_problems() {
 }
 
 #[test]
+fn test_a_module_only_one_content_rule_places_is_checked() {
+    let home = TestHome::new("check-content-rule");
+    write(
+        &user_file(&home, "config.toml"),
+        "[bar.main.options]\nleft = [\"clock\"]\n\
+         [[bar.main.rule]]\nmonitors = [\"DP-1\"]\noptions = { left = [\"ghost\"] }\n",
+    );
+
+    let problems = problems(&home, &[]);
+
+    assert_eq!(subjects(&problems), [("module", "ghost")]);
+    assert_eq!(problems[0]["message"], "no script found");
+}
+
+#[test]
 fn test_a_disabled_module_is_not_checked() {
     let home = TestHome::new("check-disabled");
     write(&user_file(&home, "modules/ghost.rhai"), BROKEN_RHAI);

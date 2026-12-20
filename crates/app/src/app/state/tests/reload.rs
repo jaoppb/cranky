@@ -199,8 +199,13 @@ fn sizes_with(monitor: &str, module: ModuleId) -> HashMap<MonitorId, HashMap<Mod
 /// (id 5) and the sender `spawn_all` hands out for it.
 fn replace_modules(registry: &mut FakeRegistry) {
     let panel = ModuleName::new("panel");
-    registry.root_modules =
-        std::collections::BTreeMap::from([(cranky_primitives::BarName::main(), ModuleId::new(5))]);
+    registry.root_modules = std::collections::BTreeMap::from([(
+        (
+            cranky_primitives::BarName::main(),
+            cranky_primitives::ContentVariant::none(),
+        ),
+        ModuleId::new(5),
+    )]);
     registry.module_ids = vec![ModuleId::new(5)];
     registry.module_names = HashMap::from([(ModuleId::new(5), panel.clone())]);
     registry.name_to_ids = HashMap::from([(panel.clone(), vec![ModuleId::new(5)])]);
@@ -252,7 +257,10 @@ fn test_handle_config_changed_reloads_the_registry_and_respawns_the_modules() {
 
 /// The root of the bar `main` in `model`.
 fn main_root(model: &cranky_wayland::ports::AppReadModel) -> Option<ModuleId> {
-    let main = cranky_primitives::BarName::main();
+    let main = (
+        cranky_primitives::BarName::main(),
+        cranky_primitives::ContentVariant::none(),
+    );
     model.root_modules().get(&main).copied()
 }
 
@@ -265,7 +273,7 @@ fn test_handle_config_changed_keeps_the_modules_when_the_registry_fails_to_load(
         cranky_test_utils::block_on(async {
             let mut registry = bar_and_clock();
             registry.root_modules = std::collections::BTreeMap::from([(
-                cranky_primitives::BarName::main(),
+                crate::app::test_fakes::plain_variant(cranky_primitives::BarName::main()),
                 ModuleId::new(0),
             )]);
             let (mut app, calls) = app_with_a_changed_registry(registry);
