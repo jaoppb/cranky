@@ -12,6 +12,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Changed
 
+- `examples/drawer` (Lua and Rhai) no longer takes the keyboard: it drops `keyboard = "exclusive"` and uses `dismiss = ["click_outside"]`, so you keep typing in the focused window while the drawer is open and a click outside it, its close button or the toggle closes it; Escape no longer does. `docs/bars.md` describes the pair (`keyboard = "none"` with `click_outside`), says that `on_demand` takes the keyboard at once on Hyprland, and keeps `exclusive` with `escape` as the alternative (#295).
 - **Breaking:** `focus_lost` is no longer a value of `dismiss`: a config that lists it fails to load, with the valid values in the error, and `escape` is the only value that needs a `keyboard` mode (#256).
 
 ### Removed
