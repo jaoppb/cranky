@@ -1,8 +1,8 @@
 //! Dispatches what one render produced: the monitors the actor covers, the layout events and
 //! child buffer sent to the parent, and the popup, panel and tooltip display commands.
 use super::runner::EventLoop;
-use crate::domain::render_pipeline::{FloatingHold, ScaledCanvasFactory, paint_pipeline};
-use crate::domain::{PopupRenderLayout, RenderOutcome};
+use crate::domain::render_pipeline::{FloatingHold, ScaledCanvasFactory, paint_timed};
+use crate::domain::{ModuleStats, PopupRenderLayout, RenderOutcome};
 use crate::ports::SurfaceParent;
 use crate::ports::{LayoutEvent, LayoutEventSender};
 use cranky_canvas::ports::canvas::CanvasFactory;
@@ -197,6 +197,7 @@ impl<
             bar: self.ctx.bar(),
             module_id: self.ctx.id(),
             canvas_factory: &mut self.services.canvas_factory,
+            stats: self.ctx.stats(),
             scale: outcome.scale(),
             monitor_id,
             parent: floating_parent,
@@ -229,6 +230,9 @@ pub(super) struct FloatingDispatcher<'a, DS: DisplayCommandSender, F: CanvasFact
     /// The module whose popup and panel these are, which names their surfaces.
     pub(super) module_id: ModuleId,
     pub(super) canvas_factory: &'a mut F,
+    /// Where the time of painting floating content is written: it is painted here, after the
+    /// pass that laid it out wrote its own numbers.
+    pub(super) stats: &'a ModuleStats,
     pub(super) scale: Scale,
     pub(super) monitor_id: &'a MonitorId,
     /// The floating surface this module is itself embedded in, if any: a
@@ -292,13 +296,14 @@ impl<DS: DisplayCommandSender, F: CanvasFactory> FloatingDispatcher<'_, DS, F> {
     /// request's anchor and offset, nested under `self.parent`; nothing when it cannot be painted.
     fn show(&mut self, node: &RenderNode, request: FloatingRequest<'_>) {
         let logical_size = *node.rect().size();
-        let Some((buffer, _)) = paint_pipeline(
+        let Some((buffer, _, took)) = paint_timed(
             node,
             Some(node.rect()),
             ScaledCanvasFactory::new(self.canvas_factory, self.scale),
         ) else {
             return;
         };
+        self.stats.record_floating_paint(self.monitor_id, took);
         self.display_sender
             .send_display_command(DisplayCommand::ShowFloatingSurface(
                 ShowFloating::new(request.kind, buffer, logical_size)

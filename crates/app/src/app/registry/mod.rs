@@ -434,6 +434,10 @@ impl ModuleRegistry {
         .with_surface(surface)
         .with_bar(bar)
         .with_monitors(monitors);
+        let ctx = match site {
+            Some(site_info) => ctx.with_key(site_info.key.clone()),
+            None => ctx,
+        };
         (ctx, WatchLayoutSender { tx: layout_tx })
     }
 

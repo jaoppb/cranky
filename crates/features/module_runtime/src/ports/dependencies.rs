@@ -1,6 +1,7 @@
 //! The shared handles every module actor is built from: the signal hub, the surface manager, the
 //! three outbound channels and the canvas factory, and the configuration modules are built with.
 use super::layout::LayoutEventSender;
+use crate::domain::stats::StatsTable;
 use crate::ports::DynSurfaceManager;
 use cranky_config::domain::Config;
 use cranky_events::signals::SignalHub;
@@ -70,12 +71,15 @@ impl<LS, DS, US> Clone for ModuleSenders<LS, DS, US> {
     }
 }
 
-/// What a module actor's context talks to the rest of the app through: the signal hub it reads,
-/// the surface manager it submits its buffers to, and the channels it sends through.
+/// What a module actor's context talks to the rest of the app through.
+///
+/// The signal hub it reads, the surface manager it submits its buffers to, the channels it sends
+/// through, and the table of render stats every module writes into.
 pub struct ModuleHandles<LS, DS, US> {
     hub: Arc<SignalHub>,
     surface_manager: DynSurfaceManager,
     senders: ModuleSenders<LS, DS, US>,
+    stats: Arc<StatsTable>,
 }
 
 impl<LS, DS, US> std::fmt::Debug for ModuleHandles<LS, DS, US> {
@@ -87,9 +91,10 @@ impl<LS, DS, US> std::fmt::Debug for ModuleHandles<LS, DS, US> {
 }
 
 impl<LS, DS, US> ModuleHandles<LS, DS, US> {
-    /// Handles made of `hub`, `surface_manager` and `senders`.
+    /// Handles made of `hub`, `surface_manager` and `senders`, with an empty stats table that
+    /// every clone of the handles shares.
     #[must_use]
-    pub const fn new(
+    pub fn new(
         hub: Arc<SignalHub>,
         surface_manager: DynSurfaceManager,
         senders: ModuleSenders<LS, DS, US>,
@@ -98,6 +103,7 @@ impl<LS, DS, US> ModuleHandles<LS, DS, US> {
             hub,
             surface_manager,
             senders,
+            stats: Arc::new(StatsTable::default()),
         }
     }
 
@@ -117,6 +123,12 @@ impl<LS, DS, US> ModuleHandles<LS, DS, US> {
     pub const fn senders(&self) -> &ModuleSenders<LS, DS, US> {
         &self.senders
     }
+
+    /// The table of render stats, one entry per `<bar>/<module>`, which the app loop reads.
+    #[must_use]
+    pub const fn stats(&self) -> &Arc<StatsTable> {
+        &self.stats
+    }
 }
 
 impl<LS, DS, US> Clone for ModuleHandles<LS, DS, US> {
@@ -125,6 +137,7 @@ impl<LS, DS, US> Clone for ModuleHandles<LS, DS, US> {
             hub: Arc::clone(&self.hub),
             surface_manager: Arc::clone(&self.surface_manager),
             senders: self.senders.clone(),
+            stats: Arc::clone(&self.stats),
         }
     }
 }

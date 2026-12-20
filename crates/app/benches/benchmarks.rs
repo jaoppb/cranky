@@ -17,9 +17,11 @@ use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_images::ports::NoImages;
 use cranky_module_runtime::domain::render_pipeline::{DiffInput, LayoutContext, RenderPipeline};
+use cranky_module_runtime::domain::{ModuleStats, StatsKey, StatsTable};
 use cranky_module_runtime::ports::{
     AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext, ScriptArgs,
 };
+use cranky_module_runtime::test_support::process_monitor;
 use cranky_primitives::DynamicValue;
 use cranky_primitives::color::{Color, DrawingColor};
 use cranky_primitives::geometry::{LogicalPx, Position, Rect, Scale, Size};
@@ -751,6 +753,75 @@ fn bench_pipeline(criterion: &mut Criterion) {
     group.finish();
 }
 
+/// One module's pipeline kept across iterations, with the real layout engines and canvas, driven
+/// through `process_monitor` as the event loop drives it.
+struct PassBench {
+    fixture: PipelineFixture,
+    canvas_factory: TinySkiaCanvasFactory,
+    engines: LayoutEngines,
+    pipeline: RenderPipeline,
+    child_errors: HashMap<cranky_primitives::ModuleKey, String>,
+}
+
+/// The entry of a table a module's passes are counted in, as the registry hands it to a module.
+fn stats_entry() -> std::sync::Arc<ModuleStats> {
+    let key = cranky_primitives::ModuleKey::from_name(cranky_primitives::BarName::main(), "bench");
+    StatsTable::default().entry(&StatsKey::from(&key))
+}
+
+impl PassBench {
+    fn new() -> Self {
+        Self {
+            fixture: PipelineFixture::new(),
+            canvas_factory: TinySkiaCanvasFactory::new(),
+            engines: LayoutEngines::default(),
+            pipeline: RenderPipeline::new().with_stats(stats_entry()),
+            child_errors: HashMap::new(),
+        }
+    }
+
+    /// One render of the module placed at `bounds`: a pass the differ skips when the tree and the
+    /// bounds are the ones of the last pass, a full one otherwise.
+    fn run(&mut self, bounds: Rect) {
+        let mut ctx = layout_context!(
+            &self.fixture,
+            &self.child_errors,
+            &mut self.canvas_factory,
+            self.engines
+        );
+        ctx.current_bounds = Some(bounds);
+        black_box(process_monitor(
+            &mut self.pipeline,
+            &self.fixture.module,
+            ctx,
+        ));
+    }
+}
+
+/// The module's bounds: `width` by 32, so alternating two widths makes every pass a full one.
+const fn bounds_of_width(width: u32) -> Rect {
+    Rect::new(Position::new(0, 0), Size::new(width, 32))
+}
+
+/// The cost of a pass the differ stops and of a pass that diffs, lays out and paints.
+fn bench_passes(criterion: &mut Criterion) {
+    let mut group = criterion.benchmark_group("pass");
+
+    group.bench_function("skipped_pass", |bencher| {
+        let mut pass = PassBench::new();
+        pass.run(bounds_of_width(800));
+        bencher.iter(|| pass.run(bounds_of_width(800)));
+    });
+
+    group.bench_function("full_pass", |bencher| {
+        let mut pass = PassBench::new();
+        let mut widths = [800, 801].into_iter().cycle();
+        bencher.iter(|| pass.run(bounds_of_width(widths.next().unwrap_or(800))));
+    });
+
+    group.finish();
+}
+
 // ----------------------------------------------------------------------------
 // Criterion Entry Point
 // ----------------------------------------------------------------------------
@@ -872,6 +943,7 @@ criterion_group!(
     bench_rendering,
     bench_scripting,
     bench_pipeline,
+    bench_passes,
     bench_instances
 );
 criterion_main!(benches);

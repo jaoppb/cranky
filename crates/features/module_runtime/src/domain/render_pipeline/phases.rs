@@ -6,6 +6,7 @@
 use super::context::{DiffInput, PipelineDiff};
 use super::pipeline::RenderPipeline;
 use crate::domain::Change;
+use crate::domain::stats::{PassTimings, Segment};
 use crate::ports::{AnyModulePort, RenderContext};
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_canvas::ports::draw::PaintTarget;
@@ -18,6 +19,14 @@ use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::{ChildSizesMap, ModuleKey, MonitorId};
 use cranky_render::layout_engine::domain::RenderNode;
 use cranky_render::vdom::domain::VNode;
+use std::time::{Duration, Instant};
+
+/// The result of `work` and how long it took.
+pub(super) fn timed<T>(work: impl FnOnce() -> T) -> (T, Duration) {
+    let started = Instant::now();
+    let result = work();
+    (result, started.elapsed())
+}
 
 #[must_use]
 pub(crate) fn diff_pipeline(
@@ -26,18 +35,28 @@ pub(crate) fn diff_pipeline(
     input: DiffInput<'_>,
 ) -> Option<PipelineDiff> {
     let monitor_id = input.monitor_id;
-    let new_vdom = port.render(&RenderContext::new(monitor_id, input.bar));
-    let diff = PipelineDiff {
-        vdom: Change::from(vdom_dirty(pipeline, &input, &new_vdom)),
-        bounds: Change::from(bounds_changed(pipeline, &input)),
-        child_sizes: Change::from(child_sizes_changed(pipeline, &input)),
-        new_vdom,
-    };
+    let (new_vdom, script) = timed(|| port.render(&RenderContext::new(monitor_id, input.bar)));
+    let (diff, compared) = timed(|| compare(pipeline, &input, new_vdom));
+    let timings = PassTimings::default()
+        .with(Segment::Script, script)
+        .with(Segment::Diff, compared);
     if !diff.vdom_dirty() && !diff.bounds_changed() && !diff.child_sizes_changed() {
+        pipeline.stats().record_skipped(monitor_id, &timings);
         log_render_skipped(monitor_id);
         return None;
     }
-    Some(diff)
+    Some(PipelineDiff { timings, ..diff })
+}
+
+/// What differs between the script's `new_vdom` and the last render on the input's monitor.
+fn compare(pipeline: &RenderPipeline, input: &DiffInput<'_>, new_vdom: VNode) -> PipelineDiff {
+    PipelineDiff {
+        vdom: Change::from(vdom_dirty(pipeline, input, &new_vdom)),
+        bounds: Change::from(bounds_changed(pipeline, input)),
+        child_sizes: Change::from(child_sizes_changed(pipeline, input)),
+        new_vdom,
+        timings: PassTimings::default(),
+    }
 }
 
 /// Whether the tree must be styled and laid out again on the input's monitor: the script's tree
@@ -107,7 +126,18 @@ impl<'a, F: CanvasFactory> ScaledCanvasFactory<'a, F> {
     }
 }
 
-pub(crate) fn paint_pipeline<F: CanvasFactory>(
+/// `paint_pipeline` with the time it took to make the buffer; `None`, with nothing to time, when
+/// there are no bounds to paint into.
+pub(crate) fn paint_timed<F: CanvasFactory>(
+    render_node: &RenderNode,
+    current_bounds: Option<Rect>,
+    canvases: ScaledCanvasFactory<'_, F>,
+) -> Option<(RenderBuffer, Position, Duration)> {
+    let (painted, took) = timed(|| paint_pipeline(render_node, current_bounds, canvases));
+    painted.map(|(buffer, position)| (buffer, position, took))
+}
+
+fn paint_pipeline<F: CanvasFactory>(
     render_node: &RenderNode,
     current_bounds: Option<Rect>,
     canvases: ScaledCanvasFactory<'_, F>,

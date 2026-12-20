@@ -2,7 +2,8 @@
 //! surface it was spawned on.
 use super::super::{ModuleRegistry, ModuleSiteInfo};
 use super::{
-    FAILING_INIT, LoadedBar, PLAIN_MODULE, TestDeps, loaded, test_deps, write_user_module,
+    FAILING_INIT, LoadedBar, PLAIN_MODULE, TestDeps, TestRegistryPort, config_from, loaded,
+    test_deps, write_user_module,
 };
 use cranky_config::domain::{Config, EngineId, EngineSelection, ModuleConfig};
 use cranky_events::signals::SignalKind;
@@ -170,5 +171,90 @@ fn a_reload_that_drops_a_subscription_drops_it_from_the_active_signals() {
             .unwrap();
 
         assert!(!registry.active_signals.contains(&SignalKind::Metrics));
+    });
+}
+
+/// One render pass of a fixed tree on `DP-1`, written into `stats`.
+fn pass_into(stats: &std::sync::Arc<cranky_module_runtime::domain::ModuleStats>) {
+    use cranky_module_runtime::test_support::{
+        MockLayoutEngine, PipelineFixture, TestModulePort, process_monitor,
+    };
+    let node = cranky_render::vdom::domain::VNode::new_rect(
+        cranky_render::vdom::domain::ElementSelectors::default(),
+        cranky_render::vdom::domain::Interactions::default(),
+    );
+    let mut pipeline = cranky_module_runtime::domain::RenderPipeline::new()
+        .with_stats(std::sync::Arc::clone(stats));
+    let mut fixture = PipelineFixture::<MockLayoutEngine>::default();
+    let monitor = cranky_primitives::MonitorId::new("DP-1");
+    process_monitor(
+        &mut pipeline,
+        &TestModulePort::new(node),
+        fixture.ctx(&monitor),
+    );
+}
+
+fn renders(stats: &cranky_module_runtime::domain::ModuleStats) -> u64 {
+    stats
+        .snapshot()
+        .get(&cranky_primitives::MonitorId::new("DP-1"))
+        .map_or(0, cranky_module_runtime::domain::MonitorStats::renders)
+}
+
+/// A module respawned under its name keeps its totals: through a reload of the module, and through
+/// a configuration that gives it another id.
+#[test]
+fn a_respawned_module_keeps_its_stats_also_under_another_module_id() {
+    cranky_test_utils::block_on(async {
+        let home = cranky_test_utils::TestHome::new("registry");
+        let (mut registry, config, deps) = loaded_with(&home, "clock");
+        let clock = ModuleName::new("clock");
+        let id = registry.name_to_ids[&clock][0];
+        let (ctx, _sender) = registry.build_site_context(id, &deps);
+        let entry = std::sync::Arc::clone(ctx.stats());
+        pass_into(&entry);
+
+        registry
+            .reload_module(&clock, ModuleSetup::new(&config, &deps))
+            .unwrap();
+        let (ctx, _sender) = registry.build_site_context(id, &deps);
+        assert!(std::sync::Arc::ptr_eq(ctx.stats(), &entry));
+        assert_eq!(renders(ctx.stats()), 1);
+
+        // Another module declared before it gives `clock` another id.
+        let other = config_from("[bar.main.options]\nleft = [\"calendar\", \"clock\"]");
+        TestRegistryPort::load(&mut registry, &other).unwrap();
+        let new_id = registry.name_to_ids[&clock][0];
+        assert_ne!(new_id, id);
+        let (ctx, _sender) = registry.build_site_context(new_id, &deps);
+        assert!(std::sync::Arc::ptr_eq(ctx.stats(), &entry));
+        assert_eq!(ctx.stats().since(), entry.since());
+        pass_into(ctx.stats());
+        assert_eq!(renders(&entry), 2);
+        assert_eq!(deps.handles().stats().entries().len(), 1);
+    });
+}
+
+/// Two sites of one name, whatever their id, write into one entry.
+#[test]
+fn the_sites_of_one_name_share_an_entry() {
+    cranky_test_utils::block_on(async {
+        let home = cranky_test_utils::TestHome::new("registry");
+        let (mut registry, config, deps) = loaded_with(&home, "clock");
+        let clock = ModuleName::new("clock");
+        let configured = registry.name_to_ids[&clock][0];
+        let nested = LazySite::new(configured, crate::app::test_fakes::main_key(clock.clone()));
+        registry
+            .spawn_module(nested, ModuleSetup::new(&config, &deps))
+            .unwrap();
+        let ids = registry.name_to_ids[&clock].clone();
+        assert_eq!(ids.len(), 2);
+        let (first, _) = registry.build_site_context(ids[0], &deps);
+        let (second, _) = registry.build_site_context(ids[1], &deps);
+        assert!(std::sync::Arc::ptr_eq(first.stats(), second.stats()));
+        pass_into(first.stats());
+        pass_into(second.stats());
+        assert_eq!(renders(first.stats()), 2);
+        assert_eq!(deps.handles().stats().entries().len(), 1);
     });
 }

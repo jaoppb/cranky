@@ -2,6 +2,7 @@
 use super::context::PipelineDiff;
 use super::pipeline::RenderPipeline;
 use crate::domain::Change;
+use crate::domain::PassTimings;
 use crate::test_support::{MockLayoutEngine, PipelineFixture, TestModulePort, process_monitor};
 use cranky_canvas::ports::text::TextMeasurer;
 use cranky_primitives::MonitorId;
@@ -62,6 +63,7 @@ fn clean_diff() -> PipelineDiff {
         vdom: Change::Unchanged,
         bounds: Change::Unchanged,
         child_sizes: Change::Unchanged,
+        timings: PassTimings::default(),
     }
 }
 

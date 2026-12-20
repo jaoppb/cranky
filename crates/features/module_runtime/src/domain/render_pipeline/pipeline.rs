@@ -4,7 +4,10 @@ use super::floating_phase::{FloatingCache, FloatingContentCaches};
 use crate::domain::render_pipeline::context::{DiffInput, LayoutContext, PipelineDiff};
 use crate::domain::render_pipeline::layout_phase::layout_pipeline;
 use crate::domain::render_pipeline::outcome::{PipelineLayout, RenderOutcome};
-use crate::domain::render_pipeline::phases::{ScaledCanvasFactory, diff_pipeline, paint_pipeline};
+use crate::domain::render_pipeline::phases::{
+    ScaledCanvasFactory, diff_pipeline, paint_timed, timed,
+};
+use crate::domain::stats::{ModuleStats, PassTimings, Segment};
 use crate::ports::AnyModulePort;
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_images::domain::picture::Status;
@@ -15,6 +18,7 @@ use cranky_render::layout_engine::domain::RenderNode;
 use cranky_render::layout_engine::ports::LayoutEnginePort;
 use cranky_render::vdom::domain::{ImageUses, InteractionContext, VNode};
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 /// Per-monitor state one module keeps between renders (its last VDOM and render trees, reported
 /// sizes, painted bounds, floating caches) so a render whose inputs did not change skips work.
@@ -34,6 +38,11 @@ pub struct RenderPipeline {
     popup_content_cache: FloatingCache,
     panel_content_cache: FloatingCache,
     tooltip_content_cache: FloatingCache,
+    /// Where every pass is counted: the entry of the module's name, or a private one that is in no
+    /// table.
+    stats: Arc<ModuleStats>,
+    /// The timings of the pass in flight, written to `stats` when it ends.
+    pub(super) pass: PassTimings,
 }
 
 impl RenderPipeline {
@@ -42,6 +51,19 @@ impl RenderPipeline {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// This pipeline counting its passes in `stats` instead of in the private entry it starts with.
+    #[must_use]
+    pub fn with_stats(mut self, stats: Arc<ModuleStats>) -> Self {
+        self.stats = stats;
+        self
+    }
+
+    /// The entry this pipeline counts its passes in.
+    #[must_use]
+    pub const fn stats(&self) -> &Arc<ModuleStats> {
+        &self.stats
     }
 
     #[must_use]
@@ -173,22 +195,40 @@ impl RenderPipeline {
     ) -> Option<(RenderBuffer, Position)> {
         let current_bounds = ctx.current_bounds;
         let canvases = ScaledCanvasFactory::new(ctx.canvas_factory, ctx.scale);
-        let res = paint_pipeline(render_node, current_bounds, canvases);
+        let painted = paint_timed(render_node, current_bounds, canvases);
         if let Some(bounds) = current_bounds.filter(|rect| rect.width() > 0 && rect.height() > 0) {
             self.rendered_bounds.insert(ctx.monitor_id.clone(), bounds);
         }
-        res
+        let (buffer, position, took) = painted?;
+        self.pass.set(Segment::Paint, took);
+        self.pass.set(Segment::PaintBar, took);
+        Some((buffer, position))
     }
 
     /// Lays out and paints what the diff phase found on the context's monitor, or `None` when the
-    /// layout phase produced nothing.
+    /// layout phase produced nothing, and writes the pass, whichever way it went.
     pub(crate) fn layout_and_paint<F: CanvasFactory, E: LayoutEnginePort>(
         &mut self,
         diff: PipelineDiff,
         mut ctx: LayoutContext<'_, F, E>,
     ) -> Option<RenderOutcome> {
-        let layout = self.layout(diff, &mut ctx)?;
-        let buffer = self.paint(layout.render_tree(), &mut ctx);
+        self.pass = diff.timings();
+        let outcome = self.laid_out_and_painted(diff, &mut ctx);
+        let pass = std::mem::take(&mut self.pass);
+        self.stats.record_rendered(ctx.monitor_id, &pass);
+        outcome
+    }
+
+    /// The layout and the paint of one pass, each timed into the pass in flight.
+    fn laid_out_and_painted<F: CanvasFactory, E: LayoutEnginePort>(
+        &mut self,
+        diff: PipelineDiff,
+        ctx: &mut LayoutContext<'_, F, E>,
+    ) -> Option<RenderOutcome> {
+        let (layout, took) = timed(|| self.layout(diff, ctx));
+        self.pass.set(Segment::Layout, took);
+        let layout = layout?;
+        let buffer = self.paint(layout.render_tree(), ctx);
         Some(RenderOutcome::new(layout, buffer, ctx.scale))
     }
 }

@@ -18,6 +18,7 @@ use futures_util::StreamExt;
 use futures_util::stream::{BoxStream, SelectAll};
 use std::collections::{HashMap, HashSet};
 use std::ops::ControlFlow;
+use std::sync::Arc;
 use tokio::sync::watch::error::RecvError;
 
 #[derive(Debug, PartialEq, Clone)]
@@ -81,11 +82,12 @@ impl<
         ctx: ModuleContext<LS, DS, US>,
         services: RenderServices<F>,
     ) -> Self {
+        let render_pipeline = RenderPipeline::new().with_stats(Arc::clone(ctx.stats()));
         Self {
             port,
             ctx,
             pointer_handler: PointerHandler::new(),
-            render_pipeline: RenderPipeline::new(),
+            render_pipeline,
             services,
             popup_render_trees: HashMap::new(),
             panel_render_trees: HashMap::new(),

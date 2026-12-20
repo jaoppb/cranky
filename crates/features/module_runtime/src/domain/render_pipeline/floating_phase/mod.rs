@@ -97,6 +97,13 @@ impl FloatingLayouts {
         self.held[2]
     }
 
+    /// Whether popup, panel or tooltip content was laid out, so a pass has a floating layout to
+    /// measure.
+    #[must_use]
+    pub(crate) const fn any_open(&self) -> bool {
+        self.popup.is_some() || self.panel.is_some() || self.tooltip.is_some()
+    }
+
     #[must_use]
     pub(crate) const fn popup(&self) -> Option<&PopupRenderLayout> {
         self.popup.as_ref()
