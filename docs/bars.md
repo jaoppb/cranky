@@ -92,9 +92,34 @@ edge = "bottom"
 - A rule states `monitors` (the same globs as the bar's own), `focused`, or both. A rule with no condition is an error.
 - Every rule whose conditions hold is merged over the bar **in file order**, so a later rule wins. There is no specificity and no priority key.
 - `margin`, `popup` and `animation` merge key by key; every other key replaces.
-- A rule can set `edge`, `size`, `length`, `align`, `margin`, `layer`, `order`, `exclusive`, `keyboard`, `dismiss`, `popup` and `animation`. It cannot set `visible` (that is runtime state) or `module`, `options` and `modules` (a bar's content is the same on every monitor). Those are errors.
+- A rule can set `edge`, `size`, `length`, `align`, `margin`, `layer`, `order`, `exclusive`, `keyboard`, `dismiss`, `popup` and `animation`. It cannot set `visible` (that is runtime state) or `module` (a different root module is a different bar: use a second bar with its own `monitors`). Those are errors.
+- A rule that states `monitors` and not `focused` can also set `options` and `modules`: its content for the outputs it names (see "Content per monitor" below). With `focused` they are an error, because content that followed the focus would respawn the bar's scripts on every focus move.
 - `focused` needs Hyprland. Until Hyprland reports a focused monitor, and without Hyprland, every monitor counts as focused. A bar with a `focused` rule starts the Hyprland adapter even when no module subscribes to it, and the surface follows the focus live: edge, size, length, align, margin, exclusive zone and layer change without a reload.
 - A rule, or rules together, that break a `keyboard` and `dismiss` rule are a `cranky config check` error. A combination that is only invalid on one monitor is logged once and that rule is skipped.
+
+### Content per monitor
+
+A rule with `monitors` can change what the bar places and how its modules are configured on those outputs:
+
+```toml
+[bar.main.options]
+left = ["workspaces"]
+right = ["clock"]
+
+[bar.main.modules.clock]
+format = "%H:%M"
+
+[[bar.main.rule]]
+monitors = ["eDP-1"]
+options = { right = ["battery", "clock"] }   # the laptop panel also shows the battery
+modules = { clock = { format = "%H:%M:%S" } }
+```
+
+- `options` and `modules` are merged over the bar's own in file order: tables key by key, a scalar or an array replaces. `modules` merges each entry over the bar's entry of the same name.
+- The outputs of a bar are grouped into **variants** by the set of content rules that match them. Each variant is one independent set of module instances with its own root: nothing is shared between variants, and the outputs of one variant share one instance, as they do on a bar without content rules. A variant is the same bar everywhere else: one name, one `visible` state, one `cranky bar` target, and `bar.name` is the same in every variant's scripts.
+- A variant starts when the first output that runs it appears, at startup, when you plug an output in, or after a reload, and stops (its scripts end) when its last output goes away; plugging the output in again starts fresh scripts. A bar without content rules loads at startup and is never stopped. A variant whose modules fail to load is logged once and that output shows nothing of the bar until the configuration reloads.
+- `cranky module instances` and the logs name an instance with the rules of its variant, numbered from 1 as `cranky config check` numbers them: `main[2]/clock` runs in the variant of the second rule, `main[1,3]/clock` in the one where the first and third match, and `main/clock` is the variant no content rule matches. Render statistics stay one `main/clock` entry.
+- `cranky config check` loads the bar without its content rules, with each content rule alone and with all of them together, so a module that only a rule places is checked. A module that only some other combination of rules places is not.
 
 ### Stacking: layer and order
 
@@ -301,7 +326,7 @@ edge = "bottom"
 size = 40
 ```
 
-Every other monitor keeps the top bar. To give the laptop panel a bar of its own instead, set `monitors = ["!eDP-1"]` on `main` and declare a second bar with `monitors = ["eDP-1"]`.
+Every other monitor keeps the top bar. To give the laptop panel a different root `module`, or content that follows the focus, use a second bar instead: set `monitors = ["!eDP-1"]` on `main` and declare a second bar with `monitors = ["eDP-1"]`. A different slot list or different module options on some outputs need no second bar: see "Content per monitor".
 
 ### A bar toggled by a keybind
 
