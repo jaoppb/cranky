@@ -21,6 +21,9 @@ const ATTACH: u16 = 1;
 const COMMIT: u16 = 6;
 const GET_LAYER_SURFACE: u16 = 0;
 const LAYER_SURFACE_DESTROY: u16 = 7;
+/// `zwlr_layer_surface_v1.set_keyboard_interactivity`: its argument is the keyboard mode, `0` for
+/// none.
+const SET_KEYBOARD_INTERACTIVITY: u16 = 4;
 
 fn listing(triggers: Vec<DismissTrigger>) -> BarConfig {
     BarConfig::default()
@@ -58,6 +61,30 @@ fn count(requests: &[Request], object: u32, opcode: u16) -> usize {
 fn backdrop_ids(state: &WaylandState) -> (u32, u32) {
     let backdrop = state.bars[0].backdrop.as_ref().expect("a backdrop");
     (id(backdrop.surface()), id(backdrop.layer_surface()))
+}
+
+/// A bar with `click_outside` and no keyboard mode asks for no keyboard on its layer surface nor on
+/// its backdrop's, so the keys stay with the focused window.
+#[test]
+fn a_click_outside_bar_without_a_keyboard_mode_asks_for_no_keyboard_on_either_surface() {
+    let fake = Fake::new();
+    let mut state = state_with(&fake, listing(vec![DismissTrigger::ClickOutside]));
+    fake.requests();
+
+    create(&fake, &mut state);
+
+    let requests = fake.requests();
+    let (_, backdrop_layer) = backdrop_ids(&state);
+    let bar_layer = id(&state.bars[0].layer_surface);
+    let modes: Vec<(u32, u32)> = requests
+        .iter()
+        .filter(|request| request.opcode == SET_KEYBOARD_INTERACTIVITY)
+        .filter(|request| request.object == backdrop_layer || request.object == bar_layer)
+        .map(|request| (request.object, request.arg))
+        .collect();
+    assert_eq!(modes.len(), 2, "one request per layer surface: {modes:?}");
+    assert!(modes.contains(&(backdrop_layer, 0)), "{modes:?}");
+    assert!(modes.contains(&(bar_layer, 0)), "{modes:?}");
 }
 
 /// The backdrop's layer surface is requested before the bar's, and its first commit precedes the

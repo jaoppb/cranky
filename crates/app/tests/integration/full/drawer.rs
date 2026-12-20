@@ -1,12 +1,14 @@
 //! The quick-settings drawer of `examples/drawer`, in Lua and in Rhai: the example's own files on
-//! the real app, a button in the top bar opening a drawer on the right edge that Escape and the
-//! same button close, and a click outside both.
+//! the real app, a button in the top bar opening a drawer on the right edge that leaves the keyboard
+//! with the focused window, and that the same button and a click outside both close.
 
 use crate::app::RunningApp;
 use crate::app::config::ConfigDir;
 use crate::cases::{Case, case};
+use crate::client::state::State;
+use crate::client::{APP_ID, SecondClient, focus};
 use crate::input::{Devices, KEY_ESCAPE};
-use crate::support::{Failure, Outcome, ensure, within};
+use crate::support::{Failure, Outcome, ensure, ensure_eq, within};
 use crate::wayland::sway::{self, Rgb, Screenshot};
 use std::time::Duration;
 
@@ -27,8 +29,8 @@ const STAYS_CLOSED: Duration = Duration::from_secs(1);
 
 pub(super) fn cases() -> Vec<Case> {
     vec![
-        case!(drawer::lua_opens_on_the_button_and_closes_on_escape),
-        case!(drawer::rhai_opens_on_the_button_and_closes_on_escape),
+        case!(drawer::lua_leaves_the_keyboard_with_the_focused_window),
+        case!(drawer::rhai_leaves_the_keyboard_with_the_focused_window),
         case!(drawer::lua_toggle_closes_an_open_drawer),
         case!(drawer::rhai_toggle_closes_an_open_drawer),
         case!(drawer::lua_closes_on_a_click_outside),
@@ -36,12 +38,12 @@ pub(super) fn cases() -> Vec<Case> {
     ]
 }
 
-async fn lua_opens_on_the_button_and_closes_on_escape() -> Outcome {
-    opens_and_closes_on_escape("lua").await
+async fn lua_leaves_the_keyboard_with_the_focused_window() -> Outcome {
+    leaves_the_keyboard_with_the_window("lua").await
 }
 
-async fn rhai_opens_on_the_button_and_closes_on_escape() -> Outcome {
-    opens_and_closes_on_escape("rhai").await
+async fn rhai_leaves_the_keyboard_with_the_focused_window() -> Outcome {
+    leaves_the_keyboard_with_the_window("rhai").await
 }
 
 async fn lua_toggle_closes_an_open_drawer() -> Outcome {
@@ -71,14 +73,62 @@ async fn started(language: &str) -> Outcome<(Devices, RunningApp)> {
     Ok((devices, app))
 }
 
-/// A click on the button opens the drawer and paints the button pressed; Escape hides it again.
-async fn opens_and_closes_on_escape(language: &str) -> Outcome {
+/// A window keeps the keyboard while the drawer is open: Escape reaches the window, the drawer
+/// stays, and a click outside closes it.
+async fn leaves_the_keyboard_with_the_window(language: &str) -> Outcome {
     let (mut devices, app) = started(language).await?;
-    click_button(&mut devices, BUTTON).await?;
-    opened(&app).await?;
-    devices.press_key(KEY_ESCAPE)?;
-    closed("Escape to close the drawer", &app).await?;
+    let mut client = focused_window().await?;
+    open_drawer(&mut devices, &app).await?;
+    window_gets_escape(&mut devices, &mut client).await?;
+    drawer_stays_and_window_keeps_focus(&app).await?;
+    click_outside(&mut devices, &app).await?;
     app.stop().await
+}
+
+/// A click on the button opens the drawer and paints the button pressed.
+async fn open_drawer(devices: &mut Devices, app: &RunningApp) -> Outcome {
+    click_button(devices, BUTTON).await?;
+    opened(app).await
+}
+
+/// A click on the empty desktop, outside the top bar and the drawer, closes the drawer.
+async fn click_outside(devices: &mut Devices, app: &RunningApp) -> Outcome {
+    devices.move_pointer(100, OUTPUT_HEIGHT / 2)?;
+    devices.click()?;
+    closed("a click outside to close the drawer", app).await
+}
+
+/// The drawer is still on screen and sway still focuses the window.
+async fn drawer_stays_and_window_keeps_focus(app: &RunningApp) -> Outcome {
+    ensure_shown(app).await?;
+    ensure_eq(
+        "the window sway focused",
+        &focus::focused_app_id().await?,
+        &Some(APP_ID.to_string()),
+    )
+}
+
+/// A mapped window that holds the keyboard focus.
+async fn focused_window() -> Outcome<SecondClient> {
+    let mut client = SecondClient::connect()?;
+    client.map().await?;
+    client
+        .until("the window to get keyboard focus", State::focused)
+        .await?;
+    Ok(client)
+}
+
+/// Presses Escape and waits for the window to receive it as its first key.
+async fn window_gets_escape(devices: &mut Devices, client: &mut SecondClient) -> Outcome {
+    devices.press_key(KEY_ESCAPE)?;
+    client
+        .until("Escape to reach the window", SecondClient::key_was_pressed)
+        .await?;
+    ensure_eq(
+        "the first key",
+        &client.keys().first().map(|key| key.code),
+        &Some(KEY_ESCAPE),
+    )
 }
 
 /// The same button closes an open drawer, and it stays closed.
@@ -170,6 +220,15 @@ async fn ensure_hidden(app: &RunningApp) -> Outcome {
     ensure(
         || screenshot.bounds_of(DRAWER).is_none(),
         || format!("the drawer is on screen\n{}", app.logged()),
+    )
+}
+
+/// Fails, with the app's log, unless a pixel of the drawer is on screen.
+async fn ensure_shown(app: &RunningApp) -> Outcome {
+    let screenshot = Screenshot::take().await?;
+    ensure(
+        || screenshot.bounds_of(DRAWER).is_some(),
+        || format!("the drawer is not on screen\n{}", app.logged()),
     )
 }
 
