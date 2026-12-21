@@ -425,38 +425,24 @@ fn test_a_root_table_with_a_valid_bar_is_still_an_error() {
 }
 
 #[test]
-fn test_bars_do_not_log_a_deprecation_and_log_only_the_keys_a_file_sets() {
+fn test_no_key_of_a_bar_is_logged_as_having_no_effect() {
+    let toml = "[bar.main]\nmonitors = [\"DP-1\"]\nvisible = false\nkeyboard = \"on_demand\"\n\
+                dismiss = [\"escape\"]\n[bar.main.modules.clock]\nformat = \"x\"\n";
     let logs = capture_logs(|| {
-        load("[bar.main]\nsize = 40\nedge = \"left\"\nkeyboard = \"on_demand\"\nvisible = false\n")
-            .unwrap();
-    });
-
-    assert!(!logs.contains("deprecated"), "{logs}");
-    assert!(logs.contains("visible, keyboard"), "{logs}");
-    assert!(!logs.contains("size"), "{logs}");
-    assert!(!logs.contains("edge"), "{logs}");
-}
-
-#[test]
-fn test_a_bar_that_is_not_the_running_one_is_logged_as_not_drawn() {
-    let logs = capture_logs(|| {
-        load("[bar.main]\n[bar.side]\n").unwrap();
-    });
-
-    assert!(
-        logs.contains("bar \"side\" is parsed but not drawn yet"),
-        "{logs}"
-    );
-    assert!(!logs.contains("bar \"main\" sets"), "{logs}");
-}
-
-#[test]
-fn test_a_config_that_sets_no_ignored_key_logs_nothing_about_bars() {
-    let logs = capture_logs(|| {
-        load("[bar.main]\nsize = 40\n").unwrap();
+        load(toml).unwrap();
     });
 
     assert!(!logs.contains("no effect"), "{logs}");
+    assert!(!logs.contains("deprecated"), "{logs}");
+}
+
+#[test]
+fn test_no_bar_is_logged_as_not_drawn() {
+    let logs = capture_logs(|| {
+        load("[bar.main]\n[bar.side]\nedge = \"left\"\n").unwrap();
+    });
+
+    assert!(!logs.contains("not drawn"), "{logs}");
 }
 
 #[test]

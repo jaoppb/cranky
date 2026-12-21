@@ -33,8 +33,9 @@
 # merge key by key, anything else replaces). A rule needs `monitors` (the same globs as the bar's
 # own), `focused` (whether Hyprland reports the monitor as focused; every monitor counts as
 # focused until it reports one), or both. It may set edge, size, length, align, margin, layer,
-# order, exclusive, keyboard, dismiss, popup and animation, never visible, module, options or
-# modules.
+# order, exclusive, keyboard, dismiss, popup and animation, never visible or module. A rule with
+# `monitors` and no `focused` may also set `options` and `modules`, the content of the bar on
+# those outputs (each variant of the bar runs its own scripts, see docs/bars.md).
 #
 # [[bar.main.rule]]
 # focused = false
@@ -43,6 +44,11 @@
 # [[bar.main.rule]]
 # monitors = ["eDP-1"]
 # edge = "bottom"
+#
+# [[bar.main.rule]]
+# monitors = ["DP-*"]
+# options = { right = ["clock"] }
+# modules = { clock = { format = "%H:%M:%S" } }
 
 # `[root]`, the single-bar table of older versions, is no longer read and fails the load;
 # `cranky config migrate` rewrites it as [bar.main]. See docs/bars.md for the full guide.

@@ -1,8 +1,9 @@
 //! Loading a configuration: the root, its configured children and the modules its sections
 //! name, each at its own site.
+use super::super::bars::BarScope;
 use super::super::{ModuleRegistry, ModuleSiteInfo};
 use super::{FAILING_INIT, TestRegistryPort, config_from, env_at, loaded, write_user_module};
-use cranky_config::domain::{BarConfig, Config, ModuleConfig};
+use cranky_config::domain::{Config, ModuleConfig};
 use cranky_events::signals::SignalKind;
 use cranky_module_runtime::ports::RegistryLoadError;
 use cranky_primitives::{BarName, LayoutSurface, ModuleId, ModuleName, ModuleOptions};
@@ -41,7 +42,7 @@ fn test_module_registry_load_places_children_under_the_root() {
     );
 
     let root = *TestRegistryPort::root_modules(&registry)
-        .get(&BarName::main())
+        .get(&(BarName::main(), cranky_primitives::ContentVariant::none()))
         .unwrap();
     assert_eq!(TestRegistryPort::parent_of(&registry, root), None);
     for name in ["clock", "calendar"] {
@@ -83,10 +84,10 @@ fn test_per_site_module_identity() {
     let config = config_from("[bar.main]");
     let calendar = ModuleConfig::new(ModuleName::new("calendar"), ModuleOptions::default());
     let (parent_a, parent_b) = (ModuleId::new(100), ModuleId::new(200));
-    let bar = BarConfig::default();
+    let scope = BarScope::new(&config, config.bars().running());
     let mut load_under = |parent: ModuleId| {
         let id = load_in_main_bar(&mut registry, &calendar, &config).unwrap();
-        let site = ModuleSiteInfo::configured(&bar, calendar.name().clone(), Some(parent));
+        let site = ModuleSiteInfo::configured(&scope, calendar.name().clone(), Some(parent));
         registry.record_site(id, site);
         id
     };
@@ -159,7 +160,8 @@ fn the_root_configured_under_modules_is_loaded_once_with_those_options() {
         );
     };
     assert_eq!(
-        TestRegistryPort::root_modules(&registry).get(&BarName::main()),
+        TestRegistryPort::root_modules(&registry)
+            .get(&(BarName::main(), cranky_primitives::ContentVariant::none())),
         Some(root)
     );
     let root_options = registry.module_configs.get(root).map(ModuleConfig::options);
@@ -175,7 +177,7 @@ fn the_root_without_a_modules_entry_takes_the_root_options() {
     let home = cranky_test_utils::TestHome::new("registry");
     let (registry, config) = loaded(home.env(), "[bar.main.options]\nlabel = \"x\"");
     let root = *TestRegistryPort::root_modules(&registry)
-        .get(&BarName::main())
+        .get(&(BarName::main(), cranky_primitives::ContentVariant::none()))
         .unwrap();
     let root_options = registry
         .module_configs

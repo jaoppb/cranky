@@ -202,12 +202,15 @@ impl<
             .map(|(monitor, _sizes)| monitor.as_str().to_owned())
             .collect();
         outputs.sort_by(|left, right| left.as_str().cmp(right.as_str()));
-        let role = if model.root_modules().get(key.bar()) == Some(&id) {
+        let root = (key.bar().clone(), key.variant().clone());
+        let role = if model.root_modules().get(&root) == Some(&id) {
             ModuleRole::Root
         } else {
             ModuleRole::Placed
         };
-        ModuleInstance::new(key.bar().as_str(), key.name().as_str(), role).rendered_on(outputs)
+        ModuleInstance::new(key.bar().as_str(), key.name().as_str(), role)
+            .in_variant(key.variant().to_string())
+            .rendered_on(outputs)
     }
 
     /// One reload per distinct loaded module name.

@@ -138,6 +138,7 @@ fn test_a_control_request_wakes_the_run_loop() {
 
 /// A registry of two bars, `main` (root 0, clock 1) and `side` (root 2, clock 3).
 fn registry_of_two_bars() -> crate::app::test_fakes::FakeRegistry {
+    use crate::app::test_fakes::plain_variant;
     use cranky_primitives::{BarName, ModuleId, ModuleKey, ModuleName};
     use std::collections::{BTreeMap, HashMap};
     let mut registry = bar_and_clock();
@@ -156,7 +157,10 @@ fn registry_of_two_bars() -> crate::app::test_fakes::FakeRegistry {
         (ModuleId::new(2), key(&side, "bar")),
         (ModuleId::new(3), key(&side, "clock")),
     ]);
-    registry.root_modules = BTreeMap::from([(main, ModuleId::new(0)), (side, ModuleId::new(2))]);
+    registry.root_modules = BTreeMap::from([
+        (plain_variant(main), ModuleId::new(0)),
+        (plain_variant(side), ModuleId::new(2)),
+    ]);
     registry
 }
 

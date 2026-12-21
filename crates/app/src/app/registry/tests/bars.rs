@@ -52,7 +52,7 @@ fn bar(name: &str) -> BarName {
 
 fn root_of(registry: &ModuleRegistry, name: &str) -> ModuleId {
     *TestRegistryPort::root_modules(registry)
-        .get(&bar(name))
+        .get(&(bar(name), cranky_primitives::ContentVariant::none()))
         .unwrap()
 }
 
@@ -180,17 +180,12 @@ fn a_site_keeps_the_outputs_its_bar_accepts() {
     let home = cranky_test_utils::TestHome::new("registry-bars");
     let (registry, _config) = loaded(home.env(), TWO_BARS);
 
-    let side = registry.sites[&root_of(&registry, "side")]
-        .monitors
-        .as_ref();
-    assert!(side.is_some_and(|patterns| patterns.accepts("DP-1") && !patterns.accepts("DP-3")));
+    let side = &registry.sites[&root_of(&registry, "side")].monitors;
+    assert!(side.accepts("DP-1") && !side.accepts("DP-3"));
     let calendar = instances_of(&registry, "calendar", "side")[0];
-    assert_eq!(registry.sites[&calendar].monitors.as_ref(), side);
-    assert!(
-        registry.sites[&root_of(&registry, "top")]
-            .monitors
-            .is_none()
-    );
+    assert_eq!(&registry.sites[&calendar].monitors, side);
+    let top = &registry.sites[&root_of(&registry, "top")].monitors;
+    assert!(top.accepts("DP-1") && top.accepts("DP-3"));
 }
 
 #[test]
@@ -202,10 +197,7 @@ fn an_actor_context_carries_its_bar_and_outputs() {
     let (ctx, _sender) = registry.build_site_context(root_of(&registry, "side"), &deps);
 
     assert_eq!(ctx.bar(), &bar("side"));
-    assert!(
-        ctx.monitors()
-            .is_some_and(|patterns| patterns.accepts("DP-2"))
-    );
+    assert!(ctx.monitors().accepts("DP-2"));
 }
 
 #[test]

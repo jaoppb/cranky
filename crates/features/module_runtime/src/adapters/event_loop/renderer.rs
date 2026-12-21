@@ -150,12 +150,15 @@ impl<
         let hub = self.ctx.hub();
         let focus = hub.hyprland_rx().borrow().focus_of(monitor_id.as_str());
         let config_rx = hub.config_rx();
-        let config = config_rx.borrow();
         let name = self.ctx.bar();
-        config.bars().get(name).map_or_else(
-            || BarView::in_config(&config, name),
-            |bar| BarView::on_monitor(bar, monitor_id, focus),
-        )
+        let view = {
+            let config = config_rx.borrow();
+            config.bars().get(name).map_or_else(
+                || BarView::in_config(&config, name),
+                |bar| BarView::on_monitor(bar, monitor_id, focus),
+            )
+        };
+        view.in_variant(self.ctx.monitors().variant().clone())
     }
 
     /// The hovered, pressed and focused nodes on `monitor_id`, whether Hyprland focuses it, and the

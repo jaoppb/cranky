@@ -9,13 +9,13 @@ use crate::vdom::domain::{
 };
 use cranky_primitives::geometry::Size;
 use cranky_primitives::{
-    BarName, BinaryData, Edge, ModuleKey, ModuleOptions, Orientation as BarOrientation,
+    BarVariant, BinaryData, Edge, ModuleKey, ModuleOptions, Orientation as BarOrientation,
 };
 
 /// What the styling pass resolved for one node, beside what the node itself carries: its computed
 /// style, its styled tooltip, popup and panel, and its styled children.
 pub(super) struct StyledParts<'a> {
-    pub(super) bar: &'a BarName,
+    pub(super) bar: &'a BarVariant,
     pub(super) style: ComputedStyle,
     pub(super) floating: StyledFloating,
     pub(super) children: Vec<StyledNode>,
@@ -80,10 +80,7 @@ pub(super) fn map_to_styled_node(
             name,
             instance_id,
             options,
-        } => shell.into_module(
-            ModuleKey::new(bar.clone(), name.clone(), instance_id.clone()),
-            options.clone(),
-        ),
+        } => shell.into_module(bar.key(name.clone(), instance_id.clone()), options.clone()),
     }
 }
 

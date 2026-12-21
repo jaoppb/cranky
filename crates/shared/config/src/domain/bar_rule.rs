@@ -1,5 +1,7 @@
 //! One `[[bar.<name>.rule]]` entry: the conditions that select it and the surface keys it
 //! overrides.
+use std::collections::BTreeMap;
+
 use cranky_primitives::{ModuleOptions, MonitorFocus};
 
 use super::bar::BarConfig;
@@ -12,8 +14,10 @@ use super::style::PopupOverride;
 
 /// The keys of a bar a rule may override, each `None` when the rule leaves it alone.
 ///
-/// `visible`, `module`, `options`, `modules` and `monitors` are not here: the first four are not
-/// per monitor, and `monitors` is a rule's condition.
+/// `visible`, `module` and `monitors` are not here: the first two are not per monitor, and
+/// `monitors` is a rule's condition. `options` and `modules` are content: they never go through
+/// [`BarOverrides::apply_to`], which keeps only the keys of the surface, but through
+/// [`BarOverrides::apply_content`], always.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct BarOverrides {
     edge: Option<Edge>,
@@ -28,6 +32,8 @@ pub struct BarOverrides {
     dismiss: Option<Vec<DismissTrigger>>,
     popup: PopupOverride,
     animation: ModuleOptions,
+    options: ModuleOptions,
+    modules: BTreeMap<String, ModuleOptions>,
 }
 
 /// Setters for the keys a rule overrides.
@@ -103,6 +109,44 @@ impl BarOverrides {
     pub fn with_animation(mut self, animation: ModuleOptions) -> Self {
         self.animation = animation;
         self
+    }
+}
+
+/// Setters for the content keys, which a rule may hold only when it states `monitors` and not
+/// `focused`.
+impl BarOverrides {
+    /// These overrides laying `options` key by key over the options of the bar's root module.
+    #[must_use]
+    pub fn with_options(mut self, options: ModuleOptions) -> Self {
+        self.options = options;
+        self
+    }
+    /// These overrides laying each of `modules` key by key over the bar's options of the module of
+    /// the same name.
+    #[must_use]
+    pub fn with_modules(mut self, modules: BTreeMap<String, ModuleOptions>) -> Self {
+        self.modules = modules;
+        self
+    }
+    /// Whether these overrides change what the bar's modules are given: its content.
+    #[must_use]
+    pub fn has_content(&self) -> bool {
+        !self.options.is_empty() || !self.modules.is_empty()
+    }
+
+    /// `bar` with the content of these overrides laid over its own: tables merge key by key, a
+    /// scalar or an array replaces. It does not look at the surface keys.
+    #[must_use]
+    pub fn apply_content(&self, bar: BarConfig) -> BarConfig {
+        let options = self.options.merged_over(bar.options());
+        let mut modules = bar.modules().clone();
+        for (name, layer) in &self.modules {
+            let merged = modules
+                .get(name)
+                .map_or_else(|| layer.clone(), |base| layer.merged_over(base));
+            modules.insert(name.clone(), merged);
+        }
+        bar.with_options(options).with_modules(modules)
     }
 }
 
@@ -203,6 +247,13 @@ impl BarRule {
     #[must_use]
     pub const fn focused(&self) -> Option<MonitorFocus> {
         self.focused
+    }
+
+    /// Whether this rule sets content for the outputs its `monitors` name: it does not look at
+    /// focus, and so splits the bar's outputs into variants.
+    #[must_use]
+    pub fn is_content(&self) -> bool {
+        self.focused.is_none() && self.overrides.has_content()
     }
 
     /// The keys this rule overrides.

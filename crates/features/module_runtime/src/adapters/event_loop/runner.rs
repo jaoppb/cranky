@@ -7,7 +7,6 @@ use crate::domain::stats::StatsKey;
 use crate::domain::{PointerHandler, RenderPipeline, RenderServices};
 use crate::ports::{AnyModulePort, LayoutEventSender};
 use cranky_canvas::ports::canvas::CanvasFactory;
-use cranky_config::domain::accepts_output;
 use cranky_events::core::InboxMessage;
 use cranky_events::signals::SignalKind;
 use cranky_primitives::geometry::Rect;
@@ -112,10 +111,10 @@ impl<
         } else {
             Embedding::TopLevel
         };
-        let patterns = self.ctx.monitors();
+        let outputs = self.ctx.monitors();
         discover_monitors(self.ctx.hub(), layouts, embedding)
             .into_iter()
-            .filter(|monitor| accepts_output(patterns, monitor.as_str()))
+            .filter(|monitor| outputs.accepts(monitor.as_str()))
             .collect()
     }
 

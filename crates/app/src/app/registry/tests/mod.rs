@@ -5,6 +5,7 @@ mod lifecycle;
 mod loading;
 mod reload;
 mod styles;
+mod variants;
 
 use super::{ModuleRegistry, WatchLayoutSender};
 use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
@@ -109,7 +110,7 @@ impl LoadedBar {
     pub(super) fn new() -> Self {
         let (registry, config) = loaded(env_at(std::path::Path::new("/tmp")), BAR_ONLY);
         let root = *TestRegistryPort::root_modules(&registry)
-            .get(&BarName::main())
+            .get(&(BarName::main(), cranky_primitives::ContentVariant::none()))
             .unwrap();
         let deps = test_deps(&config);
         Self {

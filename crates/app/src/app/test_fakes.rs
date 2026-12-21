@@ -11,7 +11,7 @@ use cranky_module_runtime::ports::{
     LayoutEvent, LayoutSender, LazySite, ModuleRegistryPort, ModuleRuntimeDependencies,
     ModuleSetup, RegistryLoadError, SpawnedModule,
 };
-use cranky_primitives::{ModuleId, ModuleKey, ModuleName};
+use cranky_primitives::{BarName, ContentVariant, ModuleId, ModuleKey, ModuleName};
 use cranky_render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
 use cranky_render::styling::domain::StyleSheetName;
 use cranky_render::vdom::domain::UiCommand;
@@ -39,6 +39,14 @@ type Setup<'a> = ModuleSetup<
     Sender<UiCommand>,
 >;
 
+/// A bar and one of its content variants.
+pub(super) type VariantKey = (BarName, ContentVariant);
+
+/// The only variant of `bar`, the one of a bar with no content rule.
+pub(super) fn plain_variant(bar: BarName) -> VariantKey {
+    (bar, ContentVariant::none())
+}
+
 /// Which actor, if any, `parent` embeds at a key.
 type SiteResolver = Box<dyn Fn(Option<ModuleId>, &ModuleKey) -> Option<ModuleId> + Send + Sync>;
 
@@ -59,7 +67,10 @@ type ParentLookup = Box<dyn Fn(ModuleId) -> Option<ModuleId> + Send + Sync>;
 /// from `style_users`. `calls` keeps every `clear`, `load`, `spawn_all` and
 /// `reload <name>` call, in order.
 pub(super) struct FakeRegistry {
-    pub(crate) root_modules: std::collections::BTreeMap<cranky_primitives::BarName, ModuleId>,
+    pub(crate) root_modules: std::collections::BTreeMap<VariantKey, ModuleId>,
+    /// The ids `spawn_variant` loads for a variant, its root first; a variant missing here fails
+    /// to load with `ModuleNotFound`.
+    pub(crate) variant_modules: HashMap<VariantKey, Vec<ModuleId>>,
     pub(crate) module_ids: Vec<ModuleId>,
     pub(crate) module_names: HashMap<ModuleId, ModuleName>,
     pub(crate) name_to_ids: HashMap<ModuleName, Vec<ModuleId>>,
@@ -81,6 +92,7 @@ impl Default for FakeRegistry {
     fn default() -> Self {
         Self {
             root_modules: std::collections::BTreeMap::new(),
+            variant_modules: HashMap::new(),
             module_ids: Vec::new(),
             module_names: HashMap::new(),
             name_to_ids: HashMap::new(),
@@ -152,7 +164,41 @@ impl
             .collect())
     }
 
-    fn root_modules(&self) -> &std::collections::BTreeMap<cranky_primitives::BarName, ModuleId> {
+    fn spawn_variant(
+        &mut self,
+        variant: &VariantKey,
+        _setup: Setup<'_>,
+    ) -> Result<HashMap<ModuleId, WatchLayoutSender>, RegistryLoadError> {
+        self.record(format!("spawn_variant {}{}", variant.0, variant.1));
+        let ids = self.variant_modules.get(variant).cloned().ok_or_else(|| {
+            RegistryLoadError::ModuleNotFound(ModuleName::new(variant.0.as_str()))
+        })?;
+        if let Some(root) = ids.first() {
+            self.root_modules.insert(variant.clone(), *root);
+        }
+        self.module_ids.extend(ids.iter().copied());
+        Ok(ids
+            .into_iter()
+            .map(|id| {
+                let (layout_tx, _layout_rx) = tokio::sync::watch::channel(HashMap::new());
+                (id, WatchLayoutSender::new(layout_tx))
+            })
+            .collect())
+    }
+
+    fn drop_variant(&mut self, variant: &VariantKey) -> Vec<ModuleId> {
+        self.record(format!("drop_variant {}{}", variant.0, variant.1));
+        self.root_modules.remove(variant);
+        let ids = self
+            .variant_modules
+            .get(variant)
+            .cloned()
+            .unwrap_or_default();
+        self.module_ids.retain(|id| !ids.contains(id));
+        ids
+    }
+
+    fn root_modules(&self) -> &std::collections::BTreeMap<VariantKey, ModuleId> {
         &self.root_modules
     }
 

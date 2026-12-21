@@ -16,6 +16,7 @@ pub mod render;
 #[cfg(test)]
 mod tests;
 mod text_align;
+mod variant;
 
 pub use bar::{BarName, InvalidBarName};
 pub use binary::BinaryData;
@@ -35,3 +36,4 @@ pub use layout::{
 pub use monitor::{ScriptMonitorInfo, ScriptWorkspaceId};
 pub use options::ModuleOptions;
 pub use text_align::{TextAlign, TextAlignment};
+pub use variant::{BarVariant, ContentVariant};

@@ -15,6 +15,7 @@ pub enum ModuleRole {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModuleInstance {
     bar: String,
+    variant: String,
     module: String,
     outputs: Vec<String>,
     role: ModuleRole,
@@ -26,10 +27,19 @@ impl ModuleInstance {
     pub fn new(bar: impl Into<String>, module: impl Into<String>, role: ModuleRole) -> Self {
         Self {
             bar: bar.into(),
+            variant: String::new(),
             module: module.into(),
             outputs: Vec::new(),
             role,
         }
+    }
+
+    /// The same instance in the content variant of its bar that `variant` prints as, `[2]` or
+    /// `[1,3]`; none for a bar without content rules.
+    #[must_use]
+    pub fn in_variant(mut self, variant: impl Into<String>) -> Self {
+        self.variant = variant.into();
+        self
     }
 
     /// The same instance, rendered on `outputs`.
@@ -39,10 +49,11 @@ impl ModuleInstance {
         self
     }
 
-    /// The instance's name, `<bar>/<module>`, as logs and module errors spell it.
+    /// The instance's name, `<bar>/<module>` or `<bar>[<rules>]/<module>` in a content variant, as
+    /// logs and module errors spell it.
     #[must_use]
     pub fn name(&self) -> String {
-        format!("{}/{}", self.bar, self.module)
+        format!("{}{}/{}", self.bar, self.variant, self.module)
     }
 
     /// The bar the instance belongs to.
@@ -72,13 +83,17 @@ impl ModuleInstance {
     /// The instance as the JSON object both the wire and `--json` use.
     #[must_use]
     pub fn to_json(&self) -> Value {
-        json!({
+        let mut object = json!({
             "name": self.name(),
             "bar": self.bar,
             "module": self.module,
             "outputs": self.outputs,
             "root": self.role == ModuleRole::Root,
-        })
+        });
+        if let (false, Some(fields)) = (self.variant.is_empty(), object.as_object_mut()) {
+            fields.insert("variant".to_owned(), Value::from(self.variant.as_str()));
+        }
+        object
     }
 
     /// The instance a JSON object of [`ModuleInstance::to_json`] describes.
@@ -96,7 +111,9 @@ impl ModuleInstance {
         } else {
             ModuleRole::Placed
         };
-        Some(Self::new(text("bar")?, text("module")?, role).rendered_on(outputs))
+        let variant = text("variant").unwrap_or_default();
+        let instance = Self::new(text("bar")?, text("module")?, role);
+        Some(instance.in_variant(variant).rendered_on(outputs))
     }
 }
 
@@ -152,6 +169,16 @@ mod tests {
     #[test]
     fn test_the_name_is_bar_slash_module() {
         assert_eq!(instance(ModuleRole::Placed).name(), "main/clock");
+    }
+
+    #[test]
+    fn test_a_variant_is_part_of_the_name_and_of_the_json() {
+        let ruled = instance(ModuleRole::Placed).in_variant("[1,3]");
+
+        assert_eq!(ruled.name(), "main[1,3]/clock");
+        assert_eq!(ruled.bar(), "main");
+        assert_eq!(ruled.to_json().get("variant"), Some(&json!("[1,3]")));
+        assert_eq!(ModuleInstance::from_json(&ruled.to_json()), Some(ruled));
     }
 
     #[test]

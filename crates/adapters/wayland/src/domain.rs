@@ -1,12 +1,12 @@
 //! The bar's pure model: its laid-out module bounds and slot packing, and which surface a module's
 //! own subsurface is parented to.
 use cranky_config::domain::{BarConfig, Config};
-use cranky_primitives::DynamicValue;
 use cranky_primitives::geometry::Position;
 use cranky_primitives::geometry::{BarWidth, Rect};
 use cranky_primitives::{
     BarName, ChildBounds, ModuleId, ModuleKey, ModuleName, MonitorId, geometry::Size,
 };
+use cranky_primitives::{BarVariant, ContentVariant, DynamicValue};
 use std::collections::{BTreeMap, HashMap};
 
 /// A module's id with its laid-out bounds; only tests build it.
@@ -62,8 +62,8 @@ impl MonitorBar {
 #[derive(Debug)]
 pub struct AppReadModel {
     config: Config,
-    /// The root of every bar, by bar name.
-    root_modules: BTreeMap<BarName, ModuleId>,
+    /// The root of every content variant of every bar, by bar name and variant.
+    root_modules: BTreeMap<(BarName, ContentVariant), ModuleId>,
     module_ids: Vec<ModuleId>,
     module_names: HashMap<ModuleId, ModuleName>,
     name_to_ids: HashMap<ModuleName, Vec<ModuleId>>,
@@ -78,7 +78,10 @@ pub struct AppReadModel {
 impl AppReadModel {
     /// A read model of `config` with the roots of its bars and no other module.
     #[must_use]
-    pub fn new(config: Config, root_modules: BTreeMap<BarName, ModuleId>) -> Self {
+    pub fn new(
+        config: Config,
+        root_modules: BTreeMap<(BarName, ContentVariant), ModuleId>,
+    ) -> Self {
         Self {
             config,
             root_modules,
@@ -97,15 +100,37 @@ impl AppReadModel {
         &self.config
     }
 
-    /// The module each bar itself runs as, by bar name.
+    /// The module each content variant of each bar itself runs as, by bar name and variant.
     #[must_use]
-    pub const fn root_modules(&self) -> &BTreeMap<BarName, ModuleId> {
+    pub const fn root_modules(&self) -> &BTreeMap<(BarName, ContentVariant), ModuleId> {
         &self.root_modules
     }
 
-    /// Whether the module `id` belongs to `bar`; a module whose key is unknown is taken to.
-    fn is_in_bar(&self, id: ModuleId, bar: &BarName) -> bool {
-        self.module_keys.get(&id).is_none_or(|key| key.bar() == bar)
+    /// The content variant of `bar` on the output `output`: the one its content rules give that
+    /// name, the default for a bar the config does not have.
+    #[must_use]
+    pub fn variant_on(&self, bar: &BarName, output: &MonitorId) -> ContentVariant {
+        self.config
+            .bars()
+            .get(bar)
+            .map_or_else(ContentVariant::none, |config| {
+                config.content_variant(output.as_str())
+            })
+    }
+
+    /// The root of `bar` on the output `output`: the one of the variant that output runs.
+    #[must_use]
+    pub fn root_on(&self, bar: &BarName, output: &MonitorId) -> Option<ModuleId> {
+        let variant = self.variant_on(bar, output);
+        self.root_modules.get(&(bar.clone(), variant)).copied()
+    }
+
+    /// Whether the module `id` belongs to `variant` of `bar`; a module whose key is unknown is
+    /// taken to.
+    fn is_in_variant(&self, id: ModuleId, home: &BarVariant) -> bool {
+        self.module_keys
+            .get(&id)
+            .is_none_or(|key| key.bar() == home.bar() && key.variant() == home.variant())
     }
 
     /// The ids of every loaded module.
@@ -187,7 +212,10 @@ impl AppReadModel {
     }
 
     /// Records the root of every bar.
-    pub fn set_root_modules(&mut self, root_modules: BTreeMap<BarName, ModuleId>) {
+    pub fn set_root_modules(
+        &mut self,
+        root_modules: BTreeMap<(BarName, ContentVariant), ModuleId>,
+    ) {
         self.root_modules = root_modules;
     }
 
@@ -197,17 +225,18 @@ impl AppReadModel {
         let bar_height = bar_config.height().value();
         let bar_width = bar.width.value();
         let root_size = Size::new(bar_width, bar_height);
-        let mut layouts: Vec<ModuleLayout> =
-            self.root_layout(&bar.bar, root_size).into_iter().collect();
+        let mut layouts: Vec<ModuleLayout> = self.root_layout(bar, root_size).into_iter().collect();
         if let Some(computed) = self.computed_layouts_on(bar) {
             layouts.extend(computed);
             return layouts;
         }
 
+        let home = BarVariant::new(bar.bar.clone(), self.variant_on(&bar.bar, &bar.monitor));
+        let content = self.variant_content(&home, bar_config);
         let row = SlotRow {
             model: self,
-            bar: &bar.bar,
-            bar_config,
+            home: &home,
+            bar_config: &content,
             monitor: &bar.monitor,
             height: i32::try_from(bar_height).unwrap_or(0),
             width: i32::try_from(bar_width).unwrap_or(0),
@@ -218,10 +247,19 @@ impl AppReadModel {
         layouts
     }
 
-    /// The root of `bar` over the whole `size` bar, if it has a root.
+    /// The bar of `home` with the content of its variant laid over it: what the variant's root
+    /// places. `fallback` stands in for a bar the config does not have.
+    fn variant_content(&self, home: &BarVariant, fallback: &BarConfig) -> BarConfig {
+        self.config
+            .bars()
+            .get(home.bar())
+            .map_or_else(|| fallback.clone(), |bar| bar.in_variant(home.variant()))
+    }
+
+    /// The root of `bar` on its monitor over the whole `size` bar, if it has a root there.
     #[must_use]
-    pub fn root_layout(&self, bar: &BarName, size: Size) -> Option<ModuleLayout> {
-        self.root_modules.get(bar).map(|&id| ModuleLayout {
+    pub fn root_layout(&self, bar: &MonitorBar, size: Size) -> Option<ModuleLayout> {
+        self.root_on(&bar.bar, &bar.monitor).map(|id| ModuleLayout {
             id,
             bounds: Rect::new(Position::new(0, 0), size),
         })
@@ -232,10 +270,11 @@ impl AppReadModel {
     #[must_use]
     pub fn computed_layouts_on(&self, bar: &MonitorBar) -> Option<Vec<ModuleLayout>> {
         let mon_layouts = self.computed_layouts.get(&bar.monitor)?;
-        let root = self.root_modules.get(&bar.bar);
+        let root = self.root_on(&bar.bar, &bar.monitor);
+        let home = BarVariant::new(bar.bar.clone(), self.variant_on(&bar.bar, &bar.monitor));
         let layouts = mon_layouts
             .iter()
-            .filter(|&(id, _)| Some(id) != root && self.is_in_bar(*id, &bar.bar))
+            .filter(|&(id, _)| Some(*id) != root && self.is_in_variant(*id, &home))
             .map(|(&id, &bounds)| ModuleLayout {
                 id,
                 bounds: bounds.rect(),
@@ -248,7 +287,7 @@ impl AppReadModel {
 /// the right and in the centre, each centred vertically.
 struct SlotRow<'a> {
     model: &'a AppReadModel,
-    bar: &'a BarName,
+    home: &'a BarVariant,
     bar_config: &'a BarConfig,
     monitor: &'a MonitorId,
     height: i32,
@@ -271,7 +310,7 @@ impl SlotRow<'_> {
             .filter_map(|name| self.model.name_to_ids.get(&ModuleName::new(name)))
             .flatten()
             .copied()
-            .filter(|&id| self.model.is_in_bar(id, self.bar))
+            .filter(|&id| self.model.is_in_variant(id, self.home))
             .collect()
     }
 
@@ -448,7 +487,8 @@ mod tests {
     #[test]
     fn root_module_always_spans_the_whole_bar() {
         let mut read_model = model(&[], &[]);
-        read_model.root_modules = BTreeMap::from([(BarName::main(), ModuleId::new(9))]);
+        read_model.root_modules =
+            BTreeMap::from([((BarName::main(), ContentVariant::none()), ModuleId::new(9))]);
 
         assert_eq!(
             placed(&read_model, "DP-1"),
@@ -463,7 +503,8 @@ mod tests {
     fn computed_layouts_replace_the_slot_fallback_on_their_monitor_only() {
         let mut read_model = model(&[("left", &["a"])], &[Size::new(100, 10)]);
         let root = ModuleId::new(9);
-        read_model.root_modules = BTreeMap::from([(BarName::main(), root)]);
+        read_model.root_modules =
+            BTreeMap::from([((BarName::main(), ContentVariant::none()), root)]);
         let computed = rect(300, 4, Size::new(40, 12));
         let bounds = |child_rect| ChildBounds::new(child_rect, SizeConstraint::none());
         read_model.computed_layouts.insert(
@@ -495,16 +536,83 @@ mod tests {
         let mut read_model = model(&[], &[]);
         let side = BarName::new("side").unwrap();
         read_model.root_modules = BTreeMap::from([
-            (side.clone(), ModuleId::new(4)),
-            (BarName::main(), ModuleId::new(9)),
+            ((side.clone(), ContentVariant::none()), ModuleId::new(4)),
+            ((BarName::main(), ContentVariant::none()), ModuleId::new(9)),
         ]);
         let full = Size::new(BAR_WIDTH, BAR_HEIGHT);
 
-        let root_of = |bar| read_model.root_layout(&bar, full).map(|layout| layout.id());
+        let root_of = |bar: BarName| {
+            let on_bar = MonitorBar::new(MonitorId::new("DP-1"), BarWidth::new(1)).named(bar);
+            read_model
+                .root_layout(&on_bar, full)
+                .map(|layout| layout.id())
+        };
 
         assert_eq!(root_of(BarName::main()), Some(ModuleId::new(9)));
         assert_eq!(root_of(side), Some(ModuleId::new(4)));
         assert_eq!(root_of(BarName::new("other").unwrap()), None);
+    }
+
+    /// A read model of the bar `main`, whose own slot list is `["calendar"]` and whose rule gives
+    /// `DP-2` `["clock"]`. The plain variant has the calendar (id 3) and a clock (id 2), the one of
+    /// the rule a clock of its own (id 1).
+    fn model_with_a_content_rule() -> AppReadModel {
+        use cranky_config::domain::{BarOverrides, BarRule, MonitorPatterns};
+        let list = |name: &str| {
+            let items = vec![DynamicValue::from(name)];
+            let left = HashMap::from([("left".to_string(), DynamicValue::Array(items))]);
+            ModuleOptions::new(left)
+        };
+        let overrides = BarOverrides::default().with_options(list("clock"));
+        let patterns = MonitorPatterns::new(vec!["DP-2".to_string()]);
+        let rule = BarRule::new(patterns, None, overrides).unwrap();
+        let bar = BarConfig::default()
+            .with_size(BarSize::Pixels(BAR_HEIGHT))
+            .with_options(list("calendar"))
+            .with_rules(vec![rule]);
+        let config = Config::default().with_bars(BarsConfig::new(vec![bar]));
+        let mut read_model = AppReadModel::new(config, BTreeMap::new());
+        read_model.name_to_ids = HashMap::from([
+            (
+                ModuleName::new("clock"),
+                vec![ModuleId::new(1), ModuleId::new(2)],
+            ),
+            (ModuleName::new("calendar"), vec![ModuleId::new(3)]),
+        ]);
+        read_model.module_keys = keys_of_the_variants();
+        read_model
+    }
+
+    /// The keys of the clock of the rule's variant (1), the plain clock (2) and the calendar (3).
+    fn keys_of_the_variants() -> HashMap<ModuleId, ModuleKey> {
+        let key = |id: u32, name: &str, variant: ContentVariant| {
+            let key = ModuleKey::from_name(BarName::main(), ModuleName::new(name));
+            (ModuleId::new(id), key.in_variant(variant))
+        };
+        HashMap::from([
+            key(1, "clock", ContentVariant::new(vec![0])),
+            key(2, "clock", ContentVariant::none()),
+            key(3, "calendar", ContentVariant::none()),
+        ])
+    }
+
+    #[test]
+    fn an_output_lays_out_the_root_and_slots_of_its_variant_only() {
+        let mut read_model = model_with_a_content_rule();
+        let main = BarName::main();
+        read_model.root_modules = BTreeMap::from([
+            ((main.clone(), ContentVariant::none()), ModuleId::new(10)),
+            ((main, ContentVariant::new(vec![0])), ModuleId::new(20)),
+        ]);
+        let ids_on = |output: &str| {
+            let on_bar = MonitorBar::new(MonitorId::new(output), BarWidth::new(BAR_WIDTH));
+            let bar = read_model.config().bars().running();
+            let layouts = read_model.calculate_layout(&on_bar, bar);
+            layouts.iter().map(ModuleLayout::id).collect::<Vec<_>>()
+        };
+
+        assert_eq!(ids_on("DP-1"), [ModuleId::new(10), ModuleId::new(3)]);
+        assert_eq!(ids_on("DP-2"), [ModuleId::new(20), ModuleId::new(1)]);
     }
 
     #[test]

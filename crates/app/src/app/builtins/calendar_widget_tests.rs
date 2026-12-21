@@ -215,8 +215,10 @@ fn lay_out_calendar(
     // 2026-10-15T12:00:00Z
     refresh_time(cal.as_mut(), 1_792_065_600);
 
-    let styled =
-        render_on(cal.as_ref(), "DP-1").resolve_styles(&StylePass::new(resolver, &BarName::main()));
+    let styled = render_on(cal.as_ref(), "DP-1").resolve_styles(&StylePass::new(
+        resolver,
+        &cranky_primitives::BarVariant::of_bar(BarName::main()),
+    ));
     let mut engine = TaffyLayoutAdapter::new();
     engine
         .calculate_layout(

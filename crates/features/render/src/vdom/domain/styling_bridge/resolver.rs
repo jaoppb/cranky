@@ -11,7 +11,7 @@ use crate::styling::domain::{
 };
 use crate::styling::ports::StyleResolverPort;
 use crate::vdom::domain::{InteractionContext, NodePath, SurfaceSpace, VNode, VNodeKind};
-use cranky_primitives::BarName;
+use cranky_primitives::BarVariant;
 
 /// One surface tree's styling pass: the resolver every node's CSS comes from, the raw
 /// interaction context (so a floating child can re-resolve its own `ResolvedInteraction` against
@@ -20,7 +20,7 @@ use cranky_primitives::BarName;
 #[derive(Clone, Copy)]
 struct SurfacePass<'a> {
     resolver: &'a dyn StyleResolverPort,
-    bar: &'a BarName,
+    bar: &'a BarVariant,
     ctx: Option<&'a InteractionContext>,
     resolved: Option<&'a ResolvedInteraction>,
 }
@@ -58,7 +58,7 @@ struct ParentSite<'a> {
 #[derive(Clone, Copy)]
 pub struct StylePass<'a> {
     resolver: &'a dyn StyleResolverPort,
-    bar: &'a BarName,
+    bar: &'a BarVariant,
     interaction: Option<&'a InteractionContext>,
 }
 
@@ -74,7 +74,7 @@ impl std::fmt::Debug for StylePass<'_> {
 impl<'a> StylePass<'a> {
     /// A pass for a module of `bar` whose CSS `resolver` resolves, with no interaction.
     #[must_use]
-    pub const fn new(resolver: &'a dyn StyleResolverPort, bar: &'a BarName) -> Self {
+    pub const fn new(resolver: &'a dyn StyleResolverPort, bar: &'a BarVariant) -> Self {
         Self {
             resolver,
             bar,
@@ -305,7 +305,8 @@ mod test_accessors {
     impl<'a> StylePass<'a> {
         #[must_use]
         pub(crate) fn for_main_bar(resolver: &'a dyn StyleResolverPort) -> Self {
-            static MAIN: std::sync::LazyLock<BarName> = std::sync::LazyLock::new(BarName::main);
+            static MAIN: std::sync::LazyLock<BarVariant> =
+                std::sync::LazyLock::new(|| BarVariant::of_bar(cranky_primitives::BarName::main()));
             Self::new(resolver, &MAIN)
         }
     }

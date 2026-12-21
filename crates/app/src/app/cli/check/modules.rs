@@ -4,10 +4,10 @@ use super::report::{Kind, Problem};
 use crate::app::builtins::{BuiltinModules, Trial};
 use crate::app::registry::bar_modules;
 use cranky_assets::AssetOrigin;
-use cranky_config::domain::{Config, ModuleConfig};
+use cranky_config::domain::{BarConfig, Config, ModuleConfig};
 use cranky_env::domain::AppEnvironment;
 use cranky_module_runtime::ports::{AnyModulePort, BarView, InitContext};
-use cranky_primitives::ModuleName;
+use cranky_primitives::{ContentVariant, ModuleName};
 use cranky_render::styling::domain::StyleSheetName;
 use std::path::Path;
 
@@ -36,8 +36,10 @@ impl Outcome {
 pub(super) fn configured(config: &Config) -> Vec<ModuleConfig> {
     let mut modules: Vec<ModuleConfig> = Vec::new();
     for bar in config.bars().iter() {
-        let (root, children) = bar_modules(config, bar);
-        extend_unique(&mut modules, std::iter::once(root).chain(children));
+        for variant in checked_variants(bar) {
+            let (root, children) = bar_modules(config, &bar.in_variant(&variant));
+            extend_unique(&mut modules, std::iter::once(root).chain(children));
+        }
     }
     let mut unplaced: Vec<&ModuleConfig> = config
         .modules()
@@ -49,6 +51,24 @@ pub(super) fn configured(config: &Config) -> Vec<ModuleConfig> {
     unplaced.sort_by(|left, right| left.name().as_str().cmp(right.name().as_str()));
     modules.extend(unplaced.into_iter().cloned());
     modules
+}
+
+/// The contents of `bar` to check: the bar unruled, each of its content rules alone and all of
+/// them together; just the bar when it has no content rule.
+fn checked_variants(bar: &BarConfig) -> Vec<ContentVariant> {
+    let positions: Vec<usize> = bar
+        .rules()
+        .iter()
+        .enumerate()
+        .filter(|(_, rule)| rule.is_content())
+        .map(|(position, _)| position)
+        .collect();
+    let alone = positions.iter().map(|position| vec![*position]);
+    std::iter::once(Vec::new())
+        .chain(alone)
+        .chain(std::iter::once(positions.clone()))
+        .map(ContentVariant::new)
+        .collect()
 }
 
 /// Adds each of `candidates` to `modules` unless an equal module is already there.

@@ -5,7 +5,7 @@ use super::tag::TextContent;
 use super::vnode::VNode;
 use crate::styling::domain::{ClassName, ClassNameList};
 use crate::vdom::domain::{ElementSelectors, Interactions};
-use cranky_primitives::{BarName, ModuleKey, ModuleName};
+use cranky_primitives::{BarVariant, ModuleKey, ModuleName};
 use std::collections::HashMap;
 
 /// Replaces every `Module` node whose site has a recorded lazy-spawn failure
@@ -20,7 +20,7 @@ use std::collections::HashMap;
 #[must_use]
 pub fn substitute_failed_modules<S: std::hash::BuildHasher>(
     vnode: &VNode,
-    bar: &BarName,
+    bar: &BarVariant,
     errors: &HashMap<ModuleKey, String, S>,
 ) -> VNode {
     if let Some(placeholder) = placeholder_if_failed(vnode, bar, errors) {
@@ -48,7 +48,7 @@ pub fn substitute_failed_modules<S: std::hash::BuildHasher>(
 /// failure, `None` otherwise.
 fn placeholder_if_failed<S: std::hash::BuildHasher>(
     vnode: &VNode,
-    bar: &BarName,
+    bar: &BarVariant,
     errors: &HashMap<ModuleKey, String, S>,
 ) -> Option<VNode> {
     let VNodeKind::Module {
@@ -57,7 +57,7 @@ fn placeholder_if_failed<S: std::hash::BuildHasher>(
     else {
         return None;
     };
-    let key = ModuleKey::new(bar.clone(), name.clone(), instance_id.clone());
+    let key = bar.key(name.clone(), instance_id.clone());
     errors
         .get(&key)
         .map(|reason| error_placeholder(vnode, name, reason))
@@ -66,7 +66,7 @@ fn placeholder_if_failed<S: std::hash::BuildHasher>(
 /// Substitutes inside each child of a flex or grid `kind`; other kinds have no children.
 fn substitute_in_children<S: std::hash::BuildHasher>(
     kind: &mut VNodeKind,
-    bar: &BarName,
+    bar: &BarVariant,
     errors: &HashMap<ModuleKey, String, S>,
 ) {
     if let VNodeKind::Flex { children } | VNodeKind::Grid { children } = kind {
@@ -79,7 +79,7 @@ fn substitute_in_children<S: std::hash::BuildHasher>(
 /// `popup` with its content substituted, keeping its anchor and offset.
 fn substitute_in_popup<S: std::hash::BuildHasher>(
     popup: &PopupSpec,
-    bar: &BarName,
+    bar: &BarVariant,
     errors: &HashMap<ModuleKey, String, S>,
 ) -> PopupSpec {
     let content = substitute_failed_modules(popup.content(), bar, errors);
@@ -92,7 +92,7 @@ fn substitute_in_popup<S: std::hash::BuildHasher>(
 /// keyboard interactivity.
 fn substitute_in_panel<S: std::hash::BuildHasher>(
     panel: &PanelSpec,
-    bar: &BarName,
+    bar: &BarVariant,
     errors: &HashMap<ModuleKey, String, S>,
 ) -> PanelSpec {
     let content = substitute_failed_modules(panel.content(), bar, errors);
@@ -127,6 +127,7 @@ mod tests {
     use super::*;
     use crate::vdom::domain::kind::ModuleParams;
     use crate::vdom::domain::tag::NodeTag;
+    use cranky_primitives::BarName;
 
     fn module_node(name: &str) -> VNode {
         VNode::new_module(
@@ -149,7 +150,8 @@ mod tests {
         );
         let errors = calendar_not_found();
 
-        let result = substitute_failed_modules(&tree, &BarName::main(), &errors);
+        let result =
+            substitute_failed_modules(&tree, &BarVariant::of_bar(BarName::main()), &errors);
         let VNodeKind::Flex { children } = result.kind() else {
             panic!("expected flex root to survive substitution");
         };
@@ -173,7 +175,8 @@ mod tests {
             "not found".to_string(),
         );
 
-        let result = substitute_failed_modules(&tree, &BarName::main(), &errors);
+        let result =
+            substitute_failed_modules(&tree, &BarVariant::of_bar(BarName::main()), &errors);
         assert_eq!(result.tag(), NodeTag::Module);
     }
 
@@ -194,7 +197,8 @@ mod tests {
             "init() failed".to_string(),
         );
 
-        let result = substitute_failed_modules(&tree, &BarName::main(), &errors);
+        let result =
+            substitute_failed_modules(&tree, &BarVariant::of_bar(BarName::main()), &errors);
         let popup = result.popup().expect("popup preserved");
         assert_eq!(popup.content().tag(), NodeTag::Text);
     }
@@ -209,11 +213,11 @@ mod tests {
         )]);
 
         assert_eq!(
-            substitute_failed_modules(&tree, &BarName::main(), &errors).tag(),
+            substitute_failed_modules(&tree, &BarVariant::of_bar(BarName::main()), &errors).tag(),
             NodeTag::Module
         );
         assert_eq!(
-            substitute_failed_modules(&tree, &side, &errors).tag(),
+            substitute_failed_modules(&tree, &BarVariant::of_bar(side), &errors).tag(),
             NodeTag::Text
         );
     }
@@ -249,7 +253,11 @@ mod tests {
             ElementSelectors::default(),
             Interactions::new(None, None, Some(Box::new(module_node("calendar")))),
         );
-        let result = substitute_failed_modules(&tree, &BarName::main(), &calendar_not_found());
+        let result = substitute_failed_modules(
+            &tree,
+            &BarVariant::of_bar(BarName::main()),
+            &calendar_not_found(),
+        );
         let children: Vec<NodeTag> = result.children().iter().map(VNode::tag).collect();
         assert_eq!(children, vec![NodeTag::Module, NodeTag::Text]);
         assert_eq!(text_of(&result.children()[1]), Some("calendar: not found"));
@@ -289,7 +297,11 @@ mod tests {
     #[test]
     fn test_substitute_recurses_into_panel_content_and_keeps_its_placement() {
         let tree = text_node("owner").with_panel(placed_panel(module_node("calendar")));
-        let result = substitute_failed_modules(&tree, &BarName::main(), &calendar_not_found());
+        let result = substitute_failed_modules(
+            &tree,
+            &BarVariant::of_bar(BarName::main()),
+            &calendar_not_found(),
+        );
         let panel = result.panel().unwrap();
         let expected = placed_panel(text_node("unused"));
         assert_eq!(text_of(panel.content()), Some("calendar: not found"));
@@ -313,7 +325,11 @@ mod tests {
     #[test]
     fn test_substitute_recurses_into_popup_content_and_keeps_its_placement() {
         let tree = text_node("owner").with_popup(placed_popup(module_node("calendar")));
-        let result = substitute_failed_modules(&tree, &BarName::main(), &calendar_not_found());
+        let result = substitute_failed_modules(
+            &tree,
+            &BarVariant::of_bar(BarName::main()),
+            &calendar_not_found(),
+        );
         let popup = result.popup().unwrap();
         assert_eq!(text_of(popup.content()), Some("calendar: not found"));
         let expected = placed_popup(text_node("unused"));
@@ -333,7 +349,11 @@ mod tests {
         .with_popup(placed_popup(module_node("clock")))
         .with_panel(placed_panel(module_node("clock")));
         assert_eq!(
-            substitute_failed_modules(&tree, &BarName::main(), &calendar_not_found()),
+            substitute_failed_modules(
+                &tree,
+                &BarVariant::of_bar(BarName::main()),
+                &calendar_not_found()
+            ),
             tree
         );
     }
@@ -367,7 +387,11 @@ mod tests {
     fn test_placeholder_keeps_classes_and_id_and_drops_everything_else() {
         use crate::styling::domain::ElementId;
         let failed = decorated_failed_calendar();
-        let result = substitute_failed_modules(&failed, &BarName::main(), &calendar_not_found());
+        let result = substitute_failed_modules(
+            &failed,
+            &BarVariant::of_bar(BarName::main()),
+            &calendar_not_found(),
+        );
         assert_eq!(
             (result.class_names(), result.element_id()),
             (
@@ -396,20 +420,19 @@ mod tests {
             );
             VNode::new_module(params, ElementSelectors::default(), Interactions::default())
         };
-        let errors = HashMap::from([(
-            ModuleKey::new(
-                BarName::main(),
-                ModuleName::new("calendar"),
-                Some(ModuleInstanceId::new("left")),
-            ),
-            "boom".to_string(),
-        )]);
+        let failed = ModuleKey::new(
+            BarName::main(),
+            ModuleName::new("calendar"),
+            Some(ModuleInstanceId::new("left")),
+        );
+        let errors = HashMap::from([(failed, "boom".to_string())]);
         let tree = VNode::new_flex(
             vec![instance(None), instance(Some("left"))],
             ElementSelectors::default(),
             Interactions::default(),
         );
-        let result = substitute_failed_modules(&tree, &BarName::main(), &errors);
+        let bar = BarVariant::of_bar(BarName::main());
+        let result = substitute_failed_modules(&tree, &bar, &errors);
         let texts: Vec<Option<&str>> = result.children().iter().map(text_of).collect();
         assert_eq!(texts, vec![None, Some("calendar: boom")]);
     }

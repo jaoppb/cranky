@@ -65,7 +65,10 @@ fn pass(
     config: &Config,
     measured: Option<Size>,
 ) -> Vec<HashMap<MonitorId, ChildBounds>> {
-    let roots = std::collections::BTreeMap::from([(BarName::main(), ROOT)]);
+    let roots = std::collections::BTreeMap::from([(
+        (BarName::main(), cranky_primitives::ContentVariant::none()),
+        ROOT,
+    )]);
     let mut read_model = AppReadModel::new(config.clone(), roots);
     read_model.set_module_ids(vec![ROOT]);
     if let Some(size) = measured {
