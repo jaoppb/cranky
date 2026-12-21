@@ -10,7 +10,7 @@ body:
     id: description
     attributes:
       label: "Description"
-      description: "What happens, what should happen instead, and how to reproduce it (Cranky version, compositor, configuration, logs)."
+      description: "What happens, what should happen instead, and how to reproduce it (Cranky version, compositor, configuration, logs). Read [docs/observability.md](https://github.com/jaoppb/cranky/blob/main/docs/observability.md) first for what to attach, and read a log or crash report before you do."
     validations:
       required: true
   - type: textarea

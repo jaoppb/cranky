@@ -173,7 +173,7 @@ A running bar listens on a Unix socket, `$XDG_RUNTIME_DIR/cranky/<instance>.sock
 | Command | Does |
 | --- | --- |
 | `cranky module reload [<name>]` | Reloads one module, or every module when no name is given. |
-| `cranky module stats [<module>] [--json]` | Lists the render counters of every module the bar has run, or of the modules called `<module>` in every bar: renders, skipped renders, the time spent in each stage and how long ago the last render was. Slowest first, running modules before unloaded ones. See [Reading the stats](#reading-the-stats). |
+| `cranky module stats [<module>] [--json]` | Lists the render counters of every module the bar has run, or of the modules called `<module>` in every bar: renders, skipped renders, the time spent in each stage and how long ago the last render was. Slowest first, running modules before unloaded ones. See [`docs/observability.md`](docs/observability.md). |
 | `cranky style reload [<name>]` | Reloads one style sheet (`base` reloads every module), or every module when no name is given. |
 | `cranky bar hide\|show\|toggle [<name>...] [--monitor <output>]...` | Hides, shows or toggles named bars, on every output or only on the `--monitor` ones; with no name, the bars configured `visible = true`. |
 | `cranky events [--topic <topic>]...` | Prints the events of the running bar, one JSON line each as the bar writes it, until you interrupt it; `--topic` is repeatable and defaults to `bar`. Exits 1 when the bar goes away (or drops it for reading too slowly), 3 when no bar listens. |
@@ -192,35 +192,9 @@ A connection stays open for more requests, so a client can send several and read
 
 `cranky events` does this for you and prints the event lines, so `cranky events | jq -c 'select(.data.visible == false)'` reacts to every bar that closes. It does not reconnect: when the bar quits it exits 1, and a script that wants to carry on starts it again. To do it yourself, subscribe: `{"v":1,"cmd":"events.subscribe","args":{"topics":["bar"]}}`. The reply is `{"ok":true}`, and from then on the bar writes an event line whenever a bar is shown or hidden, in between the replies to later requests: `{"event":"bar.visibility","data":{"bar":"main","output":"DP-1","visible":false}}`. Event lines have an `event` key and replies have `ok`, which tells them apart. Only changes are sent, not the current state, and a bar that appears or goes away with its output is not a change. A subscribed connection is not closed for being idle, but one that does not read fast enough to keep up (more than 64 events behind) is closed, so read events as they come. An unknown topic is a `bad_request`; `bar` is the only topic.
 
-#### Reading the stats
+#### Reading and recording the stats
 
-`cranky module stats` prints one line per `<bar>/<module>` with the renders and skipped renders summed over the outputs, the milliseconds spent in `script`, `diff`, `layout` and `paint`, `TOTAL` (their sum, what the lines are sorted by, largest first) and `LAST`, the time since the latest render. A module that runs is `running`; one the configuration dropped keeps its numbers and is listed after the running ones as `unloaded`; adding it back continues its totals. A module with a copy whose task panicked is `dead` until it is reloaded, whatever else it is; it is listed after the running ones and the bar logs the panic as an error. Counters start at the first spawn of the module in this process and are never reset by a reload, and the copies of a module in one bar share one line. `<module>` is the bare script name (`clock`), and a name with no counters is an `unknown_module` error.
-
-`--json` prints every key the table leaves out, on one line: `{"stats":{"modules":[{"module":"main/clock","state":"running","since_ms":86400000,"refreshes":{"time":420},"monitors":{"DP-1":{"renders":420,"skipped":380,"last_render_age_ms":812,"last_change_age_ms":60812,"stages":{"script":{"count":420,"total_us":51200,"max_us":900}}}}}]}}`. Durations are integers named `*_us` and ages `*_ms`. `stages` also has the dotted children `layout.styles`, `layout.tree`, `layout.floating`, `paint.bar` and `paint.floating`, which are inside their parent and are not counted twice in `TOTAL`; a stage that never ran has no key, and neither has a signal that never refreshed the module in `refreshes` (`time`, `hyprland`, `dbus`, `systray`, `metrics`, `mpris`, `battery`, `brightness`, `bars`). `monitors` holds a row for every output the module has rendered on; an output that is gone has `"state": "disconnected"` and keeps its numbers. Keys and states may be added in later versions and never renamed, so a script ignores what it does not know.
-
-Over the socket it is `{"v":1,"cmd":"module.stats","args":{"name":"clock"}}` (`args` may be empty), and the payload is under `data.stats`. A reply never goes over the 64 KiB line limit: when the stats of every module do not fit, the bar answers the error `reply_too_large` and the message says to pass a module name. The bar answers on its one thread, so a bar frozen by a script does not answer. Against a bar from before this command, `cranky module stats` exits 1 with `the running bar is older than this client and has no stats; restart it`.
-
-#### Recording the stats over days
-
-The counters die with the process. With `[stats] record = true` the bar also appends them to a file, so you can see which module costs what over days:
-
-```toml
-[stats]
-record = true        # default false: nothing is created or deleted while it is off
-interval_secs = 60   # default 60, from 10 to 3600; anything else fails the load
-```
-
-Every `interval_secs` the bar appends one line per module that did something in that interval to `stats-<YYYY-MM-DD>.jsonl` in the state directory of the instance (`cranky config paths` shows it as `state dir`), beside `cranky.log.<date>`; the date is the UTC date of the line's `start`, like the log's. The file is private to you (mode 0600). A line is the change over one interval, not a total:
-
-```json
-{"v":1,"start":1797264000,"interval_s":60,"module":"top/clock","refreshes":{"time":60},"monitors":{"DP-1":{"renders":60,"skipped":55,"stages":{"script":{"count":60,"total_us":7300}}}}}
-```
-
-`start` is Unix seconds and `interval_s` the measured length, which is not always the configured one. `refreshes` and `monitors` have the shape of `module stats --json`, with `total_us` and no maximum, no ages and no state; anything that is zero is left out, so a module that only refreshed has no `monitors`, and a module that did nothing has no line. `stages` also has the dotted children (`layout.styles`, `paint.bar`, ...), which are inside their parent. Keys may be added in later versions and never renamed, and `v` changes only for a line that is incompatible, so a reader ignores what it does not know and sorts by `start`.
-
-Recording starts when `record` becomes true, at boot or by a config reload, and writes nothing about the past. Turning it off by reload, changing `interval_secs`, and stopping the bar with SIGTERM, SIGINT or SIGHUP write the interval so far first. The newest 30 files named exactly `stats-YYYY-MM-DD.jsonl` are kept, today's among them, when recording starts and at each new UTC day; nothing else in the folder is ever deleted, and with `record = false` nothing is. At 20 modules busy every minute a file is about 5 MB, so up to about 150 MB for 30 days.
-
-When a line cannot be written (the folder is not writable, the disk is full, something that is not a file has the name), the bar logs one warning and stops recording for `interval_secs`, then tries again with a fresh start, never writing what happened in between; each failed try doubles the wait, up to an hour, and the first line that is written logs one line saying recording works again. The bar keeps running throughout.
+`cranky module stats` shows what each module costs (renders, time per stage, `running`, `dead` or `unloaded`), and `[stats] record = true` keeps it over days in a file in the state directory. The shapes, the states and the file line are in [`docs/observability.md`](docs/observability.md), along with the log level, the crash reports and what to attach to a bug report.
 
 #### Customising a builtin
 
