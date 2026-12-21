@@ -10,7 +10,7 @@ use super::bar_types::{
     MonitorPatterns, accepts_output,
 };
 use super::margin::PartialMarginConfig;
-use super::style::PopupOverride;
+use super::style::{PopupEmbed, PopupOverride};
 
 /// The keys of a bar a rule may override, each `None` when the rule leaves it alone.
 ///
@@ -28,6 +28,7 @@ pub struct BarOverrides {
     layer: Option<BarLayer>,
     order: Option<i32>,
     exclusive: Option<Exclusivity>,
+    paint: Option<PopupEmbed>,
     keyboard: Option<KeyboardMode>,
     dismiss: Option<Vec<DismissTrigger>>,
     popup: PopupOverride,
@@ -84,6 +85,12 @@ impl BarOverrides {
     #[must_use]
     pub const fn with_exclusive(mut self, exclusive: Exclusivity) -> Self {
         self.exclusive = Some(exclusive);
+        self
+    }
+    /// These overrides painting the bar's modules as `paint` says.
+    #[must_use]
+    pub const fn with_paint(mut self, paint: PopupEmbed) -> Self {
+        self.paint = Some(paint);
         self
     }
     /// These overrides taking keyboard focus as `keyboard` says.
@@ -183,6 +190,7 @@ impl BarOverrides {
         let layer = self.layer.unwrap_or_else(|| bar.layer());
         let order = self.order.unwrap_or_else(|| bar.order());
         let exclusive = self.exclusive.unwrap_or_else(|| bar.exclusive());
+        let paint = self.paint.unwrap_or_else(|| bar.paint());
         bar.with_edge(edge)
             .with_size(size)
             .with_length(length)
@@ -190,6 +198,7 @@ impl BarOverrides {
             .with_layer(layer)
             .with_order(order)
             .with_exclusive(exclusive)
+            .with_paint(paint)
     }
 
     /// `bar` with the keys that say how it takes the keyboard and what closes it.

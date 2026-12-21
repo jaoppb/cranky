@@ -3,7 +3,7 @@
 use cranky_primitives::MonitorFocus;
 
 use super::*;
-use crate::domain::{BarConfigError, BarSize, DismissTrigger, Edge, MarginOffset};
+use crate::domain::{BarConfigError, BarSize, DismissTrigger, Edge, MarginOffset, PopupEmbed};
 
 struct AnyFamily;
 
@@ -193,4 +193,41 @@ fn test_content_in_a_rule_with_monitors_parses_into_its_overrides() {
         .apply_content(config.bars().running().clone());
     assert!(bar.options().get("left").is_some());
     assert!(bar.module_options("clock").unwrap().get("format").is_some());
+}
+
+#[test]
+fn test_paint_in_a_rule_that_states_focused_is_refused_with_its_reason() {
+    for condition in ["focused = true", "monitors = [\"a\"]\nfocused = false"] {
+        let toml_str =
+            format!("[bar.main]\n[[bar.main.rule]]\n{condition}\npaint = \"subsurface\"\n");
+        assert!(refusal_reason(&toml_str).contains("rebuilt on every focus move"));
+    }
+}
+
+#[test]
+fn test_paint_in_a_rule_with_monitors_overrides_the_bar_on_a_matching_output_only() {
+    let config =
+        load("[bar.main]\n[[bar.main.rule]]\nmonitors = [\"DP-1\"]\npaint = \"subsurface\"\n")
+            .unwrap();
+
+    let bar = config.bars().running();
+    let matching = bar.resolve("DP-1", MonitorFocus::Focused);
+    let other = bar.resolve("DP-2", MonitorFocus::Focused);
+    assert_eq!(matching.bar().paint(), PopupEmbed::Subsurface);
+    assert_eq!(other.bar().paint(), PopupEmbed::Composite);
+}
+
+#[test]
+fn test_a_later_rule_paint_wins_over_an_earlier_one() {
+    let config = load(
+        "[bar.main]\n[[bar.main.rule]]\nmonitors = [\"DP-1\"]\npaint = \"subsurface\"\n\
+         [[bar.main.rule]]\nmonitors = [\"DP-1\"]\npaint = \"composite\"\n",
+    )
+    .unwrap();
+
+    let resolved = config
+        .bars()
+        .running()
+        .resolve("DP-1", MonitorFocus::Focused);
+    assert_eq!(resolved.bar().paint(), PopupEmbed::Composite);
 }
