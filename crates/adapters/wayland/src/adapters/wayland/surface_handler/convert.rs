@@ -67,11 +67,12 @@ impl WaylandState {
         self.prune_stale_children(read_model.module_ids());
     }
 
-    /// The `paint` the bar at `index` should be converted to, when it is shown and configured and
-    /// its config resolves another than the one it has.
+    /// The `paint` the bar at `index` should be converted to, when it is configured and mapped (shown,
+    /// or still in a transition that hides it) and its config resolves another than the one it has.
     fn paint_wanted(&self, index: usize, read_model: &AppReadModel) -> Option<PopupEmbed> {
         let bar = self.bars.get(index)?;
-        if !bar.configure.is_configured() || bar.visibility != Visibility::Shown {
+        let mapped = bar.visibility == Visibility::Shown || bar.slide.is_some();
+        if !bar.configure.is_configured() || !mapped {
             return None;
         }
         let config = read_model.config().bars().get(&bar.bar_name)?;

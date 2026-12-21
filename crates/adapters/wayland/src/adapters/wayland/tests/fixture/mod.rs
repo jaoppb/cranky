@@ -99,6 +99,18 @@ impl Fake {
         wire::id(&self.alpha_modifier)
     }
 
+    /// The wire id of the subcompositor, the target of `get_subsurface`.
+    pub(crate) fn subcompositor_id(&self) -> u32 {
+        wire::id(&self.subcompositor)
+    }
+
+    /// A configured bar on `name` at `scale` that paints its modules into one buffer.
+    pub(crate) fn composite_bar(&self, name: &str, scale: i32) -> WaylandBar {
+        let mut bar = self.bar(name, scale);
+        bar.canvas = BarCanvas::new(PopupEmbed::Composite);
+        bar
+    }
+
     /// The wire id of the layer-shell global, the target of `get_layer_surface`.
     pub(crate) fn layer_shell_id(&self) -> u32 {
         wire::id(&self.layer_shell)
