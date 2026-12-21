@@ -19,7 +19,7 @@ use cranky_images::ports::NoImages;
 use cranky_module_runtime::domain::render_pipeline::{DiffInput, LayoutContext, RenderPipeline};
 use cranky_module_runtime::domain::{ModuleStats, StatsKey, StatsTable};
 use cranky_module_runtime::ports::{
-    AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext, ScriptArgs,
+    AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext, ScriptArgs, ScriptError,
 };
 use cranky_module_runtime::test_support::process_monitor;
 use cranky_primitives::DynamicValue;
@@ -178,10 +178,16 @@ impl AnyModulePort for BenchMockModule {
         &[]
     }
 
-    fn refresh(&mut self, _hub: &SignalHub, _changed_signals: &[SignalKind]) {}
+    fn try_refresh(
+        &mut self,
+        _hub: &SignalHub,
+        _changed_signals: &[SignalKind],
+    ) -> Result<(), ScriptError> {
+        Ok(())
+    }
 
-    fn render(&self, _ctx: &RenderContext<'_>) -> VNode {
-        self.vnode.clone()
+    fn try_render(&self, _ctx: &RenderContext<'_>) -> Result<VNode, ScriptError> {
+        Ok(self.vnode.clone())
     }
 
     fn call_function_with_args(

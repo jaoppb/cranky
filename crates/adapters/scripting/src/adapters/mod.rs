@@ -22,6 +22,8 @@ mod popup_parity_tests;
 #[cfg(test)]
 mod process_watch_parity_tests;
 pub mod rhai;
+#[cfg(test)]
+mod script_error_parity_tests;
 mod shared;
 #[cfg(test)]
 mod slider_parity_tests;

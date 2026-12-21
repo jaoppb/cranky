@@ -7,8 +7,8 @@ use super::context::{DiffInput, PipelineDiff};
 use super::pass_log::PassSite;
 use super::pipeline::RenderPipeline;
 use crate::domain::Change;
-use crate::domain::stats::{PassEnd, PassTimings, Segment};
-use crate::ports::{AnyModulePort, RenderContext};
+use crate::domain::stats::{PassEnd, PassTimings, ScriptErrorKind, Segment};
+use crate::ports::{AnyModulePort, RenderContext, empty_flex};
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_canvas::ports::draw::PaintTarget;
 use cranky_canvas::ports::text::Font;
@@ -36,7 +36,13 @@ pub(crate) fn diff_pipeline(
     input: DiffInput<'_>,
 ) -> Option<PipelineDiff> {
     let monitor_id = input.monitor_id;
-    let (new_vdom, script) = timed(|| port.render(&RenderContext::new(monitor_id, input.bar)));
+    let (rendered, script) = timed(|| port.try_render(&RenderContext::new(monitor_id, input.bar)));
+    let new_vdom = rendered.unwrap_or_else(|_| {
+        pipeline
+            .stats()
+            .record_script_error(ScriptErrorKind::Render);
+        empty_flex()
+    });
     let (diff, compared) = timed(|| compare(pipeline, &input, new_vdom));
     let timings = PassTimings::default()
         .with(Segment::Script, script)

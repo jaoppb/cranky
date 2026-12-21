@@ -443,12 +443,15 @@ fn build_core(
         WaylandAdapter::new(hub.clone(), channels.display_tx().clone(), app_env.clone())?;
     let wayland_adapter = wayland_adapter.with_ui_commands(channels.ui_tx().clone());
     let images = Arc::new(LoadingImageStore::new(Arc::new(SystemFetcher::new())));
-    let registry =
-        Box::new(crate::app::registry::ModuleRegistry::new(app_env.clone()).with_images(images));
     let (deps, state_channels, system_tx) = channels.into_app_parts(hub, Arc::new(surface_manager));
+    let stats = Arc::clone(deps.handles().stats());
+    let registry = Box::new(
+        crate::app::registry::ModuleRegistry::new(app_env.clone())
+            .with_images(images)
+            .with_stats(Arc::clone(&stats)),
+    );
     // The app starts from the configuration the hub holds, the initial one: it must be built
     // before the config watcher starts.
-    let stats = Arc::clone(deps.handles().stats());
     let app = CrankyApp::new(deps, state_channels, registry)?;
     *recorder = Some(stats_recorder::spawn(
         stats,

@@ -241,6 +241,22 @@ fn a_failing_init_is_reported_with_the_module_name_and_its_error() {
     }
 }
 
+#[test]
+fn a_failing_init_is_counted_once_as_an_init_error_of_the_module_in_its_bar() {
+    use cranky_module_runtime::domain::ScriptErrorKind;
+    let home = cranky_test_utils::TestHome::new("registry");
+    write_user_module(home.path(), "failing.lua", FAILING_INIT);
+    let stats = std::sync::Arc::<cranky_module_runtime::domain::StatsTable>::default();
+    let mut registry = ModuleRegistry::new(home.env()).with_stats(stats.clone());
+    let toml = "[bar.main.options]\nleft = [\"failing\"]";
+    assert!(TestRegistryPort::load(&mut registry, &config_from(toml)).is_err());
+
+    let entries = stats.entries();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].0.to_string(), "main/failing");
+    assert_eq!(entries[0].1.script_errors(), [(ScriptErrorKind::Init, 1)]);
+}
+
 /// A Lua module script subscribing to D-Bus and declaring the `watcher` sheet.
 const WATCHER: &str = r#"
     function metadata()

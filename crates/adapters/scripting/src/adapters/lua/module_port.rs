@@ -1,7 +1,7 @@
 //! The `AnyModulePort` implementation of a Lua module.
 //!
-//! It also holds the steps of its render: calling the script with its monitor, and the empty node
-//! when that fails.
+//! It also holds the steps of its render: calling the script with its monitor, and the error when
+//! that fails.
 use super::bar::set_bar;
 use super::bound_value::to_lua_value;
 use super::convert::LuaMonitor;
@@ -9,14 +9,12 @@ use super::metadata::{evaluate_metadata, setup_config_tables};
 use super::module::LuaModule;
 use super::sync::LuaStateSynchronizer;
 use super::vnode_parser::value_to_vnode;
-use crate::adapters::shared::render::{
-    empty_flex, monitor_for_render as shared_monitor_for_render,
-};
+use crate::adapters::shared::render::monitor_for_render as shared_monitor_for_render;
 use cranky_config::domain::ModuleConfig;
 use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_module_runtime::ports::{
-    AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext, ScriptArgs,
+    AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext, ScriptArgs, ScriptError,
 };
 use cranky_primitives::{MonitorId, ScriptMonitorInfo};
 use cranky_render::vdom::domain::VNode;
@@ -85,18 +83,24 @@ impl AnyModulePort for LuaModule {
         &self.cached_styles
     }
 
-    fn refresh(&mut self, hub: &SignalHub, changed: &[SignalKind]) {
+    fn try_refresh(&mut self, hub: &SignalHub, changed: &[SignalKind]) -> Result<(), ScriptError> {
         let start = Instant::now();
         log_refreshing(changed);
         self.time.record(hub, changed);
         let lua = self.locked_state();
         match LuaStateSynchronizer::sync(&lua, hub, changed) {
-            Ok(()) => log_refresh_completed(changed, start),
-            Err(error) => log_refresh_failed(changed, &error),
+            Ok(()) => {
+                log_refresh_completed(changed, start);
+                Ok(())
+            }
+            Err(error) => {
+                log_refresh_failed(changed, &error);
+                Err(ScriptError)
+            }
         }
     }
 
-    fn render(&self, ctx: &RenderContext<'_>) -> VNode {
+    fn try_render(&self, ctx: &RenderContext<'_>) -> Result<VNode, ScriptError> {
         let monitor = ctx.monitor();
         let start = Instant::now();
         let render_result = {
@@ -111,14 +115,14 @@ impl AnyModulePort for LuaModule {
         match render_result {
             Ok(Ok(Ok(node))) => {
                 log_render_completed(&self.name, monitor, start);
-                return node;
+                return Ok(node);
             }
             Ok(Ok(Err(error))) => log_render_output_rejected(&self.name, monitor, &error),
             Ok(Err(error)) => log_render_failed(&self.name, monitor, &error),
             Err(_) => {}
         }
 
-        empty_flex()
+        Err(ScriptError)
     }
 
     fn call_function_with_args(

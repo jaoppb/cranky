@@ -20,8 +20,7 @@ impl LuaStateSynchronizer {
         };
         publish_changed(&mut signals, hub, changed)?;
         publish_monitors(lua, &globals, hub)?;
-        call_refresh(&globals);
-        Ok(())
+        call_refresh(&globals)
     }
 }
 
@@ -72,16 +71,16 @@ fn publish_monitors(lua: &Lua, globals: &mlua::Table, hub: &SignalHub) -> mlua::
     globals.set("_raw_focused_monitor", focused_mon)
 }
 
-/// Runs the script's `refresh` when it defines one, logging how long it took or why it failed.
-fn call_refresh(globals: &mlua::Table) {
+/// Runs the script's `refresh` when it defines one, logging how long it took; a failure is the
+/// error, which the module logs.
+fn call_refresh(globals: &mlua::Table) -> mlua::Result<()> {
     let Ok(refresh_fn) = globals.get::<Function>("refresh") else {
-        return;
+        return Ok(());
     };
     let start = Instant::now();
-    match refresh_fn.call::<()>(()) {
-        Ok(()) => log_refresh_called(start),
-        Err(error) => log_refresh_failed(&error),
-    }
+    refresh_fn.call::<()>(())?;
+    log_refresh_called(start);
+    Ok(())
 }
 
 /// Logs the `signals.<key>` value that failed to convert to a Lua value with `error`.
@@ -100,11 +99,4 @@ fn log_refresh_called(start: Instant) {
         duration_micros = start.elapsed().as_micros(),
         "Lua refresh function called successfully"
     );
-}
-
-/// Logs a script `refresh` that failed with `error`.
-///
-/// Kept out of line to keep its caller under `cognitive_complexity`.
-fn log_refresh_failed(error: &mlua::Error) {
-    tracing::error!(err = ?error, "Lua refresh function failed");
 }

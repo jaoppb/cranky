@@ -17,5 +17,6 @@ pub use render_pipeline::{
     LayoutContext, PopupRenderLayout, RenderOutcome, RenderPipeline, RenderServices,
 };
 pub use stats::{
-    ModuleStats, MonitorStats, PassEnd, PassTimings, Segment, SegmentStats, StatsKey, StatsTable,
+    ModuleStats, MonitorStats, PassEnd, PassTimings, ScriptErrorKind, Segment, SegmentStats,
+    StatsKey, StatsTable,
 };

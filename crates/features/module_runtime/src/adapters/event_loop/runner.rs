@@ -3,7 +3,7 @@
 use super::dispatch::{Embedding, discover_monitors};
 use super::process_watch::WatchRelease;
 use crate::application::ModuleContext;
-use crate::domain::stats::StatsKey;
+use crate::domain::stats::{ScriptErrorKind, StatsKey};
 use crate::domain::{PointerHandler, RenderPipeline, RenderServices};
 use crate::ports::{AnyModulePort, LayoutEventSender};
 use cranky_canvas::ports::canvas::CanvasFactory;
@@ -173,7 +173,11 @@ impl<
     /// Refreshes the script for `sigs`, then sends the bar commands it queued.
     pub(super) fn refresh_port(&mut self, sigs: &[SignalKind]) {
         self.ctx.stats().record_refresh(sigs);
-        self.port.refresh(self.ctx.hub(), sigs);
+        if self.port.try_refresh(self.ctx.hub(), sigs).is_err() {
+            self.ctx
+                .stats()
+                .record_script_error(ScriptErrorKind::Refresh);
+        }
         self.send_bar_commands();
     }
 

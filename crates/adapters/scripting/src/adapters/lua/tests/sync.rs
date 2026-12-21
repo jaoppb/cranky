@@ -117,7 +117,7 @@ fn test_lua_sync_publishes_the_monitors_and_the_focused_one() {
 }
 
 #[test]
-fn test_lua_sync_runs_refresh_after_publishing_and_survives_its_error() {
+fn test_lua_sync_runs_refresh_after_publishing_and_reports_its_error() {
     let lua = api_state();
     lua.load("function refresh() seen = signals.mpris.active_player .. #_raw_monitors end")
         .exec()
@@ -128,7 +128,7 @@ fn test_lua_sync_runs_refresh_after_publishing_and_survives_its_error() {
     lua.load(r#"function refresh() error("boom") end"#)
         .exec()
         .unwrap();
-    assert!(LuaStateSynchronizer::sync(&lua, &hub_with_signals(), &[SignalKind::Mpris]).is_ok());
+    assert!(LuaStateSynchronizer::sync(&lua, &hub_with_signals(), &[SignalKind::Mpris]).is_err());
 }
 
 /// Makes every new key on `signals` an error, then syncs `changed` and reports whether

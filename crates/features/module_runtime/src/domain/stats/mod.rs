@@ -3,11 +3,13 @@
 mod entry;
 mod pass;
 mod rows;
+mod script_error;
 mod segment;
 mod table;
 
 pub use entry::ModuleStats;
 pub use pass::{PassEnd, PassTimings};
 pub use rows::{MonitorStats, SegmentStats};
+pub use script_error::ScriptErrorKind;
 pub use segment::Segment;
 pub use table::{StatsKey, StatsTable};

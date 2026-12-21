@@ -5,7 +5,8 @@ use crate::adapters::lua::tests::support::{
     api_state, eval_node as lua_node, eval_node_error as lua_error,
 };
 use crate::adapters::rhai::tests::support::{render_body as rhai_node, text_of as rhai_text};
-use crate::adapters::shared::render::{empty_flex, empty_text};
+use crate::adapters::shared::render::empty_text;
+use cranky_module_runtime::ports::empty_flex;
 use cranky_primitives::{MonitorFocus, MonitorId, ScriptMonitorInfo};
 use cranky_render::vdom::domain::VNode;
 use cranky_test_utils::capture_logs;

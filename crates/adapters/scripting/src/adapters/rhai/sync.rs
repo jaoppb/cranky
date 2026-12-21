@@ -1,7 +1,9 @@
 use super::api::RhaiScript;
+use super::helpers::is_missing;
 use super::helpers::monitor_info_to_rhai_map;
 use crate::adapters::shared::signals::{SignalSink, publish_changed};
 use cranky_events::signals::{SignalHub, SignalKind};
+use cranky_module_runtime::ports::ScriptError;
 use cranky_primitives::ScriptMonitorInfo;
 use rhai::Dynamic;
 use std::convert::Infallible;
@@ -10,19 +12,19 @@ pub(super) struct RhaiStateSynchronizer;
 
 impl RhaiStateSynchronizer {
     /// Publishes the `changed` signals and the monitors to the script, runs its `refresh`, and
-    /// returns the monitors it was given.
+    /// returns the monitors it was given and whether the `refresh` ran.
     pub(crate) fn sync(
         script: &mut RhaiScript<'_>,
         hub: &SignalHub,
         changed: &[SignalKind],
-    ) -> Vec<ScriptMonitorInfo> {
+    ) -> (Vec<ScriptMonitorInfo>, Result<(), ScriptError>) {
         let signals_map = publish_signals(script, hub, changed);
         script.scope_mut().set_value("signals", signals_map.clone());
         let monitor_infos = hub.get_monitor_infos();
         let sys_map = publish_monitors(script, &monitor_infos);
         publish_to_cranky(script, signals_map, sys_map);
-        call_refresh(script);
-        monitor_infos
+        let refreshed = call_refresh(script);
+        (monitor_infos, refreshed)
     }
 }
 
@@ -101,12 +103,17 @@ fn publish_to_cranky(script: &mut RhaiScript<'_>, signals_map: rhai::Map, sys_ma
     }
 }
 
-/// Runs the script's `refresh`, logging why when it fails.
-fn call_refresh(script: &mut RhaiScript<'_>) {
+/// Runs the script's `refresh` when it defines one, logging why when it fails.
+fn call_refresh(script: &mut RhaiScript<'_>) -> Result<(), ScriptError> {
     let (engine, scope, ast) = script.parts();
-    if let Err(error) = engine.call_fn::<()>(scope, ast, "refresh", ()) {
-        log_refresh_failed(&error);
+    let Err(error) = engine.call_fn::<()>(scope, ast, "refresh", ()) else {
+        return Ok(());
+    };
+    if is_missing(&error, ast, "refresh") {
+        return Ok(());
     }
+    log_refresh_failed(&error);
+    Err(ScriptError)
 }
 
 /// Logs a script `refresh` that failed with `error`.

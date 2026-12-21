@@ -220,6 +220,7 @@ pub struct ModuleEntry {
     state: ModuleState,
     since_ms: u64,
     refreshes: BTreeMap<String, u64>,
+    script_errors: BTreeMap<String, u64>,
     monitors: BTreeMap<String, MonitorRow>,
 }
 
@@ -232,6 +233,7 @@ impl ModuleEntry {
             state,
             since_ms: 0,
             refreshes: BTreeMap::new(),
+            script_errors: BTreeMap::new(),
             monitors: BTreeMap::new(),
         }
     }
@@ -247,6 +249,14 @@ impl ModuleEntry {
     #[must_use]
     pub fn with_refresh(mut self, signal: impl Into<String>, count: u64) -> Self {
         self.refreshes.insert(signal.into(), count);
+        self
+    }
+
+    /// The same entry, whose script failed `count` times in the call called `kind` (`init`,
+    /// `refresh`, `render` or `callback`).
+    #[must_use]
+    pub fn with_script_error(mut self, kind: impl Into<String>, count: u64) -> Self {
+        self.script_errors.insert(kind.into(), count);
         self
     }
 
@@ -279,6 +289,20 @@ impl ModuleEntry {
     #[must_use]
     pub const fn refreshes(&self) -> &BTreeMap<String, u64> {
         &self.refreshes
+    }
+
+    /// How many times the script failed, by the call that failed (`init`, `refresh`, `render` or
+    /// `callback`); a call that never failed has no key.
+    #[must_use]
+    pub const fn script_errors(&self) -> &BTreeMap<String, u64> {
+        &self.script_errors
+    }
+
+    /// How many times the script failed, in every call.
+    #[must_use]
+    pub fn script_error_total(&self) -> u64 {
+        let counts = self.script_errors.values();
+        counts.fold(0, |sum, count| sum.saturating_add(*count))
     }
 
     /// The row of every output the module ran a pass on, by output name.

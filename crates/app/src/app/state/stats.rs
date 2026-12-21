@@ -110,6 +110,17 @@ fn entry_of(key: &StatsKey, stats: &ModuleStats, context: &Context) -> ModuleEnt
         .fold(entry, |entry, (signal, count)| {
             entry.with_refresh(signal_name(signal), count)
         });
+    let entry = stats
+        .script_errors()
+        .into_iter()
+        .fold(entry, |entry, (kind, count)| {
+            entry.with_script_error(kind.name(), count)
+        });
+    with_rows(entry, stats, context)
+}
+
+/// `entry` with a row for every output `stats` has one of, connected or not as of `context`.
+fn with_rows(entry: ModuleEntry, stats: &ModuleStats, context: &Context) -> ModuleEntry {
     stats
         .snapshot()
         .iter()

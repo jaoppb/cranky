@@ -9,6 +9,7 @@ mod images;
 mod module_port;
 mod pipeline;
 mod port_ext;
+mod recording_port;
 mod senders;
 mod stats;
 
@@ -17,5 +18,6 @@ pub use images::*;
 pub use module_port::*;
 pub use pipeline::*;
 pub use port_ext::*;
+pub use recording_port::*;
 pub use senders::*;
 pub use stats::*;

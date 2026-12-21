@@ -46,6 +46,8 @@ pub(super) struct Line {
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) refreshes: BTreeMap<&'static str, u64>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) script_errors: BTreeMap<&'static str, u64>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) monitors: BTreeMap<String, Row>,
 }
 
@@ -59,13 +61,14 @@ impl Line {
             interval_s,
             module,
             refreshes: BTreeMap::new(),
+            script_errors: BTreeMap::new(),
             monitors: BTreeMap::new(),
         }
     }
 
     /// Whether the entry did nothing in the interval, so that no line is written.
     pub(super) fn is_idle(&self) -> bool {
-        self.refreshes.is_empty() && self.monitors.is_empty()
+        self.refreshes.is_empty() && self.script_errors.is_empty() && self.monitors.is_empty()
     }
 
     /// The compact JSON of the line followed by the newline that ends it.

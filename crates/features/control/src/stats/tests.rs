@@ -31,6 +31,7 @@ fn documented() -> Value {
     json!({"modules": [
         {"module": "top/clock", "state": "running", "since_ms": 86_400_000,
          "refreshes": {"time": 420},
+         "script_errors": {"refresh": 1, "render": 3},
          "monitors": {
            "DP-1": {"renders": 420, "skipped": 380,
                     "last_render_age_ms": 812, "last_change_age_ms": 60_812,
@@ -57,6 +58,8 @@ fn documented_answer() -> StatsAnswer {
         ModuleEntry::new("top/clock", ModuleState::Running)
             .with_since_ms(86_400_000)
             .with_refresh("time", 420)
+            .with_script_error("refresh", 1)
+            .with_script_error("render", 3)
             .with_monitor("DP-1", dp1)
             .with_monitor("HDMI-A-1", hdmi),
     ])
@@ -67,6 +70,22 @@ fn test_the_documented_example_round_trips_and_encodes_to_its_json() {
     let answer = documented_answer();
     assert_eq!(answer.to_json(), documented());
     assert_eq!(StatsAnswer::from_json(&documented()), Some(answer));
+}
+
+#[test]
+fn test_the_script_errors_are_read_by_kind_and_summed() {
+    let answer = documented_answer();
+    let entry = answer.modules().first().unwrap();
+    assert_eq!(entry.script_errors().get("render"), Some(&3));
+    assert_eq!(entry.script_error_total(), 4);
+    let bare = ModuleEntry::new("main/bare", ModuleState::Running);
+    assert_eq!(bare.script_error_total(), 0);
+}
+
+#[test]
+fn test_a_script_error_count_of_the_wrong_type_does_not_read() {
+    let fixture = json!({"modules": [{"module": "a/b", "script_errors": {"render": "many"}}]});
+    assert_eq!(StatsAnswer::from_json(&fixture), None);
 }
 
 #[test]
@@ -100,6 +119,7 @@ fn test_a_missing_counter_reads_as_zero_and_a_missing_map_as_empty() {
     assert_eq!(row.stages().get("script"), Some(&StageStats::new(4, 0, 0)));
     assert_eq!(row.last_render_age_ms(), None);
     assert!(clock.refreshes().is_empty());
+    assert!(clock.script_errors().is_empty());
     let bare = answer.modules().get(1).unwrap();
     assert!(bare.monitors().is_empty() && bare.refreshes().is_empty());
 }
@@ -107,7 +127,7 @@ fn test_a_missing_counter_reads_as_zero_and_a_missing_map_as_empty() {
 #[test]
 fn test_an_unknown_state_is_kept_as_text_and_written_back() {
     let fixture = json!({"modules": [
-        {"module": "main/clock", "state": "hibernating", "since_ms": 1, "refreshes": {},
+        {"module": "main/clock", "state": "hibernating", "since_ms": 1, "refreshes": {}, "script_errors": {},
          "monitors": {"DP-1": {"state": "asleep", "renders": 0, "skipped": 0, "stages": {}}}}]});
     let answer = StatsAnswer::from_json(&fixture).unwrap();
     let entry = answer.modules().first().unwrap();
