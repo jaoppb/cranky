@@ -86,7 +86,7 @@ mod tests {
             .with_refresh("time", 12)
             .with_monitor("DP-1", dp1)
             .with_monitor("HDMI-A-1", hdmi);
-        let old = ModuleEntry::new("main/old", ModuleState::Other("dead".to_owned()));
+        let old = ModuleEntry::new("main/old", ModuleState::Dead);
         StatsAnswer::new(vec![clock, old])
     }
 

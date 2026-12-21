@@ -11,6 +11,7 @@ use crate::app::builtins;
 
 mod bars;
 mod variants;
+mod watch;
 use bars::BarScope;
 pub(in crate::app) use bars::bar_modules;
 
@@ -99,7 +100,12 @@ pub(super) struct ModuleRegistry {
     /// without this it would keep running forever past a config hot-reload
     /// or the end of its variant, orphaned and able to collide with a freshly
     /// re-minted `ModuleId` once `next_module_id` resets.
-    actor_handles: HashMap<ModuleId, tokio::task::JoinHandle<()>>,
+    actor_handles: HashMap<ModuleId, tokio::task::AbortHandle>,
+    /// Where the watcher of every actor task reports a panic.
+    panic_tx: tokio::sync::mpsc::UnboundedSender<cranky_module_runtime::ports::ModulePanic>,
+    /// The other end of `panic_tx`, until `take_panic_reports` hands it out.
+    panic_rx:
+        Option<tokio::sync::mpsc::UnboundedReceiver<cranky_module_runtime::ports::ModulePanic>>,
     dbus_subscriptions: Vec<cranky_dbus::domain::DBusSubscription>,
     style_to_modules: HashMap<StyleSheetName, HashSet<cranky_primitives::ModuleName>>,
     /// The signals each loaded module subscribes to, so a reload that drops one can recompute
@@ -126,6 +132,7 @@ impl ModuleRegistry {
 
     #[must_use]
     pub(crate) fn new(app_env: std::sync::Arc<cranky_env::domain::AppEnvironment>) -> Self {
+        let (panic_tx, panic_rx) = tokio::sync::mpsc::unbounded_channel();
         Self {
             modules: HashMap::new(),
             module_configs: HashMap::new(),
@@ -136,6 +143,8 @@ impl ModuleRegistry {
             site_index: HashMap::new(),
             next_module_id: 0,
             actor_handles: HashMap::new(),
+            panic_tx,
+            panic_rx: Some(panic_rx),
             dbus_subscriptions: Vec::new(),
             style_to_modules: HashMap::new(),
             signal_subscriptions: HashMap::new(),
@@ -379,13 +388,13 @@ impl ModuleRegistry {
         &self,
         LoadedModule { id, module }: LoadedModule,
         deps: &cranky_module_runtime::ports::ModuleRuntimeDependencies<Fact, LS, DS, US>,
-    ) -> (WatchLayoutSender, tokio::task::JoinHandle<()>) {
+    ) -> (WatchLayoutSender, tokio::task::AbortHandle) {
         let (ctx, sender) = self.build_site_context(id, deps);
 
         let style_resolver = self.create_style_resolver_for_module(module.styles());
         let vdom_diff = Arc::new(cranky_render::vdom::adapters::DefaultVdomDiffAdapter::new());
 
-        let handle = cranky_module_runtime::application::ModuleActor::new(
+        let task = cranky_module_runtime::application::ModuleActor::new(
             module,
             ctx,
             cranky_module_runtime::domain::RenderServices::new(
@@ -396,7 +405,7 @@ impl ModuleRegistry {
             .with_images(self.images.clone()),
         )
         .spawn();
-        (sender, handle)
+        (sender, watch::watch(id, task, self.panic_tx.clone()))
     }
 
     /// Builds the `ModuleContext` for an existing site's actor from its
@@ -720,6 +729,13 @@ impl<
 
     fn clear(&mut self) {
         self.clear();
+    }
+
+    fn take_panic_reports(
+        &mut self,
+    ) -> Option<tokio::sync::mpsc::UnboundedReceiver<cranky_module_runtime::ports::ModulePanic>>
+    {
+        self.panic_rx.take()
     }
 
     async fn register_dbus_subscriptions(

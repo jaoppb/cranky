@@ -10,6 +10,7 @@ mod interface;
 mod layout;
 mod lazy_spawn;
 mod mpris;
+mod panics;
 mod read_model;
 mod reload;
 mod run_loop;
