@@ -81,7 +81,9 @@ async fn start(
     envs: &[(&str, &str)],
 ) -> Outcome<(Devices, ConfigDir, RunningApp)> {
     sway::set_scale(crate::wayland::bar::OUTPUT, 1).await?;
-    let devices = Devices::connect(OUTPUT_WIDTH, OUTPUT_HEIGHT)?;
+    let mut devices = Devices::connect(OUTPUT_WIDTH, OUTPUT_HEIGHT)?;
+    // An earlier case may have left the pointer where the module is about to be painted.
+    devices.move_pointer(640, 400)?;
     let config = ConfigDir::create_painted(toml, css)?;
     let app = RunningApp::start_with(&config, envs)?;
     until("the embedded module to be painted", INNER, GREEN).await?;

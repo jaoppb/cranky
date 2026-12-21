@@ -309,3 +309,66 @@ fn a_module_frame_held_while_the_bar_is_hidden_is_composed_once_it_is_shown() {
         blend(Some((2, GREEN)))
     );
 }
+
+/// A span as it was created: its name, its level and the names of its fields.
+type SpanRecord = (String, tracing::Level, Vec<String>);
+
+/// Records the name, level and field names of every span created.
+#[derive(Clone, Default)]
+struct SpanCollector {
+    spans: std::sync::Arc<std::sync::Mutex<Vec<SpanRecord>>>,
+}
+
+impl tracing::Subscriber for SpanCollector {
+    fn enabled(&self, _metadata: &tracing::Metadata<'_>) -> bool {
+        true
+    }
+
+    fn new_span(&self, attributes: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        let metadata = attributes.metadata();
+        let fields = metadata
+            .fields()
+            .iter()
+            .map(|field| field.name().to_string())
+            .collect();
+        let entry = (metadata.name().to_string(), *metadata.level(), fields);
+        self.spans.lock().unwrap().push(entry);
+        tracing::span::Id::from_u64(1)
+    }
+
+    fn record(&self, _span: &tracing::span::Id, _values: &tracing::span::Record<'_>) {}
+
+    fn record_follows_from(&self, _span: &tracing::span::Id, _follows: &tracing::span::Id) {}
+
+    fn event(&self, _event: &tracing::Event<'_>) {}
+
+    fn enter(&self, _span: &tracing::span::Id) {}
+
+    fn exit(&self, _span: &tracing::span::Id) {}
+}
+
+#[test]
+fn each_compose_runs_inside_a_trace_span_with_the_bar_the_output_and_the_damage() {
+    let fake = Fake::new();
+    let mut state = with_composite_bar(&fake);
+    let collector = SpanCollector::default();
+
+    tracing::subscriber::with_default(collector.clone(), || {
+        handle(&fake, &mut state, &root(BASE));
+        handle(&fake, &mut state, &module(2, GREEN));
+    });
+
+    let spans = collector.spans.lock().unwrap().clone();
+    let fields: Vec<String> = ["bar", "output", "x", "y", "width", "height"]
+        .map(String::from)
+        .to_vec();
+    let composes: Vec<_> = spans
+        .iter()
+        .filter(|(name, _, _)| name == "compose_bar")
+        .collect();
+    assert_eq!(composes.len(), 2, "one span per compose");
+    for (_, level, found) in composes {
+        assert_eq!(*level, tracing::Level::TRACE);
+        assert_eq!(found, &fields);
+    }
+}
