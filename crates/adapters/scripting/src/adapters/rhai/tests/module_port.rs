@@ -100,12 +100,17 @@ fn test_rhai_a_function_defined_for_another_number_of_parameters_is_reported_not
 }
 
 #[test]
-fn test_rhai_init_ignores_a_failing_init() {
-    let module = init_module(
-        "failing_init",
-        r#"let state = "start"; fn init() { state = "init"; throw "boom"; } fn render(monitor) { ui.text(state) }"#,
-    );
-    assert_eq!(rendered_text(&module, "DP-1"), "init");
+fn test_rhai_a_failing_init_fails_the_load() {
+    let mut module = RhaiModule::new(
+        "failing_init".into(),
+        r#"fn init() { throw "boom"; } fn render(monitor) { ui.text("x") }"#,
+    )
+    .unwrap();
+    let config = ModuleConfig::new("failing_init".into(), ModuleOptions::default());
+    let error = module
+        .init_in_main_bar(&config, &Config::default())
+        .unwrap_err();
+    assert!(error.to_string().contains("boom"), "{error}");
 }
 
 #[test]

@@ -1,14 +1,9 @@
-//! What both engines decide the same way when they render a module: the node a failed render
-//! becomes and the monitor a script is handed.
+//! What both engines decide the same way when they render a module: the monitor a script is
+//! handed and the empty text of a value `ui.text` refuses.
 use cranky_primitives::{MonitorId, ScriptMonitorInfo};
 use cranky_render::vdom::domain::{
     ElementSelectors, Interactions, TEXT_EXPECTED, TextContent, VNode,
 };
-
-/// The node a module renders when its script produced none: an empty flex.
-pub(in crate::adapters) fn empty_flex() -> VNode {
-    VNode::new_flex(vec![], ElementSelectors::default(), Interactions::default())
-}
 
 /// A text node with no text: what `ui.text` returns for a value it refuses.
 pub(in crate::adapters) fn empty_text() -> VNode {
@@ -40,13 +35,6 @@ pub(in crate::adapters) fn monitor_for_render(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cranky_render::vdom::domain::VNodeKind;
-
-    #[test]
-    fn test_empty_flex_has_no_children() {
-        let node = empty_flex();
-        assert!(matches!(node.kind(), VNodeKind::Flex { children } if children.is_empty()));
-    }
 
     #[test]
     fn test_monitor_for_render_prefers_the_listed_one_else_derives_from_the_id() {

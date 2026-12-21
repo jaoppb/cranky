@@ -1,22 +1,20 @@
 //! The `AnyModulePort` implementation of a Rhai module.
 //!
 //! It also holds the steps of its render: the monitor it gets, and the node its output becomes, or
-//! the empty node when that fails.
+//! the error when that fails.
 use super::api::RhaiScript;
 use super::bar::set_bar;
 use super::bound_value::to_rhai_value;
-use super::helpers::monitor_info_to_rhai_map;
+use super::helpers::{is_missing, monitor_info_to_rhai_map};
 use super::metadata::{evaluate_metadata, setup_config_maps};
 use super::module::RhaiModule;
 use super::slider_map::lower_sliders;
 use super::sync::RhaiStateSynchronizer;
-use crate::adapters::shared::render::{
-    empty_flex, monitor_for_render as shared_monitor_for_render,
-};
+use crate::adapters::shared::render::monitor_for_render as shared_monitor_for_render;
 use cranky_config::domain::ModuleConfig;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_module_runtime::ports::{
-    AnyModulePort, InitContext, ModuleInitError, RenderContext, ScriptArgs,
+    AnyModulePort, InitContext, ModuleInitError, RenderContext, ScriptArgs, ScriptError,
 };
 use cranky_primitives::{MonitorId, ScriptMonitorInfo};
 use cranky_render::vdom::domain::VNode;
@@ -36,9 +34,7 @@ impl AnyModulePort for RhaiModule {
             let mut script = RhaiScript::new(&engine, &mut scope, &self.ast);
             setup_config_maps(&mut script, config, ctx.config())?;
 
-            // Call init if it exists
-            let (script_engine, script_scope, ast) = script.parts();
-            let _ = script_engine.call_fn::<()>(script_scope, ast, "init", ());
+            call_init(&mut script, &self.name)?;
 
             let meta = evaluate_metadata(&mut script, &self.name);
             drop(scope);
@@ -65,10 +61,10 @@ impl AnyModulePort for RhaiModule {
         &self.cached_styles
     }
 
-    fn refresh(&mut self, hub: &SignalHub, changed: &[SignalKind]) {
+    fn try_refresh(&mut self, hub: &SignalHub, changed: &[SignalKind]) -> Result<(), ScriptError> {
         self.time.record(hub, changed);
         let (mut scope, engine) = self.locked_state();
-        let monitors = RhaiStateSynchronizer::sync(
+        let (monitors, refreshed) = RhaiStateSynchronizer::sync(
             &mut RhaiScript::new(&engine, &mut scope, &self.ast),
             hub,
             changed,
@@ -76,9 +72,10 @@ impl AnyModulePort for RhaiModule {
         drop(scope);
         drop(engine);
         self.cached_monitors = monitors;
+        refreshed
     }
 
-    fn render(&self, ctx: &RenderContext<'_>) -> VNode {
+    fn try_render(&self, ctx: &RenderContext<'_>) -> Result<VNode, ScriptError> {
         let monitor_map = monitor_info_to_rhai_map(&self.monitor_for_render(ctx.monitor()));
 
         let call_res = {
@@ -202,6 +199,17 @@ fn log_function_call_failed(name: &cranky_primitives::FunctionName, message: &st
     tracing::error!("Function call '{}' failed: {message}", name.as_str());
 }
 
+/// Runs the script's `init` when it defines one; a failure fails the load, as in Lua.
+fn call_init(script: &mut RhaiScript<'_>, module: &str) -> Result<(), ModuleInitError> {
+    let (engine, scope, ast) = script.parts();
+    match engine.call_fn::<()>(scope, ast, "init", ()) {
+        Err(error) if !is_missing(&error, ast, "init") => Err(ModuleInitError::ScriptError(
+            format!("Rhai init error in {module}: {error}"),
+        )),
+        _ => Ok(()),
+    }
+}
+
 /// Logs a render whose value does not deserialize into a node.
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
@@ -224,20 +232,22 @@ impl RhaiModule {
     }
 }
 
-/// The node the script's `render` returned, or an empty flex, logged, when the call failed or
-/// returned something that is no node.
-fn node_from_render_output(output: Result<Dynamic, Box<EvalAltResult>>) -> VNode {
+/// The node the script's `render` returned, or an error, logged, when the call failed or returned
+/// something that is no node.
+fn node_from_render_output(
+    output: Result<Dynamic, Box<EvalAltResult>>,
+) -> Result<VNode, ScriptError> {
     match output {
         Ok(mut result) => {
             lower_sliders(&mut result);
-            rhai::serde::from_dynamic::<VNode>(&result).unwrap_or_else(|error| {
+            rhai::serde::from_dynamic::<VNode>(&result).map_err(|error| {
                 log_render_output_rejected(&error);
-                empty_flex()
+                ScriptError
             })
         }
         Err(error) => {
             log_render_failed(&error);
-            empty_flex()
+            Err(ScriptError)
         }
     }
 }

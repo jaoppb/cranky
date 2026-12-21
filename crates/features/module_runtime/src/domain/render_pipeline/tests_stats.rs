@@ -1,7 +1,9 @@
 //! What the render pipeline counts: each counter moves on the event it names and on no other.
 use super::pipeline::RenderPipeline;
 use crate::domain::{ModuleStats, MonitorStats, Segment};
-use crate::ports::{AnyModulePort, InitContext, ModuleInitError, RenderContext, ScriptArgs};
+use crate::ports::{
+    AnyModulePort, InitContext, ModuleInitError, RenderContext, ScriptArgs, ScriptError,
+};
 use crate::test_support::{MockLayoutEngine, PipelineFixture, TestModulePort, process_monitor};
 use cranky_canvas::ports::text::TextMeasurer;
 use cranky_config::domain::ModuleConfig;
@@ -218,13 +220,13 @@ impl AnyModulePort for SlowPort {
         self.0.styles()
     }
 
-    fn refresh(&mut self, hub: &SignalHub, signals: &[SignalKind]) {
-        self.0.refresh(hub, signals);
+    fn try_refresh(&mut self, hub: &SignalHub, signals: &[SignalKind]) -> Result<(), ScriptError> {
+        self.0.try_refresh(hub, signals)
     }
 
-    fn render(&self, ctx: &RenderContext<'_>) -> VNode {
+    fn try_render(&self, ctx: &RenderContext<'_>) -> Result<VNode, ScriptError> {
         std::thread::sleep(Duration::from_millis(5));
-        self.0.render(ctx)
+        self.0.try_render(ctx)
     }
 
     fn call_function_with_args(

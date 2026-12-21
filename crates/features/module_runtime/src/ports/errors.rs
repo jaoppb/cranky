@@ -16,6 +16,12 @@ pub enum ModuleInitError {
     Internal(String),
 }
 
+/// A script call that failed: a `refresh` or a `render`. The adapter has already logged why, so
+/// the error holds no text; the event loop only counts it.
+#[derive(Error, Debug, Clone, Copy, PartialEq, Eq)]
+#[error("the script failed; the log says why")]
+pub struct ScriptError;
+
 /// Why the registry could not load or reload a module.
 #[derive(Error, Debug, PartialEq, Eq)]
 pub enum RegistryLoadError {

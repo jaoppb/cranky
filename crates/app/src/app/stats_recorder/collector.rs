@@ -69,15 +69,29 @@ const fn nonzero(count: u64) -> Option<u64> {
     if count == 0 { None } else { Some(count) }
 }
 
+/// What each of `now` counted since `before`, leaving out what did not move.
+fn counted_since(
+    now: &BTreeMap<&'static str, u64>,
+    before: &BTreeMap<&'static str, u64>,
+) -> BTreeMap<&'static str, u64> {
+    now.iter()
+        .filter_map(|(name, count)| {
+            let earlier = before.get(name).copied().unwrap_or_default();
+            nonzero(count.saturating_sub(earlier)).map(|delta| (*name, delta))
+        })
+        .collect()
+}
+
 /// `duration` in whole microseconds, saturating.
 fn micros(duration: Duration) -> u64 {
     u64::try_from(duration.as_micros()).unwrap_or(u64::MAX)
 }
 
-/// The totals of one entry: refreshes per signal and one row per output.
+/// The totals of one entry: refreshes per signal, script errors per kind and one row per output.
 #[derive(Debug, Clone, Default)]
 struct Totals {
     refreshes: BTreeMap<&'static str, u64>,
+    script_errors: BTreeMap<&'static str, u64>,
     rows: BTreeMap<String, RowTotals>,
 }
 
@@ -89,6 +103,11 @@ impl Totals {
                 .into_iter()
                 .map(|(signal, count)| (signal_name(signal), count))
                 .collect(),
+            script_errors: stats
+                .script_errors()
+                .into_iter()
+                .map(|(kind, count)| (kind.name(), count))
+                .collect(),
             rows: stats
                 .snapshot()
                 .iter()
@@ -99,14 +118,8 @@ impl Totals {
 
     /// What the entry did since `previous`, written into `line`.
     fn since(&self, previous: &Self, mut line: Line) -> Line {
-        line.refreshes = self
-            .refreshes
-            .iter()
-            .filter_map(|(name, count)| {
-                let before = previous.refreshes.get(name).copied().unwrap_or_default();
-                nonzero(count.saturating_sub(before)).map(|delta| (*name, delta))
-            })
-            .collect();
+        line.refreshes = counted_since(&self.refreshes, &previous.refreshes);
+        line.script_errors = counted_since(&self.script_errors, &previous.script_errors);
         let empty = RowTotals::default();
         line.monitors = self
             .rows

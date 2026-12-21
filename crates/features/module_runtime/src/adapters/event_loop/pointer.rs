@@ -1,5 +1,6 @@
 use super::runner::EventLoop;
 use crate::domain::pointer_handler::{PointerOutcome, PointerTarget};
+use crate::domain::stats::ScriptErrorKind;
 use crate::domain::{PointerAction, PointerHandler};
 use crate::ports::{LayoutEventSender, ModuleInitError, ScriptArgs, ScriptCtx};
 use cranky_canvas::ports::canvas::CanvasFactory;
@@ -156,6 +157,9 @@ impl<
         let Err(error) = res else {
             return true;
         };
+        self.ctx
+            .stats()
+            .record_script_error(ScriptErrorKind::Callback);
         log_script_call_failed(self.ctx.id(), func_name, &error);
         false
     }

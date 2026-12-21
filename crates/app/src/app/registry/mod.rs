@@ -116,9 +116,23 @@ pub(super) struct ModuleRegistry {
     app_env: std::sync::Arc<cranky_env::domain::AppEnvironment>,
     /// The pictures the modules' `ui.image` sources name, shared by every module's renders.
     images: Arc<dyn cranky_images::ports::ImageStorePort>,
+    /// The stats of every module, which a failed `init` is counted in: that module has no task to
+    /// count it.
+    stats: Arc<cranky_module_runtime::domain::stats::StatsTable>,
 }
 
 impl ModuleRegistry {
+    /// This registry, counting the modules whose `init` fails into `stats` instead of a table of
+    /// its own.
+    #[must_use]
+    pub(crate) fn with_stats(
+        mut self,
+        stats: Arc<cranky_module_runtime::domain::stats::StatsTable>,
+    ) -> Self {
+        self.stats = stats;
+        self
+    }
+
     /// This registry, with its modules reading the pictures of `ui.image` sources from `images`
     /// instead of an empty store.
     #[must_use]
@@ -151,6 +165,7 @@ impl ModuleRegistry {
             active_signals: HashSet::new(),
             app_env,
             images: Arc::new(cranky_images::ports::NoImages::new()),
+            stats: Arc::default(),
         }
     }
 
@@ -270,13 +285,23 @@ impl ModuleRegistry {
         let bar_view = BarView::in_config(full_config, bar);
         module
             .init(config, &InitContext::new(full_config, &bar_view))
-            .map_err(
-                |error| cranky_module_runtime::ports::RegistryLoadError::ModuleInit {
+            .map_err(|error| {
+                self.record_init_failure(bar, config);
+                cranky_module_runtime::ports::RegistryLoadError::ModuleInit {
                     module_name: config.name().clone(),
                     source: error,
-                },
-            )?;
+                }
+            })?;
         Ok(module)
+    }
+
+    /// Counts one failed `init` of the module `config` names in `bar`, in the entry that module
+    /// has, which a failed load makes.
+    fn record_init_failure(&self, bar: &BarName, config: &ModuleConfig) {
+        let key = cranky_primitives::ModuleKey::new(bar.clone(), config.name().clone(), None);
+        self.stats
+            .entry(&cranky_module_runtime::domain::stats::StatsKey::from(&key))
+            .record_script_error(cranky_module_runtime::domain::ScriptErrorKind::Init);
     }
 
     /// Adds the D-Bus subscriptions `module` declares to the ones the

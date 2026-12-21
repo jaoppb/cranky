@@ -1,11 +1,13 @@
 //! `AnyModulePort`, the one interface the runtime sees for a script module, whatever its engine.
 use super::bar::{InitContext, RenderContext};
-use super::errors::ModuleInitError;
+use super::errors::{ModuleInitError, ScriptError};
 use async_trait::async_trait;
 use cranky_config::domain::ModuleConfig;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_primitives::MonitorId;
-use cranky_render::vdom::domain::{ScriptNumber, ScriptValue};
+use cranky_render::vdom::domain::{
+    ElementSelectors, Interactions, ScriptNumber, ScriptValue, VNode,
+};
 use std::collections::BTreeMap;
 
 /// The script function the runtime calls when a popup is dismissed on a monitor; the scripting
@@ -80,6 +82,12 @@ impl ScriptCtx {
     }
 }
 
+/// The node a module renders when its script produced none: an empty flex.
+#[must_use]
+pub fn empty_flex() -> VNode {
+    VNode::new_flex(vec![], ElementSelectors::default(), Interactions::default())
+}
+
 /// A finite float as a script value, `nil` for one that is not finite.
 fn number(value: f64) -> ScriptValue {
     ScriptNumber::new(value).map_or(ScriptValue::Nil, ScriptValue::Number)
@@ -137,10 +145,36 @@ pub trait AnyModulePort: Send + Sync {
     /// Stylesheets this module's tree is styled with, as declared in its `metadata().styles`.
     fn styles(&self) -> &[cranky_render::styling::domain::StyleSheetName];
     /// Lets the script update its state from the hub after `changed_signals` fired.
-    fn refresh(&mut self, hub: &SignalHub, changed_signals: &[SignalKind]);
+    ///
+    /// # Errors
+    ///
+    /// Returns `ScriptError` if the script's `refresh` failed; the adapter has logged why.
+    fn try_refresh(
+        &mut self,
+        hub: &SignalHub,
+        changed_signals: &[SignalKind],
+    ) -> Result<(), ScriptError>;
     /// Builds the module's `VNode` tree for the monitor and bar `ctx` names, from the state the
     /// last `refresh` left; the script's `bar` describes `ctx`'s bar for the call.
-    fn render(&self, ctx: &RenderContext<'_>) -> cranky_render::vdom::domain::VNode;
+    ///
+    /// # Errors
+    ///
+    /// Returns `ScriptError` if the script threw, or returned a tree the runtime rejects; the
+    /// adapter has logged why.
+    fn try_render(&self, ctx: &RenderContext<'_>) -> Result<VNode, ScriptError>;
+
+    /// [`try_refresh`](Self::try_refresh) for a caller that does not count failures: one is
+    /// dropped. The event loop never calls this, so every failure there is counted.
+    fn refresh(&mut self, hub: &SignalHub, changed_signals: &[SignalKind]) {
+        let _ = self.try_refresh(hub, changed_signals);
+    }
+
+    /// [`try_render`](Self::try_render) for a caller that does not count failures: a failed
+    /// render is an empty flex. The event loop never calls this, so every failure there is
+    /// counted.
+    fn render(&self, ctx: &RenderContext<'_>) -> VNode {
+        self.try_render(ctx).unwrap_or_else(|_| empty_flex())
+    }
 
     /// Invoke a named function on the script with a click context and no bound values, which is
     /// what a callback taking only its `ctx` receives. Returns `Ok(())` if the function does not

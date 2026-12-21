@@ -343,7 +343,7 @@ fn test_a_lua_script_that_loads_but_fails_in_init_is_a_problem() {
 }
 
 #[test]
-fn test_a_rhai_init_that_throws_is_not_a_problem_because_the_bar_ignores_it() {
+fn test_a_rhai_init_that_throws_is_a_problem_as_in_lua() {
     let home = TestHome::new("check-rhai-init");
     write(&user_file(&home, "modules/mine.rhai"), RHAI_BAD_INIT);
     write(
@@ -351,8 +351,8 @@ fn test_a_rhai_init_that_throws_is_not_a_problem_because_the_bar_ignores_it() {
         "[bar.main.options]\nleft = [\"mine\"]\n",
     );
 
-    // Only the missing sheet it declares is found, as the bar's init() skips the error.
-    assert_eq!(subjects(&problems(&home, &[])), [("style", "nope")]);
+    // The sheet `nope` it declares is not read from a module that failed to initialise.
+    assert_eq!(subjects(&problems(&home, &[])), [("module", "mine")]);
 }
 
 #[test]

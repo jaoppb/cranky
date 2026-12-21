@@ -7,7 +7,17 @@ use super::dsl_mpris::{MPRIS_NAMESPACE, SYS_MPRIS_NAMESPACE};
 use super::dsl_popup::POPUP_NAMESPACE;
 use cranky_module_runtime::ports::BarView;
 use cranky_primitives::{ScriptMonitorInfo, ScriptWorkspaceId};
-use rhai::{Dynamic, Scope};
+use rhai::{Dynamic, EvalAltResult, Scope};
+
+/// Whether `error` only says the script defines no function `name`, which an optional function
+/// such as `init` or `refresh` may do.
+pub(super) fn is_missing(error: &EvalAltResult, ast: &rhai::AST, name: &str) -> bool {
+    let not_found = matches!(
+        error,
+        EvalAltResult::ErrorFunctionNotFound(function_name, ..) if function_name == name
+    );
+    not_found && !ast.iter_functions().any(|function| function.name == name)
+}
 
 pub(super) fn monitor_info_to_rhai_map(info: &ScriptMonitorInfo) -> rhai::Map {
     let mut map = rhai::Map::new();

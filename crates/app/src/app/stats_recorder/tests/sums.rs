@@ -171,3 +171,33 @@ fn an_entry_first_seen_after_the_baseline_counts_from_zero() {
     let lines = fixture.lines();
     assert_eq!(lines[0]["monitors"]["DP-1"]["renders"], 1);
 }
+
+#[test]
+fn script_errors_are_written_per_kind_as_the_change_of_each_interval() {
+    use cranky_module_runtime::domain::stats::ScriptErrorKind;
+    let mut fixture = Fixture::new("recorder-script-errors");
+    fixture.configure(ENABLED, fixture.after(0));
+    let clock = fixture.entry("top", "clock");
+    clock.record_script_error(ScriptErrorKind::Render);
+    clock.record_script_error(ScriptErrorKind::Render);
+    clock.record_script_error(ScriptErrorKind::Callback);
+    fixture.tick(fixture.after(60));
+    clock.record_script_error(ScriptErrorKind::Render);
+    fixture.tick(fixture.after(120));
+    fixture.tick(fixture.after(180));
+
+    let lines = fixture.lines();
+    let clock = of_module(&lines, "top/clock");
+    assert_eq!(
+        clock.len(),
+        2,
+        "an interval with no error and no pass has no line"
+    );
+    assert_eq!(
+        clock[0]["script_errors"],
+        serde_json::json!({"callback": 1, "render": 2})
+    );
+    assert_eq!(clock[1]["script_errors"], serde_json::json!({"render": 1}));
+    assert_eq!(clock[0]["v"], 1);
+    assert!(clock[0].get("monitors").is_none());
+}

@@ -128,6 +128,7 @@ impl ModuleEntry {
             "state": self.state.as_str(),
             "since_ms": self.since_ms,
             "refreshes": self.refreshes,
+            "script_errors": self.script_errors,
             "monitors": monitors,
         })
     }
@@ -143,6 +144,7 @@ impl ModuleEntry {
         let mut entry = Self::new(object.get("module")?.as_str()?, state)
             .with_since_ms(counter(object, "since_ms")?);
         entry.refreshes = entries(object, "refreshes", Value::as_u64)?;
+        entry.script_errors = entries(object, "script_errors", Value::as_u64)?;
         entry.monitors = entries(object, "monitors", MonitorRow::from_json)?;
         Some(entry)
     }

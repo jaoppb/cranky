@@ -14,8 +14,8 @@ pub(in crate::app) fn render(answer: &StatsAnswer, format: Format) -> String {
         Format::Json => format!("{}\n", json!({ "stats": answer.to_json() })),
         Format::Text => {
             let head = [
-                "MODULE", "STATE", "RENDERS", "SKIPPED", "SCRIPT", "DIFF", "LAYOUT", "PAINT",
-                "TOTAL", "LAST",
+                "MODULE", "STATE", "RENDERS", "SKIPPED", "ERRORS", "SCRIPT", "DIFF", "LAYOUT",
+                "PAINT", "TOTAL", "LAST",
             ]
             .map(str::to_owned);
             let rows: Vec<Vec<String>> = std::iter::once(head.to_vec())
@@ -33,6 +33,7 @@ fn cells(entry: &ModuleEntry) -> Vec<String> {
         entry.state().as_str().to_owned(),
         entry.renders().to_string(),
         entry.skipped().to_string(),
+        entry.script_error_total().to_string(),
     ];
     cells.extend(STAGES.map(|stage| milliseconds(entry.stage_total_us(stage))));
     cells.push(milliseconds(entry.total_us()));
@@ -84,6 +85,8 @@ mod tests {
         let clock = ModuleEntry::new("main/clock", ModuleState::Running)
             .with_since_ms(1000)
             .with_refresh("time", 12)
+            .with_script_error("render", 2)
+            .with_script_error("callback", 1)
             .with_monitor("DP-1", dp1)
             .with_monitor("HDMI-A-1", hdmi);
         let old = ModuleEntry::new("main/old", ModuleState::Dead);
@@ -93,9 +96,9 @@ mod tests {
     #[test]
     fn test_the_text_table_has_a_line_per_module_with_the_outputs_summed() {
         let expected = [
-            "MODULE      STATE    RENDERS  SKIPPED  SCRIPT  DIFF  LAYOUT  PAINT  TOTAL  LAST",
-            "main/clock  running  12       4        1.3     0.0   10.0    3.0    14.3   800ms",
-            "main/old    dead     0        0        0.0     0.0   0.0     0.0    0.0    -",
+            "MODULE      STATE    RENDERS  SKIPPED  ERRORS  SCRIPT  DIFF  LAYOUT  PAINT  TOTAL  LAST",
+            "main/clock  running  12       4        3       1.3     0.0   10.0    3.0    14.3   800ms",
+            "main/old    dead     0        0        0       0.0     0.0   0.0     0.0    0.0    -",
             "",
         ];
 
@@ -106,7 +109,7 @@ mod tests {
     fn test_no_modules_is_a_header_only_table_and_an_empty_list() {
         assert_eq!(
             render(&StatsAnswer::default(), Format::Text),
-            "MODULE  STATE  RENDERS  SKIPPED  SCRIPT  DIFF  LAYOUT  PAINT  TOTAL  LAST\n"
+            "MODULE  STATE  RENDERS  SKIPPED  ERRORS  SCRIPT  DIFF  LAYOUT  PAINT  TOTAL  LAST\n"
         );
         assert_eq!(
             render(&StatsAnswer::default(), Format::Json),
@@ -127,6 +130,8 @@ mod tests {
         );
         assert_eq!(clock["monitors"]["HDMI-A-1"]["state"], "disconnected");
         assert_eq!(value["stats"]["modules"][1]["state"], "dead");
+        assert_eq!(clock["script_errors"], json!({"callback": 1, "render": 2}));
+        assert_eq!(value["stats"]["modules"][1]["script_errors"], json!({}));
     }
 
     #[test]

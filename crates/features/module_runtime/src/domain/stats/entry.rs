@@ -1,6 +1,7 @@
 //! One `<bar>/<module>` entry: a row per output, behind one lock.
 use super::pass::{PassEnd, PassTimings};
 use super::rows::MonitorStats;
+use super::script_error::ScriptErrorKind;
 use super::segment::Segment;
 use cranky_events::signals::SignalKind;
 use cranky_primitives::MonitorId;
@@ -17,6 +18,7 @@ pub struct ModuleStats {
     since: Instant,
     rows: Mutex<HashMap<MonitorId, MonitorStats>>,
     refreshes: Mutex<HashMap<SignalKind, u64>>,
+    script_errors: Mutex<[u64; 4]>,
 }
 
 impl Default for ModuleStats {
@@ -33,6 +35,7 @@ impl ModuleStats {
             since: Instant::now(),
             rows: Mutex::new(HashMap::new()),
             refreshes: Mutex::new(HashMap::new()),
+            script_errors: Mutex::new([0; 4]),
         }
     }
 
@@ -63,6 +66,31 @@ impl ModuleStats {
                 .and_modify(|count| *count = count.saturating_add(1))
                 .or_insert(1);
         }
+    }
+
+    /// Counts one failed script call of `kind`, saturating.
+    pub fn record_script_error(&self, kind: ScriptErrorKind) {
+        let mut counts = self
+            .script_errors
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(count) = counts.get_mut(kind.index()) {
+            *count = count.saturating_add(1);
+        }
+    }
+
+    /// How many script calls failed, by kind; a kind that never failed is left out.
+    #[must_use]
+    pub fn script_errors(&self) -> Vec<(ScriptErrorKind, u64)> {
+        let counts = *self
+            .script_errors
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        ScriptErrorKind::ALL
+            .into_iter()
+            .zip(counts)
+            .filter(|(_, count)| *count > 0)
+            .collect()
     }
 
     fn refreshes_lock(&self) -> MutexGuard<'_, HashMap<SignalKind, u64>> {
@@ -133,6 +161,27 @@ mod tests {
         assert_eq!(refreshes.get(&SignalKind::Time), Some(&2));
         assert_eq!(refreshes.get(&SignalKind::Hyprland), Some(&1));
         assert_eq!(refreshes.len(), 2);
+    }
+
+    #[test]
+    fn test_a_script_error_moves_only_the_count_of_its_kind() {
+        let stats = ModuleStats::new();
+        assert_eq!(stats.script_errors().len(), 0);
+        stats.record_script_error(ScriptErrorKind::Render);
+        stats.record_script_error(ScriptErrorKind::Render);
+        stats.record_script_error(ScriptErrorKind::Callback);
+        assert_eq!(
+            stats.script_errors(),
+            [(ScriptErrorKind::Render, 2), (ScriptErrorKind::Callback, 1)]
+        );
+    }
+
+    #[test]
+    fn test_a_script_error_count_at_its_maximum_stays_there() {
+        let stats = ModuleStats::new();
+        *stats.script_errors.lock().unwrap() = [u64::MAX; 4];
+        stats.record_script_error(ScriptErrorKind::Init);
+        assert_eq!(stats.script_errors()[0], (ScriptErrorKind::Init, u64::MAX));
     }
 
     #[test]

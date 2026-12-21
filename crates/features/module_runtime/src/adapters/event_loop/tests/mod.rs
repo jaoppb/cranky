@@ -21,4 +21,5 @@ mod resume;
 mod run_harness;
 mod run_interactions;
 mod run_loop;
+mod script_errors;
 mod tooltip_parent;
