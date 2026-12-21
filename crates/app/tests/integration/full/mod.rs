@@ -8,6 +8,7 @@ mod bars;
 mod drawer;
 mod instance;
 mod shutdown;
+mod stats;
 
 use crate::app::RunningApp;
 use crate::app::config::ConfigDir;
@@ -47,6 +48,7 @@ pub(crate) fn cases() -> Vec<Case> {
     cases.extend(bars::cases());
     cases.extend(instance::cases());
     cases.extend(shutdown::cases());
+    cases.extend(stats::cases());
     cases
 }
 
