@@ -240,9 +240,13 @@ fn boot<'a>(
         // 2. Initialize Wayland and Core App
         let (wayland_adapter, mut app, system_tx) = build_core(&hub, app_env, recorder)?;
 
+        // The socket is served before anything yields to the runtime, so a module whose first
+        // render never returns still leaves the stats answered, by the thread that serves it.
+        let (channels, _control_thread) = control::serve(control_endpoint, app.stats_source())?;
+        app.set_control(channels);
+
         // 3. Secondary adapters and the supervisor.
         let bus = wire_secondary(&mut app, &hub, app_env).await;
-        app.set_control(control::serve(control_endpoint));
 
         let _config_watcher = config_adapter.watch(hub.config_tx())?;
         let _file_watchers = start_file_watchers(app_env, system_tx)?;

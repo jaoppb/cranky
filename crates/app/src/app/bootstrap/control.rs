@@ -3,13 +3,15 @@
 
 use super::BootError;
 use cranky_control::adapters::{
-    ClientError, ControlEndpoint, ControlPaths, PersistentClient, request, send,
+    ClientError, ControlEndpoint, ControlPaths, ControlThread, PersistentClient, request, send,
 };
 use cranky_control::domain::{ControlCommand, ControlRequest};
 use cranky_control::instances::Answer;
 use cranky_control::messages::{ControlEvent, Event};
+use cranky_control::stats::StatsSource;
 use cranky_env::domain::AppEnvironment;
 use std::io::Write;
+use std::sync::Arc;
 use tokio::sync::{broadcast, mpsc};
 
 /// How many commands from clients wait for the application; more are answered `busy`.
@@ -36,18 +38,32 @@ pub(super) fn claim_instance(app_env: &AppEnvironment) -> Result<ControlEndpoint
     )?)
 }
 
-/// Starts serving `endpoint` and returns the receiver of the commands clients send, and the
-/// sender of the events subscribed clients hear.
+/// What `serve` hands back: the receiver of the commands clients send, the sender of the events
+/// subscribed clients hear, and the thread that serves the socket, which stops when dropped.
+pub(super) type Served = (
+    (
+        mpsc::Receiver<ControlRequest>,
+        broadcast::Sender<ControlEvent>,
+    ),
+    ControlThread,
+);
+
+/// Starts serving `endpoint` on a thread of its own, which answers `module.stats` from `stats`
+/// whatever the bar is doing and hands every other command to the bar.
+///
+/// # Errors
+///
+/// Returns a [`BootError`] when the thread cannot be started.
 pub(super) fn serve(
     endpoint: ControlEndpoint,
-) -> (
-    mpsc::Receiver<ControlRequest>,
-    broadcast::Sender<ControlEvent>,
-) {
+    stats: Arc<dyn StatsSource>,
+) -> Result<Served, BootError> {
     let (requests_tx, requests_rx) = mpsc::channel(REQUEST_CAPACITY);
     let (events_tx, _events_rx) = broadcast::channel(EVENT_CAPACITY);
-    drop(endpoint.serve(requests_tx, events_tx.clone()));
-    (requests_rx, events_tx)
+    let thread = endpoint
+        .serve_on_thread((requests_tx, events_tx.clone()), stats)
+        .map_err(BootError::ControlThread)?;
+    Ok(((requests_rx, events_tx), thread))
 }
 
 /// Sends `command` to the running bar of the instance `app_env` names.

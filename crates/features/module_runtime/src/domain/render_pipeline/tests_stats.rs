@@ -1,5 +1,6 @@
 //! What the render pipeline counts: each counter moves on the event it names and on no other.
 use super::pipeline::RenderPipeline;
+use crate::domain::stats::Stage;
 use crate::domain::{ModuleStats, MonitorStats, Segment};
 use crate::ports::{
     AnyModulePort, InitContext, ModuleInitError, RenderContext, ScriptArgs, ScriptError,
@@ -330,4 +331,80 @@ fn a_skipped_render_logs_one_line_with_two_durations() {
         !line.contains("layout_us=") && !line.contains("paint_us="),
         "{line}"
     );
+}
+
+/// A module whose `render` writes down the stage the stats say it is in.
+struct StageProbe {
+    stats: Arc<ModuleStats>,
+    seen: std::sync::Mutex<Vec<Option<Stage>>>,
+}
+
+impl AnyModulePort for StageProbe {
+    fn init(
+        &mut self,
+        _config: &ModuleConfig,
+        _ctx: &InitContext<'_>,
+    ) -> Result<(), ModuleInitError> {
+        Ok(())
+    }
+
+    fn subscriptions(&self) -> &[SignalKind] {
+        &[]
+    }
+
+    fn styles(&self) -> &[StyleSheetName] {
+        &[]
+    }
+
+    fn try_refresh(
+        &mut self,
+        _hub: &SignalHub,
+        _signals: &[SignalKind],
+    ) -> Result<(), ScriptError> {
+        Ok(())
+    }
+
+    fn try_render(&self, _ctx: &RenderContext<'_>) -> Result<VNode, ScriptError> {
+        let stage = self.stats.in_stage().map(|(stage, _)| stage);
+        self.seen
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(stage);
+        Ok(text("a"))
+    }
+
+    fn call_function_with_args(
+        &mut self,
+        _name: &FunctionName,
+        _args: &ScriptArgs,
+    ) -> Result<(), ModuleInitError> {
+        Ok(())
+    }
+}
+
+#[test]
+fn the_script_runs_marked_as_in_the_script_stage_and_the_mark_is_gone_after_the_pass() {
+    let (mut pipeline, stats) = counted();
+    let probe = StageProbe {
+        stats: Arc::clone(&stats),
+        seen: std::sync::Mutex::default(),
+    };
+
+    pass(&mut pipeline, &probe, Some(bounds(100)));
+
+    assert_eq!(*probe.seen.lock().unwrap(), [Some(Stage::Script)]);
+    assert!(stats.in_stage().is_none(), "no stage outlives the pass");
+}
+
+#[test]
+fn a_panicking_script_leaves_no_stage_behind() {
+    let (mut pipeline, stats) = counted();
+    let port = crate::test_support::PanickingModulePort::new("boom");
+
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        pass(&mut pipeline, &port, Some(bounds(100)));
+    }));
+
+    assert!(outcome.is_err());
+    assert!(stats.in_stage().is_none());
 }

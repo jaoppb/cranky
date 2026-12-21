@@ -59,3 +59,17 @@ fn calls_that_ran_count_no_error() {
     );
     assert_eq!(event_loop.ctx.stats().script_errors().len(), 0);
 }
+
+#[test]
+fn a_refresh_or_a_callback_that_failed_leaves_no_stage_behind() {
+    let (mut event_loop, _wiring) = wired_event_loop(
+        port().failing_refreshes().failing_calls("boom"),
+        hub_with_dp1(1.0),
+    );
+    event_loop.refresh_port(&[SignalKind::Time]);
+    event_loop.handle_lifecycle_event(
+        &MonitorId::new("DP-1"),
+        SurfaceLifecycleEvent::PopupDismissed,
+    );
+    assert!(event_loop.ctx.stats().in_stage().is_none());
+}

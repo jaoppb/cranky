@@ -6,9 +6,9 @@ use crate::domain::render_pipeline::context::{DiffInput, LayoutContext, Pipeline
 use crate::domain::render_pipeline::layout_phase::layout_pipeline;
 use crate::domain::render_pipeline::outcome::{PipelineLayout, RenderOutcome};
 use crate::domain::render_pipeline::phases::{
-    ScaledCanvasFactory, diff_pipeline, paint_timed, timed,
+    ScaledCanvasFactory, diff_pipeline, paint_timed, timed_in,
 };
-use crate::domain::stats::{ModuleStats, PassEnd, PassTimings, Segment};
+use crate::domain::stats::{ModuleStats, PassEnd, PassTimings, Segment, Stage};
 use crate::ports::AnyModulePort;
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_images::domain::picture::Status;
@@ -209,7 +209,10 @@ impl RenderPipeline {
     ) -> Option<(RenderBuffer, Position)> {
         let current_bounds = ctx.current_bounds;
         let canvases = ScaledCanvasFactory::new(ctx.canvas_factory, ctx.scale);
-        let painted = paint_timed(render_node, current_bounds, canvases);
+        let painted = {
+            let _stage = self.stats.enter(Stage::Paint);
+            paint_timed(render_node, current_bounds, canvases)
+        };
         if let Some(bounds) = current_bounds.filter(|rect| rect.width() > 0 && rect.height() > 0) {
             self.rendered_bounds.insert(ctx.monitor_id.clone(), bounds);
         }
@@ -240,7 +243,8 @@ impl RenderPipeline {
         diff: PipelineDiff,
         ctx: &mut LayoutContext<'_, F, E>,
     ) -> Option<RenderOutcome> {
-        let (layout, took) = timed(|| self.layout(diff, ctx));
+        let stats = Arc::clone(&self.stats);
+        let (layout, took) = timed_in(&stats, Stage::Layout, || self.layout(diff, ctx));
         self.pass.set(Segment::Layout, took);
         let layout = layout?;
         let buffer = self.paint(layout.render_tree(), ctx);

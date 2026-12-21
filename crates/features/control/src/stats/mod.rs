@@ -7,52 +7,12 @@ use std::collections::BTreeMap;
 
 mod json;
 mod reply;
+mod source;
+mod state;
 
 pub use reply::stats_reply;
-
-/// Whether a module has a running task: `running`, `unloaded` or `dead`, or the text of a state a
-/// newer bar knows.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ModuleState {
-    /// At least one task of the module is alive.
-    Running,
-    /// The module has counters but no task, because the config dropped it.
-    Unloaded,
-    /// At least one copy of the module panicked since its last reload; wins over the others.
-    Dead,
-    /// A state this version does not know, as the bar spelled it.
-    Other(String),
-}
-
-impl ModuleState {
-    /// The state as the wire spells it.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        match self {
-            Self::Running => "running",
-            Self::Unloaded => "unloaded",
-            Self::Dead => "dead",
-            Self::Other(text) => text,
-        }
-    }
-
-    /// The state a wire `text` names.
-    #[must_use]
-    pub fn from_text(text: &str) -> Self {
-        match text {
-            "running" => Self::Running,
-            "unloaded" => Self::Unloaded,
-            "dead" => Self::Dead,
-            other => Self::Other(other.to_owned()),
-        }
-    }
-
-    /// Whether the module is running, which is what sorts it first.
-    #[must_use]
-    pub const fn is_running(&self) -> bool {
-        matches!(self, Self::Running)
-    }
-}
+pub use source::StatsSource;
+pub use state::ModuleState;
 
 /// Whether the output a row counts is still connected.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -221,6 +181,7 @@ pub struct ModuleEntry {
     since_ms: u64,
     refreshes: BTreeMap<String, u64>,
     script_errors: BTreeMap<String, u64>,
+    stage: Option<(String, u64)>,
     monitors: BTreeMap<String, MonitorRow>,
 }
 
@@ -234,8 +195,28 @@ impl ModuleEntry {
             since_ms: 0,
             refreshes: BTreeMap::new(),
             script_errors: BTreeMap::new(),
+            stage: None,
             monitors: BTreeMap::new(),
         }
+    }
+
+    /// The same entry, in the stage called `stage` for `age_ms` milliseconds.
+    #[must_use]
+    pub fn with_stage(mut self, stage: impl Into<String>, age_ms: u64) -> Self {
+        self.stage = Some((stage.into(), age_ms));
+        self
+    }
+
+    /// The stage the module is in, when it is in one for long enough to be reported.
+    #[must_use]
+    pub fn stage(&self) -> Option<&str> {
+        self.stage.as_ref().map(|(name, _)| name.as_str())
+    }
+
+    /// Milliseconds the module has been in that stage.
+    #[must_use]
+    pub fn stage_age_ms(&self) -> Option<u64> {
+        self.stage.as_ref().map(|(_, age)| *age)
     }
 
     /// The same entry, `since_ms` milliseconds old.

@@ -3,7 +3,9 @@
 use crate::domain::{ControlCommand, ControlRequest, ErrorCode, ErrorReply, MAX_LINE_BYTES, Reply};
 use crate::instances::Answer;
 use crate::messages::{ControlEvent, Request, decode_message, encode_reply_to};
+use crate::stats::StatsSource;
 use std::ops::ControlFlow;
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
@@ -36,10 +38,11 @@ enum Line {
 }
 
 /// Where a connection sends the commands it reads and gets the events of its subscription.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub(super) struct Channels {
     requests: mpsc::Sender<ControlRequest>,
     events: broadcast::Sender<ControlEvent>,
+    stats: Option<Arc<dyn StatsSource>>,
 }
 
 impl Channels {
@@ -48,7 +51,18 @@ impl Channels {
         requests: mpsc::Sender<ControlRequest>,
         events: broadcast::Sender<ControlEvent>,
     ) -> Self {
-        Self { requests, events }
+        Self {
+            requests,
+            events,
+            stats: None,
+        }
+    }
+
+    /// The same channels, answering `module.stats` from `stats` on the connection's own task
+    /// instead of queueing it for the bar.
+    pub(super) fn with_stats(mut self, stats: Arc<dyn StatsSource>) -> Self {
+        self.stats = Some(stats);
+        self
     }
 }
 
@@ -137,6 +151,15 @@ impl Conversation {
 
     /// Hands `command` to the bar and waits for its answer.
     async fn ask(&self, command: ControlCommand) -> Reply {
+        if let (ControlCommand::ModuleStats(name), Some(stats)) = (&command, &self.channels.stats) {
+            return stats.stats(name.as_deref());
+        }
+        self.forward(command).await
+    }
+
+    /// Queues `command` for the bar and waits for its answer, which is `busy` when the queue is
+    /// full or the bar does not answer in time.
+    async fn forward(&self, command: ControlCommand) -> Reply {
         let (reply_tx, reply_rx) = oneshot::channel();
         self.channels
             .requests

@@ -102,6 +102,8 @@ pub(super) struct CrankyApp<
     panic_rx: Option<mpsc::UnboundedReceiver<cranky_module_runtime::ports::ModulePanic>>,
     /// The modules a copy of which panicked since its last reload, which the stats list as dead.
     dead: std::collections::HashSet<cranky_module_runtime::domain::stats::StatsKey>,
+    /// What answers `module.stats` from the control socket's own thread.
+    stats_view: Arc<stats::StatsView>,
 }
 
 /// The receiving ends of the three channels module actors send through: the
@@ -189,6 +191,7 @@ impl<
         let read_model = Self::read_model_of(&registry, config);
 
         let mut app = Self {
+            stats_view: Arc::new(stats::StatsView::from_handles(deps.handles())),
             deps,
             read_model,
             display_rx: channels.modules.display,
@@ -206,6 +209,7 @@ impl<
             dead: std::collections::HashSet::new(),
         };
         app.layout_senders = app.registry.spawn_all(&app.deps);
+        app.publish_stats_view();
         Ok(app)
     }
 

@@ -3,10 +3,11 @@ use super::pass::{PassEnd, PassTimings};
 use super::rows::MonitorStats;
 use super::script_error::ScriptErrorKind;
 use super::segment::Segment;
+use super::stage::{Marker, Stage, StageGuard};
 use cranky_events::signals::SignalKind;
 use cranky_primitives::MonitorId;
 use std::collections::HashMap;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 /// The numbers of every copy of one module name, summed, one row per output.
@@ -19,6 +20,7 @@ pub struct ModuleStats {
     rows: Mutex<HashMap<MonitorId, MonitorStats>>,
     refreshes: Mutex<HashMap<SignalKind, u64>>,
     script_errors: Mutex<[u64; 4]>,
+    stage: Mutex<Option<Marker>>,
 }
 
 impl Default for ModuleStats {
@@ -36,6 +38,7 @@ impl ModuleStats {
             rows: Mutex::new(HashMap::new()),
             refreshes: Mutex::new(HashMap::new()),
             script_errors: Mutex::new([0; 4]),
+            stage: Mutex::new(None),
         }
     }
 
@@ -43,6 +46,27 @@ impl ModuleStats {
     #[must_use]
     pub const fn since(&self) -> Instant {
         self.since
+    }
+
+    /// Marks the module as in `stage` until the guard is dropped. The lock is held for the swap
+    /// alone, never while the stage runs.
+    pub fn enter(self: &Arc<Self>, stage: Stage) -> StageGuard {
+        let previous = self
+            .stage
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .replace((stage, Instant::now()));
+        StageGuard::new(Arc::clone(self), previous)
+    }
+
+    /// The stage the module is in and when it began, or `None` between stages.
+    #[must_use]
+    pub fn in_stage(&self) -> Option<(Stage, Instant)> {
+        *self.stage.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(super) fn set_marker(&self, marker: Option<Marker>) {
+        *self.stage.lock().unwrap_or_else(PoisonError::into_inner) = marker;
     }
 
     /// An owned copy of the rows, consistent with each other.

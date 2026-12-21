@@ -30,7 +30,7 @@ const PRIVATE_FILE_MODE: u32 = 0o600;
 /// connections and replaces it.
 #[derive(Debug)]
 pub struct ControlEndpoint {
-    pub(super) listener: UnixListener,
+    listener: StdListener,
     paths: ControlPaths,
     _lock: File,
 }
@@ -98,12 +98,12 @@ fn remove_stale(paths: &ControlPaths) -> Result<(), EndpointError> {
 }
 
 /// Binds the socket, readable and writable by the user only.
-fn listen(paths: &ControlPaths) -> Result<UnixListener, EndpointError> {
+fn listen(paths: &ControlPaths) -> Result<StdListener, EndpointError> {
     let bound = StdListener::bind(paths.socket())
         .and_then(|listener| {
             fs::set_permissions(paths.socket(), Permissions::from_mode(PRIVATE_FILE_MODE))?;
             listener.set_nonblocking(true)?;
-            UnixListener::from_std(listener)
+            Ok(listener)
         })
         .map_err(|source| bind_error(paths, source));
     if bound.is_err() {
@@ -145,12 +145,18 @@ impl ControlEndpoint {
     ///
     /// The task owns the endpoint, so the socket and the lock go when the task ends or the
     /// runtime shuts down. Must run inside the Tokio runtime.
+    #[must_use]
     pub fn serve(
         self,
         requests: mpsc::Sender<ControlRequest>,
         events: broadcast::Sender<ControlEvent>,
     ) -> JoinHandle<()> {
-        tokio::spawn(accept_loop(self, requests, events))
+        tokio::spawn(accept_loop(self, Channels::new(requests, events)))
+    }
+
+    /// The listener, for the runtime that accepts on it; this one is a duplicate of the socket.
+    pub(super) fn tokio_listener(&self) -> std::io::Result<UnixListener> {
+        UnixListener::from_std(self.listener.try_clone()?)
     }
 }
 
@@ -172,17 +178,20 @@ impl Clients {
 }
 
 /// Accepts connections for as long as the endpoint lives.
-async fn accept_loop(
-    endpoint: ControlEndpoint,
-    requests: mpsc::Sender<ControlRequest>,
-    events: broadcast::Sender<ControlEvent>,
-) {
+pub(super) async fn accept_loop(endpoint: ControlEndpoint, channels: Channels) {
+    let listener = match endpoint.tokio_listener() {
+        Ok(listener) => listener,
+        Err(error) => {
+            log_accept_failed(&error);
+            return;
+        }
+    };
     let clients = Clients {
-        channels: Channels::new(requests, events),
+        channels,
         slots: Arc::new(Semaphore::new(MAX_CONNECTIONS)),
     };
     loop {
-        match endpoint.listener.accept().await {
+        match listener.accept().await {
             Ok((stream, _address)) => clients.admit(stream),
             Err(error) => {
                 log_accept_failed(&error);
