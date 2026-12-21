@@ -55,6 +55,17 @@ impl RunningApp {
             .context("run a cranky command")
     }
 
+    /// Runs `cranky <args>` as [`RunningApp::command`] does and returns everything it ended with:
+    /// its status and what it printed on stdout and stderr.
+    pub(crate) async fn output(&self, args: &[&str]) -> Outcome<std::process::Output> {
+        Command::new(env!("CARGO_BIN_EXE_cranky"))
+            .args(args)
+            .stdin(Stdio::null())
+            .output()
+            .await
+            .context("run a cranky command and capture its output")
+    }
+
     /// Waits until a screenshot no longer shows the app's bar: it is unmapped.
     pub(crate) async fn until_bar_is_gone(&mut self, colour: Rgb, height: usize) -> Outcome {
         within(

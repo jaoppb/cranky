@@ -8,6 +8,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Added
 
+- `cranky module stats [<module>] [--json]` asks the running bar for the render counters of its modules: renders, skipped renders, the time of each stage (`script`, `diff`, `layout`, `paint`) and the age of the last render, slowest first, with the modules a config reload dropped listed last as `unloaded`. `--json` adds per-output rows, the child stages, the maximum of each stage and the refreshes per signal. Over the control socket it is `module.stats`; a reply too long for the 64 KiB line limit is the error `reply_too_large`, which asks for a module name (#398).
 - The bar stops cleanly on SIGTERM, SIGINT and SIGHUP (SIGHUP unless the bar inherited it ignored, as under `nohup`): it flushes its log, writes `Received SIGTERM, stopping.` and `Cranky stopped.`, and exits with status 0. A bar a script has frozen is ended by SIGKILL 3 seconds after the first signal, or at once by a second signal sent 500 ms or more after the first, so `pkill`, `systemctl stop` and Ctrl-C still end it (#395).
 - With `RUST_LOG=cranky=debug`, every render pass of a module logs one line with its module, its output and the time of each stage it ran (`script_us`, `diff_us`, `layout_us`, `paint_us`): four, three when nothing was painted, two when the render was skipped. The default level logs nothing new (#397).
 

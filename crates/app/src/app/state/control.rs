@@ -65,6 +65,9 @@ impl<
             ControlCommand::ModuleInstances => {
                 let _ = reply.send(Ok(Answer::Instances(self.module_instances())));
             }
+            ControlCommand::ModuleStats(name) => {
+                let _ = reply.send(self.module_stats(name.as_deref()));
+            }
             ControlCommand::Bar(verb, selector) => {
                 let planned = self.plan_bars(*verb, selector);
                 answer(reply, &planned);
@@ -115,7 +118,7 @@ impl<
     }
 
     /// The outputs Wayland announced, sorted so a plan does not depend on the map order.
-    fn known_outputs(&self) -> Vec<MonitorId> {
+    pub(super) fn known_outputs(&self) -> Vec<MonitorId> {
         let mut outputs: Vec<MonitorId> = self
             .hub()
             .monitor_scales_rx()
@@ -167,7 +170,9 @@ impl<
     /// The system commands that carry out `command`, or the reason it names nothing loaded.
     fn plan_control(&self, command: &ControlCommand) -> Result<Vec<SystemCommand>, ErrorReply> {
         match command {
-            ControlCommand::ModuleInstances | ControlCommand::Bar(..) => Ok(Vec::new()),
+            ControlCommand::ModuleInstances
+            | ControlCommand::ModuleStats(_)
+            | ControlCommand::Bar(..) => Ok(Vec::new()),
             ControlCommand::ModuleReload(None) => Ok(self.reload_every_module_commands()),
             ControlCommand::ModuleReload(Some(name)) => self.reload_module_commands(name),
             ControlCommand::StyleReload(None) => self.reload_style_commands(BASE_SHEET),

@@ -275,6 +275,28 @@ fn test_apply_puts_the_assets_dir_into_the_environment() {
 }
 
 #[test]
+fn test_module_stats_parses_with_and_without_a_name_and_json() {
+    let stats = |name: Option<&str>, format| Command::Stats(name.map(str::to_owned), format);
+    assert_eq!(
+        parse(&["module", "stats"]).command(),
+        &stats(None, inspect::Format::Text)
+    );
+    assert_eq!(
+        parse(&["module", "stats", "clock"]).command(),
+        &stats(Some("clock"), inspect::Format::Text)
+    );
+    assert_eq!(
+        parse(&["module", "stats", "--json"]).command(),
+        &stats(None, inspect::Format::Json)
+    );
+    assert_eq!(
+        parse(&["module", "stats", "clock", "--json"]).command(),
+        &stats(Some("clock"), inspect::Format::Json)
+    );
+    assert_eq!(usage_error(&["module", "stats", "a", "b"]).exit_code(), 2);
+}
+
+#[test]
 fn test_module_instances_parses_with_and_without_json_and_module_list_stays_the_catalogue() {
     assert_eq!(
         parse(&["module", "instances"]).command(),

@@ -40,6 +40,27 @@ function render(monitor)
 end
 "#;
 
+/// The script of a bar that hosts the `slow` module below.
+const SLOW_ROOT_SCRIPT: &str = r#"function init() end
+function metadata() return { subscriptions = {}, styles = { "probe" } } end
+function refresh() end
+function render(monitor)
+	return ui.flex({ class = "root", children = { ui.module("slow") } })
+end
+"#;
+
+/// A module whose `render` spends 50 ms of the thread of the bar, busy: `sys.exec` only spawns a
+/// process and does not wait for it.
+const SLOW_SCRIPT: &str = r#"function init() end
+function metadata() return { subscriptions = {}, styles = { "probe" } } end
+function refresh() end
+function render(monitor)
+	local stop = os.clock() + 0.05
+	while os.clock() < stop do end
+	return ui.flex({ class = "item", children = {} })
+end
+"#;
+
 /// A throwaway `XDG_CONFIG_HOME` holding the probe module, inside the sandbox's runtime directory
 /// and so removed with it.
 #[derive(Debug)]
@@ -52,6 +73,16 @@ impl ConfigDir {
     pub(crate) fn create(colour: Rgb, height: u32) -> Outcome<Self> {
         let toml = format!("[bar.main]\nmodule = \"{PROBE}\"\nsize = {height}\n");
         Self::write(colour, &toml, SCRIPT)
+    }
+
+    /// Writes a configuration whose bar is `height` pixels tall and `colour`, and whose root
+    /// embeds the module `slow`, which takes 50 ms to render.
+    pub(crate) fn create_with_slow_child(colour: Rgb, height: u32) -> Outcome<Self> {
+        let toml = format!("[bar.main]\nmodule = \"{PROBE}\"\nsize = {height}\n");
+        let config = Self::write(colour, &toml, SLOW_ROOT_SCRIPT)?;
+        std::fs::write(config.cranky_dir().join("modules/slow.lua"), SLOW_SCRIPT)
+            .context("write modules/slow.lua")?;
+        Ok(config)
     }
 
     /// Writes a configuration whose only module freezes the bar in `render`, after logging

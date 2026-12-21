@@ -20,6 +20,9 @@ pub enum ControlCommand {
     StyleReload(Option<String>),
     /// `cranky module instances`; answered with the instances the bar runs.
     ModuleInstances,
+    /// `cranky module stats [<name>]`; answered with the counters of the modules called `name`,
+    /// or of every module when there is none.
+    ModuleStats(Option<String>),
     /// `cranky bar hide|show|toggle [<name>...] [--monitor <output>]...`.
     Bar(BarVerb, BarSelector),
 }
@@ -84,6 +87,7 @@ impl ControlCommand {
             Self::ModuleReload(_) => "module.reload",
             Self::StyleReload(_) => "style.reload",
             Self::ModuleInstances => "module.instances",
+            Self::ModuleStats(_) => "module.stats",
             Self::Bar(BarVerb::Hide, _) => "bar.hide",
             Self::Bar(BarVerb::Show, _) => "bar.show",
             Self::Bar(BarVerb::Toggle, _) => "bar.toggle",
@@ -102,6 +106,7 @@ impl ControlCommand {
             "module.reload" => Some(Self::ModuleReload(name)),
             "style.reload" => Some(Self::StyleReload(name)),
             "module.instances" => Some(Self::ModuleInstances),
+            "module.stats" => Some(Self::ModuleStats(name)),
             _ => None,
         }
     }
@@ -110,7 +115,9 @@ impl ControlCommand {
     #[must_use]
     pub fn name(&self) -> Option<&str> {
         match self {
-            Self::ModuleReload(name) | Self::StyleReload(name) => name.as_deref(),
+            Self::ModuleReload(name) | Self::StyleReload(name) | Self::ModuleStats(name) => {
+                name.as_deref()
+            }
             Self::ModuleInstances | Self::Bar(..) => None,
         }
     }
@@ -166,6 +173,8 @@ pub enum ErrorCode {
     UnknownMonitor,
     /// The system command queue is full, or the bar is shutting down.
     Busy,
+    /// The answer does not fit in one reply line.
+    ReplyTooLarge,
 }
 
 impl ErrorCode {
@@ -181,6 +190,7 @@ impl ErrorCode {
             Self::UnknownBar => "unknown_bar",
             Self::UnknownMonitor => "unknown_monitor",
             Self::Busy => "busy",
+            Self::ReplyTooLarge => "reply_too_large",
         }
     }
 }
@@ -589,5 +599,42 @@ mod wire_tests {
         assert_eq!(decode_reply(b"hello"), None);
         assert_eq!(decode_reply(br#"{"ok":false}"#), None);
         assert_eq!(decode_reply(br#"{"nope":1}"#), None);
+    }
+}
+
+#[cfg(test)]
+mod stats_command_tests {
+    use super::*;
+
+    #[test]
+    fn test_the_stats_command_round_trips_with_and_without_a_name() {
+        for command in [
+            ControlCommand::ModuleStats(None),
+            ControlCommand::ModuleStats(Some("clock".to_owned())),
+        ] {
+            let line = encode_request(&command);
+            assert_eq!(decode_request(line.trim_end().as_bytes()), Ok(command));
+        }
+    }
+
+    #[test]
+    fn test_the_stats_command_has_the_documented_wire_shape() {
+        let command = ControlCommand::ModuleStats(Some("clock".to_owned()));
+        let value: Value = serde_json::from_str(&encode_request(&command)).unwrap();
+        assert_eq!(
+            value,
+            json!({"v": 1, "cmd": "module.stats", "args": {"name": "clock"}})
+        );
+        assert_eq!(command.wire_name(), "module.stats");
+        assert_eq!(command.name(), Some("clock"));
+        assert_eq!(ControlCommand::ModuleStats(None).name(), None);
+    }
+
+    #[test]
+    fn test_the_too_large_error_goes_by_its_wire_name() {
+        let reply: Reply = Err(ErrorReply::new(ErrorCode::ReplyTooLarge, "too big"));
+        let line = encode_reply(&reply);
+        assert!(line.contains("\"reply_too_large\""), "{line}");
+        assert_eq!(decode_reply(line.as_bytes()), Some(reply));
     }
 }
