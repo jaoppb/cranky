@@ -32,6 +32,10 @@ const FULL_CONFIG: &str = r#"
 
     [popup]
     behavior = "per_monitor"
+
+    [stats]
+    record = true
+    interval_secs = 30
 "#;
 
 struct AnyFamily;
@@ -121,6 +125,25 @@ fn config_dto_carries_the_metrics_tooltip_and_popup_tables_into_the_domain() {
         config.popup().behavior(),
         crate::domain::PopupBehavior::PerMonitor
     );
+}
+
+#[test]
+fn config_dto_carries_the_stats_table_into_the_domain() {
+    let config = parse_config(FULL_CONFIG).unwrap();
+    assert_eq!(config.stats().record(), crate::domain::Recording::Enabled);
+    assert_eq!(config.stats().interval_secs().secs(), 30);
+
+    let absent = parse_config("").unwrap();
+    assert_eq!(absent.stats().record(), crate::domain::Recording::Disabled);
+    assert_eq!(absent.stats().interval_secs().secs(), 60);
+}
+
+#[test]
+fn config_dto_refuses_a_stats_interval_out_of_bounds() {
+    let error = parse_config("[stats]\ninterval_secs = 5")
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("stats.interval_secs"), "{error}");
 }
 
 #[test]
