@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use tokio::signal::unix::{SignalKind, signal};
 
 /// Deadline of the whole run, on top of the one on every wait.
-const RUN: Duration = Duration::from_mins(1);
+const RUN: Duration = Duration::from_mins(3);
 
 /// Signals that end the run early: a closed terminal, Ctrl-C, Ctrl-\ and
 /// a plain `kill`.

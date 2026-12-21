@@ -259,3 +259,53 @@ fn a_tooltip_on_a_composited_module_uses_the_bar_local_pointer_position() {
     // Already bar-local: the module's origin is not added a second time.
     assert_eq!((anchor.anchor_x, anchor.anchor_y), (35, 24));
 }
+
+#[test]
+fn a_composite_bar_shown_again_attaches_its_last_committed_frame() {
+    use crate::adapters::wayland::tests::bar_slide::ATTACH;
+    use crate::adapters::wayland::types::Resume;
+    let fake = Fake::new();
+    let mut state = with_composite_bar(&fake);
+    for cmd in [root(BASE), module(2, GREEN), module(2, BLUE)] {
+        handle(&fake, &mut state, &cmd);
+    }
+    let front = id(state.bars[0].shm_buffer.front_buffer());
+    fake.requests();
+    state.bars[0].resume = Resume::LastFrame;
+
+    state.attach_held_frames(0, &fake.queue_handle);
+
+    let requests = fake.requests();
+    let attached: Vec<u32> = sent(&requests, id(&state.bars[0].surface), ATTACH)
+        .iter()
+        .map(|request| request.arg)
+        .collect();
+    assert_eq!(attached, vec![front]);
+    let bytes = state.bars[0].shm_buffer.mmap_mut().to_vec();
+    assert_eq!(
+        bytes,
+        blend(Some((2, GREEN))),
+        "the other slot is one commit behind"
+    );
+}
+
+#[test]
+fn a_module_frame_held_while_the_bar_is_hidden_is_composed_once_it_is_shown() {
+    use cranky_config::domain::Visibility;
+    let fake = Fake::new();
+    let mut state = with_composite_bar(&fake);
+    handle(&fake, &mut state, &root(BASE));
+    state.bars[0].visibility = Visibility::Hidden;
+    fake.requests();
+
+    handle(&fake, &mut state, &module(2, GREEN));
+    let while_hidden = commits(&state, &fake.requests());
+    state.bars[0].visibility = Visibility::Shown;
+    state.attach_held_frames(0, &fake.queue_handle);
+
+    assert_eq!(while_hidden, 0, "nothing is committed to a hidden bar");
+    assert_eq!(
+        committed_bytes(&mut state.bars[0].shm_buffer),
+        blend(Some((2, GREEN)))
+    );
+}

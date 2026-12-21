@@ -202,7 +202,8 @@ impl Screenshot {
             .unwrap_or(Ok(true))
     }
 
-    fn pixel(&self, x: usize, y: usize) -> Option<Rgb> {
+    /// The colour of the pixel at `x`, `y`, `None` outside the screenshot.
+    pub(crate) fn pixel(&self, x: usize, y: usize) -> Option<Rgb> {
         let start = y.checked_mul(self.width)?.checked_add(x)?.checked_mul(3)?;
         let end = start.checked_add(3)?;
         self.pixels.get(start..end)?.try_into().ok()
