@@ -1,10 +1,9 @@
-//! Turns the `[bar.<name>]` tables into the domain bars, logging what a load changes or ignores.
+//! Turns the `[bar.<name>]` tables into the domain bars.
 use std::collections::BTreeMap;
 
 use serde::de::IgnoredAny;
-use tracing::info;
 
-use crate::domain::{AnimationConfig, BarConfigError, BarName, BarsConfig};
+use crate::domain::{AnimationConfig, BarConfigError, BarsConfig};
 use cranky_primitives::ModuleOptions;
 
 use super::bar::BarConfigDto;
@@ -51,26 +50,7 @@ fn declared_bars(
     if !errors.is_empty() {
         return Err(errors);
     }
-    let bars = BarsConfig::new(valid);
-    for bar in bars.iter() {
-        log_if_not_drawn(bar.name(), bars.running().name());
-    }
-    Ok(bars)
-}
-
-/// Logs that bar `name` is not drawn, when it is not the `running` one.
-fn log_if_not_drawn(name: &BarName, running: &BarName) {
-    if name != running {
-        log_not_drawn(name, running);
-    }
-}
-
-/// Logs that bar `name` is parsed and validated but not drawn, as only `running` is yet.
-///
-/// Out of line to keep its caller under `cognitive_complexity`.
-fn log_not_drawn(name: &BarName, running: &BarName) {
-    let (name, running) = (name.as_str(), running.as_str());
-    info!("bar \"{name}\" is parsed but not drawn yet: only bar \"{running}\" is");
+    Ok(BarsConfig::new(valid))
 }
 
 /// The error of the top-level `[animation]` table, when it has one.

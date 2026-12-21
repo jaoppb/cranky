@@ -437,16 +437,12 @@ fn test_no_key_of_a_bar_is_logged_as_having_no_effect() {
 }
 
 #[test]
-fn test_a_bar_that_is_not_the_running_one_is_logged_as_not_drawn() {
+fn test_no_bar_is_logged_as_not_drawn() {
     let logs = capture_logs(|| {
-        load("[bar.main]\n[bar.side]\n").unwrap();
+        load("[bar.main]\n[bar.side]\nedge = \"left\"\n").unwrap();
     });
 
-    assert!(
-        logs.contains("bar \"side\" is parsed but not drawn yet"),
-        "{logs}"
-    );
-    assert!(!logs.contains("bar \"main\" is parsed"), "{logs}");
+    assert!(!logs.contains("not drawn"), "{logs}");
 }
 
 #[test]
