@@ -17,7 +17,8 @@ What it shows:
 - `[bar.drawer]` with `visible = false`, `exclusive = false`, `layer = "overlay"` and
   `size = "auto"`, and a `slide_fade` animation;
 - no `keyboard` key (so `"none"`) with `dismiss = ["click_outside"]`: the drawer leaves the keyboard
-  with the focused window and a click outside it hides it. For a drawer that closes on Escape, set
+  with the focused window and a click outside it hides it; the top bar keeps its clicks while it is
+  open, and `dismiss = ["click_outside", "click_other_bar"]` would also hide it on a click there. For a drawer that closes on Escape, set
   `keyboard = "exclusive"` and `dismiss = ["escape", "click_outside"]`; it then takes every key while
   shown;
 - `ui.action.bar("toggle", "drawer")` on the button, and `signals.bars` to paint it pressed while the

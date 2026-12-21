@@ -9,7 +9,7 @@ use std::os::fd::AsFd;
 use std::time::Instant;
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::wl_keyboard::{KeyState, KeymapFormat};
-use wayland_client::protocol::wl_pointer::ButtonState;
+use wayland_client::protocol::wl_pointer::{Axis, ButtonState};
 use wayland_client::protocol::wl_registry::WlRegistry;
 use wayland_client::protocol::wl_seat::WlSeat;
 use wayland_client::{Connection, EventQueue};
@@ -113,6 +113,13 @@ impl Devices {
             self.pointer.button(self.now(), BUTTON_LEFT, state);
             self.pointer.frame();
         }
+        self.settle()
+    }
+
+    /// Scrolls the wheel down one notch where the pointer is.
+    pub(crate) fn scroll(&mut self) -> Outcome {
+        self.pointer.axis(self.now(), Axis::VerticalScroll, 10.0);
+        self.pointer.frame();
         self.settle()
     }
 

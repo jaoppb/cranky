@@ -7,6 +7,7 @@
 mod bars;
 mod drawer;
 mod instance;
+mod other_bars;
 mod shutdown;
 mod stats;
 
@@ -46,6 +47,7 @@ pub(crate) fn cases() -> Vec<Case> {
     ];
     cases.extend(drawer::cases());
     cases.extend(bars::cases());
+    cases.extend(other_bars::cases());
     cases.extend(instance::cases());
     cases.extend(shutdown::cases());
     cases.extend(stats::cases());
@@ -113,7 +115,7 @@ async fn shown_by(app: &mut RunningApp, args: &[&str]) -> Outcome {
     app.until_bar_shows(PROBE, probe_height()?).await
 }
 
-async fn accepted(app: &RunningApp, args: &[&str]) -> Outcome {
+pub(super) async fn accepted(app: &RunningApp, args: &[&str]) -> Outcome {
     let status = app.command(args).await?;
     ensure(
         || status.success(),
@@ -121,11 +123,11 @@ async fn accepted(app: &RunningApp, args: &[&str]) -> Outcome {
     )
 }
 
-fn probe_height() -> Outcome<usize> {
+pub(super) fn probe_height() -> Outcome<usize> {
     usize::try_from(PROBE_HEIGHT).map_err(|_| crate::support::Failure::new("height"))
 }
 
-async fn file_exists(path: &Path) {
+pub(super) async fn file_exists(path: &Path) {
     while !path.exists() {
         tokio::time::sleep(LOOK).await;
     }

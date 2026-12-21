@@ -188,8 +188,8 @@ pub(crate) struct WaylandBar {
     /// The size last asked of the compositor that its configure has not confirmed, a zero axis
     /// being one the compositor sizes; a newer resize replaces it.
     pub(super) pending_resize: Option<Size>,
-    /// The surface that takes a press outside the bar; none when neither the bar nor a rule of it
-    /// lists `click_outside`, or the compositor has no `wp_viewporter`.
+    /// The surface that takes a press outside the bar, mapped only while the bar lists
+    /// `click_outside`; none when the compositor has no `wp_viewporter`.
     pub(super) backdrop: Option<Backdrop>,
     /// The bar's own alpha object and whether a dropped fade was reported.
     pub(super) fade: BarFade,

@@ -2,6 +2,11 @@
 //! output, as large as the output, mapped while the bar is shown and unmapped the moment a hide
 //! starts, before any slide, so an animation neither moves nor delays it.
 //!
+//! Every backdrop of an output is created before any bar's layer surface and is on `top` for a bar
+//! on `top` or `overlay`, so the compositor stacks it under every bar there (`backdrop_layer`): a
+//! press on another cranky bar lands on that bar, and only a press that reaches no bar of ours
+//! reaches the backdrop.
+//!
 //! Seams for what builds on it: `bar_dismiss::dismiss_bar` decides what a press on it does, and
 //! `show_bar` / `hide_bar` are the only places that map and unmap it.
 
@@ -27,13 +32,25 @@ use wayland_protocols_wlr::layer_shell::v1::client::{
     zwlr_layer_surface_v1::{Anchor, KeyboardInteractivity, ZwlrLayerSurfaceV1},
 };
 
-/// Whether a bar needs a backdrop: it, or a rule of it, lists `click_outside` in `dismiss`.
+/// Whether a bar's backdrop is ever mapped: the bar, or a rule of it, lists `click_outside` in
+/// `dismiss`. Every bar gets a backdrop to keep it under the bars, so this only says whether a
+/// missing one is worth a warning.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum BackdropNeed {
-    /// Nothing ever dismisses the bar by a press outside it.
+    /// Nothing ever dismisses the bar by a press outside it; its backdrop stays unmapped.
     None,
     /// The bar or one of its rules lists `click_outside`.
     Wanted,
+}
+
+/// The layer the backdrop of a bar on `bar_layer` is on: `top` for a bar on `top` or `overlay`, so
+/// it sits under the bars of both, and the bar's own layer for `bottom` and `background`, which it
+/// then covers like any surface above them.
+pub(super) const fn backdrop_layer(bar_layer: Layer) -> Layer {
+    match bar_layer {
+        Layer::Top | Layer::Overlay => Layer::Top,
+        other => other,
+    }
 }
 
 /// What a backdrop is opened from.
@@ -195,10 +212,10 @@ impl Backdrop {
 }
 
 impl WaylandBar {
-    /// Moves the bar's backdrop, if it has one, to `layer`.
-    pub(super) fn move_backdrop_to(&self, layer: Layer) {
+    /// Moves the bar's backdrop, if it has one, to the layer a bar on `bar_layer` gets.
+    pub(super) fn move_backdrop_to(&self, bar_layer: Layer) {
         if let Some(backdrop) = &self.backdrop {
-            backdrop.move_to_layer(layer);
+            backdrop.move_to_layer(backdrop_layer(bar_layer));
         }
     }
 }

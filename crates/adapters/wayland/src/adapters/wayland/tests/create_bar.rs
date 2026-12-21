@@ -150,7 +150,9 @@ fn open(fake: &Fake, bars: Vec<BarConfig>) -> (Vec<(u16, [u32; 4])>, u32) {
     let layer = requests
         .iter()
         .find(|request| {
-            request.object == fake.layer_shell_id() && request.opcode == GET_LAYER_SURFACE
+            request.object == fake.layer_shell_id()
+                && request.opcode == GET_LAYER_SURFACE
+                && request.arg == layer_surface
         })
         .map(|request| request.args[3])
         .expect("get_layer_surface");

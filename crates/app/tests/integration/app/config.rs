@@ -17,6 +17,28 @@ function render(monitor)
 end
 "#;
 
+/// The script of the top bar of `create_with_drawer`: a click and a scroll each create a marker.
+const SCROLL_SCRIPT: &str = r#"function init() end
+function scrolled(ctx) sys.exec("touch {scrolled}") end
+function metadata() return { subscriptions = {}, styles = { "probe" } } end
+function refresh() end
+function render(monitor)
+	return ui.flex({ class = "root", children = { ui.flex({ class = "item", on_click = ui.action.exec("touch {marker}"), on_scroll = ui.action.call("scrolled"), children = {} }) } })
+end
+"#;
+
+/// The script of the drawer of `create_with_drawer`: a plain panel.
+const PANEL_SCRIPT: &str = r#"function init() end
+function metadata() return { subscriptions = {}, styles = { "panel" } } end
+function refresh() end
+function render(monitor)
+	return ui.flex({ class = "root", children = {} })
+end
+"#;
+
+/// The colour of the top bar of `create_with_drawer` while the pointer is over it.
+pub(crate) const HOVER: Rgb = [0x00, 0xff, 0x00];
+
 /// What the frozen probe logs from `render` before it stops answering.
 pub(crate) const FROZEN_MARKER: &str = "the probe is about to freeze";
 
@@ -123,6 +145,79 @@ impl ConfigDir {
             "[bar.main]\nmodule = \"{PROBE}\"\nsize = {height}\ndismiss = [\"click_outside\"]\n"
         );
         Self::write(colour, &toml, SCRIPT)
+    }
+
+    /// Writes a configuration of two bars: `main`, `height` pixels tall and `colour` across the top,
+    /// whose click creates the marker, and `drawer`, hidden until shown, on the right edge over the
+    /// windows, `panel` coloured, listing `dismiss` (the names of the triggers).
+    pub(crate) fn create_with_drawer(
+        (colour, height): (Rgb, u32),
+        panel: Rgb,
+        dismiss: &[&str],
+    ) -> Outcome<Self> {
+        let listed: Vec<String> = dismiss.iter().map(|name| format!("\"{name}\"")).collect();
+        let toml = format!(
+            "[bar.main]\nmodule = \"{PROBE}\"\nsize = {height}\n\n\
+             [bar.drawer]\nmodule = \"panel\"\nedge = \"right\"\nsize = 200\n\
+             margin = {{ top = {height}, right = 8, bottom = 8, left = 0 }}\n\
+             layer = \"overlay\"\nexclusive = false\nvisible = false\ndismiss = [{}]\n",
+            listed.join(", ")
+        );
+        let scrolled = Self::write(colour, &toml, SCROLL_SCRIPT)?;
+        let config = scrolled.with_scroll_marker(colour)?;
+        let [red, green, blue] = panel;
+        let style = format!(
+            ".root {{ width: 100%; height: 100%; background-color: #{red:02x}{green:02x}{blue:02x}; }}\n"
+        );
+        let script = PANEL_SCRIPT;
+        for (file, content) in [("modules/panel.lua", script), ("styles/panel.css", &style)] {
+            std::fs::write(config.cranky_dir().join(file), content)
+                .context(&format!("write {file}"))?;
+        }
+        Ok(config)
+    }
+
+    /// Points the `{scrolled}` of the probe's script at `scrolled_marker` and gives the probe a hover
+    /// style, `HOVER`.
+    fn with_scroll_marker(self, colour: Rgb) -> Outcome<Self> {
+        let path = self.cranky_dir().join("modules/probe.lua");
+        let script = std::fs::read_to_string(&path).context("read probe.lua")?;
+        let marker = self.scrolled_marker().to_string_lossy().into_owned();
+        std::fs::write(&path, script.replace("{scrolled}", &marker)).context("write probe.lua")?;
+        let style = self.cranky_dir().join("styles/probe.css");
+        let css = std::fs::read_to_string(&style).context("read probe.css")?;
+        let [red, green, blue] = HOVER;
+        let [base_red, base_green, base_blue] = colour;
+        let css = format!(
+            "{css}.item {{ width: 100%; height: 100%; background-color: #{base_red:02x}{base_green:02x}{base_blue:02x}; }}\n\
+             .item:hover {{ background-color: #{red:02x}{green:02x}{blue:02x}; }}\n"
+        );
+        std::fs::write(&style, css).context("write probe.css")?;
+        Ok(self)
+    }
+
+    /// The file the probe's scroll action creates.
+    pub(crate) fn scrolled_marker(&self) -> PathBuf {
+        self.home.join("scrolled")
+    }
+
+    /// Copies the example drawer of `language` with the drawer's `dismiss` replaced by `dismiss`.
+    pub(crate) fn from_example_dismissing(language: &str, dismiss: &str) -> Outcome<Self> {
+        let config = Self::from_example(language)?;
+        let path = config.cranky_dir().join("config.toml");
+        let text = std::fs::read_to_string(&path).context("read config.toml")?;
+        let original = "dismiss = [\"click_outside\"]";
+        if !text.contains(original) {
+            return Err(crate::support::Failure::new(
+                "the example's dismiss changed",
+            ));
+        }
+        std::fs::write(
+            &path,
+            text.replace(original, &format!("dismiss = [{dismiss}]")),
+        )
+        .context("write config.toml")?;
+        Ok(config)
     }
 
     /// Writes a configuration whose bar, `height` pixels tall and `colour`, fades when it is shown

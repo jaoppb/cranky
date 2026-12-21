@@ -50,8 +50,10 @@ pub enum KeyboardMode {
 pub enum DismissTrigger {
     /// The Escape key.
     Escape,
-    /// A pointer press outside the bar, on its output.
+    /// A pointer press outside the bar, on its output, that reaches no cranky bar.
     ClickOutside,
+    /// A pointer press on another cranky bar of the bar's output, which still gets the press.
+    ClickOtherBar,
 }
 
 /// Whether a bar reserves its space on the output.

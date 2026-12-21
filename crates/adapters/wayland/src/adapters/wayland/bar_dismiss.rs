@@ -66,7 +66,7 @@ pub(super) fn press_outside(state: &mut WaylandState, index: usize) -> DismissOu
 }
 
 /// The index of the bar `focus` belongs to: its own surface, or a popup or panel it owns.
-fn owning_bar(state: &WaylandState, focus: &WlSurface) -> Option<usize> {
+pub(super) fn owning_bar(state: &WaylandState, focus: &WlSurface) -> Option<usize> {
     if let Some(index) = state.bars.iter().position(|bar| &bar.surface == focus) {
         return Some(index);
     }
@@ -79,7 +79,7 @@ fn owning_bar(state: &WaylandState, focus: &WlSurface) -> Option<usize> {
 
 /// Closes the popups of the bar at `index` that sit directly on it (their nested popups go with
 /// them). Returns whether there were any.
-fn close_popups_of(state: &mut WaylandState, index: usize) -> bool {
+pub(super) fn close_popups_of(state: &mut WaylandState, index: usize) -> bool {
     let Some(bar) = state.bars.get(index) else {
         return false;
     };

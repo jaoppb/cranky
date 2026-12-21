@@ -1,5 +1,6 @@
 //! The emulated implicit grab: which buttons are held, and where the target
 //! they froze sits on the pointer surface.
+use cranky_events::signals::BarSite;
 use cranky_primitives::geometry::Position;
 use std::collections::BTreeSet;
 
@@ -10,6 +11,9 @@ use std::collections::BTreeSet;
 pub(crate) struct PointerGrab {
     held: BTreeSet<u32>,
     origin: Position,
+    /// The bars the last press on a bar of ours asks `click_other_bar` to dismiss, once its click
+    /// has been sent.
+    dismissals: Vec<BarSite>,
 }
 
 impl Default for PointerGrab {
@@ -17,6 +21,7 @@ impl Default for PointerGrab {
         Self {
             held: BTreeSet::new(),
             origin: Position::new(0, 0),
+            dismissals: Vec::new(),
         }
     }
 }
@@ -41,6 +46,16 @@ impl PointerGrab {
     /// is not held changes nothing.
     pub(super) fn release(&mut self, button: u32) -> bool {
         self.held.remove(&button) && self.held.is_empty()
+    }
+
+    /// Notes the bars the press just made asks to dismiss, replacing those of an earlier one.
+    pub(super) fn note_dismissals(&mut self, sites: Vec<BarSite>) {
+        self.dismissals = sites;
+    }
+
+    /// The bars noted, which are no longer.
+    pub(super) fn take_dismissals(&mut self) -> Vec<BarSite> {
+        std::mem::take(&mut self.dismissals)
     }
 
     pub(super) fn cancel(&mut self) {

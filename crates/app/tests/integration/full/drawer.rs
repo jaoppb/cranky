@@ -33,6 +33,8 @@ pub(super) fn cases() -> Vec<Case> {
         case!(drawer::rhai_leaves_the_keyboard_with_the_focused_window),
         case!(drawer::lua_toggle_closes_an_open_drawer),
         case!(drawer::rhai_toggle_closes_an_open_drawer),
+        case!(drawer::lua_toggle_closes_with_click_other_bar),
+        case!(drawer::rhai_toggle_closes_with_click_other_bar),
         case!(drawer::lua_closes_on_a_click_outside),
         case!(drawer::rhai_closes_on_a_click_outside),
     ]
@@ -54,6 +56,14 @@ async fn rhai_toggle_closes_an_open_drawer() -> Outcome {
     toggle_closes("rhai").await
 }
 
+async fn lua_toggle_closes_with_click_other_bar() -> Outcome {
+    toggle_closes_with_click_other_bar("lua").await
+}
+
+async fn rhai_toggle_closes_with_click_other_bar() -> Outcome {
+    toggle_closes_with_click_other_bar("rhai").await
+}
+
 async fn lua_closes_on_a_click_outside() -> Outcome {
     closes_on_a_click_outside("lua").await
 }
@@ -64,9 +74,13 @@ async fn rhai_closes_on_a_click_outside() -> Outcome {
 
 /// The example of `language` running, its button on screen and its drawer not.
 async fn started(language: &str) -> Outcome<(Devices, RunningApp)> {
+    started_on(ConfigDir::from_example(language)?).await
+}
+
+/// The example `config` running, its button on screen and its drawer not.
+async fn started_on(config: ConfigDir) -> Outcome<(Devices, RunningApp)> {
     sway::set_scale(crate::wayland::bar::OUTPUT, 1).await?;
     let devices = Devices::connect(OUTPUT_WIDTH, OUTPUT_HEIGHT)?;
-    let config = ConfigDir::from_example(language)?;
     let app = RunningApp::start(&config)?;
     within("the button to be painted", button(BUTTON)).await??;
     ensure_hidden(&app).await?;
@@ -134,6 +148,20 @@ async fn window_gets_escape(devices: &mut Devices, client: &mut SecondClient) ->
 /// The same button closes an open drawer, and it stays closed.
 async fn toggle_closes(language: &str) -> Outcome {
     let (mut devices, app) = started(language).await?;
+    click_button(&mut devices, BUTTON).await?;
+    opened(&app).await?;
+    click_button(&mut devices, PRESSED).await?;
+    closed("the toggle to close the drawer", &app).await?;
+    stays_closed(&app).await?;
+    app.stop_cleanly().await
+}
+
+/// The drawer lists `click_other_bar` too: the click on the toggle that closes it lands on the
+/// toggle, which must not open it again.
+async fn toggle_closes_with_click_other_bar(language: &str) -> Outcome {
+    let config =
+        ConfigDir::from_example_dismissing(language, "\"click_outside\", \"click_other_bar\"")?;
+    let (mut devices, app) = started_on(config).await?;
     click_button(&mut devices, BUTTON).await?;
     opened(&app).await?;
     click_button(&mut devices, PRESSED).await?;

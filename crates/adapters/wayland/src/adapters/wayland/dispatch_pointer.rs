@@ -281,11 +281,23 @@ fn press_or_release(
     match button_state {
         WEnum::Value(wl_pointer::ButtonState::Pressed) => {
             if !press_on_backdrop(state) {
+                note_press_on_bar(state);
                 press(state, button);
             }
         }
-        WEnum::Value(wl_pointer::ButtonState::Released) => release(state, button),
+        WEnum::Value(wl_pointer::ButtonState::Released) => {
+            release(state, button);
+            state.dismiss_noted_bars();
+        }
         _ => {}
+    }
+}
+
+/// Notes a press on a surface of one of our bars for `click_other_bar`, which acts once the
+/// press's click was sent.
+fn note_press_on_bar(state: &mut WaylandState) {
+    if let Some(surface) = state.pointer_surface.clone() {
+        state.note_press_on_bar(&surface);
     }
 }
 
