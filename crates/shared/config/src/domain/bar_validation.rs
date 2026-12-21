@@ -6,7 +6,7 @@ use super::bar_types::{DismissTrigger, KeyboardMode};
 
 impl BarConfig {
     /// Every rule between `keyboard` and `dismiss` this bar breaks: `escape` needs a keyboard mode
-    /// (`click_outside` needs none), and `exclusive` needs `escape` as a way out.
+    /// (`click_outside` and `click_other_bar` need none), and `exclusive` needs `escape` as a way out.
     #[must_use]
     pub fn validate(&self) -> Vec<BarConfigError> {
         let bar = || self.name().as_str().to_string();

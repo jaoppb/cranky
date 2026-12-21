@@ -302,6 +302,49 @@ fn test_a_bar_that_lists_only_click_outside_keeps_keyboard_none() {
 }
 
 #[test]
+fn test_click_other_bar_parses_alone_and_with_click_outside_and_needs_no_keyboard() {
+    let alone = load("[bar.main]\ndismiss = [\"click_other_bar\"]\n").unwrap();
+    let both = load("[bar.main]\ndismiss = [\"click_outside\", \"click_other_bar\"]\n").unwrap();
+
+    assert_eq!(
+        alone.bars().running().dismiss(),
+        [DismissTrigger::ClickOtherBar]
+    );
+    assert_eq!(
+        both.bars().running().dismiss(),
+        [DismissTrigger::ClickOutside, DismissTrigger::ClickOtherBar]
+    );
+    for config in [&alone, &both] {
+        let bar = config.bars().running();
+        assert_eq!(bar.keyboard(), KeyboardMode::None);
+        assert_eq!(bar.validate(), Vec::<BarConfigError>::new());
+    }
+}
+
+#[test]
+fn test_click_other_bar_does_not_stand_for_click_outside() {
+    let config = load("[bar.main]\ndismiss = [\"click_other_bar\"]\n").unwrap();
+
+    assert!(
+        !config
+            .bars()
+            .running()
+            .ever_dismisses_on(DismissTrigger::ClickOutside)
+    );
+}
+
+#[test]
+fn test_exclusive_with_click_other_bar_alone_still_needs_escape() {
+    let errors =
+        errors_of("[bar.main]\nkeyboard = \"exclusive\"\ndismiss = [\"click_other_bar\"]\n");
+
+    assert_eq!(
+        errors,
+        [BarConfigError::ExclusiveNeedsEscape { bar: "main".into() }]
+    );
+}
+
+#[test]
 fn test_focus_lost_is_no_longer_a_dismiss_value() {
     let error = toml::from_str::<ConfigDto>("[bar.main]\ndismiss = [\"focus_lost\"]\n")
         .unwrap_err()
