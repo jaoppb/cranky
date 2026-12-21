@@ -200,6 +200,28 @@ A connection stays open for more requests, so a client can send several and read
 
 Over the socket it is `{"v":1,"cmd":"module.stats","args":{"name":"clock"}}` (`args` may be empty), and the payload is under `data.stats`. A reply never goes over the 64 KiB line limit: when the stats of every module do not fit, the bar answers the error `reply_too_large` and the message says to pass a module name. The bar answers on its one thread, so a bar frozen by a script does not answer. Against a bar from before this command, `cranky module stats` exits 1 with `the running bar is older than this client and has no stats; restart it`.
 
+#### Recording the stats over days
+
+The counters die with the process. With `[stats] record = true` the bar also appends them to a file, so you can see which module costs what over days:
+
+```toml
+[stats]
+record = true        # default false: nothing is created or deleted while it is off
+interval_secs = 60   # default 60, from 10 to 3600; anything else fails the load
+```
+
+Every `interval_secs` the bar appends one line per module that did something in that interval to `stats-<YYYY-MM-DD>.jsonl` in the state directory of the instance (`cranky config paths` shows it as `state dir`), beside `cranky.log.<date>`; the date is the UTC date of the line's `start`, like the log's. The file is private to you (mode 0600). A line is the change over one interval, not a total:
+
+```json
+{"v":1,"start":1797264000,"interval_s":60,"module":"top/clock","refreshes":{"time":60},"monitors":{"DP-1":{"renders":60,"skipped":55,"stages":{"script":{"count":60,"total_us":7300}}}}}
+```
+
+`start` is Unix seconds and `interval_s` the measured length, which is not always the configured one. `refreshes` and `monitors` have the shape of `module stats --json`, with `total_us` and no maximum, no ages and no state; anything that is zero is left out, so a module that only refreshed has no `monitors`, and a module that did nothing has no line. `stages` also has the dotted children (`layout.styles`, `paint.bar`, ...), which are inside their parent. Keys may be added in later versions and never renamed, and `v` changes only for a line that is incompatible, so a reader ignores what it does not know and sorts by `start`.
+
+Recording starts when `record` becomes true, at boot or by a config reload, and writes nothing about the past. Turning it off by reload, changing `interval_secs`, and stopping the bar with SIGTERM, SIGINT or SIGHUP write the interval so far first. The newest 30 files named exactly `stats-YYYY-MM-DD.jsonl` are kept, today's among them, when recording starts and at each new UTC day; nothing else in the folder is ever deleted, and with `record = false` nothing is. At 20 modules busy every minute a file is about 5 MB, so up to about 150 MB for 30 days.
+
+When a line cannot be written (the folder is not writable, the disk is full, something that is not a file has the name), the bar logs one warning and stops recording for `interval_secs`, then tries again with a fresh start, never writing what happened in between; each failed try doubles the wait, up to an hour, and the first line that is written logs one line saying recording works again. The bar keeps running throughout.
+
 #### Customising a builtin
 
 To change a builtin, copy it into your config directory and edit the copy; the bar reloads it when you save. These commands need no Wayland session and no running bar, and each prints the path of every file it writes.
