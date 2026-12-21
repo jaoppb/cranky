@@ -14,11 +14,13 @@ pub mod posix_parse;
 pub mod posix_rule;
 pub mod strftime;
 pub mod tzif;
+pub mod utc;
 pub mod zone;
 
 pub use clock::Clock;
 pub use environment::Environment;
 pub use local_time::{LocalTime, Source};
+pub use utc::UtcDate;
 
 #[cfg(test)]
 pub mod test_support;
