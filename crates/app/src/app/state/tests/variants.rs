@@ -6,7 +6,10 @@ use super::fixtures::{Harness, drain, errors_in, harness};
 use crate::app::test_fakes::{FakeRegistry, VariantKey};
 use cranky_config::adapters::dto::ConfigDto;
 use cranky_config::domain::Config;
+use cranky_config::domain::Visibility;
 use cranky_config::ports::FontValidatorPort;
+use cranky_control::domain::{BarSelector, BarVerb, ControlCommand, ControlRequest};
+use cranky_events::signals::{BarSite, BarStatesMap};
 use cranky_primitives::geometry::{Scale, Size};
 use cranky_primitives::{BarName, ContentVariant, ModuleId, MonitorId};
 use cranky_test_utils::capture_logs;
@@ -214,5 +217,50 @@ fn a_bar_without_content_rules_is_never_torn_down() {
             calls.iter().all(|call| !call.contains("variant")),
             "{calls:?}"
         );
+    });
+}
+
+/// What the bar `main` shows on each output now, as the hub holds it.
+fn shown_on(harness: &Harness) -> Vec<(String, Visibility)> {
+    let states: BarStatesMap = harness.hub.bars_rx().borrow().clone();
+    let mut shown: Vec<(String, Visibility)> = states
+        .iter()
+        .map(|(site, state): (&BarSite, _)| (site.output().to_string(), state.visibility()))
+        .collect();
+    shown.sort_by(|left, right| left.0.cmp(&right.0));
+    shown
+}
+
+fn toggle_main(harness: &mut Harness) {
+    let (reply_tx, _reply_rx) = tokio::sync::oneshot::channel();
+    let selector = BarSelector::new(vec!["main".to_owned()], Vec::new());
+    let command = ControlCommand::Bar(BarVerb::Toggle, selector);
+    let request = ControlRequest::new(command, reply_tx);
+    harness
+        .app
+        .handle_control_request(request, &mut RecordingDisplay::new());
+}
+
+#[test]
+fn one_toggle_hides_and_shows_the_bar_on_the_outputs_of_every_variant() {
+    cranky_test_utils::block_on(async {
+        let mut app = harness(config(), registry());
+        replug(&mut app, &["DP-1", "DP-2"]).await;
+        app.app.reconcile_bar_states();
+        let roots = app.app.read_model.root_modules().len();
+        assert_eq!(roots, 2, "one root per variant");
+        let both = |visibility| {
+            [
+                ("DP-1".to_owned(), visibility),
+                ("DP-2".to_owned(), visibility),
+            ]
+        };
+        assert_eq!(shown_on(&app), both(Visibility::Shown));
+
+        toggle_main(&mut app);
+        assert_eq!(shown_on(&app), both(Visibility::Hidden));
+
+        toggle_main(&mut app);
+        assert_eq!(shown_on(&app), both(Visibility::Shown));
     });
 }
