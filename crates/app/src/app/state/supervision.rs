@@ -2,15 +2,21 @@
 //! and a reload brings it back. Nothing restarts it.
 
 use super::CrankyApp;
+use crate::app::crash::take_crash_note;
 use cranky_module_runtime::domain::stats::StatsKey;
 use cranky_module_runtime::ports::ModulePanic;
 use cranky_primitives::{ModuleKey, ModuleName, ModuleSite};
 
-/// Logs that the task of `module` panicked with `message`: the one place the panic of a module is
-/// reported, so what else wants to know about it hooks in here. Out of line to keep its caller
-/// under `cognitive_complexity`.
-fn log_module_panicked(module: &ModuleKey, message: &str) {
-    tracing::error!(%module, panic = %message, "Module panicked and is dead until it is reloaded");
+/// Logs that the task of `module` panicked with `message`, and where its crash `report` is or why
+/// there is none: the one place the panic of a module is reported, so what else wants to know
+/// about it hooks in here. Out of line to keep its caller under `cognitive_complexity`.
+fn log_module_panicked(module: &ModuleKey, message: &str, report: &str) {
+    tracing::error!(
+        %module,
+        panic = %message,
+        report = %report,
+        "Module panicked and is dead until it is reloaded"
+    );
 }
 
 impl<
@@ -29,7 +35,7 @@ impl<
         let Some(key) = self.registry.module_keys().remove(&panic.id()) else {
             return;
         };
-        log_module_panicked(&key, panic.message());
+        log_module_panicked(&key, panic.message(), &take_crash_note(panic.id()));
         self.dead.insert(StatsKey::from(&key));
         let site = ModuleSite::new(self.registry.parent_of(panic.id()), key);
         self.record_module_error(site, format!("panicked: {}", panic.message()));

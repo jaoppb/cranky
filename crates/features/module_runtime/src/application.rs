@@ -1,7 +1,9 @@
 //! The module actor and the context it owns: its identity, the signal hub, its surface manager
 //! and the channels it sends layout, display and UI commands through.
 use crate::adapters::EventLoop;
-use crate::domain::{ModuleIdentity, ModuleStats, RenderServices, StatsKey};
+use crate::domain::{
+    CurrentModule, InModule, ModuleIdentity, ModuleStats, RenderServices, StatsKey,
+};
 use crate::ports::DynSurfaceManager;
 use crate::ports::{AnyModulePort, LayoutEventSender, ModuleHandles};
 use cranky_canvas::ports::canvas::CanvasFactory;
@@ -234,11 +236,12 @@ impl<
     /// actor outside the normal config-driven lifecycle (a lazy spawn, see
     /// `ModuleRegistry::spawn_module_lazy`) can track and later abort it.
     pub fn spawn(self) -> tokio::task::JoinHandle<()> {
+        let module = CurrentModule::new(self.ctx.id(), self.ctx.key().cloned());
         let event_loop = EventLoop::new(self.port, self.ctx, self.services);
 
-        tokio::spawn(async move {
+        tokio::spawn(InModule::new(module, async move {
             event_loop.run().await;
-        })
+        }))
     }
 }
 

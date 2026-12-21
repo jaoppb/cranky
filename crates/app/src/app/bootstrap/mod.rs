@@ -163,6 +163,7 @@ fn run_until_stopped(cli: &Cli, stop: oneshot::Receiver<StopSignal>) -> BootFutu
         let app_env = Arc::new(cli.apply(env_adapter.read_environment()?)?);
 
         let guard = init_tracing(&app_env);
+        crate::app::install_crash_hook(prepare_state_dir(&app_env).ok());
 
         let main_span = info_span!("cranky_main");
         let _main_enter = main_span.enter();
@@ -234,6 +235,7 @@ fn boot<'a>(
         // Take the instance name before touching Wayland, so a second bar on the same name
         // fails here, and starts serving once the application is built.
         let control_endpoint = control::claim_instance(app_env)?;
+        crate::app::crash::prune_crash_reports(&app_env.state_dir());
 
         // 2. Initialize Wayland and Core App
         let (wayland_adapter, mut app, system_tx) = build_core(&hub, app_env, recorder)?;
