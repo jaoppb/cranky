@@ -24,6 +24,7 @@ mod control;
 mod run_loop;
 mod script_bars;
 mod stats;
+mod supervision;
 mod variants;
 
 use run_loop::{LoopPorts, SignalReceivers};
@@ -96,6 +97,11 @@ pub(super) struct CrankyApp<
     /// Where events for the clients subscribed over the control socket are sent; `None` until
     /// `bootstrap` opens the socket, and in tests that do not listen for them.
     control_events: Option<broadcast::Sender<ControlEvent>>,
+    /// The module tasks the registry reports as panicked; `None` once taken by nobody, as when a
+    /// registry has none.
+    panic_rx: Option<mpsc::UnboundedReceiver<cranky_module_runtime::ports::ModulePanic>>,
+    /// The modules a copy of which panicked since its last reload, which the stats list as dead.
+    dead: std::collections::HashSet<cranky_module_runtime::domain::stats::StatsKey>,
 }
 
 /// The receiving ends of the three channels module actors send through: the
@@ -179,6 +185,7 @@ impl<
     ) -> Result<Self, AppError> {
         let config = deps.handles().hub().config_rx().borrow().clone();
         registry.load(&config).map_err(AppError::Module)?;
+        let panic_rx = registry.take_panic_reports();
         let read_model = Self::read_model_of(&registry, config);
 
         let mut app = Self {
@@ -195,6 +202,8 @@ impl<
             adapter_supervisor: None,
             control_rx: None,
             control_events: None,
+            panic_rx,
+            dead: std::collections::HashSet::new(),
         };
         app.layout_senders = app.registry.spawn_all(&app.deps);
         Ok(app)
@@ -709,6 +718,7 @@ impl<
     ) -> Result<(), cranky_module_runtime::ports::RegistryLoadError> {
         let setup = ModuleSetup::new(self.read_model.config(), deps);
         let new_senders = self.registry.reload_module(name, setup)?;
+        self.forget_panics_of(name);
         for (id, sender) in new_senders {
             self.layout_senders.insert(id, sender);
         }
@@ -755,6 +765,7 @@ impl<
         self.reconcile_bar_states();
         self.read_model.module_sizes_mut().clear();
         self.failed_variants.clear();
+        self.forget_all_panics();
 
         self.registry.clear();
         if let Err(error) = self.registry.load(self.read_model.config()) {

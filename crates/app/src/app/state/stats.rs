@@ -34,6 +34,20 @@ struct Context {
     now: Instant,
     running: HashSet<StatsKey>,
     outputs: HashSet<MonitorId>,
+    dead: HashSet<StatsKey>,
+}
+
+impl Context {
+    /// The state of the module `key`: dead wins over running, which wins over unloaded.
+    fn state_of(&self, key: &StatsKey) -> ModuleState {
+        if self.dead.contains(key) {
+            ModuleState::Dead
+        } else if self.running.contains(key) {
+            ModuleState::Running
+        } else {
+            ModuleState::Unloaded
+        }
+    }
 }
 
 impl<
@@ -57,6 +71,7 @@ impl<
                 .map(StatsKey::from)
                 .collect(),
             outputs: self.known_outputs().into_iter().collect(),
+            dead: self.dead.clone(),
         };
         let table = self.deps.handles().stats().entries();
         let mut entries: Vec<ModuleEntry> = table
@@ -86,11 +101,7 @@ fn order(entry: &ModuleEntry) -> (bool, std::cmp::Reverse<u64>, &str) {
 
 /// The entry of `key` with its counters as of `context`.
 fn entry_of(key: &StatsKey, stats: &ModuleStats, context: &Context) -> ModuleEntry {
-    let module_state = if context.running.contains(key) {
-        ModuleState::Running
-    } else {
-        ModuleState::Unloaded
-    };
+    let module_state = context.state_of(key);
     let since = context.now.saturating_duration_since(stats.since());
     let entry = ModuleEntry::new(key.to_string(), module_state).with_since_ms(millis(since));
     let entry = stats

@@ -10,14 +10,16 @@ mod reply;
 
 pub use reply::stats_reply;
 
-/// Whether a module has a running task: `running` or `unloaded`, or the text of a state a newer
-/// bar knows.
+/// Whether a module has a running task: `running`, `unloaded` or `dead`, or the text of a state a
+/// newer bar knows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModuleState {
     /// At least one task of the module is alive.
     Running,
     /// The module has counters but no task, because the config dropped it.
     Unloaded,
+    /// At least one copy of the module panicked since its last reload; wins over the others.
+    Dead,
     /// A state this version does not know, as the bar spelled it.
     Other(String),
 }
@@ -29,6 +31,7 @@ impl ModuleState {
         match self {
             Self::Running => "running",
             Self::Unloaded => "unloaded",
+            Self::Dead => "dead",
             Self::Other(text) => text,
         }
     }
@@ -39,6 +42,7 @@ impl ModuleState {
         match text {
             "running" => Self::Running,
             "unloaded" => Self::Unloaded,
+            "dead" => Self::Dead,
             other => Self::Other(other.to_owned()),
         }
     }

@@ -49,6 +49,33 @@ impl<Snd: LayoutSender> SpawnedModule<Snd> {
     }
 }
 
+/// A module actor whose task ended in a panic, with what the panic said.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModulePanic {
+    id: ModuleId,
+    message: String,
+}
+
+impl ModulePanic {
+    /// The report that the actor of module `id` panicked with `message`.
+    #[must_use]
+    pub const fn new(id: ModuleId, message: String) -> Self {
+        Self { id, message }
+    }
+
+    /// The module whose actor panicked.
+    #[must_use]
+    pub const fn id(&self) -> ModuleId {
+        self.id
+    }
+
+    /// What the panic said, or a note that it carried no text.
+    #[must_use]
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+}
+
 /// A module some parent embeds with no actor of its own yet.
 ///
 /// It holds the parent, the module's key, the options the embedding call passed and which of the
@@ -228,6 +255,10 @@ pub trait ModuleRegistryPort<
 
     /// Forgets every loaded module.
     fn clear(&mut self);
+
+    /// The channel the registry reports the actors that panicked on, handed out once: later
+    /// calls return `None`. A task that ended normally, or was aborted, is never reported.
+    fn take_panic_reports(&mut self) -> Option<tokio::sync::mpsc::UnboundedReceiver<ModulePanic>>;
 
     /// Registers the D-Bus subscriptions every loaded module asks for.
     async fn register_dbus_subscriptions(

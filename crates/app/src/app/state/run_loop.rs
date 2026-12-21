@@ -6,7 +6,7 @@ use crate::app::commands::SystemCommand;
 use cranky_config::domain::Config;
 use cranky_control::domain::ControlRequest;
 use cranky_events::signals::{HyprlandState, SignalHub};
-use cranky_module_runtime::ports::LayoutEvent;
+use cranky_module_runtime::ports::{LayoutEvent, ModulePanic};
 use cranky_primitives::MonitorId;
 use cranky_primitives::geometry::Scale;
 use cranky_render::layout_engine::domain::DisplayCommand;
@@ -31,6 +31,7 @@ pub(super) enum Queued {
     Interface(UiCommand),
     System(SystemCommand),
     Control(ControlRequest),
+    Panic(ModulePanic),
 }
 
 /// A hub signal that changed, with the value it changed to.
@@ -47,10 +48,12 @@ pub(super) enum SignalChange {
 async fn next_system_or_control(
     system: &mut tokio::sync::mpsc::Receiver<SystemCommand>,
     control: &mut Option<tokio::sync::mpsc::Receiver<ControlRequest>>,
+    panics: &mut Option<tokio::sync::mpsc::UnboundedReceiver<ModulePanic>>,
 ) -> Queued {
     tokio::select! {
         Some(command) = system.recv() => Queued::System(command),
         Some(request) = next_control_request(control) => Queued::Control(request),
+        Some(panic) = next_panic(panics) => Queued::Panic(panic),
         else => std::future::pending().await,
     }
 }
@@ -61,6 +64,15 @@ async fn next_control_request(
     requests: &mut Option<tokio::sync::mpsc::Receiver<ControlRequest>>,
 ) -> Option<ControlRequest> {
     let receiver = requests.as_mut()?;
+    receiver.recv().await
+}
+
+/// The next module task reported as panicked; with no channel, or once it closes, this never
+/// resolves.
+async fn next_panic(
+    panics: &mut Option<tokio::sync::mpsc::UnboundedReceiver<ModulePanic>>,
+) -> Option<ModulePanic> {
+    let receiver = panics.as_mut()?;
     receiver.recv().await
 }
 
@@ -134,7 +146,11 @@ impl<
             Some(display_cmd) = self.display_rx.recv() => Queued::Display(display_cmd),
             Some(layout_event) = self.layout_rx.recv() => Queued::Layout(layout_event),
             Some(ui_cmd) = self.ui_rx.recv() => Queued::Interface(ui_cmd),
-            queued = next_system_or_control(&mut self.system_rx, &mut self.control_rx) => queued,
+            queued = next_system_or_control(
+                &mut self.system_rx,
+                &mut self.control_rx,
+                &mut self.panic_rx,
+            ) => queued,
             else => std::future::pending().await,
         }
     }
@@ -174,6 +190,7 @@ impl<
                 self.ensure_active_adapters().await;
             }
             Queued::Control(request) => self.handle_control_request(request, display),
+            Queued::Panic(panic) => self.handle_module_panic(&panic),
         }
     }
 

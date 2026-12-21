@@ -136,7 +136,7 @@ fn test_clear_aborts_orphaned_lazy_actors() {
             .actor_handles
             .get(&id)
             .expect("the lazily spawned actor's JoinHandle must be tracked")
-            .abort_handle();
+            .clone();
         assert!(
             !abort_handle.is_finished(),
             "the actor must still be running right after it's spawned"

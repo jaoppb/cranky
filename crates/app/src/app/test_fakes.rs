@@ -8,8 +8,8 @@ use cranky_dbus::subscription_manager::DbusSubscriptionManager;
 use cranky_events::signals::SignalKind;
 use cranky_events::state::systray::{SystrayActionCall, SystrayId};
 use cranky_module_runtime::ports::{
-    LayoutEvent, LayoutSender, LazySite, ModuleRegistryPort, ModuleRuntimeDependencies,
-    ModuleSetup, RegistryLoadError, SpawnedModule,
+    LayoutEvent, LayoutSender, LazySite, ModulePanic, ModuleRegistryPort,
+    ModuleRuntimeDependencies, ModuleSetup, RegistryLoadError, SpawnedModule,
 };
 use cranky_primitives::{BarName, ContentVariant, ModuleId, ModuleKey, ModuleName};
 use cranky_render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
@@ -86,10 +86,14 @@ pub(super) struct FakeRegistry {
     pub(crate) style_users: HashMap<String, Vec<ModuleName>>,
     pub(crate) calls: Arc<Mutex<Vec<String>>>,
     active_signals: HashSet<SignalKind>,
+    /// Where a test reports a panicked module task, as the registry's watchers do.
+    pub(crate) panic_tx: tokio::sync::mpsc::UnboundedSender<ModulePanic>,
+    panic_rx: Option<tokio::sync::mpsc::UnboundedReceiver<ModulePanic>>,
 }
 
 impl Default for FakeRegistry {
     fn default() -> Self {
+        let (panic_tx, panic_rx) = tokio::sync::mpsc::unbounded_channel();
         Self {
             root_modules: std::collections::BTreeMap::new(),
             variant_modules: HashMap::new(),
@@ -108,6 +112,8 @@ impl Default for FakeRegistry {
             style_users: HashMap::new(),
             calls: Arc::new(Mutex::new(Vec::new())),
             active_signals: HashSet::new(),
+            panic_tx,
+            panic_rx: Some(panic_rx),
         }
     }
 }
@@ -251,6 +257,10 @@ impl
 
     fn clear(&mut self) {
         self.record("clear".to_string());
+    }
+
+    fn take_panic_reports(&mut self) -> Option<tokio::sync::mpsc::UnboundedReceiver<ModulePanic>> {
+        self.panic_rx.take()
     }
 
     async fn register_dbus_subscriptions(&self, _dbus: &mut DbusSubscriptionManager) {}
