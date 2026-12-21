@@ -17,6 +17,15 @@ function render(monitor)
 end
 "#;
 
+/// The script of the drawer of `create_with_drawer`: a plain panel.
+const PANEL_SCRIPT: &str = r#"function init() end
+function metadata() return { subscriptions = {}, styles = { "panel" } } end
+function refresh() end
+function render(monitor)
+	return ui.flex({ class = "root", children = {} })
+end
+"#;
+
 /// What the frozen probe logs from `render` before it stops answering.
 pub(crate) const FROZEN_MARKER: &str = "the probe is about to freeze";
 
@@ -123,6 +132,54 @@ impl ConfigDir {
             "[bar.main]\nmodule = \"{PROBE}\"\nsize = {height}\ndismiss = [\"click_outside\"]\n"
         );
         Self::write(colour, &toml, SCRIPT)
+    }
+
+    /// Writes a configuration of two bars: `main`, `height` pixels tall and `colour` across the top,
+    /// whose click creates the marker, and `drawer`, hidden until shown, on the right edge over the
+    /// windows, `panel` coloured, listing `dismiss` (the names of the triggers).
+    pub(crate) fn create_with_drawer(
+        (colour, height): (Rgb, u32),
+        panel: Rgb,
+        dismiss: &[&str],
+    ) -> Outcome<Self> {
+        let listed: Vec<String> = dismiss.iter().map(|name| format!("\"{name}\"")).collect();
+        let toml = format!(
+            "[bar.main]\nmodule = \"{PROBE}\"\nsize = {height}\n\n\
+             [bar.drawer]\nmodule = \"panel\"\nedge = \"right\"\nsize = 200\n\
+             margin = {{ top = {height}, right = 8, bottom = 8, left = 0 }}\n\
+             layer = \"overlay\"\nexclusive = false\nvisible = false\ndismiss = [{}]\n",
+            listed.join(", ")
+        );
+        let config = Self::write(colour, &toml, SCRIPT)?;
+        let [red, green, blue] = panel;
+        let style = format!(
+            ".root {{ width: 100%; height: 100%; background-color: #{red:02x}{green:02x}{blue:02x}; }}\n"
+        );
+        let script = PANEL_SCRIPT;
+        for (file, content) in [("modules/panel.lua", script), ("styles/panel.css", &style)] {
+            std::fs::write(config.cranky_dir().join(file), content)
+                .context(&format!("write {file}"))?;
+        }
+        Ok(config)
+    }
+
+    /// Copies the example drawer of `language` with the drawer's `dismiss` replaced by `dismiss`.
+    pub(crate) fn from_example_dismissing(language: &str, dismiss: &str) -> Outcome<Self> {
+        let config = Self::from_example(language)?;
+        let path = config.cranky_dir().join("config.toml");
+        let text = std::fs::read_to_string(&path).context("read config.toml")?;
+        let original = "dismiss = [\"click_outside\"]";
+        if !text.contains(original) {
+            return Err(crate::support::Failure::new(
+                "the example's dismiss changed",
+            ));
+        }
+        std::fs::write(
+            &path,
+            text.replace(original, &format!("dismiss = [{dismiss}]")),
+        )
+        .context("write config.toml")?;
+        Ok(config)
     }
 
     /// Writes a configuration whose bar, `height` pixels tall and `colour`, fades when it is shown

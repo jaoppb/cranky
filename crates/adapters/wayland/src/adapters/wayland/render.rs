@@ -672,13 +672,14 @@ mod tests {
 
         render_with(&mut state, config);
 
-        let moved: Vec<u32> = fake
-            .requests()
+        let requests = fake.requests();
+        let layers: Vec<(u32, u32)> = requests
             .iter()
             .filter(|request| request.opcode == SET_LAYER)
-            .map(|request| request.object)
+            .map(|request| (request.object, request.args[0]))
             .collect();
-        assert_eq!(moved, [backdrop, layer_surface]);
+        // The bar goes to overlay; its backdrop only to top, which keeps it under every bar.
+        assert_eq!(layers, [(backdrop, 2), (layer_surface, 3)]);
     }
 
     /// A rule that is valid alone and over the whole file but breaks a cross-key rule on one

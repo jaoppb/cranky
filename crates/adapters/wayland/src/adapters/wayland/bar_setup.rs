@@ -1,7 +1,8 @@
 //! A bar's layer surface: which outputs get one, how it is opened, and the
 //! geometry it reserves on its output.
 use super::bar_backdrop::{
-    Backdrop, BackdropNeed, BackdropPlace, BackdropSource, log_backdrop_failed, log_no_viewporter,
+    Backdrop, BackdropNeed, BackdropPlace, BackdropSource, backdrop_layer, log_backdrop_failed,
+    log_no_viewporter,
 };
 use super::bar_fade::BarFade;
 use super::bar_geometry::{BarGeometry, ExclusiveEdge, physical_size};
@@ -48,28 +49,60 @@ struct BarGlobals<'a> {
 }
 
 impl WaylandState {
-    /// Opens every bar an output accepts and has not got yet, outputs in turn, each output's bars
-    /// by ascending `order` then name, so the compositor reserves their zones in that order.
+    /// Opens every bar an output accepts and has not got yet, outputs in turn: first the backdrops
+    /// of the output's bars, then the bars, each by ascending `order` then name, so the compositor
+    /// stacks every backdrop under every bar and reserves their zones in that order.
+    ///
+    /// An output that already has a bar and is missing another has all its bars opened again: a
+    /// backdrop created now would sit above the bars it already has.
     pub(crate) fn create_bars(
         &mut self,
         queue_handle: &QueueHandle<Self>,
     ) -> Result<(), DisplayServerError> {
-        for spec in self.missing_bars() {
-            log_creating(&spec);
-            let opened = self.bar_globals()?.open_bar(&spec, queue_handle)?;
-            log_caveats(&spec);
-            self.bars.push(opened);
-            self.publish_scale(&spec.name, spec.scale);
+        self.destroy_bars_of_incomplete_outputs();
+        for specs in self.missing_bars() {
+            let opened = self.bar_globals()?.open_output(&specs, queue_handle)?;
+            self.adopt(&specs, opened);
         }
         Ok(())
     }
 
-    /// The bars that outputs accept and have not got, in the order they are opened.
-    fn missing_bars(&self) -> Vec<BarSpec> {
+    /// Keeps the `opened` bars of `specs` and publishes the scale of their output.
+    fn adopt(&mut self, specs: &[BarSpec], opened: Vec<WaylandBar>) {
+        for (spec, bar) in specs.iter().zip(opened) {
+            self.bars.push(bar);
+            self.publish_scale(&spec.name, spec.scale);
+        }
+    }
+
+    /// Destroys the bars of every output that has some and lacks another, so `create_bars` opens
+    /// them all again in creation order.
+    fn destroy_bars_of_incomplete_outputs(&mut self) {
+        let config = self.hub.config_rx().borrow().clone();
+        let incomplete: Vec<String> = self
+            .outputs
+            .iter()
+            .filter(|info| !info.name.is_empty())
+            .filter(|info| self.bars.iter().any(|bar| bar.output_name == info.name))
+            .filter(|info| {
+                let bars = config.bars().in_creation_order();
+                bars.into_iter().any(|bar| self.is_missing(bar, info))
+            })
+            .map(|info| info.name.clone())
+            .collect();
+        for name in incomplete {
+            log_reopening(&name);
+            self.destroy_bars_on(&name);
+        }
+    }
+
+    /// The bars that outputs accept and have not got, one list per output with any, each in the
+    /// order its bars are opened.
+    fn missing_bars(&self) -> Vec<Vec<BarSpec>> {
         let config = self.hub.config_rx().borrow().clone();
         let named = self.outputs.iter().filter(|info| !info.name.is_empty());
         named
-            .flat_map(|info| {
+            .map(|info| {
                 let bars = config.bars().in_creation_order();
                 let focus = monitor_focus(&self.hub, &info.name);
                 bars.into_iter()
@@ -78,6 +111,7 @@ impl WaylandState {
                     .map(|(need, resolved)| self.spec_for(resolved.bar(), info).wanting(need))
                     .collect::<Vec<_>>()
             })
+            .filter(|specs| !specs.is_empty())
             .collect()
     }
 
@@ -131,13 +165,36 @@ impl BarSpec {
 }
 
 impl BarGlobals<'_> {
-    /// Opens `spec`'s bar, not configured yet.
+    /// Opens the bars `specs` of one output: every backdrop first, then every bar, in order.
+    fn open_output(
+        &self,
+        specs: &[BarSpec],
+        queue_handle: &QueueHandle<WaylandState>,
+    ) -> Result<Vec<WaylandBar>, DisplayServerError> {
+        let backdrops: Vec<Option<Backdrop>> = specs
+            .iter()
+            .map(|spec| self.open_backdrop(spec, queue_handle))
+            .collect();
+        specs
+            .iter()
+            .zip(backdrops)
+            .map(|(spec, backdrop)| {
+                log_creating(spec);
+                let bar = self.open_bar((spec, backdrop), queue_handle);
+                log_caveats(spec);
+                bar
+            })
+            .collect()
+    }
+
+    /// Opens `spec`'s bar, not configured yet, with the `backdrop` opened for it before any bar of
+    /// its output.
     fn open_bar(
         &self,
-        spec: &BarSpec,
+        (spec, backdrop): (&BarSpec, Option<Backdrop>),
         queue_handle: &QueueHandle<WaylandState>,
     ) -> Result<WaylandBar, DisplayServerError> {
-        let (backdrop, surface, layer_surface) = self.open_surfaces(spec, queue_handle);
+        let (surface, layer_surface) = self.open_layer_surface(spec, queue_handle);
         let size = spec.geometry.initial_size();
         Ok(WaylandBar {
             bar_name: spec.bar.name().clone(),
@@ -164,33 +221,18 @@ impl BarGlobals<'_> {
         })
     }
 
-    /// The backdrop `spec`'s bar needs, created before the bar's own surface so it stacks under
-    /// it, and asked to map when the bar starts shown and lists `click_outside` now. A bar whose
-    /// backdrop cannot be had still opens, without it.
+    /// The backdrop `spec`'s bar gets, whether or not it lists `click_outside` now, so a later
+    /// config can map it without a backdrop created above the bars; it is asked to map when the bar
+    /// starts shown and lists `click_outside` now. A bar whose backdrop cannot be had still opens,
+    /// without it, and says so when the bar ever lists `click_outside`.
     fn open_backdrop(
         &self,
         spec: &BarSpec,
         queue_handle: &QueueHandle<WaylandState>,
     ) -> Option<Backdrop> {
-        if spec.backdrop == BackdropNeed::None {
-            return None;
-        }
-        let Some(viewporter) = self.viewporter else {
-            log_no_viewporter(&spec.name);
-            return None;
-        };
-        let source = BackdropSource {
-            compositor: self.compositor,
-            layer_shell: self.layer_shell,
-            viewporter,
-            shm: self.shm,
-        };
-        let place = BackdropPlace {
-            output: Some(&spec.output),
-            layer: spec.layer,
-        };
-        let mut backdrop = Backdrop::open(&source, &place, queue_handle)
-            .inspect_err(|error| log_backdrop_failed(&spec.name, error))
+        let mut backdrop = self
+            .build_backdrop(spec, queue_handle)
+            .inspect_err(|lack| report_lack(spec, lack))
             .ok()?;
         let listed = spec.bar.dismiss().contains(&DismissTrigger::ClickOutside);
         if listed && spec.visibility == Visibility::Shown {
@@ -199,16 +241,24 @@ impl BarGlobals<'_> {
         Some(backdrop)
     }
 
-    /// The backdrop of `spec`'s bar, if it has one, and the bar's own surfaces, opened in that order
-    /// so the backdrop stacks under the bar.
-    fn open_surfaces(
+    /// A backdrop on `spec`'s output, on the layer its bar's layer gives it, nothing committed.
+    fn build_backdrop(
         &self,
         spec: &BarSpec,
         queue_handle: &QueueHandle<WaylandState>,
-    ) -> (Option<Backdrop>, WlSurface, ZwlrLayerSurfaceV1) {
-        let backdrop = self.open_backdrop(spec, queue_handle);
-        let (surface, layer_surface) = self.open_layer_surface(spec, queue_handle);
-        (backdrop, surface, layer_surface)
+    ) -> Result<Backdrop, Lack> {
+        let viewporter = self.viewporter.ok_or(Lack::Viewporter)?;
+        let source = BackdropSource {
+            compositor: self.compositor,
+            layer_shell: self.layer_shell,
+            viewporter,
+            shm: self.shm,
+        };
+        let place = BackdropPlace {
+            output: Some(&spec.output),
+            layer: backdrop_layer(spec.layer),
+        };
+        Backdrop::open(&source, &place, queue_handle).map_err(Lack::Failed)
     }
 
     /// A surface at `spec`'s scale with a layer surface on `spec`'s layer,
@@ -231,6 +281,25 @@ impl BarGlobals<'_> {
         spec.geometry.apply(&layer_surface);
         surface.commit();
         (surface, layer_surface)
+    }
+}
+
+/// Why a bar has no backdrop.
+enum Lack {
+    /// The compositor has no `wp_viewporter`.
+    Viewporter,
+    /// The backdrop's shared memory could not be allocated.
+    Failed(DisplayServerError),
+}
+
+/// Warns that `spec`'s bar has no backdrop, when a press outside it is meant to hide it.
+fn report_lack(spec: &BarSpec, lack: &Lack) {
+    if spec.backdrop != BackdropNeed::Wanted {
+        return;
+    }
+    match lack {
+        Lack::Viewporter => log_no_viewporter(&spec.name),
+        Lack::Failed(error) => log_backdrop_failed(&spec.name, error),
     }
 }
 
@@ -269,6 +338,16 @@ fn log_creating(spec: &BarSpec) {
         spec.name,
         spec.scale,
         spec.geometry
+    );
+}
+
+/// Logs that the bars of output `name` are opened again, because one was added to an output that
+/// already had some.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_reopening(name: &str) {
+    debug!(
+        "Output {name} gets a new bar: opening its bars again so every backdrop stays under them"
     );
 }
 

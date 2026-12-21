@@ -130,14 +130,33 @@ fn a_backdrop_for_a_rule_that_does_not_match_stays_unmapped() {
     assert_eq!(count(&fake.requests(), backdrop_surface, COMMIT), 0);
 }
 
+/// A bar that never lists `click_outside` still gets its backdrop, so a later config that lists it
+/// has one under every bar; it is never mapped.
 #[test]
-fn a_bar_that_never_lists_click_outside_gets_no_backdrop() {
+fn a_bar_that_never_lists_click_outside_gets_an_unmapped_backdrop() {
     let fake = Fake::new();
     let mut state = state_with(&fake, listing(vec![DismissTrigger::Escape]));
+    fake.requests();
 
     create(&fake, &mut state);
 
+    let (backdrop_surface, _) = backdrop_ids(&state);
+    assert_eq!(count(&fake.requests(), backdrop_surface, COMMIT), 0);
+    assert!(!state.bars[0].backdrop.as_ref().unwrap().is_mapped());
+}
+
+/// Without `wp_viewporter` a bar that never lists `click_outside` opens without a backdrop and
+/// says nothing.
+#[test]
+fn without_wp_viewporter_a_bar_that_never_lists_click_outside_opens_quietly() {
+    let fake = Fake::new();
+    let mut state = state_with(&fake, listing(vec![DismissTrigger::Escape]));
+    state.outputs.viewporter = None;
+
+    let logs = cranky_test_utils::capture_logs(|| create(&fake, &mut state));
+
     assert!(state.bars[0].backdrop.is_none());
+    assert!(!logs.contains("wp_viewporter"), "{logs}");
 }
 
 /// Without `wp_viewporter` the bar opens without a backdrop and the missing global is reported
