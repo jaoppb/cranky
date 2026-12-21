@@ -65,21 +65,6 @@ pub(super) struct BarConfigDto {
 }
 
 impl BarConfigDto {
-    /// The keys this table sets that nothing reads yet; `module`, `size` and the surface keys
-    /// (`edge`, `length`, `align`, `layer`, `order`, `exclusive`) are read already.
-    pub(super) fn keys_without_effect(&self) -> Vec<&'static str> {
-        [
-            ("visible", self.visible.is_some()),
-            ("keyboard", self.keyboard.is_some()),
-            ("dismiss", self.dismiss.is_some()),
-            ("monitors", self.monitors.is_some()),
-            ("modules", !self.modules.is_empty()),
-        ]
-        .into_iter()
-        .filter_map(|(key, set)| set.then_some(key))
-        .collect()
-    }
-
     /// The bar called `name` this table describes.
     ///
     /// # Errors
