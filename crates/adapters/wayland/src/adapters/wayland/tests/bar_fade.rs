@@ -61,7 +61,9 @@ fn with_bar(fake: &Fake, kind: &str, modules: u32) -> WaylandState {
     open.geometry = BarGeometry::from_bar(&bar_of(kind), 5);
     for module in 0..modules {
         let surface = fake.module_surface(&open.surface);
-        open.module_surfaces
+        open.canvas
+            .children
+            .surfaces_map_mut()
             .insert(ModuleId::new(module.saturating_add(2)), surface);
     }
     state.bars.push(open);
@@ -72,7 +74,9 @@ fn with_bar(fake: &Fake, kind: &str, modules: u32) -> WaylandState {
 fn surfaces(state: &WaylandState) -> Vec<u32> {
     let bar = &state.bars[0];
     let mut modules: Vec<u32> = bar
-        .module_surfaces
+        .canvas
+        .children
+        .surfaces_map()
         .values()
         .map(|found| id(&found.surface))
         .collect();
@@ -374,7 +378,7 @@ fn a_module_painted_mid_fade_carries_the_current_multiplier() {
     .expect("frame");
     let requests = fake.requests();
 
-    let wire = id(&state.bars[0].module_surfaces[&ModuleId::new(2)].surface);
+    let wire = id(&state.bars[0].canvas.children.surfaces_map()[&ModuleId::new(2)].surface);
     let alpha = alpha_of(&made(&fake, &requests), wire);
     let set = index_of(&requests, alpha, SET_MULTIPLIER);
     assert!(near(requests[set].arg, HALF), "{}", requests[set].arg);
@@ -526,10 +530,15 @@ fn a_popup_of_the_bar_gets_no_alpha_object() {
 
     assert_eq!(made(&fake, &fake.requests()).len(), 0);
     let popup = &state.floating_surfaces[&kind];
-    assert_eq!(popup.module_surfaces.len(), 1, "the frame was painted");
+    assert_eq!(
+        popup.children.surfaces_map().len(),
+        1,
+        "the frame was painted"
+    );
     assert!(
         popup
-            .module_surfaces
+            .children
+            .surfaces_map()
             .values()
             .all(|module| module.alpha.is_none())
     );

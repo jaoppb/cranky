@@ -7,6 +7,8 @@ use super::floating_surface::repaint;
 use super::state::{WaylandState, allocate_buffer};
 use crate::adapters::shm::{ShmBuffer, ShmSource};
 use crate::ports::DisplayServerError;
+use bar_paint::{handle_bar_layer, handle_composite_root};
+pub(super) use convert::{Conversion, convert_floating, floating_embed, show_subsurfaces};
 use cranky_config::domain::{PopupEmbed, Visibility};
 use cranky_events::core::SurfaceKind;
 use cranky_module_runtime::ports::SurfaceParent;
@@ -15,6 +17,8 @@ use subsurface::SubsurfaceFrame;
 use wayland_client::QueueHandle;
 use wayland_client::protocol::wl_surface::WlSurface;
 
+mod bar_paint;
+mod convert;
 mod subsurface;
 
 pub(super) fn copy_surface_data(shm_buffer: &mut ShmBuffer, src_data: &[u8]) {
@@ -56,15 +60,44 @@ pub(super) fn handle_cmd(
         return Ok(());
     }
 
-    let embed = state.popup_config_for(cmd.bar(), cmd.monitor_id()).embed();
+    let composited = state
+        .bars
+        .get(index)
+        .is_some_and(|bar| bar.canvas.children.embed() == PopupEmbed::Composite);
     match cmd.parent() {
+        None if composited => handle_composite_root(state, queue_handle, cmd),
         None => handle_bar_surface(state, queue_handle, cmd),
-        Some(SurfaceParent::Floating(kind)) if embed == PopupEmbed::Composite => {
-            handle_composite_child(state, kind, cmd);
+        Some(SurfaceParent::Bar) if composited => {
+            handle_bar_layer(state, cmd);
             Ok(())
         }
-        Some(_) => handle_module_surface(state, queue_handle, cmd),
+        Some(SurfaceParent::Floating(kind)) => {
+            handle_floating_child(state, queue_handle, (kind, cmd))
+        }
+        Some(SurfaceParent::Bar) => handle_module_surface(state, queue_handle, cmd),
     }
+}
+
+/// A frame of a module embedded in the floating surface `kind`, in the form that surface holds its
+/// children in; before the surface exists, in the form it will open with.
+fn handle_floating_child(
+    state: &mut WaylandState,
+    queue_handle: &QueueHandle<WaylandState>,
+    (kind, cmd): (&FloatingKind, &SurfaceCommand),
+) -> Result<(), DisplayServerError> {
+    let embed = state.popup_config_for(cmd.bar(), cmd.monitor_id()).embed();
+    let held = state
+        .floating_surfaces
+        .get(kind)
+        .map_or(embed, |floating| floating.children.embed());
+    if held != embed {
+        convert_floating(state, kind, &Conversion::new(embed, queue_handle));
+    }
+    if embed == PopupEmbed::Composite {
+        handle_composite_child(state, kind, cmd);
+        return Ok(());
+    }
+    handle_module_surface(state, queue_handle, cmd)
 }
 
 /// Keeps `cmd`, the bar's own or a bar-embedded module's frame, when the bar at `index` cannot
@@ -112,6 +145,7 @@ fn handle_bar_surface(
     copy_surface_data(&mut bar.shm_buffer, cmd.buffer().data());
     attach_and_commit(&bar.surface, &bar.shm_buffer, bar.scale);
     bar.shm_buffer.swap_buffers();
+    bar.canvas.set_root(cmd.frame().clone());
 
     state.surface_to_id.insert(
         bar.surface.clone(),
@@ -148,6 +182,7 @@ fn handle_module_surface(
     };
     frame.present(module_surface, &parent_surface)?;
     let ms_surface = module_surface.surface.clone();
+    frame.remember(state);
     if let Some(kind) = surface_kind {
         state.surface_to_id.insert(ms_surface, frame.route(kind));
     }
@@ -168,7 +203,7 @@ fn handle_composite_child(state: &mut WaylandState, kind: &FloatingKind, cmd: &S
     };
     let layer = cmd.frame().clone();
     if let Some(floating) = state.floating_surfaces.get_mut(kind) {
-        floating.layers.upsert(layer);
+        floating.children.remember(layer);
         repaint(floating, bar_scale);
     } else {
         state
@@ -216,7 +251,7 @@ mod module_tests {
         let bigger = frame(Size::new(3, 2));
         let result = handle_module_surface(&mut state, &fake.queue_handle, &bigger);
         assert!(matches!(result, Err(DisplayServerError::Internal(_))));
-        let module = &state.bars[0].module_surfaces[&ModuleId::new(2)];
+        let module = &state.bars[0].canvas.children.surfaces_map()[&ModuleId::new(2)];
         assert_eq!(module.size, Size::new(1, 1));
         assert_eq!(module.shm_buffer.width(), 1);
     }
@@ -248,7 +283,8 @@ mod composite_tests {
         let mut state = fake.state(embed);
         state.bars.push(fake.bar("DP-1", 1));
         let kind = popup_kind();
-        let mut floating = fake.floating(Size::new(2, 1), solid(2, 1, [5, 5, 5, 255]));
+        let mut floating =
+            fake.floating_with((Size::new(2, 1), solid(2, 1, [5, 5, 5, 255])), embed);
         floating.configure.mark_configured();
         state.floating_surfaces.insert(kind.clone(), floating);
         (state, kind)
@@ -333,7 +369,13 @@ mod composite_tests {
         assert!(state.pending_children.is_empty());
         assert!(state.surface_to_id.is_empty());
         let floating = state.floating_surfaces.get_mut(&kind).expect("floating");
-        assert!(floating.layers.get(ModuleId::new(9)).is_some());
+        assert!(
+            floating
+                .children
+                .composite_layers()
+                .get(ModuleId::new(9))
+                .is_some()
+        );
         assert_eq!(
             committed_bytes(&mut floating.shm_buffer),
             vec![5, 5, 5, 255, 1, 2, 3, 255]
@@ -353,8 +395,14 @@ mod composite_tests {
         .expect("handled");
 
         let floating = state.floating_surfaces.get(&kind).expect("floating");
-        assert!(floating.layers.get(ModuleId::new(9)).is_some());
-        assert!(floating.module_surfaces.is_empty());
+        assert!(
+            floating
+                .children
+                .composite_layers()
+                .get(ModuleId::new(9))
+                .is_some()
+        );
+        assert!(floating.children.subsurfaces().is_none());
     }
 
     #[test]
@@ -370,7 +418,12 @@ mod composite_tests {
         .expect("handled");
 
         let floating = state.floating_surfaces.get(&kind).expect("floating");
-        assert!(floating.layers.is_empty());
-        assert!(floating.module_surfaces.contains_key(&ModuleId::new(9)));
+        assert!(floating.children.layers().is_none());
+        assert!(
+            floating
+                .children
+                .surfaces_map()
+                .contains_key(&ModuleId::new(9))
+        );
     }
 }

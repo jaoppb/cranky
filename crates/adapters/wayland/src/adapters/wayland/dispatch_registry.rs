@@ -343,7 +343,10 @@ mod dispatch_registry_tests {
             id(&bar.surface),
             id(&state.outputs[0].output),
         ];
-        bar.module_surfaces.insert(ModuleId::new(2), module);
+        bar.canvas
+            .children
+            .surfaces_map_mut()
+            .insert(ModuleId::new(2), module);
         state.bars.push(bar);
         let scales = [(MonitorId::new("DP-1"), Scale::new(2.0))].into();
         state.hub.monitor_scales_tx().send(scales).expect("scales");

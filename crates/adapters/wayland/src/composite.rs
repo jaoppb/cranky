@@ -1,7 +1,9 @@
-//! Pure compositing of embedded child modules into a popup's own pixel buffer.
+//! Pure compositing of embedded child modules into a popup's or a bar's own pixel buffer: the
+//! layers, the blend into a buffer and the routing of the pointer over them.
 //!
 //! The child layers are kept in z-order from bottom to top, blended over the popup's base pixels,
 //! and the pointer is routed over them.
+use crate::blend::{Area, Plane, PlaneMut, blend_area};
 use cranky_events::core::SurfaceKind;
 use cranky_primitives::render::{ModuleFrame, RenderBuffer};
 use cranky_primitives::{ModuleId, MonitorId, Position, Size};
@@ -37,14 +39,39 @@ impl CompositeLayers {
     pub(crate) fn iter(&self) -> impl Iterator<Item = &ModuleFrame> {
         self.layers.iter()
     }
+
+    /// The physical rectangle the layer of `module_id` covers at `scale`, empty when it has none.
+    pub(crate) fn area_of(&self, module_id: ModuleId, scale: i32) -> Area {
+        self.get(module_id)
+            .map_or_else(Area::default, |layer| layer_area(layer, scale))
+    }
+
+    /// Removes every layer whose module `keep` refuses, and returns the union of the physical
+    /// rectangles they covered at `scale`.
+    pub(crate) fn retain_area(&mut self, keep: &impl Fn(ModuleId) -> bool, scale: i32) -> Area {
+        let removed = self
+            .layers
+            .iter()
+            .filter(|layer| !keep(layer.module_id()))
+            .map(|layer| layer_area(layer, scale))
+            .fold(Area::default(), Area::union);
+        self.layers.retain(|layer| keep(layer.module_id()));
+        removed
+    }
 }
 
-const BPP: i64 = 4;
-
-/// Byte offset of pixel (`x`, `y`) in a row-major buffer `width` pixels wide.
-fn offset(x: i64, y: i64, width: i64) -> Option<usize> {
-    let idx = y.checked_mul(width)?.checked_add(x)?.checked_mul(BPP)?;
-    usize::try_from(idx).ok()
+/// The physical rectangle `layer` covers: its logical origin times `scale`, its buffer's size.
+pub(crate) fn layer_area(layer: &ModuleFrame, scale: i32) -> Area {
+    Area::new(
+        (
+            i64::from(layer.position().x()).saturating_mul(i64::from(scale)),
+            i64::from(layer.position().y()).saturating_mul(i64::from(scale)),
+        ),
+        (
+            i64::from(layer.buffer().width()),
+            i64::from(layer.buffer().height()),
+        ),
+    )
 }
 
 /// A premultiplied ARGB8888 pixel buffer borrowed for writing (an shm slot, in practice), with
@@ -85,49 +112,14 @@ impl<'a> PixelsMut<'a> {
 
     /// Premultiplied source-over of `src` at `origin_px`, clipped to these pixels.
     fn blend_over(&mut self, src: &RenderBuffer, origin_px: Position) {
-        let (dst_width, dst_height) = (i64::from(self.size.width()), i64::from(self.size.height()));
-        let (src_width, src_height) = (i64::from(src.width()), i64::from(src.height()));
-        let (left, top) = (i64::from(origin_px.x()), i64::from(origin_px.y()));
-
-        let x_start = left.saturating_neg().max(0);
-        let x_end = src_width.min(dst_width.saturating_sub(left));
-        let y_start = top.saturating_neg().max(0);
-        let y_end = src_height.min(dst_height.saturating_sub(top));
-
-        let points =
-            (y_start..y_end).flat_map(|src_y| (x_start..x_end).map(move |src_x| (src_x, src_y)));
-        for (src_x, src_y) in points {
-            let dst_offset = offset(
-                src_x.saturating_add(left),
-                src_y.saturating_add(top),
-                dst_width,
-            );
-            let src_offset = offset(src_x, src_y, src_width);
-            blend_at(self.data, src.data(), (dst_offset, src_offset));
-        }
-    }
-}
-
-/// Blends the `src` pixel at the second offset over the `dst` pixel at the first; skips it when
-/// either offset is missing or either pixel lies outside its buffer.
-fn blend_at(dst: &mut [u8], src: &[u8], (dst_offset, src_offset): (Option<usize>, Option<usize>)) {
-    let (Some(dst_offset), Some(src_offset)) = (dst_offset, src_offset) else {
-        return;
-    };
-    let src_pixel = src.get(src_offset..src_offset.saturating_add(4));
-    let dst_pixel = dst.get_mut(dst_offset..dst_offset.saturating_add(4));
-    if let (Some(src_pixel), Some(dst_pixel)) = (src_pixel, dst_pixel) {
-        blend_pixel(dst_pixel, src_pixel);
-    }
-}
-
-/// `out = src + dst * (255 - src_alpha) / 255` for all four (premultiplied) channels.
-fn blend_pixel(dst: &mut [u8], src: &[u8]) {
-    let inv = 255_u32.saturating_sub(src.get(3).copied().map_or(0, u32::from));
-    for (dst_channel, src_channel) in dst.iter_mut().zip(src) {
-        let scaled = u32::from(*dst_channel).saturating_mul(inv) / 255;
-        let out = u32::from(*src_channel).saturating_add(scaled).min(255);
-        *dst_channel = u8::try_from(out).unwrap_or(u8::MAX);
+        let area = Area::new(
+            (i64::from(origin_px.x()), i64::from(origin_px.y())),
+            (i64::from(src.width()), i64::from(src.height())),
+        );
+        let width = i64::from(self.size.width());
+        let mut plane = PlaneMut::new(self.data, width);
+        let source = Plane::new(src.data(), area.width());
+        blend_area(&mut plane, (source, area), Area::of_size(self.size));
     }
 }
 
@@ -320,6 +312,7 @@ mod layers_tests {
 #[cfg(test)]
 mod blend_tests {
     use super::*;
+    use crate::blend::{Layer, rebuild};
 
     fn buf(width: u32, height: u32, px: [u8; 4]) -> RenderBuffer {
         let count = usize::try_from(width.saturating_mul(height)).unwrap_or(0);
@@ -352,6 +345,77 @@ mod blend_tests {
             .blend_over(&buf(1, 1, [0, 0, 128, 128]), Position::new(0, 0));
         // out = src + dst * (255 - 128) / 255 = dst*127/255 = 127 (floor) for 255.
         assert_eq!(dst, vec![127, 127, 128 + 127, 128 + 127]);
+    }
+
+    #[test]
+    fn blend_rounds_to_nearest_not_down() {
+        // 200 * (255 - 128) / 255 = 99.6: the floor is 99, the nearest is 100.
+        let mut dst = vec![200u8; 4];
+        PixelsMut::new(&mut dst, Size::new(1, 1))
+            .blend_over(&buf(1, 1, [0, 0, 0, 128]), Position::new(0, 0));
+        assert_eq!(dst, vec![100, 100, 100, 100 + 128]);
+    }
+
+    #[test]
+    fn blend_rounds_down_below_the_half() {
+        // 10 * (255 - 254) / 255 = 0.04.
+        let mut dst = vec![10u8; 4];
+        PixelsMut::new(&mut dst, Size::new(1, 1))
+            .blend_over(&buf(1, 1, [0, 0, 0, 254]), Position::new(0, 0));
+        assert_eq!(dst, vec![0, 0, 0, 254]);
+    }
+
+    #[test]
+    fn an_opaque_pixel_replaces_and_a_blend_never_passes_255() {
+        let mut dst = vec![9u8; 4];
+        PixelsMut::new(&mut dst, Size::new(1, 1))
+            .blend_over(&buf(1, 1, [1, 2, 3, 255]), Position::new(0, 0));
+        assert_eq!(dst, vec![1, 2, 3, 255]);
+        // A source whose colour exceeds what its alpha allows is clamped.
+        let mut dst = vec![255u8; 4];
+        PixelsMut::new(&mut dst, Size::new(1, 1))
+            .blend_over(&buf(1, 1, [255, 255, 255, 128]), Position::new(0, 0));
+        assert_eq!(dst, vec![255; 4]);
+    }
+
+    #[test]
+    fn a_rebuild_clipped_to_a_rectangle_writes_nothing_outside_it() {
+        let mut dst = vec![1u8; 4 * 4 * 4];
+        let base = vec![2u8; 4 * 4 * 4];
+        let layer = Layer::new(Area::new((0, 0), (4, 4)), [9, 9, 9, 255].repeat(16));
+        let clip = Area::new((1, 1), (2, 2));
+
+        rebuild(
+            PlaneMut::new(&mut dst, 4),
+            Plane::new(&base, 4),
+            (&[layer], clip),
+        );
+
+        let expected: Vec<u8> = (0..16_usize)
+            .flat_map(|index| [[1; 4], [9, 9, 9, 255]][usize::from(inside_clip(index))])
+            .collect();
+        assert_eq!(dst, expected);
+    }
+
+    /// Whether pixel `index` of the 4×4 test plane is inside the clip (1, 1, 2, 2).
+    fn inside_clip(index: usize) -> bool {
+        let (row, column) = (index / 4, index % 4);
+        (1..3).contains(&row) && (1..3).contains(&column)
+    }
+
+    #[test]
+    fn area_union_and_clip() {
+        let left = Area::new((0, 0), (4, 2));
+        let right = Area::new((10, 1), (2, 5));
+        assert_eq!(left.union(right), Area::new((0, 0), (12, 6)));
+        assert_eq!(Area::default().union(right), right);
+        assert_eq!(left.union(Area::default()), left);
+        assert_eq!(left.clipped(right), Area::default());
+        assert_eq!(
+            Area::new((-2, -2), (6, 6)).clipped(Area::new((0, 0), (3, 3))),
+            Area::new((0, 0), (3, 3))
+        );
+        assert!(Area::new((1, 1), (0, 5)).is_empty());
     }
 
     #[test]

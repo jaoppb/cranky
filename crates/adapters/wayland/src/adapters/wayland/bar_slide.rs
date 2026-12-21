@@ -171,9 +171,7 @@ impl WaylandState {
         };
         bar.geometry.release_zone(&bar.layer_surface);
         set_empty_input_region(compositor, &bar.surface, queue_handle);
-        for module in bar.module_surfaces.values() {
-            set_empty_input_region(compositor, &module.surface, queue_handle);
-        }
+        bar.canvas.children.release_input(compositor, queue_handle);
     }
 
     /// Gives the exclusive zone and the pointer input back to the bar at `index`, as a show starts.
@@ -183,9 +181,7 @@ impl WaylandState {
         };
         bar.geometry.restore_zone(&bar.layer_surface);
         bar.surface.set_input_region(None);
-        for module in bar.module_surfaces.values() {
-            module.surface.set_input_region(None);
-        }
+        bar.canvas.children.restore_input();
     }
 
     /// When the first slide in flight has to be forced to its end, if any is.

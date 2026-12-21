@@ -10,7 +10,7 @@
 //! target is frozen here instead.
 use super::bar_dismiss::press_outside;
 use super::state::WaylandState;
-use crate::composite::{PointerTarget, crossing, hit};
+use crate::composite::{Hit, PointerTarget, crossing};
 use cranky_events::core::{
     InteractionEvent, PointerButton, PointerEvent, PointerSerial, ScrollAxis, ScrollDelta,
     SurfaceKind,
@@ -49,13 +49,20 @@ pub(super) fn route(
         .find(|(_, floating)| &floating.surface == surface)
         // Tooltips get no pointer routing, composited children included.
         .filter(|(kind, _)| !matches!(kind, FloatingKind::Tooltip))
-        .and_then(|(kind, floating)| hit(&floating.layers, floating_scale(state, kind), pos));
+        .and_then(|(kind, floating)| floating.children.hit(floating_scale(state, kind), pos));
+    let child = child.or_else(|| bar_layer_under(state, surface, pos));
     if let Some(child) = child {
         let target = (child.module_id, child.monitor_id, SurfaceKind::Bar);
         return Some((target, child.local));
     }
     let target = state.surface_to_id.get(surface)?;
     Some((target.clone(), pos))
+}
+
+/// The module composited into the bar whose layer surface is `surface`, if one is under `pos`.
+fn bar_layer_under(state: &WaylandState, surface: &WlSurface, pos: Position) -> Option<Hit> {
+    let bar = state.bars.iter().find(|bar| &bar.surface == surface)?;
+    bar.canvas.children.hit(bar.scale, pos)
 }
 
 pub(super) fn send(state: &WaylandState, target: &PointerTarget, event: PointerEvent) {
@@ -630,7 +637,7 @@ mod dispatch_pointer_button_tests {
         if let Some(floating) = state.floating_surfaces.get_mut(&popup_kind()) {
             let (id, monitor) = (ModuleId::new(CHILD), MonitorId::new("DP-1"));
             let smaller = solid(1, 1, [2; 4]);
-            floating.layers.upsert(ModuleFrame::new(
+            floating.children.remember(ModuleFrame::new(
                 id,
                 monitor,
                 PlacedBuffer::new(Position::new(15, 5), smaller),

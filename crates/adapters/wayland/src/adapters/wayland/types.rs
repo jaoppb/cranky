@@ -1,13 +1,14 @@
 //! The surfaces the Wayland state keeps per output: bars, module subsurfaces and floating popups.
 use super::bar_backdrop::Backdrop;
+use super::bar_canvas::BarCanvas;
 use super::bar_fade::BarFade;
 use super::bar_geometry::BarGeometry;
 use super::bar_resize::ResizeBudget;
 use super::bar_transition::BarSlide;
+use super::children::Children;
 use super::command::SurfaceCommand;
 use super::floating_anchor::ChildPlacement;
 use crate::adapters::shm::ShmBuffer;
-use crate::composite::CompositeLayers;
 use cranky_config::domain::{BarLayer, Visibility};
 use cranky_primitives::geometry::{Position, Size};
 use cranky_primitives::render::RenderBuffer;
@@ -33,12 +34,11 @@ pub(crate) struct FloatingSurface {
     pub(crate) shm_buffer: ShmBuffer,
     pub(crate) size: Size,
     pub(crate) reposition_token: u32,
-    /// Modules embedded inside this floating surface's own content (gap 4)
-    /// — each gets its own subsurface, parented here instead of to
-    /// `bar.surface`. Dropped automatically (destroying every child
-    /// subsurface) whenever this `FloatingSurface` itself is dropped, since
-    /// field drop order runs after this type's own `Drop::drop` body.
-    pub(crate) module_surfaces: HashMap<ModuleId, ModuleSurface>,
+    /// Modules embedded inside this floating surface's own content (gap 4): each on a subsurface
+    /// parented here instead of to `bar.surface`, or a layer blended over `base`. Dropped
+    /// automatically (destroying every child subsurface) whenever this `FloatingSurface` itself is
+    /// dropped, since field drop order runs after this type's own `Drop::drop` body.
+    pub(super) children: Children,
     /// The floating surface this one is nested inside (decision 7), fixed
     /// at creation — `None` for one owned by a module embedded directly in
     /// the bar tree. Read back as the parent link when walking ancestor or
@@ -47,8 +47,6 @@ pub(crate) struct FloatingSurface {
     /// The owner's last rendered frame, kept so a child update can re-blend
     /// without the owner re-rendering.
     pub(crate) base: RenderBuffer,
-    /// Embedded children's pixels, blended over `base` (composite mode).
-    pub(crate) layers: CompositeLayers,
     /// Whether the first `xdg_surface.configure` arrived; until then nothing
     /// may be attached or committed.
     pub(crate) configure: ConfigureGate,
@@ -172,7 +170,9 @@ pub(crate) struct WaylandBar {
     /// The rules last left out of this bar for breaking a cross-key rule, so each is reported once.
     pub(super) skipped_rules: Vec<usize>,
     pub(crate) scale: i32,
-    pub(crate) module_surfaces: HashMap<ModuleId, ModuleSurface>,
+    /// The modules the bar embeds, each on a subsurface or a layer of the bar's one buffer, and
+    /// the root's last frame.
+    pub(super) canvas: BarCanvas,
     pub(crate) configure: ConfigureGate,
     /// Whether the bar is mapped; a hidden bar keeps its layer surface, unmapped.
     pub(crate) visibility: Visibility,
@@ -233,27 +233,6 @@ impl ModuleSurface {
     }
 }
 
-impl FloatingSurface {
-    /// Where `module_id` is embedded in this surface: a composited layer
-    /// first, else an old-style subsurface.
-    pub(super) fn child_placement(&self, module_id: ModuleId) -> Option<ChildPlacement> {
-        self.layers
-            .get(module_id)
-            .map(|layer| {
-                ChildPlacement::new(
-                    layer.position().x(),
-                    layer.position().y(),
-                    *layer.buffer().size(),
-                )
-            })
-            .or_else(|| {
-                self.module_surfaces
-                    .get(&module_id)
-                    .map(ModuleSurface::placement)
-            })
-    }
-}
-
 impl Drop for ModuleSurface {
     fn drop(&mut self) {
         self.release();
@@ -264,7 +243,7 @@ impl Drop for ModuleSurface {
 
 impl Drop for WaylandBar {
     fn drop(&mut self) {
-        self.module_surfaces.clear();
+        drop(self.canvas.children.take_subsurfaces());
         self.fade.release();
         self.layer_surface.destroy();
         self.surface.destroy();

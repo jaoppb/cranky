@@ -34,11 +34,8 @@ impl WaylandState {
         let mut bar = self.bars.remove(index);
         self.forget_backdrop_pointer(&bar);
         self.surface_to_id.remove(&bar.surface);
-        for (_, mut module_surface) in bar.module_surfaces.drain() {
+        for module_surface in bar.canvas.children.take_subsurfaces() {
             self.surface_to_id.remove(&module_surface.surface);
-            module_surface.release();
-            module_surface.subsurface.destroy();
-            module_surface.surface.destroy();
         }
         bar.fade.release();
         bar.layer_surface.destroy();

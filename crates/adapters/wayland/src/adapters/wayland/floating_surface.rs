@@ -9,6 +9,7 @@ use super::floating_lifecycle::{
 };
 use super::input_region::{is_click_through, set_empty_input_region};
 use super::state::WaylandState;
+use super::surface_handler::{Conversion, convert_floating, floating_embed};
 use super::types::FloatingSurface;
 use crate::composite::{PixelsMut, PointerTarget};
 use crate::ports::DisplayServerError;
@@ -53,9 +54,27 @@ pub(super) fn show_floating(
         placement,
     };
     if state.floating_surfaces.contains_key(&frame.kind) {
+        fit_children_to_embed(state, queue_handle, &frame.kind);
         update_existing_floating(state, queue_handle, frame)
     } else {
         create_new_floating(state, queue_handle, frame)
+    }
+}
+
+/// Converts the children of the open floating surface `kind` when the `embed` resolved for it now
+/// is not the form it holds them in: a reload, or a `focused` rule, changed it.
+fn fit_children_to_embed(
+    state: &mut WaylandState,
+    queue_handle: &QueueHandle<WaylandState>,
+    kind: &FloatingKind,
+) {
+    let embed = floating_embed(state, kind);
+    let held = state
+        .floating_surfaces
+        .get(kind)
+        .map(|floating| floating.children.embed());
+    if held.is_some_and(|held| held != embed) {
+        convert_floating(state, kind, &Conversion::new(embed, queue_handle));
     }
 }
 
@@ -209,7 +228,9 @@ pub(super) fn repaint(floating: &mut FloatingSurface, bar_scale: i32) {
     let size = floating.size;
     let mut pixels = PixelsMut::new(floating.shm_buffer.mmap_mut(), size);
     pixels.copy_from(floating.base.data());
-    pixels.blend_layers(&floating.layers, bar_scale);
+    if let Some(layers) = floating.children.layers() {
+        pixels.blend_layers(layers, bar_scale);
+    }
     if floating.configure.is_configured() {
         commit_surface(floating, bar_scale);
     }
@@ -241,6 +262,7 @@ pub(super) fn create_positioner(
 #[cfg(test)]
 mod floating_composite_tests {
     use super::*;
+    use crate::adapters::wayland::children::Children;
     use crate::adapters::wayland::floating_anchor::{AnchorInfo, FloatingParentRole};
     use crate::adapters::wayland::floating_lifecycle::{
         create_new_floating, update_existing_floating,
@@ -298,7 +320,7 @@ mod floating_composite_tests {
     fn repaint_blends_layers_over_base() {
         let fake = Fake::new();
         let mut floating = fake.floating(Size::new(2, 1), solid(2, 1, BASE));
-        floating.layers = child_layers();
+        floating.children = Children::Composite(child_layers());
         floating.configure.mark_configured();
 
         repaint(&mut floating, 1);
@@ -310,7 +332,7 @@ mod floating_composite_tests {
     fn repaint_after_configure_commits_and_swaps() {
         let fake = Fake::new();
         let mut floating = fake.floating(Size::new(2, 1), solid(2, 1, BASE));
-        floating.layers = child_layers();
+        floating.children = Children::Composite(child_layers());
         floating.configure.mark_configured();
         let back = floating.shm_buffer.current_buffer().clone();
 
@@ -328,7 +350,7 @@ mod floating_composite_tests {
     fn repaint_before_configure_blends_back_slot_without_swap() {
         let fake = Fake::new();
         let mut floating = fake.floating(Size::new(2, 1), solid(2, 1, BASE));
-        floating.layers = child_layers();
+        floating.children = Children::Composite(child_layers());
         let back = floating.shm_buffer.current_buffer().clone();
 
         repaint(&mut floating, 1);
@@ -347,7 +369,7 @@ mod floating_composite_tests {
         let mut state = fake.state(PopupEmbed::Composite);
         let kind = popup_kind();
         let mut floating = fake.floating(Size::new(2, 1), solid(2, 1, [0, 0, 0, 255]));
-        floating.layers = child_layers();
+        floating.children = Children::Composite(child_layers());
         let back = floating.shm_buffer.current_buffer().clone();
         state.floating_surfaces.insert(kind.clone(), floating);
         let base = solid(2, 1, BASE);
@@ -372,7 +394,7 @@ mod floating_composite_tests {
         let mut state = fake.state(PopupEmbed::Composite);
         let kind = popup_kind();
         let mut floating = fake.floating(Size::new(1, 1), solid(1, 1, [0, 0, 0, 255]));
-        floating.layers = child_layers();
+        floating.children = Children::Composite(child_layers());
         state.floating_surfaces.insert(kind.clone(), floating);
         let base = solid(2, 1, BASE);
         update_existing_floating(&mut state, &fake.queue_handle, frame(&fake, base))
@@ -426,7 +448,13 @@ mod floating_composite_tests {
 
         assert!(!state.pending_children.contains_key(&kind));
         let floating = state.floating_surfaces.get_mut(&kind).expect("floating");
-        assert!(floating.layers.get(ModuleId::new(9)).is_some());
+        assert!(
+            floating
+                .children
+                .composite_layers()
+                .get(ModuleId::new(9))
+                .is_some()
+        );
         assert_eq!(floating.base, base);
         // Not configured yet, so nothing is committed: the blend waits in the
         // back buffer the xdg_surface configure handler attaches.
@@ -439,7 +467,7 @@ mod floating_composite_tests {
         let mut state = fake.state(PopupEmbed::Composite);
         let kind = popup_kind();
         let mut floating = fake.floating(Size::new(1, 1), solid(1, 1, [0, 0, 0, 255]));
-        floating.layers = child_layers();
+        floating.children = Children::Composite(child_layers());
         floating.configure.mark_configured();
         state.floating_surfaces.insert(kind.clone(), floating);
         let base = solid(2, 1, BASE);
@@ -449,7 +477,13 @@ mod floating_composite_tests {
 
         let floating = state.floating_surfaces.get_mut(&kind).expect("floating");
         assert_eq!(floating.size, Size::new(2, 1));
-        assert!(floating.layers.get(ModuleId::new(9)).is_some());
+        assert!(
+            floating
+                .children
+                .composite_layers()
+                .get(ModuleId::new(9))
+                .is_some()
+        );
         assert_eq!(floating.base, base);
         assert_eq!(committed_bytes(&mut floating.shm_buffer), BLENDED.to_vec());
     }

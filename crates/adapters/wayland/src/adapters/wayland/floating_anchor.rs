@@ -4,7 +4,7 @@ use super::floating_lifecycle::{TeardownCause, teardown_floating};
 use super::popup_placement::PopupPlacement;
 use super::state::WaylandState;
 use super::tooltip_anchor::resolve_tooltip_anchor;
-use super::types::{ModuleSurface, WaylandBar};
+use super::types::WaylandBar;
 use cranky_config::domain::Visibility;
 use cranky_primitives::geometry::{Rect, Size};
 use cranky_primitives::{ModuleId, MonitorId};
@@ -136,10 +136,7 @@ fn bar_parent(
     bar: &WaylandBar,
     module_id: ModuleId,
 ) -> (FloatingParentRole, Option<ChildPlacement>) {
-    let placement = bar
-        .module_surfaces
-        .get(&module_id)
-        .map(ModuleSurface::placement);
+    let placement = bar.canvas.children.placement(module_id);
     (
         FloatingParentRole::Layer(bar.layer_surface.clone()),
         placement,
@@ -156,7 +153,7 @@ fn floating_parent(
 ) -> Option<(FloatingParentRole, Option<ChildPlacement>)> {
     let floating = state.floating_surfaces.get(parent_kind)?;
     let role = FloatingParentRole::Popup(floating.xdg_surface.clone());
-    Some((role, floating.child_placement(module_id)))
+    Some((role, floating.children.placement(module_id)))
 }
 
 /// How much of its parent `request`'s surface anchors on: the exact rect for

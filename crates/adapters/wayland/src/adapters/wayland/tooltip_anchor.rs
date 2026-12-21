@@ -4,6 +4,7 @@ use super::popup_placement::PopupPlacement;
 use super::state::WaylandState;
 use super::types::{FloatingSurface, WaylandBar};
 use cranky_primitives::MonitorId;
+use cranky_primitives::geometry::Position;
 use cranky_render::layout_engine::domain::FloatingKind;
 use wayland_client::protocol::wl_surface::WlSurface;
 
@@ -77,15 +78,12 @@ fn bar_tooltip_parent(
     bar: &WaylandBar,
     hovered: &WlSurface,
 ) -> Option<TooltipParent> {
-    let (child_x, child_y) = if bar.surface == *hovered {
-        (0, 0)
+    let origin = if bar.surface == *hovered {
+        Position::new(0, 0)
     } else {
-        let child = bar
-            .module_surfaces
-            .values()
-            .find(|child| child.surface == *hovered)?;
-        (child.x, child.y)
+        bar.canvas.children.origin_of(hovered)?
     };
+    let (child_x, child_y) = (origin.x(), origin.y());
     Some(TooltipParent {
         role: FloatingParentRole::Layer(bar.layer_surface.clone()),
         monitor_id: MonitorId::new(&bar.output_name),
@@ -117,11 +115,7 @@ fn floating_tooltip_parent(
     let child_x = if floating.surface == *hovered && hovers_layer(state, floating) {
         0
     } else {
-        floating
-            .module_surfaces
-            .values()
-            .find(|child| child.surface == *hovered)?
-            .x
+        floating.children.origin_of(hovered)?.x()
     };
     let monitor_id = target.monitor_id();
     let bar = state.bar_on(target.bar(), monitor_id);
@@ -144,10 +138,11 @@ fn hovers_layer(state: &WaylandState, floating: &FloatingSurface) -> bool {
         .pointer_target
         .as_ref()
         .is_some_and(|(id, monitor, _)| {
-            floating
-                .layers
-                .get(*id)
-                .is_some_and(|layer| layer.monitor_id() == monitor)
+            floating.children.layers().is_some_and(|layers| {
+                layers
+                    .get(*id)
+                    .is_some_and(|layer| layer.monitor_id() == monitor)
+            })
         })
 }
 
@@ -204,7 +199,9 @@ mod tests {
         module.x = 5;
         state.pointer_surface = Some(module.surface.clone());
         state.bars[0]
-            .module_surfaces
+            .canvas
+            .children
+            .surfaces_map_mut()
             .insert(ModuleId::new(2), module);
         let anchor = resolve_tooltip_anchor(&state).expect("anchor");
         assert!(matches!(anchor.parent_role, FloatingParentRole::Layer(_)));
@@ -217,10 +214,16 @@ mod tests {
     fn module_inside_a_tooltip_anchors_nothing() {
         let fake = Fake::new();
         let mut state = with_bar(&fake);
-        let mut tooltip = fake.floating(Size::new(1, 1), solid(1, 1, [0; 4]));
+        let mut tooltip = fake.floating_with(
+            (Size::new(1, 1), solid(1, 1, [0; 4])),
+            PopupEmbed::Subsurface,
+        );
         let module = fake.module_surface(&tooltip.surface);
         state.pointer_surface = Some(module.surface.clone());
-        tooltip.module_surfaces.insert(ModuleId::new(2), module);
+        tooltip
+            .children
+            .surfaces_map_mut()
+            .insert(ModuleId::new(2), module);
         state
             .floating_surfaces
             .insert(FloatingKind::Tooltip, tooltip);

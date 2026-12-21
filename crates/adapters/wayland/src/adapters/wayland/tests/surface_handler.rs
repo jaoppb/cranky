@@ -106,7 +106,12 @@ fn frame_without_shm_is_dropped() {
 
     assert_eq!(state.bars[0].shm_buffer.width(), 1);
     assert!(state.surface_to_id.is_empty());
-    assert!(state.floating_surfaces[&kind].layers.is_empty());
+    assert!(
+        state.floating_surfaces[&kind]
+            .children
+            .composite_layers()
+            .is_empty()
+    );
     assert!(state.pending_children.is_empty());
 }
 
@@ -127,7 +132,7 @@ fn module_surface_without_its_globals_or_memory_fails() {
             solid(1, 1, [1; 4]),
         );
         assert!(handle(&fake, &mut state, &frame).is_err());
-        assert!(state.bars[0].module_surfaces.is_empty());
+        assert!(state.bars[0].canvas.children.surfaces_map().is_empty());
     }
 }
 
@@ -139,7 +144,7 @@ fn child_of_a_floating_surface_not_shown_is_dropped() {
     let frame = cmd(Some(parent), Position::new(0, 0), solid(1, 1, [1; 4]));
     handle(&fake, &mut state, &frame).expect("dropped");
     assert!(state.surface_to_id.is_empty());
-    assert!(state.bars[0].module_surfaces.is_empty());
+    assert!(state.bars[0].canvas.children.surfaces_map().is_empty());
 }
 
 /// The position of every `set_position` among `requests` sent to
@@ -164,7 +169,7 @@ fn module_resubmitted_bigger_elsewhere_gets_a_new_buffer_and_moves() {
     let second = cmd(bar, Position::new(3, 4), solid(3, 2, [2; 4]));
     handle(&fake, &mut state, &second).expect("second frame");
 
-    let module = &state.bars[0].module_surfaces[&ModuleId::new(2)];
+    let module = &state.bars[0].canvas.children.surfaces_map()[&ModuleId::new(2)];
     assert_eq!(module.size, Size::new(3, 2));
     let shm_size = (module.shm_buffer.width(), module.shm_buffer.height());
     assert_eq!(shm_size, (3, 2));

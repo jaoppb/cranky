@@ -16,7 +16,7 @@ fn popup_with_layer_at_30_10(fake: &Fake) -> WaylandState {
     let mut floating = fake.floating(Size::new(50, 20), solid(50, 20, [0; 4]));
     let (id, monitor) = (ModuleId::new(CHILD), MonitorId::new("DP-1"));
     let (origin, buffer) = (Position::new(30, 10), solid(4, 4, [1; 4]));
-    floating.layers.upsert(ModuleFrame::new(
+    floating.children.remember(ModuleFrame::new(
         id,
         monitor,
         PlacedBuffer::new(origin, buffer),

@@ -2,6 +2,7 @@
 //! submission.
 mod adapter;
 mod bar_backdrop;
+mod bar_canvas;
 mod bar_dismiss;
 mod bar_dismiss_other;
 mod bar_fade;
@@ -13,6 +14,7 @@ mod bar_slide;
 mod bar_teardown;
 mod bar_transition;
 mod bar_visibility;
+mod children;
 pub mod command;
 mod dispatch_output;
 mod dispatch_pointer;

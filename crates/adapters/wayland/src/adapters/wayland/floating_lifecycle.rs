@@ -1,5 +1,6 @@
 //! The life of a floating surface: creating a new popup, panel or tooltip, updating an existing one
 //! in place, and tearing one down together with its descendants.
+use super::children::Children;
 use super::dispatch_pointer::send;
 use super::floating_anchor::{FloatingParentRole, to_i32};
 use super::floating_surface::{
@@ -7,11 +8,14 @@ use super::floating_surface::{
     repaint,
 };
 use super::state::{WaylandState, allocate_buffer, bound_global};
+use super::surface_handler::{floating_embed, show_subsurfaces};
 use super::types::FloatingSurface;
 use crate::adapters::shm::{ShmBuffer, ShmSource};
 use crate::composite::{CompositeLayers, PixelsMut};
 use crate::ports::DisplayServerError;
+use cranky_config::domain::PopupEmbed;
 use cranky_events::core::{InteractionEvent, PointerEvent, SurfaceLifecycleEvent};
+use cranky_primitives::render::ModuleFrame;
 use cranky_render::layout_engine::domain::FloatingKind;
 use cranky_render::layout_engine::domain::popup::descendants_deepest_first;
 use wayland_client::QueueHandle;
@@ -51,6 +55,7 @@ fn setup_new_floating(
     queue_handle: &QueueHandle<WaylandState>,
     mut info: NewFloatingInfo,
 ) -> Result<(), DisplayServerError> {
+    let embed = floating_embed(state, &info.frame.kind);
     let globals = FloatingGlobals {
         xdg_wm_base: bound_global(state.xdg_wm_base.as_ref(), "XDG WM Base")?,
         compositor: bound_global(state.compositor.as_ref(), "Compositor")?,
@@ -58,11 +63,9 @@ fn setup_new_floating(
     };
     // Past every fallible step: claim children that rendered before this
     // surface existed. Blend only; the configure handler attaches it.
-    let layers = state
-        .pending_children
-        .remove(&info.frame.kind)
-        .unwrap_or_default();
-    info.blend_initial_frame(&layers);
+    let layers = state.pending_children.remove(&info.frame.kind);
+    let (children, subsurface_frames) = opening_children(layers.unwrap_or_default(), embed);
+    info.blend_initial_frame(&children);
     let objects = globals.open_popup(&info.frame, &info.positioner);
     grab_popup(state, &info.frame.kind, &objects.xdg_popup);
     if let FloatingParentRole::Layer(layer) = &info.frame.placement.anchor.parent_role {
@@ -73,26 +76,42 @@ fn setup_new_floating(
     if let Some(route) = pointer_route(&info.frame) {
         state.surface_to_id.insert(objects.surface.clone(), route);
     }
-    let (kind, floating) = info.into_floating_surface(layers, objects);
-    state.floating_surfaces.insert(kind, floating);
+    let (kind, floating) = info.into_floating_surface(children, objects);
+    state.floating_surfaces.insert(kind.clone(), floating);
+    show_subsurfaces(state, queue_handle, (&kind, subsurface_frames));
     Ok(())
+}
+
+/// The children a new floating surface opens with, in the form `embed` names: the frames that
+/// arrived before it as layers, or, for subsurfaces, as the frames to show on them
+/// once it exists.
+fn opening_children(layers: CompositeLayers, embed: PopupEmbed) -> (Children, Vec<ModuleFrame>) {
+    match embed {
+        PopupEmbed::Composite => (Children::Composite(layers), Vec::new()),
+        PopupEmbed::Subsurface => (
+            Children::new(PopupEmbed::Subsurface),
+            layers.iter().cloned().collect(),
+        ),
+    }
 }
 
 impl NewFloatingInfo {
     /// Paints the frame's base, with `layers` blended over it at the
     /// anchor's scale, into the buffer's back slot.
-    fn blend_initial_frame(&mut self, layers: &CompositeLayers) {
+    fn blend_initial_frame(&mut self, children: &Children) {
         let base = &self.frame.buffer;
         let mut pixels = PixelsMut::new(self.shm_buffer.mmap_mut(), *base.size());
         pixels.copy_from(base.data());
-        pixels.blend_layers(layers, self.frame.placement.anchor.bar_scale);
+        if let Some(layers) = children.layers() {
+            pixels.blend_layers(layers, self.frame.placement.anchor.bar_scale);
+        }
     }
 
-    /// The floating surface this frame becomes on `objects`, with `layers`
-    /// composited into it, not configured yet; and its kind.
+    /// The floating surface this frame becomes on `objects`, holding `children`, not configured
+    /// yet; and its kind.
     fn into_floating_surface(
         self,
-        layers: CompositeLayers,
+        children: Children,
         objects: PopupObjects,
     ) -> (FloatingKind, FloatingSurface) {
         let FloatingFrame {
@@ -108,10 +127,9 @@ impl NewFloatingInfo {
             shm_buffer: self.shm_buffer,
             size: *base.size(),
             reposition_token: 0,
-            module_surfaces: std::collections::HashMap::new(),
+            children,
             parent,
             base,
-            layers,
             configure: super::types::ConfigureGate::default(),
             scale: placement.anchor.bar_scale,
         };
@@ -171,8 +189,8 @@ pub(super) fn teardown_floating(
         leave_dying_surface(state, &floating);
         state.surface_to_id.remove(&floating.surface);
         state.keyboard.forget_focus(&floating.surface);
-        for child in floating.module_surfaces.values() {
-            state.surface_to_id.remove(&child.surface);
+        for child in floating.children.surfaces() {
+            state.surface_to_id.remove(child);
         }
         if index != last || cause != TeardownCause::OwnerClosed {
             notify_dismissed(state, surface_kind);
@@ -195,11 +213,8 @@ fn leave_dying_surface(state: &mut WaylandState, floating: &FloatingSurface) {
     let Some(surface) = state.pointer_surface.as_ref() else {
         return;
     };
-    let on_floating = *surface == floating.surface
-        || floating
-            .module_surfaces
-            .values()
-            .any(|child| child.surface == *surface);
+    let on_floating =
+        *surface == floating.surface || floating.children.surfaces().any(|child| child == surface);
     if !on_floating {
         return;
     }
@@ -619,11 +634,14 @@ mod floating_teardown_tests {
             SurfaceKind::Popup,
         );
         state.surface_to_id.insert(child_surface.clone(), route);
-        state
+        let floating = state
             .floating_surfaces
             .get_mut(&popup_kind())
-            .expect("popup")
-            .module_surfaces
+            .expect("popup");
+        floating.children = Children::new(PopupEmbed::Subsurface);
+        floating
+            .children
+            .surfaces_map_mut()
             .insert(ModuleId::new(CHILD), module_surface);
         teardown_floating(&mut state, &popup_kind(), TeardownCause::External);
         assert!(!state.surface_to_id.contains_key(&child_surface));
