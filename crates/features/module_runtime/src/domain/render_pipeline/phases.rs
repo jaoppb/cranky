@@ -47,15 +47,7 @@ pub(crate) fn diff_pipeline(
     input: DiffInput<'_>,
 ) -> Option<PipelineDiff> {
     let monitor_id = input.monitor_id;
-    let (rendered, script) = timed_in(pipeline.stats(), Stage::Script, || {
-        port.try_render(&RenderContext::new(monitor_id, input.bar))
-    });
-    let new_vdom = rendered.unwrap_or_else(|_| {
-        pipeline
-            .stats()
-            .record_script_error(ScriptErrorKind::Render);
-        empty_flex()
-    });
+    let (new_vdom, script) = render_script(pipeline, port, &input)?;
     let (diff, compared) = timed_in(pipeline.stats(), Stage::Diff, || {
         compare(pipeline, &input, new_vdom)
     });
@@ -69,6 +61,34 @@ pub(crate) fn diff_pipeline(
         return None;
     }
     Some(PipelineDiff { timings, ..diff })
+}
+
+/// The tree the script renders for the input's monitor and how long that took.
+///
+/// A failed `render()` is counted as a script error. It leaves the last frame of the monitor
+/// standing (`None`, no pass counted) and, when the monitor has none yet, gives the empty flex.
+fn render_script(
+    pipeline: &RenderPipeline,
+    port: &dyn AnyModulePort,
+    input: &DiffInput<'_>,
+) -> Option<(VNode, Duration)> {
+    let (rendered, script) = timed_in(pipeline.stats(), Stage::Script, || {
+        port.try_render(&RenderContext::new(input.monitor_id, input.bar))
+    });
+    let Ok(vdom) = rendered else {
+        return failed_render_fallback(pipeline, input).map(|vdom| (vdom, script));
+    };
+    Some((vdom, script))
+}
+
+/// What a failed `render()` leaves: nothing when the monitor already has a frame, else the empty
+/// flex. The failure is counted either way.
+fn failed_render_fallback(pipeline: &RenderPipeline, input: &DiffInput<'_>) -> Option<VNode> {
+    pipeline
+        .stats()
+        .record_script_error(ScriptErrorKind::Render);
+    let has_frame = pipeline.render_trees().contains_key(input.monitor_id);
+    (!has_frame).then(empty_flex)
 }
 
 /// What differs between the script's `new_vdom` and the last render on the input's monitor.

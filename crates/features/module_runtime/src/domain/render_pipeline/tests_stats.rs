@@ -408,3 +408,107 @@ fn a_panicking_script_leaves_no_stage_behind() {
     assert!(outcome.is_err());
     assert!(stats.in_stage().is_none());
 }
+
+/// A module whose `render` fails while `failing` is set.
+struct FlakyPort {
+    inner: TestModulePort,
+    failing: std::sync::atomic::AtomicBool,
+}
+
+impl FlakyPort {
+    fn new(node: VNode) -> Self {
+        Self {
+            inner: TestModulePort::new(node),
+            failing: std::sync::atomic::AtomicBool::new(false),
+        }
+    }
+
+    fn fail(&self) {
+        self.failing
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+impl AnyModulePort for FlakyPort {
+    fn init(
+        &mut self,
+        config: &ModuleConfig,
+        ctx: &InitContext<'_>,
+    ) -> Result<(), ModuleInitError> {
+        self.inner.init(config, ctx)
+    }
+
+    fn subscriptions(&self) -> &[SignalKind] {
+        self.inner.subscriptions()
+    }
+
+    fn styles(&self) -> &[StyleSheetName] {
+        self.inner.styles()
+    }
+
+    fn try_refresh(&mut self, hub: &SignalHub, signals: &[SignalKind]) -> Result<(), ScriptError> {
+        self.inner.try_refresh(hub, signals)
+    }
+
+    fn try_render(&self, ctx: &RenderContext<'_>) -> Result<VNode, ScriptError> {
+        if self.failing.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err(ScriptError);
+        }
+        self.inner.try_render(ctx)
+    }
+
+    fn call_function_with_args(
+        &mut self,
+        name: &FunctionName,
+        args: &ScriptArgs,
+    ) -> Result<(), ModuleInitError> {
+        self.inner.call_function_with_args(name, args)
+    }
+}
+
+#[test]
+fn a_failed_render_keeps_the_last_frame_and_counts_only_the_error() {
+    let (mut pipeline, stats) = counted();
+    let port = FlakyPort::new(text("a"));
+    pass(&mut pipeline, &port, None);
+    let before = row(&stats, "DP-1");
+    let painted = pipeline.render_trees().clone();
+    port.fail();
+    pass(&mut pipeline, &port, None);
+    let after = row(&stats, "DP-1");
+    assert_eq!(after.renders(), before.renders());
+    assert_eq!(after.skipped(), before.skipped());
+    assert_eq!(counts(&after), counts(&before));
+    assert_eq!(pipeline.render_trees().len(), painted.len());
+    assert_eq!(
+        stats.script_errors(),
+        [(crate::domain::stats::ScriptErrorKind::Render, 1)]
+    );
+}
+
+#[test]
+fn a_failed_render_with_no_frame_yet_paints_the_empty_flex_as_a_render() {
+    let (mut pipeline, stats) = counted();
+    let port = FlakyPort::new(text("a"));
+    port.fail();
+    pass(&mut pipeline, &port, None);
+    let row = row(&stats, "DP-1");
+    assert_eq!((row.renders(), row.skipped()), (1, 0));
+    assert_eq!(stats.script_errors().len(), 1);
+}
+
+#[test]
+fn a_render_that_works_again_replaces_the_kept_frame() {
+    let (mut pipeline, stats) = counted();
+    let port = FlakyPort::new(text("a"));
+    pass(&mut pipeline, &port, None);
+    port.fail();
+    pass(&mut pipeline, &port, None);
+    port.failing
+        .store(false, std::sync::atomic::Ordering::Relaxed);
+    pass(&mut pipeline, &port, Some(bounds(10)));
+    assert_eq!(
+        row(&stats, "DP-1").renders() + row(&stats, "DP-1").skipped(),
+        2
+    );
+}
