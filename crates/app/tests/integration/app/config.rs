@@ -17,6 +17,16 @@ function render(monitor)
 end
 "#;
 
+/// The script of the top bar of `create_with_drawer`: a click and a scroll each create a marker.
+const SCROLL_SCRIPT: &str = r#"function init() end
+function scrolled(ctx) sys.exec("touch {scrolled}") end
+function metadata() return { subscriptions = {}, styles = { "probe" } } end
+function refresh() end
+function render(monitor)
+	return ui.flex({ class = "root", children = { ui.flex({ class = "item", on_click = ui.action.exec("touch {marker}"), on_scroll = ui.action.call("scrolled"), children = {} }) } })
+end
+"#;
+
 /// The script of the drawer of `create_with_drawer`: a plain panel.
 const PANEL_SCRIPT: &str = r#"function init() end
 function metadata() return { subscriptions = {}, styles = { "panel" } } end
@@ -25,6 +35,9 @@ function render(monitor)
 	return ui.flex({ class = "root", children = {} })
 end
 "#;
+
+/// The colour of the top bar of `create_with_drawer` while the pointer is over it.
+pub(crate) const HOVER: Rgb = [0x00, 0xff, 0x00];
 
 /// What the frozen probe logs from `render` before it stops answering.
 pub(crate) const FROZEN_MARKER: &str = "the probe is about to freeze";
@@ -150,7 +163,8 @@ impl ConfigDir {
              layer = \"overlay\"\nexclusive = false\nvisible = false\ndismiss = [{}]\n",
             listed.join(", ")
         );
-        let config = Self::write(colour, &toml, SCRIPT)?;
+        let scrolled = Self::write(colour, &toml, SCROLL_SCRIPT)?;
+        let config = scrolled.with_scroll_marker(colour)?;
         let [red, green, blue] = panel;
         let style = format!(
             ".root {{ width: 100%; height: 100%; background-color: #{red:02x}{green:02x}{blue:02x}; }}\n"
@@ -161,6 +175,30 @@ impl ConfigDir {
                 .context(&format!("write {file}"))?;
         }
         Ok(config)
+    }
+
+    /// Points the `{scrolled}` of the probe's script at `scrolled_marker` and gives the probe a hover
+    /// style, `HOVER`.
+    fn with_scroll_marker(self, colour: Rgb) -> Outcome<Self> {
+        let path = self.cranky_dir().join("modules/probe.lua");
+        let script = std::fs::read_to_string(&path).context("read probe.lua")?;
+        let marker = self.scrolled_marker().to_string_lossy().into_owned();
+        std::fs::write(&path, script.replace("{scrolled}", &marker)).context("write probe.lua")?;
+        let style = self.cranky_dir().join("styles/probe.css");
+        let css = std::fs::read_to_string(&style).context("read probe.css")?;
+        let [red, green, blue] = HOVER;
+        let [base_red, base_green, base_blue] = colour;
+        let css = format!(
+            "{css}.item {{ width: 100%; height: 100%; background-color: #{base_red:02x}{base_green:02x}{base_blue:02x}; }}\n\
+             .item:hover {{ background-color: #{red:02x}{green:02x}{blue:02x}; }}\n"
+        );
+        std::fs::write(&style, css).context("write probe.css")?;
+        Ok(self)
+    }
+
+    /// The file the probe's scroll action creates.
+    pub(crate) fn scrolled_marker(&self) -> PathBuf {
+        self.home.join("scrolled")
     }
 
     /// Copies the example drawer of `language` with the drawer's `dismiss` replaced by `dismiss`.

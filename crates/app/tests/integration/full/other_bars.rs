@@ -5,7 +5,7 @@
 
 use super::{PROBE, PROBE_HEIGHT, accepted, file_exists, probe_height};
 use crate::app::RunningApp;
-use crate::app::config::ConfigDir;
+use crate::app::config::{ConfigDir, HOVER};
 use crate::cases::{Case, case};
 use crate::input::Devices;
 use crate::support::{Failure, Outcome, ensure, within};
@@ -27,6 +27,7 @@ const STAYS: Duration = Duration::from_millis(800);
 pub(super) fn cases() -> Vec<Case> {
     vec![
         case!(other_bars::a_click_on_another_bar_leaves_a_click_outside_drawer_open),
+        case!(other_bars::hover_and_scroll_reach_another_bar_while_a_drawer_is_open),
         case!(other_bars::a_click_on_another_bar_closes_a_click_other_bar_drawer),
     ]
 }
@@ -70,6 +71,33 @@ async fn a_click_on_another_bar_leaves_a_click_outside_drawer_open() -> Outcome 
         .await?
         .map_err(|failure| Failure::new(format!("{failure}\n{}", app.logged())))?;
     app.stop_cleanly().await
+}
+
+/// The pointer over the other bar paints its hover style, and the wheel runs its scroll action,
+/// while the drawer stays.
+async fn hover_and_scroll_reach_another_bar_while_a_drawer_is_open() -> Outcome {
+    let (mut devices, config, app) = started(&["click_outside"]).await?;
+    // The entering move only puts the pointer on the bar; the next one is the motion that hovers.
+    devices.move_pointer(OUTPUT_WIDTH / 4, PROBE_HEIGHT / 2)?;
+    devices.move_pointer(OUTPUT_WIDTH / 4 + 4, PROBE_HEIGHT / 2)?;
+    within("the hover style of the other bar", hovered())
+        .await?
+        .map_err(|failure| Failure::new(format!("{failure}\n{}", app.logged())))?;
+    devices.scroll()?;
+    within(
+        "the scroll action of the other bar",
+        file_exists(&config.scrolled_marker()),
+    )
+    .await?;
+    drawer_stays(&app).await?;
+    app.stop_cleanly().await
+}
+
+async fn hovered() -> Outcome {
+    while Screenshot::take().await?.bounds_of(HOVER).is_none() {
+        tokio::time::sleep(LOOK).await;
+    }
+    Ok(())
 }
 
 /// With `click_other_bar` the same click runs the other bar's action and closes the drawer.
