@@ -33,6 +33,8 @@ pub struct ConfigDto {
     #[serde(default)]
     popup: PopupConfigDto,
     #[serde(default)]
+    stats: domain::StatsConfig,
+    #[serde(default)]
     animation: HashMap<String, serde_json::Value>,
 }
 
@@ -66,7 +68,8 @@ impl ConfigDto {
             .with_resolution(self.resolution)
             .with_metrics(self.metrics)
             .with_tooltip(tooltip)
-            .with_popup(popup))
+            .with_popup(popup)
+            .with_stats(self.stats))
     }
 }
 

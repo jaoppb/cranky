@@ -14,6 +14,7 @@ use crate::app::cli::{
 };
 use crate::app::commands::SystemCommand;
 use crate::app::state::CrankyApp;
+use crate::app::stats_recorder::{self, RecorderHandle};
 use channels::BootChannels;
 use cranky_canvas::adapters::font::CosmicFontValidatorAdapter;
 use cranky_config::adapters::ConfigAdapter;
@@ -37,6 +38,7 @@ use tokio::sync::{mpsc, oneshot};
 use tracing::{error, info, info_span};
 use tracing_appender::non_blocking::WorkerGuard;
 use tracing_setup::init_tracing;
+pub(in crate::app) use tracing_setup::prepare_state_dir;
 use watchers::start_file_watchers;
 
 /// The application the bar runs: the module registry, the tiny-skia canvas factory and the
@@ -168,10 +170,22 @@ fn run_until_stopped(cli: &Cli, stop: oneshot::Receiver<StopSignal>) -> BootFutu
         info!("Starting Cranky bar (Hexagonal + Reactive)...");
 
         // What fails from here on is logged, so `cranky.log` keeps it when stderr goes nowhere.
-        let outcome = until_stopped(boot(&app_env), stop).await;
+        // The recorder is a task of its own that `boot` puts here, because a signal drops `boot`
+        // and the app with it, and the last interval of the stats is still to be written.
+        let mut recorder = None;
+        let outcome = until_stopped(boot(&app_env, &mut recorder), stop).await;
+        finish_recorder(recorder).await;
         shutdown_point(&outcome, guard);
         outcome
     })
+}
+
+/// Has the stats recorder, if it was started, write its partial interval and stop; it comes
+/// before the last log lines, so what it logs is kept.
+async fn finish_recorder(recorder: Option<RecorderHandle>) {
+    if let Some(recorder) = recorder {
+        recorder.finish().await;
+    }
 }
 
 /// What the bar does last: logs the failure of `outcome` if any, then the closing line, then drops
@@ -207,8 +221,12 @@ async fn stop_requested(stop: oneshot::Receiver<StopSignal>) -> StopSignal {
     }
 }
 
-/// Loads the configuration, builds the core and runs the application loop.
-fn boot(app_env: &Arc<AppEnvironment>) -> BootFuture<'_> {
+/// Loads the configuration, builds the core, which starts the stats recorder into `recorder`, and
+/// runs the application loop.
+fn boot<'a>(
+    app_env: &'a Arc<AppEnvironment>,
+    recorder: &'a mut Option<RecorderHandle>,
+) -> BootFuture<'a> {
     Box::pin(async move {
         // 1. Initial configuration and Core Hub
         let (config_adapter, hub) = load_config(app_env)?;
@@ -218,7 +236,7 @@ fn boot(app_env: &Arc<AppEnvironment>) -> BootFuture<'_> {
         let control_endpoint = control::claim_instance(app_env)?;
 
         // 2. Initialize Wayland and Core App
-        let (wayland_adapter, mut app, system_tx) = build_core(&hub, app_env)?;
+        let (wayland_adapter, mut app, system_tx) = build_core(&hub, app_env, recorder)?;
 
         // 3. Secondary adapters and the supervisor.
         let bus = wire_secondary(&mut app, &hub, app_env).await;
@@ -406,8 +424,8 @@ fn load_config(
 }
 
 /// Opens the boot channels and builds over `hub` the Wayland adapter, then the module
-/// registry and the application, which loads and spawns the modules; the system channel's
-/// sender comes back for the file watchers.
+/// registry and the application, which loads and spawns the modules, and starts the stats
+/// recorder into `recorder`; the system channel's sender comes back for the file watchers.
 ///
 /// # Errors
 ///
@@ -416,6 +434,7 @@ fn load_config(
 fn build_core(
     hub: &Arc<SignalHub>,
     app_env: &Arc<AppEnvironment>,
+    recorder: &mut Option<RecorderHandle>,
 ) -> Result<(WaylandAdapter, BarApp, mpsc::Sender<SystemCommand>), BootError> {
     let channels = BootChannels::new();
     let (wayland_adapter, surface_manager) =
@@ -427,7 +446,13 @@ fn build_core(
     let (deps, state_channels, system_tx) = channels.into_app_parts(hub, Arc::new(surface_manager));
     // The app starts from the configuration the hub holds, the initial one: it must be built
     // before the config watcher starts.
+    let stats = Arc::clone(deps.handles().stats());
     let app = CrankyApp::new(deps, state_channels, registry)?;
+    *recorder = Some(stats_recorder::spawn(
+        stats,
+        Arc::clone(app_env),
+        hub.config_rx(),
+    ));
     Ok((wayland_adapter, app, system_tx))
 }
 

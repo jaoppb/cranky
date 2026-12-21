@@ -69,6 +69,14 @@ mod tests {
     }
 
     #[test]
+    fn an_unknown_key_of_the_stats_table_is_reported() {
+        assert_eq!(
+            unknown("[stats]\nrecord = true\ninterval_secs = 60\nrecrd = true\n"),
+            ["stats.recrd"]
+        );
+    }
+
+    #[test]
     fn known_keys_report_nothing() {
         let known = "[metrics]\ntemperature_sensor = \"k10temp Tctl\"\n[bar.main]\nsize = 30\n";
         assert_eq!(unknown(known), Vec::<String>::new());

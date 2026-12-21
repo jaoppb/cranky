@@ -113,6 +113,14 @@ offset = { x = 0, y = 8 }
 #                  render live on Hyprland <= 0.56.2 (hyprwm/Hyprland#16357)
 embed = "composite"
 
+[stats]
+# Append the cost of every module to one file per day, stats-YYYY-MM-DD.jsonl (UTC date), in the
+# state directory beside the log. Off by default: nothing is created or deleted while it is false.
+# The newest 30 daily files are kept, today's among them.
+record = false
+# Seconds between two snapshots, from 10 to 3600. Anything else fails the load.
+interval_secs = 60
+
 [metrics]
 # How often the sampler reads the system, in milliseconds.
 update_interval_ms = 1000

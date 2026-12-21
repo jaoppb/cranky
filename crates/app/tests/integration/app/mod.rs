@@ -129,6 +129,22 @@ impl RunningApp {
         Screenshot::take().await?.shows_bar(colour, height)
     }
 
+    /// What the bar wrote to its stats files, `stats-<date>.jsonl` in its state directory, one
+    /// line each; empty when there is none.
+    pub(crate) fn stats_on_disk(&self) -> Vec<String> {
+        let directory = self.state.join("cranky").join("default");
+        let Ok(entries) = std::fs::read_dir(directory) else {
+            return Vec::new();
+        };
+        let named = |name: &str| name.starts_with("stats-") && name.contains(".jsonl");
+        entries
+            .flatten()
+            .filter(|entry| named(&entry.file_name().to_string_lossy()))
+            .filter_map(|entry| std::fs::read_to_string(entry.path()).ok())
+            .flat_map(|text| text.lines().map(str::to_owned).collect::<Vec<_>>())
+            .collect()
+    }
+
     /// What the bar wrote to its log file, `cranky.log.<date>` in its state directory, which has
     /// everything only once the log guard flushed it: what proves a clean stop.
     pub(crate) fn logged_on_disk(&self) -> String {

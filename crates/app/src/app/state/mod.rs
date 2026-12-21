@@ -23,7 +23,7 @@ mod bars;
 mod control;
 mod run_loop;
 mod script_bars;
-mod stats;
+pub(in crate::app) mod stats;
 mod supervision;
 mod variants;
 

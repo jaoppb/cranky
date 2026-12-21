@@ -2,6 +2,7 @@
 use super::bars::BarsConfig;
 use super::module::ModulesConfig;
 use super::resolution::ResolutionConfig;
+use super::stats::StatsConfig;
 use super::style::{PopupConfig, TooltipConfig};
 use super::types::RenderingMode;
 
@@ -16,6 +17,7 @@ pub struct Config {
     metrics: crate::domain::MetricsConfig,
     tooltip: TooltipConfig,
     popup: PopupConfig,
+    stats: StatsConfig,
 }
 
 impl Config {
@@ -68,6 +70,13 @@ impl Config {
         self
     }
 
+    /// This configuration with its `[stats]` table replaced.
+    #[must_use]
+    pub const fn with_stats(mut self, stats: StatsConfig) -> Self {
+        self.stats = stats;
+        self
+    }
+
     /// The bars, from the `[bar.<name>]` tables.
     #[must_use]
     pub const fn bars(&self) -> &BarsConfig {
@@ -108,5 +117,11 @@ impl Config {
     #[must_use]
     pub const fn popup(&self) -> &PopupConfig {
         &self.popup
+    }
+
+    /// Whether and how often module costs are recorded, from the `[stats]` table.
+    #[must_use]
+    pub const fn stats(&self) -> &StatsConfig {
+        &self.stats
     }
 }

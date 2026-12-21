@@ -78,7 +78,22 @@ impl ConfigDir {
     /// Writes a configuration whose bar is `height` pixels tall and `colour`, and whose root
     /// embeds the module `slow`, which takes 50 ms to render.
     pub(crate) fn create_with_slow_child(colour: Rgb, height: u32) -> Outcome<Self> {
-        let toml = format!("[bar.main]\nmodule = \"{PROBE}\"\nsize = {height}\n");
+        Self::write_slow(colour, height, "")
+    }
+
+    /// Like [`Self::create_with_slow_child`], and recording the stats every 10 seconds, the
+    /// shortest interval, so that only the flush of a stop can write a line in a short test.
+    pub(crate) fn create_recording_slow_child(colour: Rgb, height: u32) -> Outcome<Self> {
+        Self::write_slow(
+            colour,
+            height,
+            "\n[stats]\nrecord = true\ninterval_secs = 10\n",
+        )
+    }
+
+    /// Writes the slow child's configuration with `extra` appended to its `config.toml`.
+    fn write_slow(colour: Rgb, height: u32, extra: &str) -> Outcome<Self> {
+        let toml = format!("[bar.main]\nmodule = \"{PROBE}\"\nsize = {height}\n{extra}");
         let config = Self::write(colour, &toml, SLOW_ROOT_SCRIPT)?;
         std::fs::write(config.cranky_dir().join("modules/slow.lua"), SLOW_SCRIPT)
             .context("write modules/slow.lua")?;
