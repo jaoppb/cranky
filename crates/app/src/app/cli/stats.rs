@@ -14,8 +14,8 @@ pub(in crate::app) fn render(answer: &StatsAnswer, format: Format) -> String {
         Format::Json => format!("{}\n", json!({ "stats": answer.to_json() })),
         Format::Text => {
             let head = [
-                "MODULE", "STATE", "RENDERS", "SKIPPED", "ERRORS", "SCRIPT", "DIFF", "LAYOUT",
-                "PAINT", "TOTAL", "LAST",
+                "MODULE", "STATE", "STAGE", "RENDERS", "SKIPPED", "ERRORS", "SCRIPT", "DIFF",
+                "LAYOUT", "PAINT", "TOTAL", "LAST",
             ]
             .map(str::to_owned);
             let rows: Vec<Vec<String>> = std::iter::once(head.to_vec())
@@ -31,6 +31,7 @@ fn cells(entry: &ModuleEntry) -> Vec<String> {
     let mut cells = vec![
         entry.module().to_owned(),
         entry.state().as_str().to_owned(),
+        stage_cell(entry),
         entry.renders().to_string(),
         entry.skipped().to_string(),
         entry.script_error_total().to_string(),
@@ -43,6 +44,15 @@ fn cells(entry: &ModuleEntry) -> Vec<String> {
             .map_or_else(|| "-".to_owned(), age),
     );
     cells
+}
+
+/// The stage the module is in and for how long (`script 12s`), or `-` when it is in none long
+/// enough to be reported.
+fn stage_cell(entry: &ModuleEntry) -> String {
+    match (entry.stage(), entry.stage_age_ms()) {
+        (Some(stage), Some(millis)) => format!("{stage} {}", age(millis)),
+        _ => "-".to_owned(),
+    }
 }
 
 /// `micros` in milliseconds with one decimal, rounded.
@@ -89,16 +99,19 @@ mod tests {
             .with_script_error("callback", 1)
             .with_monitor("DP-1", dp1)
             .with_monitor("HDMI-A-1", hdmi);
+        let stuck =
+            ModuleEntry::new("main/stuck", ModuleState::InStage).with_stage("script", 12_000);
         let old = ModuleEntry::new("main/old", ModuleState::Dead);
-        StatsAnswer::new(vec![clock, old])
+        StatsAnswer::new(vec![clock, stuck, old])
     }
 
     #[test]
     fn test_the_text_table_has_a_line_per_module_with_the_outputs_summed() {
         let expected = [
-            "MODULE      STATE    RENDERS  SKIPPED  ERRORS  SCRIPT  DIFF  LAYOUT  PAINT  TOTAL  LAST",
-            "main/clock  running  12       4        3       1.3     0.0   10.0    3.0    14.3   800ms",
-            "main/old    dead     0        0        0       0.0     0.0   0.0     0.0    0.0    -",
+            "MODULE      STATE     STAGE       RENDERS  SKIPPED  ERRORS  SCRIPT  DIFF  LAYOUT  PAINT  TOTAL  LAST",
+            "main/clock  running   -           12       4        3       1.3     0.0   10.0    3.0    14.3   800ms",
+            "main/stuck  in_stage  script 12s  0        0        0       0.0     0.0   0.0     0.0    0.0    -",
+            "main/old    dead      -           0        0        0       0.0     0.0   0.0     0.0    0.0    -",
             "",
         ];
 
@@ -109,11 +122,22 @@ mod tests {
     fn test_no_modules_is_a_header_only_table_and_an_empty_list() {
         assert_eq!(
             render(&StatsAnswer::default(), Format::Text),
-            "MODULE  STATE  RENDERS  SKIPPED  ERRORS  SCRIPT  DIFF  LAYOUT  PAINT  TOTAL  LAST\n"
+            "MODULE  STATE  STAGE  RENDERS  SKIPPED  ERRORS  SCRIPT  DIFF  LAYOUT  PAINT  TOTAL  LAST\n"
         );
         assert_eq!(
             render(&StatsAnswer::default(), Format::Json),
             "{\"stats\":{\"modules\":[]}}\n"
+        );
+    }
+
+    #[test]
+    fn test_a_module_in_a_stage_has_its_stage_and_age_in_the_json() {
+        let value: Value = serde_json::from_str(&render(&sample(), Format::Json)).unwrap();
+        let stuck = &value["stats"]["modules"][1];
+        assert_eq!(stuck["state"], "in_stage");
+        assert_eq!(
+            (&stuck["stage"], &stuck["stage_age_ms"]),
+            (&json!("script"), &json!(12_000))
         );
     }
 
@@ -129,7 +153,7 @@ mod tests {
             7000
         );
         assert_eq!(clock["monitors"]["HDMI-A-1"]["state"], "disconnected");
-        assert_eq!(value["stats"]["modules"][1]["state"], "dead");
+        assert_eq!(value["stats"]["modules"][2]["state"], "dead");
         assert_eq!(clock["script_errors"], json!({"callback": 1, "render": 2}));
         assert_eq!(value["stats"]["modules"][1]["script_errors"], json!({}));
     }

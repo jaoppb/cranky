@@ -264,3 +264,24 @@ fn test_the_limit_counts_the_newline() {
     assert!(reply.is_ok());
     assert!(stats_reply(padded(extra.saturating_add(1)), None).is_err());
 }
+
+#[test]
+fn test_a_module_in_a_stage_writes_its_stage_and_age_and_reads_them_back() {
+    let entry = ModuleEntry::new("main/clock", ModuleState::InStage).with_stage("script", 12_000);
+    let json = entry.to_json();
+    assert_eq!(json["state"], "in_stage");
+    assert_eq!(
+        (&json["stage"], &json["stage_age_ms"]),
+        (&json!("script"), &json!(12_000))
+    );
+
+    let back = ModuleEntry::from_json(&json).unwrap();
+    assert_eq!(back, entry);
+    assert!(back.state().is_running());
+}
+
+#[test]
+fn test_a_module_in_no_stage_has_neither_key() {
+    let json = ModuleEntry::new("main/clock", ModuleState::Running).to_json();
+    assert!(json.get("stage").is_none() && json.get("stage_age_ms").is_none());
+}

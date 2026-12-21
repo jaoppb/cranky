@@ -53,6 +53,9 @@ pub enum BootError {
     /// The control socket cannot be taken, usually because another bar owns the instance name.
     #[error(transparent)]
     ControlEndpoint(#[from] EndpointError),
+    /// The thread that serves the control socket could not be started.
+    #[error("the control socket's thread could not start: {0}")]
+    ControlThread(#[source] std::io::Error),
     /// A command sent to a running bar failed.
     #[error(transparent)]
     Control(#[from] ClientError),

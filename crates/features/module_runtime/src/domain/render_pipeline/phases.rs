@@ -7,7 +7,7 @@ use super::context::{DiffInput, PipelineDiff};
 use super::pass_log::PassSite;
 use super::pipeline::RenderPipeline;
 use crate::domain::Change;
-use crate::domain::stats::{PassEnd, PassTimings, ScriptErrorKind, Segment};
+use crate::domain::stats::{ModuleStats, PassEnd, PassTimings, ScriptErrorKind, Segment, Stage};
 use crate::ports::{AnyModulePort, RenderContext, empty_flex};
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_canvas::ports::draw::PaintTarget;
@@ -20,6 +20,7 @@ use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::{ChildSizesMap, ModuleKey, MonitorId};
 use cranky_render::layout_engine::domain::RenderNode;
 use cranky_render::vdom::domain::VNode;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// The result of `work` and how long it took.
@@ -29,6 +30,16 @@ pub(super) fn timed<T>(work: impl FnOnce() -> T) -> (T, Duration) {
     (result, started.elapsed())
 }
 
+/// `timed`, with the module marked as in `stage` while `work` runs.
+pub(super) fn timed_in<T>(
+    stats: &Arc<ModuleStats>,
+    stage: Stage,
+    work: impl FnOnce() -> T,
+) -> (T, Duration) {
+    let _stage = stats.enter(stage);
+    timed(work)
+}
+
 #[must_use]
 pub(crate) fn diff_pipeline(
     pipeline: &RenderPipeline,
@@ -36,14 +47,18 @@ pub(crate) fn diff_pipeline(
     input: DiffInput<'_>,
 ) -> Option<PipelineDiff> {
     let monitor_id = input.monitor_id;
-    let (rendered, script) = timed(|| port.try_render(&RenderContext::new(monitor_id, input.bar)));
+    let (rendered, script) = timed_in(pipeline.stats(), Stage::Script, || {
+        port.try_render(&RenderContext::new(monitor_id, input.bar))
+    });
     let new_vdom = rendered.unwrap_or_else(|_| {
         pipeline
             .stats()
             .record_script_error(ScriptErrorKind::Render);
         empty_flex()
     });
-    let (diff, compared) = timed(|| compare(pipeline, &input, new_vdom));
+    let (diff, compared) = timed_in(pipeline.stats(), Stage::Diff, || {
+        compare(pipeline, &input, new_vdom)
+    });
     let timings = PassTimings::default()
         .with(Segment::Script, script)
         .with(Segment::Diff, compared);

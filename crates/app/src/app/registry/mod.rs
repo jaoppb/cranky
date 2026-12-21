@@ -1,5 +1,6 @@
 use cranky_config::domain::{ModuleConfig, VariantOutputs};
 
+use cranky_module_runtime::domain::stats::{Stage, StageGuard, StatsKey};
 use cranky_module_runtime::ports::{AnyModulePort, ModuleRegistryPort};
 
 use cranky_module_runtime::ports::{BarView, InitContext};
@@ -283,16 +284,23 @@ impl ModuleRegistry {
 
         let (full_config, bar) = home;
         let bar_view = BarView::in_config(full_config, bar);
-        module
-            .init(config, &InitContext::new(full_config, &bar_view))
-            .map_err(|error| {
-                self.record_init_failure(bar, config);
-                cranky_module_runtime::ports::RegistryLoadError::ModuleInit {
-                    module_name: config.name().clone(),
-                    source: error,
-                }
-            })?;
+        let stage = self.init_stage(bar, config);
+        let initialised = module.init(config, &InitContext::new(full_config, &bar_view));
+        drop(stage);
+        initialised.map_err(|error| {
+            self.record_init_failure(bar, config);
+            cranky_module_runtime::ports::RegistryLoadError::ModuleInit {
+                module_name: config.name().clone(),
+                source: error,
+            }
+        })?;
         Ok(module)
+    }
+
+    /// Marks the module `config` names in `bar` as in its `init` until the guard is dropped.
+    fn init_stage(&self, bar: &BarName, config: &ModuleConfig) -> StageGuard {
+        let key = cranky_primitives::ModuleKey::new(bar.clone(), config.name().clone(), None);
+        self.stats.entry(&StatsKey::from(&key)).enter(Stage::Init)
     }
 
     /// Counts one failed `init` of the module `config` names in `bar`, in the entry that module

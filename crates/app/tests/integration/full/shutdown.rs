@@ -60,7 +60,7 @@ async fn ends_cleanly_on(name: &str, full_name: &str) -> Outcome {
 }
 
 /// Starts the frozen bar and waits until it says it is stuck, so its handlers are installed.
-async fn frozen() -> Outcome<(ConfigDir, RunningApp)> {
+pub(super) async fn frozen() -> Outcome<(ConfigDir, RunningApp)> {
     let config = ConfigDir::create_frozen()?;
     let app = RunningApp::start(&config)?;
     within("the probe to freeze", marker_logged(&app))

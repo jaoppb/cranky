@@ -161,10 +161,15 @@ impl<
         wakeup: Wakeup,
         ports: &mut LoopPorts<impl DisplayServerPort, impl cranky_systray::ports::SniPort>,
     ) -> Result<(), AppError> {
+        // Display events load and unload no module; anything else might have.
+        let may_change_modules = !matches!(wakeup, Wakeup::DisplayEvents(_));
         match wakeup {
             Wakeup::DisplayEvents(res) => Self::dispatch_display_events(res, &mut ports.display)?,
             Wakeup::Queued(queued) => self.handle_queued(queued, ports).await,
             Wakeup::Signal(change) => self.handle_signal_change(change, &mut ports.display).await,
+        }
+        if may_change_modules {
+            self.publish_stats_view();
         }
         Ok(())
     }

@@ -123,14 +123,21 @@ impl ModuleEntry {
             .iter()
             .map(|(output, row)| (output.clone(), row.to_json()))
             .collect();
-        json!({
+        let mut entry = json!({
             "module": self.module,
             "state": self.state.as_str(),
             "since_ms": self.since_ms,
             "refreshes": self.refreshes,
             "script_errors": self.script_errors,
             "monitors": monitors,
-        })
+        });
+        if let (Some(stage), Some(age), Some(object)) =
+            (self.stage(), self.stage_age_ms(), entry.as_object_mut())
+        {
+            object.insert("stage".to_owned(), json!(stage));
+            object.insert("stage_age_ms".to_owned(), json!(age));
+        }
+        entry
     }
 
     /// The entry a JSON object of [`ModuleEntry::to_json`] describes; only `module` is needed.
@@ -146,6 +153,9 @@ impl ModuleEntry {
         entry.refreshes = entries(object, "refreshes", Value::as_u64)?;
         entry.script_errors = entries(object, "script_errors", Value::as_u64)?;
         entry.monitors = entries(object, "monitors", MonitorRow::from_json)?;
+        if let Some(stage) = object.get("stage").and_then(Value::as_str) {
+            entry = entry.with_stage(stage, counter(object, "stage_age_ms")?);
+        }
         Some(entry)
     }
 }

@@ -1,6 +1,6 @@
 use super::runner::EventLoop;
 use crate::domain::pointer_handler::{PointerOutcome, PointerTarget};
-use crate::domain::stats::ScriptErrorKind;
+use crate::domain::stats::{ScriptErrorKind, Stage};
 use crate::domain::{PointerAction, PointerHandler};
 use crate::ports::{LayoutEventSender, ModuleInitError, ScriptArgs, ScriptCtx};
 use cranky_canvas::ports::canvas::CanvasFactory;
@@ -152,7 +152,9 @@ impl<
     /// Calls the script function `func_name` with `args`; true when it ran, false when it failed,
     /// which is logged.
     fn call_script(&mut self, func_name: &FunctionName, args: &ScriptArgs) -> bool {
+        let stage = self.ctx.stats().enter(Stage::Callback);
         let res = self.port.call_function_with_args(func_name, args);
+        drop(stage);
         self.send_bar_commands();
         let Err(error) = res else {
             return true;

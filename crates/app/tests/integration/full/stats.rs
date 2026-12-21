@@ -4,17 +4,20 @@
 use crate::app::RunningApp;
 use crate::app::config::ConfigDir;
 use crate::cases::{Case, case};
-use crate::support::{Context, Outcome, ensure, ensure_eq};
+use crate::support::{Context, Outcome, ensure, ensure_eq, within};
 use crate::wayland::sway;
 use serde_json::Value;
+use std::time::Duration;
 
-/// What a render of the `slow` module spends, in microseconds, at the least.
-const SLOW_RENDER_US: u64 = 50_000;
+/// What a render of the `slow` module spends, in microseconds, at the least: it waits 50 ms of CPU
+/// time, which is a little less on the clock.
+const SLOW_RENDER_US: u64 = 40_000;
 
 pub(super) fn cases() -> Vec<Case> {
     vec![
         case!(stats::lists_the_slow_module_first),
         case!(stats::sigterm_writes_the_partial_interval),
+        case!(stats::answers_while_a_script_is_frozen),
     ]
 }
 
@@ -27,12 +30,8 @@ async fn lists_the_slow_module_first() -> Outcome {
     app.until_bar_shows(super::PROBE, super::probe_height()?)
         .await?;
 
-    let json = app.output(&["module", "stats", "--json"]).await?;
-    ensure(
-        || json.status.success(),
-        || format!("module stats --json ended with {}", json.status),
-    )?;
-    let reply: Value = serde_json::from_slice(&json.stdout).context("parse the stats")?;
+    // The thread of the socket answers while a render is running, so ask until `slow` has one.
+    let reply = within("main/slow to render", until_slow_rendered(&app)).await??;
     check_first_module(&reply)?;
 
     let text = app.output(&["module", "stats"]).await?;
@@ -43,6 +42,31 @@ async fn lists_the_slow_module_first() -> Outcome {
         || format!("the first line of data is not main/slow:\n{table}"),
     )?;
     app.stop_cleanly().await
+}
+
+/// The stats once `main/slow` has a stage sampled on an output.
+async fn until_slow_rendered(app: &RunningApp) -> Outcome<Value> {
+    loop {
+        let reply = stats_of(app).await?;
+        let rendered = reply
+            .pointer("/stats/modules")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .any(|module| {
+                module
+                    .pointer(&format!(
+                        "/monitors/{}/stages/script",
+                        crate::wayland::bar::OUTPUT
+                    ))
+                    .is_some()
+                    && module.get("module").and_then(Value::as_str) == Some("main/slow")
+            });
+        if rendered {
+            return Ok(reply);
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
 }
 
 /// Fails unless the first module of `reply` is `main/slow` and running, and its largest stage on
@@ -144,4 +168,66 @@ fn slow_script_total(lines: &[String]) -> Outcome<u64> {
         }
     }
     Ok(total)
+}
+
+/// How long the stats are given to show a longer age the second time.
+const AGE_GAP: Duration = Duration::from_millis(400);
+
+/// With a module stuck in `render` on the thread of the bar, `module stats` still answers, lists
+/// that module as `in_stage` in the script, with an age that grows, and the text form says so.
+async fn answers_while_a_script_is_frozen() -> Outcome {
+    let (_config, mut app) = super::shutdown::frozen().await?;
+
+    let first = within("the stuck module to show", until_in_stage(&app)).await??;
+    tokio::time::sleep(AGE_GAP).await;
+    let second = stage_age(&app).await?;
+    ensure(
+        || second >= first.saturating_add(AGE_GAP.as_millis().try_into().unwrap_or(u64::MAX)),
+        || format!("the age went from {first} ms to {second} ms, not by the {AGE_GAP:?} waited"),
+    )?;
+
+    let text = app.output(&["module", "stats"]).await?;
+    let table = String::from_utf8_lossy(&text.stdout).into_owned();
+    let line = table.lines().nth(1).unwrap_or_default();
+    ensure(
+        || line.starts_with("main/probe") && line.contains("in_stage") && line.contains("script"),
+        || format!("the table does not show main/probe in the script:\n{table}"),
+    )?;
+    app.stop().await?;
+    Ok(())
+}
+
+/// The age, in milliseconds, of the stage `main/probe` is in, once the stats say it is in one.
+async fn until_in_stage(app: &RunningApp) -> Outcome<u64> {
+    loop {
+        if let Some(age) = in_script(&stats_of(app).await?) {
+            return Ok(age);
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+/// The age of the stage of `main/probe`, which must be the script.
+async fn stage_age(app: &RunningApp) -> Outcome<u64> {
+    in_script(&stats_of(app).await?).context("main/probe is not in the script any more")
+}
+
+/// The age of the stage of the first module of `reply`, when it is `main/probe` in `in_stage` in
+/// the script.
+fn in_script(reply: &Value) -> Option<u64> {
+    let module = reply.pointer("/stats/modules/0")?;
+    let is_stuck = module.get("module")?.as_str()? == "main/probe"
+        && module.get("state")?.as_str()? == "in_stage"
+        && module.get("stage")?.as_str()? == "script";
+    is_stuck.then(|| module.get("stage_age_ms")?.as_u64())?
+}
+
+/// The reply of `module stats --json`, which must succeed.
+async fn stats_of(app: &RunningApp) -> Outcome<Value> {
+    let json = app.output(&["module", "stats", "--json"]).await?;
+    ensure(
+        || json.status.success(),
+        || format!("module stats --json ended with {}", json.status),
+    )?;
+    serde_json::from_slice(&json.stdout).context("parse the stats")
 }

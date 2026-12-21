@@ -9,7 +9,7 @@ use cranky_control::domain::{ControlCommand, ControlRequest, ErrorCode, Reply};
 use cranky_control::instances::Answer;
 use cranky_control::stats::{ModuleEntry, ModuleState, MonitorState, StageStats};
 use cranky_events::signals::SignalKind;
-use cranky_module_runtime::domain::stats::{PassEnd, PassTimings, Segment, StatsKey};
+use cranky_module_runtime::domain::stats::{PassEnd, PassTimings, Segment, Stage, StatsKey};
 use cranky_module_runtime::test_support::{record_pass, record_refresh};
 use cranky_primitives::geometry::Scale;
 use cranky_primitives::{BarName, ModuleId, ModuleKey, MonitorId};
@@ -273,4 +273,97 @@ fn test_every_signal_has_its_own_lower_case_name() {
     for (signal, name) in names {
         assert_eq!(signal_name(signal), name);
     }
+}
+
+/// How long a test waits for a stage to be old enough to be reported.
+const LONG_ENOUGH: Duration = Duration::from_millis(80);
+
+/// Marks `main/<name>` as in `stage` until the guard is dropped.
+fn in_stage(
+    app: &TestApp,
+    name: &str,
+    stage: Stage,
+) -> cranky_module_runtime::domain::stats::StageGuard {
+    app.deps
+        .handles()
+        .stats()
+        .entry(&StatsKey::from(&key_of("main", name)))
+        .enter(stage)
+}
+
+#[test]
+fn test_a_stage_past_the_threshold_is_in_stage_with_its_name_and_a_growing_age() {
+    let mut app = app_running(&["clock"], &["DP-1"]);
+    let _stage = in_stage(&app, "clock", Stage::Layout);
+    std::thread::sleep(LONG_ENOUGH);
+
+    let first = entries(&mut app, None)[0].clone();
+    std::thread::sleep(MILLI * 20);
+    let second = entries(&mut app, None)[0].clone();
+
+    assert_eq!(first.state(), &ModuleState::InStage);
+    assert_eq!(first.stage(), Some("layout"));
+    assert!(first.stage_age_ms().unwrap() >= 80);
+    assert!(second.stage_age_ms().unwrap() > first.stage_age_ms().unwrap());
+}
+
+#[test]
+fn test_a_stage_younger_than_the_threshold_leaves_the_module_running_with_no_stage() {
+    let mut app = app_running(&["clock"], &["DP-1"]);
+    let _stage = in_stage(&app, "clock", Stage::Script);
+
+    let listed = entries(&mut app, None);
+
+    assert_eq!(listed[0].state(), &ModuleState::Running);
+    assert_eq!((listed[0].stage(), listed[0].stage_age_ms()), (None, None));
+}
+
+#[test]
+fn test_a_module_that_left_its_stage_is_running_again() {
+    let mut app = app_running(&["clock"], &["DP-1"]);
+    drop(in_stage(&app, "clock", Stage::Refresh));
+    std::thread::sleep(LONG_ENOUGH);
+
+    let listed = entries(&mut app, None);
+
+    assert_eq!(listed[0].state(), &ModuleState::Running);
+    assert_eq!(listed[0].stage(), None);
+}
+
+#[test]
+fn test_dead_and_unloaded_win_over_a_long_stage() {
+    let mut app = app_running(&["gone", "clock"], &["DP-1"]);
+    let _gone = in_stage(&app, "gone", Stage::Script);
+    let _dropped = in_stage(&app, "dropped", Stage::Script);
+    app.dead.insert(StatsKey::from(&key_of("main", "gone")));
+    std::thread::sleep(LONG_ENOUGH);
+
+    let listed = entries(&mut app, None);
+
+    assert_eq!(find(&listed, "main/gone").state(), &ModuleState::Dead);
+    assert_eq!(
+        find(&listed, "main/dropped").state(),
+        &ModuleState::Unloaded
+    );
+    assert_eq!(find(&listed, "main/gone").stage(), None);
+}
+
+#[test]
+fn test_the_view_answers_from_the_published_modules_without_the_app() {
+    let app = app_running(&["clock"], &["DP-1"]);
+    app.publish_stats_view();
+    let source = app.stats_source();
+    let _stage = in_stage(&app, "clock", Stage::Paint);
+    std::thread::sleep(LONG_ENOUGH);
+
+    // The answer comes from another thread, with no access to the app: what a frozen app leaves.
+    let reply = std::thread::spawn(move || source.stats(None))
+        .join()
+        .unwrap();
+
+    let Ok(Answer::Stats(answer)) = reply else {
+        panic!("expected stats");
+    };
+    assert_eq!(answer.modules()[0].state(), &ModuleState::InStage);
+    assert_eq!(answer.modules()[0].stage(), Some("paint"));
 }
