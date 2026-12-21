@@ -23,6 +23,7 @@ mod bars;
 mod control;
 mod run_loop;
 mod script_bars;
+mod stats;
 
 use run_loop::{LoopPorts, SignalReceivers};
 

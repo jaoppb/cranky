@@ -1,4 +1,5 @@
 //! What a bar answers a command: that it accepted it, or the module instances it runs.
+use crate::stats::StatsAnswer;
 use serde_json::{Value, json};
 
 /// Whether an instance is the root module of its bar or a module the bar places.
@@ -106,6 +107,8 @@ pub enum Answer {
     Done,
     /// The module instances the bar runs.
     Instances(Vec<ModuleInstance>),
+    /// The counters of the modules, as `cranky module stats` lists them.
+    Stats(StatsAnswer),
 }
 
 impl Answer {
@@ -117,6 +120,7 @@ impl Answer {
                 let list: Vec<Value> = instances.iter().map(ModuleInstance::to_json).collect();
                 Some(json!({ "instances": list }))
             }
+            Self::Stats(stats) => Some(json!({ "stats": stats.to_json() })),
         }
     }
 
@@ -125,7 +129,10 @@ impl Answer {
         let Some(data) = data else {
             return Some(Self::Done);
         };
-        let list = data.get("instances")?.as_array()?;
+        let Some(list) = data.get("instances") else {
+            return StatsAnswer::from_json(data.get("stats")?).map(Self::Stats);
+        };
+        let list = list.as_array()?;
         let instances = list
             .iter()
             .map(ModuleInstance::from_json)

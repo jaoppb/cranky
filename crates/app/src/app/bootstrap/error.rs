@@ -3,6 +3,7 @@ use crate::app::cli::{CliError, EjectError, MigrateError};
 use crate::app::state::AppError;
 use cranky_config::adapters::ConfigAdapterError;
 use cranky_control::adapters::{ClientError, EndpointError};
+use cranky_control::domain::ErrorCode;
 use cranky_env::ports::EnvironmentError;
 use cranky_wayland::ports::DisplayServerError;
 use std::error::Error;
@@ -55,6 +56,9 @@ pub enum BootError {
     /// A command sent to a running bar failed.
     #[error(transparent)]
     Control(#[from] ClientError),
+    /// The running bar does not know the `module stats` command.
+    #[error("the running bar is older than this client and has no stats; restart it")]
+    OlderBar,
     /// The application failed to load its modules or its loop stopped on an error.
     #[error(transparent)]
     App(#[from] AppError),
@@ -78,6 +82,19 @@ impl BootError {
     }
 }
 
+/// The failure of `module stats`: a bar that answered `unknown_command` is an older bar, and
+/// any other failure stays as it is.
+pub(super) fn older_bar(error: BootError) -> BootError {
+    match error {
+        BootError::Control(ClientError::Rejected(reply))
+            if reply.code() == ErrorCode::UnknownCommand.as_str() =>
+        {
+            BootError::OlderBar
+        }
+        other => other,
+    }
+}
+
 /// `error`'s message followed by each cause down its chain of sources, joined by `: `; a cause
 /// whose text already ends the message is not repeated.
 fn render_chain(error: &dyn Error) -> String {
@@ -97,6 +114,7 @@ fn render_chain(error: &dyn Error) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cranky_control::domain::ErrorReply;
 
     #[derive(Error, Debug)]
     #[error("outer")]
@@ -118,6 +136,41 @@ mod tests {
     #[derive(Error, Debug)]
     #[error("Cannot read: {0}")]
     struct Echo(#[source] std::io::Error);
+
+    fn rejected(code: ErrorCode) -> BootError {
+        BootError::Control(ClientError::Rejected(ErrorReply::new(code, "no")))
+    }
+
+    #[test]
+    fn test_an_unknown_command_means_an_older_bar_and_exits_with_one() {
+        let error = older_bar(rejected(ErrorCode::UnknownCommand));
+
+        assert_eq!(
+            error.report(),
+            "the running bar is older than this client and has no stats; restart it"
+        );
+        assert_eq!(
+            format!("{:?}", error.exit_code()),
+            format!("{:?}", ExitCode::FAILURE)
+        );
+    }
+
+    #[test]
+    fn test_another_failure_of_stats_keeps_its_own_message_and_exit_code() {
+        let refused = older_bar(rejected(ErrorCode::UnknownModule));
+        assert!(
+            refused.report().contains("unknown_module"),
+            "{}",
+            refused.report()
+        );
+
+        let path = std::path::PathBuf::from("/run/cranky.sock");
+        let absent = older_bar(BootError::Control(ClientError::NotListening { path }));
+        assert_eq!(
+            format!("{:?}", absent.exit_code()),
+            format!("{:?}", ExitCode::from(3))
+        );
+    }
 
     #[test]
     fn test_a_cause_the_message_already_ends_with_is_not_repeated() {

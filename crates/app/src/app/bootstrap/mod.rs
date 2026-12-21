@@ -9,7 +9,9 @@ mod shutdown;
 mod tracing_setup;
 mod watchers;
 
-use crate::app::cli::{Cli, Command, Eject, Format, Inspect, Migrate, Report, render_instances};
+use crate::app::cli::{
+    Cli, Command, Eject, Format, Inspect, Migrate, Report, render_instances, render_stats,
+};
 use crate::app::commands::SystemCommand;
 use crate::app::state::CrankyApp;
 use channels::BootChannels;
@@ -69,6 +71,7 @@ pub fn run() -> Result<(), BootError> {
         Command::Control(command) => send_control_command(&cli, command),
         Command::Events(topics) => run_events(&cli, topics),
         Command::Instances(format) => run_instances(&cli, *format),
+        Command::Stats(name, format) => run_stats(&cli, name.as_deref(), *format),
         Command::Inspect(inspect) => run_inspect(&cli, *inspect),
         Command::Eject(eject) => run_eject(&cli, eject),
         Command::Check(format) => run_check(&cli, *format),
@@ -115,6 +118,24 @@ fn run_instances(cli: &Cli, format: Format) -> Result<(), BootError> {
         return Ok(());
     };
     print_output(&render_instances(&instances, format))
+}
+
+/// Asks the running bar for the counters of the modules called `name`, or of every module, and
+/// prints them as `format` says.
+///
+/// # Errors
+///
+/// Returns a [`BootError`] when the environment cannot be read, no bar listens on the instance's
+/// socket, or the bar refuses the query; a bar too old to know the command is reported as such.
+fn run_stats(cli: &Cli, name: Option<&str>, format: Format) -> Result<(), BootError> {
+    let env_adapter = cranky_env::adapters::OsEnvironmentAdapter;
+    let app_env = cli.apply(env_adapter.read_environment()?)?;
+    let command = ControlCommand::ModuleStats(name.map(str::to_owned));
+    let answer = control::request_answer(&app_env, &command).map_err(error::older_bar)?;
+    let Answer::Stats(stats) = answer else {
+        return Ok(());
+    };
+    print_output(&render_stats(&stats, format))
 }
 
 /// Runs the bar with the environment the command line `cli` adjusts, until it fails or a stop

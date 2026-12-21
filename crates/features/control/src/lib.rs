@@ -8,3 +8,4 @@ pub mod adapters;
 pub mod domain;
 pub mod instances;
 pub mod messages;
+pub mod stats;

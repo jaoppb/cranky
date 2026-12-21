@@ -24,6 +24,7 @@ use inspect::{Origin, PathOrigins};
 pub(in crate::app) use instances::render as render_instances;
 pub(in crate::app) use migrate::{Migrate, MigrateError, Outcome};
 use migrate::{migrate_command, parse_migrate};
+pub(in crate::app) use stats::render as render_stats;
 use std::ffi::OsString;
 use std::path::PathBuf;
 use thiserror::Error;
@@ -35,6 +36,7 @@ mod events;
 mod inspect;
 mod instances;
 mod migrate;
+mod stats;
 
 const ASSETS_DIR: &str = "assets-dir";
 const CONFIG: &str = "config";
@@ -49,6 +51,7 @@ const NAME: &str = "name";
 const CONFIG_GROUP: &str = "config";
 const LIST: &str = "list";
 const INSTANCES: &str = "instances";
+const STATS: &str = "stats";
 const PATHS: &str = "paths";
 const CHECK: &str = "check";
 const JSON: &str = "json";
@@ -78,6 +81,9 @@ pub(super) enum Command {
     Events(Vec<String>),
     /// Asks the running bar for its module instances and prints them.
     Instances(Format),
+    /// Asks the running bar for the counters of the modules called by the name, or of every
+    /// module, and prints them.
+    Stats(Option<String>, Format),
     /// Prints what the bar would load and exits; needs no Wayland session.
     Inspect(Inspect),
     /// Copies builtins into the config directory; needs no Wayland session.
@@ -136,6 +142,7 @@ fn module_group() -> ClapCommand {
                 INSTANCES,
                 "Lists the module instances the running bar has, as <bar>/<module>",
             ),
+            stats_command(),
             module_command(),
         ],
     )
@@ -198,6 +205,25 @@ fn group<const COUNT: usize>(
         .subcommand_required(true)
         .arg_required_else_help(true)
         .subcommands(commands)
+}
+
+/// `module stats [<name>] [--json]`: a query of the running bar, sent over its control socket.
+fn stats_command() -> ClapCommand {
+    json_command(
+        STATS,
+        "Lists the render counters of the modules the running bar has run, slowest first",
+    )
+    .arg(
+        Arg::new(NAME)
+            .value_name("NAME")
+            .help("The module to list, in every bar; default: every module"),
+    )
+}
+
+/// The stats command a `module stats` line names.
+fn stats_of(leaf: &ArgMatches) -> Result<Command, clap::Error> {
+    let name = leaf.try_get_one::<String>(NAME).map_err(internal_error)?;
+    Ok(Command::Stats(name.cloned(), format_of(leaf)))
 }
 
 /// A command that takes `--json`.
@@ -441,18 +467,16 @@ fn command_of(matches: &ArgMatches) -> Result<Command, clap::Error> {
     match group {
         RUN => return Ok(Command::Run),
         EVENTS => return parse_events(matches),
+        BAR => return parse_bar(matches),
         _ => {}
     }
-    let unknown = |name: &str| clap::Error::raw(ErrorKind::InvalidSubcommand, name.to_owned());
+    let unknown = unknown_subcommand;
     let (verb, leaf) = matches.subcommand().ok_or_else(|| unknown(group))?;
-    if group == BAR {
-        let command = bar_command(verb, leaf).ok_or_else(|| unknown(&format!("{group} {verb}")))?;
-        return command.map(Command::Control);
-    }
     match (group, verb) {
         (MODULE, RELOAD) => reload_command(leaf, ControlCommand::ModuleReload),
         (STYLE, RELOAD) => reload_command(leaf, ControlCommand::StyleReload),
         (MODULE, INSTANCES) => Ok(Command::Instances(format_of(leaf))),
+        (MODULE, STATS) => stats_of(leaf),
         (MODULE, EJECT) => Ok(Command::Eject(parse_module(leaf)?)),
         (STYLE, EJECT) => Ok(Command::Eject(parse_style(leaf)?)),
         (CONFIG_GROUP, EJECT) => Ok(Command::Eject(parse_config(leaf))),
@@ -460,6 +484,21 @@ fn command_of(matches: &ArgMatches) -> Result<Command, clap::Error> {
         (CONFIG_GROUP, migrate::NAME) => Ok(Command::Migrate(parse_migrate(leaf))),
         _ => inspect_of(group, verb, leaf).ok_or_else(|| unknown(&format!("{group} {verb}"))),
     }
+}
+
+/// The clap error for a subcommand `name` that is declared in [`parser`] but not handled.
+fn unknown_subcommand(name: &str) -> clap::Error {
+    clap::Error::raw(ErrorKind::InvalidSubcommand, name.to_owned())
+}
+
+/// The command a `bar` line names.
+fn parse_bar(matches: &ArgMatches) -> Result<Command, clap::Error> {
+    let (verb, leaf) = matches
+        .subcommand()
+        .ok_or_else(|| unknown_subcommand(BAR))?;
+    let command =
+        bar_command(verb, leaf).ok_or_else(|| unknown_subcommand(&format!("{BAR} {verb}")))?;
+    command.map(Command::Control)
 }
 
 /// The `list` and `paths` command `verb` of `group` names, if it is one.
