@@ -6,7 +6,7 @@ use crate::ports::{
 use cranky_config::domain::ModuleConfig;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_primitives::{FunctionName, MonitorId};
-use cranky_render::vdom::domain::{BarCommand, ScriptValue, VNode};
+use cranky_render::vdom::domain::{BarCommand, ElementSelectors, Interactions, ScriptValue, VNode};
 
 /// A module port that renders a fixed tree and subscribes to fixed signals, and does nothing else.
 #[derive(Debug)]
@@ -53,6 +53,60 @@ impl AnyModulePort for TestModulePort {
 
     fn render(&self, _ctx: &RenderContext<'_>) -> VNode {
         self.node.clone()
+    }
+
+    fn call_function_with_args(
+        &mut self,
+        _name: &FunctionName,
+        _args: &ScriptArgs,
+    ) -> Result<(), ModuleInitError> {
+        Ok(())
+    }
+}
+
+/// A module port whose `render` panics with a fixed message, for tests of what the bar does
+/// about a module that dies.
+#[derive(Debug)]
+pub struct PanickingModulePort {
+    message: &'static str,
+    subs: Vec<SignalKind>,
+}
+
+impl PanickingModulePort {
+    /// A port that subscribes to nothing and panics with `message` in `render`, which must not
+    /// be empty.
+    #[must_use]
+    pub const fn new(message: &'static str) -> Self {
+        Self {
+            message,
+            subs: Vec::new(),
+        }
+    }
+}
+
+impl AnyModulePort for PanickingModulePort {
+    fn init(
+        &mut self,
+        _config: &ModuleConfig,
+        _ctx: &InitContext<'_>,
+    ) -> Result<(), ModuleInitError> {
+        Ok(())
+    }
+
+    fn subscriptions(&self) -> &[SignalKind] {
+        &self.subs
+    }
+
+    fn styles(&self) -> &[cranky_render::styling::domain::StyleSheetName] {
+        &[]
+    }
+
+    fn refresh(&mut self, _hub: &SignalHub, _signals: &[SignalKind]) {}
+
+    fn render(&self, _ctx: &RenderContext<'_>) -> VNode {
+        // `panic!` and `panic_any` are forbidden outside tests; a failed assertion is not.
+        assert!(self.message.chars().next().is_none(), "{}", self.message);
+        VNode::new_rect(ElementSelectors::default(), Interactions::default())
     }
 
     fn call_function_with_args(

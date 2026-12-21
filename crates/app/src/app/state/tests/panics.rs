@@ -3,6 +3,7 @@
 
 use super::fakes::RecordingDisplay;
 use super::fixtures::{TestApp, harness};
+use crate::app::crash::{CrashEntry, CrashOutcome, record_crash_entry};
 use crate::app::state::run_loop::{Queued, SignalReceivers, Wakeup};
 use crate::app::test_fakes::FakeRegistry;
 use cranky_config::domain::Config;
@@ -169,4 +170,57 @@ fn test_a_report_from_the_registry_wakes_the_run_loop() {
         };
         assert_eq!(panic, panicked(3));
     });
+}
+
+/// An app whose registry also holds `main/clock` as module `id`, an id no other test uses, since
+/// the list of crash entries is process-wide.
+fn app_with_clock_as(id: u32) -> TestApp {
+    let (mut app, _reports) = app_with_modules();
+    app.registry
+        .module_keys
+        .insert(ModuleId::new(id), key_of("main", "clock"));
+    app.read_model.set_module_keys(app.registry.module_keys());
+    app
+}
+
+fn logged_panic_of(id: u32, entry: Option<CrashOutcome>) -> String {
+    capture_logs(|| {
+        let mut app = app_with_clock_as(id);
+        if let Some(outcome) = entry {
+            let label = "main/clock".to_owned();
+            record_crash_entry(CrashEntry::new(Some(ModuleId::new(id)), label, outcome));
+        }
+        app.handle_module_panic(&panicked(id));
+    })
+}
+
+#[test]
+fn test_the_log_names_the_report_of_the_panic() {
+    let path = std::path::PathBuf::from("/state/crash-1-2-3.txt");
+
+    let logs = logged_panic_of(9101, Some(CrashOutcome::Written(path)));
+
+    assert!(logs.contains("report=/state/crash-1-2-3.txt"), "{logs}");
+}
+
+#[test]
+fn test_the_log_says_why_no_report_was_written() {
+    let failed = CrashOutcome::NotWritten("write failed: permission denied".to_owned());
+
+    let logs = logged_panic_of(9102, Some(failed));
+
+    assert!(
+        logs.contains("report=no report written: write failed: permission denied"),
+        "{logs}"
+    );
+}
+
+#[test]
+fn test_the_log_says_when_no_entry_was_recorded() {
+    let logs = logged_panic_of(9103, None);
+
+    assert!(
+        logs.contains("report=no report written: no entry recorded"),
+        "{logs}"
+    );
 }

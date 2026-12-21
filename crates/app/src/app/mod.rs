@@ -6,12 +6,14 @@ mod bootstrap;
 mod builtins;
 mod cli;
 mod commands;
+mod crash;
 mod registry;
 pub mod state;
 mod stats_recorder;
 mod time_adapter;
 
 pub use bootstrap::{BootError, run};
+pub use crash::{CrashEntry, CrashOutcome, crash_entries, install_crash_hook};
 
 #[cfg(test)]
 mod test_fakes;
