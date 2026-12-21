@@ -44,7 +44,7 @@ pub(super) fn init_tracing(env: &AppEnvironment) -> Option<WorkerGuard> {
 ///
 /// Returns a [`PrivateDirError`] when either directory cannot be created, is a symlink or a file,
 /// or belongs to someone else.
-pub(super) fn prepare_state_dir(env: &AppEnvironment) -> Result<PathBuf, PrivateDirError> {
+pub(in crate::app) fn prepare_state_dir(env: &AppEnvironment) -> Result<PathBuf, PrivateDirError> {
     ensure_private(&env.state_root())?;
     let directory = env.state_dir();
     ensure_private(&directory)?;

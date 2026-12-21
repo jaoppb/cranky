@@ -8,6 +8,7 @@ mod cli;
 mod commands;
 mod registry;
 pub mod state;
+mod stats_recorder;
 mod time_adapter;
 
 pub use bootstrap::{BootError, run};
