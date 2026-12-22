@@ -3,10 +3,11 @@
 
 use super::tests::{get_test_env, init_builtin, refresh_time, render_on};
 use super::*;
+use cranky_events::core::PointerButton;
 use cranky_module_runtime::ports::{ScriptArgs, ScriptCtx};
-use cranky_primitives::{BarName, FunctionName, ModuleOptions, MonitorId};
+use cranky_primitives::{BarName, DynamicValue, FunctionName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::styling_bridge::StylePass;
-use cranky_render::vdom::domain::{NodeTag, VNode};
+use cranky_render::vdom::domain::{NodeTag, UiAction, VNode};
 use cranky_test_utils::TestHome;
 
 /// Adds every class of `tree`, of everything under it and of its tooltip to `classes`.
@@ -205,13 +206,29 @@ fn lay_out_calendar(
     engine_name: &str,
     resolver: &cranky_render::styling::adapters::fs_loader::CompositeStyleResolver,
 ) -> cranky_render::layout_engine::domain::RenderNode {
+    lay_out_with(
+        env,
+        (engine_name, ModuleOptions::default()),
+        (resolver, 280),
+    )
+}
+
+/// `lay_out_calendar` with the module's `options` and a `width`px-wide host.
+fn lay_out_with(
+    env: &TestHome,
+    (engine_name, options): (&str, ModuleOptions),
+    (resolver, width): (
+        &cranky_render::styling::adapters::fs_loader::CompositeStyleResolver,
+        u32,
+    ),
+) -> cranky_render::layout_engine::domain::RenderNode {
     use cranky_primitives::SizeConstraint;
     use cranky_primitives::geometry::Position;
     use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
     use cranky_render::layout_engine::domain::LayoutRoot;
     use cranky_render::layout_engine::ports::LayoutEnginePort;
 
-    let mut cal = init_builtin(env, ("calendar", engine_name), ModuleOptions::default());
+    let mut cal = init_builtin(env, ("calendar", engine_name), options);
     // 2026-10-15T12:00:00Z
     refresh_time(cal.as_mut(), 1_792_065_600);
 
@@ -225,7 +242,7 @@ fn lay_out_calendar(
             LayoutRoot::new(
                 styled,
                 Position::new(0, 0),
-                SizeConstraint::new(Some(280), None),
+                SizeConstraint::new(Some(width), None),
             ),
             &mut Glyphs,
         )
@@ -445,7 +462,7 @@ fn calendar_for(env: &TestHome, engine_name: &str, case: &CalendarCase) -> VNode
     if let Some(week_start) = case.monday_first {
         options.insert(
             "first_day_of_week".to_string(),
-            cranky_primitives::DynamicValue::String(week_start.to_string()),
+            DynamicValue::String(week_start.to_string()),
         );
     }
     let mut cal = init_builtin(env, ("calendar", engine_name), ModuleOptions::new(options));
@@ -731,7 +748,7 @@ fn test_calendar_weekdays_follow_the_week_start_lua_and_rhai() {
     ] {
         let options = std::collections::HashMap::from([(
             "first_day_of_week".to_string(),
-            cranky_primitives::DynamicValue::String(option.to_string()),
+            DynamicValue::String(option.to_string()),
         )]);
         let cal = init_builtin(&env, ("calendar", engine_name), ModuleOptions::new(options));
         let labels = weekday_labels(&render_on(cal.as_ref(), "DP-1"));
@@ -741,5 +758,262 @@ fn test_calendar_weekdays_follow_the_week_start_lua_and_rhai() {
             "{engine_name}"
         );
         assert_eq!(labels, weekday_labels(&render_on(cal.as_ref(), "DP-1")));
+    }
+}
+
+const ENGINES: [&str; 2] = ["lua", "rhai"];
+
+fn calendar_options(entries: &[(&str, DynamicValue)]) -> ModuleOptions {
+    ModuleOptions::new(
+        entries
+            .iter()
+            .map(|(key, value)| ((*key).to_string(), value.clone()))
+            .collect(),
+    )
+}
+
+fn text_value(value: &str) -> DynamicValue {
+    DynamicValue::String(value.to_string())
+}
+
+fn full_with_weeks() -> ModuleOptions {
+    calendar_options(&[
+        ("size", text_value("full")),
+        ("week_numbers", DynamicValue::Bool(true)),
+    ])
+}
+
+fn texts_of(node: &VNode) -> Vec<String> {
+    let mut texts = Vec::new();
+    super::tests::collect_texts(node, &mut texts);
+    texts
+}
+
+fn classes_of(node: &VNode) -> Vec<String> {
+    node.class_names()
+        .into_iter()
+        .flatten()
+        .map(|class| class.as_str().to_string())
+        .collect()
+}
+
+/// The six week numbers of the day grid of `root`, checking that each leads a row of eight.
+fn week_column(root: &VNode) -> Vec<String> {
+    let cells = root.children()[2].children();
+    assert_eq!(cells.len(), 48);
+    cells
+        .iter()
+        .step_by(8)
+        .inspect(|cell| assert_eq!(classes_of(cell), ["week"]))
+        .flat_map(texts_of)
+        .collect()
+}
+
+/// A month, how it is reached, and the ISO week of each of its six rows.
+struct WeekCase {
+    unix_seconds: i64,
+    first_day: &'static str,
+    months_forward: u32,
+    weeks: [&'static str; 6],
+}
+
+/// Worked out independently of both scripts.
+const WEEK_CASES: &[WeekCase] = &[
+    // December 2026: 2026-12-28 starts week 53.
+    WeekCase {
+        unix_seconds: 1_797_336_000,
+        first_day: "monday",
+        months_forward: 0,
+        weeks: ["49", "50", "51", "52", "53", "1"],
+    },
+    WeekCase {
+        unix_seconds: 1_797_336_000,
+        first_day: "sunday",
+        months_forward: 0,
+        weeks: ["49", "50", "51", "52", "53", "1"],
+    },
+    // January 2027: 2027-01-04 is week 1.
+    WeekCase {
+        unix_seconds: 1_797_336_000,
+        first_day: "monday",
+        months_forward: 1,
+        weeks: ["53", "1", "2", "3", "4", "5"],
+    },
+    // December 2024: 2024-12-30 is week 1.
+    WeekCase {
+        unix_seconds: 1_734_264_000,
+        first_day: "monday",
+        months_forward: 0,
+        weeks: ["48", "49", "50", "51", "52", "1"],
+    },
+    WeekCase {
+        unix_seconds: 1_734_264_000,
+        first_day: "sunday",
+        months_forward: 0,
+        weeks: ["49", "50", "51", "52", "1", "2"],
+    },
+    // January 2021: its first row belongs to the leap year 2020, which has 53 weeks.
+    WeekCase {
+        unix_seconds: 1_610_712_000,
+        first_day: "monday",
+        months_forward: 0,
+        weeks: ["53", "1", "2", "3", "4", "5"],
+    },
+];
+
+fn assert_weeks(env: &TestHome, engine: &str, case: &WeekCase) {
+    let options = calendar_options(&[
+        ("week_numbers", DynamicValue::Bool(true)),
+        ("first_day_of_week", text_value(case.first_day)),
+    ]);
+    let mut cal = init_builtin(env, ("calendar", engine), options);
+    refresh_time(cal.as_mut(), case.unix_seconds);
+    for _ in 0..case.months_forward {
+        call_on(cal.as_mut(), "next_month", Some("DP-1"));
+    }
+    let root = render_on(cal.as_ref(), "DP-1");
+    let label = format!("{engine} {} {}", case.unix_seconds, case.first_day);
+    assert_eq!(week_column(&root), case.weeks, "{label}");
+    let header = root.children()[1].children();
+    assert_eq!(header.len(), 8, "{label}");
+    assert_eq!(texts_of(&header[0]), [""], "{label}: blank week header");
+}
+
+#[test]
+fn test_calendar_numbers_each_row_with_the_iso_week_of_its_thursday_lua_and_rhai() {
+    let env = get_test_env();
+    for engine in ENGINES {
+        for case in WEEK_CASES {
+            assert_weeks(&env, engine, case);
+        }
+    }
+}
+
+/// The script function the left click of `node` calls.
+fn left_click_of(node: &VNode) -> String {
+    match node
+        .on_click()
+        .and_then(|clicks| clicks.get(PointerButton::Left))
+    {
+        Some(UiAction::ScriptCall(call)) => call.function().as_str().to_string(),
+        other => panic!("a script call, got {other:?}"),
+    }
+}
+
+#[test]
+fn test_calendar_full_adds_the_class_and_a_today_button_that_resets_lua_and_rhai() {
+    let env = get_test_env();
+    for engine in ENGINES {
+        let options = calendar_options(&[("size", text_value("Full"))]);
+        let mut cal = init_builtin(&env, ("calendar", engine), options);
+        refresh_time(cal.as_mut(), 1_789_473_600);
+        call_on(cal.as_mut(), "next_month", Some("DP-1"));
+        let root = render_on(cal.as_ref(), "DP-1");
+        assert_eq!(classes_of(&root), ["root", "full"], "{engine}");
+        let header = root.children()[0].children();
+        assert_eq!(header.len(), 4, "{engine}");
+        assert_eq!(texts_of(&header[3]), ["Today"], "{engine}");
+        let function = left_click_of(&header[3]);
+        assert_eq!(left_click_of(&header[1]), function, "{engine}: title");
+        call_on(cal.as_mut(), &function, Some("DP-1"));
+        let back = render_on(cal.as_ref(), "DP-1");
+        assert_eq!(title_of(&back), "September 2026", "{engine}");
+    }
+}
+
+/// Explicit defaults render what no options do: no new class, button or column.
+#[test]
+fn test_calendar_default_options_add_nothing_to_the_tree_lua_and_rhai() {
+    let env = get_test_env();
+    let explicit = [
+        ("size", text_value("compact")),
+        ("week_numbers", DynamicValue::Bool(false)),
+    ];
+    for engine in ENGINES {
+        for options in [ModuleOptions::default(), calendar_options(&explicit)] {
+            let cal = init_builtin(&env, ("calendar", engine), options);
+            let root = render_on(cal.as_ref(), "DP-1");
+            assert_eq!(classes_of(&root), ["root"], "{engine}");
+            assert_eq!(root.children()[0].children().len(), 3, "{engine}");
+            assert_eq!(classes_of(&root.children()[2]), ["grid"], "{engine}");
+            assert_eq!(root.children()[2].children().len(), 42, "{engine}");
+        }
+    }
+}
+
+/// Checks that `value` for the option `name` warns once and renders the default tree.
+fn assert_rejected(env: &TestHome, engine: &str, (name, value): (&str, &DynamicValue)) {
+    let mut module = None;
+    let logs = cranky_test_utils::capture_logs(|| {
+        let options = calendar_options(&[(name, value.clone())]);
+        module = Some(init_builtin(env, ("calendar", engine), options));
+    });
+    let label = format!("{engine} {name} {value:?}: {logs}");
+    assert_eq!(
+        logs.matches(&format!("option {name}")).count(),
+        1,
+        "{label}"
+    );
+    let root = render_on(module.unwrap().as_ref(), "DP-1");
+    assert_eq!(classes_of(&root), ["root"], "{label}");
+    assert_eq!(weekday_labels(&root), SUNDAY_FIRST, "{label}");
+}
+
+#[test]
+fn test_calendar_bad_option_keeps_the_default_and_warns_once_lua_and_rhai() {
+    let env = get_test_env();
+    let rejected = [
+        ("size", text_value("huge")),
+        ("size", DynamicValue::Number(2.0)),
+        ("week_numbers", text_value("true")),
+        ("week_numbers", DynamicValue::Number(1.0)),
+        ("first_day_of_week", text_value("mondey")),
+        ("first_day_of_week", DynamicValue::Bool(true)),
+    ];
+    for engine in ENGINES {
+        for (name, value) in &rejected {
+            assert_rejected(&env, engine, (name, value));
+        }
+    }
+}
+
+/// The `(x, width)` of the first row of the day grid, and the height of a day cell.
+fn first_row(tree: &cranky_render::layout_engine::domain::RenderNode) -> (Vec<(i32, u32)>, u32) {
+    use cranky_render::layout_engine::domain::RenderNode;
+    let RenderNode::Flex { children, .. } = tree else {
+        panic!("flex root")
+    };
+    let RenderNode::Grid { children: days, .. } = &children[2] else {
+        panic!("day grid")
+    };
+    let row = days
+        .iter()
+        .take(8)
+        .map(|cell| (cell.rect().x(), cell.rect().width()))
+        .collect();
+    (row, days[1].rect().height())
+}
+
+/// The shipped sheet lays a full calendar with week numbers across the panel: a narrow week
+/// column, seven equal day columns up to the right edge and taller cells than compact.
+#[test]
+fn test_calendar_full_with_week_numbers_fills_its_host_lua_and_rhai() {
+    let resolver = calendar_style_resolver();
+    let env = get_test_env();
+    for engine in ENGINES {
+        let tree = lay_out_with(&env, (engine, full_with_weeks()), (&resolver, 336));
+        assert_eq!(tree.rect().width(), 336, "{engine}");
+        let (row, full_height) = first_row(&tree);
+        assert_eq!(row[0].1, 28, "{engine}: week column {row:?}");
+        let days: Vec<i32> = row.iter().skip(1).map(|(x, _)| *x).collect();
+        assert_even_columns(&days, engine);
+        let right = row[7].0 + i32::try_from(row[7].1).unwrap();
+        // 336 less the root's 12px padding.
+        assert_eq!(right, 324, "{engine}: {row:?}");
+        let compact_options = calendar_options(&[("week_numbers", DynamicValue::Bool(true))]);
+        let compact = lay_out_with(&env, (engine, compact_options), (&resolver, 336));
+        let (compact_row, compact_height) = first_row(&compact);
+        assert_eq!(compact_row[0].1, 22, "{engine}: {compact_row:?}");
+        assert_eq!(full_height, compact_height + 8, "{engine}");
     }
 }

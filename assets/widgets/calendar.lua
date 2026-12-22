@@ -1,4 +1,6 @@
 local first_day_of_week = "sunday"
+local week_numbers = false
+local size = "compact"
 -- The month paged to, by monitor key. A monitor with no entry shows today's month.
 local views = {}
 -- The weekday header, built once on first render.
@@ -44,13 +46,35 @@ local function day_of_week(y, m, d)
 	return (y + math.floor(y / 4) - math.floor(y / 100) + math.floor(y / 400) + t[m] + d) % 7
 end
 
+local function warn_rejected(name, value, kept)
+	sys.log.warn(string.format("calendar: option %s = %s is not valid; keeping %s", name, tostring(value), tostring(kept)))
+end
+
+-- The option `name` lowercased when it is one of `allowed`; otherwise `kept`, with a warning.
+local function choice(options, name, allowed, kept)
+	local value = options[name]
+	if value == nil then
+		return kept
+	end
+	local lowered = type(value) == "string" and string.lower(value)
+	if lowered and allowed[lowered] then
+		return lowered
+	end
+	warn_rejected(name, value, kept)
+	return kept
+end
+
 function init()
 	local options = config.module or config.options or {}
-	if options.first_day_of_week then
-		first_day_of_week = string.lower(options.first_day_of_week)
-		weekdays_node = nil
-		cell_cache = {}
+	first_day_of_week = choice(options, "first_day_of_week", { sunday = true, monday = true }, first_day_of_week)
+	size = choice(options, "size", { compact = true, full = true }, size)
+	if type(options.week_numbers) == "boolean" then
+		week_numbers = options.week_numbers
+	elseif options.week_numbers ~= nil then
+		warn_rejected("week_numbers", options.week_numbers, week_numbers)
 	end
+	weekdays_node = nil
+	cell_cache = {}
 end
 
 function metadata()
@@ -126,11 +150,47 @@ local function weekdays()
 			and { "Mo", "Tu", "We", "Th", "Fr", "Sa", "Su" }
 		or { "Su", "Mo", "Tu", "We", "Th", "Fr", "Sa" }
 	local children = {}
+	if week_numbers then
+		table.insert(children, ui.text({ class = "weekday", text = "" }))
+	end
 	for _, label in ipairs(labels) do
 		table.insert(children, ui.text({ class = "weekday", text = label }))
 	end
-	weekdays_node = ui.grid({ class = "weekdays", children = children })
+	weekdays_node = ui.grid({ class = week_numbers and "weekdays weeks" or "weekdays", children = children })
 	return weekdays_node
+end
+
+-- The ISO 8601 week of the Thursday that is `day` days into the month (view_year, view_month);
+-- `day` may fall in the month before or after.
+local function iso_week(view_year, view_month, day)
+	local ordinal = day
+	for month = 1, view_month - 1 do
+		ordinal = ordinal + get_days_in_month(view_year, month)
+	end
+	local year_days = is_leap_year(view_year) and 366 or 365
+	if ordinal < 1 then
+		ordinal = ordinal + (is_leap_year(view_year - 1) and 366 or 365)
+	elseif ordinal > year_days then
+		ordinal = ordinal - year_days
+	end
+	return math.floor((ordinal - 1) / 7) + 1
+end
+
+-- `days`, the 42 cells of (view_year, view_month), with each row's week number before it.
+local function with_week_numbers(days, view_year, view_month)
+	local first_dow = day_of_week(view_year, view_month, 1)
+	local monday = first_day_of_week == "monday"
+	local leading_count = monday and ((first_dow + 6) % 7) or first_dow
+	local thursday = monday and 3 or 4
+	local cells = {}
+	for row = 0, 5 do
+		local week = iso_week(view_year, view_month, row * 7 + thursday - leading_count + 1)
+		table.insert(cells, ui.text({ class = "week", text = tostring(week) }))
+		for column = 1, 7 do
+			table.insert(cells, days[row * 7 + column])
+		end
+	end
+	return cells
 end
 
 -- The 42 day cells of the month (view_year, view_month), today highlighted.
@@ -161,6 +221,9 @@ local function build_cells(view_year, view_month, today_year, today_month, today
 	for d = 1, 42 - #day_children do
 		table.insert(day_children, ui.text({ class = "day other-month", text = tostring(d) }))
 	end
+	if week_numbers then
+		return with_week_numbers(day_children, view_year, view_month)
+	end
 	return day_children
 end
 
@@ -183,37 +246,41 @@ function render(monitor)
 	local view_year, view_month = view_of(monitor_key(monitor), today_year, today_month)
 
 	-- Header with navigation buttons and month/year title
-	local header_node = ui.flex({
-		class = "header",
-		children = {
-			ui.text({
-				class = "nav-btn",
-				text = "<",
-				on_click = ui.action.call("prev_month"),
-			}),
-			ui.text({
-				class = "title",
-				text = string.format("%s %d", month_names[view_month], view_year),
-				on_click = ui.action.call("reset_today"),
-			}),
-			ui.text({
-				class = "nav-btn",
-				text = ">",
-				on_click = ui.action.call("next_month"),
-			}),
-		},
-	})
+	local header_children = {
+		ui.text({
+			class = "nav-btn",
+			text = "<",
+			on_click = ui.action.call("prev_month"),
+		}),
+		ui.text({
+			class = "title",
+			text = string.format("%s %d", month_names[view_month], view_year),
+			on_click = ui.action.call("reset_today"),
+		}),
+		ui.text({
+			class = "nav-btn",
+			text = ">",
+			on_click = ui.action.call("next_month"),
+		}),
+	}
+	if size == "full" then
+		table.insert(
+			header_children,
+			ui.text({ class = "today-btn", text = "Today", on_click = ui.action.call("reset_today") })
+		)
+	end
+	local header_node = ui.flex({ class = "header", children = header_children })
 
 	local key = monitor_key(monitor)
 	local cells = cells_of(key, view_year, view_month, today_year, today_month, today_day)
 
 	return ui.flex({
-		class = "root",
+		class = size == "full" and "root full" or "root",
 		children = {
 			header_node,
 			weekdays(),
 			ui.grid({
-				class = "grid",
+				class = week_numbers and "grid weeks" or "grid",
 				children = cells,
 			}),
 		},

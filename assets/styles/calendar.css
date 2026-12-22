@@ -84,3 +84,50 @@
     color: var(--bg);
     font-weight: bold;
 }
+
+/* The ISO week column, when `week_numbers` is on. */
+.weeks {
+    grid-template-columns: 22px repeat(7, 1fr);
+}
+
+.week {
+    color: var(--muted);
+    font-size: 10px;
+    width: 100%;
+    text-align: center;
+    padding: 4px 2px;
+}
+
+.today-btn {
+    color: var(--accent);
+    font-size: 12px;
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+.today-btn:hover {
+    background-color: var(--surface-raised);
+}
+
+/* `size = "full"`: the larger look, for a panel. */
+.full .title {
+    font-size: 16px;
+}
+
+.full .weekday {
+    font-size: 12px;
+}
+
+.full .day {
+    font-size: 14px;
+    padding: 8px 2px;
+}
+
+.full .week {
+    font-size: 12px;
+    padding: 8px 2px;
+}
+
+.full .weeks {
+    grid-template-columns: 28px repeat(7, 1fr);
+}

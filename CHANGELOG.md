@@ -6,6 +6,14 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+### Added
+
+- The `calendar` widget takes `week_numbers` (`false`), a column of ISO 8601 week numbers, and `size` (`"compact"` or `"full"`); `full` has larger cells and type and a `Today` button (#303).
+
+### Changed
+
+- `calendar` checks `first_day_of_week` at `init`: a value that is not `"sunday"` or `"monday"` keeps the default and logs a warning, and a value that is not a string no longer fails the module's load (#303).
+
 ## [0.20.0] - 2026-12-22
 
 ### Added

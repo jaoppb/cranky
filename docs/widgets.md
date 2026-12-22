@@ -9,7 +9,7 @@ Every script defines the four functions the runtime calls, `init()`, `metadata()
 | `bar` | `left`, `center`, `right`: lists of module names (`[]`); they are the bar's `options`, not `[modules.bar]` | none | none |
 | `workspace` | none | `hyprland` | none |
 | `clock` | `format` (`"%H:%M:%S"`), `vertical_format` (`"%H\n%M"`), `on_click`: a shell command that replaces the popup toggle (unset) | `time` | `toggle_popup` |
-| `calendar` | `first_day_of_week`: `"sunday"` or `"monday"` (`"sunday"`) | `time` | `prev_month`, `next_month`, `reset_today` |
+| `calendar` | `first_day_of_week`: `"sunday"` or `"monday"` (`"sunday"`); `week_numbers` (`false`); `size`: `"compact"` or `"full"` (`"compact"`); checked at `init` (a bad one keeps its default and logs a warning) | `time` | `prev_month`, `next_month`, `reset_today` |
 | `systray` | `show_icons` (`true`), `show_titles` (`true`), `max_items` (`6`), `empty_label` (`"systray: none"`) | `systray` | none |
 | `metrics` | `cpu`, `memory`, `swap`, `disk`, `network`, `temperature`: `false` hides that metric even when `[metrics]` enables it (shown) | `metrics`, `processes` | `toggle_popup`, `on_popup_dismiss` |
 | `metrics_popup` | none (the process list size and order are `process_limit` and `process_sort` of `[metrics]`) | `metrics` | `toggle_sort` |
@@ -20,6 +20,7 @@ Every script defines the four functions the runtime calls, `init()`, `metadata()
 
 ## Notes
 
+- **`calendar`**: `week_numbers = true` adds a column of ISO 8601 week numbers, each the week of its row's Thursday, whatever `first_day_of_week` is. `size = "full"` gives larger cells and type and a `Today` button that goes back to the current month, as a click on the title does in both sizes. String values ignore case. `[modules.calendar]` applies to every embed of the calendar, the clock popup's included.
 - **`brightness`**: scrolling over the item steps by `step` (one step per 15 units scrolled), `-` and `+` step on a left click, and a middle or right click does nothing. `popup_up`, `popup_down` and `popup_slider` take the monitor's name after `ctx`.
 - **`metrics`**: a metric shows only when `[metrics]` enables it (`disk`, `network` and `temperature` are off unless set there) and its key here is not `false`.
 - **`clock`**: with `on_click` set, a click runs the command and the calendar popup no longer opens from the clock.
