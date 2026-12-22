@@ -6,6 +6,8 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-22
+
 ### Added
 
 - `paint = "composite" | "subsurface"` on a bar (and in a `[[bar.<name>.rule]]` that states `monitors` and not `focused`) chooses how its modules reach the screen. `composite`, the new default, paints the root and every module into the bar's one buffer, so the bar is one surface with one shm buffer and one alpha object, a module's repaint damages only its own rectangle, and a `fade` is a true group opacity: a module is as dim as the root behind it. `subsurface` keeps one `wl_subsurface` per module, as before. A module that the config no longer lists is dropped from a bar in both forms. The blend of a popup's embedded modules now rounds to the nearest level, so a popup pixel can differ by one from before (#493).
@@ -458,7 +460,8 @@ Release-process changes only; no user-visible changes (fixes AUR package publish
 
 - Initial release of the Cranky Wayland bar for Hyprland, with a workspace module that styles the focused monitor.
 
-[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/jaoppb/cranky/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/jaoppb/cranky/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/jaoppb/cranky/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/jaoppb/cranky/compare/v0.16.1...v0.17.0
