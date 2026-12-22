@@ -9,10 +9,11 @@ use std::sync::Arc;
 use tracing::error;
 
 /// The signals whose adapters the supervisor starts at boot, in the order it starts them.
-const SUPERVISED_AT_BOOT: [SignalKind; 6] = [
+const SUPERVISED_AT_BOOT: [SignalKind; 7] = [
     SignalKind::Mpris,
     SignalKind::Battery,
     SignalKind::Brightness,
+    SignalKind::Audio,
     SignalKind::Metrics,
     SignalKind::Hyprland,
     SignalKind::Time,
@@ -148,6 +149,7 @@ mod tests {
                     SignalKind::Mpris,
                     SignalKind::Battery,
                     SignalKind::Brightness,
+                    SignalKind::Audio,
                     SignalKind::Hyprland,
                     SignalKind::Systray,
                     SignalKind::DBus,
@@ -158,13 +160,15 @@ mod tests {
 
     // Change detector: the supervisor records no start order, so this pins the list itself.
     #[test]
-    fn test_supervised_at_boot_lists_mpris_battery_brightness_metrics_hyprland_time_in_order() {
+    fn test_supervised_at_boot_lists_mpris_battery_brightness_audio_metrics_hyprland_time_in_order()
+    {
         assert_eq!(
             SUPERVISED_AT_BOOT,
             [
                 SignalKind::Mpris,
                 SignalKind::Battery,
                 SignalKind::Brightness,
+                SignalKind::Audio,
                 SignalKind::Metrics,
                 SignalKind::Hyprland,
                 SignalKind::Time,

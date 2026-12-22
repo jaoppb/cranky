@@ -24,6 +24,7 @@ cranky-systray = { path = "../features/systray" }
 cranky-battery = { path = "../features/battery" }
 cranky-brightness = { path = "../features/brightness" }
 cranky-mpris = { path = "../features/mpris" }
+cranky-audio = { path = "../features/audio" }
 cranky-metrics = { path = "../features/metrics" }
 cranky-control = { path = "../features/control" }
 cranky-render = { path = "../features/render" }
@@ -61,6 +62,7 @@ lightningcss.workspace = true
 toml_edit = "0.25"
 
 [dev-dependencies]
+cranky-audio = { path = "../features/audio", features = ["test-doubles"] }
 cranky-module-runtime = { path = "../features/module_runtime", features = ["test-doubles"] }
 cranky-test-utils = { path = "../shared/test-utils" }
 arch-lint = "0.11"
