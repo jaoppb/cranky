@@ -1,0 +1,46 @@
+/* The system usage card: one row per metric, a label, a bar and the value. */
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 12px;
+    background-color: var(--surface-card);
+    border: 1px solid var(--surface-hover);
+    border-radius: 6px;
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Fixed label and value columns, so the bars line up. */
+.label {
+    width: 32px;
+    color: var(--accent);
+    font-size: 12px;
+}
+
+.value {
+    width: 72px;
+    color: var(--fg);
+    font-size: 12px;
+    text-align: right;
+}
+
+progress {
+    width: 120px;
+    height: 8px;
+    background-color: var(--surface-raised);
+    border-radius: 4px;
+    accent-color: var(--accent);
+}
+
+progress.warning {
+    accent-color: var(--warn);
+}
+
+progress.critical {
+    accent-color: var(--danger);
+}

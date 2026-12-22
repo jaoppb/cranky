@@ -100,6 +100,7 @@ fn test_all_ejects_every_builtin_module_in_one_flavour() {
         "calendar",
         "clock",
         "metrics",
+        "metrics_card",
         "metrics_popup",
         "mpris",
         "mpris_popup",

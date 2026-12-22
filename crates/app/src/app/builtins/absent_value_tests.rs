@@ -149,11 +149,12 @@ fn hub_with_metrics() -> SignalHub {
 #[test]
 fn test_a_missing_signal_resets_the_widget_to_the_empty_state_in_both_engines() {
     let empty = SignalHub::new(Config::default());
-    let widgets: [(&str, SignalHub); 4] = [
+    let widgets: [(&str, SignalHub); 5] = [
         ("battery", hub_with_battery()),
         ("brightness", hub_with_brightness()),
         ("metrics_popup", hub_with_metrics()),
         ("metrics", hub_with_metrics()),
+        ("metrics_card", hub_with_metrics()),
     ];
     for (name, filled) in &widgets {
         let fresh_lua = tree_after(&[&empty], (name, "lua"));
@@ -176,6 +177,7 @@ fn test_a_widget_with_data_renders_differently_from_one_without() {
         ("brightness", hub_with_brightness()),
         ("metrics_popup", hub_with_metrics()),
         ("metrics", hub_with_metrics()),
+        ("metrics_card", hub_with_metrics()),
     ] {
         for engine in ["lua", "rhai"] {
             assert_ne!(
@@ -217,11 +219,12 @@ fn tree_after_unpublished_refresh(
 #[test]
 fn test_a_refresh_that_publishes_no_signal_leaves_the_widget_empty_in_both_engines() {
     let empty = SignalHub::new(Config::default());
-    let widgets: [(&str, SignalHub); 4] = [
+    let widgets: [(&str, SignalHub); 5] = [
         ("battery", hub_with_battery()),
         ("brightness", hub_with_brightness()),
         ("metrics_popup", hub_with_metrics()),
         ("metrics", hub_with_metrics()),
+        ("metrics_card", hub_with_metrics()),
     ];
     for (name, filled) in &widgets {
         let lua = tree_after_unpublished_refresh(filled, (name, "lua"));
@@ -298,8 +301,9 @@ fn assert_resets_after_losing_signal(key: (&str, &str, &str), filled: &SignalHub
 /// any data, in both engines: the Rhai widgets used to keep the previous value.
 #[test]
 fn test_a_signal_that_goes_absent_after_data_resets_the_widget_in_both_engines() {
-    let widgets: [(&str, &str, SignalHub); 4] = [
+    let widgets: [(&str, &str, SignalHub); 5] = [
         ("battery", "battery", hub_with_battery()),
+        ("metrics_card", "metrics", hub_with_metrics()),
         ("brightness", "brightness", hub_with_brightness()),
         ("metrics_popup", "metrics", hub_with_metrics()),
         ("metrics", "metrics", hub_with_metrics()),
