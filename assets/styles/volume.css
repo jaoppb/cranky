@@ -1,0 +1,33 @@
+.container {
+    gap: 6px;
+    align-items: center;
+}
+
+text {
+    color: var(--fg);
+    font-size: 14px;
+}
+
+.icon {
+    color: var(--info);
+}
+
+.button {
+    color: var(--accent);
+    font-size: 16px;
+    padding: 0px 6px;
+}
+
+.button:hover {
+    color: var(--accent-alt);
+}
+
+/* After `.icon`, so a muted device dims its icon as well as its percentage. */
+.muted {
+    color: var(--muted);
+}
+
+.tooltip {
+    flex-direction: column;
+    gap: 2px;
+}

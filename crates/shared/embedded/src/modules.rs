@@ -184,6 +184,20 @@ const MODULES: &[(&str, &str)] = &[
             "/../../../assets/widgets/mpris.rhai"
         )),
     ),
+    (
+        "volume.lua",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/widgets/volume.lua"
+        )),
+    ),
+    (
+        "volume.rhai",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/widgets/volume.rhai"
+        )),
+    ),
 ];
 
 /// The source of the builtin module script `<name>.<extension>`, if the binary embeds one.
@@ -205,24 +219,27 @@ pub fn file_names() -> impl Iterator<Item = &'static str> {
 mod tests {
     use super::*;
 
+    /// Every builtin module.
+    const NAMES: [&str; 14] = [
+        "bar",
+        "clock",
+        "calendar",
+        "workspace",
+        "systray",
+        "metrics",
+        "metrics_popup",
+        "metrics_card",
+        "mpris",
+        "mpris_card",
+        "mpris_popup",
+        "battery",
+        "brightness",
+        "volume",
+    ];
+
     #[test]
     fn test_every_module_is_embedded_in_both_engines() {
-        let names = [
-            "bar",
-            "clock",
-            "calendar",
-            "workspace",
-            "systray",
-            "metrics",
-            "metrics_popup",
-            "metrics_card",
-            "mpris",
-            "mpris_card",
-            "mpris_popup",
-            "battery",
-            "brightness",
-        ];
-        let missing: Vec<String> = names
+        let missing: Vec<String> = NAMES
             .iter()
             .flat_map(|name| ["lua", "rhai"].map(|extension| format!("{name}.{extension}")))
             .filter(|file_name| !file_names().any(|embedded| embedded == file_name))

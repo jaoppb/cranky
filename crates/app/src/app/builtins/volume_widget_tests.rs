@@ -1,0 +1,473 @@
+//! Tests of the built-in volume widget, run against the Lua and the Rhai script so the two stay
+//! mirrored.
+
+use super::tests::collect_texts;
+use super::vertical_bar_helper_tests::{init_in_bar, render_in_bar, vertical_bar};
+use cranky_config::domain::Config;
+use cranky_events::core::PointerButton;
+use cranky_events::signals::SignalHub;
+use cranky_events::state::audio::{
+    AudioChange, AudioDevice, AudioRequest, AudioState, AudioTarget, Mute,
+};
+use cranky_module_runtime::ports::{AnyModulePort, BarView, ScriptArgs, ScriptCtx};
+use cranky_primitives::{BarName, DynamicValue, Edge, FunctionName, ModuleOptions, MonitorId};
+use cranky_render::styling::adapters::fs_loader::CompositeStyleResolver;
+use cranky_render::styling::adapters::lightningcss::LightningCssAdapter;
+use cranky_render::styling::domain::{
+    ClassName, ComputedStyle, ElementIdentity, ElementQuery, InheritedStyle, StyleSheetName,
+};
+use cranky_render::styling::ports::{CssParserPort, StyleResolverPort};
+use cranky_render::vdom::domain::{UiAction, VNode};
+use std::collections::HashMap;
+
+const ENGINES: [&str; 2] = ["lua", "rhai"];
+
+fn top_bar() -> BarView {
+    BarView::new(BarName::new("top").unwrap(), Edge::Top, 30)
+}
+
+fn device(description: &str, volume: u32, muted: Mute) -> AudioDevice {
+    AudioDevice::new(("alsa".to_string(), description.to_string()), volume, muted)
+}
+
+/// A hub whose audio is `state`.
+fn hub_of(state: AudioState) -> SignalHub {
+    let hub = SignalHub::new(Config::default());
+    hub.audio_tx().send(state).unwrap();
+    hub
+}
+
+/// A hub whose output is at `volume`, with an input at 80 % beside it.
+fn hub_with(volume: u32, muted: Mute) -> SignalHub {
+    hub_of(AudioState::connected(
+        Some(device("Speakers", volume, muted)),
+        Some(device("Microphone", 80, Mute::Unmuted)),
+    ))
+}
+
+fn options(entries: &[(&str, DynamicValue)]) -> ModuleOptions {
+    ModuleOptions::new(
+        entries
+            .iter()
+            .map(|(key, value)| ((*key).to_string(), value.clone()))
+            .collect::<HashMap<_, _>>(),
+    )
+}
+
+fn source_options() -> ModuleOptions {
+    options(&[("device", DynamicValue::String("source".to_string()))])
+}
+
+/// The widget of `engine` in `bar` with `options`, refreshed from `hub`.
+fn widget_with(
+    (engine, options): (&str, ModuleOptions),
+    hub: &SignalHub,
+    bar: &BarView,
+) -> Box<dyn AnyModulePort> {
+    let mut module = init_in_bar(("volume", engine), options, bar);
+    let signals = module.subscriptions().to_vec();
+    module.refresh(hub, &signals);
+    module
+}
+
+fn widget(engine: &str, hub: &SignalHub) -> Box<dyn AnyModulePort> {
+    widget_with((engine, ModuleOptions::default()), hub, &top_bar())
+}
+
+fn render(engine: &str, hub: &SignalHub) -> VNode {
+    render_in_bar(widget(engine, hub).as_ref(), &top_bar())
+}
+
+fn texts(tree: &VNode) -> Vec<String> {
+    let mut texts = Vec::new();
+    collect_texts(tree, &mut texts);
+    texts
+}
+
+/// The class names of each child of `tree`, as `Debug` writes them.
+fn child_classes(tree: &VNode) -> Vec<String> {
+    tree.children()
+        .iter()
+        .map(|child| format!("{:?}", child.class_names()))
+        .collect()
+}
+
+/// The function a `button` click on `tree` calls, when it calls one.
+fn click_call(tree: &VNode, button: PointerButton) -> Option<String> {
+    match tree.on_click()?.get(button)? {
+        UiAction::ScriptCall(call) => Some(call.function().as_str().to_string()),
+        _ => None,
+    }
+}
+
+fn click() -> ScriptArgs {
+    ScriptArgs::new(ScriptCtx::click(Some(&MonitorId::new("DP-1"))), &[])
+}
+
+fn call(module: &mut dyn AnyModulePort, function: &str) {
+    module
+        .call_function_with_args(&FunctionName::new(function), &click())
+        .unwrap();
+}
+
+fn scroll(module: &mut dyn AnyModulePort, monitor: &str, (axis, amount): (&str, f64)) {
+    let args = ScriptArgs::new(
+        ScriptCtx::scroll(&MonitorId::new(monitor), axis, amount),
+        &[],
+    );
+    module
+        .call_function_with_args(&FunctionName::new("scrolled"), &args)
+        .unwrap();
+}
+
+fn queued(module: &mut dyn AnyModulePort) -> Vec<AudioRequest> {
+    module.take_audio_requests()
+}
+
+const fn sink(change: AudioChange) -> AudioRequest {
+    AudioRequest::new(AudioTarget::Sink, change)
+}
+
+const fn step(delta: i64) -> AudioRequest {
+    sink(AudioChange::StepVolume(delta))
+}
+
+#[test]
+fn test_the_icon_follows_the_third_of_the_level_and_the_text_is_the_reported_percent() {
+    for engine in ENGINES {
+        for (volume, icon) in [
+            (0, "󰕿"),
+            (33, "󰕿"),
+            (34, "󰖀"),
+            (50, "󰖀"),
+            (66, "󰖀"),
+            (67, "󰕾"),
+            (100, "󰕾"),
+            (130, "󰕾"),
+        ] {
+            let tree = render(engine, &hub_with(volume, Mute::Unmuted));
+            assert_eq!(
+                texts(&tree),
+                ["-", icon, &format!("{volume}%"), "+"],
+                "{engine} {volume}"
+            );
+        }
+    }
+}
+
+#[test]
+fn test_muted_keeps_the_percent_and_classes_the_icon_and_text() {
+    for engine in ENGINES {
+        let tree = render(engine, &hub_with(50, Mute::Muted));
+        assert_eq!(texts(&tree), ["-", "󰖁", "50%", "+"], "{engine}");
+        let dimmed: Vec<bool> = child_classes(&tree)
+            .iter()
+            .map(|classes| classes.contains("muted"))
+            .collect();
+        assert_eq!(dimmed, [false, true, true, false], "{engine}");
+        let audible = render(engine, &hub_with(50, Mute::Unmuted));
+        let classes = child_classes(&audible);
+        assert!(
+            classes.iter().all(|class| !class.contains("muted")),
+            "{engine}: {classes:?}"
+        );
+    }
+}
+
+/// The style `volume.css`, or `css`, gives a `text` of `classes`, over the built-in palette.
+fn style_of(css: &str, classes: &[&str]) -> ComputedStyle {
+    let base = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/styles/base.css"
+    ));
+    let parser = LightningCssAdapter::new();
+    let sheets = [("base", base), ("volume", css)].map(|(name, css)| {
+        parser
+            .parse_stylesheet(StyleSheetName::new(name).unwrap(), css)
+            .unwrap()
+    });
+    let classes: Vec<ClassName> = classes
+        .iter()
+        .map(|class| ClassName::new(*class).unwrap())
+        .collect();
+    let query = ElementQuery::new(ElementIdentity::new("text", None, &classes), &[], None);
+    CompositeStyleResolver::new(sheets.into())
+        .resolve_style(&query, &InheritedStyle::default())
+        .0
+}
+
+#[test]
+fn test_the_sheet_dims_a_muted_icon_and_label_with_the_muted_colour() {
+    let sheet = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/styles/volume.css"
+    ));
+    for class in ["icon", "label"] {
+        // Forcing the muted colour changes nothing about a muted element: the sheet already
+        // resolves to it.
+        let forced = format!("{sheet} .{class}.muted {{ color: var(--muted); }}");
+        let shown = |css: &str, classes: &[&str]| format!("{:?}", style_of(css, classes));
+        let dimmed = shown(sheet, &[class, "muted"]);
+        assert_eq!(dimmed, shown(&forced, &[class, "muted"]), "{class}");
+        assert_ne!(dimmed, shown(sheet, &[class]), "{class}");
+    }
+}
+
+#[test]
+fn test_a_source_shows_the_input_with_a_microphone_at_any_level() {
+    for engine in ENGINES {
+        for (volume, muted, icon) in [
+            (0, Mute::Unmuted, "󰍬"),
+            (100, Mute::Unmuted, "󰍬"),
+            (50, Mute::Muted, "󰍭"),
+        ] {
+            let hub = hub_of(AudioState::connected(
+                None,
+                Some(device("Microphone", volume, muted)),
+            ));
+            let module = widget_with((engine, source_options()), &hub, &top_bar());
+            let tree = render_in_bar(module.as_ref(), &top_bar());
+            assert_eq!(
+                texts(&tree),
+                ["-", icon, &format!("{volume}%"), "+"],
+                "{engine} {volume}"
+            );
+        }
+    }
+}
+
+#[test]
+fn test_no_server_or_no_device_of_the_kind_renders_an_empty_container() {
+    let only_input = AudioState::connected(None, Some(device("Microphone", 80, Mute::Unmuted)));
+    for hub in [
+        SignalHub::new(Config::default()),
+        hub_of(AudioState::default()),
+        hub_of(only_input),
+    ] {
+        for engine in ENGINES {
+            let tree = render(engine, &hub);
+            assert!(tree.children().is_empty(), "{engine}");
+            assert!(tree.on_click().is_none(), "{engine}");
+            assert!(tree.on_scroll().is_none(), "{engine}");
+            assert!(tree.tooltip().is_none(), "{engine}");
+        }
+    }
+}
+
+#[test]
+fn test_a_vertical_bar_shows_only_the_icon() {
+    let bar = vertical_bar(Edge::Right);
+    for engine in ENGINES {
+        let module = widget_with(
+            (engine, ModuleOptions::default()),
+            &hub_with(70, Mute::Unmuted),
+            &bar,
+        );
+        let tree = render_in_bar(module.as_ref(), &bar);
+        assert_eq!(texts(&tree), ["󰕾"], "{engine}");
+        assert_eq!(tree.children().len(), 1, "{engine}");
+    }
+}
+
+#[test]
+fn test_both_orientations_have_a_tooltip_of_the_description_and_percent() {
+    for engine in ENGINES {
+        for bar in [top_bar(), vertical_bar(Edge::Left)] {
+            let module = widget_with(
+                (engine, ModuleOptions::default()),
+                &hub_with(70, Mute::Unmuted),
+                &bar,
+            );
+            let tree = render_in_bar(module.as_ref(), &bar);
+            let tooltip = tree.tooltip().expect("a tooltip");
+            assert_eq!(texts(tooltip), ["Speakers", "70%"], "{engine}");
+        }
+    }
+}
+
+#[test]
+fn test_show_percentage_off_leaves_the_icon_and_the_step_areas() {
+    let off = options(&[("show_percentage", DynamicValue::Bool(false))]);
+    for engine in ENGINES {
+        let module = widget_with(
+            (engine, off.clone()),
+            &hub_with(70, Mute::Unmuted),
+            &top_bar(),
+        );
+        let tree = render_in_bar(module.as_ref(), &top_bar());
+        assert_eq!(texts(&tree), ["-", "󰕾", "+"], "{engine}");
+    }
+}
+
+#[test]
+fn test_a_left_click_toggles_mute_and_middle_and_right_do_nothing() {
+    for engine in ENGINES {
+        let hub = hub_with(70, Mute::Unmuted);
+        let mut module = widget(engine, &hub);
+        let tree = render_in_bar(module.as_ref(), &top_bar());
+        assert_eq!(
+            click_call(&tree, PointerButton::Left).as_deref(),
+            Some("toggle_device_mute"),
+            "{engine}"
+        );
+        assert_eq!(click_call(&tree, PointerButton::Middle), None, "{engine}");
+        assert_eq!(click_call(&tree, PointerButton::Right), None, "{engine}");
+        call(module.as_mut(), "toggle_device_mute");
+        assert_eq!(
+            queued(module.as_mut()),
+            [sink(AudioChange::ToggleMute)],
+            "{engine}"
+        );
+    }
+}
+
+#[test]
+fn test_the_minus_and_plus_areas_step_the_volume_on_a_left_click() {
+    for engine in ENGINES {
+        let mut module = widget(engine, &hub_with(70, Mute::Unmuted));
+        let tree = render_in_bar(module.as_ref(), &top_bar());
+        let areas = [tree.children().first(), tree.children().last()];
+        for (area, (label, function)) in areas
+            .into_iter()
+            .zip([("-", "step_down"), ("+", "step_up")])
+        {
+            let area = area.expect("an area");
+            assert_eq!(texts(area), [label], "{engine}");
+            assert_eq!(
+                click_call(area, PointerButton::Left).as_deref(),
+                Some(function),
+                "{engine}"
+            );
+            assert_eq!(click_call(area, PointerButton::Right), None, "{engine}");
+            call(module.as_mut(), function);
+        }
+        assert_eq!(queued(module.as_mut()), [step(-5), step(5)], "{engine}");
+    }
+}
+
+#[test]
+fn test_a_source_widget_changes_the_input() {
+    for engine in ENGINES {
+        let mut module = widget_with(
+            (engine, source_options()),
+            &hub_with(70, Mute::Unmuted),
+            &top_bar(),
+        );
+        call(module.as_mut(), "toggle_device_mute");
+        call(module.as_mut(), "step_up");
+        scroll(module.as_mut(), "DP-1", ("vertical", 15.0));
+        let source = |change| AudioRequest::new(AudioTarget::Source, change);
+        assert_eq!(
+            queued(module.as_mut()),
+            [
+                source(AudioChange::ToggleMute),
+                source(AudioChange::StepVolume(5)),
+                source(AudioChange::StepVolume(-5)),
+            ],
+            "{engine}"
+        );
+    }
+}
+
+#[test]
+fn test_a_notch_of_scroll_sends_one_step_and_smaller_scrolls_add_up() {
+    for engine in ENGINES {
+        let mut module = widget(engine, &hub_with(70, Mute::Unmuted));
+        scroll(module.as_mut(), "DP-1", ("vertical", -15.0));
+        assert_eq!(queued(module.as_mut()), [step(5)], "{engine}");
+        scroll(module.as_mut(), "DP-1", ("vertical", 6.0));
+        scroll(module.as_mut(), "DP-1", ("vertical", 6.0));
+        assert!(queued(module.as_mut()).is_empty(), "{engine}");
+        scroll(module.as_mut(), "DP-1", ("vertical", 6.0));
+        assert_eq!(queued(module.as_mut()), [step(-5)], "{engine}");
+        scroll(module.as_mut(), "DP-1", ("vertical", -45.0));
+        assert_eq!(queued(module.as_mut()), [step(5); 3], "{engine}");
+    }
+}
+
+#[test]
+fn test_scroll_drops_the_rest_on_turning_back_and_reads_both_axes_per_monitor() {
+    for engine in ENGINES {
+        let mut module = widget(engine, &hub_with(70, Mute::Unmuted));
+        scroll(module.as_mut(), "DP-1", ("vertical", -10.0));
+        scroll(module.as_mut(), "DP-1", ("vertical", 10.0));
+        scroll(module.as_mut(), "DP-2", ("vertical", 10.0));
+        assert!(queued(module.as_mut()).is_empty(), "{engine}");
+        scroll(module.as_mut(), "DP-1", ("vertical", 5.0));
+        assert_eq!(queued(module.as_mut()), [step(-5)], "{engine}");
+        scroll(module.as_mut(), "DP-1", ("horizontal", 15.0));
+        scroll(module.as_mut(), "DP-1", ("diagonal", 30.0));
+        assert_eq!(queued(module.as_mut()), [step(5)], "{engine}");
+    }
+}
+
+#[test]
+fn test_the_item_calls_scrolled_on_scroll() {
+    for engine in ENGINES {
+        let tree = render(engine, &hub_with(70, Mute::Unmuted));
+        let Some(UiAction::ScriptCall(call)) = tree.on_scroll() else {
+            panic!("{engine}: no scroll call");
+        };
+        assert_eq!(call.function().as_str(), "scrolled", "{engine}");
+    }
+}
+
+/// What the widget of `engine` logs at init with `custom`, what it then shows and what a
+/// `step_down` asks for.
+fn run_with(engine: &str, custom: ModuleOptions) -> (String, Vec<String>, Vec<AudioRequest>) {
+    let hub = hub_with(70, Mute::Unmuted);
+    let mut module = None;
+    let logs = cranky_test_utils::capture_logs(|| {
+        module = Some(widget_with((engine, custom), &hub, &top_bar()));
+    });
+    let mut module = module.unwrap();
+    let shown = texts(&render_in_bar(module.as_ref(), &top_bar()));
+    call(module.as_mut(), "step_down");
+    (logs, shown, queued(module.as_mut()))
+}
+
+/// Option values the widget must refuse, each under the key it is given as.
+fn rejected_options() -> Vec<(&'static str, DynamicValue)> {
+    let number = DynamicValue::Number;
+    let text = |value: &str| DynamicValue::String(value.to_string());
+    vec![
+        ("step", text("10")),
+        ("step", DynamicValue::Bool(true)),
+        ("step", number(0.0)),
+        ("step", number(0.4)),
+        ("step", number(-5.0)),
+        ("step", number(100.5)),
+        ("step", number(f64::NAN)),
+        ("step", number(f64::INFINITY)),
+        ("device", text("speakers")),
+        ("device", number(1.0)),
+        ("device", DynamicValue::Bool(true)),
+        ("show_percentage", text("no")),
+        ("show_percentage", number(0.0)),
+    ]
+}
+
+#[test]
+fn test_a_bad_option_warns_and_keeps_the_default() {
+    for engine in ENGINES {
+        for (key, value) in rejected_options() {
+            let (logs, shown, requests) = run_with(engine, options(&[(key, value.clone())]));
+            let context = format!("{engine} {key} = {value:?}: {logs}");
+            assert!(logs.contains(&format!("volume: option {key}")), "{context}");
+            assert_eq!(shown, ["-", "󰕾", "70%", "+"], "{context}");
+            assert_eq!(requests, [step(-5)], "{context}");
+        }
+    }
+}
+
+#[test]
+fn test_a_step_at_the_edges_of_the_range_applies_without_a_warning() {
+    for engine in ENGINES {
+        for value in [1_i32, 100] {
+            let custom = options(&[("step", DynamicValue::Number(f64::from(value)))]);
+            let (logs, _, requests) = run_with(engine, custom);
+            assert!(!logs.contains("WARN"), "{engine} {value}: {logs}");
+            assert_eq!(requests, [step(-i64::from(value))], "{engine} {value}");
+        }
+    }
+}

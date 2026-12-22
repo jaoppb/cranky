@@ -268,6 +268,8 @@ mod time_table_tests;
 #[cfg(test)]
 mod vertical_bar_helper_tests;
 #[cfg(test)]
+mod volume_widget_tests;
+#[cfg(test)]
 mod workspace_widget_tests;
 
 #[cfg(test)]

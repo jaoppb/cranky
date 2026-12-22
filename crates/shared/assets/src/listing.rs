@@ -86,6 +86,24 @@ mod tests {
 
     const EXT: [&str; 2] = ["lua", "rhai"];
 
+    /// Every builtin module, sorted.
+    const EMBEDDED: [&str; 14] = [
+        "bar",
+        "battery",
+        "brightness",
+        "calendar",
+        "clock",
+        "metrics",
+        "metrics_card",
+        "metrics_popup",
+        "mpris",
+        "mpris_card",
+        "mpris_popup",
+        "systray",
+        "volume",
+        "workspace",
+    ];
+
     /// Writes `source` as `file` in `dir`, creating it.
     fn write(dir: &Path, file: &str, source: &str) {
         std::fs::create_dir_all(dir).unwrap();
@@ -111,22 +129,7 @@ mod tests {
 
         let names: Vec<String> = module_names(&home.assets_env(), &EXT).into_iter().collect();
 
-        let embedded = [
-            "bar",
-            "battery",
-            "brightness",
-            "calendar",
-            "clock",
-            "metrics",
-            "metrics_card",
-            "metrics_popup",
-            "mpris",
-            "mpris_card",
-            "mpris_popup",
-            "systray",
-            "workspace",
-        ];
-        let mut expected: Vec<&str> = embedded.into_iter().chain(["extra", "mine"]).collect();
+        let mut expected: Vec<&str> = EMBEDDED.into_iter().chain(["extra", "mine"]).collect();
         expected.sort_unstable();
         assert_eq!(names, expected);
     }
