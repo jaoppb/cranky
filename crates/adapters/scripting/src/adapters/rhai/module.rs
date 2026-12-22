@@ -1,5 +1,6 @@
 //! The Rhai module type: a compiled script and the scope it keeps between calls.
 use super::api::register_rhai_cranky_api;
+use super::dsl_audio::register_rhai_audio;
 use super::dsl_bar::register_rhai_bar;
 use super::dsl_brightness::register_rhai_brightness;
 use super::dsl_format::register_rhai_format;
@@ -7,6 +8,7 @@ use super::dsl_metrics::register_rhai_metrics;
 use super::dsl_mpris::register_rhai_mpris;
 use super::dsl_popup::register_rhai_popup;
 use super::helpers::create_initial_scope;
+use crate::adapters::shared::audio::AudioOutbox;
 use crate::adapters::shared::bar_command::BarOutbox;
 use crate::adapters::shared::brightness::BrightnessOutbox;
 use crate::adapters::shared::mpris::MprisOutbox;
@@ -32,6 +34,8 @@ pub struct RhaiModule {
     pub(crate) bar: BarView,
     /// The bar commands `sys.bar` queued and the actor has not taken yet.
     pub(super) bar_outbox: BarOutbox,
+    /// The audio requests `sys.audio` queued and the actor has not taken yet.
+    pub(super) audio_outbox: AudioOutbox,
     /// The brightness requests `sys.brightness` queued and the actor has not taken yet.
     pub(super) brightness_outbox: BrightnessOutbox,
     /// The `sys.metrics.watch_processes` call the actor has not taken yet.
@@ -52,6 +56,7 @@ pub struct RhaiModule {
 #[derive(Default)]
 struct Outboxes {
     bar: BarOutbox,
+    audio: AudioOutbox,
     brightness: BrightnessOutbox,
     process_watch: ProcessWatchOutbox,
     mpris: MprisOutbox,
@@ -65,12 +70,22 @@ fn engine_with_api(outboxes: &Outboxes) -> Engine {
     engine.set_max_expr_depths(0, 0);
     register_rhai_cranky_api(&mut engine);
     register_rhai_bar(&mut engine, &outboxes.bar);
+    register_rhai_audio(&mut engine, &outboxes.audio);
     register_rhai_brightness(&mut engine, &outboxes.brightness);
     register_rhai_metrics(&mut engine, &outboxes.process_watch);
-    register_rhai_mpris(&mut engine, &outboxes.mpris);
+    register_rhai_mpris(&mut engine, (&outboxes.mpris, &outboxes.audio));
     register_rhai_format(&mut engine, &outboxes.time);
     register_rhai_popup(&mut engine, &outboxes.popup);
     engine
+}
+
+/// The syntax tree of the script `name`.
+fn compiled(engine: &Engine, name: &str, source: &str) -> Result<rhai::AST, ModuleError> {
+    engine
+        .compile(source)
+        .map_err(|error| ModuleError::Internal {
+            message: format!("Failed to compile Rhai script {name}: {error}"),
+        })
 }
 
 /// The scope of `ast` after its top level ran once in `engine`.
@@ -99,12 +114,7 @@ impl RhaiModule {
         let outboxes = Outboxes::default();
         let engine = engine_with_api(&outboxes);
 
-        let ast = engine
-            .compile(source)
-            .map_err(|error| ModuleError::Internal {
-                message: format!("Failed to compile Rhai script {name}: {error}"),
-            })?;
-
+        let ast = compiled(&engine, &name, source)?;
         let scope = top_level_scope(&engine, &ast, &name)?;
 
         Ok(Self {
@@ -114,6 +124,7 @@ impl RhaiModule {
             name,
             bar: BarView::default(),
             bar_outbox: outboxes.bar,
+            audio_outbox: outboxes.audio,
             brightness_outbox: outboxes.brightness,
             process_watch: outboxes.process_watch,
             mpris: outboxes.mpris,

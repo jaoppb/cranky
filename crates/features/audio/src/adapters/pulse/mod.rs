@@ -5,6 +5,7 @@ mod cookie;
 pub mod framing;
 mod mapping;
 mod walker;
+mod writes;
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;

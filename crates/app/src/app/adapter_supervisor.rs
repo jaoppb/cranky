@@ -150,7 +150,7 @@ impl AdapterSupervisor {
             self.app_env.xdg_runtime_dir().as_path(),
         );
         let service = AudioService::new(Box::new(server), &self.hub);
-        self.audio_task = Some(tokio::spawn(service.run()));
+        self.audio_task = Some(tokio::spawn(service.run(self.hub.audio_requests())));
     }
 
     /// Stops the adapters whose signal no loaded module subscribes to any more, so a later
@@ -236,8 +236,10 @@ fn log_battery_start_failed(error: &cranky_dbus::ports::DbusConnectionError) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cranky_audio::test_support::FakePulse;
     use cranky_config::domain::Config;
     use cranky_dbus::ports::DisconnectedBus;
+    use cranky_events::state::audio::{AudioChange, AudioRequest, AudioTarget};
 
     fn test_env() -> Arc<AppEnvironment> {
         Arc::new(AppEnvironment::new(
@@ -365,6 +367,57 @@ mod tests {
 
             supervisor.ensure(SignalKind::Audio).await;
             assert_eq!(alive_tasks().checked_sub(before), Some(1), "restarted");
+        });
+    }
+
+    /// Waits until the audio service of `hub` has published a server it read.
+    async fn audio_available(hub: &SignalHub) {
+        let mut state = hub.audio_rx();
+        let read = state.wait_for(|state| *state != AudioState::default());
+        tokio::time::timeout(std::time::Duration::from_secs(5), read)
+            .await
+            .expect("a read in time")
+            .expect("the hub is alive");
+    }
+
+    fn set_sink_volume(hub: &SignalHub, percent: i64) {
+        let change = AudioChange::SetVolume(percent);
+        hub.request_audio(AudioRequest::new(AudioTarget::Sink, change));
+    }
+
+    /// Asks for one volume while the service is stopped and for another once it runs again, and
+    /// returns how many changes the server was asked to make.
+    async fn writes_around_a_restart(home: &cranky_test_utils::TestHome) -> usize {
+        let fake = fake_pulse(home);
+        let hub = Arc::new(SignalHub::new(Config::default()));
+        let mut supervisor = audio_supervisor(home, &hub);
+        supervisor.ensure(SignalKind::Audio).await;
+        audio_available(&hub).await;
+        supervisor.release_unused(&HashSet::new());
+        set_sink_volume(&hub, 10);
+        supervisor.ensure(SignalKind::Audio).await;
+        audio_available(&hub).await;
+        set_sink_volume(&hub, 30);
+        let mut state = hub.audio_rx();
+        let applied = state.wait_for(|state| state.sink().is_some_and(|sink| sink.volume() == 30));
+        tokio::time::timeout(std::time::Duration::from_secs(5), applied)
+            .await
+            .expect("the volume in time")
+            .expect("the hub is alive");
+        fake.writes().len()
+    }
+
+    fn fake_pulse(home: &cranky_test_utils::TestHome) -> FakePulse {
+        let directory = home.xdg_runtime_dir().as_path().join("pulse");
+        std::fs::create_dir_all(&directory).unwrap();
+        FakePulse::start(&directory.join("native")).unwrap()
+    }
+
+    #[test]
+    fn test_only_requests_made_while_the_audio_service_runs_reach_the_server() {
+        cranky_test_utils::block_on(async {
+            let home = cranky_test_utils::TestHome::new("supervisor-requests");
+            assert_eq!(writes_around_a_restart(&home).await, 1);
         });
     }
 

@@ -13,7 +13,7 @@ use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::broadcast;
 use tokio::task::{JoinHandle, JoinSet};
 
-use super::frames;
+use super::{fake_writes, frames};
 use crate::adapters::pulse::framing::{MAX_FRAME_LENGTH, read_frame};
 use crate::domain::volume;
 
@@ -37,6 +37,10 @@ pub enum Behaviour {
     Closes,
     /// Answers the sink lookup with an error.
     NoSinkEntity,
+    /// Answers every change with an error, without making it.
+    RefusesWrites,
+    /// Never answers a change.
+    IgnoresWrites,
 }
 
 #[derive(Debug)]
@@ -48,6 +52,7 @@ struct State {
     cookie: Vec<u8>,
     clients: usize,
     lookups: usize,
+    writes: Vec<Command>,
 }
 
 type Shared = Arc<Mutex<State>>;
@@ -87,6 +92,7 @@ impl FakePulse {
             cookie: Vec::new(),
             clients: 0,
             lookups: 0,
+            writes: Vec::new(),
         }));
         let (events, _) = broadcast::channel(64);
         let accepting = tokio::spawn(accept(listener, Arc::clone(&state), events.clone()));
@@ -138,6 +144,12 @@ impl FakePulse {
     #[must_use]
     pub fn clients(&self) -> usize {
         lock(&self.state).clients
+    }
+
+    /// The changes clients asked for, whether or not they were made.
+    #[must_use]
+    pub fn writes(&self) -> Vec<Command> {
+        lock(&self.state).writes.clone()
     }
 
     /// How many sink and source lookups were made.
@@ -258,7 +270,26 @@ fn answer(command: &Command, seq: u32, state: &mut State) -> Response {
             state.lookups = state.lookups.saturating_add(1);
             Response::Send(frames::reply(seq, &state.source))
         }
+        Command::SetSinkVolume(_)
+        | Command::SetSinkMute(_)
+        | Command::SetSourceVolume(_)
+        | Command::SetSourceMute(_) => write(command, seq, state),
         _ => Response::Close,
+    }
+}
+
+/// Makes the change and announces it, unless the server refuses or ignores changes.
+fn write(command: &Command, seq: u32, state: &mut State) -> Response {
+    state.writes.push(command.clone());
+    match state.behaviour {
+        Behaviour::IgnoresWrites => Response::Ignore,
+        Behaviour::RefusesWrites => Response::Send(error(seq, fake_writes::REFUSAL)),
+        _ => {
+            fake_writes::apply(command, &mut state.sink, &mut state.source);
+            let mut frames = acknowledgement(seq);
+            frames.extend(frames::event());
+            Response::Send(frames)
+        }
     }
 }
 

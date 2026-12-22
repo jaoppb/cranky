@@ -1,6 +1,7 @@
 //! The Lua engine, on mlua: runs a module script and its `init`, `metadata`, `refresh` and `render`
 //! functions.
 pub mod api;
+mod api_audio;
 mod api_elements;
 mod api_format;
 mod bar;

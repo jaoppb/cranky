@@ -3,8 +3,10 @@ use super::api::{
     register_sys_bar, register_sys_brightness, register_sys_metrics, register_sys_mpris,
     register_sys_popup, register_vdom_dsl,
 };
+use super::api_audio::register_sys_audio;
 use super::api_format::register_sys_format;
 use super::bar::set_bar;
+use crate::adapters::shared::audio::AudioOutbox;
 use crate::adapters::shared::bar_command::BarOutbox;
 use crate::adapters::shared::brightness::BrightnessOutbox;
 use crate::adapters::shared::mpris::MprisOutbox;
@@ -30,6 +32,8 @@ pub struct LuaModule {
     pub(crate) bar: BarView,
     /// The bar commands `sys.bar` queued and the actor has not taken yet.
     pub(super) bar_outbox: BarOutbox,
+    /// The audio requests `sys.audio` queued and the actor has not taken yet.
+    pub(super) audio_outbox: AudioOutbox,
     /// The brightness requests `sys.brightness` queued and the actor has not taken yet.
     pub(super) brightness_outbox: BrightnessOutbox,
     /// The `sys.metrics.watch_processes` call the actor has not taken yet.
@@ -45,16 +49,26 @@ pub struct LuaModule {
     pub(crate) cached_styles: Vec<cranky_render::styling::domain::StyleSheetName>,
 }
 
-/// Registers `sys.brightness`, `sys.metrics` and `sys.mpris` on `lua`, returning what they fill.
-fn register_sys_outboxes(lua: &Lua) -> (BrightnessOutbox, ProcessWatchOutbox, MprisOutbox) {
+/// Registers `sys.audio`, `sys.brightness`, `sys.metrics` and `sys.mpris` on `lua`, returning
+/// what they fill.
+fn register_sys_outboxes(
+    lua: &Lua,
+) -> (
+    AudioOutbox,
+    BrightnessOutbox,
+    ProcessWatchOutbox,
+    MprisOutbox,
+) {
     let outboxes = (
+        AudioOutbox::default(),
         BrightnessOutbox::default(),
         ProcessWatchOutbox::default(),
         MprisOutbox::default(),
     );
-    let _ = register_sys_brightness(lua, &outboxes.0);
-    let _ = register_sys_metrics(lua, &outboxes.1);
-    let _ = register_sys_mpris(lua, &outboxes.2);
+    let _ = register_sys_audio(lua, &outboxes.0);
+    let _ = register_sys_brightness(lua, &outboxes.1);
+    let _ = register_sys_metrics(lua, &outboxes.2);
+    let _ = register_sys_mpris(lua, &outboxes.3);
     outboxes
 }
 
@@ -75,7 +89,7 @@ impl LuaModule {
         let _ = register_vdom_dsl(&lua);
         let bar_outbox = BarOutbox::default();
         let _ = register_sys_bar(&lua, &bar_outbox);
-        let (brightness_outbox, process_watch, mpris) = register_sys_outboxes(&lua);
+        let (audio_outbox, brightness_outbox, process_watch, mpris) = register_sys_outboxes(&lua);
         let (time, popups) = register_sys_format_and_popup(&lua);
         let bar = BarView::default();
         let _ = set_bar(&lua, &bar);
@@ -85,6 +99,7 @@ impl LuaModule {
             name,
             bar,
             bar_outbox,
+            audio_outbox,
             brightness_outbox,
             process_watch,
             mpris,

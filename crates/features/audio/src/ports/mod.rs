@@ -3,6 +3,8 @@ use async_trait::async_trait;
 use cranky_events::state::audio::AudioDevice;
 use thiserror::Error;
 
+use crate::domain::model::Write;
+
 /// The default output device and the default input device, each `None` when there is none.
 pub type Defaults = (Option<AudioDevice>, Option<AudioDevice>);
 
@@ -21,6 +23,15 @@ pub enum AudioError {
     /// The connection could not be made, failed or ended.
     #[error("the connection to the audio server failed: {0}")]
     Connection(String),
+}
+
+/// Whether the server made a change it was asked to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outcome {
+    /// The device holds the value.
+    Applied,
+    /// The server answered with an error; the connection is still good.
+    Refused,
 }
 
 /// An audio server that sessions can be opened on.
@@ -43,6 +54,13 @@ pub trait AudioSession: Send {
     ///
     /// Returns [`AudioError`] when the connection can no longer be used.
     async fn defaults(&mut self) -> Result<Defaults, AudioError>;
+
+    /// Changes one of the devices the last read gave.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AudioError`] when the connection can no longer be used.
+    async fn set(&mut self, write: Write) -> Result<Outcome, AudioError>;
 
     /// Waits until the server announces a change; announcements made since the last call are
     /// reported once.

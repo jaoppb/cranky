@@ -218,7 +218,7 @@ end
 ui.slider(volume, { class = "volume", on_change = ui.action.call("set_volume") })
 
 function set_volume(ctx)
-  sys.volume.set(ctx.value)
+  sys.audio.set_volume("sink", ctx.value)
 end
 ```
 
@@ -231,6 +231,17 @@ end
 A slider only reacts to the pointer when its `on_change` is `ui.action.call(name)` (Rhai: `ui.action.script_call(name)`); without one it is drawn and does nothing. `name(ctx)` (with any bound values after `ctx`) is called with `ctx.monitor` the output the pointer is on, `ctx.value` the new value as a number and `ctx.phase`: `"drag"` for the press with the primary button, which sets the value where it lands, and for the pointer moving after it with the button held; `"end"` for the release, with the final value; and `"scroll"` for the wheel. While the button is held the slider shows the value under the pointer (held inside the track, even when the pointer leaves it) instead of the script's `value`, and the script's value shows again on the release. During a drag the calls are at most one every 50 ms, the latest value winning, and the `"end"` call is never held back; the same holds when the pointer leaves the surface mid-drag. A scroll over a slider steps it by `step`, with no `on_scroll`: up and right raise it, down and left lower it, one step for every 15 units (the distance adds up per monitor and turning back drops the remainder, as for `brightness`), and a vertical slider ignores the horizontal axis. The slider takes that scroll itself, so an `on_scroll` of an ancestor does not hear it; `on_scroll` is otherwise unchanged. Only the primary button acts on a slider.
 
 **`signals.audio`**: a module that lists `"audio"` in `metadata().subscriptions` follows the default audio output and input of a `PulseAudio` or `PipeWire` (`pipewire-pulse`) server. It reads `{ available, sink, source }`: `available` is `false` until a server is connected and has been read, and `sink` and `source` are `{ name, description, volume, muted }`, or `nil` (Lua) or `()` (Rhai) when there is no such device (a source that only monitors an output is not one). `volume` is a percentage of the device's normal level and can be over 100. Only a local Unix socket is used: `$XDG_RUNTIME_DIR/pulse/native`, or `PULSE_SERVER` when it is `unix:<path>` or a bare absolute path. Any other value, such as a `tcp:` host, a list or a `{machine-id}` prefix, turns audio off with one warning. The authentication cookie is read from `PULSE_COOKIE` when set, else from `~/.config/pulse/cookie` (under `$XDG_CONFIG_HOME`) or `~/.pulse-cookie`. `PULSE_RUNTIME_PATH`, `client.conf` and the X11 root window property are not read. While the server is away the bar retries, and it follows the server only while some module subscribes to `audio`.
+
+**`sys.audio`** changes the default devices, the same in Lua and Rhai. `target` is `"sink"` (output) or `"source"` (input):
+
+| Call | Effect |
+| --- | --- |
+| `sys.audio.set_volume(target, percent)` | Sets every channel to `percent`, held from 0 to 100. |
+| `sys.audio.step_volume(target, delta)` | Adds `delta` points, kept from 0 to the higher of 100 and the volume now: stepping up from 130 stays at 130, stepping down subtracts. |
+| `sys.audio.set_mute(target, on)` | Mutes (`true`) or unmutes (`false`). |
+| `sys.audio.toggle_mute(target)` | Flips the mute state. |
+
+A fractional `percent` or `delta` is rounded to a whole number. Another target, or a value of the wrong type, is a script error. Changing the volume never touches mute. The calls return nothing and the result shows up in `signals.audio`; quick calls (a dragged slider, repeated steps) add up and only the latest value is sent to a slow server. A module that calls `sys.audio` must list `"audio"` in its subscriptions, since a call never starts the audio service. A call is dropped, with a debug log, while there is no server or no device of that kind, and nothing is replayed after a reconnect.
 
 **`signals.bars`**: a module that lists `"bars"` in `metadata().subscriptions` is woken on every change, whoever made it (the CLI, a script, Escape), and reads `signals.bars[<bar>][<output>].visible`. `visible` changes when a transition starts.
 

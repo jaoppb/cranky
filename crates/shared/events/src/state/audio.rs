@@ -93,6 +93,55 @@ impl AudioDevice {
     }
 }
 
+/// Which default device a script's `sys.audio` call is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AudioTarget {
+    /// The default output device.
+    Sink,
+    /// The default input device.
+    Source,
+}
+
+/// What a script asks to do to a default device, with the numbers as it wrote them, rounded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AudioChange {
+    /// Set the volume to this percentage.
+    SetVolume(i64),
+    /// Move the volume by this many percentage points.
+    StepVolume(i64),
+    /// Mute or unmute.
+    SetMute(Mute),
+    /// Mute an audible device and unmute a muted one.
+    ToggleMute,
+}
+
+/// One `sys.audio` call on its way to the audio service.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AudioRequest {
+    target: AudioTarget,
+    change: AudioChange,
+}
+
+impl AudioRequest {
+    /// A request to make `change` to the default device `target` names.
+    #[must_use]
+    pub const fn new(target: AudioTarget, change: AudioChange) -> Self {
+        Self { target, change }
+    }
+
+    /// The device the request is about.
+    #[must_use]
+    pub const fn target(self) -> AudioTarget {
+        self.target
+    }
+
+    /// What is asked of it.
+    #[must_use]
+    pub const fn change(self) -> AudioChange {
+        self.change
+    }
+}
+
 /// What `signals.audio` holds: the default output and input devices, `None` when there is none.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
 pub struct AudioState {

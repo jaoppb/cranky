@@ -194,6 +194,9 @@ impl<
         for request in self.port.take_brightness_requests() {
             self.ctx.hub().request_brightness(request);
         }
+        for request in self.port.take_audio_requests() {
+            self.ctx.hub().request_audio(request);
+        }
         if let Some(watching) = self.port.take_process_watch() {
             self.ctx.hub().watch_processes(self.ctx.id(), watching);
         }

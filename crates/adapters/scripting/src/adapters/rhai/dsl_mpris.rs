@@ -1,6 +1,8 @@
 //! `ui.action.mpris` and `sys.mpris` for Rhai scripts: click actions and script calls that ask a
 //! media player over D-Bus to play, pause, change track, seek or set the volume, never through a
 //! shell.
+use super::dsl_audio::{AUDIO_NAMESPACE, queue_volume};
+use crate::adapters::shared::audio::AudioOutbox;
 use crate::adapters::shared::mpris::{MprisOutbox, VALUE_VERBS, ValueVerb};
 use cranky_events::state::mpris::{MprisCommand, MprisControl, MprisNumber, PlayerName};
 use cranky_primitives::numeric::i64_to_f64;
@@ -26,8 +28,12 @@ type Built = Result<Dynamic, Box<EvalAltResult>>;
 
 /// Registers the verbs of `ui.action.mpris`, which build a click action, and of `sys.mpris`,
 /// which queue the control in `outbox` for the module to hand on. Rhai picks a function by name
-/// and argument types, so each verb is registered once and branches on the `_ns` of its map.
-pub(super) fn register_rhai_mpris(engine: &mut Engine, outbox: &MprisOutbox) {
+/// and argument types, so each verb is registered once and branches on the `_ns` of its map;
+/// `set_volume` and `step_volume` also serve `sys.audio`, which queues in `audio`.
+pub(super) fn register_rhai_mpris(
+    engine: &mut Engine,
+    (outbox, audio): (&MprisOutbox, &AudioOutbox),
+) {
     for (name, command) in VERBS {
         engine.register_fn(name, move |target: rhai::Map, player: String| -> Built {
             action(
@@ -37,7 +43,7 @@ pub(super) fn register_rhai_mpris(engine: &mut Engine, outbox: &MprisOutbox) {
         });
     }
     for verb in VALUE_VERBS {
-        register_valued(engine, outbox, verb);
+        register_valued(engine, (outbox, audio), verb);
     }
     let record = outbox.clone();
     engine.register_fn(
@@ -53,8 +59,12 @@ pub(super) fn register_rhai_mpris(engine: &mut Engine, outbox: &MprisOutbox) {
 }
 
 /// Registers a verb with a number, for a fractional and for a whole one.
-fn register_valued(engine: &mut Engine, outbox: &MprisOutbox, (name, command): ValueVerb) {
-    let fractional = outbox.clone();
+fn register_valued(
+    engine: &mut Engine,
+    (outbox, audio): (&MprisOutbox, &AudioOutbox),
+    (name, command): ValueVerb,
+) {
+    let fractional = (outbox.clone(), audio.clone());
     engine.register_fn(
         name,
         move |target: rhai::Map, player: String, value: f64| -> Built {
@@ -62,7 +72,7 @@ fn register_valued(engine: &mut Engine, outbox: &MprisOutbox, (name, command): V
             valued(&target, &fractional, (player, command(number)))
         },
     );
-    let whole = outbox.clone();
+    let whole = (outbox.clone(), audio.clone());
     engine.register_fn(
         name,
         move |target: rhai::Map, player: String, value: i64| -> Built {
@@ -90,10 +100,16 @@ fn action(target: &rhai::Map, control: &MprisControl) -> Built {
 }
 
 /// What a verb with a number does: build the action on `ui.action.mpris`, queue the control in
-/// `outbox` on `sys.mpris` (returning `()`), and fail anywhere else.
-fn valued(target: &rhai::Map, outbox: &MprisOutbox, request: (String, MprisCommand)) -> Built {
+/// `outbox` on `sys.mpris` or the volume change in `audio` on `sys.audio` (both returning `()`),
+/// and fail anywhere else.
+fn valued(
+    target: &rhai::Map,
+    (outbox, audio): &(MprisOutbox, AudioOutbox),
+    request: (String, MprisCommand),
+) -> Built {
     let (player, command) = request;
     match namespace(target).as_deref() {
+        Some(AUDIO_NAMESPACE) => queue_volume(audio, &player, command),
         Some(SYS_MPRIS_NAMESPACE) => {
             outbox.push(player, command);
             Ok(Dynamic::UNIT)
@@ -110,7 +126,7 @@ mod tests {
     /// whose `_ns` is `namespace`.
     fn eval(namespace: &str, outbox: &MprisOutbox, script: &str) -> Built {
         let mut engine = Engine::new();
-        register_rhai_mpris(&mut engine, outbox);
+        register_rhai_mpris(&mut engine, (outbox, &AudioOutbox::default()));
         let mut map = rhai::Map::new();
         map.insert("_ns".into(), Dynamic::from(namespace.to_string()));
         let mut scope = rhai::Scope::new();
