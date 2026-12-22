@@ -4,6 +4,7 @@ pub mod bar_state;
 mod demand;
 pub mod hub;
 pub mod hyprland;
+mod kind;
 pub mod monitor_info;
 #[cfg(test)]
 pub mod tests;
@@ -12,3 +13,4 @@ pub use bar_state::*;
 pub use demand::{PositionWatch, ProcessWatch};
 pub use hub::*;
 pub use hyprland::*;
+pub use kind::*;
