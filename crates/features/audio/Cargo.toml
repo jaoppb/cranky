@@ -16,8 +16,10 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+cranky-env = { path = "../../shared/env" }
 cranky-events = { path = "../../shared/events" }
 async-trait.workspace = true
+pulseaudio.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true

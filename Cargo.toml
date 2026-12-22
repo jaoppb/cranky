@@ -96,6 +96,8 @@ tokio-stream = { version = "0.1", features = ["sync"] }
 tracing-appender = "0.2.5"
 futures-util = "0.3.32"
 futures = "0.3.34"
+# Only `pulseaudio::protocol` is used: its client has no subscribe and no setters
+pulseaudio = "0.3"
 # No default features: sourcemap brings rkyv 0.7 (RUSTSEC-2026-0235)
 lightningcss = { version = "1.0.0-alpha.63", default-features = false }
 parcel_selectors = "0.28"
