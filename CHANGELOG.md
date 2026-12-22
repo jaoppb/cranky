@@ -6,6 +6,8 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-22
+
 ### Added
 
 - `paint = "composite" | "subsurface"` on a bar (and in a `[[bar.<name>.rule]]` that states `monitors` and not `focused`) chooses how its modules reach the screen. `composite`, the new default, paints the root and every module into the bar's one buffer, so the bar is one surface with one shm buffer and one alpha object, a module's repaint damages only its own rectangle, and a `fade` is a true group opacity: a module is as dim as the root behind it. `subsurface` keeps one `wl_subsurface` per module, as before. A module that the config no longer lists is dropped from a bar in both forms. The blend of a popup's embedded modules now rounds to the nearest level, so a popup pixel can differ by one from before (#493).
@@ -18,14 +20,14 @@ Entries are written by hand and list only what a user or a script author sees; a
 - With `RUST_LOG=cranky=debug`, every render pass of a module logs one line with its module, its output and the time of each stage it ran (`script_us`, `diff_us`, `layout_us`, `paint_us`): four, three when nothing was painted, two when the render was skipped. The default level logs nothing new (#397).
 - `[stats] record = true` (off by default) keeps the cost of every module over days: every `interval_secs` (60 by default, from 10 to 3600; anything else fails the load) the bar appends one JSON line per module that did something to `stats-<YYYY-MM-DD>.jsonl` (UTC date) in the state directory of the instance, beside the log, mode 0600. A line is the change over one interval: `refreshes` per signal and, per output, `renders`, `skipped` and the `count` and `total_us` of each stage, with no maximum and nothing that is zero. Recording starts from the moment it is on and writes nothing about the past; a stop by reload or by a signal writes the partial interval first. The newest 30 `stats-YYYY-MM-DD.jsonl` files stay, today's among them, and nothing else is ever deleted. When a line cannot be written the bar warns once, pauses recording for `interval_secs` (doubling up to an hour on each failed retry), and goes on; with `record = false` no file is created or deleted (#399).
 - A script error is counted per module and per call: `cranky module stats` has an `ERRORS` column, `--json` and the `module.stats` reply carry `script_errors` (`{"render": 3}`: counts of `init`, `refresh`, `render` and `callback`, a kind that never failed left out), and each line of the stats file written with `[stats] record = true` carries the change of the interval under the same key; the line stays `"v": 1`. A `render` that throws or returns no node, a failing `refresh`, a failing click, scroll, slider or dismiss handler and a failed `init` each count one; no error text is stored (#403).
-
 - `cranky module stats` answers while the bar is frozen by a script: a thread of its own serves it from the counters, and a module that has been in one stage of its work for a second or more is `in_stage`, with the `stage` (`init`, `refresh`, `callback`, `script`, `diff`, `layout` or `paint`) and its `stage_age_ms` in `--json`, and a new `STAGE` column (`script 12s`) in the table. Other commands still wait for the bar and answer `busy` while it is frozen (#404).
+- `docs/observability.md` is the one page on observability: the state directory, the log level, reading and recording the stats, what to attach to a bug report and what a frozen bar does (#402).
 
 ### Changed
 
 - `paint = "composite" | "subsurface"` is now also how a popup's embedded modules are painted: `[popup] paint` and `[bar.<name>.popup] paint` (and the popup of a rule) take the values, default and meaning `embed` had. `embed` is deprecated: it is still read and logs a warning naming the config file and the key, and **it is removed in v0.21.0**. Setting both `embed` and `paint` in one popup table is a config error. `cranky config migrate` rewrites `embed` as `paint`, together with `[root]` when there is one, and checks that the popup resolves the same (#505).
 - A `render()` that fails no longer makes its module vanish from the bar: the frame it drew last stays, and the failed pass counts only in `script_errors` (`render`), not in `renders`, `skipped` or the stage timings. A module whose very first render fails still draws an empty node, counted as a render (#504).
-- A Rhai module whose `init()` throws no longer loads, as a Lua one never did: the bar reports the error like any failed module load, and `cranky config check` reports it as a problem (#403).
+- **Breaking:** a Rhai module whose `init()` throws no longer loads, as a Lua one never did: the bar reports the error like any failed module load, and `cranky config check` reports it as a problem (#403).
 - The surface a bar that lists `click_outside` uses for a press outside it is now under every Cranky bar of its output on `top` and `overlay`, on the `top` layer, so another Cranky bar keeps its clicks, hover and scroll while a drawer is open and the toggle button of a drawer toggles it. A press on a bar on `bottom` or `background` still dismisses. A bar on `overlay` no longer catches a press on another program's surface above `top`: that press does not dismiss; Escape and the toggle still do. A click on a fullscreen window no longer dismisses it on sway; on Hyprland 0.57.2 it still does. Every bar now creates this surface, mapped only while it lists `click_outside` (#494).
 - `contrib/systemd/cranky.service` and `cranky-uwsm.service` gain `RestartPreventExitStatus=SIGKILL`: a bar force-ended after a stop that did not finish in time is not restarted, and the unit shows as failed. A bar killed by `kill -9` or the kernel's out-of-memory killer is no longer restarted either. A frozen bar that is signalled now dies by SIGKILL, not by the signal sent (#395).
 - The log moved from `$XDG_CACHE_HOME/cranky/cranky.log.<date>` (`~/.cache/cranky`) to `$XDG_STATE_HOME/cranky/<instance>/cranky.log.<date>` (`~/.local/state/cranky/<instance>/`), so each instance has its own log, clearing the cache no longer erases it, and only the newest 30 files are kept. The folders are private to you (mode 0700); when one cannot be made, the bar logs to stdout alone and warns on stderr. `cranky config paths` shows the folder as `state dir` (`state_dir` in JSON). The old files in the cache folder are not touched: you can delete them (#394).
@@ -458,7 +460,8 @@ Release-process changes only; no user-visible changes (fixes AUR package publish
 
 - Initial release of the Cranky Wayland bar for Hyprland, with a workspace module that styles the focused monitor.
 
-[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/jaoppb/cranky/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/jaoppb/cranky/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/jaoppb/cranky/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/jaoppb/cranky/compare/v0.16.1...v0.17.0
