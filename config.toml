@@ -114,8 +114,6 @@ offset = { x = 0, y = 8 }
 #   "composite"  - Painted into the popup's own buffer (default)
 #   "subsurface" - Separate Wayland subsurface per embedded module. Does not
 #                  render live on Hyprland <= 0.56.2 (hyprwm/Hyprland#16357)
-# `embed` is the deprecated name of this key and is removed in v0.21.0;
-# `cranky config migrate` renames it.
 paint = "composite"
 
 [stats]

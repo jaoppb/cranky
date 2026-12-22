@@ -1,4 +1,4 @@
-//! The rename of the popup's deprecated `embed` key to `paint`, in `[popup]`, `[bar.<name>.popup]`
+//! The rename of the popup's removed `embed` key to `paint`, in `[popup]`, `[bar.<name>.popup]`
 //! and the popup of a `[[bar.<name>.rule]]`, whatever form the table is written in.
 
 use super::error::MigrateError;

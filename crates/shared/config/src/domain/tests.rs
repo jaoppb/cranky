@@ -195,9 +195,9 @@ fn test_a_popup_override_replaces_only_the_offset_and_embed_it_sets() {
         )
     );
 
-    let embed = global.overridden_by(&PopupOverride::new(None, Some(Paint::Subsurface)));
+    let painted = global.overridden_by(&PopupOverride::new(None, Some(Paint::Subsurface)));
     assert_eq!(
-        (embed.offset(), embed.paint()),
+        (painted.offset(), painted.paint()),
         (PopupOffset::new(1, 8), Paint::Subsurface)
     );
 }

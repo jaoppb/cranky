@@ -206,19 +206,21 @@ fn percent_of(text: &str, bar: String, errors: &mut Vec<BarConfigError>) -> BarL
 }
 
 /// The overrides `table` sets, recording `behavior` and any key or value that is not allowed.
-pub(super) fn popup_of(table: Table, bar: &str, errors: &mut Vec<BarConfigError>) -> PopupOverride {
+pub(super) fn popup_of(
+    mut table: Table,
+    bar: &str,
+    errors: &mut Vec<BarConfigError>,
+) -> PopupOverride {
     let bar = bar.to_string();
     if table.contains_key("behavior") {
         errors.push(BarConfigError::PopupBehaviorOverridden { bar });
         return PopupOverride::default();
     }
+    // The removed name of `paint`, which the loader refuses with an error of its own.
+    table.remove("embed");
     let value = serde_json::Value::Object(table.into_iter().collect());
     match serde_json::from_value::<PopupOverrideDto>(value) {
-        Ok(parsed) => parsed.into_domain().unwrap_or_else(|_| {
-            let table = format!("the popup table of bar \"{bar}\"");
-            errors.push(BarConfigError::PopupPaintAndEmbed { table });
-            PopupOverride::default()
-        }),
+        Ok(parsed) => parsed.into_domain(),
         Err(error) => {
             let reason = error.to_string();
             errors.push(BarConfigError::InvalidPopup { bar, reason });

@@ -6,6 +6,8 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+**Upgrading from 0.20.0.** A config whose popup tables still set `embed` no longer loads, so the bar does not start: run `cranky config migrate --write`, which renames it to `paint`. A table that sets both keys needs `embed` removed by hand.
+
 ### Added
 
 - The `calendar` widget takes `week_numbers` (`false`), a column of ISO 8601 week numbers, and `size` (`"compact"` or `"full"`); `full` has larger cells and type and a `Today` button (#303).
@@ -18,6 +20,10 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 - `calendar` checks `first_day_of_week` at `init`: a value that is not `"sunday"` or `"monday"` keeps the default and logs a warning, and a value that is not a string no longer fails the module's load (#303).
 - `cranky config check` names a module that only a content variant places or configures as `main[2]/clock`, in the problem subject and in a style sheet's `declared by` (#496).
+
+### Removed
+
+- **Breaking:** the popup's `embed` key, deprecated in 0.20.0, is no longer read: `[popup]`, `[bar.<name>.popup]` or the popup of a rule that sets it fails the load with an error naming the table (`bar.main.rule[0].popup.embed`), and `cranky config check` reports one problem per table. Use `paint`; `cranky config migrate` rewrites it (#519).
 
 ## [0.20.0] - 2026-12-22
 
