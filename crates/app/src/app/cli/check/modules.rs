@@ -4,10 +4,11 @@ use super::report::{Kind, Problem};
 use crate::app::builtins::{BuiltinModules, Trial};
 use crate::app::registry::bar_modules;
 use cranky_assets::AssetOrigin;
+use cranky_config::domain::accepts_output;
 use cranky_config::domain::{BarConfig, Config, ModuleConfig};
 use cranky_env::domain::AppEnvironment;
 use cranky_module_runtime::ports::{AnyModulePort, BarView, InitContext};
-use cranky_primitives::{ContentVariant, ModuleName};
+use cranky_primitives::{ContentVariant, ModuleKey};
 use cranky_render::styling::domain::StyleSheetName;
 use std::path::Path;
 
@@ -30,32 +31,82 @@ impl Outcome {
     }
 }
 
-/// The modules every bar loads, each bar's root first, then the enabled `[modules.*]` entries no
-/// bar places, by name, so that a script that only waits to be embedded is checked too; a module
-/// two bars load the same way is listed once.
-pub(super) fn configured(config: &Config) -> Vec<ModuleConfig> {
-    let mut modules: Vec<ModuleConfig> = Vec::new();
-    for bar in config.bars().iter() {
-        for variant in checked_variants(bar) {
-            let (root, children) = bar_modules(config, &bar.in_variant(&variant));
-            extend_unique(&mut modules, std::iter::once(root).chain(children));
+/// A module to load, with the name its problems are reported under.
+pub(super) struct Placed {
+    module: ModuleConfig,
+    subject: String,
+}
+
+impl Placed {
+    /// The module's bare name when a bar without its content rules places it, or none does;
+    /// otherwise its key in the first content variant that places it, as `main[2]/clock`.
+    pub(super) fn subject(&self) -> &str {
+        &self.subject
+    }
+
+    fn bare(module: ModuleConfig) -> Self {
+        let subject = module.name().as_str().to_owned();
+        Self { module, subject }
+    }
+
+    fn in_variant(module: ModuleConfig, bar: &BarConfig, variant: &ContentVariant) -> Self {
+        if *variant == ContentVariant::none() {
+            return Self::bare(module);
+        }
+        let key = ModuleKey::new(bar.name().clone(), module.name().clone(), None)
+            .in_variant(variant.clone());
+        Self {
+            subject: key.to_string(),
+            module,
         }
     }
+
+    /// Whether the subject is the bare name.
+    fn is_bare(&self) -> bool {
+        self.subject == self.module.name().as_str()
+    }
+}
+
+/// The modules every bar loads, each bar's root first, then the enabled `[modules.*]` entries no
+/// bar places, by name, so that a script that only waits to be embedded is checked too; a module
+/// two bars load the same way is listed once. `outputs`, the connected ones when they were read,
+/// add the content each of them runs.
+pub(super) fn configured(config: &Config, outputs: Option<&[String]>) -> Vec<Placed> {
+    let mut placed: Vec<Placed> = Vec::new();
+    for bar in config.bars().iter() {
+        for variant in checked_variants(bar, outputs.unwrap_or_default()) {
+            let (root, children) = bar_modules(config, &bar.in_variant(&variant));
+            std::iter::once(root)
+                .chain(children)
+                .for_each(|module| place(&mut placed, Placed::in_variant(module, bar, &variant)));
+        }
+    }
+    let unplaced = unplaced(config, &placed);
+    placed.extend(unplaced);
+    placed
+}
+
+/// The enabled `[modules.*]` entries whose name is not among `placed`, by name.
+fn unplaced(config: &Config, placed: &[Placed]) -> Vec<Placed> {
     let mut unplaced: Vec<&ModuleConfig> = config
         .modules()
         .modules()
         .values()
         .filter(|module| module.is_enabled())
-        .filter(|module| modules.iter().all(|placed| placed.name() != module.name()))
+        .filter(|module| {
+            placed
+                .iter()
+                .all(|placed| placed.module.name() != module.name())
+        })
         .collect();
     unplaced.sort_by(|left, right| left.name().as_str().cmp(right.name().as_str()));
-    modules.extend(unplaced.into_iter().cloned());
-    modules
+    unplaced.into_iter().cloned().map(Placed::bare).collect()
 }
 
-/// The contents of `bar` to check: the bar unruled, each of its content rules alone and all of
-/// them together; just the bar when it has no content rule.
-fn checked_variants(bar: &BarConfig) -> Vec<ContentVariant> {
+/// The contents of `bar` to check: the bar unruled, each of its content rules alone, all of them
+/// together and what each of the `outputs` it accepts runs; a content listed twice loads nothing
+/// more.
+fn checked_variants(bar: &BarConfig, outputs: &[String]) -> Vec<ContentVariant> {
     let positions: Vec<usize> = bar
         .rules()
         .iter()
@@ -64,33 +115,44 @@ fn checked_variants(bar: &BarConfig) -> Vec<ContentVariant> {
         .map(|(position, _)| position)
         .collect();
     let alone = positions.iter().map(|position| vec![*position]);
+    let connected = outputs
+        .iter()
+        .filter(|output| accepts_output(bar.monitors(), output))
+        .map(|output| bar.content_variant(output));
     std::iter::once(Vec::new())
         .chain(alone)
         .chain(std::iter::once(positions.clone()))
         .map(ContentVariant::new)
+        .chain(connected)
         .collect()
 }
 
-/// Adds each of `candidates` to `modules` unless an equal module is already there.
-fn extend_unique(modules: &mut Vec<ModuleConfig>, candidates: impl Iterator<Item = ModuleConfig>) {
-    for candidate in candidates {
-        if !modules.contains(&candidate) {
-            modules.push(candidate);
-        }
+/// Adds `candidate` to `placed` unless an equal module is already there, which then takes the
+/// bare name if `candidate` has it.
+fn place(placed: &mut Vec<Placed>, candidate: Placed) {
+    let Some(known) = placed
+        .iter_mut()
+        .find(|known| known.module == candidate.module)
+    else {
+        placed.push(candidate);
+        return;
+    };
+    if candidate.is_bare() {
+        known.subject = candidate.subject;
     }
 }
 
-/// Loads the scripts of `module` as the bar does, and reports each one that fails, whether or
+/// Loads the scripts of `placed` as the bar does, and reports each one that fails, whether or
 /// not a later one loads, then runs `init()` of the one the bar would use.
-pub(super) fn check(module: &ModuleConfig, config: &Config, env: &AppEnvironment) -> Outcome {
-    let trials = match trials_of(module, (config, env)) {
+pub(super) fn check(placed: &Placed, config: &Config, env: &AppEnvironment) -> Outcome {
+    let trials = match trials_of(placed, (config, env)) {
         Ok(trials) => trials,
         Err(problem) => return Outcome::failed(problem),
     };
-    let (chosen, mut problems) = sort_trials(module.name(), trials);
+    let (chosen, mut problems) = sort_trials(placed.subject(), trials);
     let mut styles = Vec::new();
     if let Some((origin, loaded)) = chosen {
-        match init(loaded, (module, config), &origin) {
+        match init(loaded, (placed, config), &origin) {
             Ok(declared) => styles = declared,
             Err(problem) => problems.push(problem),
         }
@@ -98,13 +160,11 @@ pub(super) fn check(module: &ModuleConfig, config: &Config, env: &AppEnvironment
     Outcome { problems, styles }
 }
 
-/// Every script of `module` the bar would try, or the problem that there is none to try.
-fn trials_of(
-    module: &ModuleConfig,
-    setup: (&Config, &AppEnvironment),
-) -> Result<Vec<Trial>, Problem> {
+/// Every script of `placed` the bar would try, or the problem that there is none to try.
+fn trials_of(placed: &Placed, setup: (&Config, &AppEnvironment)) -> Result<Vec<Trial>, Problem> {
     let (config, env) = setup;
-    let name = module.name().as_str();
+    let module = &placed.module;
+    let name = placed.subject();
     let trials =
         BuiltinModules::trial_loads(module.name(), module.engine(), (env, config.resolution()))
             .map_err(|error| Problem::new(Kind::Module, name, error.to_string()))?;
@@ -116,7 +176,7 @@ fn trials_of(
 
 /// The first script of `trials` that loaded, with where it came from, which the bar would use,
 /// and a problem for each one that did not.
-fn sort_trials(name: &ModuleName, trials: Vec<Trial>) -> (Option<Chosen>, Vec<Problem>) {
+fn sort_trials(subject: &str, trials: Vec<Trial>) -> (Option<Chosen>, Vec<Problem>) {
     let mut chosen = None;
     let mut problems = Vec::new();
     for (origin, extension, result) in trials.into_iter().map(Trial::into_parts) {
@@ -125,7 +185,7 @@ fn sort_trials(name: &ModuleName, trials: Vec<Trial>) -> (Option<Chosen>, Vec<Pr
             Err(error) => problems.push(
                 Problem::new(
                     Kind::Module,
-                    name.as_str(),
+                    subject,
                     format!("{extension} script: {error}"),
                 )
                 .in_file(origin.path().map(Path::to_path_buf)),
@@ -138,15 +198,15 @@ fn sort_trials(name: &ModuleName, trials: Vec<Trial>) -> (Option<Chosen>, Vec<Pr
 /// Runs `init()` of `loaded`, read from `origin`, and returns the sheets it declares.
 fn init(
     mut loaded: Box<dyn AnyModulePort>,
-    configs: (&ModuleConfig, &Config),
+    configs: (&Placed, &Config),
     origin: &AssetOrigin,
 ) -> Result<Vec<StyleSheetName>, Problem> {
-    let (module, config) = configs;
+    let (placed, config) = configs;
     let bar = BarView::in_config(config, config.bars().running().name());
     loaded
-        .init(module, &InitContext::new(config, &bar))
+        .init(&placed.module, &InitContext::new(config, &bar))
         .map_err(|error| {
-            Problem::new(Kind::Module, module.name().as_str(), error.to_string())
+            Problem::new(Kind::Module, placed.subject(), error.to_string())
                 .in_file(origin.path().map(Path::to_path_buf))
         })?;
     Ok(loaded.styles().to_vec())

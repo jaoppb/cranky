@@ -2,20 +2,24 @@
 //! and reports every problem found rather than the first.
 //!
 //! It loads through the code the bar runs ([`cranky_assets`], the script engines, the
-//! CSS parser), so what it accepts is what the bar accepts, and it never starts Wayland or
-//! D-Bus. A config that cannot be loaded ends the check there, since the modules to load are
+//! CSS parser), so what it accepts is what the bar accepts. It needs no Wayland session and no
+//! D-Bus; when there is a Wayland display it also reads the names of the connected outputs, to
+//! load the content each of them runs. A config that cannot be loaded ends the check there, since the modules to load are
 //! named by it. Modules the scripts embed at run time through `ui.module()` are not known
 //! without rendering and are not checked.
 
 mod modules;
+mod outputs;
 mod report;
 mod styles;
 
 use super::{Cli, CliError};
 use cranky_canvas::adapters::font::CosmicFontValidatorAdapter;
 use cranky_config::adapters::{ConfigAdapter, ConfigAdapterError};
-use cranky_config::domain::Config;
+use cranky_config::domain::{BarConfig, Config};
 use cranky_env::domain::AppEnvironment;
+use cranky_wayland::outputs::connected_output_names;
+use outputs::Outputs;
 pub(in crate::app) use report::Report;
 use report::{Kind, Problem};
 
@@ -26,14 +30,39 @@ use report::{Kind, Problem};
 /// Returns a [`CliError`] when a path option cannot be resolved or `--assets-dir` is not a
 /// directory.
 pub(super) fn run(cli: &Cli, env: AppEnvironment) -> Result<Report, CliError> {
+    run_reading(cli, env, || {
+        outputs::read(connected_output_names, outputs::WAIT)
+    })
+}
+
+/// [`run`] with the connected outputs taken from `read`.
+fn run_reading(
+    cli: &Cli,
+    env: AppEnvironment,
+    read: impl FnOnce() -> Outputs,
+) -> Result<Report, CliError> {
     let env = cli.apply(env)?;
-    Ok(Report::new(match load_config(&env) {
+    let outputs = read();
+    Ok(match load_config(&env) {
         Ok((config, mut problems)) => {
-            problems.extend(check_setup(&config, &env));
-            problems
+            problems.extend(check_setup(&config, &env, outputs.names()));
+            let note = note_of(&config, &outputs);
+            Report::new(problems).with_note(note)
         }
-        Err(problems) => problems,
-    }))
+        Err(problems) => Report::new(problems),
+    }
+    .with_outputs(outputs.names().map(<[String]>::to_vec)))
+}
+
+/// The line saying the outputs were not read, when that leaves a content of a bar unchecked.
+fn note_of(config: &Config, outputs: &Outputs) -> Option<String> {
+    let Outputs::NotRead(reason) = outputs else {
+        return None;
+    };
+    let ruled = config.bars().iter().any(BarConfig::has_content_rules);
+    ruled.then(|| {
+        format!("outputs not read ({reason}); checked each content rule alone and all together")
+    })
 }
 
 /// The configuration with one problem for each key it holds that the schema does not know (the
@@ -62,13 +91,13 @@ fn load_config(env: &AppEnvironment) -> Result<(Config, Vec<Problem>), Vec<Probl
 }
 
 /// The problems of the modules `config` names and of the sheets they declare.
-fn check_setup(config: &Config, env: &AppEnvironment) -> Vec<Problem> {
+fn check_setup(config: &Config, env: &AppEnvironment, outputs: Option<&[String]>) -> Vec<Problem> {
     let mut problems = Vec::new();
     let mut declared = Vec::new();
-    for module in modules::configured(config) {
-        let outcome = modules::check(&module, config, env);
+    for placed in modules::configured(config, outputs) {
+        let outcome = modules::check(&placed, config, env);
         problems.extend(outcome.problems);
-        declared.push((module.name().as_str().to_owned(), outcome.styles));
+        declared.push((placed.subject().to_owned(), outcome.styles));
     }
     problems.extend(styles::check(env, &styles::wanted(&declared)));
     problems

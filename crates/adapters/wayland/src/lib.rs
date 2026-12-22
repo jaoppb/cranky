@@ -4,4 +4,5 @@ pub mod adapters;
 pub mod blend;
 pub mod composite;
 pub mod domain;
+pub mod outputs;
 pub mod ports;

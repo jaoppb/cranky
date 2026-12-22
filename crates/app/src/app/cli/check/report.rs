@@ -79,12 +79,30 @@ impl Problem {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(in crate::app) struct Report {
     problems: Vec<Problem>,
+    outputs: Option<Vec<String>>,
+    note: Option<String>,
 }
 
 impl Report {
     /// A report of `problems`.
     pub(super) const fn new(problems: Vec<Problem>) -> Self {
-        Self { problems }
+        Self {
+            problems,
+            outputs: None,
+            note: None,
+        }
+    }
+
+    /// This report of a check that read the connected `outputs`; `None` when it did not.
+    pub(super) fn with_outputs(mut self, outputs: Option<Vec<String>>) -> Self {
+        self.outputs = outputs;
+        self
+    }
+
+    /// This report with `note`, a line about what was checked that is not a problem.
+    pub(super) fn with_note(mut self, note: Option<String>) -> Self {
+        self.note = note;
+        self
     }
 
     /// How many problems were found.
@@ -97,19 +115,32 @@ impl Report {
         self.problems.is_empty()
     }
 
-    /// The report as `format` says: one line per problem, or `ok`; or the JSON document
-    /// `{"ok": bool, "problems": [{kind, subject, path, message}]}`.
+    /// The report as `format` says: one line per problem, or `ok`, then the note if there is
+    /// one; or the JSON document
+    /// `{"ok": bool, "outputs": [name] | null, "problems": [{kind, subject, path, message}]}`.
     pub(in crate::app) fn render(&self, format: Format) -> String {
         match format {
-            Format::Json => {
-                let problems: Vec<Value> = self.problems.iter().map(Problem::json).collect();
-                format!(
-                    "{}\n",
-                    json!({ "ok": self.is_valid(), "problems": problems })
-                )
-            }
-            Format::Text if self.is_valid() => "ok\n".to_owned(),
-            Format::Text => self.problems.iter().map(Problem::line).collect(),
+            Format::Json => self.json(),
+            Format::Text => self.text(),
         }
+    }
+
+    fn json(&self) -> String {
+        let problems: Vec<Value> = self.problems.iter().map(Problem::json).collect();
+        let document =
+            json!({ "ok": self.is_valid(), "outputs": self.outputs, "problems": problems });
+        format!("{document}\n")
+    }
+
+    fn text(&self) -> String {
+        let mut text: String = if self.is_valid() {
+            "ok\n".to_owned()
+        } else {
+            self.problems.iter().map(Problem::line).collect()
+        };
+        if let Some(note) = &self.note {
+            text.extend(["note: ", note.as_str(), "\n"]);
+        }
+        text
     }
 }

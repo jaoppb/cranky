@@ -89,7 +89,7 @@ pub(super) enum Command {
     /// Copies builtins into the config directory; needs no Wayland session.
     Eject(Eject),
     /// Validates the config, its modules and their style sheets and exits; needs no Wayland
-    /// session.
+    /// session, and reads the connected outputs when there is one.
     Check(Format),
     /// Rewrites `[root]` of the config file as `[bar.main]`; needs no Wayland session.
     Migrate(Migrate),
