@@ -341,7 +341,7 @@ fn test_all_with_the_rhai_engine_ejects_rhai_scripts_only() {
     eject(&home, &["module", "eject", "--all", "--engine", "rhai"]).unwrap();
 
     let names = names_in(&modules_dir(&home));
-    assert_eq!(names.len(), 11);
+    assert_eq!(names.len(), 12);
     assert!(
         names.iter().all(|name| Path::new(name)
             .extension()
