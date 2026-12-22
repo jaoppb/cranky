@@ -1,7 +1,8 @@
-//! The text rewrite of `[root]` into `[bar.main]`, on a `toml_edit` document so comments, blank
-//! lines and the order of every key survive.
+//! The text rewrite of a config: `[root]` into `[bar.main]` and the popup's `embed` into `paint`,
+//! on a `toml_edit` document so comments, blank lines and the order of every key survive.
 
 use super::error::MigrateError;
+use super::popup::rename_embed;
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Key, Table, value};
 
 /// The migrated text and what the migration dropped.
@@ -23,33 +24,44 @@ impl Migration {
     }
 }
 
-/// `text` with `[root]` rewritten as `[bar.main]`, or `None` when it has no `[root]`.
+/// `text` with `[root]` rewritten as `[bar.main]` and the popup's `embed` as `paint`, or `None`
+/// when it has neither.
 ///
 /// # Errors
 ///
 /// Returns [`MigrateError::NotToml`] for text that is not TOML, [`MigrateError::RootWithBars`] for
-/// a file with `[root]` and `[bar.*]`, and [`MigrateError::NotATable`] for a `[root]` that is not
-/// a table.
+/// a file with `[root]` and `[bar.*]`, [`MigrateError::NotATable`] for a `[root]` that is not a
+/// table, and [`MigrateError::PaintAndEmbed`] for a popup table with both `paint` and `embed`.
 pub(super) fn rewrite(text: &str) -> Result<Option<Migration>, MigrateError> {
     let mut document = text
         .parse::<DocumentMut>()
         .map_err(|error| MigrateError::NotToml(error.to_string()))?;
-    let Some(root) = document.remove("root") else {
-        return Ok(None);
-    };
-    if document.contains_key("bar") {
-        return Err(MigrateError::RootWithBars);
-    }
     let mut notes = Vec::new();
-    let main = bar_main(root, &mut notes)?;
-    let mut bar = Table::new();
-    bar.set_implicit(true);
-    bar.insert("main", Item::Table(main));
-    document.insert("bar", Item::Table(bar));
+    let rooted = migrate_root(&mut document, &mut notes)?;
+    let painted = rename_embed(&mut document)?;
+    if !rooted && !painted {
+        return Ok(None);
+    }
     Ok(Some(Migration {
         text: document.to_string(),
         notes,
     }))
+}
+
+/// Rewrites `[root]` of `document` as `[bar.main]`; `false` when it has no `[root]`.
+fn migrate_root(document: &mut DocumentMut, notes: &mut Vec<String>) -> Result<bool, MigrateError> {
+    let Some(root) = document.remove("root") else {
+        return Ok(false);
+    };
+    if document.contains_key("bar") {
+        return Err(MigrateError::RootWithBars);
+    }
+    let main = bar_main(root, notes)?;
+    let mut bar = Table::new();
+    bar.set_implicit(true);
+    bar.insert("main", Item::Table(main));
+    document.insert("bar", Item::Table(bar));
+    Ok(true)
 }
 
 /// The `[bar.main]` table `root` becomes, which keeps the comments and the place of `[root]`.
@@ -114,7 +126,7 @@ fn keep_module(table: &mut Table, key: &Key, item: Item) {
 }
 
 /// `key` under another name, in the same place and with the same comments.
-fn renamed(key: &Key, name: &str) -> Key {
+pub(super) fn renamed(key: &Key, name: &str) -> Key {
     let mut renamed = Key::new(name);
     *renamed.leaf_decor_mut() = key.leaf_decor().clone();
     *renamed.dotted_decor_mut() = key.dotted_decor().clone();

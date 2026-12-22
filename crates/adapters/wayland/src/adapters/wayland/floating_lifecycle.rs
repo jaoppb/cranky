@@ -13,7 +13,7 @@ use super::types::FloatingSurface;
 use crate::adapters::shm::{ShmBuffer, ShmSource};
 use crate::composite::{CompositeLayers, PixelsMut};
 use crate::ports::DisplayServerError;
-use cranky_config::domain::PopupEmbed;
+use cranky_config::domain::Paint;
 use cranky_events::core::{InteractionEvent, PointerEvent, SurfaceLifecycleEvent};
 use cranky_primitives::render::ModuleFrame;
 use cranky_render::layout_engine::domain::FloatingKind;
@@ -85,11 +85,11 @@ fn setup_new_floating(
 /// The children a new floating surface opens with, in the form `embed` names: the frames that
 /// arrived before it as layers, or, for subsurfaces, as the frames to show on them
 /// once it exists.
-fn opening_children(layers: CompositeLayers, embed: PopupEmbed) -> (Children, Vec<ModuleFrame>) {
+fn opening_children(layers: CompositeLayers, embed: Paint) -> (Children, Vec<ModuleFrame>) {
     match embed {
-        PopupEmbed::Composite => (Children::Composite(layers), Vec::new()),
-        PopupEmbed::Subsurface => (
-            Children::new(PopupEmbed::Subsurface),
+        Paint::Composite => (Children::Composite(layers), Vec::new()),
+        Paint::Subsurface => (
+            Children::new(Paint::Subsurface),
             layers.iter().cloned().collect(),
         ),
     }
@@ -306,7 +306,7 @@ mod floating_setup_tests {
     use crate::adapters::wayland::state::WaylandState;
     use crate::adapters::wayland::tests::fixture::wire::{Request, id};
     use crate::adapters::wayland::tests::fixture::{Fake, lose_runtime_dir, popup_kind, solid};
-    use cranky_config::domain::PopupEmbed;
+    use cranky_config::domain::Paint;
     use cranky_events::core::PointerSerial;
     use cranky_events::core::SurfaceKind;
     use cranky_primitives::{ModuleId, MonitorId, PopupOffset};
@@ -353,7 +353,7 @@ mod floating_setup_tests {
         let fake = Fake::new();
         let unbinds: [fn(&mut WaylandState); 2] = [|state| state.shm = None, lose_runtime_dir];
         for unbind in unbinds {
-            let mut state = fake.state(PopupEmbed::Composite);
+            let mut state = fake.state(Paint::Composite);
             unbind(&mut state);
             assert!(create(&fake, &mut state, None).is_err());
             assert!(state.floating_surfaces.is_empty());
@@ -363,7 +363,7 @@ mod floating_setup_tests {
     #[test]
     fn create_new_floating_records_its_parent() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let parent = FloatingKind::Tooltip;
         create(&fake, &mut state, Some(parent.clone())).expect("created");
         assert_eq!(state.floating_surfaces[&popup_kind()].parent, Some(parent));
@@ -372,7 +372,7 @@ mod floating_setup_tests {
     #[test]
     fn new_popup_grabs_the_seat_with_the_last_button_serial() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let seat = fake.seat();
         state.seat = Some(seat.clone());
         state.last_button_serial = Some(PointerSerial::new(42));
@@ -428,7 +428,7 @@ mod floating_setup_tests {
             (FloatingKind::Tooltip, None),
         ];
         for (kind, surface_kind) in kinds {
-            let mut state = fake.state(PopupEmbed::Composite);
+            let mut state = fake.state(Paint::Composite);
             let role = FloatingParentRole::Popup(fake.xdg_surface());
             let frame = frame_of(&fake, kind.clone(), role);
             create_new_floating(&mut state, &fake.queue_handle, frame).expect("created");
@@ -451,7 +451,7 @@ mod floating_setup_tests {
             (FloatingParentRole::Popup(parent.clone()), (id(&parent), 0)),
         ];
         for (role, expected) in roles {
-            let mut state = fake.state(PopupEmbed::Composite);
+            let mut state = fake.state(Paint::Composite);
             fake.requests();
             let frame = frame_of(&fake, popup_kind(), role);
             create_new_floating(&mut state, &fake.queue_handle, frame).expect("created");
@@ -491,7 +491,7 @@ mod floating_teardown_tests {
     };
     use crate::adapters::wayland::tests::fixture::{Fake, popup_kind, solid};
     use crate::composite::CompositeLayers;
-    use cranky_config::domain::PopupEmbed;
+    use cranky_config::domain::Paint;
     use cranky_events::core::SurfaceKind;
     use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
     use cranky_primitives::{ModuleId, MonitorId, Position, Size};
@@ -638,7 +638,7 @@ mod floating_teardown_tests {
             .floating_surfaces
             .get_mut(&popup_kind())
             .expect("popup");
-        floating.children = Children::new(PopupEmbed::Subsurface);
+        floating.children = Children::new(Paint::Subsurface);
         floating
             .children
             .surfaces_map_mut()
@@ -652,7 +652,7 @@ mod floating_teardown_tests {
     fn teardown_and_hide_discard_pending_children() {
         let fake = Fake::new();
         // Hidden before it was ever shown: only its pending children exist.
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         state.pending_children.insert(popup_kind(), pending_layer());
         hide_floating(&mut state, &popup_kind());
         assert!(state.pending_children.is_empty());
@@ -681,7 +681,7 @@ mod floating_update_tests {
     use crate::adapters::wayland::popup_placement::PopupPlacement;
     use crate::adapters::wayland::tests::fixture::wire::damage_of;
     use crate::adapters::wayland::tests::fixture::{Fake, lose_runtime_dir, popup_kind, solid};
-    use cranky_config::domain::PopupEmbed;
+    use cranky_config::domain::Paint;
     use cranky_primitives::geometry::Size;
     use cranky_primitives::{ModuleId, MonitorId, PopupOffset};
     use cranky_render::layout_engine::domain::FloatingKind;
@@ -721,7 +721,7 @@ mod floating_update_tests {
     #[test]
     fn update_of_a_surface_not_shown_does_nothing() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let other = FloatingKind::Panel(PopupTarget::new(ModuleId::new(5), MonitorId::new("DP-1")));
         update(&fake, &mut state, &other).expect("ignored");
         assert!(state.floating_surfaces.is_empty());
@@ -734,7 +734,7 @@ mod floating_update_tests {
             state.xdg_wm_base = None;
         }];
         for unbind in unbinds {
-            let mut state = fake.state(PopupEmbed::Composite);
+            let mut state = fake.state(Paint::Composite);
             let floating = fake.floating(Size::new(1, 1), solid(1, 1, [0; 4]));
             state.floating_surfaces.insert(popup_kind(), floating);
             unbind(&mut state);
@@ -763,7 +763,7 @@ mod floating_update_tests {
     #[test]
     fn resize_allocates_and_damages_the_new_size() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let mut floating = fake.floating(Size::new(1, 1), solid(1, 1, [0; 4]));
         floating.configure.mark_configured();
         state.floating_surfaces.insert(popup_kind(), floating);

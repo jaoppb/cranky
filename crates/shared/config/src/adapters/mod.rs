@@ -1,5 +1,6 @@
 //! Loads `config.toml` in the cranky config directory (or the bundled default when it is missing) and
 //! watches its directory, pushing every edit that parses into a config channel.
+mod deprecated;
 pub mod dto;
 mod unknown_keys;
 
@@ -85,8 +86,8 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
     /// Returns `ConfigAdapterError` if reading or parsing the configuration fails, or if an
     /// explicitly named file is missing.
     pub fn load_initial(&self) -> Result<Config, ConfigAdapterError> {
-        let (config, unknown) = self.load_with_unknown_keys()?;
-        unknown_keys::warn_all(&unknown, &self.config_file.path().display().to_string());
+        let (config, keys) = self.load_with_keys()?;
+        unknown_keys::warn_all(&keys, &self.config_file.path().display().to_string());
         Ok(config)
     }
 
@@ -97,6 +98,12 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
     ///
     /// The same as [`Self::load_initial`].
     pub fn load_with_unknown_keys(&self) -> Result<(Config, Vec<String>), ConfigAdapterError> {
+        let (config, keys) = self.load_with_keys()?;
+        Ok((config, keys.into_unknown()))
+    }
+
+    /// Loads the configuration with every key that is unknown or deprecated, logging nothing.
+    fn load_with_keys(&self) -> Result<(Config, unknown_keys::Keys), ConfigAdapterError> {
         match &self.config_file {
             ConfigFile::Explicit(path) if !path.exists() => Err(ConfigAdapterError::NotFound {
                 path: path.display().to_string(),
@@ -108,7 +115,7 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
     }
 
     /// Loads the placeholder `config.toml` bundled in the binary, logging that the file is missing.
-    fn load_bundled_default(&self) -> Result<(Config, Vec<String>), ConfigAdapterError> {
+    fn load_bundled_default(&self) -> Result<(Config, unknown_keys::Keys), ConfigAdapterError> {
         info!(
             "Config not found at {:?}, using default placeholder config",
             self.config_file.path()
@@ -119,7 +126,10 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
         )))
     }
 
-    fn load_from_path(&self, path: &Path) -> Result<(Config, Vec<String>), ConfigAdapterError> {
+    fn load_from_path(
+        &self,
+        path: &Path,
+    ) -> Result<(Config, unknown_keys::Keys), ConfigAdapterError> {
         let content = std::fs::read_to_string(path).map_err(|error| {
             ConfigAdapterError::ConfigParseError {
                 reason: format!("IO error: {error}"),
@@ -128,15 +138,18 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
         self.load_from_str(&content)
     }
 
-    fn load_from_str(&self, content: &str) -> Result<(Config, Vec<String>), ConfigAdapterError> {
-        let (dto, unknown) =
+    fn load_from_str(
+        &self,
+        content: &str,
+    ) -> Result<(Config, unknown_keys::Keys), ConfigAdapterError> {
+        let (dto, keys) =
             unknown_keys::parse(content).map_err(|error| ConfigAdapterError::ConfigParseError {
                 reason: error.to_string(),
             })?;
         let config = dto
             .into_domain(self.validator.as_ref())
             .map_err(|errors| ConfigAdapterError::InvalidBars { errors })?;
-        Ok((config, unknown))
+        Ok((config, keys))
     }
 
     /// Watches the configuration directory for updates and broadcasts them through the given sender.
@@ -235,10 +248,10 @@ fn read_updated_config<V: FontValidatorPort>(path: &Path, validator: &V) -> Opti
     let content = std::fs::read_to_string(path)
         .inspect_err(|error| error!("Failed to read updated config file: {error}"))
         .ok()?;
-    let (dto, unknown) = unknown_keys::parse(&content)
+    let (dto, keys) = unknown_keys::parse(&content)
         .inspect_err(|error| error!("Failed to parse updated config: {error}"))
         .ok()?;
-    unknown_keys::warn_all(&unknown, &path.display().to_string());
+    unknown_keys::warn_all(&keys, &path.display().to_string());
     dto.into_domain(validator)
         .inspect_err(|errors| error!("Invalid updated config: {}", join_errors(errors)))
         .ok()
@@ -629,6 +642,55 @@ mod tests {
         );
         assert!(logs.contains("WARN"), "{logs}");
         assert!(logs.contains("metrics.cpu_mode"), "{logs}");
+    }
+
+    #[test]
+    fn test_load_initial_warns_once_per_deprecated_popup_embed_and_still_loads() {
+        let path = fresh_config_path("deprecated_initial");
+        std::fs::write(
+            &path,
+            "[popup]\nembed = \"subsurface\"\n[bar.main.popup]\nembed = \"composite\"\n",
+        )
+        .unwrap();
+        let adapter = ConfigAdapter::with_path(path.clone(), MockValidator);
+
+        let mut loaded = None;
+        let logs = cranky_test_utils::capture_logs(|| loaded = Some(adapter.load_initial()));
+
+        let config = loaded.unwrap().unwrap();
+        assert_eq!(config.popup().paint(), crate::domain::Paint::Subsurface);
+        assert_eq!(logs.matches("is deprecated").count(), 2, "{logs}");
+        assert!(logs.contains("`popup.embed`"), "{logs}");
+        assert!(logs.contains("`bar.main.popup.embed`"), "{logs}");
+        assert!(logs.contains("use `paint`"), "{logs}");
+        assert!(logs.contains("v0.21.0"), "{logs}");
+        assert!(logs.contains(&path.display().to_string()), "{logs}");
+    }
+
+    #[test]
+    fn test_a_reload_warns_about_a_deprecated_embed_again() {
+        let path = fresh_config_path("deprecated_reload");
+        std::fs::write(&path, "[popup]\nembed = \"composite\"\n").unwrap();
+
+        let logs = cranky_test_utils::capture_logs(|| {
+            read_updated_config(&path, &MockValidator);
+            read_updated_config(&path, &MockValidator);
+        });
+
+        assert_eq!(logs.matches("is deprecated").count(), 2, "{logs}");
+    }
+
+    #[test]
+    fn test_load_initial_is_silent_for_paint() {
+        let path = fresh_config_path("paint_initial");
+        std::fs::write(&path, "[popup]\npaint = \"subsurface\"\n").unwrap();
+        let adapter = ConfigAdapter::with_path(path, MockValidator);
+
+        let logs = cranky_test_utils::capture_logs(|| {
+            adapter.load_initial().unwrap();
+        });
+
+        assert!(!logs.contains("deprecated"), "{logs}");
     }
 
     #[test]

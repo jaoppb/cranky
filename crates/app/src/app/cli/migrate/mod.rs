@@ -1,5 +1,5 @@
-//! `config migrate`: rewrites the deprecated `[root]` table of the config file as `[bar.main]`,
-//! keeping its comments and the order of its keys.
+//! `config migrate`: rewrites the deprecated `[root]` table of the config file as `[bar.main]` and
+//! the popup's deprecated `embed` key as `paint`, keeping its comments and the order of its keys.
 //!
 //! The command reads the file `--config` or `CRANKY_CONFIG` names, needs no Wayland session and no
 //! running bar, and prints the migrated text, or with `--write` saves a backup and replaces the
@@ -7,6 +7,7 @@
 
 mod args;
 mod error;
+mod popup;
 mod rewrite;
 mod verify;
 mod write;
@@ -57,7 +58,8 @@ impl Outcome {
 /// # Errors
 ///
 /// Returns a [`MigrateError`] for a file that cannot be read, is not TOML, has `[root]` and
-/// `[bar.*]` together, or does not migrate to the same bars, and for a write the file system
+/// `[bar.*]` together, sets `paint` and `embed` in one popup table, or does not migrate to the
+/// same config, and for a write the file system
 /// refuses; nothing is changed then.
 pub(super) fn run(
     cli: &Cli,
@@ -68,10 +70,10 @@ pub(super) fn run(
     let config = env.config_file();
     let original = read(config.path())?;
     let Some(migration) = rewrite::rewrite(&original)? else {
-        let note = "nothing to migrate: the config has no [root]".to_owned();
+        let note = "nothing to migrate: the config has no [root] and no popup `embed`".to_owned();
         return Ok(unchanged(migrate, original, note));
     };
-    verify::same_bars(&original, migration.text())?;
+    verify::same_config(&original, migration.text())?;
     match migrate {
         Migrate::Print => Ok(Outcome {
             stdout: migration.text().to_owned(),

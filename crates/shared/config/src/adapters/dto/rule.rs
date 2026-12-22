@@ -14,7 +14,7 @@ use cranky_primitives::{ModuleOptions, MonitorFocus};
 use super::bar::{SizeDto, Table, length_of, monitors_of, popup_of, size_of};
 use super::margin::PartialMarginConfigDto;
 use super::root::json_map_to_options;
-use super::style::PopupEmbedDto;
+use super::style::PaintDto;
 
 /// The `[[bar.<name>.rule]]` entry. A key that is not per monitor is read only to be refused with
 /// its reason, and any other unknown key is an error.
@@ -31,7 +31,7 @@ pub(super) struct RuleDto {
     layer: Option<BarLayer>,
     order: Option<i32>,
     exclusive: Option<bool>,
-    paint: Option<PopupEmbedDto>,
+    paint: Option<PaintDto>,
     keyboard: Option<KeyboardMode>,
     dismiss: Option<Vec<DismissTrigger>>,
     #[serde(default)]
@@ -158,7 +158,7 @@ impl RuleDto {
         let overrides = set(overrides, self.order, BarOverrides::with_order);
         let exclusive = self.exclusive.map(Exclusivity::from);
         let overrides = set(overrides, exclusive, BarOverrides::with_exclusive);
-        let paint = self.paint.map(PopupEmbedDto::into_domain);
+        let paint = self.paint.map(PaintDto::into_domain);
         let overrides = set(overrides, paint, BarOverrides::with_paint);
         let overrides = set(overrides, self.keyboard, BarOverrides::with_keyboard);
         let overrides = set(overrides, self.dismiss.take(), BarOverrides::with_dismiss);

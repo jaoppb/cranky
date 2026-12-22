@@ -8,7 +8,7 @@ use crate::adapters::wayland::tests::fixture::Fake;
 use crate::adapters::wayland::tests::fixture::wire::{Request, SET_INPUT_REGION, id};
 use crate::adapters::wayland::types::ConfigureGate;
 use cranky_config::domain::{
-    BarConfig, BarName, BarSize, BarsConfig, Config, Edge, Exclusivity, PopupEmbed, RenderingMode,
+    BarConfig, BarName, BarSize, BarsConfig, Config, Edge, Exclusivity, Paint, RenderingMode,
     Visibility,
 };
 use cranky_events::signals::{BarSite, BarState, BarStatesMap};
@@ -44,7 +44,7 @@ fn sliding_bar(edge: Edge) -> BarConfig {
 
 /// A state with the animated bar `main` on DP-1, configured and shown.
 fn with_bar(fake: &Fake, edge: Edge) -> WaylandState {
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     let bar = sliding_bar(edge);
     state
         .hub
@@ -279,7 +279,7 @@ fn a_bar_sliding_out_takes_no_pointer_input() {
 #[test]
 fn a_bar_with_no_animation_unmaps_at_once() {
     let fake = Fake::new();
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     state.bars.push(fake.bar("DP-1", 1));
     let surface = id(&state.bars[0].surface);
     fake.requests();

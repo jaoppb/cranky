@@ -3,7 +3,7 @@
 use cranky_primitives::MonitorFocus;
 
 use super::*;
-use crate::domain::{BarConfigError, BarSize, DismissTrigger, Edge, MarginOffset, PopupEmbed};
+use crate::domain::{BarConfigError, BarSize, DismissTrigger, Edge, MarginOffset, Paint};
 
 struct AnyFamily;
 
@@ -213,8 +213,8 @@ fn test_paint_in_a_rule_with_monitors_overrides_the_bar_on_a_matching_output_onl
     let bar = config.bars().running();
     let matching = bar.resolve("DP-1", MonitorFocus::Focused);
     let other = bar.resolve("DP-2", MonitorFocus::Focused);
-    assert_eq!(matching.bar().paint(), PopupEmbed::Subsurface);
-    assert_eq!(other.bar().paint(), PopupEmbed::Composite);
+    assert_eq!(matching.bar().paint(), Paint::Subsurface);
+    assert_eq!(other.bar().paint(), Paint::Composite);
 }
 
 #[test]
@@ -229,5 +229,5 @@ fn test_a_later_rule_paint_wins_over_an_earlier_one() {
         .bars()
         .running()
         .resolve("DP-1", MonitorFocus::Focused);
-    assert_eq!(resolved.bar().paint(), PopupEmbed::Composite);
+    assert_eq!(resolved.bar().paint(), Paint::Composite);
 }

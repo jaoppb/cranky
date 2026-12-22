@@ -3,7 +3,7 @@
 
 use super::{Fake, popup_kind, solid};
 use crate::adapters::wayland::state::WaylandState;
-use cranky_config::domain::PopupEmbed;
+use cranky_config::domain::Paint;
 use cranky_events::core::{InteractionEvent, PointerButton, PointerEvent, SurfaceKind};
 use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
 use cranky_primitives::{ModuleId, MonitorId, Position, Size};
@@ -26,7 +26,7 @@ pub(crate) const RELEASED: WEnum<ButtonState> = WEnum::Value(ButtonState::Releas
 /// A 20×10 popup owned by module 1 on DP-1, whose bar has `scale`, with
 /// module 9 composited as a 4×4 logical layer at (10, 2).
 pub(crate) fn popup(fake: &Fake, scale: u32) -> (WaylandState, WlSurface) {
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     state
         .bars
         .push(fake.bar("DP-1", i32::try_from(scale).unwrap_or(1)));

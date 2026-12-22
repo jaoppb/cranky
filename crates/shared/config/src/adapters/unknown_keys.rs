@@ -3,17 +3,34 @@
 //!
 //! Tables that are open by design (module options)
 //! are flattened into maps, which consume every key they hold, so they report nothing.
+use super::deprecated::{self, Deprecated};
 use crate::adapters::dto::ConfigDto;
 use std::cell::RefCell;
 use tracing::warn;
 
+/// The keys of a document that are not read as written: the ones the schema does not know, and the
+/// ones it still reads under a deprecated name.
+#[derive(Debug, Default)]
+pub(super) struct Keys {
+    unknown: Vec<String>,
+    deprecated: Vec<Deprecated>,
+}
+
+impl Keys {
+    /// Takes the unknown keys.
+    pub(super) fn into_unknown(self) -> Vec<String> {
+        self.unknown
+    }
+}
+
 /// Parses `content` as a config document and returns it with the full path of every key it
-/// holds that the schema does not know (for example `metrics.cpu_mode`), sorted.
+/// holds that the schema does not know (for example `metrics.cpu_mode`), sorted, and every
+/// deprecated key it still sets.
 ///
 /// # Errors
 ///
 /// Returns the TOML error when `content` is not a valid config document.
-pub(super) fn parse(content: &str) -> Result<(ConfigDto, Vec<String>), toml::de::Error> {
+pub(super) fn parse(content: &str) -> Result<(ConfigDto, Keys), toml::de::Error> {
     let unknown = RefCell::new(Vec::new());
     let deserializer = toml::de::Deserializer::parse(content)?;
     let dto = serde_ignored::deserialize(deserializer, |path| {
@@ -21,7 +38,14 @@ pub(super) fn parse(content: &str) -> Result<(ConfigDto, Vec<String>), toml::de:
     })?;
     let mut unknown = unknown.into_inner();
     unknown.sort();
-    Ok((dto, unknown))
+    let deprecated = deprecated::find(content);
+    Ok((
+        dto,
+        Keys {
+            unknown,
+            deprecated,
+        },
+    ))
 }
 
 /// `path` without the `?` segments `serde_ignored` puts where a table went through a flattened
@@ -33,10 +57,14 @@ fn readable(path: &str) -> String {
         .join(".")
 }
 
-/// Logs a warning for each of `keys`, naming the file it was found in.
-pub(super) fn warn_all(keys: &[String], source: &str) {
-    for key in keys {
+/// Logs a warning for each unknown and each deprecated key of `keys`, naming the file it was
+/// found in.
+pub(super) fn warn_all(keys: &Keys, source: &str) {
+    for key in &keys.unknown {
         log_unknown_key(key, source);
+    }
+    for key in &keys.deprecated {
+        deprecated::log(key, source);
     }
 }
 
@@ -52,7 +80,7 @@ mod tests {
     use super::*;
 
     fn unknown(content: &str) -> Vec<String> {
-        parse(content).unwrap().1
+        parse(content).unwrap().1.into_unknown()
     }
 
     #[test]

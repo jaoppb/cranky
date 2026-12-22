@@ -9,7 +9,7 @@ use crate::adapters::wayland::surface_handler::handle_cmd;
 use crate::adapters::wayland::tests::bar_slide::{COMMIT, sent};
 use crate::adapters::wayland::tests::fixture::wire::{Request, damage_of, id};
 use crate::adapters::wayland::tests::fixture::{Fake, committed_bytes, show_request, solid};
-use cranky_config::domain::PopupEmbed;
+use cranky_config::domain::Paint;
 use cranky_module_runtime::ports::SurfaceParent;
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
@@ -52,7 +52,7 @@ pub(super) fn module(x: i32, pixel: [u8; 4]) -> SurfaceCommand {
 
 /// A state with a composite bar on DP-1.
 pub(super) fn with_composite_bar(fake: &Fake) -> WaylandState {
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     state.bars.push(fake.composite_bar("DP-1", 1));
     state
 }
@@ -227,7 +227,7 @@ fn a_popup_anchors_on_the_rectangle_of_a_composited_module_as_on_a_subsurface() 
     let fake = Fake::new();
     let mut composite = with_composite_bar(&fake);
     handle(&fake, &mut composite, &module(30, GREEN));
-    let mut subsurface = fake.state(PopupEmbed::Subsurface);
+    let mut subsurface = fake.state(Paint::Subsurface);
     let mut bar = fake.bar("DP-1", 1);
     let mut surface = fake.module_surface(&bar.surface);
     surface.x = 30;

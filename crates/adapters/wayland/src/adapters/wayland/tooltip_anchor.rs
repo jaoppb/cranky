@@ -152,14 +152,14 @@ mod tests {
     use crate::adapters::wayland::floating_anchor::FloatingParentRole;
     use crate::adapters::wayland::state::WaylandState;
     use crate::adapters::wayland::tests::fixture::{Fake, solid};
-    use cranky_config::domain::PopupEmbed;
+    use cranky_config::domain::Paint;
     use cranky_primitives::geometry::Size;
     use cranky_primitives::{ModuleId, MonitorId};
     use cranky_render::layout_engine::domain::FloatingKind;
 
     /// A state with a bar 24 high at scale 2 on DP-1 and the pointer at x 12.
     fn with_bar(fake: &Fake) -> WaylandState {
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let mut bar = fake.bar("DP-1", 2);
         bar.height = 24;
         state.bars.push(bar);
@@ -214,10 +214,8 @@ mod tests {
     fn module_inside_a_tooltip_anchors_nothing() {
         let fake = Fake::new();
         let mut state = with_bar(&fake);
-        let mut tooltip = fake.floating_with(
-            (Size::new(1, 1), solid(1, 1, [0; 4])),
-            PopupEmbed::Subsurface,
-        );
+        let mut tooltip =
+            fake.floating_with((Size::new(1, 1), solid(1, 1, [0; 4])), Paint::Subsurface);
         let module = fake.module_surface(&tooltip.surface);
         state.pointer_surface = Some(module.surface.clone());
         tooltip

@@ -1,13 +1,13 @@
-//! The check that a migration changed no bar: the migrated text is loaded as the bar loads it, and
-//! must resolve to the bar the `[root]` of the original described.
+//! The check that a migration changed nothing: the migrated text is loaded as the bar loads it, and
+//! must resolve to the bars and the popup the original described.
 //!
 //! The loader no longer reads `[root]`, so the original is read here by a small private shape of
 //! the keys `[root]` had, turned into the `[bar.main]` table they stood for, and loaded the same
-//! way. Nothing else reads `[root]`.
+//! way. Nothing else reads `[root]`. The deprecated popup `embed` is still read by the loader.
 
 use super::error::MigrateError;
 use cranky_config::adapters::dto::ConfigDto;
-use cranky_config::domain::{BarsConfig, Config};
+use cranky_config::domain::{BarsConfig, Config, PopupConfig};
 use cranky_config::ports::FontValidatorPort;
 use serde::Deserialize;
 use toml::{Table, Value};
@@ -25,7 +25,6 @@ impl FontValidatorPort for AnyFont {
 #[derive(Deserialize)]
 struct Legacy {
     root: LegacyRoot,
-    animation: Option<Value>,
 }
 
 /// The keys `[root]` had: the rest are the options handed to the bar's script.
@@ -60,8 +59,8 @@ const fn default_height() -> u32 {
 }
 
 impl Legacy {
-    /// The config document with the `[bar.main]` that `[root]` stood for, in place of it.
-    fn into_bar_main(self) -> Table {
+    /// The `[bar]` table with the `[bar.main]` that `[root]` stood for.
+    fn into_bar(self) -> Value {
         let root = self.root;
         let mut main = Table::new();
         main.insert("module".into(), Value::String(root.name));
@@ -73,16 +72,7 @@ impl Legacy {
         if let Some(rule) = root.unfocused.and_then(LegacyUnfocused::into_rule) {
             main.insert("rule".into(), Value::Array(vec![Value::Table(rule)]));
         }
-        let mut document = Table::new();
-        document.insert(
-            "bar".into(),
-            Value::Table(Table::from_iter([("main".to_owned(), Value::Table(main))])),
-        );
-        document.extend(
-            self.animation
-                .map(|animation| ("animation".to_owned(), animation)),
-        );
-        document
+        Value::Table(Table::from_iter([("main".to_owned(), Value::Table(main))]))
     }
 }
 
@@ -103,8 +93,15 @@ impl LegacyUnfocused {
     }
 }
 
-/// Loads a config document as the bar loads it, and returns the bars it declares.
-fn bars_of(dto: Result<ConfigDto, String>) -> Result<BarsConfig, String> {
+/// What a migration must not change: the bars and the popup a document resolves to.
+#[derive(Debug, PartialEq)]
+struct Resolved {
+    bars: BarsConfig,
+    popup: PopupConfig,
+}
+
+/// Loads a config document as the bar loads it, and returns what it resolves to.
+fn resolved(dto: Result<ConfigDto, String>) -> Result<Resolved, String> {
     let config: Config = dto?.into_domain(&AnyFont).map_err(|errors| {
         errors
             .iter()
@@ -112,34 +109,42 @@ fn bars_of(dto: Result<ConfigDto, String>) -> Result<BarsConfig, String> {
             .collect::<Vec<_>>()
             .join("; ")
     })?;
-    Ok(config.bars().clone())
+    Ok(Resolved {
+        bars: config.bars().clone(),
+        popup: *config.popup(),
+    })
 }
 
-/// The bars the `[root]` of `original` described.
-fn bars_before(original: &str) -> Result<BarsConfig, String> {
-    let legacy: Legacy = toml::from_str(original).map_err(|error| error.to_string())?;
-    let dto = Value::Table(legacy.into_bar_main())
+/// What `original` resolves to, with its `[root]` read as the `[bar.main]` it stood for.
+fn resolved_before(original: &str) -> Result<Resolved, String> {
+    let mut document: Table = toml::from_str(original).map_err(|error| error.to_string())?;
+    if document.remove("root").is_some() {
+        let legacy: Legacy = toml::from_str(original).map_err(|error| error.to_string())?;
+        document.insert("bar".into(), legacy.into_bar());
+    }
+    let dto = Value::Table(document)
         .try_into::<ConfigDto>()
         .map_err(|error| error.to_string());
-    bars_of(dto)
+    resolved(dto)
 }
 
-/// The bars `migrated` declares.
-fn bars_after(migrated: &str) -> Result<BarsConfig, String> {
-    bars_of(toml::from_str(migrated).map_err(|error| error.to_string()))
+/// What `migrated` resolves to.
+fn resolved_after(migrated: &str) -> Result<Resolved, String> {
+    resolved(toml::from_str(migrated).map_err(|error| error.to_string()))
 }
 
-/// Checks that `migrated` resolves to the bar the `[root]` of `original` described.
+/// Checks that `migrated` resolves to the bars and the popup `original` described, with the
+/// `[root]` of `original` read as the bar it stood for.
 ///
 /// # Errors
 ///
 /// Returns [`MigrateError::Invalid`] when `original` does not load, and
-/// [`MigrateError::Mismatch`] when `migrated` does not load or resolves to other bars.
-pub(super) fn same_bars(original: &str, migrated: &str) -> Result<(), MigrateError> {
-    let before = bars_before(original).map_err(MigrateError::Invalid)?;
-    let after = bars_after(migrated).map_err(MigrateError::Mismatch)?;
+/// [`MigrateError::Mismatch`] when `migrated` does not load or resolves to something else.
+pub(super) fn same_config(original: &str, migrated: &str) -> Result<(), MigrateError> {
+    let before = resolved_before(original).map_err(MigrateError::Invalid)?;
+    let after = resolved_after(migrated).map_err(MigrateError::Mismatch)?;
     if before == after {
         return Ok(());
     }
-    Err(MigrateError::Mismatch("the bars differ".to_owned()))
+    Err(MigrateError::Mismatch("the config differs".to_owned()))
 }

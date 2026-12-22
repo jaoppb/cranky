@@ -71,7 +71,7 @@ impl Dispatch<ZxdgOutputV1, ()> for WaylandState {
 #[cfg(test)]
 mod tests {
     use crate::adapters::wayland::tests::fixture::Fake;
-    use cranky_config::domain::PopupEmbed;
+    use cranky_config::domain::Paint;
     use cranky_primitives::geometry::Size;
     use cranky_render::layout_engine::domain::DisplayCommand;
     use wayland_protocols::xdg::xdg_output::zv1::client::zxdg_output_v1;
@@ -82,7 +82,7 @@ mod tests {
     fn a_logical_size_is_recorded_and_asks_for_a_render() {
         cranky_test_utils::block_on(async {
             let fake = Fake::new();
-            let mut state = fake.state(PopupEmbed::Composite);
+            let mut state = fake.state(Paint::Composite);
             let (command_tx, mut command_rx) = tokio::sync::mpsc::channel(1);
             state.command_tx = command_tx;
             let mut info = fake.output_info(7, "DP-1");
@@ -106,7 +106,7 @@ mod tests {
     #[test]
     fn other_events_and_strangers_change_nothing() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let mut info = fake.output_info(7, "DP-1");
         let owned = fake.xdg_output(&info.output);
         info.xdg_output = Some(owned.clone());

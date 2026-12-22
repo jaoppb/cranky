@@ -168,7 +168,7 @@ mod tests {
     use crate::adapters::wayland::state::WaylandState;
     use crate::adapters::wayland::tests::fixture::Fake;
     use crate::ports::DisplayServerPort;
-    use cranky_config::domain::{BarConfig, BarSize, BarsConfig, Config, PopupEmbed};
+    use cranky_config::domain::{BarConfig, BarSize, BarsConfig, Config, Paint};
     use cranky_events::core::SurfaceKind;
     use cranky_primitives::{ModuleId, MonitorId};
     use std::collections::HashMap;
@@ -205,7 +205,7 @@ mod tests {
     fn config_change_recreates_every_bar() {
         cranky_test_utils::block_on(async {
             let fake = Fake::new();
-            let mut state = fake.state(PopupEmbed::Composite);
+            let mut state = fake.state(Paint::Composite);
             state.outputs.push(fake.output_info(7, "DP-1"));
             let old = fake.bar("DP-1", 1);
             let old_layer = old.layer_surface.clone();
@@ -233,14 +233,14 @@ mod tests {
     fn outputs_without_bars_get_one_once_named() {
         cranky_test_utils::block_on(async {
             let fake = Fake::new();
-            let mut state = fake.state(PopupEmbed::Composite);
+            let mut state = fake.state(Paint::Composite);
             state.outputs.push(fake.output_info(7, "DP-1"));
             state.outputs.push(fake.output_info(8, ""));
             let mut adapter = adapter_over(&fake, state);
             adapter.dispatch_pending().expect("dispatched");
             assert_eq!(bar_outputs(&adapter), vec![("DP-1", 30)]);
 
-            let mut state = fake.state(PopupEmbed::Composite);
+            let mut state = fake.state(Paint::Composite);
             state.compositor = None;
             state.outputs.push(fake.output_info(9, "HDMI-A-1"));
             let mut deferred = adapter_over(&fake, state);

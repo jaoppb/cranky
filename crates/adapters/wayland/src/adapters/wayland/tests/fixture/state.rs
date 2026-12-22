@@ -2,7 +2,7 @@
 
 use super::Fake;
 use crate::adapters::wayland::state::WaylandState;
-use cranky_config::domain::{Config, PopupConfig, PopupEmbed};
+use cranky_config::domain::{Config, Paint, PopupConfig};
 use cranky_env::domain::{
     AppEnvironment, BaseDirectories, CrankyConfigDir, RustLog, XdgDirs, XdgRuntimeDir, XdgStateHome,
 };
@@ -11,8 +11,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 impl Fake {
-    /// A `WaylandState` with every global bound and `popup.embed = embed`.
-    pub(crate) fn state(&self, embed: PopupEmbed) -> WaylandState {
+    /// A `WaylandState` with every global bound and `popup.paint = embed`.
+    pub(crate) fn state(&self, embed: Paint) -> WaylandState {
         let popup = PopupConfig::default();
         let config =
             Config::default().with_popup(PopupConfig::new(popup.behavior(), popup.offset(), embed));

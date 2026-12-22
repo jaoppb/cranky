@@ -8,7 +8,7 @@ use crate::adapters::wayland::tests::fixture::wire::{Request, id};
 use crate::adapters::wayland::types::ConfigureGate;
 use cranky_config::domain::{
     BarConfig, BarName, BarOverrides, BarRule, BarSize, BarsConfig, Config, DismissTrigger,
-    MonitorPatterns, PopupEmbed, Visibility,
+    MonitorPatterns, Paint, Visibility,
 };
 use cranky_events::signals::{BarSite, BarState, BarStatesMap};
 use cranky_primitives::{DynamicValue, ModuleOptions, MonitorFocus, MonitorId};
@@ -33,7 +33,7 @@ fn listing(triggers: Vec<DismissTrigger>) -> BarConfig {
 
 /// A state with DP-1 and `bar` in its config, nothing created yet.
 fn state_with(fake: &Fake, bar: BarConfig) -> WaylandState {
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     state.outputs.push(fake.output_info(7, "DP-1"));
     let config = Config::default().with_bars(BarsConfig::new(vec![bar]));
     state.hub.config_tx().send(config).expect("config");

@@ -44,7 +44,7 @@ A bar name is 1 to 32 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`. A config w
 | `layer` | The layer-shell layer. See [Stacking](#stacking-layer-and-order). |
 | `order` | Order inside a layer. See [Stacking](#stacking-layer-and-order). |
 | `exclusive` | Whether the bar reserves its space. A drawer that floats over the windows sets it to `false`; it then ignores the space other bars reserve, so its margins count from the output's edge. |
-| `paint` | How the bar's modules reach the screen. `"composite"` (the default) paints the root and every module into the bar's one buffer, which Cranky blends itself: the bar is one surface with one shm buffer, a module's repaint rebuilds and damages only its own rectangle, and a fade is a true group opacity. `"subsurface"` gives each module a `wl_subsurface` of its own, the way bars were painted before. It is independent of the `embed` of the bar's popups. A rule may set it only when it states `monitors` and not `focused`; it is a `cranky config check` error otherwise, because the bar's surfaces would be rebuilt on every focus move. |
+| `paint` | How the bar's modules reach the screen. `"composite"` (the default) paints the root and every module into the bar's one buffer, which Cranky blends itself: the bar is one surface with one shm buffer, a module's repaint rebuilds and damages only its own rectangle, and a fade is a true group opacity. `"subsurface"` gives each module a `wl_subsurface` of its own, the way bars were painted before. It is independent of the `paint` of the bar's popups. A rule may set it only when it states `monitors` and not `focused`; it is a `cranky config check` error otherwise, because the bar's surfaces would be rebuilt on every focus move. |
 | `visible` | Whether the bar is shown at start. Runtime state (`cranky bar`, a module, Escape) is not stored in the file. |
 | `keyboard`, `dismiss` | See [Keyboard and dismissal](#keyboard-and-dismissal). |
 | `monitors` | Output-name patterns: globs (`DP-*`), and a leading `!` negates (`!DP-3`). A monitor that matches none of the bar's patterns gets no copy of it; unset means every monitor, including ones the config never mentions and ones plugged in later. |
@@ -64,7 +64,7 @@ format = "%H:%M"
 
 [bar.main.popup]              # popups opened from this bar
 offset = { x = 0, y = 4 }
-embed = "composite"
+paint = "composite"
 
 [bar.main.animation]          # how this bar slides in and out
 kind = "slide"
@@ -74,7 +74,7 @@ easing = "ease_out"
 
 - **`options`** go to the bar's root module. For the built-in `bar` module they are the `left`, `center` and `right` slot lists.
 - **`modules.<module>`** holds the options of one module as placed in this bar. It is merged, key by key, over the global `[modules.<module>]`, so a bar overrides only what it names. Every bar has its own instance of each module it places (one per bar and module, serving all of that bar's outputs), so a clock in two bars is two actors. `cranky module instances` lists them.
-- **`popup`** overrides `offset` and `embed` of the global `[popup]` for this bar. Popups and tooltips open away from the bar's edge, and `[popup].offset` is the gap from that edge. `behavior` stays global.
+- **`popup`** overrides `offset` and `paint` of the global `[popup]` for this bar. `paint` takes `"composite"` (the default) or `"subsurface"`, as on a bar, for the modules a popup embeds. `embed` is the deprecated name of `paint` in `[popup]`, `[bar.<name>.popup]` and the popup of a rule: it is still read, with a warning naming the file and the key, until v0.21.0 removes it; setting both `embed` and `paint` in one table is a config error. `cranky config migrate` renames it. Popups and tooltips open away from the bar's edge, and `[popup].offset` is the gap from that edge. `behavior` stays global.
 - **`animation`** overrides the global `[animation]`. See [Animation](#animation).
 
 ### Rules by monitor and focus
@@ -382,7 +382,7 @@ cranky config migrate            # print the migrated config
 cranky config migrate --write    # replace the file
 ```
 
-`--write` saves `<config>.bak` first and replaces the file atomically (`--force` overwrites an older backup). Comments and the order of the other keys are kept. It fails and writes nothing for a file that is not TOML, one that has both `[root]` and `[bar.*]` (it cannot tell which one wins), or a result that would not resolve to the same bars. A config with no `[root]` is left alone.
+`--write` saves `<config>.bak` first and replaces the file atomically (`--force` overwrites an older backup). Comments and the order of the other keys are kept. It fails and writes nothing for a file that is not TOML, one that has both `[root]` and `[bar.*]` (it cannot tell which one wins), or a result that would not resolve to the same bars and popup. It also renames the popup's deprecated `embed` key to `paint` (in `[popup]`, `[bar.<name>.popup]` and the popup of a rule, in any form the table is written), and refuses a popup table that sets both. A config with no `[root]` and no popup `embed` is left alone.
 
 The `.bak` file is the way back: an older cranky ignores `[bar.*]` and so would draw no bar of yours, so to return to it, restore `<config>.bak`.
 
@@ -394,5 +394,5 @@ The `.bak` file is the way back: an older cranky ignores `[bar.*]` and so would 
 - **The backdrop goes under the bars by creation order**, which layer-shell does not define; it was measured on sway 1.12 and Hyprland 0.57.2. On a compositor that stacks it above a bar, a press on that bar dismisses as before. A Cranky bar on `bottom` or `background` is always under it.
 - **An open popup holds the keyboard on Hyprland** until it closes, also when its bar has `keyboard = "none"`: the popup takes a grab, which is what lets a click outside it close it.
 - **Stacking inside one layer** is the compositor's choice; only `layer` is guaranteed.
-- **Popups embedding modules as subsurfaces** (`embed = "subsurface"`) do not render live on Hyprland 0.56.2 and older; keep `composite`.
+- **Popups embedding modules as subsurfaces** (`paint = "subsurface"`) do not render live on Hyprland 0.56.2 and older; keep `composite`.
 - **`size = "auto"`** follows the content and stops after 8 resizes in a row if the content keeps answering the bar's size with another; a warning is logged.

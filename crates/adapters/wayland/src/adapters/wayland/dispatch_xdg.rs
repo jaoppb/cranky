@@ -142,7 +142,7 @@ mod tests {
     use crate::adapters::wayland::tests::fixture::wire::id;
     use crate::adapters::wayland::tests::fixture::{Fake, committed_bytes, popup_kind, solid};
     use crate::adapters::wayland::types::FloatingSurface;
-    use cranky_config::domain::PopupEmbed;
+    use cranky_config::domain::Paint;
     use cranky_primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
     use cranky_primitives::{ModuleId, MonitorId, PopupOffset, Position, Size};
     use cranky_render::layout_engine::domain::FloatingKind;
@@ -209,7 +209,7 @@ mod tests {
     #[test]
     fn later_configure_commits_latest_blend_not_previous_frame() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let floating = with_child(fake.floating(Size::new(2, 1), solid(2, 1, [0, 0, 0, 255])));
         let kind = configured(&mut state, floating);
         owner_frame(&fake, &mut state, solid(2, 1, [7, 7, 7, 255]));
@@ -223,7 +223,7 @@ mod tests {
     #[test]
     fn configure_between_owner_resize_and_child_frame_commits_blend_not_zeros() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let floating = with_child(fake.floating(Size::new(1, 1), solid(1, 1, [0, 0, 0, 255])));
         let kind = configured(&mut state, floating);
         owner_frame(&fake, &mut state, solid(2, 1, BASE));
@@ -236,7 +236,7 @@ mod tests {
     #[test]
     fn configure_without_layers_commits_latest_base() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Subsurface);
+        let mut state = fake.state(Paint::Subsurface);
         let floating = fake.floating(Size::new(2, 1), solid(2, 1, [0, 0, 0, 255]));
         let kind = configured(&mut state, floating);
         owner_frame(&fake, &mut state, solid(2, 1, BASE));
@@ -249,7 +249,7 @@ mod tests {
     #[test]
     fn first_configure_commits_preconfigure_blend_once() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let mut floating = with_child(fake.floating(Size::new(2, 1), solid(2, 1, BASE)));
         repaint(&mut floating, 1);
         let pre = floating.shm_buffer.current_buffer().clone();
@@ -273,7 +273,7 @@ mod tests {
     #[test]
     fn configure_of_an_unknown_xdg_surface_is_only_acknowledged() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let kind = popup_kind();
         let floating = fake.floating(Size::new(1, 1), solid(1, 1, BASE));
         state.floating_surfaces.insert(kind.clone(), floating);
@@ -294,7 +294,7 @@ mod tests {
     #[test]
     fn popup_done_tears_the_popup_down() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let floating = fake.floating(Size::new(1, 1), solid(1, 1, BASE));
         let popup = floating.xdg_popup.clone();
         state.floating_surfaces.insert(popup_kind(), floating);
@@ -307,7 +307,7 @@ mod tests {
     #[test]
     fn other_popup_events_keep_the_popup_open() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let floating = fake.floating(Size::new(1, 1), solid(1, 1, BASE));
         let popup = floating.xdg_popup.clone();
         state.floating_surfaces.insert(popup_kind(), floating);

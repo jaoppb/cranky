@@ -7,7 +7,7 @@ use crate::adapters::wayland::tests::fixture::positioner::{
     SET_OFFSET, SET_SIZE, positioner_requests,
 };
 use crate::adapters::wayland::tests::fixture::{Fake, popup_kind, show_request as request, solid};
-use cranky_config::domain::PopupEmbed;
+use cranky_config::domain::Paint;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::{ModuleId, MonitorId, PopupOffset};
 use cranky_render::layout_engine::domain::{FloatingKind, PopupTarget, ShowFloating};
@@ -25,7 +25,7 @@ fn popup_of(module: u32) -> FloatingKind {
 
 /// A state with a bar on DP-1 and nothing shown.
 fn with_bar(fake: &Fake) -> WaylandState {
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     state.bars.push(fake.bar("DP-1", 1));
     fake.requests();
     state
@@ -70,7 +70,7 @@ fn own_offset_wins_and_a_panel_has_no_configured_one() {
 #[test]
 fn popup_on_a_monitor_without_a_bar_is_not_shown() {
     let fake = Fake::new();
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
 
     show(
         &fake,

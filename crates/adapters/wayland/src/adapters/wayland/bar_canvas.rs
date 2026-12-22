@@ -4,7 +4,7 @@
 use super::children::Children;
 use crate::blend::{Area, Plane, PlaneMut, rebuild_from};
 use crate::composite::{CompositeLayers, layer_area};
-use cranky_config::domain::PopupEmbed;
+use cranky_config::domain::Paint;
 use cranky_primitives::render::{ModuleFrame, RenderBuffer};
 
 /// How many commits after a new buffer copy the whole bar: both shm slots are new.
@@ -73,7 +73,7 @@ pub(super) struct BarCanvas {
 
 impl BarCanvas {
     /// A canvas with no frame yet, holding its modules in the form `paint` names.
-    pub(super) fn new(paint: PopupEmbed) -> Self {
+    pub(super) fn new(paint: Paint) -> Self {
         Self {
             children: Children::new(paint),
             root: None,
@@ -107,7 +107,7 @@ impl BarCanvas {
     }
 
     /// Holds the modules in the form `paint` names from now on, empty, the blend forgotten.
-    pub(super) fn change_paint(&mut self, paint: PopupEmbed) {
+    pub(super) fn change_paint(&mut self, paint: Paint) {
         self.children = Children::new(paint);
         self.forget_blend();
     }

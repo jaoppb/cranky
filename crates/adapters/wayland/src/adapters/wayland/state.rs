@@ -133,7 +133,7 @@ impl WaylandState {
 
     /// The `[popup]` settings for popups of bar `bar` on `output`: its `[bar.<name>.popup]` and the
     /// popup overrides of the rules that match the output and its focus, over the global `offset`
-    /// and `embed`; the global `behavior` stays.
+    /// and `paint`; the global `behavior` stays.
     pub(crate) fn popup_config_for(&self, bar: &BarName, output: &MonitorId) -> PopupConfig {
         let focus = self.hub.hyprland_rx().borrow().focus_of(output.as_str());
         let rx = self.hub.config_rx();

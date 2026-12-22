@@ -13,7 +13,7 @@ use cranky_primitives::ModuleName;
 use super::margin::MarginConfigDto;
 use super::root::json_map_to_options;
 use super::rule::{RuleDto, rules_of};
-use super::style::{PopupEmbedDto, PopupOverrideDto};
+use super::style::{PaintDto, PopupOverrideDto};
 
 pub(super) type Table = HashMap<String, serde_json::Value>;
 
@@ -48,7 +48,7 @@ pub(super) struct BarConfigDto {
     layer: Option<BarLayer>,
     order: Option<i32>,
     exclusive: Option<bool>,
-    paint: Option<PopupEmbedDto>,
+    paint: Option<PaintDto>,
     visible: Option<bool>,
     keyboard: Option<KeyboardMode>,
     dismiss: Option<Vec<DismissTrigger>>,
@@ -214,7 +214,11 @@ pub(super) fn popup_of(table: Table, bar: &str, errors: &mut Vec<BarConfigError>
     }
     let value = serde_json::Value::Object(table.into_iter().collect());
     match serde_json::from_value::<PopupOverrideDto>(value) {
-        Ok(parsed) => parsed.into_domain(),
+        Ok(parsed) => parsed.into_domain().unwrap_or_else(|_| {
+            let table = format!("the popup table of bar \"{bar}\"");
+            errors.push(BarConfigError::PopupPaintAndEmbed { table });
+            PopupOverride::default()
+        }),
         Err(error) => {
             let reason = error.to_string();
             errors.push(BarConfigError::InvalidPopup { bar, reason });

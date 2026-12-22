@@ -154,7 +154,7 @@ mod dispatch_seat_tests {
     use crate::adapters::wayland::tests::fixture::pointer::{
         LEFT, PRESSED, RELEASED, child, clicks, drain, enter, leave, motion, popup,
     };
-    use cranky_config::domain::PopupEmbed;
+    use cranky_config::domain::Paint;
     use cranky_events::core::PointerEvent;
     use cranky_events::core::{PointerSerial, ScrollAxis, ScrollDelta, SurfaceKind};
     use wayland_client::WEnum;
@@ -167,7 +167,7 @@ mod dispatch_seat_tests {
     #[test]
     fn keyboard_capability_binds_and_its_loss_forgets_the_keyboard() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         state.seat = Some(fake.seat());
         state.keyboard = KeyboardInput::with_escape_code(ESC_EVDEV);
         fake.seat_capabilities(&mut state, Capability::Keyboard | Capability::Pointer);
@@ -180,7 +180,7 @@ mod dispatch_seat_tests {
     #[test]
     fn seat_without_keyboard_binds_none() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         state.seat = Some(fake.seat());
         state.keyboard = KeyboardInput::with_escape_code(ESC_EVDEV);
         fake.seat_capabilities(&mut state, Capability::Pointer);

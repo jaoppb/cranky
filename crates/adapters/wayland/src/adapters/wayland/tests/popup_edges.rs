@@ -11,8 +11,8 @@ use crate::adapters::wayland::tests::fixture::positioner::{
 use crate::adapters::wayland::tests::fixture::{Fake, show_request, solid};
 use crate::adapters::wayland::tooltip_anchor::resolve_tooltip_anchor;
 use cranky_config::domain::{
-    BarConfig, BarName, BarOverrides, BarRule, BarsConfig, Config, Edge, MonitorPatterns,
-    PopupConfig, PopupEmbed, PopupOverride, Visibility,
+    BarConfig, BarName, BarOverrides, BarRule, BarsConfig, Config, Edge, MonitorPatterns, Paint,
+    PopupConfig, PopupOverride, Visibility,
 };
 use cranky_events::signals::HyprlandState;
 use cranky_events::state::workspaces::MonitorName;
@@ -203,17 +203,17 @@ fn a_bars_popup_override_replaces_the_offset_for_that_bar_only() {
 #[test]
 fn a_bars_popup_override_replaces_the_embed_but_never_the_behavior() {
     let fake = Fake::new();
-    let over = PopupOverride::new(None, Some(PopupEmbed::Subsurface));
+    let over = PopupOverride::new(None, Some(Paint::Subsurface));
     let side = BarConfig::named(name("side")).with_popup(over);
     let state = state_of(&fake, vec![BarConfig::named(name("main")), side]);
 
     assert_eq!(
-        state.popup_config_for(&name("side"), &dp1()).embed(),
-        PopupEmbed::Subsurface
+        state.popup_config_for(&name("side"), &dp1()).paint(),
+        Paint::Subsurface
     );
     assert_eq!(
-        state.popup_config_for(&name("main"), &dp1()).embed(),
-        PopupEmbed::Composite
+        state.popup_config_for(&name("main"), &dp1()).paint(),
+        Paint::Composite
     );
     let global = *state.hub.config_rx().borrow().popup();
     assert_eq!(

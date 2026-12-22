@@ -126,7 +126,7 @@ fn merging_bar() -> BarConfig {
     );
     let first = BarOverrides::default()
         .with_margin(partial)
-        .with_popup(PopupOverride::new(None, Some(PopupEmbed::Subsurface)))
+        .with_popup(PopupOverride::new(None, Some(Paint::Subsurface)))
         .with_dismiss(vec![DismissTrigger::Escape]);
     let second =
         BarOverrides::default().with_popup(PopupOverride::new(Some(PopupOffset::new(0, 4)), None));
@@ -153,7 +153,7 @@ fn test_tables_merge_key_by_key_and_scalars_and_lists_replace() {
         [7, 2, 3, 4]
     );
     let popup = resolved.bar().popup();
-    assert_eq!(popup.embed(), Some(PopupEmbed::Subsurface));
+    assert_eq!(popup.paint(), Some(Paint::Subsurface));
     assert_eq!(popup.offset(), Some(PopupOffset::new(0, 4)));
     assert_eq!(resolved.bar().dismiss(), [DismissTrigger::Escape]);
 }
@@ -241,7 +241,7 @@ fn test_rules_are_not_validated_over_a_bar_that_is_itself_invalid() {
 
 #[test]
 fn test_a_rules_popup_override_wins_over_the_bars_own_for_the_keys_it_sets_only() {
-    let own = PopupOverride::new(Some(PopupOffset::new(0, 20)), Some(PopupEmbed::Composite));
+    let own = PopupOverride::new(Some(PopupOffset::new(0, 20)), Some(Paint::Composite));
     let rule_popup = PopupOverride::new(Some(PopupOffset::new(0, 2)), None);
     let rules = vec![rule(
         &[],
@@ -252,7 +252,7 @@ fn test_a_rules_popup_override_wins_over_the_bars_own_for_the_keys_it_sets_only(
 
     let focused = bar.resolve("eDP-1", MonitorFocus::Focused);
     assert_eq!(focused.bar().popup().offset(), Some(PopupOffset::new(0, 2)));
-    assert_eq!(focused.bar().popup().embed(), Some(PopupEmbed::Composite));
+    assert_eq!(focused.bar().popup().paint(), Some(Paint::Composite));
 
     let unfocused = bar.resolve("eDP-1", MonitorFocus::Unfocused);
     assert_eq!(

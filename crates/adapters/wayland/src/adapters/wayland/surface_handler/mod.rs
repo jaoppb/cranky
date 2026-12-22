@@ -9,7 +9,7 @@ use crate::adapters::shm::{ShmBuffer, ShmSource};
 use crate::ports::DisplayServerError;
 use bar_paint::{handle_bar_layer, handle_composite_root};
 pub(super) use convert::{Conversion, convert_floating, floating_embed, show_subsurfaces};
-use cranky_config::domain::{PopupEmbed, Visibility};
+use cranky_config::domain::{Paint, Visibility};
 use cranky_events::core::SurfaceKind;
 use cranky_module_runtime::ports::SurfaceParent;
 use cranky_render::layout_engine::domain::FloatingKind;
@@ -63,7 +63,7 @@ pub(super) fn handle_cmd(
     let composited = state
         .bars
         .get(index)
-        .is_some_and(|bar| bar.canvas.children.embed() == PopupEmbed::Composite);
+        .is_some_and(|bar| bar.canvas.children.paint() == Paint::Composite);
     match cmd.parent() {
         None if composited => handle_composite_root(state, queue_handle, cmd),
         None => handle_bar_surface(state, queue_handle, cmd),
@@ -85,15 +85,15 @@ fn handle_floating_child(
     queue_handle: &QueueHandle<WaylandState>,
     (kind, cmd): (&FloatingKind, &SurfaceCommand),
 ) -> Result<(), DisplayServerError> {
-    let embed = state.popup_config_for(cmd.bar(), cmd.monitor_id()).embed();
+    let embed = state.popup_config_for(cmd.bar(), cmd.monitor_id()).paint();
     let held = state
         .floating_surfaces
         .get(kind)
-        .map_or(embed, |floating| floating.children.embed());
+        .map_or(embed, |floating| floating.children.paint());
     if held != embed {
         convert_floating(state, kind, &Conversion::new(embed, queue_handle));
     }
-    if embed == PopupEmbed::Composite {
+    if embed == Paint::Composite {
         handle_composite_child(state, kind, cmd);
         return Ok(());
     }
@@ -220,7 +220,7 @@ mod module_tests {
     use crate::adapters::wayland::command::SurfaceCommand;
     use crate::adapters::wayland::tests::fixture::{Fake, lose_runtime_dir, solid};
     use crate::ports::DisplayServerError;
-    use cranky_config::domain::PopupEmbed;
+    use cranky_config::domain::Paint;
     use cranky_module_runtime::ports::SurfaceParent;
     use cranky_primitives::geometry::{Position, Size};
     use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
@@ -243,7 +243,7 @@ mod module_tests {
     #[test]
     fn module_resize_without_memory_keeps_the_old_buffer() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         state.bars.push(fake.bar("DP-1", 1));
         let first = frame(Size::new(1, 1));
         handle_module_surface(&mut state, &fake.queue_handle, &first).expect("first frame");
@@ -262,7 +262,7 @@ mod composite_tests {
     use super::*;
     use crate::adapters::wayland::surface_handler::handle_cmd;
     use crate::adapters::wayland::tests::fixture::{Fake, committed_bytes, popup_kind, solid};
-    use cranky_config::domain::PopupEmbed;
+    use cranky_config::domain::Paint;
     use cranky_module_runtime::ports::SurfaceParent;
     use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
     use cranky_primitives::{ModuleId, MonitorId, Position, Size};
@@ -279,7 +279,7 @@ mod composite_tests {
     }
 
     /// A state with a bar on DP-1 and an open 2×1 popup over a grey base.
-    fn with_open_popup(fake: &Fake, embed: PopupEmbed) -> (WaylandState, FloatingKind) {
+    fn with_open_popup(fake: &Fake, embed: Paint) -> (WaylandState, FloatingKind) {
         let mut state = fake.state(embed);
         state.bars.push(fake.bar("DP-1", 1));
         let kind = popup_kind();
@@ -295,7 +295,7 @@ mod composite_tests {
     #[test]
     fn child_before_configure_is_attached_blended_by_configure() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         state.bars.push(fake.bar("DP-1", 1));
         let kind = popup_kind();
         let floating = fake.floating(Size::new(2, 1), solid(2, 1, [5, 5, 5, 255]));
@@ -320,7 +320,7 @@ mod composite_tests {
     #[test]
     fn child_origin_is_scaled_by_bar_scale() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         state.bars.push(fake.bar("DP-1", 2));
         let kind = popup_kind();
         let mut floating = fake.floating(Size::new(4, 2), solid(4, 2, [5, 5, 5, 255]));
@@ -344,7 +344,7 @@ mod composite_tests {
     #[test]
     fn child_before_popup_is_held_pending() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         state.bars.push(fake.bar("DP-1", 1));
         let kind = popup_kind();
 
@@ -362,7 +362,7 @@ mod composite_tests {
     #[test]
     fn child_with_open_popup_is_layered_and_repainted() {
         let fake = Fake::new();
-        let (mut state, kind) = with_open_popup(&fake, PopupEmbed::Composite);
+        let (mut state, kind) = with_open_popup(&fake, Paint::Composite);
 
         handle_composite_child(&mut state, &kind, &child_cmd(&kind, Position::new(1, 0)));
 
@@ -385,7 +385,7 @@ mod composite_tests {
     #[test]
     fn composite_mode_routes_floating_child_to_layers() {
         let fake = Fake::new();
-        let (mut state, kind) = with_open_popup(&fake, PopupEmbed::Composite);
+        let (mut state, kind) = with_open_popup(&fake, Paint::Composite);
 
         handle_cmd(
             &mut state,
@@ -408,7 +408,7 @@ mod composite_tests {
     #[test]
     fn subsurface_mode_uses_old_path() {
         let fake = Fake::new();
-        let (mut state, kind) = with_open_popup(&fake, PopupEmbed::Subsurface);
+        let (mut state, kind) = with_open_popup(&fake, Paint::Subsurface);
 
         handle_cmd(
             &mut state,

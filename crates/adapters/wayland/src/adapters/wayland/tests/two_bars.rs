@@ -8,7 +8,7 @@ use crate::adapters::wayland::surface_handler::handle_cmd;
 use crate::adapters::wayland::tests::fixture::pointer::drain;
 use crate::adapters::wayland::tests::fixture::wire::{Request, id};
 use crate::adapters::wayland::tests::fixture::{Fake, show_request, solid};
-use cranky_config::domain::PopupEmbed;
+use cranky_config::domain::Paint;
 use cranky_events::core::{InteractionEvent, SurfaceKind, SurfaceLifecycleEvent};
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
@@ -21,7 +21,7 @@ fn side() -> BarName {
 
 /// A state with the bars `main` and `side` on DP-1, `side` 5 high.
 fn with_two_bars(fake: &Fake) -> WaylandState {
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     state.bars.push(fake.bar_of((BarName::main(), "DP-1"), 1));
     let mut other = fake.bar_of((side(), "DP-1"), 1);
     other.height = 5;
@@ -67,7 +67,7 @@ fn a_frame_is_painted_into_the_bar_it_names() {
 #[test]
 fn a_frame_for_a_bar_missing_on_its_output_is_dropped() {
     let fake = Fake::new();
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     state.bars.push(fake.bar_of((BarName::main(), "DP-1"), 1));
     state.bars.push(fake.bar_of((side(), "DP-2"), 1));
 

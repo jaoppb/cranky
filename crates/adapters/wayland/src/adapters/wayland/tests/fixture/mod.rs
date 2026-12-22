@@ -22,7 +22,7 @@ use crate::adapters::wayland::bar_resize::ResizeBudget;
 use crate::adapters::wayland::children::Children;
 use crate::adapters::wayland::state::WaylandState;
 use crate::adapters::wayland::types::{ConfigureGate, FloatingSurface, Resume, WaylandBar};
-use cranky_config::domain::{BarConfig, BarLayer, BarSize, PopupEmbed, Visibility};
+use cranky_config::domain::{BarConfig, BarLayer, BarSize, Paint, Visibility};
 use cranky_primitives::geometry::Size;
 use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::{BarName, ModuleId, MonitorId};
@@ -107,7 +107,7 @@ impl Fake {
     /// A configured bar on `name` at `scale` that paints its modules into one buffer.
     pub(crate) fn composite_bar(&self, name: &str, scale: i32) -> WaylandBar {
         let mut bar = self.bar(name, scale);
-        bar.canvas = BarCanvas::new(PopupEmbed::Composite);
+        bar.canvas = BarCanvas::new(Paint::Composite);
         bar
     }
 
@@ -139,14 +139,14 @@ impl Fake {
     /// A shown, not yet configured floating surface of `size` whose owner
     /// frame is `base`.
     pub(crate) fn floating(&self, size: Size, base: RenderBuffer) -> FloatingSurface {
-        self.floating_with((size, base), PopupEmbed::Composite)
+        self.floating_with((size, base), Paint::Composite)
     }
 
     /// [`Fake::floating`] holding its children in the form `embed` names.
     pub(crate) fn floating_with(
         &self,
         (size, base): (Size, RenderBuffer),
-        embed: PopupEmbed,
+        embed: Paint,
     ) -> FloatingSurface {
         let surface = self.compositor.create_surface(&self.queue_handle, ());
         let xdg_surface = self
@@ -213,7 +213,7 @@ impl Fake {
             layer: BarLayer::Top,
             skipped_rules: Vec::new(),
             scale,
-            canvas: BarCanvas::new(PopupEmbed::Subsurface),
+            canvas: BarCanvas::new(Paint::Subsurface),
             configure: ConfigureGate::Configured,
             visibility: Visibility::Shown,
             held: HashMap::new(),
