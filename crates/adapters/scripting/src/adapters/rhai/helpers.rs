@@ -1,4 +1,5 @@
 use super::bar::set_bar;
+use super::dsl_audio::AUDIO_NAMESPACE;
 use super::dsl_brightness::BRIGHTNESS_NAMESPACE;
 use super::dsl_format::FORMAT_NAMESPACE;
 use super::dsl_hyprland::HYPRLAND_NAMESPACE;
@@ -115,6 +116,9 @@ fn initial_sys_map() -> rhai::Map {
     let sys_monitors_map = rhai::Map::new();
     sys_map.insert("log".into(), Dynamic::from(sys_log_map));
     sys_map.insert("monitors".into(), Dynamic::from(sys_monitors_map));
+    let mut sys_audio_map = rhai::Map::new();
+    sys_audio_map.insert("_ns".into(), Dynamic::from(AUDIO_NAMESPACE));
+    sys_map.insert("audio".into(), Dynamic::from(sys_audio_map));
     let mut sys_brightness_map = rhai::Map::new();
     sys_brightness_map.insert("_ns".into(), Dynamic::from(BRIGHTNESS_NAMESPACE));
     sys_map.insert("brightness".into(), Dynamic::from(sys_brightness_map));

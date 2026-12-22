@@ -82,6 +82,7 @@ pub struct RecordingModulePort {
     failing: Option<FailingCall>,
     queued_bars: Vec<BarCommand>,
     queued_brightness: Vec<cranky_events::state::brightness::BrightnessRequest>,
+    queued_audio: Vec<cranky_events::state::audio::AudioRequest>,
     queued_process_watch: Option<cranky_events::signals::ProcessWatch>,
     queued_mpris: Vec<cranky_events::state::mpris::MprisControl>,
     queued_position_watch: Option<cranky_events::signals::PositionWatch>,
@@ -99,6 +100,7 @@ impl RecordingModulePort {
             failing: None,
             queued_bars: Vec::new(),
             queued_brightness: Vec::new(),
+            queued_audio: Vec::new(),
             queued_process_watch: None,
             queued_mpris: Vec::new(),
             queued_position_watch: None,
@@ -110,6 +112,17 @@ impl RecordingModulePort {
     #[must_use]
     pub fn queueing_bars(mut self, commands: Vec<BarCommand>) -> Self {
         self.queued_bars = commands;
+        self
+    }
+
+    /// Makes the script hold `requests` as if it had queued them with `sys.audio`; the next
+    /// `take_audio_requests` hands them over.
+    #[must_use]
+    pub fn queueing_audio(
+        mut self,
+        requests: Vec<cranky_events::state::audio::AudioRequest>,
+    ) -> Self {
+        self.queued_audio = requests;
         self
     }
 
@@ -235,6 +248,10 @@ impl AnyModulePort for RecordingModulePort {
 
     fn take_bar_commands(&mut self) -> Vec<BarCommand> {
         std::mem::take(&mut self.queued_bars)
+    }
+
+    fn take_audio_requests(&mut self) -> Vec<cranky_events::state::audio::AudioRequest> {
+        std::mem::take(&mut self.queued_audio)
     }
 
     fn take_brightness_requests(

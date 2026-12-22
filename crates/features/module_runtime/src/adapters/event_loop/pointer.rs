@@ -351,6 +351,32 @@ mod tests {
         assert!(requests.try_recv().is_err());
     }
 
+    /// The audio requests a script queued while a function ran, or while it refreshed, reach
+    /// the hub's request channel, once.
+    #[test]
+    fn the_audio_requests_a_script_queued_reach_the_hub_after_a_call_and_a_refresh() {
+        use cranky_events::state::audio::{AudioChange, AudioRequest, AudioTarget};
+        use futures_util::FutureExt;
+        let rect = VNode::new_rect(ElementSelectors::default(), Interactions::default());
+        let request = AudioRequest::new(AudioTarget::Sink, AudioChange::ToggleMute);
+        let port = RecordingModulePort::new(rect, vec![]).queueing_audio(vec![request]);
+        let hub = hub_with_dp1(1.0);
+        let mut requests = hub
+            .audio_requests()
+            .borrow()
+            .now_or_never()
+            .expect("the requests channel");
+        let (mut event_loop, _wiring) = wired_event_loop(port, hub);
+        let call = PointerAction::CallFunction(FunctionName::new("pick").into(), None);
+
+        event_loop.execute_outcome(&PointerOutcome::new(vec![call], Change::Unchanged));
+        event_loop.refresh_port(&[]);
+
+        assert_eq!(requests.recv().now_or_never(), Some(Some(request)));
+        assert!(requests.recv().now_or_never().is_none());
+        drop(requests);
+    }
+
     /// A script that asks to watch processes while a function runs reaches the hub as this
     /// module, once, and asking to stop removes it again.
     #[test]

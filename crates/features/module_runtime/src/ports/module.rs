@@ -218,6 +218,13 @@ pub trait AnyModulePort: Send + Sync {
         Vec::new()
     }
 
+    /// The audio requests the script queued with `sys.audio` since the last call, in order,
+    /// leaving the queue empty; the actor sends them to the hub after each `refresh` and script
+    /// call.
+    fn take_audio_requests(&mut self) -> Vec<cranky_events::state::audio::AudioRequest> {
+        Vec::new()
+    }
+
     /// Whether the script asked, with `sys.metrics.watch_processes`, for the top processes to be
     /// sampled or not since the last call, leaving none; the actor tells the hub after each
     /// `refresh` and script call.
