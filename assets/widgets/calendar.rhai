@@ -1,4 +1,6 @@
 let first_day_of_week = "sunday";
+let week_numbers = false;
+let size = "compact";
 // The month paged to, by monitor key. A monitor with no entry shows today's month.
 let views = #{};
 // The weekday header, built once on first render.
@@ -35,13 +37,43 @@ fn day_of_week(y, m, d) {
     (adj_y + adj_y / 4 - adj_y / 100 + adj_y / 400 + global::SAKAMOTO[m - 1] + d) % 7
 }
 
+// The warning for the option `name` whose `value` was rejected, so that `kept` stays.
+fn rejected(name, value, kept) {
+    "calendar: option " + name + " = " + value.to_string() + " is not valid; keeping " + kept.to_string()
+}
+
+// The option `name` lowercased when it is one of `allowed`; otherwise `()`.
+fn choice(options, name, allowed) {
+    if !(name in options) || type_of(options[name]) != "string" {
+        return ();
+    }
+    let lowered = options[name].to_lower();
+    if lowered in allowed { lowered } else { () }
+}
+
 fn init() {
     let options = if "options" in config { config.options } else if "module" in config { config["module"] } else { config };
-    if "first_day_of_week" in options {
-        first_day_of_week = options["first_day_of_week"].to_lower();
-        weekdays_node = ();
-        cell_cache = #{};
+    let new_first_day = choice(options, "first_day_of_week", ["sunday", "monday"]);
+    if new_first_day != () {
+        first_day_of_week = new_first_day;
+    } else if "first_day_of_week" in options {
+        sys.log.warn(rejected("first_day_of_week", options["first_day_of_week"], first_day_of_week));
     }
+    let new_size = choice(options, "size", ["compact", "full"]);
+    if new_size != () {
+        size = new_size;
+    } else if "size" in options {
+        sys.log.warn(rejected("size", options["size"], size));
+    }
+    if "week_numbers" in options {
+        if type_of(options["week_numbers"]) == "bool" {
+            week_numbers = options["week_numbers"];
+        } else {
+            sys.log.warn(rejected("week_numbers", options["week_numbers"], week_numbers));
+        }
+    }
+    weekdays_node = ();
+    cell_cache = #{};
 }
 
 fn metadata() {
@@ -113,19 +145,57 @@ fn reset_today(ctx) {
     }
 }
 
+// The ISO 8601 week of the Thursday that is `day` days into the month `view`; `day` may fall in
+// the month before or after.
+fn iso_week(view, day) {
+    let year = view[0];
+    let ordinal = day;
+    for month in range(1, view[1]) {
+        ordinal += get_days_in_month(year, month);
+    }
+    let year_days = if is_leap_year(year) { 366 } else { 365 };
+    if ordinal < 1 {
+        ordinal += if is_leap_year(year - 1) { 366 } else { 365 };
+    } else if ordinal > year_days {
+        ordinal -= year_days;
+    }
+    (ordinal - 1) / 7 + 1
+}
+
+// `days`, the 42 cells of `view`, with each row's week number before it.
+fn with_week_numbers(ui, days, view, first_day) {
+    let first_dow = day_of_week(view[0], view[1], 1);
+    let monday = first_day == "monday";
+    let leading_count = if monday { (first_dow + 6) % 7 } else { first_dow };
+    let thursday = if monday { 3 } else { 4 };
+    let cells = [];
+    for row in range(0, 6) {
+        let week = iso_week(view, row * 7 + thursday - leading_count + 1);
+        cells.push(ui.text(#{ class: "week", text: `${week}` }));
+        for column in range(0, 7) {
+            cells.push(days[row * 7 + column]);
+        }
+    }
+    cells
+}
+
 // The weekday header for a week starting on `first_day`. `ui` is passed in, like `sys` below,
 // because a script function cannot read the module's globals.
-fn build_weekdays(ui, first_day) {
+fn build_weekdays(ui, first_day, week_numbers) {
     let labels = if first_day == "monday" {
         ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
     } else {
         ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
     };
     let children = [];
+    if week_numbers {
+        children.push(ui.text(#{ class: "weekday", text: "" }));
+    }
     for label in labels {
         children.push(ui.text(#{ class: "weekday", text: label }));
     }
-    ui.grid(#{ class: "weekdays", children: children })
+    let class = if week_numbers { "weekdays weeks" } else { "weekdays" };
+    ui.grid(#{ class: class, children: children })
 }
 
 // The 42 day cells of `view` ([year, month]), today (`now`) highlighted.
@@ -163,47 +233,54 @@ fn render(monitor) {
     let view = view_of(views, key, now);
 
     if weekdays_node == () {
-        weekdays_node = build_weekdays(ui, first_day_of_week);
+        weekdays_node = build_weekdays(ui, first_day_of_week, week_numbers);
     }
     // The cells change once a day or when the view pages, so a render with the same (view, today)
     // for the monitor reuses the last ones. A render with no monitor key builds them fresh.
-    let cells = if key == () {
-        build_cells(ui, view, now, first_day_of_week)
-    } else {
-        let stamp = `${view[0]}-${view[1]}-${now[0]}-${now[1]}-${now[2]}`;
-        if !(key in cell_cache) || cell_cache[key].stamp != stamp {
-            cell_cache[key] = #{ stamp: stamp, cells: build_cells(ui, view, now, first_day_of_week) };
-        }
+    let stamp = `${view[0]}-${view[1]}-${now[0]}-${now[1]}-${now[2]}`;
+    let cached = key != () && key in cell_cache && cell_cache[key].stamp == stamp;
+    let cells = if cached {
         cell_cache[key].cells
+    } else {
+        let days = build_cells(ui, view, now, first_day_of_week);
+        if week_numbers { with_week_numbers(ui, days, view, first_day_of_week) } else { days }
     };
+    if !cached && key != () {
+        cell_cache[key] = #{ stamp: stamp, cells: cells };
+    }
 
-    let header_node = ui.flex(#{
-        class: "header",
-        children: [
-            ui.text(#{
-                class: "nav-btn",
-                text: "<",
-                on_click: ui.action.script_call("prev_month")
-            }),
-            ui.text(#{
-                class: "title",
-                text: `${MONTH_NAMES[view[1] - 1]} ${view[0]}`,
-                on_click: ui.action.script_call("reset_today")
-            }),
-            ui.text(#{
-                class: "nav-btn",
-                text: ">",
-                on_click: ui.action.script_call("next_month")
-            })
-        ]
-    });
+    let header_children = [
+        ui.text(#{
+            class: "nav-btn",
+            text: "<",
+            on_click: ui.action.script_call("prev_month")
+        }),
+        ui.text(#{
+            class: "title",
+            text: `${MONTH_NAMES[view[1] - 1]} ${view[0]}`,
+            on_click: ui.action.script_call("reset_today")
+        }),
+        ui.text(#{
+            class: "nav-btn",
+            text: ">",
+            on_click: ui.action.script_call("next_month")
+        })
+    ];
+    if size == "full" {
+        header_children.push(ui.text(#{
+            class: "today-btn",
+            text: "Today",
+            on_click: ui.action.script_call("reset_today")
+        }));
+    }
+    let header_node = ui.flex(#{ class: "header", children: header_children });
 
     ui.flex(#{
-        class: "root",
+        class: if size == "full" { "root full" } else { "root" },
         children: [
             header_node,
             weekdays_node,
-            ui.grid(#{ class: "grid", children: cells })
+            ui.grid(#{ class: if week_numbers { "grid weeks" } else { "grid" }, children: cells })
         ]
     })
 }
