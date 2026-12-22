@@ -158,6 +158,8 @@ format = "%H:%M:%S %d/%m/%Y"
 
 # [modules.calendar]
 # first_day_of_week = "sunday"   # or "monday"
+# week_numbers = false           # true adds an ISO 8601 week column
+# size = "compact"               # or "full": larger cells and type, and a Today button
 
 [modules.metrics]
 network = false
