@@ -6,6 +6,7 @@ pub mod hub;
 pub mod hyprland;
 mod kind;
 pub mod monitor_info;
+mod requests;
 #[cfg(test)]
 pub mod tests;
 
@@ -14,3 +15,4 @@ pub use demand::{PositionWatch, ProcessWatch};
 pub use hub::*;
 pub use hyprland::*;
 pub use kind::*;
+pub use requests::{AudioRequestLender, AudioRequestLoan};

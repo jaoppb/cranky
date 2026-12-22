@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use tokio::sync::{mpsc, watch};
 
 use crate::core::PointerRouter;
-use crate::state::audio::AudioState;
+use crate::state::audio::{AudioRequest, AudioState};
 use crate::state::battery::BatteryState;
 use crate::state::brightness::{BrightnessRequest, BrightnessState};
 use crate::state::metrics::MetricsState;
@@ -21,6 +21,7 @@ use cranky_primitives::{ChildSizesMap, ModuleId, ModuleSite, MonitorId};
 use super::bar_state::BarStatesMap;
 use super::demand::{Demand, PositionWatch, ProcessWatch};
 use super::hyprland::HyprlandState;
+use super::requests::{AudioRequestLender, AudioRequests};
 
 pub(crate) type ModuleSizesMap = HashMap<MonitorId, ChildSizesMap>;
 pub(crate) type MonitorScalesMap = HashMap<MonitorId, Scale>;
@@ -52,6 +53,7 @@ pub struct SignalHub {
     ),
     brightness_requests: BrightnessRequests,
     audio: (watch::Sender<AudioState>, watch::Receiver<AudioState>),
+    audio_requests: AudioRequests,
     module_sizes: (
         watch::Sender<ModuleSizesMap>,
         watch::Receiver<ModuleSizesMap>,
@@ -90,6 +92,7 @@ impl SignalHub {
             brightness: watch::channel(BrightnessState::default()),
             brightness_requests: BrightnessRequests::new(),
             audio: watch::channel(AudioState::default()),
+            audio_requests: AudioRequests::new(),
             // Pointer interactions, each routed to the module it is for.
             pointer: PointerRouter::default(),
             // What module actors and the Wayland side report to each other, per monitor and site.
@@ -195,6 +198,18 @@ impl SignalHub {
     #[must_use]
     pub fn audio_rx(&self) -> watch::Receiver<AudioState> {
         self.audio.1.clone()
+    }
+
+    /// Asks the audio service to change a default device; the request is dropped, with a debug
+    /// log, unless a service holds the requests.
+    pub fn request_audio(&self, request: AudioRequest) {
+        self.audio_requests.send(request);
+    }
+
+    /// The way to borrow the audio requests, for the service that carries them out.
+    #[must_use]
+    pub fn audio_requests(&self) -> AudioRequestLender {
+        self.audio_requests.lender()
     }
 
     /// Asks the brightness adapter to change the brightness of a monitor; the request is dropped

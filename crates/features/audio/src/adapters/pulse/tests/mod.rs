@@ -251,7 +251,8 @@ fn test_the_service_connects_once_a_server_appears() {
         std::fs::create_dir_all(home.path().join("pulse")).unwrap();
         let hub = SignalHub::new(Config::default());
         let server = PulseServer::new(&PulseEnvironment::empty(), home.path());
-        let task = tokio::spawn(AudioService::new(Box::new(server), &hub).run());
+        let service = AudioService::new(Box::new(server), &hub);
+        let task = tokio::spawn(service.run(hub.audio_requests()));
         tokio::time::sleep(Duration::from_millis(100)).await;
         let mut state = hub.audio_rx();
         assert_eq!(state.borrow().available(), Availability::Unavailable);
@@ -265,3 +266,5 @@ fn test_the_service_connects_once_a_server_appears() {
         task.abort();
     });
 }
+
+mod writes;

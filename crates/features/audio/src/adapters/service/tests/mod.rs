@@ -25,7 +25,10 @@ fn lost() -> AudioError {
 fn start(server: &FakeAudio) -> (JoinHandle<()>, watch::Receiver<AudioState>) {
     let hub = SignalHub::new(Config::default());
     let service = AudioService::new(Box::new(server.clone()), &hub);
-    (tokio::spawn(service.run()), hub.audio_rx())
+    (
+        tokio::spawn(service.run(hub.audio_requests())),
+        hub.audio_rx(),
+    )
 }
 
 /// Waits until `done`, for at most five seconds.
@@ -174,3 +177,5 @@ fn test_a_refused_address_is_warned_once_tried_once_and_ends_the_task() {
     assert_eq!(server.connects().len(), 1);
     assert_eq!(logs.matches("Audio is off").count(), 1, "{logs}");
 }
+
+mod writes;

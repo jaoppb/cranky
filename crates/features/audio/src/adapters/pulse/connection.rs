@@ -17,11 +17,12 @@ use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::sync::{Notify, oneshot};
 use tokio::task::JoinHandle;
 
-use cranky_events::state::audio::AudioDevice;
+use cranky_events::state::audio::{AudioDevice, AudioTarget};
 
 use super::framing::{failed, read_frame, write_command};
-use super::{mapping, walker};
-use crate::ports::{AudioError, AudioSession, Defaults};
+use super::{mapping, walker, writes};
+use crate::domain::model::Write;
+use crate::ports::{AudioError, AudioSession, Defaults, Outcome};
 
 /// How long one request after the handshake may take.
 const REQUEST_TIMEOUT: Duration = if cfg!(test) {
@@ -65,6 +66,7 @@ pub(super) struct Connection {
     reader: JoinHandle<()>,
     seq: u32,
     version: u16,
+    targets: writes::Targets,
 }
 
 impl Drop for Connection {
@@ -91,6 +93,7 @@ impl Connection {
             reader: tokio::spawn(run(read, ending)),
             seq: 0,
             version: MAX_VERSION,
+            targets: writes::Targets::default(),
         })
     }
 
@@ -101,12 +104,21 @@ impl Connection {
         props.set(Prop::ApplicationName, c"cranky");
         let _: SetClientNameReply = self.request(&Command::SetClientName(props)).await?;
         let mask = SubscriptionMask::SINK | SubscriptionMask::SOURCE | SubscriptionMask::SERVER;
+        Ok(self.acknowledged(&Command::Subscribe(mask)).await?)
+    }
+
+    /// Sends `command`, whose reply carries no value.
+    async fn acknowledged(&mut self, command: &Command) -> Result<(), RequestError> {
         let (sender, receiver) = oneshot::channel();
         let waiter: Waiter = Box::new(move |reply| {
             let _ = sender.send(reply.map(drop).map_err(RequestError::Refused));
         });
-        self.send(&Command::Subscribe(mask), waiter).await?;
-        Ok(receiver.await.map_err(failed)??)
+        self.send(command, waiter)
+            .await
+            .map_err(RequestError::Failed)?;
+        receiver
+            .await
+            .map_err(|error| RequestError::Failed(failed(error)))?
     }
 
     async fn authenticate(&mut self, cookie: Vec<u8>) -> Result<(), AudioError> {
@@ -168,6 +180,7 @@ impl Connection {
     }
 
     async fn default_sink(&mut self, info: &ServerInfo) -> Result<Option<AudioDevice>, AudioError> {
+        self.targets.forget(AudioTarget::Sink);
         let Some(name) = named(info.default_sink_name.as_ref()) else {
             return Ok(None);
         };
@@ -176,6 +189,10 @@ impl Connection {
             name: Some(name),
         });
         let reply = lookup(self.timely::<SinkInfo>(&command).await)?;
+        if let Some(info) = &reply {
+            self.targets
+                .remember(AudioTarget::Sink, (&info.name, &info.cvolume));
+        }
         Ok(reply.as_ref().map(mapping::sink))
     }
 
@@ -183,6 +200,7 @@ impl Connection {
         &mut self,
         info: &ServerInfo,
     ) -> Result<Option<AudioDevice>, AudioError> {
+        self.targets.forget(AudioTarget::Source);
         let Some(name) = named(info.default_source_name.as_ref()) else {
             return Ok(None);
         };
@@ -191,6 +209,10 @@ impl Connection {
             name: Some(name),
         });
         let reply = lookup(self.timely::<SourceInfo>(&command).await)?;
+        if let Some(info) = &reply {
+            self.targets
+                .remember(AudioTarget::Source, (&info.name, &info.cvolume));
+        }
         Ok(reply.as_ref().and_then(mapping::source))
     }
 }
@@ -224,6 +246,20 @@ impl AudioSession for Connection {
         let sink = self.default_sink(&info).await?;
         let source = self.default_source(&info).await?;
         Ok((sink, source))
+    }
+
+    async fn set(&mut self, write: Write) -> Result<Outcome, AudioError> {
+        let Some(command) = self.targets.command(write) else {
+            return Ok(Outcome::Refused);
+        };
+        let answer = tokio::time::timeout(REQUEST_TIMEOUT, self.acknowledged(&command))
+            .await
+            .map_err(|_| AudioError::Timeout)?;
+        match answer {
+            Ok(()) => Ok(Outcome::Applied),
+            Err(RequestError::Refused(_)) => Ok(Outcome::Refused),
+            Err(RequestError::Failed(error)) => Err(error),
+        }
     }
 
     async fn changed(&mut self) -> Result<(), AudioError> {
