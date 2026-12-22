@@ -597,30 +597,3 @@ fn a_composite_bar_makes_no_subsurface_while_it_fades() {
     assert_eq!(sent(&requests, fake.subcompositor_id(), 1), Vec::new());
     assert!(state.bars[0].canvas.children.subsurfaces().is_none());
 }
-
-#[test]
-fn a_bar_converted_in_the_middle_of_a_fade_keeps_its_multiplier_on_the_new_subsurfaces() {
-    use crate::domain::AppReadModel;
-    let fake = Fake::new();
-    let mut state = with_composite_bar(&fake, "fade");
-    let origin = Instant::now();
-    hide(&mut state, &fake, origin);
-    state.step_slide(0, &clock(&fake, after(origin, 100)));
-    fake.requests();
-    let model = {
-        let bar = bar_of("fade").with_paint(Paint::Subsurface);
-        let config = Config::default().with_bars(BarsConfig::new(vec![bar]));
-        let mut model = AppReadModel::new(config, std::collections::BTreeMap::new());
-        model.set_module_ids(vec![ModuleId::new(2)]);
-        model
-    };
-
-    state.paint_bars(&fake.queue_handle, &model);
-
-    let requests = fake.requests();
-    let child = id(&state.bars[0].canvas.children.surfaces_map()[&ModuleId::new(2)].surface);
-    let alpha = alpha_of(&made(&fake, &requests), child);
-    let set = multipliers(&requests, alpha);
-    assert_eq!(set.len(), 1);
-    assert!(near(set[0], HALF), "{set:?}");
-}

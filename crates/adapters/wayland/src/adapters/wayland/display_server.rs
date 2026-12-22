@@ -57,8 +57,7 @@ impl DisplayServerPort for WaylandAdapter {
         read_model: &AppReadModel,
         layout_senders: &HashMap<ModuleId, Snd>,
     ) -> Result<(), DisplayServerError> {
-        let queue_handle = self.event_queue.handle();
-        render_outputs(&mut self.state, &queue_handle, (read_model, layout_senders));
+        render_outputs(&mut self.state, (read_model, layout_senders));
         // Without a bar nothing was rendered, and nothing is flushed.
         if !self.state.bars.is_empty() {
             let _ = self.connection.flush();
@@ -165,14 +164,20 @@ impl WaylandAdapter {
 #[cfg(test)]
 mod tests {
     use crate::adapters::wayland::adapter::{WaylandAdapter, readiness_socket};
+    use crate::adapters::wayland::command::SurfaceCommand;
     use crate::adapters::wayland::state::WaylandState;
-    use crate::adapters::wayland::tests::fixture::Fake;
+    use crate::adapters::wayland::surface_handler::handle_cmd;
+    use crate::adapters::wayland::tests::fixture::{Fake, solid};
     use crate::ports::DisplayServerPort;
     use cranky_config::domain::{BarConfig, BarSize, BarsConfig, Config, Paint};
     use cranky_events::core::SurfaceKind;
+    use cranky_module_runtime::ports::SurfaceParent;
+    use cranky_primitives::geometry::Position;
+    use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
     use cranky_primitives::{ModuleId, MonitorId};
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
+    use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::ZwlrLayerSurfaceV1;
 
     /// An adapter over `state` on the fixture's connection.
     fn adapter_over(fake: &Fake, state: WaylandState) -> WaylandAdapter {
@@ -225,6 +230,76 @@ mod tests {
             assert_ne!(adapter.state.bars[0].layer_surface, old_layer);
             assert!(adapter.state.surface_to_id.is_empty());
         });
+    }
+
+    /// A config change that sets `paint = "subsurface"` rebuilds the bar, on a
+    /// new layer surface, giving each module a subsurface.
+    #[test]
+    fn config_change_to_subsurface_rebuilds_the_bar_with_subsurfaces() {
+        cranky_test_utils::block_on(async {
+            let fake = Fake::new();
+            let adapter = reloaded_and_painted(&fake, Paint::Subsurface);
+            let children = &adapter.state.bars[0].canvas.children;
+            assert!(children.surfaces_map().contains_key(&ModuleId::new(2)));
+        });
+    }
+
+    /// A config change that sets `paint = "composite"` rebuilds the bar, on a
+    /// new layer surface, holding each module as a layer of its buffer.
+    #[test]
+    fn config_change_to_composite_rebuilds_the_bar_with_layers() {
+        cranky_test_utils::block_on(async {
+            let fake = Fake::new();
+            let adapter = reloaded_and_painted(&fake, Paint::Composite);
+            let children = &adapter.state.bars[0].canvas.children;
+            assert!(children.subsurfaces().is_none());
+            let layer = children.composite_layers().get(ModuleId::new(2));
+            assert!(layer.is_some());
+        });
+    }
+
+    /// [`reloaded_to`], the rebuilt bar then configured and given the frames of
+    /// its root and of module 2.
+    fn reloaded_and_painted(fake: &Fake, paint: Paint) -> WaylandAdapter {
+        let (mut adapter, old_layer) = reloaded_to(fake, paint);
+        let bar = &mut adapter.state.bars[0];
+        assert_ne!(bar.layer_surface, old_layer);
+        assert_eq!(bar.canvas.children.paint(), paint);
+        bar.configure.mark_configured();
+        show_root_and_module(fake, &mut adapter.state);
+        adapter
+    }
+
+    /// An adapter whose bar, painting the other way, was rebuilt by a reload to `paint`, with the
+    /// layer surface the bar had before.
+    fn reloaded_to(fake: &Fake, paint: Paint) -> (WaylandAdapter, ZwlrLayerSurfaceV1) {
+        let mut state = fake.state(paint);
+        state.outputs.push(fake.output_info(7, "DP-1"));
+        let old = match paint {
+            Paint::Subsurface => fake.composite_bar("DP-1", 1),
+            Paint::Composite => fake.bar("DP-1", 1),
+        };
+        let old_layer = old.layer_surface.clone();
+        state.bars.push(old);
+        let config_tx = state.hub.config_tx();
+        let mut adapter = adapter_over(fake, state);
+        let bars = BarsConfig::new(vec![BarConfig::default().with_paint(paint)]);
+        config_tx
+            .send(Config::default().with_bars(bars))
+            .expect("config");
+        adapter.dispatch_pending().expect("dispatched");
+        (adapter, old_layer)
+    }
+
+    /// Gives the bar on DP-1 a root frame and then module 2's.
+    fn show_root_and_module(fake: &Fake, state: &mut WaylandState) {
+        let frames = [(1, None, 8), (2, Some(SurfaceParent::Bar), 2)];
+        for (module, parent, width) in frames {
+            let buffer = PlacedBuffer::new(Position::new(0, 0), solid(width, 2, [9; 4]));
+            let frame = ModuleFrame::new(ModuleId::new(module), MonitorId::new("DP-1"), buffer);
+            let command = SurfaceCommand::new(frame, parent);
+            handle_cmd(state, &fake.queue_handle, &command).expect("handled");
+        }
     }
 
     /// Each named output without a bar gets one; an unnamed one waits, and a

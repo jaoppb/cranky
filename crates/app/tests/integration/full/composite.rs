@@ -1,6 +1,6 @@
 //! A bar painted into one buffer, on the sandbox's sway: the pointer reaches the module under it
 //! with no subsurface of its own, a module's repaint damages only its rectangle, an `auto` bar
-//! follows its content, a fade is one group, and a reload changes how the bar paints in place.
+//! follows its content, a fade is one group, and a reload changes how the bar paints.
 
 use super::{OUTPUT_HEIGHT, OUTPUT_WIDTH, file_exists};
 use crate::app::RunningApp;

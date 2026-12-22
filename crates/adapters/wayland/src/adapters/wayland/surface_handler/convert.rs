@@ -1,16 +1,12 @@
-//! Changing how a surface holds the modules embedded in it, in place: the other form is built from
-//! the last frame each module submitted, so no module has to repaint, and the surface is never
-//! unmapped.
+//! Changing how a popup, panel or tooltip holds the modules embedded in it, in place: the other
+//! form is built from the last frame each module submitted, so no module has to repaint, and the
+//! surface is never unmapped.
 use super::super::command::SurfaceCommand;
 use super::super::floating_surface::repaint;
-use super::super::focus::monitor_focus;
 use super::super::state::WaylandState;
-use super::bar_paint::commit_blend;
-use super::{handle_bar_surface, handle_module_surface};
-use crate::blend::Area;
-use crate::domain::AppReadModel;
+use super::handle_module_surface;
 use crate::ports::DisplayServerError;
-use cranky_config::domain::{Paint, Visibility};
+use cranky_config::domain::Paint;
 use cranky_module_runtime::ports::SurfaceParent;
 use cranky_primitives::render::ModuleFrame;
 use cranky_render::layout_engine::domain::FloatingKind;
@@ -51,94 +47,6 @@ pub(in super::super) fn floating_embed(state: &WaylandState, kind: &FloatingKind
 }
 
 impl WaylandState {
-    /// Brings every configured, shown bar to the `paint` its config resolves on its output now, and
-    /// drops the children of the modules `read_model` no longer lists.
-    pub(in super::super) fn paint_bars(
-        &mut self,
-        queue_handle: &QueueHandle<Self>,
-        read_model: &AppReadModel,
-    ) {
-        let wanted: Vec<(usize, Paint)> = (0..self.bars.len())
-            .filter_map(|index| Some((index, self.paint_wanted(index, read_model)?)))
-            .collect();
-        for (index, paint) in wanted {
-            self.convert_bar(index, &Conversion::new(paint, queue_handle));
-        }
-        self.prune_stale_children(read_model.module_ids());
-    }
-
-    /// The `paint` the bar at `index` should be converted to, when it is configured and mapped (shown,
-    /// or still in a transition that hides it) and its config resolves another than the one it has.
-    fn paint_wanted(&self, index: usize, read_model: &AppReadModel) -> Option<Paint> {
-        let bar = self.bars.get(index)?;
-        let mapped = bar.visibility == Visibility::Shown || bar.slide.is_some();
-        if !bar.configure.is_configured() || !mapped {
-            return None;
-        }
-        let config = read_model.config().bars().get(&bar.bar_name)?;
-        let focus = monitor_focus(&self.hub, &bar.output_name);
-        let paint = config.resolve(&bar.output_name, focus).bar().paint();
-        (paint != bar.canvas.children.paint()).then_some(paint)
-    }
-
-    /// Changes how the bar at `index` paints its modules: the layer surface is never unmapped, the
-    /// pointer routes follow and a fade under way keeps its multiplier.
-    fn convert_bar(&mut self, index: usize, conversion: &Conversion<'_>) {
-        let Some(bar) = self.bars.get_mut(index) else {
-            return;
-        };
-        let frames = bar.canvas.children.frames();
-        let subsurfaces = bar.canvas.children.take_subsurfaces();
-        let root = bar.canvas.root().cloned();
-        bar.canvas.change_paint(conversion.form);
-        for module_surface in subsurfaces {
-            self.surface_to_id.remove(&module_surface.surface);
-        }
-        match conversion.form {
-            Paint::Composite => self.compose_held(index, frames),
-            Paint::Subsurface => self.split_held((root, frames), conversion),
-        }
-    }
-
-    /// Makes `frames` the layers of the composite bar at `index` and commits the whole blend once.
-    fn compose_held(&mut self, index: usize, frames: Vec<ModuleFrame>) {
-        let Some(bar) = self.bars.get_mut(index) else {
-            return;
-        };
-        for frame in frames {
-            bar.canvas.children.remember(frame);
-        }
-        let whole = bar
-            .canvas
-            .root()
-            .map(|root| Area::of_size(*root.buffer().size()));
-        if let Some(whole) = whole {
-            commit_blend(bar, whole);
-        }
-    }
-
-    /// Puts the root's own frame alone on its layer surface, when it has painted, and one
-    /// subsurface per frame of `frames` over it.
-    fn split_held(
-        &mut self,
-        (root, frames): (Option<ModuleFrame>, Vec<ModuleFrame>),
-        conversion: &Conversion<'_>,
-    ) {
-        if let Some(root) = root
-            && let Err(error) = handle_bar_surface(
-                self,
-                conversion.queue_handle,
-                &SurfaceCommand::new(root, None),
-            )
-        {
-            log_conversion_failed(&error);
-        }
-        for frame in frames {
-            let cmd = SurfaceCommand::new(frame, Some(SurfaceParent::Bar));
-            self.show_as_subsurface(&cmd, conversion.queue_handle);
-        }
-    }
-
     /// Shows the frame of `cmd` on a subsurface of its parent.
     fn show_as_subsurface(&mut self, cmd: &SurfaceCommand, queue_handle: &QueueHandle<Self>) {
         if let Err(error) = handle_module_surface(self, queue_handle, cmd) {

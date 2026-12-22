@@ -121,7 +121,7 @@ fn compose_span(bar: &WaylandBar, damage: Area) -> span::Span {
 impl WaylandState {
     /// Drops, from every bar, the children whose module `listed` no longer has: a layer is removed
     /// and its rectangle rebuilt, a subsurface is destroyed with its alpha object and its route.
-    pub(super) fn prune_stale_children(&mut self, listed: &[ModuleId]) {
+    pub(in super::super) fn prune_stale_children(&mut self, listed: &[ModuleId]) {
         for index in 0..self.bars.len() {
             self.prune_bar(index, listed);
         }
