@@ -61,7 +61,6 @@ fn with_bar(fake: &Fake, bar: &BarConfig) -> (WaylandState, Config) {
 
 /// One render pass of `state`, the root having measured `measured`; the layouts the root got.
 fn pass(
-    fake: &Fake,
     (state, config): (&mut WaylandState, &Config),
     measured: Option<Size>,
 ) -> Vec<HashMap<MonitorId, ChildBounds>> {
@@ -76,7 +75,7 @@ fn pass(
         read_model.set_module_sizes(sizes);
     }
     let senders = HashMap::from([(ROOT, RecordingSender::default())]);
-    render_outputs(state, &fake.queue_handle, (&read_model, &senders));
+    render_outputs(state, (&read_model, &senders));
     senders[&ROOT].sent.lock().unwrap().clone()
 }
 
@@ -102,7 +101,7 @@ fn an_auto_bar_follows_the_thickness_its_content_measured() {
     let (mut state, config) = with_bar(&fake, &bar);
     let (layer_surface, surface) = (id(&state.bars[0].layer_surface), id(&state.bars[0].surface));
     fake.requests();
-    pass(&fake, (&mut state, &config), Some(Size::new(1000, 48)));
+    pass((&mut state, &config), Some(Size::new(1000, 48)));
     let requests = fake.requests();
     let to_bar: Vec<(u32, u16)> = requests
         .iter()
@@ -118,7 +117,7 @@ fn an_auto_bar_follows_the_thickness_its_content_measured() {
     assert!(position(layer_surface, SET_SIZE) < position(layer_surface, SET_ZONE));
     assert!(position(layer_surface, SET_ZONE) < position(surface, COMMIT));
     assert_eq!(sent_to(&requests, surface, COMMIT).len(), 1);
-    pass(&fake, (&mut state, &config), Some(Size::new(1000, 20)));
+    pass((&mut state, &config), Some(Size::new(1000, 20)));
     assert_eq!(state.bars[0].geometry.requested_size(), Size::new(0, 20));
 }
 
@@ -129,7 +128,7 @@ fn the_buffer_follows_the_configure_not_the_request() {
     cranky_test_utils::block_on(async {
         let fake = Fake::new();
         let (mut state, config) = with_bar(&fake, &auto_bar(Edge::Top));
-        pass(&fake, (&mut state, &config), Some(Size::new(1000, 48)));
+        pass((&mut state, &config), Some(Size::new(1000, 48)));
         let bar = &state.bars[0];
         assert_eq!((bar.width, bar.height), (1, 1));
         assert_eq!(bar.shm_buffer.height(), 1);
@@ -149,8 +148,8 @@ fn the_buffer_follows_the_configure_not_the_request() {
 fn a_newer_resize_replaces_the_pending_one() {
     let fake = Fake::new();
     let (mut state, config) = with_bar(&fake, &auto_bar(Edge::Top));
-    pass(&fake, (&mut state, &config), Some(Size::new(1000, 48)));
-    pass(&fake, (&mut state, &config), Some(Size::new(1000, 64)));
+    pass((&mut state, &config), Some(Size::new(1000, 48)));
+    pass((&mut state, &config), Some(Size::new(1000, 64)));
     assert_eq!(state.bars[0].pending_resize, Some(Size::new(0, 64)));
 }
 
@@ -159,11 +158,11 @@ fn a_newer_resize_replaces_the_pending_one() {
 fn the_root_of_an_auto_bar_measures_its_thickness_unconstrained() {
     let fake = Fake::new();
     let (mut state, config) = with_bar(&fake, &auto_bar(Edge::Top));
-    let top = pass(&fake, (&mut state, &config), None);
+    let top = pass((&mut state, &config), None);
     let constraint = top[0][&MonitorId::new("DP-1")].constraint();
     assert_eq!((constraint.width(), constraint.height()), (Some(1), None));
     let (mut state, config) = with_bar(&fake, &auto_bar(Edge::Left));
-    let left = pass(&fake, (&mut state, &config), None);
+    let left = pass((&mut state, &config), None);
     let constraint = left[0][&MonitorId::new("DP-1")].constraint();
     assert_eq!((constraint.width(), constraint.height()), (None, Some(1)));
 }
@@ -181,7 +180,7 @@ fn oscillating_content_stops_resizing_at_the_bound() {
             // Content whose size answers the bar's: 40 thick it grows, otherwise it shrinks.
             let thickness = state.bars[0].geometry.requested_size().height();
             let height = answer(thickness);
-            pass(&fake, (&mut state, &config), Some(Size::new(1000, height)));
+            pass((&mut state, &config), Some(Size::new(1000, height)));
         }
     });
     let resizes = sent_to(&fake.requests(), layer_surface, SET_SIZE).len();
@@ -204,7 +203,7 @@ fn a_settled_pass_gives_the_bar_its_budget_back() {
     fake.requests();
     for round in 0..20 {
         let height = 40 + 10 * (round / 2 % 2);
-        pass(&fake, (&mut state, &config), Some(Size::new(1000, height)));
+        pass((&mut state, &config), Some(Size::new(1000, height)));
     }
     assert_eq!(sent_to(&fake.requests(), layer_surface, SET_SIZE).len(), 10);
 }
@@ -217,11 +216,11 @@ fn a_hidden_bar_is_measured_when_it_is_shown() {
     let layer_surface = id(&state.bars[0].layer_surface);
     state.bars[0].visibility = Visibility::Hidden;
     fake.requests();
-    pass(&fake, (&mut state, &config), Some(Size::new(1000, 48)));
+    pass((&mut state, &config), Some(Size::new(1000, 48)));
     assert_eq!(sent_to(&fake.requests(), layer_surface, SET_SIZE).len(), 0);
     assert_eq!(state.bars[0].geometry.requested_size(), Size::new(0, 30));
     state.bars[0].visibility = Visibility::Shown;
-    pass(&fake, (&mut state, &config), Some(Size::new(1000, 48)));
+    pass((&mut state, &config), Some(Size::new(1000, 48)));
     assert_eq!(state.bars[0].geometry.requested_size(), Size::new(0, 48));
 }
 
@@ -232,10 +231,10 @@ fn a_percentage_length_follows_its_output() {
     let fake = Fake::new();
     let bar = BarConfig::named(BarName::main()).with_length(BarLength::Percent(50.0));
     let (mut state, config) = with_bar(&fake, &bar);
-    pass(&fake, (&mut state, &config), None);
+    pass((&mut state, &config), None);
     assert_eq!(state.bars[0].geometry.requested_size(), Size::new(500, 30));
     state.outputs[0].extent.set_logical(Size::new(2000, 800));
-    pass(&fake, (&mut state, &config), None);
+    pass((&mut state, &config), None);
     assert_eq!(state.bars[0].geometry.requested_size(), Size::new(1000, 30));
 }
 
@@ -248,23 +247,19 @@ fn a_percentage_length_follows_a_mode_and_scale_change() {
     let (mut state, config) = with_bar(&fake, &bar);
     state.outputs[0].extent = crate::adapters::wayland::types::OutputExtent::default();
     state.outputs[0].extent.set_mode(Size::new(3840, 2160));
-    pass(&fake, (&mut state, &config), None);
+    pass((&mut state, &config), None);
     assert_eq!(state.bars[0].geometry.requested_size(), Size::new(1920, 30));
     state.outputs[0].scale = 2;
-    pass(&fake, (&mut state, &config), None);
+    pass((&mut state, &config), None);
     assert_eq!(state.bars[0].geometry.requested_size(), Size::new(960, 30));
 }
 
 /// Runs content that answers the bar's size with another until the bound trips, and checks that
 /// the bar is held at 60 thick, past the bound.
-fn trip(fake: &Fake, (state, config): (&mut WaylandState, &Config)) {
+fn trip((state, config): (&mut WaylandState, &Config)) {
     for _ in 0..20 {
         let thickness = state.bars[0].geometry.requested_size().height();
-        pass(
-            fake,
-            (state, config),
-            Some(Size::new(1000, answer(thickness))),
-        );
+        pass((state, config), Some(Size::new(1000, answer(thickness))));
     }
     assert_eq!(state.bars[0].geometry.requested_size().height(), 60);
 }
@@ -275,16 +270,12 @@ fn a_config_edit_after_the_bound_is_applied_at_once() {
     let fake = Fake::new();
     let bar = auto_bar(Edge::Top);
     let (mut state, config) = with_bar(&fake, &bar);
-    trip(&fake, (&mut state, &config));
+    trip((&mut state, &config));
     let margin = MarginOffset::new(5);
     let axes = AxisMargins::new(margin, margin);
     let edited = bar.with_margin(MarginConfig::new(axes, axes));
     let edited_config = Config::default().with_bars(BarsConfig::new(vec![edited]));
-    pass(
-        &fake,
-        (&mut state, &edited_config),
-        Some(Size::new(1000, 40)),
-    );
+    pass((&mut state, &edited_config), Some(Size::new(1000, 40)));
     assert_eq!(state.bars[0].geometry.rest_margin(), [5; 4]);
     assert_eq!(state.bars[0].geometry.requested_size().height(), 40);
 }
@@ -295,10 +286,10 @@ fn an_output_change_after_the_bound_is_applied_at_once() {
     let fake = Fake::new();
     let bar = auto_bar(Edge::Top).with_length(BarLength::Percent(50.0));
     let (mut state, config) = with_bar(&fake, &bar);
-    trip(&fake, (&mut state, &config));
+    trip((&mut state, &config));
     assert_eq!(state.bars[0].geometry.requested_size().width(), 500);
     state.outputs[0].extent.set_logical(Size::new(2000, 800));
-    pass(&fake, (&mut state, &config), Some(Size::new(1000, 40)));
+    pass((&mut state, &config), Some(Size::new(1000, 40)));
     assert_eq!(state.bars[0].geometry.requested_size(), Size::new(1000, 40));
 }
 
@@ -307,10 +298,10 @@ fn an_output_change_after_the_bound_is_applied_at_once() {
 fn showing_a_bar_after_the_bound_applies_its_size_at_once() {
     let fake = Fake::new();
     let (mut state, config) = with_bar(&fake, &auto_bar(Edge::Top));
-    trip(&fake, (&mut state, &config));
+    trip((&mut state, &config));
     state.bars[0].visibility = Visibility::Hidden;
-    pass(&fake, (&mut state, &config), Some(Size::new(1000, 40)));
+    pass((&mut state, &config), Some(Size::new(1000, 40)));
     state.bars[0].visibility = Visibility::Shown;
-    pass(&fake, (&mut state, &config), Some(Size::new(1000, 40)));
+    pass((&mut state, &config), Some(Size::new(1000, 40)));
     assert_eq!(state.bars[0].geometry.requested_size().height(), 40);
 }

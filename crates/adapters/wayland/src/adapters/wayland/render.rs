@@ -13,14 +13,12 @@ use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::{ChildBounds, ModuleId, MonitorId, SizeConstraint};
 use std::collections::HashMap;
 use tracing::{debug, info_span, warn};
-use wayland_client::QueueHandle;
 
 /// Each module's layout bounds, per monitor.
 type LayoutsByModule = HashMap<ModuleId, HashMap<MonitorId, ChildBounds>>;
 
 pub(super) fn render_outputs<Snd: LayoutSender>(
     state: &mut WaylandState,
-    queue_handle: &QueueHandle<WaylandState>,
     (read_model, layout_senders): (&AppReadModel, &HashMap<ModuleId, Snd>),
 ) {
     let span = info_span!("render_all_outputs");
@@ -31,7 +29,7 @@ pub(super) fn render_outputs<Snd: LayoutSender>(
         return;
     }
 
-    state.paint_bars(queue_handle, read_model);
+    state.prune_stale_children(read_model.module_ids());
     let inputs = RenderInputs {
         hub: &state.hub,
         read_model,
@@ -256,7 +254,7 @@ mod tests {
         read_model.set_module_ids(vec![root]);
         let senders = HashMap::from([(root, RecordingSender::default())]);
         fake.requests();
-        render_outputs(&mut state, &fake.queue_handle, (&read_model, &senders));
+        render_outputs(&mut state, (&read_model, &senders));
         let to_bar = fake
             .requests()
             .iter()
@@ -331,21 +329,20 @@ mod tests {
     /// The layouts the root module 1 receives from one render of `state`
     /// with `root` as the read model's root.
     fn root_layouts(
-        fake: &Fake,
         state: &mut WaylandState,
         root: Option<ModuleId>,
     ) -> Vec<HashMap<MonitorId, ChildBounds>> {
         let module = ModuleId::new(1);
         let read_model = AppReadModel::new(unfocused_config(), main_root(root));
         let senders = HashMap::from([(module, RecordingSender::default())]);
-        render_outputs(state, &fake.queue_handle, (&read_model, &senders));
+        render_outputs(state, (&read_model, &senders));
         senders[&module].sent.lock().unwrap().clone()
     }
 
     /// How many layouts the root module 1 receives from one render of
     /// `state` with `root` as the read model's root.
-    fn layouts_sent(fake: &Fake, state: &mut WaylandState, root: Option<ModuleId>) -> usize {
-        root_layouts(fake, state, root).len()
+    fn layouts_sent(state: &mut WaylandState, root: Option<ModuleId>) -> usize {
+        root_layouts(state, root).len()
     }
 
     /// The root's bounds on a `width`×`height` bar: the whole bar, pinned on
@@ -387,7 +384,7 @@ mod tests {
     fn no_bar_sends_no_layout() {
         let fake = Fake::new();
         let mut state = fake.state(Paint::Composite);
-        assert_eq!(layouts_sent(&fake, &mut state, Some(ModuleId::new(1))), 0);
+        assert_eq!(layouts_sent(&mut state, Some(ModuleId::new(1))), 0);
     }
 
     /// The focused monitor's bar takes the root height, any other bar the
@@ -400,7 +397,7 @@ mod tests {
         state.bars.push(wide_bar(&fake, "DP-1", 800));
         state.bars.push(wide_bar(&fake, "HDMI-A-1", 640));
         focus(&state, "DP-1");
-        let layouts = root_layouts(&fake, &mut state, Some(ModuleId::new(1)));
+        let layouts = root_layouts(&mut state, Some(ModuleId::new(1)));
         let geometries: Vec<BarGeometry> = state.bars.iter().map(|bar| bar.geometry).collect();
         assert_eq!(
             geometries,
@@ -426,7 +423,7 @@ mod tests {
         let layer_surface = id(&bar.layer_surface);
         state.bars.push(bar);
         fake.requests();
-        layouts_sent(&fake, &mut state, Some(ModuleId::new(1)));
+        layouts_sent(&mut state, Some(ModuleId::new(1)));
         assert_eq!(state.bars[0].geometry, geometry_of_height(30));
         let margins_set: Vec<[u32; 4]> = fake
             .requests()
@@ -461,7 +458,7 @@ mod tests {
         let module = ModuleId::new(1);
         let senders = HashMap::from([(module, RecordingSender::default())]);
         fake.requests();
-        render_outputs(&mut state, &fake.queue_handle, (&read_model, &senders));
+        render_outputs(&mut state, (&read_model, &senders));
         let anchors: Vec<u32> = fake
             .requests()
             .iter()
@@ -481,7 +478,7 @@ mod tests {
         let fake = Fake::new();
         let mut state = fake.state(Paint::Composite);
         state.bars.push(fake.bar("DP-1", 1));
-        assert_eq!(layouts_sent(&fake, &mut state, None), 0);
+        assert_eq!(layouts_sent(&mut state, None), 0);
         assert_eq!(state.bars[0].geometry, geometry_of_height(30));
     }
 
@@ -518,7 +515,7 @@ mod tests {
             (ModuleId::new(2), RecordingSender::default()),
         ]);
 
-        render_outputs(&mut state, &fake.queue_handle, (&read_model, &senders));
+        render_outputs(&mut state, (&read_model, &senders));
 
         let sent = |id: u32| senders[&ModuleId::new(id)].sent.lock().unwrap().clone();
         let on_dp1 = |width| HashMap::from([(MonitorId::new("DP-1"), full_bar_bounds(width, 7))]);
@@ -532,10 +529,10 @@ mod tests {
         let fake = Fake::new();
         let mut state = fake.state(Paint::Composite);
         state.bars.push(fake.bar("DP-1", 1));
-        layouts_sent(&fake, &mut state, Some(ModuleId::new(1)));
+        layouts_sent(&mut state, Some(ModuleId::new(1)));
         let layer_surface = id(&state.bars[0].layer_surface);
         fake.requests();
-        assert_eq!(layouts_sent(&fake, &mut state, Some(ModuleId::new(1))), 1);
+        assert_eq!(layouts_sent(&mut state, Some(ModuleId::new(1))), 1);
         let resized = fake
             .requests()
             .iter()
@@ -557,10 +554,10 @@ mod tests {
     }
 
     /// Renders `state` once against `config`, with `main` rooted at module 1.
-    fn render_with(fake: &Fake, state: &mut WaylandState, config: Config) {
+    fn render_with(state: &mut WaylandState, config: Config) {
         let read_model = AppReadModel::new(config, main_root(Some(ModuleId::new(1))));
         let senders = HashMap::from([(ModuleId::new(1), RecordingSender::default())]);
-        render_outputs(state, &fake.queue_handle, (&read_model, &senders));
+        render_outputs(state, (&read_model, &senders));
     }
 
     /// The thickness of each bar's geometry, in bar order.
@@ -577,7 +574,7 @@ mod tests {
         state.bars.push(fake.bar("DP-1", 1));
         state.bars.push(fake.bar("HDMI-A-1", 1));
 
-        render_with(&fake, &mut state, unfocused_config());
+        render_with(&mut state, unfocused_config());
 
         assert_eq!(
             geometries(&state),
@@ -595,14 +592,14 @@ mod tests {
         state.bars.push(wide_bar(&fake, "HDMI-A-1", 640));
 
         focus(&state, "DP-1");
-        render_with(&fake, &mut state, unfocused_config());
+        render_with(&mut state, unfocused_config());
         assert_eq!(
             geometries(&state),
             vec![geometry_of_height(30), geometry_of_height(20)]
         );
 
         focus(&state, "HDMI-A-1");
-        render_with(&fake, &mut state, unfocused_config());
+        render_with(&mut state, unfocused_config());
         assert_eq!(
             geometries(&state),
             vec![geometry_of_height(20), geometry_of_height(30)]
@@ -621,7 +618,6 @@ mod tests {
             .with_size(BarSize::Pixels(26));
 
         render_with(
-            &fake,
             &mut state,
             config_with_rules(vec![rule(&["eDP-1"], None, bottom)]),
         );
@@ -651,8 +647,8 @@ mod tests {
         let config = config_with_rules(vec![rule(&["DP-1"], None, overlay)]);
         fake.requests();
 
-        render_with(&fake, &mut state, config.clone());
-        render_with(&fake, &mut state, config);
+        render_with(&mut state, config.clone());
+        render_with(&mut state, config);
 
         let moves = fake
             .requests()
@@ -677,7 +673,7 @@ mod tests {
         let config = config_with_rules(vec![rule(&["DP-1"], None, overlay)]);
         fake.requests();
 
-        render_with(&fake, &mut state, config);
+        render_with(&mut state, config);
 
         let requests = fake.requests();
         let layers: Vec<(u32, u32)> = requests
@@ -710,8 +706,8 @@ mod tests {
         let config = Config::default().with_bars(BarsConfig::new(vec![bar]));
 
         let logs = cranky_test_utils::capture_logs(|| {
-            render_with(&fake, &mut state, config.clone());
-            render_with(&fake, &mut state, config.clone());
+            render_with(&mut state, config.clone());
+            render_with(&mut state, config.clone());
         });
 
         assert_eq!(logs.matches("rules 2 are skipped").count(), 1, "{logs}");

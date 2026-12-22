@@ -81,11 +81,6 @@ impl BarCanvas {
         }
     }
 
-    /// The root module's last frame.
-    pub(super) const fn root(&self) -> Option<&ModuleFrame> {
-        self.root.as_ref()
-    }
-
     /// Records `frame` as the root module's last.
     pub(super) fn set_root(&mut self, frame: ModuleFrame) {
         self.root = Some(frame);
@@ -104,12 +99,6 @@ impl BarCanvas {
     /// Forgets the blend: the next rebuild is whole and copies the whole bar twice.
     pub(super) fn forget_blend(&mut self) {
         self.blend = BarBlend::default();
-    }
-
-    /// Holds the modules in the form `paint` names from now on, empty, the blend forgotten.
-    pub(super) fn change_paint(&mut self, paint: Paint) {
-        self.children = Children::new(paint);
-        self.forget_blend();
     }
 
     /// Rebuilds `damage` of the blend of the root and the layers at `scale` and returns what the
