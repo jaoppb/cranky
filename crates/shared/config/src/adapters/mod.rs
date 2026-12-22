@@ -1,7 +1,7 @@
 //! Loads `config.toml` in the cranky config directory (or the bundled default when it is missing) and
 //! watches its directory, pushing every edit that parses into a config channel.
-mod deprecated;
 pub mod dto;
+mod removed_keys;
 mod unknown_keys;
 
 use crate::domain::{BarConfigError, Config};
@@ -102,7 +102,7 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
         Ok((config, keys.into_unknown()))
     }
 
-    /// Loads the configuration with every key that is unknown or deprecated, logging nothing.
+    /// Loads the configuration with every unknown key, logging nothing.
     fn load_with_keys(&self) -> Result<(Config, unknown_keys::Keys), ConfigAdapterError> {
         match &self.config_file {
             ConfigFile::Explicit(path) if !path.exists() => Err(ConfigAdapterError::NotFound {
@@ -146,8 +146,7 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
             unknown_keys::parse(content).map_err(|error| ConfigAdapterError::ConfigParseError {
                 reason: error.to_string(),
             })?;
-        let config = dto
-            .into_domain(self.validator.as_ref())
+        let config = resolve(dto, content, self.validator.as_ref())
             .map_err(|errors| ConfigAdapterError::InvalidBars { errors })?;
         Ok((config, keys))
     }
@@ -239,6 +238,22 @@ fn log_watcher_error(error: &notify::Error) {
     error!("Config watcher error: {error:?}");
 }
 
+/// The config `dto`, parsed from `content`, describes, or every error of it: the removed keys
+/// `content` still sets and the rules its bars break.
+fn resolve<V: FontValidatorPort>(
+    dto: dto::ConfigDto,
+    content: &str,
+    validator: &V,
+) -> Result<Config, Vec<BarConfigError>> {
+    let loaded = dto.into_domain(validator);
+    let mut errors = removed_keys::find(content);
+    if errors.is_empty() {
+        return loaded;
+    }
+    errors.extend(loaded.err().into_iter().flatten());
+    Err(errors)
+}
+
 /// Reads and parses the edited config file at `path`, logging why when it cannot; `None` when
 /// the file is gone, unreadable or not a valid config.
 fn read_updated_config<V: FontValidatorPort>(path: &Path, validator: &V) -> Option<Config> {
@@ -252,7 +267,7 @@ fn read_updated_config<V: FontValidatorPort>(path: &Path, validator: &V) -> Opti
         .inspect_err(|error| error!("Failed to parse updated config: {error}"))
         .ok()?;
     unknown_keys::warn_all(&keys, &path.display().to_string());
-    dto.into_domain(validator)
+    resolve(dto, &content, validator)
         .inspect_err(|errors| error!("Invalid updated config: {}", join_errors(errors)))
         .ok()
 }
@@ -645,39 +660,57 @@ mod tests {
     }
 
     #[test]
-    fn test_load_initial_warns_once_per_deprecated_popup_embed_and_still_loads() {
-        let path = fresh_config_path("deprecated_initial");
+    fn test_load_initial_refuses_a_popup_embed_along_with_the_errors_of_the_bars() {
+        let path = fresh_config_path("removed_initial");
         std::fs::write(
             &path,
-            "[popup]\nembed = \"subsurface\"\n[bar.main.popup]\nembed = \"composite\"\n",
+            "[popup]\nembed = \"subsurface\"\n[bar.main]\nsize = 0\n\
+             [bar.main.popup]\nembed = \"composite\"\n",
         )
         .unwrap();
-        let adapter = ConfigAdapter::with_path(path.clone(), MockValidator);
+        let adapter = ConfigAdapter::with_path(path, MockValidator);
 
-        let mut loaded = None;
-        let logs = cranky_test_utils::capture_logs(|| loaded = Some(adapter.load_initial()));
+        let error = adapter.load_initial().unwrap_err();
 
-        let config = loaded.unwrap().unwrap();
-        assert_eq!(config.popup().paint(), crate::domain::Paint::Subsurface);
-        assert_eq!(logs.matches("is deprecated").count(), 2, "{logs}");
-        assert!(logs.contains("`popup.embed`"), "{logs}");
-        assert!(logs.contains("`bar.main.popup.embed`"), "{logs}");
-        assert!(logs.contains("use `paint`"), "{logs}");
-        assert!(logs.contains("v0.21.0"), "{logs}");
-        assert!(logs.contains(&path.display().to_string()), "{logs}");
+        let ConfigAdapterError::InvalidBars { errors } = error else {
+            panic!("{error}");
+        };
+        assert_eq!(errors.len(), 3, "{errors:?}");
+        let message = join_errors(&errors);
+        assert!(message.contains("`popup.embed`"), "{message}");
+        assert!(message.contains("`bar.main.popup.embed`"), "{message}");
+        assert!(message.contains("cranky config migrate"), "{message}");
     }
 
     #[test]
-    fn test_a_reload_warns_about_a_deprecated_embed_again() {
-        let path = fresh_config_path("deprecated_reload");
+    fn test_a_reload_refuses_a_popup_embed_without_calling_it_unknown() {
+        let path = fresh_config_path("removed_reload");
         std::fs::write(&path, "[popup]\nembed = \"composite\"\n").unwrap();
 
+        let mut updated = None;
         let logs = cranky_test_utils::capture_logs(|| {
-            read_updated_config(&path, &MockValidator);
-            read_updated_config(&path, &MockValidator);
+            updated = read_updated_config(&path, &MockValidator);
         });
 
-        assert_eq!(logs.matches("is deprecated").count(), 2, "{logs}");
+        assert!(updated.is_none());
+        assert!(logs.contains("`popup.embed` is no longer read"), "{logs}");
+        assert!(!logs.contains("Unknown key"), "{logs}");
+    }
+
+    #[test]
+    fn test_embed_in_module_options_still_loads() {
+        let path = fresh_config_path("module_embed");
+        std::fs::write(
+            &path,
+            "[modules.clock]\nembed = 1\n[bar.main.options]\nembed = 2\n\
+             [bar.main.modules.clock]\nembed = 3\n",
+        )
+        .unwrap();
+        let adapter = ConfigAdapter::with_path(path, MockValidator);
+
+        let loaded = adapter.load_initial();
+
+        assert!(loaded.is_ok(), "{loaded:?}");
     }
 
     #[test]
@@ -690,7 +723,7 @@ mod tests {
             adapter.load_initial().unwrap();
         });
 
-        assert!(!logs.contains("deprecated"), "{logs}");
+        assert!(!logs.contains("WARN"), "{logs}");
     }
 
     #[test]

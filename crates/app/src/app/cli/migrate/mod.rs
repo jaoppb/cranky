@@ -1,5 +1,5 @@
-//! `config migrate`: rewrites the deprecated `[root]` table of the config file as `[bar.main]` and
-//! the popup's deprecated `embed` key as `paint`, keeping its comments and the order of its keys.
+//! `config migrate`: rewrites the removed `[root]` table of the config file as `[bar.main]` and
+//! the popup's removed `embed` key as `paint`, keeping its comments and the order of its keys.
 //!
 //! The command reads the file `--config` or `CRANKY_CONFIG` names, needs no Wayland session and no
 //! running bar, and prints the migrated text, or with `--write` saves a backup and replaces the

@@ -74,7 +74,7 @@ easing = "ease_out"
 
 - **`options`** go to the bar's root module. For the built-in `bar` module they are the `left`, `center` and `right` slot lists.
 - **`modules.<module>`** holds the options of one module as placed in this bar. It is merged, key by key, over the global `[modules.<module>]`, so a bar overrides only what it names. Every bar has its own instance of each module it places (one per bar and module, serving all of that bar's outputs), so a clock in two bars is two actors. `cranky module instances` lists them.
-- **`popup`** overrides `offset` and `paint` of the global `[popup]` for this bar. `paint` takes `"composite"` (the default) or `"subsurface"`, as on a bar, for the modules a popup embeds. `embed` is the deprecated name of `paint` in `[popup]`, `[bar.<name>.popup]` and the popup of a rule: it is still read, with a warning naming the file and the key, until v0.21.0 removes it; setting both `embed` and `paint` in one table is a config error. `cranky config migrate` renames it. Popups and tooltips open away from the bar's edge, and `[popup].offset` is the gap from that edge. `behavior` stays global.
+- **`popup`** overrides `offset` and `paint` of the global `[popup]` for this bar. `paint` takes `"composite"` (the default) or `"subsurface"`, as on a bar, for the modules a popup embeds. `embed`, the name `paint` had before 0.20.0, is no longer read: a `[popup]`, `[bar.<name>.popup]` or rule popup table that sets it fails to load, with an error naming the table (rules counted from 0, as in `bar.main.rule[0].popup`), and `cranky config migrate` renames it. A config that fails to load on a reload keeps the previous bars. Popups and tooltips open away from the bar's edge, and `[popup].offset` is the gap from that edge. `behavior` stays global.
 - **`animation`** overrides the global `[animation]`. See [Animation](#animation).
 
 ### Rules by monitor and focus
@@ -382,7 +382,7 @@ cranky config migrate            # print the migrated config
 cranky config migrate --write    # replace the file
 ```
 
-`--write` saves `<config>.bak` first and replaces the file atomically (`--force` overwrites an older backup). Comments and the order of the other keys are kept. It fails and writes nothing for a file that is not TOML, one that has both `[root]` and `[bar.*]` (it cannot tell which one wins), or a result that would not resolve to the same bars and popup. It also renames the popup's deprecated `embed` key to `paint` (in `[popup]`, `[bar.<name>.popup]` and the popup of a rule, in any form the table is written), and refuses a popup table that sets both. A config with no `[root]` and no popup `embed` is left alone.
+`--write` saves `<config>.bak` first and replaces the file atomically (`--force` overwrites an older backup). Comments and the order of the other keys are kept. It fails and writes nothing for a file that is not TOML, one that has both `[root]` and `[bar.*]` (it cannot tell which one wins), or a result that would not resolve to the same bars and popup. It also renames the popup's removed `embed` key to `paint` (in `[popup]`, `[bar.<name>.popup]` and the popup of a rule, in any form the table is written), and refuses a popup table that sets both. A config with no `[root]` and no popup `embed` is left alone.
 
 The `.bak` file is the way back: an older cranky ignores `[bar.*]` and so would draw no bar of yours, so to return to it, restore `<config>.bak`.
 

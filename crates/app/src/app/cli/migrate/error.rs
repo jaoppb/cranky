@@ -28,7 +28,7 @@ pub enum MigrateError {
     /// The file has both `[root]` and `[bar.*]`, so there is no telling which one wins.
     #[error("The config has both [root] and [bar.*]: remove one before migrating")]
     RootWithBars,
-    /// A popup table sets both `paint` and its deprecated name `embed`.
+    /// A popup table sets both `paint` and its removed name `embed`.
     #[error("{0} sets both `paint` and `embed`: remove `embed` before migrating")]
     PaintAndEmbed(String),
     /// The file does not load as it is, so there is nothing to compare the migration with.

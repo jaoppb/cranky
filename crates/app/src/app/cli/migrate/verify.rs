@@ -1,9 +1,10 @@
 //! The check that a migration changed nothing: the migrated text is loaded as the bar loads it, and
 //! must resolve to the bars and the popup the original described.
 //!
-//! The loader no longer reads `[root]`, so the original is read here by a small private shape of
-//! the keys `[root]` had, turned into the `[bar.main]` table they stood for, and loaded the same
-//! way. Nothing else reads `[root]`. The deprecated popup `embed` is still read by the loader.
+//! The loader reads neither `[root]` nor the popup's `embed`, so the original is read here on its
+//! own: `[root]` by a small private shape of the keys it had, turned into the `[bar.main]` table
+//! they stood for, and every popup `embed` as the `paint` it meant. It is then loaded the same way,
+//! without using the rewrite it checks.
 
 use super::error::MigrateError;
 use cranky_config::adapters::dto::ConfigDto;
@@ -122,10 +123,47 @@ fn resolved_before(original: &str) -> Result<Resolved, String> {
         let legacy: Legacy = toml::from_str(original).map_err(|error| error.to_string())?;
         document.insert("bar".into(), legacy.into_bar());
     }
+    paint_popups(&mut document);
     let dto = Value::Table(document)
         .try_into::<ConfigDto>()
         .map_err(|error| error.to_string());
     resolved(dto)
+}
+
+/// Reads the `embed` of every popup table of `document` as its `paint`.
+fn paint_popups(document: &mut Table) {
+    paint_popup(document.get_mut("popup"));
+    let Some(Value::Table(bars)) = document.get_mut("bar") else {
+        return;
+    };
+    for (_, bar) in bars.iter_mut() {
+        paint_bar_popups(bar);
+    }
+}
+
+/// Reads the `embed` of the popup of `bar` and of the popup of each of its rules.
+fn paint_bar_popups(bar: &mut Value) {
+    paint_popup(bar.get_mut("popup"));
+    let Some(Value::Array(rules)) = bar.get_mut("rule") else {
+        return;
+    };
+    for rule in rules {
+        paint_popup(rule.get_mut("popup"));
+    }
+}
+
+/// Moves the `embed` of the popup table `popup` to `paint`, when it sets one.
+fn paint_popup(popup: Option<&mut Value>) {
+    if let Some(popup) = popup.and_then(Value::as_table_mut) {
+        move_embed(popup);
+    }
+}
+
+/// Moves `embed` of `popup` to `paint`.
+fn move_embed(popup: &mut Table) {
+    if let Some(paint) = popup.remove("embed") {
+        popup.insert("paint".to_owned(), paint);
+    }
 }
 
 /// What `migrated` resolves to.

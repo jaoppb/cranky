@@ -108,13 +108,19 @@ pub enum BarConfigError {
         /// The bar.
         bar: String,
     },
-    /// A popup table sets both `paint` and its deprecated name `embed`.
-    #[error("{table} sets both `paint` and `embed`: `embed` is deprecated, keep only `paint`")]
-    PopupPaintAndEmbed {
-        /// The table, `[popup]` or the popup table of a bar.
+    /// A popup table sets `embed`, the removed name of `paint`.
+    #[error("`{table}.embed` is no longer read: use `paint`; `cranky config migrate` rewrites it")]
+    PopupEmbedRemoved {
+        /// The table, as a dotted path with the rules counted from 0.
         table: String,
     },
-    /// `[bar.<name>.popup]` has a key other than `offset`, `paint` or `embed`, or a value of the wrong kind.
+    /// A popup table sets the removed `embed` beside `paint`, which `config migrate` refuses.
+    #[error("`{table}.embed` is no longer read: remove it, `paint` is already set")]
+    PopupEmbedBesidePaint {
+        /// The table, as a dotted path with the rules counted from 0.
+        table: String,
+    },
+    /// `[bar.<name>.popup]` has a key other than `offset` or `paint`, or a value of the wrong kind.
     #[error("bar \"{bar}\": invalid popup table: {reason}")]
     InvalidPopup {
         /// The bar.

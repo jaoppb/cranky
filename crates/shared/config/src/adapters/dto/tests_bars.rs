@@ -476,7 +476,6 @@ fn test_no_key_of_a_bar_is_logged_as_having_no_effect() {
     });
 
     assert!(!logs.contains("no effect"), "{logs}");
-    assert!(!logs.contains("deprecated"), "{logs}");
 }
 
 #[test]
@@ -490,7 +489,7 @@ fn test_no_bar_is_logged_as_not_drawn() {
 
 #[test]
 fn test_a_bar_popup_table_sets_only_what_it_names() {
-    let config = load("[bar.main.popup]\nembed = \"subsurface\"\n").unwrap();
+    let config = load("[bar.main.popup]\npaint = \"subsurface\"\n").unwrap();
     let popup = config.bars().running().popup();
     assert_eq!(
         (popup.offset(), popup.paint()),
@@ -499,48 +498,6 @@ fn test_a_bar_popup_table_sets_only_what_it_names() {
 
     let none = default_bar();
     assert_eq!((none.popup().offset(), none.popup().paint()), (None, None));
-}
-
-#[test]
-fn test_paint_in_a_bar_popup_table_means_what_embed_did() {
-    let paint = load("[bar.main.popup]\npaint = \"subsurface\"\n").unwrap();
-    let embed = load("[bar.main.popup]\nembed = \"subsurface\"\n").unwrap();
-
-    assert_eq!(
-        paint.bars().running().popup().paint(),
-        Some(Paint::Subsurface)
-    );
-    assert_eq!(
-        embed.bars().running().popup(),
-        paint.bars().running().popup()
-    );
-}
-
-#[test]
-fn test_paint_and_embed_in_one_popup_table_is_an_error_naming_the_table() {
-    let global = errors_of("[popup]\npaint = \"composite\"\nembed = \"composite\"\n");
-    let bar = errors_of("[bar.side.popup]\npaint = \"composite\"\nembed = \"subsurface\"\n");
-    let rule = errors_of(
-        "[[bar.side.rule]]\nmonitors = [\"DP-1\"]\n\
-         popup = { paint = \"composite\", embed = \"composite\" }\n",
-    );
-
-    let table = |name: &str| BarConfigError::PopupPaintAndEmbed { table: name.into() };
-    assert_eq!(global, [table("[popup]")]);
-    assert_eq!(bar, [table("the popup table of bar \"side\"")]);
-    assert_eq!(rule, [table("the popup table of bar \"side\"")]);
-    assert_eq!(
-        global[0].to_string(),
-        "[popup] sets both `paint` and `embed`: `embed` is deprecated, keep only `paint`"
-    );
-}
-
-#[test]
-fn test_a_popup_conflict_is_reported_with_the_errors_of_the_bars() {
-    let errors =
-        errors_of("[popup]\npaint = \"composite\"\nembed = \"composite\"\n[bar.main]\nsize = 0\n");
-
-    assert!(errors.len() >= 2, "{errors:?}");
 }
 
 #[test]
@@ -559,7 +516,7 @@ fn test_behavior_under_a_bar_popup_table_is_an_error_naming_the_bar() {
 
 #[test]
 fn test_an_unknown_or_ill_typed_key_in_a_bar_popup_table_is_an_error() {
-    for table in ["margin = 4", "embed = \"floating\"", "offset = \"far\""] {
+    for table in ["margin = 4", "paint = \"floating\"", "offset = \"far\""] {
         let errors = errors_of(&format!("[bar.main.popup]\n{table}\n"));
         assert!(
             matches!(errors.as_slice(), [BarConfigError::InvalidPopup { bar, .. }] if bar == "main"),
@@ -611,10 +568,10 @@ fn test_an_unknown_paint_is_an_error_that_lists_both_values() {
 }
 
 #[test]
-fn test_the_paint_of_a_bar_and_the_embed_of_its_popup_are_independent() {
+fn test_the_paint_of_a_bar_and_the_paint_of_its_popup_are_independent() {
     let config = load(
-        "[bar.main]\npaint = \"subsurface\"\n[popup]\nembed = \"composite\"\n\
-         [bar.other]\n[bar.other.popup]\nembed = \"subsurface\"\n",
+        "[bar.main]\npaint = \"subsurface\"\n[popup]\npaint = \"composite\"\n\
+         [bar.other]\n[bar.other.popup]\npaint = \"subsurface\"\n",
     )
     .unwrap();
 

@@ -472,6 +472,44 @@ fn test_verify_refuses_a_migration_that_changes_the_popup() {
     assert!(matches!(error, MigrateError::Mismatch(_)), "{error}");
 }
 
+/// A value of each popup table of the migrated [`EMBEDDED`], and another value for it.
+const POPUP_PAINT_CHANGES: [(&str, &str); 4] = [
+    (
+        "paint = \"subsurface\"  # for",
+        "paint = \"composite\"  # for",
+    ),
+    (
+        "paint = \"composite\"\noffset",
+        "paint = \"subsurface\"\noffset",
+    ),
+    (
+        "popup = { paint = \"subsurface\"",
+        "popup = { paint = \"composite\"",
+    ),
+    (
+        "popup.paint = \"composite\"",
+        "popup.paint = \"subsurface\"",
+    ),
+];
+
+#[test]
+fn test_verify_reads_the_embed_of_every_popup_table_itself() {
+    let migrated = EMBEDDED.replace("embed = ", "paint = ");
+    super::verify::same_config(EMBEDDED, &migrated).unwrap();
+
+    for (written, changed) in POPUP_PAINT_CHANGES {
+        assert!(migrated.contains(written), "{written}");
+        let changed = migrated.replace(written, changed);
+
+        let error = super::verify::same_config(EMBEDDED, &changed).unwrap_err();
+
+        assert!(
+            matches!(error, MigrateError::Mismatch(_)),
+            "{error}: {changed}"
+        );
+    }
+}
+
 #[test]
 fn test_embed_in_the_popup_of_a_rule_written_as_an_inline_array_is_renamed() {
     let home = TestHome::new("migrate-embed-inline-rules");

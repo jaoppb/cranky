@@ -3,17 +3,14 @@
 //!
 //! Tables that are open by design (module options)
 //! are flattened into maps, which consume every key they hold, so they report nothing.
-use super::deprecated::{self, Deprecated};
 use crate::adapters::dto::ConfigDto;
 use std::cell::RefCell;
 use tracing::warn;
 
-/// The keys of a document that are not read as written: the ones the schema does not know, and the
-/// ones it still reads under a deprecated name.
+/// The keys of a document that the schema does not know.
 #[derive(Debug, Default)]
 pub(super) struct Keys {
     unknown: Vec<String>,
-    deprecated: Vec<Deprecated>,
 }
 
 impl Keys {
@@ -24,8 +21,7 @@ impl Keys {
 }
 
 /// Parses `content` as a config document and returns it with the full path of every key it
-/// holds that the schema does not know (for example `metrics.cpu_mode`), sorted, and every
-/// deprecated key it still sets.
+/// holds that the schema does not know (for example `metrics.cpu_mode`), sorted.
 ///
 /// # Errors
 ///
@@ -38,14 +34,7 @@ pub(super) fn parse(content: &str) -> Result<(ConfigDto, Keys), toml::de::Error>
     })?;
     let mut unknown = unknown.into_inner();
     unknown.sort();
-    let deprecated = deprecated::find(content);
-    Ok((
-        dto,
-        Keys {
-            unknown,
-            deprecated,
-        },
-    ))
+    Ok((dto, Keys { unknown }))
 }
 
 /// `path` without the `?` segments `serde_ignored` puts where a table went through a flattened
@@ -57,14 +46,10 @@ fn readable(path: &str) -> String {
         .join(".")
 }
 
-/// Logs a warning for each unknown and each deprecated key of `keys`, naming the file it was
-/// found in.
+/// Logs a warning for each unknown key of `keys`, naming the file it was found in.
 pub(super) fn warn_all(keys: &Keys, source: &str) {
     for key in &keys.unknown {
         log_unknown_key(key, source);
-    }
-    for key in &keys.deprecated {
-        deprecated::log(key, source);
     }
 }
 
