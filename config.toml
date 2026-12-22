@@ -182,4 +182,12 @@ show_percentage = true
 step = 5
 show_percentage = true
 
+# The volume of the default output (`device = "source"` for the input), from PulseAudio or
+# pipewire-pulse; scrolling over the bar item steps it by `step` percent, `-` and `+` step on a left
+# click, and a left click elsewhere toggles mute
+[modules.volume]
+device = "sink"
+step = 5
+show_percentage = true
+
 
