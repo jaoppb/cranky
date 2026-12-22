@@ -143,8 +143,9 @@ allow = ["actions/*", "nixbuild/nix-quick-install-action", "nix-community/cache-
 source = "builtin:cargo"
 
 # The bump commit holds Cargo.toml, Cargo.lock and the changelog; the verify command runs the
-# gate on it. The Arch PKGBUILDs are not touched: `tools release arch update` needs the published
-# release for the checksums, and the release workflow writes them (`tools release arch publish`).
+# gate on it. A final bump also writes `pkgver` and `pkgrel` of the declared release PKGBUILDs;
+# the checksums are not touched: `tools release arch update` needs the published release for
+# them, and the release workflow writes them (`tools release arch publish`).
 [release.bump]
 title = "chore(release): bump version to {version} (#{issue})"
 verify = ["just check"]
