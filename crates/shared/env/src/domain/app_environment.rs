@@ -1,7 +1,7 @@
 //! The environment the app runs in, bundled once at startup.
 use super::{
-    AssetsDir, ConfigFile, CrankyConfigDir, HyprlandInstanceSignature, InstanceName, RustLog,
-    XdgRuntimeDir, XdgStateHome,
+    AssetsDir, ConfigFile, CrankyConfigDir, HyprlandInstanceSignature, InstanceName,
+    PulseEnvironment, RustLog, XdgRuntimeDir, XdgStateHome,
 };
 use std::path::PathBuf;
 
@@ -51,6 +51,7 @@ pub struct AppEnvironment {
     config_file: Option<PathBuf>,
     assets_dir: Option<AssetsDir>,
     instance: Option<InstanceName>,
+    pulse: PulseEnvironment,
 }
 
 impl AppEnvironment {
@@ -68,6 +69,7 @@ impl AppEnvironment {
             config_file: None,
             assets_dir: None,
             instance: None,
+            pulse: PulseEnvironment::empty(),
         }
     }
 
@@ -91,6 +93,19 @@ impl AppEnvironment {
     pub fn with_instance(mut self, instance: InstanceName) -> Self {
         self.instance = Some(instance);
         self
+    }
+
+    /// Sets what the audio adapter needs to find a Pulse server.
+    #[must_use]
+    pub fn with_pulse(mut self, pulse: PulseEnvironment) -> Self {
+        self.pulse = pulse;
+        self
+    }
+
+    /// Where a Pulse server and its cookie are looked for.
+    #[must_use]
+    pub const fn pulse(&self) -> &PulseEnvironment {
+        &self.pulse
     }
 
     /// The configuration file to load: the explicit one when given, else `config.toml` in the

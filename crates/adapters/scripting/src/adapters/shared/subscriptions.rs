@@ -19,6 +19,7 @@ pub(in crate::adapters) fn signal_kind_named(name: &str) -> Option<SignalKind> {
         "mpris" => Some(SignalKind::Mpris),
         "battery" => Some(SignalKind::Battery),
         "brightness" => Some(SignalKind::Brightness),
+        "audio" => Some(SignalKind::Audio),
         "bars" => Some(SignalKind::Bars),
         _ => None,
     }

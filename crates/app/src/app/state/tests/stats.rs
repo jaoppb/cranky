@@ -268,6 +268,7 @@ fn test_every_signal_has_its_own_lower_case_name() {
         (SignalKind::Mpris, "mpris"),
         (SignalKind::Battery, "battery"),
         (SignalKind::Brightness, "brightness"),
+        (SignalKind::Audio, "audio"),
         (SignalKind::Bars, "bars"),
     ];
     for (signal, name) in names {

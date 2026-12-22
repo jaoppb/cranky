@@ -2,13 +2,14 @@ use cranky_config::domain::MetricsConfig;
 use cranky_dbus::ports::DbusConnectionPort;
 use cranky_env::domain::AppEnvironment;
 use cranky_events::signals::{SignalHub, SignalKind};
+use cranky_events::state::audio::AudioState;
 use cranky_metrics::adapters::SysinfoAdapter;
 use cranky_workspaces::adapters::hyprland::HyprlandAdapter;
 use std::collections::HashSet;
 use std::sync::Arc;
 use tracing::Instrument;
 
-/// Starts secondary adapters (Mpris, Battery, Brightness, Metrics, Hyprland, Time) on demand
+/// Starts secondary adapters (Mpris, Battery, Brightness, Audio, Metrics, Hyprland, Time) on demand
 /// instead of only once at boot, so a module spawned mid-session gets its
 /// signal source without a restart.
 ///
@@ -27,6 +28,9 @@ pub(super) struct AdapterSupervisor {
     started: HashSet<SignalKind>,
     /// The running metrics sampler, aborted once no module subscribes to metrics.
     metrics_task: Option<tokio::task::JoinHandle<()>>,
+    /// The running audio service, aborted once no module subscribes to audio. One that ended by
+    /// itself stays here, so `ensure` does not restart it on every render.
+    audio_task: Option<tokio::task::JoinHandle<()>>,
 }
 
 impl AdapterSupervisor {
@@ -44,6 +48,7 @@ impl AdapterSupervisor {
             dbus_conn,
             started: HashSet::new(),
             metrics_task: None,
+            audio_task: None,
         }
     }
 
@@ -69,7 +74,8 @@ impl AdapterSupervisor {
     /// every render (see `SPEC.md`'s Risks: a signal whose adapter refuses
     /// to start leaves its subscriber silently blank).
     ///
-    /// A metrics sampler that has ended, or was stopped by `release_unused`, is started again.
+    /// A metrics sampler that has ended, and an adapter `release_unused` stopped, is started
+    /// again.
     pub(crate) async fn ensure(&mut self, kind: SignalKind) {
         self.forget_ended_metrics();
         if !self.started.insert(kind) {
@@ -80,6 +86,7 @@ impl AdapterSupervisor {
             SignalKind::Mpris => self.start_mpris().await,
             SignalKind::Battery => self.start_battery().await,
             SignalKind::Brightness => self.start_brightness(),
+            SignalKind::Audio => self.start_audio(),
             SignalKind::Metrics => self.start_metrics(),
             SignalKind::Hyprland => self.spawn_hyprland(),
             SignalKind::Time => self.spawn_time(),
@@ -135,15 +142,42 @@ impl AdapterSupervisor {
         });
     }
 
+    /// Starts the audio service on the Pulse server the environment names.
+    fn start_audio(&mut self) {
+        use cranky_audio::adapters::{AudioService, PulseServer};
+        let server = PulseServer::new(
+            self.app_env.pulse(),
+            self.app_env.xdg_runtime_dir().as_path(),
+        );
+        let service = AudioService::new(Box::new(server), &self.hub);
+        self.audio_task = Some(tokio::spawn(service.run()));
+    }
+
     /// Stops the adapters whose signal no loaded module subscribes to any more, so a later
-    /// `ensure` starts them again. Only the metrics sampler is stopped this way.
+    /// `ensure` starts them again. Only the metrics sampler and the audio service are stopped
+    /// this way.
     pub(crate) fn release_unused(&mut self, active: &HashSet<SignalKind>) {
-        if active.contains(&SignalKind::Metrics) {
-            return;
+        if !active.contains(&SignalKind::Metrics) {
+            self.stop_metrics();
         }
+        if !active.contains(&SignalKind::Audio) {
+            self.stop_audio();
+        }
+    }
+
+    fn stop_metrics(&mut self) {
         if let Some(task) = self.metrics_task.take() {
             task.abort();
             self.started.remove(&SignalKind::Metrics);
+        }
+    }
+
+    /// Aborts the audio service, which closes its connection, and resets the state it published.
+    fn stop_audio(&mut self) {
+        if let Some(task) = self.audio_task.take() {
+            task.abort();
+            self.started.remove(&SignalKind::Audio);
+            self.hub.audio_tx().send_replace(AudioState::default());
         }
     }
 
@@ -287,6 +321,76 @@ mod tests {
             assert_eq!(alive_tasks().checked_sub(before), Some(2), "time");
             supervisor.ensure(SignalKind::Hyprland).await;
             assert_eq!(alive_tasks().checked_sub(before), Some(3), "hyprland");
+        });
+    }
+
+    /// A supervisor whose audio service finds no server, under a home of its own.
+    fn audio_supervisor(
+        home: &cranky_test_utils::TestHome,
+        hub: &Arc<SignalHub>,
+    ) -> AdapterSupervisor {
+        AdapterSupervisor::new(hub.clone(), home.env(), Arc::new(DisconnectedBus))
+    }
+
+    #[test]
+    fn test_ensure_audio_starts_one_service() {
+        cranky_test_utils::block_on(async {
+            let home = cranky_test_utils::TestHome::new("supervisor-audio");
+            let hub = Arc::new(SignalHub::new(Config::default()));
+            let mut supervisor = audio_supervisor(&home, &hub);
+            let before = alive_tasks();
+            supervisor.ensure(SignalKind::Audio).await;
+            supervisor.ensure(SignalKind::Audio).await;
+            assert_eq!(alive_tasks().checked_sub(before), Some(1));
+        });
+    }
+
+    /// Once no module subscribes to audio, the service is stopped and its state reset, and a
+    /// later `ensure` starts a fresh one.
+    #[test]
+    fn test_release_unused_stops_audio_resets_its_state_and_ensure_restarts_it() {
+        cranky_test_utils::block_on(async {
+            let home = cranky_test_utils::TestHome::new("supervisor-release");
+            let hub = Arc::new(SignalHub::new(Config::default()));
+            let mut supervisor = audio_supervisor(&home, &hub);
+            let before = alive_tasks();
+            supervisor.ensure(SignalKind::Audio).await;
+            hub.audio_tx()
+                .send_replace(AudioState::connected(None, None));
+
+            supervisor.release_unused(&HashSet::new());
+            assert_eq!(*hub.audio_rx().borrow(), AudioState::default());
+            tokio::task::yield_now().await;
+            assert_eq!(alive_tasks(), before, "stopped");
+
+            supervisor.ensure(SignalKind::Audio).await;
+            assert_eq!(alive_tasks().checked_sub(before), Some(1), "restarted");
+        });
+    }
+
+    /// Starts the sampler and the audio service, releases all but `active`, and returns which
+    /// of the two are still counted as started.
+    async fn started_after_releasing(active: SignalKind) -> [bool; 2] {
+        let home = cranky_test_utils::TestHome::new("supervisor-one");
+        let hub = Arc::new(SignalHub::new(Config::default()));
+        let mut supervisor = audio_supervisor(&home, &hub);
+        supervisor.ensure(SignalKind::Metrics).await;
+        supervisor.ensure(SignalKind::Audio).await;
+        supervisor.release_unused(&HashSet::from([active]));
+        [SignalKind::Metrics, SignalKind::Audio].map(|kind| supervisor.has_started(kind))
+    }
+
+    #[test]
+    fn test_release_unused_stops_only_the_unsubscribed_one() {
+        cranky_test_utils::block_on(async {
+            assert_eq!(
+                started_after_releasing(SignalKind::Audio).await,
+                [false, true]
+            );
+            assert_eq!(
+                started_after_releasing(SignalKind::Metrics).await,
+                [true, false]
+            );
         });
     }
 

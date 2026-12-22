@@ -1,16 +1,13 @@
-//! The `SignalHub`, the map types it broadcasts, the kinds of signal a module can subscribe to, and
-//! the streams that turn those kinds into something a module actor can await.
+//! The `SignalHub` and the map types it broadcasts.
 
 use std::collections::{HashMap, HashSet};
 
 use cranky_time::{Clock, LocalTime};
-use futures_util::StreamExt;
-use futures_util::stream::{BoxStream, SelectAll};
 use std::sync::Mutex;
 use tokio::sync::{mpsc, watch};
-use tokio_stream::wrappers::WatchStream;
 
 use crate::core::PointerRouter;
+use crate::state::audio::AudioState;
 use crate::state::battery::BatteryState;
 use crate::state::brightness::{BrightnessRequest, BrightnessState};
 use crate::state::metrics::MetricsState;
@@ -54,6 +51,7 @@ pub struct SignalHub {
         watch::Receiver<BrightnessState>,
     ),
     brightness_requests: BrightnessRequests,
+    audio: (watch::Sender<AudioState>, watch::Receiver<AudioState>),
     module_sizes: (
         watch::Sender<ModuleSizesMap>,
         watch::Receiver<ModuleSizesMap>,
@@ -91,6 +89,7 @@ impl SignalHub {
             battery: watch::channel(BatteryState::default()),
             brightness: watch::channel(BrightnessState::default()),
             brightness_requests: BrightnessRequests::new(),
+            audio: watch::channel(AudioState::default()),
             // Pointer interactions, each routed to the module it is for.
             pointer: PointerRouter::default(),
             // What module actors and the Wayland side report to each other, per monitor and site.
@@ -184,6 +183,18 @@ impl SignalHub {
     #[must_use]
     pub fn brightness_rx(&self) -> watch::Receiver<BrightnessState> {
         self.brightness.1.clone()
+    }
+
+    /// A sender that replaces the state of the default audio devices.
+    #[must_use]
+    pub fn audio_tx(&self) -> watch::Sender<AudioState> {
+        self.audio.0.clone()
+    }
+
+    /// A receiver that follows the state of the default audio devices.
+    #[must_use]
+    pub fn audio_rx(&self) -> watch::Receiver<AudioState> {
+        self.audio.1.clone()
     }
 
     /// Asks the brightness adapter to change the brightness of a monitor; the request is dropped
@@ -312,30 +323,6 @@ impl SignalHub {
     }
 }
 
-/// A state source a module can subscribe to in its `metadata()`; the module re-renders only when
-/// one of its sources changes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum SignalKind {
-    /// The local clock.
-    Time,
-    /// Hyprland workspaces, monitors and focus.
-    Hyprland,
-    /// Properties and signals from the `DBus` subscriptions scripts declare.
-    DBus,
-    /// Status notifier (tray) items.
-    Systray,
-    /// System metrics such as CPU, memory and disks.
-    Metrics,
-    /// Media players over MPRIS.
-    Mpris,
-    /// The batteries of the machine, over `UPower`.
-    Battery,
-    /// The brightness of the monitors that have a backlight.
-    Brightness,
-    /// Whether each bar is shown or hidden, per output; wakes on every change, whoever made it.
-    Bars,
-}
-
 /// The channel that carries the brightness requests from modules to the adapter, whose receiver
 /// is taken once.
 #[derive(Debug)]
@@ -351,41 +338,5 @@ impl BrightnessRequests {
             sender,
             receiver: Mutex::new(Some(receiver)),
         }
-    }
-}
-
-/// A stream that yields `kind` for the current value of `receiver` and for each change after it.
-fn changes_of<T>(receiver: watch::Receiver<T>, kind: SignalKind) -> BoxStream<'static, SignalKind>
-where
-    T: Clone + Send + Sync + 'static,
-{
-    WatchStream::new(receiver).map(move |_| kind).boxed()
-}
-
-impl SignalHub {
-    pub(crate) fn signal_to_stream(&self, kind: SignalKind) -> BoxStream<'static, SignalKind> {
-        match kind {
-            SignalKind::Time => changes_of(self.time_rx(), kind),
-            SignalKind::Hyprland => changes_of(self.hyprland_rx(), kind),
-            SignalKind::Systray => changes_of(self.systray_rx(), kind),
-            SignalKind::Metrics => changes_of(self.metrics_rx(), kind),
-            SignalKind::Mpris => changes_of(self.mpris_rx(), kind),
-            SignalKind::Battery => changes_of(self.battery_rx(), kind),
-            SignalKind::Brightness => changes_of(self.brightness_rx(), kind),
-            SignalKind::DBus => changes_of(self.dbus_rx(), kind),
-            SignalKind::Bars => changes_of(self.bars_rx(), kind),
-        }
-    }
-
-    /// One stream that yields the kind of each signal in `subs` whenever its state changes.
-    pub fn subscribe_streams(
-        &self,
-        subs: &[SignalKind],
-    ) -> SelectAll<BoxStream<'static, SignalKind>> {
-        let mut seen = HashSet::new();
-        subs.iter()
-            .filter(|kind| seen.insert(**kind))
-            .map(|kind| self.signal_to_stream(*kind))
-            .collect()
     }
 }

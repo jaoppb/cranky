@@ -654,6 +654,7 @@ dependencies = [
  "async-trait",
  "clap",
  "cranky-assets",
+ "cranky-audio",
  "cranky-battery",
  "cranky-brightness",
  "cranky-canvas",
@@ -709,6 +710,21 @@ dependencies = [
  "cranky-embedded",
  "cranky-env",
  "cranky-test-utils",
+]
+
+[[package]]
+name = "cranky-audio"
+version = "0.20.0"
+dependencies = [
+ "async-trait",
+ "cranky-config",
+ "cranky-env",
+ "cranky-events",
+ "cranky-test-utils",
+ "pulseaudio",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1286,6 +1302,17 @@ name = "endi"
 version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
+
+[[package]]
+name = "enum-primitive-derive"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ba7795da175654fe16979af73f81f26a8ea27638d8d9823d317016888a63dc4c"
+dependencies = [
+ "num-traits",
+ "quote",
+ "syn 2.0.119",
+]
 
 [[package]]
 name = "equator"
@@ -2966,6 +2993,22 @@ checksum = "4488a4a36b9a4ba6b9334a32a39971f77c1436ec82c38707bce707699cc3bbcb"
 dependencies = [
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "pulseaudio"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9ba79a4c6904c987cc31fa50e9b750539404511c2dbd9ce95e5e58444177a21e"
+dependencies = [
+ "bitflags 2.13.2",
+ "byteorder",
+ "enum-primitive-derive",
+ "futures",
+ "log",
+ "mio",
+ "num-traits",
+ "thiserror 1.0.69",
 ]
 
 [[package]]

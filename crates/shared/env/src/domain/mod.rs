@@ -5,11 +5,13 @@ mod app_environment;
 mod assets_dir;
 mod config_dir;
 mod instance;
+mod pulse;
 
 pub use app_environment::{AppEnvironment, BaseDirectories, XdgDirs};
 pub use assets_dir::{AssetsDir, AssetsDirError};
 pub use config_dir::{ConfigDirOrigin, ConfigFile, CrankyConfigDir};
 pub use instance::{InstanceName, InstanceNameError};
+pub use pulse::PulseEnvironment;
 
 /// The user's `$HOME`, root of the `~/.config` fallback.
 #[derive(Debug, Clone, PartialEq, Eq)]

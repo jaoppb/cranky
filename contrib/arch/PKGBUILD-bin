@@ -7,7 +7,8 @@ arch=('x86_64')
 url="https://github.com/jaoppb/cranky"
 license=('MIT')
 depends=('glibc' 'libgcc' 'libxkbcommon' 'fontconfig' 'dbus')
-optdepends=('uwsm: for systemd session management')
+optdepends=('uwsm: for systemd session management'
+            'pulse-native-provider: volume state for the audio signal')
 provides=("cranky=${pkgver}")
 conflicts=('cranky')
 # The release binary is already stripped, and no debug info ships.

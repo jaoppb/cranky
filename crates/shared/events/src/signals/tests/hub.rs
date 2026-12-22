@@ -7,8 +7,8 @@ mod tests {
     use futures_util::{FutureExt, StreamExt};
 
     use crate::core::{PointerEvent, SurfaceKind};
+    use crate::signals::SignalKind;
     use crate::signals::hub::SignalHub;
-    use crate::signals::hub::SignalKind;
     use crate::signals::hyprland::HyprlandState;
     use crate::state::metrics::MetricsState;
     use crate::state::systray::SystrayState;

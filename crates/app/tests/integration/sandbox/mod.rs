@@ -17,9 +17,11 @@ use tokio::process::Command;
 const DIR_PREFIX: &str = "cranky-integration-";
 
 /// Variables that would lead a process to the developer's own session.
-const SESSION_VARIABLES: [&str; 5] = [
+const SESSION_VARIABLES: [&str; 7] = [
     "DISPLAY",
     "HYPRLAND_INSTANCE_SIGNATURE",
+    "PULSE_COOKIE",
+    "PULSE_SERVER",
     "SWAYSOCK",
     "WAYLAND_DISPLAY",
     "WAYLAND_SOCKET",
