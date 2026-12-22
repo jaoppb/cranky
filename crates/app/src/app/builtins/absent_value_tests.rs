@@ -156,6 +156,17 @@ fn hub_with_brightness() -> SignalHub {
     hub
 }
 
+/// A hub whose default output is at 40 %.
+fn hub_with_audio() -> SignalHub {
+    use cranky_events::state::audio::{AudioDevice, AudioState, Mute};
+    let sink = AudioDevice::new(("alsa".into(), "Speakers".into()), 40, Mute::Unmuted);
+    let hub = SignalHub::new(Config::default());
+    hub.audio_tx()
+        .send(AudioState::connected(Some(sink), None))
+        .unwrap();
+    hub
+}
+
 /// A hub whose metrics are a sample at 50 % CPU with no processes.
 fn hub_with_metrics() -> SignalHub {
     use cranky_events::state::metrics::MetricsState;
@@ -173,12 +184,13 @@ fn hub_with_metrics() -> SignalHub {
 #[test]
 fn test_a_missing_signal_resets_the_widget_to_the_empty_state_in_both_engines() {
     let empty = SignalHub::new(Config::default());
-    let widgets: [(&str, SignalHub); 5] = [
+    let widgets: [(&str, SignalHub); 6] = [
         ("battery", hub_with_battery()),
         ("brightness", hub_with_brightness()),
         ("metrics_popup", hub_with_metrics()),
         ("metrics", hub_with_metrics()),
         ("metrics_card", hub_with_metrics()),
+        ("volume", hub_with_audio()),
     ];
     for (name, filled) in &widgets {
         let fresh_lua = tree_after(&[&empty], (name, "lua"));
@@ -202,6 +214,7 @@ fn test_a_widget_with_data_renders_differently_from_one_without() {
         ("metrics_popup", hub_with_metrics()),
         ("metrics", hub_with_metrics()),
         ("metrics_card", hub_with_metrics()),
+        ("volume", hub_with_audio()),
     ] {
         for engine in ["lua", "rhai"] {
             assert_ne!(
@@ -243,12 +256,13 @@ fn tree_after_unpublished_refresh(
 #[test]
 fn test_a_refresh_that_publishes_no_signal_leaves_the_widget_empty_in_both_engines() {
     let empty = SignalHub::new(Config::default());
-    let widgets: [(&str, SignalHub); 5] = [
+    let widgets: [(&str, SignalHub); 6] = [
         ("battery", hub_with_battery()),
         ("brightness", hub_with_brightness()),
         ("metrics_popup", hub_with_metrics()),
         ("metrics", hub_with_metrics()),
         ("metrics_card", hub_with_metrics()),
+        ("volume", hub_with_audio()),
     ];
     for (name, filled) in &widgets {
         let lua = tree_after_unpublished_refresh(filled, (name, "lua"));
@@ -325,12 +339,13 @@ fn assert_resets_after_losing_signal(key: (&str, &str, &str), filled: &SignalHub
 /// any data, in both engines: the Rhai widgets used to keep the previous value.
 #[test]
 fn test_a_signal_that_goes_absent_after_data_resets_the_widget_in_both_engines() {
-    let widgets: [(&str, &str, SignalHub); 5] = [
+    let widgets: [(&str, &str, SignalHub); 6] = [
         ("battery", "battery", hub_with_battery()),
         ("metrics_card", "metrics", hub_with_metrics()),
         ("brightness", "brightness", hub_with_brightness()),
         ("metrics_popup", "metrics", hub_with_metrics()),
         ("metrics", "metrics", hub_with_metrics()),
+        ("volume", "audio", hub_with_audio()),
     ];
     for (name, signal, filled) in &widgets {
         for engine in ["lua", "rhai"] {
