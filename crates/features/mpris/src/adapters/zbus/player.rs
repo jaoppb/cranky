@@ -170,12 +170,21 @@ fn apply_metadata(state: &mut PlayerState, props: &PropertiesMap) {
     state.set_track_id(track_id);
 }
 
+/// Records an [`Ability`] on a player.
+type AbilitySetter = fn(&mut PlayerState, Ability);
+
+/// Folds the `Can*` properties `props` carries into `state`.
 fn apply_capabilities(state: &mut PlayerState, props: &PropertiesMap) {
-    if let Some(DBusValue::Bool(able)) = props.get(&PropertyName::new("CanSeek")) {
-        state.set_can_seek(Ability::from(*able));
-    }
-    if let Some(DBusValue::Bool(able)) = props.get(&PropertyName::new("CanControl")) {
-        state.set_can_control(Ability::from(*able));
+    let capabilities: [(&str, AbilitySetter); 4] = [
+        ("CanSeek", PlayerState::set_can_seek),
+        ("CanControl", PlayerState::set_can_control),
+        ("CanGoNext", PlayerState::set_can_go_next),
+        ("CanGoPrevious", PlayerState::set_can_go_previous),
+    ];
+    for (name, record) in capabilities {
+        if let Some(DBusValue::Bool(able)) = props.get(&PropertyName::new(name)) {
+            record(state, Ability::from(*able));
+        }
     }
 }
 

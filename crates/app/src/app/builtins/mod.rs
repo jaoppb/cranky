@@ -248,6 +248,8 @@ mod metrics_popup_widget_tests;
 #[cfg(test)]
 mod metrics_widget_tests;
 #[cfg(test)]
+mod mpris_card_widget_tests;
+#[cfg(test)]
 mod mpris_popup_widget_tests;
 #[cfg(test)]
 mod mpris_widget_tests;
