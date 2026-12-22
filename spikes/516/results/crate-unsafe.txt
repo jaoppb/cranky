@@ -1,0 +1,2 @@
+~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pulseaudio-0.3.2/src/client/playback_source.rs:76:        let len = unsafe {
+~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pulseaudio-0.3.2/src/protocol/serde/props.rs:440:        unsafe { std::str::from_utf8_unchecked(self.to_c_str().to_bytes()) }

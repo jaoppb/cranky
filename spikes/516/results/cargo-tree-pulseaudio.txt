@@ -1,0 +1,56 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+pulseaudio v0.3.2
+├── bitflags v2.13.2
+├── byteorder v1.5.1
+├── enum-primitive-derive v0.3.0 (proc-macro)
+│   ├── num-traits v0.2.19
+│   │   [build-dependencies]
+│   │   └── autocfg v1.5.1
+│   ├── quote v1.0.47
+│   │   └── proc-macro2 v1.0.107
+│   │       └── unicode-ident v1.0.27
+│   └── syn v2.0.119
+│       ├── proc-macro2 v1.0.107 (*)
+│       ├── quote v1.0.47 (*)
+│       └── unicode-ident v1.0.27
+├── futures v0.3.34
+│   ├── futures-channel v0.3.34
+│   │   ├── futures-core v0.3.34
+│   │   └── futures-sink v0.3.34
+│   ├── futures-core v0.3.34
+│   ├── futures-executor v0.3.34
+│   │   ├── futures-core v0.3.34
+│   │   ├── futures-task v0.3.34
+│   │   └── futures-util v0.3.34
+│   │       ├── futures-channel v0.3.34 (*)
+│   │       ├── futures-core v0.3.34
+│   │       ├── futures-io v0.3.34
+│   │       ├── futures-macro v0.3.34 (proc-macro)
+│   │       │   ├── proc-macro2 v1.0.107 (*)
+│   │       │   ├── quote v1.0.47 (*)
+│   │       │   └── syn v3.0.10
+│   │       │       ├── proc-macro2 v1.0.107 (*)
+│   │       │       ├── quote v1.0.47 (*)
+│   │       │       └── unicode-ident v1.0.27
+│   │       ├── futures-sink v0.3.34
+│   │       ├── futures-task v0.3.34
+│   │       ├── memchr v2.8.4
+│   │       ├── pin-project-lite v0.2.19
+│   │       └── slab v0.4.12
+│   ├── futures-io v0.3.34
+│   ├── futures-sink v0.3.34
+│   ├── futures-task v0.3.34
+│   └── futures-util v0.3.34 (*)
+├── log v0.4.35
+├── mio v1.2.5
+│   ├── libc v0.2.191
+│   └── log v0.4.35
+├── num-traits v0.2.19
+│   [build-dependencies]
+│   └── autocfg v1.5.1
+└── thiserror v1.0.69
+    └── thiserror-impl v1.0.69 (proc-macro)
+        ├── proc-macro2 v1.0.107 (*)
+        ├── quote v1.0.47 (*)
+        └── syn v2.0.119 (*)

@@ -1,0 +1,706 @@
+bitflags v1.3.2
+├── i2c v0.1.0
+│   ├── ddc-i2c v0.2.2
+│   │   └── cranky-brightness v0.20.0 (<worktree>/crates/features/brightness)
+│   │       └── cranky v0.20.0 (<worktree>/crates/app)
+│   └── i2c-linux v0.1.2
+│       └── ddc-i2c v0.2.2 (*)
+├── i2c-linux v0.1.2 (*)
+└── i2c-linux-sys v0.2.1
+    └── i2c-linux v0.1.2 (*)
+
+bitflags v2.13.2
+├── cosmic-text v0.19.0
+│   └── cranky-canvas v0.20.0 (<worktree>/crates/shared/canvas)
+│       ├── cranky v0.20.0 (<worktree>/crates/app)
+│       ├── cranky-module-runtime v0.20.0 (<worktree>/crates/features/module_runtime)
+│       │   ├── cranky v0.20.0 (<worktree>/crates/app)
+│       │   ├── cranky-scripting v0.20.0 (<worktree>/crates/adapters/scripting)
+│       │   │   └── cranky v0.20.0 (<worktree>/crates/app)
+│       │   └── cranky-wayland v0.20.0 (<worktree>/crates/adapters/wayland)
+│       │       └── cranky v0.20.0 (<worktree>/crates/app)
+│       │   [dev-dependencies]
+│       │   ├── cranky v0.20.0 (<worktree>/crates/app)
+│       │   └── cranky-scripting v0.20.0 (<worktree>/crates/adapters/scripting) (*)
+│       └── cranky-render v0.20.0 (<worktree>/crates/features/render)
+│           ├── cranky v0.20.0 (<worktree>/crates/app)
+│           ├── cranky-module-runtime v0.20.0 (<worktree>/crates/features/module_runtime) (*)
+│           ├── cranky-scripting v0.20.0 (<worktree>/crates/adapters/scripting) (*)
+│           └── cranky-wayland v0.20.0 (<worktree>/crates/adapters/wayland) (*)
+├── harfrust v0.5.2
+│   └── cosmic-text v0.19.0 (*)
+├── harfrust v0.15.0
+│   └── usvg v0.50.0
+│       └── resvg v0.50.0
+│           └── cranky-systray v0.20.0 (<worktree>/crates/features/systray)
+│               └── cranky v0.20.0 (<worktree>/crates/app)
+├── inotify v0.11.5
+│   └── notify v8.2.2
+│       ├── cranky v0.20.0 (<worktree>/crates/app)
+│       ├── cranky-brightness v0.20.0 (<worktree>/crates/features/brightness) (*)
+│       ├── cranky-config v0.20.0 (<worktree>/crates/shared/config)
+│       │   ├── cranky v0.20.0 (<worktree>/crates/app)
+│       │   ├── cranky-canvas v0.20.0 (<worktree>/crates/shared/canvas) (*)
+│       │   ├── cranky-events v0.20.0 (<worktree>/crates/shared/events)
+│       │   │   ├── cranky v0.20.0 (<worktree>/crates/app)
+│       │   │   ├── cranky-battery v0.20.0 (<worktree>/crates/features/battery)
+│       │   │   │   └── cranky v0.20.0 (<worktree>/crates/app)
+│       │   │   ├── cranky-brightness v0.20.0 (<worktree>/crates/features/brightness) (*)
+│       │   │   ├── cranky-metrics v0.20.0 (<worktree>/crates/features/metrics)
+│       │   │   │   └── cranky v0.20.0 (<worktree>/crates/app)
+│       │   │   ├── cranky-module-runtime v0.20.0 (<worktree>/crates/features/module_runtime) (*)
+│       │   │   ├── cranky-mpris v0.20.0 (<worktree>/crates/features/mpris)
+│       │   │   │   └── cranky v0.20.0 (<worktree>/crates/app)
+│       │   │   ├── cranky-render v0.20.0 (<worktree>/crates/features/render) (*)
+│       │   │   ├── cranky-scripting v0.20.0 (<worktree>/crates/adapters/scripting) (*)
+│       │   │   ├── cranky-systray v0.20.0 (<worktree>/crates/features/systray) (*)
+│       │   │   ├── cranky-wayland v0.20.0 (<worktree>/crates/adapters/wayland) (*)
+│       │   │   └── cranky-workspaces v0.20.0 (<worktree>/crates/features/workspaces)
+│       │   │       └── cranky v0.20.0 (<worktree>/crates/app)
+│       │   ├── cranky-metrics v0.20.0 (<worktree>/crates/features/metrics) (*)
+│       │   ├── cranky-module-runtime v0.20.0 (<worktree>/crates/features/module_runtime) (*)
+│       │   ├── cranky-render v0.20.0 (<worktree>/crates/features/render) (*)
+│       │   ├── cranky-scripting v0.20.0 (<worktree>/crates/adapters/scripting) (*)
+│       │   └── cranky-wayland v0.20.0 (<worktree>/crates/adapters/wayland) (*)
+│       │   [dev-dependencies]
+│       │   ├── cranky-battery v0.20.0 (<worktree>/crates/features/battery) (*)
+│       │   ├── cranky-brightness v0.20.0 (<worktree>/crates/features/brightness) (*)
+│       │   ├── cranky-mpris v0.20.0 (<worktree>/crates/features/mpris) (*)
+│       │   ├── cranky-systray v0.20.0 (<worktree>/crates/features/systray) (*)
+│       │   └── cranky-workspaces v0.20.0 (<worktree>/crates/features/workspaces) (*)
+│       └── cranky-render v0.20.0 (<worktree>/crates/features/render) (*)
+├── lightningcss v1.0.0-alpha.72
+│   ├── cranky v0.20.0 (<worktree>/crates/app)
+│   └── cranky-render v0.20.0 (<worktree>/crates/features/render) (*)
+├── notify-types v2.3.1
+│   └── notify v8.2.2 (*)
+├── parcel_selectors v0.28.3
+│   ├── cranky-render v0.20.0 (<worktree>/crates/features/render) (*)
+│   └── lightningcss v1.0.0-alpha.72 (*)
+├── png v0.18.1
+│   ├── image v0.25.10
+│   │   ├── cranky-images v0.20.0 (<worktree>/crates/shared/images)
+│   │   │   ├── cranky v0.20.0 (<worktree>/crates/app)
+│   │   │   ├── cranky-module-runtime v0.20.0 (<worktree>/crates/features/module_runtime) (*)
+│   │   │   ├── cranky-render v0.20.0 (<worktree>/crates/features/render) (*)
+│   │   │   └── cranky-scripting v0.20.0 (<worktree>/crates/adapters/scripting) (*)
+│   │   └── cranky-systray v0.20.0 (<worktree>/crates/features/systray) (*)
+│   └── tiny-skia v0.12.0
+│       ├── cranky v0.20.0 (<worktree>/crates/app)
+│       ├── cranky-canvas v0.20.0 (<worktree>/crates/shared/canvas) (*)
+│       ├── cranky-systray v0.20.0 (<worktree>/crates/features/systray) (*)
+│       ├── cranky-test-utils v0.20.0 (<worktree>/crates/shared/test-utils)
+│       │   [dev-dependencies]
+│       │   ├── cranky v0.20.0 (<worktree>/crates/app)
+│       │   ├── cranky-assets v0.20.0 (<worktree>/crates/shared/assets)
+│       │   │   ├── cranky v0.20.0 (<worktree>/crates/app)
+│       │   │   └── cranky-render v0.20.0 (<worktree>/crates/features/render) (*)
+│       │   ├── cranky-audio-spike v0.20.0 (<worktree>/crates/features/audio_spike)
+│       │   ├── cranky-battery v0.20.0 (<worktree>/crates/features/battery) (*)
+│       │   ├── cranky-brightness v0.20.0 (<worktree>/crates/features/brightness) (*)
+│       │   ├── cranky-canvas v0.20.0 (<worktree>/crates/shared/canvas) (*)
+│       │   ├── cranky-config v0.20.0 (<worktree>/crates/shared/config) (*)
+│       │   ├── cranky-control v0.20.0 (<worktree>/crates/features/control)
+│       │   │   └── cranky v0.20.0 (<worktree>/crates/app)
+│       │   ├── cranky-dbus v0.20.0 (<worktree>/crates/shared/dbus)
+│       │   │   ├── cranky v0.20.0 (<worktree>/crates/app)
+│       │   │   ├── cranky-battery v0.20.0 (<worktree>/crates/features/battery) (*)
+│       │   │   ├── cranky-events v0.20.0 (<worktree>/crates/shared/events) (*)
+│       │   │   ├── cranky-module-runtime v0.20.0 (<worktree>/crates/features/module_runtime) (*)
+│       │   │   ├── cranky-mpris v0.20.0 (<worktree>/crates/features/mpris) (*)
+│       │   │   └── cranky-scripting v0.20.0 (<worktree>/crates/adapters/scripting) (*)
+│       │   ├── cranky-events v0.20.0 (<worktree>/crates/shared/events) (*)
+│       │   ├── cranky-fs v0.20.0 (<worktree>/crates/shared/fs)
+│       │   │   ├── cranky v0.20.0 (<worktree>/crates/app)
+│       │   │   └── cranky-control v0.20.0 (<worktree>/crates/features/control) (*)
+│       │   ├── cranky-images v0.20.0 (<worktree>/crates/shared/images) (*)
+│       │   ├── cranky-metrics v0.20.0 (<worktree>/crates/features/metrics) (*)
+│       │   ├── cranky-module-runtime v0.20.0 (<worktree>/crates/features/module_runtime) (*)
+│       │   ├── cranky-mpris v0.20.0 (<worktree>/crates/features/mpris) (*)
+│       │   ├── cranky-primitives v0.20.0 (<worktree>/crates/shared/primitives)
+│       │   │   ├── cranky v0.20.0 (<worktree>/crates/app)
+│       │   │   ├── cranky-canvas v0.20.0 (<worktree>/crates/shared/canvas) (*)
+│       │   │   ├── cranky-config v0.20.0 (<worktree>/crates/shared/config) (*)
+│       │   │   ├── cranky-events v0.20.0 (<worktree>/crates/shared/events) (*)
+│       │   │   ├── cranky-images v0.20.0 (<worktree>/crates/shared/images) (*)
+│       │   │   ├── cranky-metrics v0.20.0 (<worktree>/crates/features/metrics) (*)
+│       │   │   ├── cranky-module-runtime v0.20.0 (<worktree>/crates/features/module_runtime) (*)
+│       │   │   ├── cranky-mpris v0.20.0 (<worktree>/crates/features/mpris) (*)
+│       │   │   ├── cranky-render v0.20.0 (<worktree>/crates/features/render) (*)
+│       │   │   ├── cranky-scripting v0.20.0 (<worktree>/crates/adapters/scripting) (*)
+│       │   │   ├── cranky-systray v0.20.0 (<worktree>/crates/features/systray) (*)
+│       │   │   ├── cranky-wayland v0.20.0 (<worktree>/crates/adapters/wayland) (*)
+│       │   │   └── cranky-workspaces v0.20.0 (<worktree>/crates/features/workspaces) (*)
+│       │   ├── cranky-render v0.20.0 (<worktree>/crates/features/render) (*)
+│       │   ├── cranky-scripting v0.20.0 (<worktree>/crates/adapters/scripting) (*)
+│       │   ├── cranky-systray v0.20.0 (<worktree>/crates/features/systray) (*)
+│       │   ├── cranky-wayland v0.20.0 (<worktree>/crates/adapters/wayland) (*)
+│       │   └── cranky-workspaces v0.20.0 (<worktree>/crates/features/workspaces) (*)
+│       └── resvg v0.50.0 (*)
+├── pulseaudio v0.3.2
+│   └── cranky-audio-spike v0.20.0 (<worktree>/crates/features/audio_spike)
+├── rhai v1.27.0
+│   ├── cranky v0.20.0 (<worktree>/crates/app)
+│   └── cranky-scripting v0.20.0 (<worktree>/crates/adapters/scripting) (*)
+├── rustix v1.1.6
+│   ├── cranky v0.20.0 (<worktree>/crates/app)
+│   ├── terminal_size v0.4.4
+│   │   └── miette v7.6.0
+│   │       └── arch-lint-core v0.11.0
+│   │           ├── arch-lint v0.11.0
+│   │           │   [dev-dependencies]
+│   │           │   └── cranky v0.20.0 (<worktree>/crates/app)
+│   │           └── arch-lint-rules v0.11.0
+│   │               └── arch-lint v0.11.0 (*)
+│   ├── wayland-backend v0.3.17
+│   │   ├── wayland-client v0.31.15
+│   │   │   ├── cranky-wayland v0.20.0 (<worktree>/crates/adapters/wayland) (*)
+│   │   │   ├── wayland-protocols v0.32.13
+│   │   │   │   ├── cranky-wayland v0.20.0 (<worktree>/crates/adapters/wayland) (*)
+│   │   │   │   ├── wayland-protocols-misc v0.3.12
+│   │   │   │   │   [dev-dependencies]
+│   │   │   │   │   └── cranky v0.20.0 (<worktree>/crates/app)
+│   │   │   │   └── wayland-protocols-wlr v0.3.12
+│   │   │   │       └── cranky-wayland v0.20.0 (<worktree>/crates/adapters/wayland) (*)
+│   │   │   │       [dev-dependencies]
+│   │   │   │       └── cranky v0.20.0 (<worktree>/crates/app)
+│   │   │   │   [dev-dependencies]
+│   │   │   │   └── cranky v0.20.0 (<worktree>/crates/app)
+│   │   │   ├── wayland-protocols-misc v0.3.12 (*)
+│   │   │   └── wayland-protocols-wlr v0.3.12 (*)
+│   │   │   [dev-dependencies]
+│   │   │   └── cranky v0.20.0 (<worktree>/crates/app)
+│   │   ├── wayland-protocols v0.32.13 (*)
+│   │   ├── wayland-protocols-misc v0.3.12 (*)
+│   │   └── wayland-protocols-wlr v0.3.12 (*)
+│   ├── wayland-client v0.31.15 (*)
+│   ├── zbus v6.6.0
+│   │   ├── cranky v0.20.0 (<worktree>/crates/app)
+│   │   ├── cranky-brightness v0.20.0 (<worktree>/crates/features/brightness) (*)
+│   │   ├── cranky-dbus v0.20.0 (<worktree>/crates/shared/dbus) (*)
+│   │   ├── cranky-mpris v0.20.0 (<worktree>/crates/features/mpris) (*)
+│   │   └── cranky-systray v0.20.0 (<worktree>/crates/features/systray) (*)
+│   └── zruntime v0.2.4
+│       └── zbus v6.6.0 (*)
+├── wayland-client v0.31.15 (*)
+├── wayland-protocols v0.32.13 (*)
+├── wayland-protocols-misc v0.3.12 (*)
+├── wayland-protocols-wlr v0.3.12 (*)
+└── zbus v6.6.0 (*)
+
+font-types v0.11.3
+└── read-fonts v0.37.0
+    ├── harfrust v0.5.2 (*)
+    └── skrifa v0.40.0
+        └── cosmic-text v0.19.0 (*)
+
+font-types v0.12.7
+├── read-fonts v0.41.0
+│   └── skrifa v0.44.0
+│       └── swash v0.2.10
+│           └── cosmic-text v0.19.0 (*)
+└── read-fonts v0.46.0
+    ├── harfrust v0.15.0 (*)
+    └── skrifa v0.49.0
+        └── usvg v0.50.0 (*)
+
+fontdb v0.23.0
+└── cosmic-text v0.19.0 (*)
+
+fontdb v0.24.0
+└── usvg v0.50.0 (*)
+
+harfrust v0.5.2 (*)
+
+harfrust v0.15.0 (*)
+
+itertools v0.10.5
+└── lightningcss v1.0.0-alpha.72 (*)
+
+itertools v0.13.0
+├── criterion v0.8.2
+│   [dev-dependencies]
+│   └── cranky v0.20.0 (<worktree>/crates/app)
+└── criterion-plot v0.8.2
+    └── criterion v0.8.2 (*)
+
+miniz_oxide v0.8.9
+└── png v0.18.1 (*)
+
+miniz_oxide v0.9.1
+├── backtrace v0.3.77
+│   ├── backtrace-ext v0.2.1
+│   │   └── miette v7.6.0 (*)
+│   └── miette v7.6.0 (*)
+└── flate2 v1.1.11
+    ├── png v0.18.1 (*)
+    └── usvg v0.50.0 (*)
+
+num-traits v0.2.19
+└── enum-primitive-derive v0.3.0 (proc-macro)
+    └── pulseaudio v0.3.2 (*)
+
+num-traits v0.2.19
+├── criterion v0.8.2 (*)
+├── image v0.25.10 (*)
+├── mlua v0.12.3
+│   └── cranky-scripting v0.20.0 (<worktree>/crates/adapters/scripting) (*)
+├── moxcms v0.8.1
+│   └── image v0.25.10 (*)
+├── ordered-float v2.10.1
+│   └── serde-value v0.7.0
+│       └── mlua v0.12.3 (*)
+├── plotters v0.3.7
+│   └── criterion v0.8.2 (*)
+├── pulseaudio v0.3.2 (*)
+└── rhai v1.27.0 (*)
+
+phf v0.11.3
+└── parcel_selectors v0.28.3 (*)
+
+phf v0.13.1
+└── cssparser v0.37.0
+    ├── cssparser-color v0.5.0
+    │   └── lightningcss v1.0.0-alpha.72 (*)
+    ├── lightningcss v1.0.0-alpha.72 (*)
+    └── parcel_selectors v0.28.3 (*)
+
+phf_generator v0.11.3
+└── phf_codegen v0.11.3
+    [build-dependencies]
+    └── parcel_selectors v0.28.3 (*)
+
+phf_generator v0.13.1
+└── phf_macros v0.13.1 (proc-macro)
+    └── phf v0.13.1 (*)
+
+phf_shared v0.11.3
+├── phf_codegen v0.11.3 (*)
+└── phf_generator v0.11.3 (*)
+
+phf_shared v0.11.3
+└── phf v0.11.3 (*)
+
+phf_shared v0.13.1
+├── phf_generator v0.13.1 (*)
+└── phf_macros v0.13.1 (proc-macro) (*)
+
+phf_shared v0.13.1
+└── phf v0.13.1 (*)
+
+read-fonts v0.37.0 (*)
+
+read-fonts v0.41.0 (*)
+
+read-fonts v0.46.0 (*)
+
+serde v1.0.230
+├── arch-lint v0.11.0 (*)
+├── arch-lint-core v0.11.0 (*)
+├── arch-lint-rules v0.11.0 (*)
+├── ciborium v0.2.2
+│   └── criterion v0.8.2 (*)
+├── cranky v0.20.0 (<worktree>/crates/app)
+├── cranky-config v0.20.0 (<worktree>/crates/shared/config) (*)
+├── cranky-control v0.20.0 (<worktree>/crates/features/control) (*)
+├── cranky-dbus v0.20.0 (<worktree>/crates/shared/dbus) (*)
+├── cranky-events v0.20.0 (<worktree>/crates/shared/events) (*)
+├── cranky-images v0.20.0 (<worktree>/crates/shared/images) (*)
+├── cranky-primitives v0.20.0 (<worktree>/crates/shared/primitives) (*)
+├── cranky-render v0.20.0 (<worktree>/crates/features/render) (*)
+├── cranky-scripting v0.20.0 (<worktree>/crates/adapters/scripting) (*)
+├── cranky-workspaces v0.20.0 (<worktree>/crates/features/workspaces) (*)
+├── criterion v0.8.2 (*)
+├── mlua v0.12.3 (*)
+├── rhai v1.27.0 (*)
+├── schemars v1.2.3
+│   ├── arch-lint v0.11.0 (*)
+│   ├── arch-lint-core v0.11.0 (*)
+│   └── arch-lint-rules v0.11.0 (*)
+├── serde-value v0.7.0 (*)
+├── serde_spanned v0.6.9
+│   ├── toml v0.8.23
+│   │   ├── arch-lint v0.11.0 (*)
+│   │   ├── arch-lint-core v0.11.0 (*)
+│   │   └── arch-lint-rules v0.11.0 (*)
+│   └── toml_edit v0.22.27
+│       └── toml v0.8.23 (*)
+├── smallvec v1.16.6
+│   ├── cssparser v0.37.0 (*)
+│   ├── harfrust v0.5.2 (*)
+│   ├── harfrust v0.15.0 (*)
+│   ├── icu_segmenter v2.4.0
+│   │   └── textwrap v0.16.4
+│   │       └── miette v7.6.0 (*)
+│   ├── kurbo v0.13.1
+│   │   ├── svgtypes v0.16.2
+│   │   │   ├── resvg v0.50.0 (*)
+│   │   │   └── usvg v0.50.0 (*)
+│   │   └── usvg v0.50.0 (*)
+│   ├── lightningcss v1.0.0-alpha.72 (*)
+│   ├── parcel_selectors v0.28.3 (*)
+│   ├── parking_lot_core v0.9.12
+│   │   └── parking_lot v0.12.5
+│   │       └── mlua v0.12.3 (*)
+│   ├── read-fonts v0.46.0 (*)
+│   ├── rhai v1.27.0 (*)
+│   ├── skrifa v0.49.0 (*)
+│   ├── taffy v0.16.1
+│   │   ├── cranky v0.20.0 (<worktree>/crates/app)
+│   │   ├── cranky-module-runtime v0.20.0 (<worktree>/crates/features/module_runtime) (*)
+│   │   ├── cranky-render v0.20.0 (<worktree>/crates/features/render) (*)
+│   │   └── cranky-unsafe v0.20.0 (<worktree>/crates/shared/unsafe)
+│   │       ├── cranky-render v0.20.0 (<worktree>/crates/features/render) (*)
+│   │       └── cranky-wayland v0.20.0 (<worktree>/crates/adapters/wayland) (*)
+│   ├── tracing-subscriber v0.3.23
+│   │   ├── cranky v0.20.0 (<worktree>/crates/app)
+│   │   ├── cranky-test-utils v0.20.0 (<worktree>/crates/shared/test-utils) (*)
+│   │   └── tracing-appender v0.2.5
+│   │       └── cranky v0.20.0 (<worktree>/crates/app)
+│   └── wayland-backend v0.3.17 (*)
+├── tinytemplate v1.2.1
+│   └── criterion v0.8.2 (*)
+├── toml v0.8.23 (*)
+├── toml_datetime v0.6.11
+│   ├── toml v0.8.23 (*)
+│   └── toml_edit v0.22.27 (*)
+├── toml_edit v0.22.27 (*)
+├── zbus v6.6.0 (*)
+├── zbus_utils v6.2.0
+│   └── zbus v6.6.0 (*)
+└── zcheapstr v1.4.0
+    └── zbus v6.6.0 (*)
+
+serde v1.0.230
+└── zbus_utils v6.2.0
+    └── zbus_macros v6.6.0 (proc-macro)
+        └── zbus v6.6.0 (*)
+
+serde_core v1.0.230
+├── bstr v1.14.0
+│   ├── globset v0.4.22
+│   │   └── ignore v0.4.35
+│   │       └── arch-lint-core v0.11.0 (*)
+│   └── mlua v0.12.3 (*)
+├── erased-serde v0.4.11
+│   └── mlua v0.12.3 (*)
+├── indexmap v2.14.2
+│   ├── lightningcss v1.0.0-alpha.72 (*)
+│   ├── toml_edit v0.22.27 (*)
+│   └── toml_edit v0.25.21+spec-1.1.0
+│       └── cranky v0.20.0 (<worktree>/crates/app)
+├── serde v1.0.230 (*)
+├── serde_bytes v0.11.19
+│   └── cranky-primitives v0.20.0 (<worktree>/crates/shared/primitives) (*)
+├── serde_ignored v0.1.14
+│   └── cranky-config v0.20.0 (<worktree>/crates/shared/config) (*)
+├── serde_json v1.0.157
+│   ├── arch-lint v0.11.0 (*)
+│   ├── cranky v0.20.0 (<worktree>/crates/app)
+│   ├── cranky-config v0.20.0 (<worktree>/crates/shared/config) (*)
+│   ├── cranky-control v0.20.0 (<worktree>/crates/features/control) (*)
+│   ├── cranky-events v0.20.0 (<worktree>/crates/shared/events) (*)
+│   ├── cranky-metrics v0.20.0 (<worktree>/crates/features/metrics) (*)
+│   ├── cranky-render v0.20.0 (<worktree>/crates/features/render) (*)
+│   ├── cranky-scripting v0.20.0 (<worktree>/crates/adapters/scripting) (*)
+│   ├── cranky-workspaces v0.20.0 (<worktree>/crates/features/workspaces) (*)
+│   ├── criterion v0.8.2 (*)
+│   ├── schemars v1.2.3 (*)
+│   └── tinytemplate v1.2.1 (*)
+│   [dev-dependencies]
+│   └── cranky-primitives v0.20.0 (<worktree>/crates/shared/primitives) (*)
+├── serde_spanned v1.1.3
+│   └── toml v1.2.3+spec-1.1.0
+│       ├── cranky v0.20.0 (<worktree>/crates/app)
+│       └── cranky-config v0.20.0 (<worktree>/crates/shared/config) (*)
+├── toml v1.2.3+spec-1.1.0 (*)
+├── toml_datetime v1.1.3+spec-1.1.0
+│   ├── toml v1.2.3+spec-1.1.0 (*)
+│   └── toml_edit v0.25.21+spec-1.1.0 (*)
+└── uuid v1.29.3
+    ├── cranky-render v0.20.0 (<worktree>/crates/features/render) (*)
+    ├── cranky-unsafe v0.20.0 (<worktree>/crates/shared/unsafe) (*)
+    └── zbus v6.6.0 (*)
+
+serde_core v1.0.230
+└── serde v1.0.230 (*)
+
+serde_spanned v0.6.9 (*)
+
+serde_spanned v1.1.3 (*)
+
+skrifa v0.40.0 (*)
+
+skrifa v0.44.0 (*)
+
+skrifa v0.49.0 (*)
+
+syn v1.0.109
+└── lightningcss-derive v1.0.0-alpha.43 (proc-macro)
+    └── lightningcss v1.0.0-alpha.72 (*)
+
+syn v2.0.119
+├── arch-lint-core v0.11.0 (*)
+└── arch-lint-rules v0.11.0 (*)
+
+syn v2.0.119
+├── arch-lint-macros v0.11.0 (proc-macro)
+│   └── arch-lint v0.11.0 (*)
+├── enum-primitive-derive v0.3.0 (proc-macro) (*)
+├── miette-derive v7.6.0 (proc-macro)
+│   └── miette v7.6.0 (*)
+├── phf_macros v0.13.1 (proc-macro) (*)
+├── rhai_codegen v3.3.0 (proc-macro)
+│   └── rhai v1.27.0 (*)
+├── thiserror-impl v1.0.69 (proc-macro)
+│   └── thiserror v1.0.69
+│       ├── freedesktop-icons v0.4.0
+│       │   └── cranky-systray v0.20.0 (<worktree>/crates/features/systray) (*)
+│       └── pulseaudio v0.3.2 (*)
+├── tracing-attributes v0.1.31 (proc-macro)
+│   └── tracing v0.1.44
+│       ├── arch-lint v0.11.0 (*)
+│       ├── arch-lint-core v0.11.0 (*)
+│       ├── cranky v0.20.0 (<worktree>/crates/app)
+│       ├── cranky-battery v0.20.0 (<worktree>/crates/features/battery) (*)
+│       ├── cranky-brightness v0.20.0 (<worktree>/crates/features/brightness) (*)
+│       ├── cranky-config v0.20.0 (<worktree>/crates/shared/config) (*)
+│       ├── cranky-control v0.20.0 (<worktree>/crates/features/control) (*)
+│       ├── cranky-dbus v0.20.0 (<worktree>/crates/shared/dbus) (*)
+│       ├── cranky-images v0.20.0 (<worktree>/crates/shared/images) (*)
+│       ├── cranky-metrics v0.20.0 (<worktree>/crates/features/metrics) (*)
+│       ├── cranky-module-runtime v0.20.0 (<worktree>/crates/features/module_runtime) (*)
+│       ├── cranky-mpris v0.20.0 (<worktree>/crates/features/mpris) (*)
+│       ├── cranky-primitives v0.20.0 (<worktree>/crates/shared/primitives) (*)
+│       ├── cranky-render v0.20.0 (<worktree>/crates/features/render) (*)
+│       ├── cranky-scripting v0.20.0 (<worktree>/crates/adapters/scripting) (*)
+│       ├── cranky-systray v0.20.0 (<worktree>/crates/features/systray) (*)
+│       ├── cranky-test-utils v0.20.0 (<worktree>/crates/shared/test-utils) (*)
+│       ├── cranky-wayland v0.20.0 (<worktree>/crates/adapters/wayland) (*)
+│       ├── cranky-workspaces v0.20.0 (<worktree>/crates/features/workspaces) (*)
+│       ├── freedesktop-icons v0.4.0 (*)
+│       ├── tracing-subscriber v0.3.23 (*)
+│       ├── zbus v6.6.0 (*)
+│       └── zruntime v0.2.4 (*)
+└── zerocopy-derive v0.8.66 (proc-macro)
+    └── zerocopy v0.8.66
+        ├── ahash v0.8.17
+        │   ├── lightningcss v1.0.0-alpha.72 (*)
+        │   └── rhai v1.27.0 (*)
+        └── half v2.7.1
+            └── ciborium-ll v0.2.2
+                └── ciborium v0.2.2 (*)
+
+syn v3.0.10
+├── async-trait v0.1.92 (proc-macro)
+│   ├── cranky v0.20.0 (<worktree>/crates/app)
+│   ├── cranky-brightness v0.20.0 (<worktree>/crates/features/brightness) (*)
+│   ├── cranky-dbus v0.20.0 (<worktree>/crates/shared/dbus) (*)
+│   ├── cranky-module-runtime v0.20.0 (<worktree>/crates/features/module_runtime) (*)
+│   ├── cranky-mpris v0.20.0 (<worktree>/crates/features/mpris) (*)
+│   ├── cranky-systray v0.20.0 (<worktree>/crates/features/systray) (*)
+│   ├── cranky-wayland v0.20.0 (<worktree>/crates/adapters/wayland) (*)
+│   └── zbus v6.6.0 (*)
+│   [dev-dependencies]
+│   └── cranky-battery v0.20.0 (<worktree>/crates/features/battery) (*)
+├── bytemuck_derive v1.12.1 (proc-macro)
+│   └── bytemuck v1.25.2
+│       ├── font-types v0.11.3 (*)
+│       ├── font-types v0.12.7 (*)
+│       ├── harfrust v0.5.2 (*)
+│       ├── harfrust v0.15.0 (*)
+│       ├── image v0.25.10 (*)
+│       ├── read-fonts v0.37.0 (*)
+│       ├── read-fonts v0.41.0 (*)
+│       ├── read-fonts v0.46.0 (*)
+│       ├── resvg v0.50.0 (*)
+│       ├── rgb v0.8.53
+│       │   └── resvg v0.50.0 (*)
+│       ├── skrifa v0.40.0 (*)
+│       ├── skrifa v0.44.0 (*)
+│       ├── skrifa v0.49.0 (*)
+│       ├── tiny-skia v0.12.0 (*)
+│       └── tiny-skia-path v0.12.0
+│           ├── tiny-skia v0.12.0 (*)
+│           └── usvg v0.50.0 (*)
+├── cssparser-macros v0.7.1 (proc-macro)
+│   └── cssparser v0.37.0 (*)
+├── displaydoc v0.2.7 (proc-macro)
+│   ├── icu_collections v2.4.0
+│   │   └── icu_segmenter v2.4.0 (*)
+│   ├── icu_locale_core v2.4.0
+│   │   ├── icu_locale_fallback v2.4.0
+│   │   │   └── icu_segmenter v2.4.0 (*)
+│   │   └── icu_provider v2.4.0
+│   │       ├── icu_locale_fallback v2.4.0 (*)
+│   │       └── icu_segmenter v2.4.0 (*)
+│   ├── icu_provider v2.4.0 (*)
+│   ├── tinystr v0.8.5
+│   │   ├── icu_locale_core v2.4.0 (*)
+│   │   └── icu_locale_fallback v2.4.0 (*)
+│   └── zerotrie v0.2.5
+│       ├── icu_provider v2.4.0 (*)
+│       └── icu_segmenter v2.4.0 (*)
+├── futures-macro v0.3.34 (proc-macro)
+│   └── futures-util v0.3.34
+│       ├── cranky v0.20.0 (<worktree>/crates/app)
+│       ├── cranky-events v0.20.0 (<worktree>/crates/shared/events) (*)
+│       ├── cranky-module-runtime v0.20.0 (<worktree>/crates/features/module_runtime) (*)
+│       ├── futures v0.3.34
+│       │   ├── cranky v0.20.0 (<worktree>/crates/app)
+│       │   ├── cranky-dbus v0.20.0 (<worktree>/crates/shared/dbus) (*)
+│       │   └── pulseaudio v0.3.2 (*)
+│       └── futures-executor v0.3.34
+│           └── futures v0.3.34 (*)
+├── ref-cast-impl v1.0.27 (proc-macro)
+│   └── ref-cast v1.0.27
+│       └── schemars v1.2.3 (*)
+├── schemars_derive v1.2.3 (proc-macro)
+│   └── schemars v1.2.3 (*)
+├── serde_derive v1.0.230 (proc-macro)
+│   ├── serde v1.0.230 (*)
+│   └── serde v1.0.230 (*)
+├── serde_derive_internals v0.30.0
+│   └── schemars_derive v1.2.3 (proc-macro) (*)
+├── serde_repr v0.1.21 (proc-macro)
+│   └── zbus v6.6.0 (*)
+├── synstructure v0.14.0
+│   ├── yoke-derive v0.8.4 (proc-macro)
+│   │   └── yoke v0.8.4
+│   │       ├── harfrust v0.15.0 (*)
+│   │       ├── icu_collections v2.4.0 (*)
+│   │       ├── icu_provider v2.4.0 (*)
+│   │       ├── read-fonts v0.46.0 (*)
+│   │       ├── skrifa v0.49.0 (*)
+│   │       ├── zerotrie v0.2.5 (*)
+│   │       └── zerovec v0.11.9
+│   │           ├── icu_collections v2.4.0 (*)
+│   │           ├── icu_locale_core v2.4.0 (*)
+│   │           ├── icu_locale_fallback v2.4.0 (*)
+│   │           ├── icu_provider v2.4.0 (*)
+│   │           ├── icu_segmenter v2.4.0 (*)
+│   │           ├── potential_utf v0.1.6
+│   │           │   ├── icu_collections v2.4.0 (*)
+│   │           │   ├── icu_locale_fallback v2.4.0 (*)
+│   │           │   └── icu_segmenter v2.4.0 (*)
+│   │           └── tinystr v0.8.5 (*)
+│   └── zerofrom-derive v0.1.8 (proc-macro)
+│       └── zerofrom v0.1.8
+│           ├── icu_collections v2.4.0 (*)
+│           ├── icu_provider v2.4.0 (*)
+│           ├── yoke v0.8.4 (*)
+│           ├── zerotrie v0.2.5 (*)
+│           └── zerovec v0.11.9 (*)
+├── thiserror-impl v2.0.21 (proc-macro)
+│   └── thiserror v2.0.21
+│       ├── arch-lint v0.11.0 (*)
+│       ├── arch-lint-core v0.11.0 (*)
+│       ├── arch-lint-rules v0.11.0 (*)
+│       ├── cranky v0.20.0 (<worktree>/crates/app)
+│       ├── cranky-audio-spike v0.20.0 (<worktree>/crates/features/audio_spike)
+│       ├── cranky-brightness v0.20.0 (<worktree>/crates/features/brightness) (*)
+│       ├── cranky-config v0.20.0 (<worktree>/crates/shared/config) (*)
+│       ├── cranky-control v0.20.0 (<worktree>/crates/features/control) (*)
+│       ├── cranky-dbus v0.20.0 (<worktree>/crates/shared/dbus) (*)
+│       ├── cranky-env v0.20.0 (<worktree>/crates/shared/env)
+│       │   ├── cranky v0.20.0 (<worktree>/crates/app)
+│       │   ├── cranky-assets v0.20.0 (<worktree>/crates/shared/assets) (*)
+│       │   ├── cranky-config v0.20.0 (<worktree>/crates/shared/config) (*)
+│       │   ├── cranky-control v0.20.0 (<worktree>/crates/features/control) (*)
+│       │   ├── cranky-render v0.20.0 (<worktree>/crates/features/render) (*)
+│       │   ├── cranky-test-utils v0.20.0 (<worktree>/crates/shared/test-utils) (*)
+│       │   ├── cranky-wayland v0.20.0 (<worktree>/crates/adapters/wayland) (*)
+│       │   └── cranky-workspaces v0.20.0 (<worktree>/crates/features/workspaces) (*)
+│       ├── cranky-fs v0.20.0 (<worktree>/crates/shared/fs) (*)
+│       ├── cranky-images v0.20.0 (<worktree>/crates/shared/images) (*)
+│       ├── cranky-module-runtime v0.20.0 (<worktree>/crates/features/module_runtime) (*)
+│       ├── cranky-mpris v0.20.0 (<worktree>/crates/features/mpris) (*)
+│       ├── cranky-primitives v0.20.0 (<worktree>/crates/shared/primitives) (*)
+│       ├── cranky-render v0.20.0 (<worktree>/crates/features/render) (*)
+│       ├── cranky-scripting v0.20.0 (<worktree>/crates/adapters/scripting) (*)
+│       ├── cranky-systray v0.20.0 (<worktree>/crates/features/systray) (*)
+│       ├── cranky-wayland v0.20.0 (<worktree>/crates/adapters/wayland) (*)
+│       ├── cranky-workspaces v0.20.0 (<worktree>/crates/features/workspaces) (*)
+│       └── tracing-appender v0.2.5 (*)
+├── tokio-macros v2.7.2 (proc-macro)
+│   └── tokio v1.54.1
+│       ├── cranky v0.20.0 (<worktree>/crates/app)
+│       ├── cranky-audio-spike v0.20.0 (<worktree>/crates/features/audio_spike)
+│       ├── cranky-battery v0.20.0 (<worktree>/crates/features/battery) (*)
+│       ├── cranky-brightness v0.20.0 (<worktree>/crates/features/brightness) (*)
+│       ├── cranky-config v0.20.0 (<worktree>/crates/shared/config) (*)
+│       ├── cranky-control v0.20.0 (<worktree>/crates/features/control) (*)
+│       ├── cranky-dbus v0.20.0 (<worktree>/crates/shared/dbus) (*)
+│       ├── cranky-events v0.20.0 (<worktree>/crates/shared/events) (*)
+│       ├── cranky-images v0.20.0 (<worktree>/crates/shared/images) (*)
+│       ├── cranky-metrics v0.20.0 (<worktree>/crates/features/metrics) (*)
+│       ├── cranky-module-runtime v0.20.0 (<worktree>/crates/features/module_runtime) (*)
+│       ├── cranky-mpris v0.20.0 (<worktree>/crates/features/mpris) (*)
+│       ├── cranky-render v0.20.0 (<worktree>/crates/features/render) (*)
+│       ├── cranky-scripting v0.20.0 (<worktree>/crates/adapters/scripting) (*)
+│       ├── cranky-systray v0.20.0 (<worktree>/crates/features/systray) (*)
+│       ├── cranky-test-utils v0.20.0 (<worktree>/crates/shared/test-utils) (*)
+│       ├── cranky-wayland v0.20.0 (<worktree>/crates/adapters/wayland) (*)
+│       ├── cranky-workspaces v0.20.0 (<worktree>/crates/features/workspaces) (*)
+│       ├── criterion v0.8.2 (*)
+│       ├── tokio-stream v0.1.19
+│       │   ├── cranky v0.20.0 (<worktree>/crates/app)
+│       │   ├── cranky-battery v0.20.0 (<worktree>/crates/features/battery) (*)
+│       │   ├── cranky-dbus v0.20.0 (<worktree>/crates/shared/dbus) (*)
+│       │   ├── cranky-events v0.20.0 (<worktree>/crates/shared/events) (*)
+│       │   ├── cranky-mpris v0.20.0 (<worktree>/crates/features/mpris) (*)
+│       │   └── cranky-systray v0.20.0 (<worktree>/crates/features/systray) (*)
+│       ├── tokio-util v0.7.20
+│       │   └── tokio-stream v0.1.19 (*)
+│       └── zbus v6.6.0 (*)
+├── yoke-derive v0.8.4 (proc-macro) (*)
+├── zbus_macros v6.6.0 (proc-macro) (*)
+├── zbus_utils v6.2.0 (*)
+├── zerofrom-derive v0.1.8 (proc-macro) (*)
+└── zerovec-derive v0.11.7 (proc-macro)
+    └── zerovec v0.11.9 (*)
+
+thiserror v1.0.69 (*)
+
+thiserror v2.0.21 (*)
+
+thiserror-impl v1.0.69 (proc-macro) (*)
+
+thiserror-impl v2.0.21 (proc-macro) (*)
+
+toml v0.8.23 (*)
+
+toml v1.2.3+spec-1.1.0 (*)
+
+toml_datetime v0.6.11 (*)
+
+toml_datetime v1.1.3+spec-1.1.0 (*)
+
+toml_edit v0.22.27 (*)
+
+toml_edit v0.25.21+spec-1.1.0 (*)
+
+unicode-width v0.1.14
+└── miette v7.6.0 (*)
+
+unicode-width v0.2.3
+└── textwrap v0.16.4 (*)
+
+winnow v0.7.15
+└── toml_edit v0.22.27 (*)
+
+winnow v1.0.5
+└── zbus_utils v6.2.0 (*)
+
+winnow v1.0.5
+├── toml v1.2.3+spec-1.1.0 (*)
+├── toml_edit v0.25.21+spec-1.1.0 (*)
+├── toml_parser v1.1.7+spec-1.1.0
+│   ├── toml v1.2.3+spec-1.1.0 (*)
+│   └── toml_edit v0.25.21+spec-1.1.0 (*)
+├── zbus v6.6.0 (*)
+└── zbus_utils v6.2.0 (*)
+
+zbus_utils v6.2.0 (*)
+
+zbus_utils v6.2.0 (*)

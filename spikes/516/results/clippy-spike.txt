@@ -1,0 +1,8 @@
+warning: Git tree '<worktree>' is dirty
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Checking cranky-env v0.20.0 (<worktree>/crates/shared/env)
+    Checking cranky-audio-spike v0.20.0 (<worktree>/crates/features/audio_spike)
+    Checking cranky-test-utils v0.20.0 (<worktree>/crates/shared/test-utils)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.47s

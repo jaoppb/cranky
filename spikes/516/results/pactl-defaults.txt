@@ -1,0 +1,6 @@
+Volume: front-left: 41288 /  63% / -12.04 dB,   front-right: 41288 /  63% / -12.04 dB
+        balance 0.00
+Mute: yes
+Volume: front-left: 5408 /   8% / -65.01 dB,   front-right: 5408 /   8% / -65.01 dB
+        balance 0.00
+Mute: no

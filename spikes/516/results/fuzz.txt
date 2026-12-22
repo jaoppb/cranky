@@ -1,0 +1,6 @@
+waiting for an event
+value length 0xFFFFFFF0 in a 3156 byte payload: decoded=Ok(false) vm_peak 4576 -> 4198884 KiB
+GetServerInfo: payload=157 cases=471 ok=158 errors=313 panics=0 first_panic=None prop_value_lengths=0 cases_requesting_16MiB_or_more=0 vm_peak_after_kib=4198884
+GetSinkInfo: payload=3156 cases=9468 ok=3728 errors=5740 panics=0 first_panic=None prop_value_lengths=70 cases_requesting_16MiB_or_more=140 vm_peak_after_kib=4224264
+GetSourceInfo: payload=3115 cases=9345 ok=3687 errors=5658 panics=0 first_panic=None prop_value_lengths=70 cases_requesting_16MiB_or_more=140 vm_peak_after_kib=4224264
+SubscribeEvent: payload=20 cases=60 ok=27 errors=33 panics=0 first_panic=None prop_value_lengths=0 cases_requesting_16MiB_or_more=0 vm_peak_after_kib=4224264

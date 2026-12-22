@@ -1,0 +1,14 @@
+== real
+protocol=35 server="PulseAudio (on PipeWire 1.6.12)" version="15.0.0" default_sink="alsa_output.pci-0000_04_00.6.analog-stereo" default_source="alsa_input.pci-0000_04_00.6.analog-stereo"
+threads=1
+== zero
+protocol=35 server="PulseAudio (on PipeWire 1.6.12)" version="15.0.0" default_sink="alsa_output.pci-0000_04_00.6.analog-stereo" default_source="alsa_input.pci-0000_04_00.6.analog-stereo"
+threads=1
+== empty
+error: protocol: server error: Invalid (Protocol(ServerError(Invalid)))
+== wrong
+protocol=35 server="PulseAudio (on PipeWire 1.6.12)" version="15.0.0" default_sink="alsa_output.pci-0000_04_00.6.analog-stereo" default_source="alsa_input.pci-0000_04_00.6.analog-stereo"
+threads=1
+== none-file
+protocol=35 server="PulseAudio (on PipeWire 1.6.12)" version="15.0.0" default_sink="alsa_output.pci-0000_04_00.6.analog-stereo" default_source="alsa_input.pci-0000_04_00.6.analog-stereo"
+threads=1

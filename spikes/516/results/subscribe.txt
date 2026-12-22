@@ -1,0 +1,5 @@
+default sink index=60
+subscribed
+event at 2080ms facility=Sink type=Changed index=Some(60)
+event at 4133ms facility=Sink type=Changed index=Some(60)
+threads=1

@@ -1,0 +1,10 @@
+Sink found: index=60 name=alsa_output.pci-0000_04_00.6.analog-stereo description="Ryzen HD Audio Controller Analog Stereo" raw=[41288, 41288] percent=63 muted=true
+Sink lowered: set=[38011, 38011] read=Some([38011, 38011]) OK
+Sink volume restored: set=[41288, 41288] read=Some([41288, 41288]) OK
+Sink mute toggled: set=false read=Some(false) OK
+Sink mute restored: set=true read=Some(true) OK
+Source found: index=61 name=alsa_input.pci-0000_04_00.6.analog-stereo description="Ryzen HD Audio Controller Analog Stereo" raw=[5408, 5408] percent=8 muted=false
+Source lowered: set=[2131, 2131] read=Some([2131, 2131]) OK
+Source volume restored: set=[5408, 5408] read=Some([5408, 5408]) OK
+Source mute toggled: set=true read=Some(true) OK
+Source mute restored: set=false read=Some(false) OK

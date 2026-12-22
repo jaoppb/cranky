@@ -1,0 +1,18 @@
+== thiserror@1.0.69
+thiserror v1.0.69
+├── freedesktop-icons v0.4.0
+│   └── cranky-systray v0.20.0 (<worktree>/crates/features/systray)
+└── pulseaudio v0.3.2
+    └── cranky-audio-spike v0.20.0 (<worktree>/crates/features/audio_spike)
+== syn@2.0.119
+syn v2.0.119
+├── enum-primitive-derive v0.3.0 (proc-macro)
+│   └── pulseaudio v0.3.2
+├── phf_macros v0.13.1 (proc-macro)
+│   └── phf v0.13.1
+├── rhai_codegen v3.3.0 (proc-macro)
+│   └── rhai v1.27.0
+├── thiserror-impl v1.0.69 (proc-macro)
+│   └── thiserror v1.0.69
+└── tracing-attributes v0.1.31 (proc-macro)
+    └── tracing v0.1.44

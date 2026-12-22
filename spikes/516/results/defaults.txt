@@ -1,0 +1,4 @@
+Sink by name: index=60 name=alsa_output.pci-0000_04_00.6.analog-stereo description="Ryzen HD Audio Controller Analog Stereo" raw=[41288, 41288] percent=63 muted=true
+Sink by alias "@DEFAULT_SINK@": index=60 name=alsa_output.pci-0000_04_00.6.analog-stereo description="Ryzen HD Audio Controller Analog Stereo" raw=[41288, 41288] percent=63 muted=true
+Source by name: index=61 name=alsa_input.pci-0000_04_00.6.analog-stereo description="Ryzen HD Audio Controller Analog Stereo" raw=[5408, 5408] percent=8 muted=false
+Source by alias "@DEFAULT_SOURCE@": index=61 name=alsa_input.pci-0000_04_00.6.analog-stereo description="Ryzen HD Audio Controller Analog Stereo" raw=[5408, 5408] percent=8 muted=false

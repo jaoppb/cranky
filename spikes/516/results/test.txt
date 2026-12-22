@@ -1,0 +1,20 @@
+warning: Git tree '<worktree>' is dirty
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling cranky-audio-spike v0.20.0 (<worktree>/crates/features/audio_spike)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.06s
+     Running unittests src/lib.rs (target/debug/build/cranky-audio-spike/e3430b85a98bcced/out/cranky_audio_spike-e3430b85a98bcced)
+
+running 3 tests
+test tests::test_an_oversized_frame_is_refused_before_it_is_read ... ok
+test tests::test_an_oversized_frame_drops_the_connection ... ok
+test tests::test_loop_against_the_fake_server ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cranky_audio_spike
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

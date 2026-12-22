@@ -1,0 +1,3 @@
+framing.rs 56
+connection.rs 166
+total 222 (no #[cfg(test)] in either; counted as scripts/lint-loc.sh counts)

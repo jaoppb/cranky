@@ -1,0 +1,1074 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index a7404470..2bbb382c 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -711,6 +711,16 @@ dependencies = [
+  "cranky-test-utils",
+ ]
+ 
++[[package]]
++name = "cranky-audio-spike"
++version = "0.20.0"
++dependencies = [
++ "cranky-test-utils",
++ "pulseaudio",
++ "thiserror 2.0.21",
++ "tokio",
++]
++
+ [[package]]
+ name = "cranky-battery"
+ version = "0.20.0"
+@@ -1287,6 +1297,17 @@ version = "1.1.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
+ 
++[[package]]
++name = "enum-primitive-derive"
++version = "0.3.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "ba7795da175654fe16979af73f81f26a8ea27638d8d9823d317016888a63dc4c"
++dependencies = [
++ "num-traits",
++ "quote",
++ "syn 2.0.119",
++]
++
+ [[package]]
+ name = "equator"
+ version = "0.4.2"
+@@ -2968,6 +2989,22 @@ dependencies = [
+  "syn 2.0.119",
+ ]
+ 
++[[package]]
++name = "pulseaudio"
++version = "0.3.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "9ba79a4c6904c987cc31fa50e9b750539404511c2dbd9ce95e5e58444177a21e"
++dependencies = [
++ "bitflags 2.13.2",
++ "byteorder",
++ "enum-primitive-derive",
++ "futures",
++ "log",
++ "mio",
++ "num-traits",
++ "thiserror 1.0.69",
++]
++
+ [[package]]
+ name = "pxfm"
+ version = "0.1.30"
+diff --git a/Cargo.toml b/Cargo.toml
+index 37e42788..c38f24e6 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -1,7 +1,7 @@
+ [workspace]
+ resolver = "3"
+ default-members = ["crates/app"]
+-members = ["crates/app", "crates/shared/test-utils", "crates/shared/time", "crates/shared/unsafe", "crates/shared/env", "crates/shared/fs", "crates/shared/primitives", "crates/shared/embedded", "crates/shared/assets", "crates/shared/images", "crates/shared/dbus", "crates/shared/config", "crates/shared/canvas", "crates/shared/events", "crates/features/render", "crates/features/control", "crates/features/metrics", "crates/features/mpris", "crates/features/battery", "crates/features/brightness", "crates/features/systray", "crates/features/workspaces", "crates/features/module_runtime", "crates/adapters/scripting", "crates/adapters/wayland"]
++members = ["crates/app", "crates/shared/test-utils", "crates/shared/time", "crates/shared/unsafe", "crates/shared/env", "crates/shared/fs", "crates/shared/primitives", "crates/shared/embedded", "crates/shared/assets", "crates/shared/images", "crates/shared/dbus", "crates/shared/config", "crates/shared/canvas", "crates/shared/events", "crates/features/render", "crates/features/control", "crates/features/metrics", "crates/features/mpris", "crates/features/audio_spike", "crates/features/battery", "crates/features/brightness", "crates/features/systray", "crates/features/workspaces", "crates/features/module_runtime", "crates/adapters/scripting", "crates/adapters/wayland"]
+ 
+ [workspace.package]
+ version = "0.20.0"
+@@ -96,6 +96,7 @@ tokio-stream = { version = "0.1", features = ["sync"] }
+ tracing-appender = "0.2.5"
+ futures-util = "0.3.32"
+ futures = "0.3.34"
++pulseaudio = "0.3"
+ # No default features: sourcemap brings rkyv 0.7 (RUSTSEC-2026-0235)
+ lightningcss = { version = "1.0.0-alpha.63", default-features = false }
+ parcel_selectors = "0.28"
+diff --git a/crates/features/audio_spike/Cargo.toml b/crates/features/audio_spike/Cargo.toml
+new file mode 100644
+index 00000000..c6d7282d
+--- /dev/null
++++ b/crates/features/audio_spike/Cargo.toml
+@@ -0,0 +1,24 @@
++[package]
++name = "cranky-audio-spike"
++version.workspace = true
++description = "Throwaway prototype of an own Pulse protocol read loop (#516)"
++edition.workspace = true
++rust-version.workspace = true
++authors.workspace = true
++license.workspace = true
++repository.workspace = true
++readme.workspace = true
++keywords.workspace = true
++categories.workspace = true
++publish.workspace = true
++
++[lints]
++workspace = true
++
++[dependencies]
++pulseaudio.workspace = true
++tokio.workspace = true
++thiserror.workspace = true
++
++[dev-dependencies]
++cranky-test-utils = { path = "../../shared/test-utils" }
+diff --git a/crates/features/audio_spike/examples/probe.rs b/crates/features/audio_spike/examples/probe.rs
+new file mode 100644
+index 00000000..3cdbfb14
+--- /dev/null
++++ b/crates/features/audio_spike/examples/probe.rs
+@@ -0,0 +1,488 @@
++//! The live probe of #516. Lint-exempt in intent: it prints and it is not production code.
++//! Usage: probe --cookie real|zero|empty|wrong|none-file info|defaults|subscribe [--timeout S]|set|fuzz
++
++use cranky_audio_spike::{Connection, Events, read_frame, write_command};
++use pulseaudio::protocol::*;
++use std::ffi::CString;
++use std::io::Cursor;
++use std::panic::{AssertUnwindSafe, catch_unwind};
++use std::path::PathBuf;
++use std::time::Duration;
++use tokio::net::UnixStream;
++
++type Outcome<T = ()> = Result<T, Box<dyn std::error::Error>>;
++
++/// Five percentage points of the norm volume (0x10000).
++const FIVE_PERCENT: u32 = 3277;
++
++#[derive(Debug, Clone, Copy)]
++enum Kind {
++    Sink,
++    Source,
++}
++
++#[derive(Debug)]
++struct Device {
++    index: u32,
++    name: String,
++    description: String,
++    volume: ChannelVolume,
++    muted: bool,
++}
++
++impl Device {
++    fn raw(&self) -> Vec<u32> {
++        self.volume.channels().iter().map(Volume::as_u32).collect()
++    }
++
++    fn percent(&self) -> u64 {
++        let raw = self.raw();
++        let count = raw.len().max(1) as u64;
++        let average = raw.iter().map(|v| u64::from(*v)).sum::<u64>() / count;
++        (average * 100 + 0x8000) / 0x10000
++    }
++
++    fn line(&self) -> String {
++        format!(
++            "index={} name={} description={:?} raw={:?} percent={} muted={}",
++            self.index,
++            self.name,
++            self.description,
++            self.raw(),
++            self.percent(),
++            self.muted
++        )
++    }
++}
++
++fn text(value: Option<&CString>) -> String {
++    value
++        .map(|v| v.to_string_lossy().into_owned())
++        .unwrap_or_default()
++}
++
++fn socket() -> Outcome<PathBuf> {
++    Ok(PathBuf::from(std::env::var("XDG_RUNTIME_DIR")?).join("pulse/native"))
++}
++
++/// The first 256 bytes of the first cookie file under `home`.
++fn file_cookie(home: &str) -> Option<Vec<u8>> {
++    [".config/pulse/cookie", ".pulse-cookie"]
++        .iter()
++        .find_map(|name| {
++            let bytes = std::fs::read(PathBuf::from(home).join(name)).ok()?;
++            bytes.get(..256).map(<[u8]>::to_vec)
++        })
++}
++
++fn cookie(flag: &str) -> Outcome<Vec<u8>> {
++    Ok(match flag {
++        "real" => file_cookie(&std::env::var("HOME")?).ok_or("no cookie file")?,
++        "zero" => vec![0; 256],
++        "empty" => Vec::new(),
++        "wrong" => vec![0xA5; 256],
++        // Looks for the files where there are none, then falls back to zeros.
++        "none-file" => file_cookie("/nonexistent").unwrap_or_else(|| vec![0; 256]),
++        other => return Err(format!("unknown cookie flag {other}").into()),
++    })
++}
++
++async fn server_info(connection: &mut Connection) -> Outcome<ServerInfo> {
++    Ok(connection.request(&Command::GetServerInfo).await?)
++}
++
++fn get_command(kind: Kind, name: CString) -> Command {
++    match kind {
++        Kind::Sink => Command::GetSinkInfo(GetSinkInfo {
++            index: None,
++            name: Some(name),
++        }),
++        Kind::Source => Command::GetSourceInfo(GetSourceInfo {
++            index: None,
++            name: Some(name),
++        }),
++    }
++}
++
++async fn device(connection: &mut Connection, kind: Kind, name: CString) -> Outcome<Device> {
++    let command = get_command(kind, name);
++    Ok(match kind {
++        Kind::Sink => {
++            let info: SinkInfo = connection.request(&command).await?;
++            Device {
++                index: info.index,
++                name: text(Some(&info.name)),
++                description: text(info.description.as_ref()),
++                volume: info.cvolume,
++                muted: info.muted,
++            }
++        }
++        Kind::Source => {
++            let info: SourceInfo = connection.request(&command).await?;
++            Device {
++                index: info.index,
++                name: text(Some(&info.name)),
++                description: text(info.description.as_ref()),
++                volume: info.cvolume,
++                muted: info.muted,
++            }
++        }
++    })
++}
++
++async fn default_name(connection: &mut Connection, kind: Kind) -> Outcome<CString> {
++    let info = server_info(connection).await?;
++    let name = match kind {
++        Kind::Sink => info.default_sink_name,
++        Kind::Source => info.default_source_name,
++    };
++    Ok(name.ok_or("no default device")?)
++}
++
++async fn info(connection: &mut Connection) -> Outcome {
++    let info = server_info(connection).await?;
++    println!(
++        "protocol={} server={:?} version={:?} default_sink={:?} default_source={:?}",
++        connection.version(),
++        text(info.server_name.as_ref()),
++        text(info.server_version.as_ref()),
++        text(info.default_sink_name.as_ref()),
++        text(info.default_source_name.as_ref()),
++    );
++    let tasks = std::fs::read_dir("/proc/self/task")?.count();
++    println!("threads={tasks}");
++    Ok(())
++}
++
++async fn defaults(connection: &mut Connection) -> Outcome {
++    for (kind, alias) in [(Kind::Sink, DEFAULT_SINK), (Kind::Source, DEFAULT_SOURCE)] {
++        let name = default_name(connection, kind).await?;
++        println!(
++            "{kind:?} by name: {}",
++            device(connection, kind, name).await?.line()
++        );
++        match device(connection, kind, alias.to_owned()).await {
++            Ok(found) => println!("{kind:?} by alias {alias:?}: {}", found.line()),
++            Err(error) => println!("{kind:?} by alias {alias:?}: {error}"),
++        }
++    }
++    Ok(())
++}
++
++async fn subscribe(connection: &mut Connection, events: &mut Events, seconds: u64) -> Outcome {
++    let name = default_name(connection, Kind::Sink).await?;
++    let sink = device(connection, Kind::Sink, name).await?;
++    println!("default sink index={}", sink.index);
++    let mask = SubscriptionMask::SINK | SubscriptionMask::SOURCE | SubscriptionMask::SERVER;
++    connection.command(&Command::Subscribe(mask)).await?;
++    println!("subscribed");
++    let start = tokio::time::Instant::now();
++    let end = start + Duration::from_secs(seconds);
++    while let Ok(Some(event)) = tokio::time::timeout_at(end, events.recv()).await {
++        println!(
++            "event at {}ms facility={:?} type={:?} index={:?}",
++            start.elapsed().as_millis(),
++            event.event_facility,
++            event.event_type,
++            event.index
++        );
++    }
++    println!("threads={}", std::fs::read_dir("/proc/self/task")?.count());
++    Ok(())
++}
++
++fn volume_command(kind: Kind, name: CString, volume: ChannelVolume) -> Command {
++    let params = SetDeviceVolumeParams {
++        device_index: None,
++        device_name: Some(name),
++        volume,
++    };
++    match kind {
++        Kind::Sink => Command::SetSinkVolume(params),
++        Kind::Source => Command::SetSourceVolume(params),
++    }
++}
++
++fn mute_command(kind: Kind, name: CString, mute: bool) -> Command {
++    let params = SetDeviceMuteParams {
++        device_index: None,
++        device_name: Some(name),
++        mute,
++    };
++    match kind {
++        Kind::Sink => Command::SetSinkMute(params),
++        Kind::Source => Command::SetSourceMute(params),
++    }
++}
++
++/// Sends `command`, reads the device back, and reports whatever happened without returning early,
++/// so the caller always reaches its restore.
++async fn apply(
++    connection: &mut Connection,
++    kind: Kind,
++    name: &CString,
++    command: Command,
++) -> Option<Device> {
++    if let Err(error) = connection.command(&command).await {
++        println!("{kind:?} set failed: {error}");
++    }
++    let read = device(connection, kind, name.clone()).await;
++    read.map_err(|error| println!("{kind:?} read back failed: {error}"))
++        .ok()
++}
++
++async fn set(connection: &mut Connection) -> Outcome {
++    for kind in [Kind::Sink, Kind::Source] {
++        let name = default_name(connection, kind).await?;
++        let found = device(connection, kind, name.clone()).await?;
++        println!("{kind:?} found: {}", found.line());
++
++        let mut lower = ChannelVolume::empty();
++        for volume in found.volume.channels() {
++            lower.push(Volume::from_u32_clamped(
++                volume.as_u32().saturating_sub(FIVE_PERCENT),
++            ));
++        }
++        let wanted: Vec<u32> = lower.channels().iter().map(Volume::as_u32).collect();
++        let after = apply(
++            connection,
++            kind,
++            &name,
++            volume_command(kind, name.clone(), lower),
++        )
++        .await;
++        report(kind, "lowered", &wanted, after.as_ref().map(Device::raw));
++
++        let restore = volume_command(kind, name.clone(), found.volume);
++        let after = apply(connection, kind, &name, restore).await;
++        report(
++            kind,
++            "volume restored",
++            &found.raw(),
++            after.as_ref().map(Device::raw),
++        );
++
++        let flipped = !found.muted;
++        let after = apply(
++            connection,
++            kind,
++            &name,
++            mute_command(kind, name.clone(), flipped),
++        )
++        .await;
++        report(
++            kind,
++            "mute toggled",
++            &flipped,
++            after.as_ref().map(|d| d.muted),
++        );
++
++        let after = apply(
++            connection,
++            kind,
++            &name,
++            mute_command(kind, name.clone(), found.muted),
++        )
++        .await;
++        report(
++            kind,
++            "mute restored",
++            &found.muted,
++            after.as_ref().map(|d| d.muted),
++        );
++    }
++    Ok(())
++}
++
++fn report<T: PartialEq + std::fmt::Debug>(kind: Kind, step: &str, wanted: &T, read: Option<T>) {
++    let verdict = if read.as_ref() == Some(wanted) {
++        "OK"
++    } else {
++        "MISMATCH"
++    };
++    println!("{kind:?} {step}: set={wanted:?} read={read:?} {verdict}");
++}
++
++/// Reads one `SubscribeEvent` payload off a raw socket, sharing no state with `Connection`.
++async fn event_payload(cookie: Vec<u8>) -> Outcome<Vec<u8>> {
++    let mut stream = UnixStream::connect(socket()?).await?;
++    let auth = Command::Auth(AuthParams {
++        version: MAX_VERSION,
++        supports_shm: false,
++        supports_memfd: false,
++        cookie,
++    });
++    let mut props = Props::new();
++    props.set(Prop::ApplicationName, c"cranky-spike-raw");
++    let commands = [
++        auth,
++        Command::SetClientName(props),
++        Command::Subscribe(SubscriptionMask::SINK),
++    ];
++    for (seq, command) in commands.iter().enumerate() {
++        write_command(&mut stream, (seq as u32, command)).await?;
++        read_frame(&mut stream).await?;
++    }
++    println!("waiting for an event");
++    loop {
++        let payload =
++            tokio::time::timeout(Duration::from_secs(20), read_frame(&mut stream)).await??;
++        let mut cursor = Cursor::new(payload.as_slice());
++        if let (_, Command::SubscribeEvent(_)) =
++            Command::read_tag_prefixed(&mut cursor, MAX_VERSION)?
++        {
++            return Ok(payload);
++        }
++    }
++}
++
++type Decode = fn(&[u8]) -> bool;
++
++fn decode_as<T: TagStructRead>(bytes: &[u8]) -> bool {
++    let mut cursor = Cursor::new(bytes);
++    TagStructReader::new(&mut cursor, MAX_VERSION)
++        .read::<T>()
++        .is_ok()
++}
++
++fn decode_command(bytes: &[u8]) -> bool {
++    let mut cursor = Cursor::new(bytes);
++    Command::read_tag_prefixed(&mut cursor, MAX_VERSION).is_ok()
++}
++
++fn vm_peak_kib() -> u64 {
++    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
++    let line = status
++        .lines()
++        .find(|l| l.starts_with("VmPeak:"))
++        .unwrap_or_default();
++    line.split_whitespace()
++        .nth(1)
++        .and_then(|v| v.parse().ok())
++        .unwrap_or(0)
++}
++
++/// Offsets of the length of every proplist value: `L n x n`.
++fn value_length_offsets(bytes: &[u8]) -> Vec<usize> {
++    (0..bytes.len().saturating_sub(10))
++        .filter(|&at| {
++            bytes[at] == b'L'
++                && bytes[at + 5] == b'x'
++                && bytes[at + 1..at + 5] == bytes[at + 6..at + 10]
++        })
++        .map(|at| at + 6)
++        .collect()
++}
++
++fn fuzz_one(label: &str, payload: &[u8], decode: Decode) {
++    assert!(
++        decode(payload),
++        "{label}: the untouched payload must decode"
++    );
++    let mut cases: Vec<(String, Vec<u8>)> = (0..payload.len())
++        .map(|n| (format!("truncated to {n}"), payload[..n].to_vec()))
++        .collect();
++    for (at, byte) in (0..payload.len()).flat_map(|at| [(at, 0x00_u8), (at, 0xFF)]) {
++        let mut mutated = payload.to_vec();
++        mutated[at] = byte;
++        cases.push((format!("byte {at} = {byte:#04x}"), mutated));
++    }
++    let (mut ok, mut errors, mut panics, mut first_panic) = (0, 0, 0, None);
++    for (name, bytes) in &cases {
++        match catch_unwind(AssertUnwindSafe(|| decode(bytes))) {
++            Ok(true) => ok += 1,
++            Ok(false) => errors += 1,
++            Err(_) => {
++                panics += 1;
++                first_panic.get_or_insert_with(|| name.clone());
++            }
++        }
++    }
++    let offsets = value_length_offsets(payload);
++    // Raising either of the two high bytes of a value length asks for at least 16 MiB.
++    let oversized = offsets
++        .iter()
++        .flat_map(|&at| [at, at + 1])
++        .filter(|&at| payload[at] != 0xFF)
++        .count();
++    println!(
++        "{label}: payload={} cases={} ok={ok} errors={errors} panics={panics} first_panic={first_panic:?} \
++         prop_value_lengths={} cases_requesting_16MiB_or_more={oversized} vm_peak_after_kib={}",
++        payload.len(),
++        cases.len(),
++        offsets.len(),
++        vm_peak_kib()
++    );
++}
++
++/// One hostile value length, measured on its own.
++fn allocation_demo(payload: &[u8], decode: Decode) {
++    let Some(&at) = value_length_offsets(payload).first() else {
++        return;
++    };
++    let mut mutated = payload.to_vec();
++    mutated[at..at + 4].copy_from_slice(&0xFFFF_FFF0_u32.to_be_bytes());
++    let before = vm_peak_kib();
++    let outcome = catch_unwind(AssertUnwindSafe(|| decode(&mutated)));
++    println!(
++        "value length 0xFFFFFFF0 in a {} byte payload: decoded={outcome:?} vm_peak {before} -> {} KiB",
++        payload.len(),
++        vm_peak_kib()
++    );
++}
++
++async fn fuzz(connection: &mut Connection, cookie: Vec<u8>) -> Outcome {
++    let server = connection.roundtrip(&Command::GetServerInfo).await?;
++    let sink_name = default_name(connection, Kind::Sink).await?;
++    let sink = connection
++        .roundtrip(&get_command(Kind::Sink, sink_name))
++        .await?;
++    let source_name = default_name(connection, Kind::Source).await?;
++    let source = connection
++        .roundtrip(&get_command(Kind::Source, source_name))
++        .await?;
++    let event = event_payload(cookie).await?;
++    std::panic::set_hook(Box::new(|_| {}));
++    // Before the sweeps, so the process peak is still small.
++    allocation_demo(&sink, decode_as::<SinkInfo>);
++    fuzz_one("GetServerInfo", &server, decode_as::<ServerInfo>);
++    fuzz_one("GetSinkInfo", &sink, decode_as::<SinkInfo>);
++    fuzz_one("GetSourceInfo", &source, decode_as::<SourceInfo>);
++    fuzz_one("SubscribeEvent", &event, decode_command);
++    Ok(())
++}
++
++async fn run(args: Vec<String>) -> Outcome {
++    let ["--cookie", flag, command, rest @ ..] =
++        &args.iter().map(String::as_str).collect::<Vec<_>>()[..]
++    else {
++        return Err("usage: probe --cookie <kind> <command>".into());
++    };
++    let (mut connection, mut events) = Connection::open(&socket()?, cookie(flag)?).await?;
++    match *command {
++        "info" => info(&mut connection).await,
++        "defaults" => defaults(&mut connection).await,
++        "subscribe" => {
++            let seconds = rest.get(1).and_then(|v| v.parse().ok()).unwrap_or(10);
++            subscribe(&mut connection, &mut events, seconds).await
++        }
++        "set" => set(&mut connection).await,
++        "fuzz" => fuzz(&mut connection, cookie(flag)?).await,
++        other => Err(format!("unknown command {other}").into()),
++    }
++}
++
++fn main() {
++    let args: Vec<String> = std::env::args().skip(1).collect();
++    let runtime = tokio::runtime::Builder::new_current_thread()
++        .enable_all()
++        .build();
++    match runtime {
++        Ok(runtime) => {
++            if let Err(error) = runtime.block_on(run(args)) {
++                println!("error: {error} ({error:?})");
++            }
++        }
++        Err(error) => println!("runtime: {error}"),
++    }
++}
+diff --git a/crates/features/audio_spike/src/connection.rs b/crates/features/audio_spike/src/connection.rs
+new file mode 100644
+index 00000000..9ea9570f
+--- /dev/null
++++ b/crates/features/audio_spike/src/connection.rs
+@@ -0,0 +1,166 @@
++//! The handshake, the request/reply roundtrip and the read loop, on one tokio task.
++
++use crate::framing::{Error, read_frame, write_command};
++use pulseaudio::protocol::{
++    AuthParams, AuthReply, Command, CommandReply, MAX_VERSION, Prop, Props, ProtocolError,
++    PulseError, SetClientNameReply, SubscriptionEvent, TagStructReader,
++};
++use std::collections::HashMap;
++use std::io::Cursor;
++use std::path::Path;
++use std::sync::{Arc, Mutex, PoisonError};
++use tokio::net::UnixStream;
++use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
++use tokio::sync::{mpsc, oneshot};
++use tokio::task::JoinHandle;
++
++/// Events the server pushes after a subscribe.
++pub type Events = mpsc::UnboundedReceiver<SubscriptionEvent>;
++
++/// A reply's body (after the tag and sequence number), or the server's refusal.
++type Reply = Result<Vec<u8>, PulseError>;
++type Pending = Arc<Mutex<Option<HashMap<u32, oneshot::Sender<Reply>>>>>;
++
++/// An authenticated connection; dropping it ends the read task.
++#[derive(Debug)]
++pub struct Connection {
++    writer: OwnedWriteHalf,
++    pending: Pending,
++    reader: JoinHandle<()>,
++    seq: u32,
++    version: u16,
++}
++
++impl Drop for Connection {
++    fn drop(&mut self) {
++        self.reader.abort();
++    }
++}
++
++impl Connection {
++    /// Connects, authenticates with the cookie and names the client.
++    ///
++    /// # Errors
++    /// When the socket cannot be reached or the server refuses.
++    pub async fn open(path: &Path, cookie: Vec<u8>) -> Result<(Self, Events), Error> {
++        let (read, writer) = UnixStream::connect(path).await?.into_split();
++        let pending: Pending = Arc::new(Mutex::new(Some(HashMap::new())));
++        let (tx, events) = mpsc::unbounded_channel();
++        let reader = tokio::spawn(run(read, Arc::clone(&pending), tx));
++        let mut connection = Self {
++            writer,
++            pending,
++            reader,
++            seq: 0,
++            version: MAX_VERSION,
++        };
++        connection.handshake(cookie).await?;
++        Ok((connection, events))
++    }
++
++    async fn handshake(&mut self, cookie: Vec<u8>) -> Result<(), Error> {
++        let auth = Command::Auth(AuthParams {
++            version: MAX_VERSION,
++            supports_shm: false,
++            supports_memfd: false,
++            cookie,
++        });
++        let reply: AuthReply = self.request(&auth).await?;
++        self.version = reply.version.min(MAX_VERSION);
++        let mut props = Props::new();
++        props.set(Prop::ApplicationName, c"cranky-spike");
++        let _: SetClientNameReply = self.request(&Command::SetClientName(props)).await?;
++        Ok(())
++    }
++
++    /// The negotiated protocol version.
++    #[must_use]
++    pub const fn version(&self) -> u16 {
++        self.version
++    }
++
++    /// Sends a command and decodes its reply.
++    ///
++    /// # Errors
++    /// When the server refuses, the reply does not decode or the connection ends.
++    pub async fn request<T: CommandReply>(&mut self, command: &Command) -> Result<T, Error> {
++        let body = self.roundtrip(command).await?;
++        decode(&body, self.version)
++    }
++
++    /// Sends a command and waits for the empty reply.
++    ///
++    /// # Errors
++    /// When the server refuses or the connection ends.
++    pub async fn command(&mut self, command: &Command) -> Result<(), Error> {
++        self.roundtrip(command).await.map(drop)
++    }
++
++    /// Sends a command and returns the undecoded reply body.
++    ///
++    /// # Errors
++    /// When the server refuses or the connection ends.
++    pub async fn roundtrip(&mut self, command: &Command) -> Result<Vec<u8>, Error> {
++        self.seq = self.seq.wrapping_add(1);
++        let (sender, receiver) = oneshot::channel();
++        lock(&self.pending)
++            .as_mut()
++            .ok_or(Error::Closed)?
++            .insert(self.seq, sender);
++        write_command(&mut self.writer, (self.seq, command)).await?;
++        let reply = receiver.await.map_err(|_| Error::Closed)?;
++        reply.map_err(|error| Error::Protocol(ProtocolError::ServerError(error)))
++    }
++}
++
++/// Decodes a reply body with the crate's reader.
++fn decode<T: CommandReply>(body: &[u8], version: u16) -> Result<T, Error> {
++    let mut cursor = Cursor::new(body);
++    Ok(TagStructReader::new(&mut cursor, version).read()?)
++}
++
++fn lock(
++    pending: &Pending,
++) -> std::sync::MutexGuard<'_, Option<HashMap<u32, oneshot::Sender<Reply>>>> {
++    pending.lock().unwrap_or_else(PoisonError::into_inner)
++}
++
++/// The read task: routes frames until the socket or a frame fails, then fails every waiter.
++async fn run(
++    mut read: OwnedReadHalf,
++    pending: Pending,
++    events: mpsc::UnboundedSender<SubscriptionEvent>,
++) {
++    while let Ok(payload) = read_frame(&mut read).await {
++        if route(&payload, &pending, &events).is_err() {
++            break;
++        }
++    }
++    lock(&pending).take();
++}
++
++fn route(
++    payload: &[u8],
++    pending: &Pending,
++    events: &mpsc::UnboundedSender<SubscriptionEvent>,
++) -> Result<(), Error> {
++    let mut cursor = Cursor::new(payload);
++    let (seq, command) = Command::read_tag_prefixed(&mut cursor, MAX_VERSION)?;
++    let reply = match command {
++        Command::Reply => {
++            let start = usize::try_from(cursor.position()).map_err(|_| Error::Closed)?;
++            Ok(payload.get(start..).unwrap_or_default().to_vec())
++        }
++        Command::Error(error) => Err(error),
++        Command::SubscribeEvent(event) => return events.send(event).map_err(|_| Error::Closed),
++        _ => return Ok(()),
++    };
++    let waiter = lock(pending)
++        .as_mut()
++        .and_then(|waiters| waiters.remove(&seq));
++    if let Some(waiter) = waiter {
++        // A caller that stopped waiting is not an error of the connection.
++        drop(waiter.send(reply));
++    }
++    Ok(())
++}
+diff --git a/crates/features/audio_spike/src/fake.rs b/crates/features/audio_spike/src/fake.rs
+new file mode 100644
+index 00000000..d1b3424d
+--- /dev/null
++++ b/crates/features/audio_spike/src/fake.rs
+@@ -0,0 +1,89 @@
++//! An in-process fake server: the handshake, one sink reply, one event, one set-volume frame.
++
++use crate::framing::{Error, read_frame};
++use pulseaudio::protocol::{
++    self, AuthReply, ChannelVolume, Command, MAX_VERSION, SetClientNameReply,
++    SetDeviceVolumeParams, SinkInfo, SubscriptionEvent, SubscriptionEventFacility,
++    SubscriptionEventType, Volume,
++};
++use std::io::Cursor;
++use tokio::io::AsyncWriteExt;
++use tokio::net::{UnixListener, UnixStream};
++
++/// Index the fake gives its only sink.
++pub const SINK_INDEX: u32 = 7;
++
++/// Accepts one client and answers it until it sets a volume, which is returned.
++///
++/// # Errors
++/// When the client sends something the fake cannot answer, or leaves early.
++pub async fn serve(listener: UnixListener) -> Result<SetDeviceVolumeParams, Error> {
++    let (mut stream, _) = listener.accept().await?;
++    loop {
++        let payload = read_frame(&mut stream).await?;
++        let mut cursor = Cursor::new(payload.as_slice());
++        let (seq, command) = Command::read_tag_prefixed(&mut cursor, MAX_VERSION)?;
++        if let Command::SetSinkVolume(params) = command {
++            acknowledge(&mut stream, seq).await?;
++            return Ok(params);
++        }
++        answer(&mut stream, (seq, &command)).await?;
++    }
++}
++
++async fn answer(stream: &mut UnixStream, request: (u32, &Command)) -> Result<(), Error> {
++    let (seq, command) = request;
++    let mut buffer = Vec::new();
++    match command {
++        Command::Auth(_) => {
++            let reply = AuthReply {
++                version: MAX_VERSION,
++                use_memfd: false,
++                use_shm: false,
++            };
++            protocol::write_reply_message(&mut buffer, seq, &reply, MAX_VERSION)?;
++        }
++        Command::SetClientName(_) => {
++            let reply = SetClientNameReply { client_id: 1 };
++            protocol::write_reply_message(&mut buffer, seq, &reply, MAX_VERSION)?;
++        }
++        Command::GetSinkInfo(_) => {
++            protocol::write_reply_message(&mut buffer, seq, &sink(), MAX_VERSION)?;
++        }
++        Command::Subscribe(_) => subscribed(&mut buffer, seq)?,
++        _ => return Err(Error::Closed),
++    }
++    stream.write_all(&buffer).await?;
++    Ok(())
++}
++
++async fn acknowledge(stream: &mut UnixStream, seq: u32) -> Result<(), Error> {
++    let mut buffer = Vec::new();
++    protocol::write_ack_message(&mut buffer, seq)?;
++    stream.write_all(&buffer).await?;
++    Ok(())
++}
++
++fn subscribed(buffer: &mut Vec<u8>, seq: u32) -> Result<(), Error> {
++    protocol::write_ack_message(buffer, seq)?;
++    let event = Command::SubscribeEvent(SubscriptionEvent {
++        event_facility: SubscriptionEventFacility::Sink,
++        event_type: SubscriptionEventType::Changed,
++        index: Some(SINK_INDEX),
++    });
++    protocol::write_command_message(buffer, u32::MAX, &event, MAX_VERSION)?;
++    Ok(())
++}
++
++/// The sink the fake reports: stereo at half volume, muted.
++#[must_use]
++pub fn sink() -> SinkInfo {
++    let mut sink = SinkInfo::new_dummy(SINK_INDEX);
++    sink.description = Some(c"Fake Speakers".to_owned());
++    let mut volume = ChannelVolume::empty();
++    volume.push(Volume::from_u32_clamped(0x8000));
++    volume.push(Volume::from_u32_clamped(0x8000));
++    sink.cvolume = volume;
++    sink.muted = true;
++    sink
++}
+diff --git a/crates/features/audio_spike/src/framing.rs b/crates/features/audio_spike/src/framing.rs
+new file mode 100644
+index 00000000..aab5135d
+--- /dev/null
++++ b/crates/features/audio_spike/src/framing.rs
+@@ -0,0 +1,56 @@
++//! One frame off the socket, and one command onto it.
++
++use pulseaudio::protocol::{self, Command, DESCRIPTOR_SIZE, ProtocolError};
++use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
++
++/// Largest payload accepted; checked before the payload buffer is allocated.
++pub const MAX_FRAME_LENGTH: u32 = 1024 * 1024;
++
++/// Why the connection could not be used.
++#[derive(Debug, thiserror::Error)]
++pub enum Error {
++    /// The socket failed or closed.
++    #[error("socket: {0}")]
++    Socket(#[from] std::io::Error),
++    /// A message could not be encoded or decoded.
++    #[error("protocol: {0}")]
++    Protocol(#[from] ProtocolError),
++    /// The server announced a payload over [`MAX_FRAME_LENGTH`].
++    #[error("frame of {0} bytes is over the bound")]
++    TooLarge(u32),
++    /// The connection task has ended.
++    #[error("connection closed")]
++    Closed,
++}
++
++/// Reads one descriptor and its payload, returning the payload.
++///
++/// # Errors
++/// On a socket failure or a payload over the bound.
++pub async fn read_frame<R: AsyncRead + Unpin + Send>(reader: &mut R) -> Result<Vec<u8>, Error> {
++    let mut header = [0_u8; DESCRIPTOR_SIZE];
++    reader.read_exact(&mut header).await?;
++    let descriptor = protocol::read_descriptor(&mut header.as_slice())?;
++    if descriptor.length > MAX_FRAME_LENGTH {
++        return Err(Error::TooLarge(descriptor.length));
++    }
++    let length = usize::try_from(descriptor.length).map_err(|_| Error::Closed)?;
++    let mut payload = vec![0; length];
++    reader.read_exact(&mut payload).await?;
++    Ok(payload)
++}
++
++/// Writes one command frame.
++///
++/// # Errors
++/// On a socket failure or a command that cannot be encoded.
++pub async fn write_command<W: AsyncWrite + Unpin + Send>(
++    writer: &mut W,
++    message: (u32, &Command),
++) -> Result<(), Error> {
++    let mut buffer = Vec::new();
++    let (seq, command) = message;
++    protocol::write_command_message(&mut buffer, seq, command, protocol::MAX_VERSION)?;
++    writer.write_all(&buffer).await?;
++    Ok(())
++}
+diff --git a/crates/features/audio_spike/src/lib.rs b/crates/features/audio_spike/src/lib.rs
+new file mode 100644
+index 00000000..0d1a2ab8
+--- /dev/null
++++ b/crates/features/audio_spike/src/lib.rs
+@@ -0,0 +1,11 @@
++//! Prototype of an own Pulse protocol read loop over the `pulseaudio` crate's types (#516).
++
++mod connection;
++pub mod fake;
++mod framing;
++
++#[cfg(test)]
++mod tests;
++
++pub use connection::{Connection, Events};
++pub use framing::{Error, MAX_FRAME_LENGTH, read_frame, write_command};
+diff --git a/crates/features/audio_spike/src/tests.rs b/crates/features/audio_spike/src/tests.rs
+new file mode 100644
+index 00000000..2cda0a85
+--- /dev/null
++++ b/crates/features/audio_spike/src/tests.rs
+@@ -0,0 +1,96 @@
++use crate::fake::{SINK_INDEX, serve, sink};
++use crate::{Connection, Error, MAX_FRAME_LENGTH, read_frame};
++use cranky_test_utils::{TestHome, block_on};
++use pulseaudio::protocol::{
++    ChannelVolume, Command, DEFAULT_SINK, GetSinkInfo, SetDeviceVolumeParams, SinkInfo,
++    SubscriptionEventFacility, SubscriptionMask, Volume,
++};
++use tokio::net::{UnixListener, UnixStream};
++use tokio::task::JoinHandle;
++
++type Server = JoinHandle<Result<SetDeviceVolumeParams, Error>>;
++
++async fn read_the_sink(connection: &mut Connection) {
++    let get = Command::GetSinkInfo(GetSinkInfo {
++        index: None,
++        name: Some(DEFAULT_SINK.to_owned()),
++    });
++    let info: SinkInfo = connection.request(&get).await.unwrap();
++    assert_eq!(info.name, sink().name);
++    assert_eq!(info.description.as_deref(), Some(c"Fake Speakers"));
++    assert_eq!(
++        info.cvolume.channels(),
++        [Volume::from_u32_clamped(0x8000); 2]
++    );
++    assert!(info.muted);
++}
++
++async fn set_the_volume(connection: &mut Connection, server: Server) {
++    let wanted = SetDeviceVolumeParams {
++        device_index: Some(SINK_INDEX),
++        device_name: None,
++        volume: ChannelVolume::norm(2),
++    };
++    connection
++        .command(&Command::SetSinkVolume(wanted.clone()))
++        .await
++        .unwrap();
++    // Not `==` on the params: `ChannelVolume` also compares its unused slots.
++    let seen = server.await.unwrap().unwrap();
++    assert_eq!(seen.device_index, wanted.device_index);
++    assert_eq!(seen.volume.channels(), wanted.volume.channels());
++}
++
++#[test]
++fn test_loop_against_the_fake_server() {
++    block_on(async {
++        let home = TestHome::new("audio-spike");
++        let path = home.path().join("pulse");
++        let server = tokio::spawn(serve(UnixListener::bind(&path).unwrap()));
++        let (mut connection, mut events) = Connection::open(&path, vec![0; 256]).await.unwrap();
++
++        read_the_sink(&mut connection).await;
++
++        let subscribe = Command::Subscribe(SubscriptionMask::SINK);
++        connection.command(&subscribe).await.unwrap();
++        let event = events.recv().await.unwrap();
++        assert_eq!(event.event_facility, SubscriptionEventFacility::Sink);
++        assert_eq!(event.index, Some(SINK_INDEX));
++
++        set_the_volume(&mut connection, server).await;
++    });
++}
++
++#[test]
++fn test_an_oversized_frame_is_refused_before_it_is_read() {
++    block_on(async {
++        let (mut near, mut far) = UnixStream::pair().unwrap();
++        let mut header = [0_u8; 20];
++        header[..4].copy_from_slice(&(MAX_FRAME_LENGTH + 1).to_be_bytes());
++        tokio::io::AsyncWriteExt::write_all(&mut far, &header)
++            .await
++            .unwrap();
++        let refused = read_frame(&mut near).await;
++        assert!(matches!(refused, Err(Error::TooLarge(length)) if length == MAX_FRAME_LENGTH + 1));
++    });
++}
++
++#[test]
++fn test_an_oversized_frame_drops_the_connection() {
++    block_on(async {
++        let home = TestHome::new("audio-spike-oversized");
++        let path = home.path().join("pulse");
++        let listener = UnixListener::bind(&path).unwrap();
++        let server = tokio::spawn(async move {
++            let (mut stream, _) = listener.accept().await.unwrap();
++            let header = [0xFF_u8; 20];
++            tokio::io::AsyncWriteExt::write_all(&mut stream, &header)
++                .await
++                .unwrap();
++            stream
++        });
++        let opened = Connection::open(&path, Vec::new()).await;
++        assert!(matches!(opened, Err(Error::Closed | Error::Socket(_))));
++        drop(server.await.unwrap());
++    });
++}
+diff --git a/deny.toml b/deny.toml
+index 706b8111..744c162b 100644
+--- a/deny.toml
++++ b/deny.toml
+@@ -53,11 +53,11 @@ skip = [
+     { crate = "phf@0.11", reason = "parcel_selectors 0.28 (cssparser is on 0.13)" },
+     { crate = "phf_generator@0.11", reason = "phf_codegen 0.11, under parcel_selectors" },
+     { crate = "phf_shared@0.11", reason = "phf 0.11, under parcel_selectors" },
+-    { crate = "thiserror@1", reason = "freedesktop-icons 0.4" },
+-    { crate = "thiserror-impl@1", reason = "thiserror 1, under freedesktop-icons" },
++    { crate = "thiserror@1", reason = "freedesktop-icons 0.4 and pulseaudio 0.3" },
++    { crate = "thiserror-impl@1", reason = "thiserror 1, under freedesktop-icons and pulseaudio" },
+     { crate = "bitflags@1", reason = "i2c 0.1 and i2c-linux-sys 0.2, under ddc-i2c (cosmic-text is on 2)" },
+     { crate = "syn@1", reason = "lightningcss-derive 1.0.0-alpha.43" },
+-    { crate = "syn@2", reason = "arch-lint 0.11, miette-derive 7, multiversion-macros 0.8, phf_macros 0.13, rhai_codegen 3, thiserror-impl 1, tracing-attributes 0.1 and zerocopy-derive 0.8 (the rest are on syn 3)" },
++    { crate = "syn@2", reason = "arch-lint 0.11, miette-derive 7, multiversion-macros 0.8, phf_macros 0.13, enum-primitive-derive 0.3 (under pulseaudio), rhai_codegen 3, thiserror-impl 1, tracing-attributes 0.1 and zerocopy-derive 0.8 (the rest are on syn 3)" },
+ ]
+ 
+ [sources]
