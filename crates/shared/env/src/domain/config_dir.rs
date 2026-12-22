@@ -37,9 +37,7 @@ impl CrankyConfigDir {
     /// home directory.
     #[must_use]
     pub fn resolve(xdg_config_home: Option<&str>, home: &HomeDir) -> Self {
-        let xdg = xdg_config_home
-            .map(PathBuf::from)
-            .filter(|path| path.is_absolute());
+        let xdg = absolute_config_home(xdg_config_home);
         let origin = if xdg.is_some() {
             ConfigDirOrigin::Xdg
         } else {
@@ -75,6 +73,18 @@ impl CrankyConfigDir {
     pub const fn as_path(&self) -> &PathBuf {
         &self.path
     }
+}
+
+/// `$XDG_CONFIG_HOME` when it is an absolute path, as the XDG Base Directory specification requires.
+fn absolute_config_home(xdg_config_home: Option<&str>) -> Option<PathBuf> {
+    xdg_config_home
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+}
+
+/// The XDG config base: `$XDG_CONFIG_HOME` when usable, else `~/.config`.
+pub(super) fn config_base(xdg_config_home: Option<&str>, home: &HomeDir) -> PathBuf {
+    absolute_config_home(xdg_config_home).unwrap_or_else(|| home.as_path().join(".config"))
 }
 
 /// The `config.toml` the bar loads: either the one in the config directory, which the bundled
