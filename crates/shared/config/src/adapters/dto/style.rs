@@ -101,29 +101,52 @@ pub(super) struct PopupConfigDto {
     behavior: PopupBehaviorDto,
     #[serde(default)]
     offset: Option<cranky_primitives::PopupOffset>,
-    #[serde(default)]
-    embed: PopupEmbedDto,
+    paint: Option<PaintDto>,
+    /// Deprecated name of `paint`, removed in v0.21.0.
+    embed: Option<PaintDto>,
 }
 
-/// The `[bar.<name>.popup]` table: closed to `offset` and `embed`, so a typo is caught.
+/// Both `paint` and its deprecated name `embed` are set in one popup table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct PaintConflict;
+
+/// The `paint` a popup table sets, under either name, or the conflict of setting both.
+fn paint_of(
+    paint: Option<PaintDto>,
+    embed: Option<PaintDto>,
+) -> Result<Option<domain::Paint>, PaintConflict> {
+    match (paint, embed) {
+        (Some(_), Some(_)) => Err(PaintConflict),
+        (one, other) => Ok(one.or(other).map(PaintDto::into_domain)),
+    }
+}
+
+/// The `[bar.<name>.popup]` table: closed to `offset`, `paint` and the deprecated `embed`, so a
+/// typo is caught.
 #[derive(Debug, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub(super) struct PopupOverrideDto {
     offset: Option<cranky_primitives::PopupOffset>,
-    embed: Option<PopupEmbedDto>,
+    paint: Option<PaintDto>,
+    /// Deprecated name of `paint`, removed in v0.21.0.
+    embed: Option<PaintDto>,
 }
 
 impl PopupOverrideDto {
     /// The override this table describes.
-    #[must_use]
-    pub(super) fn into_domain(self) -> domain::PopupOverride {
-        domain::PopupOverride::new(self.offset, self.embed.map(PopupEmbedDto::into_domain))
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PaintConflict`] when the table sets both `paint` and `embed`.
+    pub(super) fn into_domain(self) -> Result<domain::PopupOverride, PaintConflict> {
+        let paint = paint_of(self.paint, self.embed)?;
+        Ok(domain::PopupOverride::new(self.offset, paint))
     }
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
-pub(super) enum PopupEmbedDto {
+pub(super) enum PaintDto {
     #[default]
     Composite,
     Subsurface,
@@ -140,26 +163,30 @@ enum PopupBehaviorDto {
 }
 
 impl PopupConfigDto {
-    #[must_use]
-    pub(crate) const fn into_domain(self) -> domain::PopupConfig {
-        let offset = match self.offset {
-            Some(off) => off,
-            None => cranky_primitives::PopupOffset::new(0, 8),
-        };
-        domain::PopupConfig::new(
+    /// The `[popup]` table as the domain config.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PaintConflict`] when the table sets both `paint` and `embed`.
+    pub(crate) fn into_domain(self) -> Result<domain::PopupConfig, PaintConflict> {
+        let offset = self
+            .offset
+            .unwrap_or_else(|| cranky_primitives::PopupOffset::new(0, 8));
+        let paint = paint_of(self.paint, self.embed)?.unwrap_or_default();
+        Ok(domain::PopupConfig::new(
             self.behavior.into_domain(),
             offset,
-            self.embed.into_domain(),
-        )
+            paint,
+        ))
     }
 }
 
-impl PopupEmbedDto {
+impl PaintDto {
     #[must_use]
-    pub(crate) const fn into_domain(self) -> domain::PopupEmbed {
+    pub(crate) const fn into_domain(self) -> domain::Paint {
         match self {
-            Self::Composite => domain::PopupEmbed::Composite,
-            Self::Subsurface => domain::PopupEmbed::Subsurface,
+            Self::Composite => domain::Paint::Composite,
+            Self::Subsurface => domain::Paint::Subsurface,
         }
     }
 }

@@ -61,7 +61,7 @@ pub(super) fn show_floating(
     }
 }
 
-/// Converts the children of the open floating surface `kind` when the `embed` resolved for it now
+/// Converts the children of the open floating surface `kind` when the `paint` resolved for it now
 /// is not the form it holds them in: a reload, or a `focused` rule, changed it.
 fn fit_children_to_embed(
     state: &mut WaylandState,
@@ -72,7 +72,7 @@ fn fit_children_to_embed(
     let held = state
         .floating_surfaces
         .get(kind)
-        .map(|floating| floating.children.embed());
+        .map(|floating| floating.children.paint());
     if held.is_some_and(|held| held != embed) {
         convert_floating(state, kind, &Conversion::new(embed, queue_handle));
     }
@@ -271,7 +271,7 @@ mod floating_composite_tests {
     use crate::adapters::wayland::state::WaylandState;
     use crate::adapters::wayland::tests::fixture::{Fake, committed_bytes, popup_kind, solid};
     use crate::composite::CompositeLayers;
-    use cranky_config::domain::PopupEmbed;
+    use cranky_config::domain::Paint;
     use cranky_primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
     use cranky_primitives::{ModuleId, MonitorId, PopupOffset, Position, Size};
 
@@ -366,7 +366,7 @@ mod floating_composite_tests {
     #[test]
     fn owner_update_before_configure_does_not_swap() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let kind = popup_kind();
         let mut floating = fake.floating(Size::new(2, 1), solid(2, 1, [0, 0, 0, 255]));
         floating.children = Children::Composite(child_layers());
@@ -391,7 +391,7 @@ mod floating_composite_tests {
     #[test]
     fn owner_resize_before_configure_blends_new_buffer_without_swap() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let kind = popup_kind();
         let mut floating = fake.floating(Size::new(1, 1), solid(1, 1, [0, 0, 0, 255]));
         floating.children = Children::Composite(child_layers());
@@ -414,7 +414,7 @@ mod floating_composite_tests {
             |state| state.compositor = None,
         ];
         for unbind in unbinds {
-            let mut state = fake.state(PopupEmbed::Composite);
+            let mut state = fake.state(Paint::Composite);
             unbind(&mut state);
             let kind = popup_kind();
             state.pending_children.insert(kind.clone(), child_layers());
@@ -438,7 +438,7 @@ mod floating_composite_tests {
     #[test]
     fn create_new_floating_applies_pending_children() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let kind = popup_kind();
         state.pending_children.insert(kind.clone(), child_layers());
         let base = solid(2, 1, BASE);
@@ -464,7 +464,7 @@ mod floating_composite_tests {
     #[test]
     fn update_existing_floating_keeps_layers_when_size_changes() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let kind = popup_kind();
         let mut floating = fake.floating(Size::new(1, 1), solid(1, 1, [0, 0, 0, 255]));
         floating.children = Children::Composite(child_layers());
@@ -491,7 +491,7 @@ mod floating_composite_tests {
     #[test]
     fn failed_resize_keeps_base_matching_shm_size() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let kind = popup_kind();
         let mut floating = fake.floating(Size::new(1, 1), solid(1, 1, BASE));
         floating.configure.mark_configured();
@@ -513,7 +513,7 @@ mod floating_render_tests {
     use crate::adapters::wayland::floating_anchor::{AnchorInfo, FloatingParentRole};
     use crate::adapters::wayland::popup_placement::PopupPlacement;
     use crate::adapters::wayland::tests::fixture::Fake;
-    use cranky_config::domain::PopupEmbed;
+    use cranky_config::domain::Paint;
     use cranky_primitives::{MonitorId, PopupOffset};
     use wayland_client::Proxy;
 
@@ -524,7 +524,7 @@ mod floating_render_tests {
     /// The positioner of a 0×5 placement at (3, 4), 0×7, shifted by
     /// (-2, 9), and every request sent to it as `(opcode, first words)`.
     fn positioned(fake: &Fake) -> Vec<(u16, [u32; 4])> {
-        let state = fake.state(PopupEmbed::Composite);
+        let state = fake.state(Paint::Composite);
         let xdg_wm_base = state.xdg_wm_base.as_ref().expect("xdg_wm_base");
         let anchor = AnchorInfo {
             bar_scale: 1,

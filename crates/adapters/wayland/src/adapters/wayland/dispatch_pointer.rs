@@ -360,7 +360,7 @@ mod dispatch_pointer_tests {
         motion, owner, popup,
     };
     use crate::adapters::wayland::tests::fixture::{Fake, popup_kind};
-    use cranky_config::domain::PopupEmbed;
+    use cranky_config::domain::Paint;
     use cranky_primitives::{ModuleId, MonitorId};
 
     #[test]
@@ -462,7 +462,7 @@ mod dispatch_pointer_tests {
     #[test]
     fn dispatch_pointer_bar_module_keeps_legacy_event_sequence() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let surface = bar_module(&fake, &mut state);
         let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (5.0, 6.0));
@@ -525,7 +525,7 @@ mod dispatch_pointer_button_tests {
         leave, motion, owner, popup, press, release,
     };
     use crate::adapters::wayland::tests::fixture::{Fake, popup_kind, solid};
-    use cranky_config::domain::PopupEmbed;
+    use cranky_config::domain::Paint;
     use cranky_events::core::{PointerEvent, PointerSerial, ScrollAxis, ScrollDelta, SurfaceKind};
     use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
     use cranky_primitives::{ModuleId, MonitorId, Position};
@@ -725,7 +725,7 @@ mod dispatch_pointer_button_tests {
     #[test]
     fn dispatch_pointer_button_axis_on_bar_module_is_unchanged() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let surface = bar_module(&fake, &mut state);
         let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (5.0, 6.0));
@@ -738,7 +738,7 @@ mod dispatch_pointer_button_tests {
     #[test]
     fn dispatch_pointer_button_horizontal_axis_scrolls_horizontally() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let surface = bar_module(&fake, &mut state);
         let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (5.0, 6.0));
@@ -755,7 +755,7 @@ mod dispatch_pointer_button_tests {
     #[test]
     fn dispatch_pointer_button_axis_without_target_is_dropped() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let mut rx = state.hub.pointer_router().tap();
         scroll_down(&mut state);
         assert_eq!(drain(&mut rx), vec![]);
@@ -764,7 +764,7 @@ mod dispatch_pointer_button_tests {
     #[test]
     fn dispatch_pointer_button_serial_recorded_without_target() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let mut rx = state.hub.pointer_router().tap();
         record_button_serial(&mut state, 42);
         handle_pointer_button(&mut state, LEFT, PRESSED);

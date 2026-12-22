@@ -11,9 +11,7 @@ use crate::adapters::wayland::state::WaylandState;
 use crate::adapters::wayland::surface_handler::handle_cmd;
 use crate::adapters::wayland::tests::fixture::wire::{Request, id};
 use crate::adapters::wayland::tests::fixture::{Fake, popup_kind, solid};
-use cranky_config::domain::{
-    BarConfig, BarSize, BarsConfig, Config, Edge, PopupConfig, PopupEmbed,
-};
+use cranky_config::domain::{BarConfig, BarSize, BarsConfig, Config, Edge, Paint, PopupConfig};
 use cranky_module_runtime::ports::SurfaceParent;
 use cranky_primitives::geometry::{Position, Size};
 use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
@@ -47,7 +45,7 @@ fn bar_of(kind: &str) -> BarConfig {
         .with_animation(animation(kind))
 }
 
-fn config_of(kind: &str, embed: PopupEmbed) -> Config {
+fn config_of(kind: &str, embed: Paint) -> Config {
     let popup = PopupConfig::default();
     Config::default()
         .with_popup(PopupConfig::new(popup.behavior(), popup.offset(), embed))
@@ -56,7 +54,7 @@ fn config_of(kind: &str, embed: PopupEmbed) -> Config {
 
 /// A state with the bar `main` on DP-1 fading as `kind`, with `modules` module surfaces (ids 2..).
 fn with_bar(fake: &Fake, kind: &str, modules: u32) -> WaylandState {
-    let mut state = fake.state_with(config_of(kind, PopupEmbed::Composite));
+    let mut state = fake.state_with(config_of(kind, Paint::Composite));
     let mut open = fake.bar("DP-1", 1);
     open.geometry = BarGeometry::from_bar(&bar_of(kind), 5);
     for module in 0..modules {
@@ -465,7 +463,7 @@ fn a_kind_changed_mid_transition_applies_to_the_next_one() {
     let origin = Instant::now();
     hide(&mut state, &fake, origin);
     state.step_slide(0, &clock(&fake, after(origin, 100)));
-    let config = config_of("fade", PopupEmbed::Composite);
+    let config = config_of("fade", Paint::Composite);
     state.hub.config_tx().send(config).expect("config");
     fake.requests();
 
@@ -505,7 +503,7 @@ fn fading_in_with_a_popup(fake: &Fake, kind: &FloatingKind) -> WaylandState {
     state
         .hub
         .config_tx()
-        .send(config_of("fade", PopupEmbed::Subsurface))
+        .send(config_of("fade", Paint::Subsurface))
         .expect("config");
     let origin = Instant::now();
     hide(&mut state, fake, origin);
@@ -547,7 +545,7 @@ fn a_popup_of_the_bar_gets_no_alpha_object() {
 /// A state with the composite bar `main` on DP-1 fading as `kind`, holding the root and module 2.
 fn with_composite_bar(fake: &Fake, kind: &str) -> WaylandState {
     use super::composite_bar::{BASE, GREEN, handle, module, root};
-    let mut state = fake.state_with(config_of(kind, PopupEmbed::Composite));
+    let mut state = fake.state_with(config_of(kind, Paint::Composite));
     let mut open = fake.composite_bar("DP-1", 1);
     open.geometry = BarGeometry::from_bar(&bar_of(kind), 5);
     state.bars.push(open);
@@ -610,7 +608,7 @@ fn a_bar_converted_in_the_middle_of_a_fade_keeps_its_multiplier_on_the_new_subsu
     state.step_slide(0, &clock(&fake, after(origin, 100)));
     fake.requests();
     let model = {
-        let bar = bar_of("fade").with_paint(PopupEmbed::Subsurface);
+        let bar = bar_of("fade").with_paint(Paint::Subsurface);
         let config = Config::default().with_bars(BarsConfig::new(vec![bar]));
         let mut model = AppReadModel::new(config, std::collections::BTreeMap::new());
         model.set_module_ids(vec![ModuleId::new(2)]);

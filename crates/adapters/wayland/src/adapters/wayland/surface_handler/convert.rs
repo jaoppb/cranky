@@ -10,7 +10,7 @@ use super::{handle_bar_surface, handle_module_surface};
 use crate::blend::Area;
 use crate::domain::AppReadModel;
 use crate::ports::DisplayServerError;
-use cranky_config::domain::{PopupEmbed, Visibility};
+use cranky_config::domain::{Paint, Visibility};
 use cranky_module_runtime::ports::SurfaceParent;
 use cranky_primitives::render::ModuleFrame;
 use cranky_render::layout_engine::domain::FloatingKind;
@@ -19,14 +19,14 @@ use wayland_client::QueueHandle;
 
 /// The form a surface is changed to, and the queue its new subsurfaces are made on.
 pub(in super::super) struct Conversion<'queue> {
-    form: PopupEmbed,
+    form: Paint,
     queue_handle: &'queue QueueHandle<WaylandState>,
 }
 
 impl<'queue> Conversion<'queue> {
     /// A change to the form `form`.
     pub(in super::super) const fn new(
-        form: PopupEmbed,
+        form: Paint,
         queue_handle: &'queue QueueHandle<WaylandState>,
     ) -> Self {
         Self { form, queue_handle }
@@ -41,12 +41,12 @@ fn log_conversion_failed(error: &DisplayServerError) {
 
 /// The form the popup config resolves for the floating surface `kind`: its bar's, for a popup or
 /// panel, the global one for a tooltip.
-pub(in super::super) fn floating_embed(state: &WaylandState, kind: &FloatingKind) -> PopupEmbed {
+pub(in super::super) fn floating_embed(state: &WaylandState, kind: &FloatingKind) -> Paint {
     match kind {
         FloatingKind::Popup(target) | FloatingKind::Panel(target) => state
             .popup_config_for(target.bar(), target.monitor_id())
-            .embed(),
-        FloatingKind::Tooltip => state.hub.config_rx().borrow().popup().embed(),
+            .paint(),
+        FloatingKind::Tooltip => state.hub.config_rx().borrow().popup().paint(),
     }
 }
 
@@ -58,7 +58,7 @@ impl WaylandState {
         queue_handle: &QueueHandle<Self>,
         read_model: &AppReadModel,
     ) {
-        let wanted: Vec<(usize, PopupEmbed)> = (0..self.bars.len())
+        let wanted: Vec<(usize, Paint)> = (0..self.bars.len())
             .filter_map(|index| Some((index, self.paint_wanted(index, read_model)?)))
             .collect();
         for (index, paint) in wanted {
@@ -69,7 +69,7 @@ impl WaylandState {
 
     /// The `paint` the bar at `index` should be converted to, when it is configured and mapped (shown,
     /// or still in a transition that hides it) and its config resolves another than the one it has.
-    fn paint_wanted(&self, index: usize, read_model: &AppReadModel) -> Option<PopupEmbed> {
+    fn paint_wanted(&self, index: usize, read_model: &AppReadModel) -> Option<Paint> {
         let bar = self.bars.get(index)?;
         let mapped = bar.visibility == Visibility::Shown || bar.slide.is_some();
         if !bar.configure.is_configured() || !mapped {
@@ -78,7 +78,7 @@ impl WaylandState {
         let config = read_model.config().bars().get(&bar.bar_name)?;
         let focus = monitor_focus(&self.hub, &bar.output_name);
         let paint = config.resolve(&bar.output_name, focus).bar().paint();
-        (paint != bar.canvas.children.embed()).then_some(paint)
+        (paint != bar.canvas.children.paint()).then_some(paint)
     }
 
     /// Changes how the bar at `index` paints its modules: the layer surface is never unmapped, the
@@ -95,8 +95,8 @@ impl WaylandState {
             self.surface_to_id.remove(&module_surface.surface);
         }
         match conversion.form {
-            PopupEmbed::Composite => self.compose_held(index, frames),
-            PopupEmbed::Subsurface => self.split_held((root, frames), conversion),
+            Paint::Composite => self.compose_held(index, frames),
+            Paint::Subsurface => self.split_held((root, frames), conversion),
         }
     }
 
@@ -161,7 +161,7 @@ pub(in super::super) fn convert_floating(
     let subsurfaces = floating.children.take_subsurfaces();
     floating.children = super::super::children::Children::new(conversion.form);
     let scale = floating.scale;
-    if conversion.form == PopupEmbed::Composite {
+    if conversion.form == Paint::Composite {
         for frame in &frames {
             floating.children.remember(frame.clone());
         }
@@ -170,7 +170,7 @@ pub(in super::super) fn convert_floating(
     for module_surface in subsurfaces {
         state.surface_to_id.remove(&module_surface.surface);
     }
-    if conversion.form == PopupEmbed::Subsurface {
+    if conversion.form == Paint::Subsurface {
         show_subsurfaces(state, conversion.queue_handle, (kind, frames));
     }
 }

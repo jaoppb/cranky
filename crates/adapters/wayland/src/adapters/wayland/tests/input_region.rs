@@ -11,7 +11,7 @@ use crate::adapters::wayland::tests::fixture::wire::{
     CREATE_REGION, REGION_ADD, REGION_DESTROY, Request, SET_INPUT_REGION, id,
 };
 use crate::adapters::wayland::tests::fixture::{Fake, popup_kind, solid};
-use cranky_config::domain::PopupEmbed;
+use cranky_config::domain::Paint;
 use cranky_module_runtime::ports::SurfaceParent;
 use cranky_primitives::geometry::Position;
 use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
@@ -91,7 +91,7 @@ fn assert_empty_region_set_then_destroyed(requests: &[Request], surface: u32) {
 #[test]
 fn tooltip_surface_gets_an_empty_input_region() {
     let fake = Fake::new();
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     let surface = open(&fake, &mut state, &FloatingKind::Tooltip);
     assert_empty_region_set_then_destroyed(&fake.requests(), surface);
 }
@@ -100,7 +100,7 @@ fn tooltip_surface_gets_an_empty_input_region() {
 fn popup_and_panel_surfaces_stay_clickable() {
     for kind in [popup_kind(), panel_kind()] {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let surface = open(&fake, &mut state, &kind);
         assert_eq!(region_for(&fake.requests(), surface), None, "{kind:?}");
     }
@@ -124,7 +124,7 @@ fn embed_under(fake: &Fake, state: &mut WaylandState, parent: &FloatingKind) -> 
 #[test]
 fn subsurface_embedded_in_a_tooltip_is_click_through() {
     let fake = Fake::new();
-    let mut state = fake.state(PopupEmbed::Subsurface);
+    let mut state = fake.state(Paint::Subsurface);
     let child = embed_under(&fake, &mut state, &FloatingKind::Tooltip);
     assert_empty_region_set_then_destroyed(&fake.requests(), child);
 }
@@ -132,7 +132,7 @@ fn subsurface_embedded_in_a_tooltip_is_click_through() {
 #[test]
 fn subsurface_embedded_in_a_popup_stays_clickable() {
     let fake = Fake::new();
-    let mut state = fake.state(PopupEmbed::Subsurface);
+    let mut state = fake.state(Paint::Subsurface);
     let child = embed_under(&fake, &mut state, &popup_kind());
     assert_eq!(region_for(&fake.requests(), child), None);
 }

@@ -6,7 +6,7 @@ use crate::adapters::wayland::state::WaylandState;
 use crate::adapters::wayland::tests::fixture::Fake;
 use crate::adapters::wayland::tests::fixture::wire::{Request, id};
 use cranky_config::domain::{
-    BarConfig, BarLayer, BarName, BarSize, BarsConfig, Config, DismissTrigger, Edge, PopupEmbed,
+    BarConfig, BarLayer, BarName, BarSize, BarsConfig, Config, DismissTrigger, Edge, Paint,
 };
 
 /// `zwlr_layer_shell_v1.get_layer_surface` and `zwlr_layer_surface_v1.destroy`.
@@ -28,7 +28,7 @@ fn bar(name: &str, layer: BarLayer, dismiss: Vec<DismissTrigger>) -> BarConfig {
 }
 
 fn state_with(fake: &Fake, outputs: &[(u32, &str)], bars: Vec<BarConfig>) -> WaylandState {
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     for (global, name) in outputs {
         state.outputs.push(fake.output_info(*global, name));
     }

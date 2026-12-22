@@ -179,7 +179,7 @@ mod tests {
     use crate::adapters::wayland::tests::fixture::wire::id;
     use crate::adapters::wayland::tests::fixture::{Fake, lose_runtime_dir};
     use crate::adapters::wayland::types::ConfigureGate;
-    use cranky_config::domain::PopupEmbed;
+    use cranky_config::domain::Paint;
     use cranky_primitives::MonitorId;
     use cranky_primitives::geometry::{Scale, Size};
     use cranky_render::layout_engine::domain::DisplayCommand;
@@ -200,7 +200,7 @@ mod tests {
 
     /// A state with a bar on DP-1 and an unnamed output, and that output.
     fn with_unnamed_output(fake: &Fake) -> (WaylandState, WlOutput) {
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         state.bars.push(fake.bar("DP-1", 1));
         state.outputs.push(fake.output_info(7, ""));
         let output = state.outputs[0].output.clone();
@@ -250,7 +250,7 @@ mod tests {
     fn layer_surface_configure_to_a_new_size_reallocates_and_requests_a_render() {
         cranky_test_utils::block_on(async {
             let fake = Fake::new();
-            let mut state = fake.state(PopupEmbed::Composite);
+            let mut state = fake.state(Paint::Composite);
             let (command_tx, mut command_rx) = tokio::sync::mpsc::channel(1);
             state.command_tx = command_tx;
             state.bars.push(fake.bar("DP-1", 1));
@@ -269,7 +269,7 @@ mod tests {
     fn layer_surface_configure_on_a_scaled_output_allocates_scaled_buffer() {
         cranky_test_utils::block_on(async {
             let fake = Fake::new();
-            let mut state = fake.state(PopupEmbed::Composite);
+            let mut state = fake.state(Paint::Composite);
             state.bars.push(fake.bar("DP-1", 2));
             fake.configure_bar(&mut state, Size::new(40, 675));
             let bar = &state.bars[0];
@@ -287,7 +287,7 @@ mod tests {
     fn layer_surface_resize_without_memory_keeps_the_old_buffer() {
         cranky_test_utils::block_on(async {
             let fake = Fake::new();
-            let mut state = fake.state(PopupEmbed::Composite);
+            let mut state = fake.state(Paint::Composite);
             state.bars.push(fake.bar("DP-1", 1));
             lose_runtime_dir(&mut state);
             fake.configure_bar(&mut state, Size::new(3, 2));
@@ -302,7 +302,7 @@ mod tests {
     fn layer_surface_configure_at_the_same_size_keeps_the_buffer() {
         cranky_test_utils::block_on(async {
             let fake = Fake::new();
-            let mut state = fake.state(PopupEmbed::Composite);
+            let mut state = fake.state(Paint::Composite);
             state.bars.push(fake.bar("DP-1", 1));
             let buffer = state.bars[0].shm_buffer.current_buffer().clone();
             fake.configure_bar(&mut state, Size::new(1, 1));
@@ -315,7 +315,7 @@ mod tests {
     #[test]
     fn layer_surface_configure_of_no_bar_is_only_acknowledged() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let mut bar = fake.bar("DP-1", 1);
         bar.configure = ConfigureGate::Pending;
         state.bars.push(bar);
@@ -342,7 +342,7 @@ mod tests {
     #[test]
     fn layer_surface_closed_changes_nothing() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let mut bar = fake.bar("DP-1", 1);
         bar.configure = ConfigureGate::Pending;
         let layer_surface = bar.layer_surface.clone();
@@ -361,7 +361,7 @@ mod tests {
     #[test]
     fn layer_surface_configure_marks_the_bar_configured() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let mut bar = fake.bar("DP-1", 1);
         bar.configure = ConfigureGate::Pending;
         state.bars.push(bar);
@@ -376,7 +376,7 @@ mod tests {
     fn layer_surface_resize_without_shm_keeps_the_old_buffer() {
         cranky_test_utils::block_on(async {
             let fake = Fake::new();
-            let mut state = fake.state(PopupEmbed::Composite);
+            let mut state = fake.state(Paint::Composite);
             let (command_tx, mut command_rx) = tokio::sync::mpsc::channel(1);
             state.command_tx = command_tx;
             state.shm = None;

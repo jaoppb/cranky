@@ -245,7 +245,7 @@ mod dispatch_registry_tests {
     use crate::adapters::wayland::state::WaylandState;
     use crate::adapters::wayland::tests::fixture::Fake;
     use crate::adapters::wayland::tests::fixture::wire::id;
-    use cranky_config::domain::PopupEmbed;
+    use cranky_config::domain::Paint;
     use cranky_primitives::geometry::Scale;
     use cranky_primitives::{ModuleId, MonitorId};
     use cranky_render::layout_engine::domain::DisplayCommand;
@@ -267,7 +267,7 @@ mod dispatch_registry_tests {
 
     /// A state with no global bound, after `announced` were announced.
     fn announced(fake: &Fake, announced: &[(u32, &str, u32)]) -> WaylandState {
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         (state.compositor, state.subcompositor, state.layer_shell) = (None, None, None);
         (state.xdg_wm_base, state.shm) = (None, None);
         for &(name, interface, version) in announced {
@@ -332,7 +332,7 @@ mod dispatch_registry_tests {
     /// published scale, and the wire ids of what removing it releases, in
     /// release order.
     fn with_output_bar(fake: &Fake) -> (WaylandState, [u32; 5]) {
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         state.outputs.push(fake.output_info(7, "DP-1"));
         let mut bar = fake.bar("DP-1", 1);
         let module = fake.module_surface(&bar.surface);
@@ -385,7 +385,7 @@ mod dispatch_registry_tests {
     fn removed_unknown_or_unnamed_output_keeps_the_scales() {
         cranky_test_utils::block_on(async {
             let fake = Fake::new();
-            let mut state = fake.state(PopupEmbed::Composite);
+            let mut state = fake.state(Paint::Composite);
             state.outputs.push(fake.output_info(7, ""));
             let scales_rx = state.hub.monitor_scales_rx();
             remove(&fake, &mut state, 9);
@@ -402,7 +402,7 @@ mod dispatch_registry_tests {
     fn removed_output_without_a_published_scale_keeps_the_scales() {
         cranky_test_utils::block_on(async {
             let fake = Fake::new();
-            let mut state = fake.state(PopupEmbed::Composite);
+            let mut state = fake.state(Paint::Composite);
             state.outputs.push(fake.output_info(7, "DP-1"));
             let scales_rx = state.hub.monitor_scales_rx();
             remove(&fake, &mut state, 7);
@@ -417,7 +417,7 @@ mod dispatch_objects_tests {
     use crate::adapters::shm::BufferUserData;
     use crate::adapters::wayland::state::WaylandState;
     use crate::adapters::wayland::tests::fixture::Fake;
-    use cranky_config::domain::PopupEmbed;
+    use cranky_config::domain::Paint;
     use cranky_primitives::geometry::Size;
     use wayland_client::protocol::wl_buffer::{self, WlBuffer};
     use wayland_client::{Dispatch, Proxy};
@@ -433,7 +433,7 @@ mod dispatch_objects_tests {
     #[test]
     fn buffer_release_frees_its_slot() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let mut shm = fake.shm_buffer(Size::new(1, 1));
         let held = shm.current_buffer().clone();
         shm.swap_buffers();

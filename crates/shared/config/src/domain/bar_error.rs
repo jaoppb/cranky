@@ -108,7 +108,13 @@ pub enum BarConfigError {
         /// The bar.
         bar: String,
     },
-    /// `[bar.<name>.popup]` has a key other than `offset` or `embed`, or a value of the wrong kind.
+    /// A popup table sets both `paint` and its deprecated name `embed`.
+    #[error("{table} sets both `paint` and `embed`: `embed` is deprecated, keep only `paint`")]
+    PopupPaintAndEmbed {
+        /// The table, `[popup]` or the popup table of a bar.
+        table: String,
+    },
+    /// `[bar.<name>.popup]` has a key other than `offset`, `paint` or `embed`, or a value of the wrong kind.
     #[error("bar \"{bar}\": invalid popup table: {reason}")]
     InvalidPopup {
         /// The bar.

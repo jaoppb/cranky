@@ -7,7 +7,7 @@ use crate::adapters::wayland::surface_handler::handle_cmd;
 use crate::adapters::wayland::tests::fixture::wire::{Request, damage_of, id};
 use crate::adapters::wayland::tests::fixture::{Fake, lose_runtime_dir, popup_kind, solid};
 use crate::ports::DisplayServerError;
-use cranky_config::domain::PopupEmbed;
+use cranky_config::domain::Paint;
 use cranky_module_runtime::ports::SurfaceParent;
 use cranky_primitives::geometry::{Position, Size};
 use cranky_primitives::render::RenderBuffer;
@@ -38,7 +38,7 @@ fn handle(
 }
 
 /// A state with a bar on DP-1.
-fn with_bar(fake: &Fake, embed: PopupEmbed) -> WaylandState {
+fn with_bar(fake: &Fake, embed: Paint) -> WaylandState {
     let mut state = fake.state(embed);
     state.bars.push(fake.bar("DP-1", 1));
     state
@@ -47,7 +47,7 @@ fn with_bar(fake: &Fake, embed: PopupEmbed) -> WaylandState {
 #[test]
 fn frame_for_a_monitor_without_a_bar_is_dropped() {
     let fake = Fake::new();
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     let frame = cmd(
         Some(SurfaceParent::Bar),
         Position::new(0, 0),
@@ -60,7 +60,7 @@ fn frame_for_a_monitor_without_a_bar_is_dropped() {
 #[test]
 fn bar_resize_without_memory_fails() {
     let fake = Fake::new();
-    let mut state = with_bar(&fake, PopupEmbed::Composite);
+    let mut state = with_bar(&fake, Paint::Composite);
     lose_runtime_dir(&mut state);
     let frame = cmd(None, Position::new(0, 0), solid(3, 2, [1; 4]));
     assert!(handle(&fake, &mut state, &frame).is_err());
@@ -71,7 +71,7 @@ fn bar_resize_without_memory_fails() {
 #[test]
 fn bar_frame_of_a_new_size_gets_a_buffer_of_that_size_and_damages_all_of_it() {
     let fake = Fake::new();
-    let mut state = with_bar(&fake, PopupEmbed::Composite);
+    let mut state = with_bar(&fake, Paint::Composite);
     fake.requests();
     let frame = cmd(None, Position::new(0, 0), solid(3, 2, [1; 4]));
 
@@ -88,7 +88,7 @@ fn bar_frame_of_a_new_size_gets_a_buffer_of_that_size_and_damages_all_of_it() {
 #[test]
 fn frame_without_shm_is_dropped() {
     let fake = Fake::new();
-    let mut state = with_bar(&fake, PopupEmbed::Composite);
+    let mut state = with_bar(&fake, Paint::Composite);
     let kind = popup_kind();
     let mut floating = fake.floating(Size::new(2, 1), solid(2, 1, [5; 4]));
     floating.configure.mark_configured();
@@ -124,7 +124,7 @@ fn module_surface_without_its_globals_or_memory_fails() {
         lose_runtime_dir,
     ];
     for unbind in unbinds {
-        let mut state = with_bar(&fake, PopupEmbed::Composite);
+        let mut state = with_bar(&fake, Paint::Composite);
         unbind(&mut state);
         let frame = cmd(
             Some(SurfaceParent::Bar),
@@ -139,7 +139,7 @@ fn module_surface_without_its_globals_or_memory_fails() {
 #[test]
 fn child_of_a_floating_surface_not_shown_is_dropped() {
     let fake = Fake::new();
-    let mut state = with_bar(&fake, PopupEmbed::Subsurface);
+    let mut state = with_bar(&fake, Paint::Subsurface);
     let parent = SurfaceParent::Floating(popup_kind());
     let frame = cmd(Some(parent), Position::new(0, 0), solid(1, 1, [1; 4]));
     handle(&fake, &mut state, &frame).expect("dropped");
@@ -160,7 +160,7 @@ fn moves_of(requests: &[Request], subsurface: u32) -> Vec<[u32; 4]> {
 #[test]
 fn module_resubmitted_bigger_elsewhere_gets_a_new_buffer_and_moves() {
     let fake = Fake::new();
-    let mut state = with_bar(&fake, PopupEmbed::Composite);
+    let mut state = with_bar(&fake, Paint::Composite);
     let bar = Some(SurfaceParent::Bar);
     let first = cmd(bar.clone(), Position::new(0, 0), solid(1, 1, [1; 4]));
     handle(&fake, &mut state, &first).expect("first frame");

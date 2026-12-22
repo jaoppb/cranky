@@ -105,7 +105,7 @@ fn test_popup_config_dto_offset_default() {
         behavior = "global"
     "#;
     let dto: PopupConfigDto = toml::from_str(toml_str).unwrap();
-    let domain = dto.into_domain();
+    let domain = dto.into_domain().unwrap();
     assert_eq!(domain.offset().dx(), 0);
     assert_eq!(domain.offset().dy(), 8);
 }
@@ -117,7 +117,7 @@ fn test_popup_config_dto_offset_map() {
         offset = { x = 4, y = 16 }
     "#;
     let dto: PopupConfigDto = toml::from_str(toml_str).unwrap();
-    let domain = dto.into_domain();
+    let domain = dto.into_domain().unwrap();
     assert_eq!(domain.behavior(), crate::domain::PopupBehavior::PerMonitor);
     assert_eq!(domain.offset().dx(), 4);
     assert_eq!(domain.offset().dy(), 16);
@@ -130,7 +130,7 @@ fn test_popup_config_dto_offset_list() {
         offset = [2, 10]
     "#;
     let dto: PopupConfigDto = toml::from_str(toml_str).unwrap();
-    let domain = dto.into_domain();
+    let domain = dto.into_domain().unwrap();
     assert_eq!(domain.offset().dx(), 2);
     assert_eq!(domain.offset().dy(), 10);
 }
@@ -139,8 +139,8 @@ fn test_popup_config_dto_offset_list() {
 fn popup_embed_dto_subsurface() {
     let dto: PopupConfigDto = toml::from_str(r#"embed = "subsurface""#).unwrap();
     assert_eq!(
-        dto.into_domain().embed(),
-        crate::domain::PopupEmbed::Subsurface
+        dto.into_domain().unwrap().paint(),
+        crate::domain::Paint::Subsurface
     );
 }
 
@@ -148,14 +148,38 @@ fn popup_embed_dto_subsurface() {
 fn popup_embed_dto_defaults_to_composite() {
     let dto: PopupConfigDto = toml::from_str(r#"behavior = "global""#).unwrap();
     assert_eq!(
-        dto.into_domain().embed(),
-        crate::domain::PopupEmbed::Composite
+        dto.into_domain().unwrap().paint(),
+        crate::domain::Paint::Composite
     );
 }
 
 #[test]
 fn popup_embed_dto_rejects_unknown_value() {
     assert!(toml::from_str::<PopupConfigDto>(r#"embed = "bogus""#).is_err());
+    assert!(toml::from_str::<PopupConfigDto>(r#"paint = "bogus""#).is_err());
+}
+
+#[test]
+fn test_popup_paint_is_read_and_embed_is_its_deprecated_name() {
+    let paint: PopupConfigDto = toml::from_str(r#"paint = "subsurface""#).unwrap();
+    let embed: PopupConfigDto = toml::from_str(r#"embed = "subsurface""#).unwrap();
+
+    assert_eq!(
+        paint.into_domain().unwrap().paint(),
+        crate::domain::Paint::Subsurface
+    );
+    assert_eq!(
+        embed.into_domain().unwrap().paint(),
+        crate::domain::Paint::Subsurface
+    );
+}
+
+#[test]
+fn test_popup_with_both_paint_and_embed_is_a_conflict() {
+    let both: PopupConfigDto =
+        toml::from_str("paint = \"composite\"\nembed = \"composite\"\n").unwrap();
+
+    assert!(both.into_domain().is_err());
 }
 
 #[test]

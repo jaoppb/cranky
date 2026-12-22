@@ -85,9 +85,9 @@ fn test_popup_config() {
     let popup = PopupConfig::new(
         PopupBehavior::PerMonitor,
         cranky_primitives::PopupOffset::new(0, 8),
-        PopupEmbed::Subsurface,
+        Paint::Subsurface,
     );
-    assert_eq!(popup.embed(), PopupEmbed::Subsurface);
+    assert_eq!(popup.paint(), Paint::Subsurface);
     assert_eq!(popup.behavior(), PopupBehavior::PerMonitor);
     assert_eq!(popup.offset(), cranky_primitives::PopupOffset::new(0, 8));
     assert_eq!(PopupBehavior::default(), PopupBehavior::Global);
@@ -170,8 +170,8 @@ fn test_tooltip_config_builder_sets_the_font_and_box() {
 
 #[test]
 fn popup_embed_defaults_to_composite() {
-    assert_eq!(PopupEmbed::default(), PopupEmbed::Composite);
-    assert_eq!(PopupConfig::default().embed(), PopupEmbed::Composite);
+    assert_eq!(Paint::default(), Paint::Composite);
+    assert_eq!(PopupConfig::default().paint(), Paint::Composite);
 }
 
 #[test]
@@ -179,7 +179,7 @@ fn test_a_popup_override_replaces_only_the_offset_and_embed_it_sets() {
     let global = PopupConfig::new(
         PopupBehavior::PerModule,
         PopupOffset::new(1, 8),
-        PopupEmbed::Composite,
+        Paint::Composite,
     );
 
     let none = global.overridden_by(&PopupOverride::default());
@@ -187,18 +187,18 @@ fn test_a_popup_override_replaces_only_the_offset_and_embed_it_sets() {
 
     let offset = global.overridden_by(&PopupOverride::new(Some(PopupOffset::new(3, 4)), None));
     assert_eq!(
-        (offset.behavior(), offset.offset(), offset.embed()),
+        (offset.behavior(), offset.offset(), offset.paint()),
         (
             PopupBehavior::PerModule,
             PopupOffset::new(3, 4),
-            PopupEmbed::Composite
+            Paint::Composite
         )
     );
 
-    let embed = global.overridden_by(&PopupOverride::new(None, Some(PopupEmbed::Subsurface)));
+    let embed = global.overridden_by(&PopupOverride::new(None, Some(Paint::Subsurface)));
     assert_eq!(
-        (embed.offset(), embed.embed()),
-        (PopupOffset::new(1, 8), PopupEmbed::Subsurface)
+        (embed.offset(), embed.paint()),
+        (PopupOffset::new(1, 8), Paint::Subsurface)
     );
 }
 

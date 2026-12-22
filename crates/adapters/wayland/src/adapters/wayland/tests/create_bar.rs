@@ -8,7 +8,7 @@ use crate::adapters::wayland::types::ConfigureGate;
 use crate::ports::DisplayServerError;
 use cranky_config::domain::{
     BarAlign, BarConfig, BarLayer, BarLength, BarName, BarSize, BarsConfig, Config, Edge,
-    Exclusivity, MonitorPatterns, PopupEmbed,
+    Exclusivity, MonitorPatterns, Paint,
 };
 use cranky_primitives::MonitorId;
 use cranky_primitives::geometry::{Scale, Size};
@@ -49,7 +49,7 @@ fn reason(result: Result<(), DisplayServerError>) -> String {
 #[test]
 fn unnamed_output_or_one_with_a_bar_gets_no_new_bar() {
     let fake = Fake::new();
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     with_output(&fake, &mut state, (7, ""));
     create(&fake, &mut state).expect("unnamed output skipped");
     assert!(state.bars.is_empty());
@@ -75,13 +75,13 @@ fn missing_globals_or_memory_fail_without_a_bar() {
         ),
     ];
     for (unbind, expected) in unbinds {
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         with_output(&fake, &mut state, (7, "DP-1"));
         unbind(&mut state);
         assert_eq!(reason(create(&fake, &mut state)), expected);
         assert!(state.bars.is_empty());
     }
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     with_output(&fake, &mut state, (7, "DP-1"));
     lose_runtime_dir(&mut state);
     let result = create(&fake, &mut state);
@@ -94,7 +94,7 @@ fn missing_globals_or_memory_fail_without_a_bar() {
 #[test]
 fn new_bar_is_anchored_sized_and_publishes_its_scale() {
     let fake = Fake::new();
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     with_output(&fake, &mut state, (7, "DP-1"));
     state.outputs[0].scale = 2;
     fake.requests();
@@ -139,7 +139,7 @@ fn bar_on(name: &str, edge: Edge) -> BarConfig {
 /// What opening `bars` on `fake` sends: the requests to the new layer
 /// surface, and the layer `get_layer_surface` asked for.
 fn open(fake: &Fake, bars: Vec<BarConfig>) -> (Vec<(u16, [u32; 4])>, u32) {
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     with_output(fake, &mut state, (7, "DP-1"));
     let config = Config::default().with_bars(BarsConfig::new(bars));
     state.hub.config_tx().send(config).expect("config");
@@ -213,7 +213,7 @@ fn free_overlay_bar_is_created_on_its_layer_and_reserves_nothing() {
 
 /// A state with `outputs` (named DP-1... by their order of the global ids) and `bars` configured.
 fn state_with(fake: &Fake, outputs: &[&str], bars: Vec<BarConfig>) -> WaylandState {
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     for (global, name) in (7..).zip(outputs) {
         with_output(fake, &mut state, (global, name));
     }

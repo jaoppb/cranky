@@ -2,7 +2,7 @@ use crate::adapters::wayland::dispatch_pointer::handle_pointer_enter;
 use crate::adapters::wayland::floating_anchor::{FloatingParentRole, resolve_anchor};
 use crate::adapters::wayland::tests::fixture::pointer::popup;
 use crate::adapters::wayland::tests::fixture::{Fake, popup_kind, show_request, solid};
-use cranky_config::domain::PopupEmbed;
+use cranky_config::domain::Paint;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::{ModuleId, MonitorId};
@@ -18,11 +18,11 @@ use cranky_render::layout_engine::domain::{FloatingKind, PopupTarget, ShowFloati
 #[test]
 fn test_resolve_anchor_tooltip_finds_module_embedded_in_open_popup() {
     let fake = Fake::new();
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     // The already-open popup's own surface/xdg_surface — what the embedded
     // module's tooltip must nest inside.
     let empty = RenderBuffer::new(Vec::new(), Size::new(0, 0));
-    let mut popup = fake.floating_with((Size::new(100, 100), empty), PopupEmbed::Subsurface);
+    let mut popup = fake.floating_with((Size::new(100, 100), empty), Paint::Subsurface);
     // The module embedded inside that popup's own content (decision 7, gap
     // 4): its own subsurface, parented to the popup's surface rather than
     // to a bar's.

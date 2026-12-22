@@ -10,7 +10,7 @@ use super::state::WaylandState;
 use super::types::ModuleSurface;
 use crate::blend::Area;
 use crate::composite::{CompositeLayers, Hit, hit};
-use cranky_config::domain::PopupEmbed;
+use cranky_config::domain::Paint;
 use cranky_primitives::ModuleId;
 use cranky_primitives::geometry::Position;
 use cranky_primitives::render::ModuleFrame;
@@ -73,18 +73,18 @@ pub(super) enum Children {
 
 impl Children {
     /// An empty set of the form `embed` names.
-    pub(super) fn new(embed: PopupEmbed) -> Self {
+    pub(super) fn new(embed: Paint) -> Self {
         match embed {
-            PopupEmbed::Composite => Self::Composite(CompositeLayers::default()),
-            PopupEmbed::Subsurface => Self::Subsurface(SubsurfaceSet::default()),
+            Paint::Composite => Self::Composite(CompositeLayers::default()),
+            Paint::Subsurface => Self::Subsurface(SubsurfaceSet::default()),
         }
     }
 
     /// The form these children are in.
-    pub(super) const fn embed(&self) -> PopupEmbed {
+    pub(super) const fn paint(&self) -> Paint {
         match self {
-            Self::Composite(_) => PopupEmbed::Composite,
-            Self::Subsurface(_) => PopupEmbed::Subsurface,
+            Self::Composite(_) => Paint::Composite,
+            Self::Subsurface(_) => Paint::Subsurface,
         }
     }
 

@@ -347,7 +347,7 @@ mod tests {
     }
 
     fn state_with_backdrop(fake: &Fake) -> WaylandState {
-        let mut state = fake.state(cranky_config::domain::PopupEmbed::Composite);
+        let mut state = fake.state(cranky_config::domain::Paint::Composite);
         state.bars.push(fake.bar("DP-1", 1));
         state.bars[0].backdrop = Some(fake.backdrop());
         state

@@ -10,7 +10,7 @@ use super::bar_types::{
     MonitorPatterns, accepts_output,
 };
 use super::margin::PartialMarginConfig;
-use super::style::{PopupEmbed, PopupOverride};
+use super::style::{Paint, PopupOverride};
 
 /// The keys of a bar a rule may override, each `None` when the rule leaves it alone.
 ///
@@ -28,7 +28,7 @@ pub struct BarOverrides {
     layer: Option<BarLayer>,
     order: Option<i32>,
     exclusive: Option<Exclusivity>,
-    paint: Option<PopupEmbed>,
+    paint: Option<Paint>,
     keyboard: Option<KeyboardMode>,
     dismiss: Option<Vec<DismissTrigger>>,
     popup: PopupOverride,
@@ -89,7 +89,7 @@ impl BarOverrides {
     }
     /// These overrides painting the bar's modules as `paint` says.
     #[must_use]
-    pub const fn with_paint(mut self, paint: PopupEmbed) -> Self {
+    pub const fn with_paint(mut self, paint: Paint) -> Self {
         self.paint = Some(paint);
         self
     }

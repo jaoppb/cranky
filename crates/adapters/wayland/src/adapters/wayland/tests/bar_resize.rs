@@ -11,7 +11,7 @@ use crate::adapters::wayland::tests::fixture::wire::{Request, id};
 use crate::ports::AppReadModel;
 use cranky_config::domain::{
     AxisMargins, BarConfig, BarLength, BarName, BarSize, BarsConfig, Config, Edge, MarginConfig,
-    MarginOffset, PopupEmbed, Visibility,
+    MarginOffset, Paint, Visibility,
 };
 use cranky_module_runtime::ports::LayoutSender;
 use cranky_primitives::geometry::Size;
@@ -47,7 +47,7 @@ fn auto_bar(edge: Edge) -> BarConfig {
 
 /// A state with `bar` open and configured on DP-1, an output 1000×800 logical pixels large.
 fn with_bar(fake: &Fake, bar: &BarConfig) -> (WaylandState, Config) {
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     let mut info = fake.output_info(7, "DP-1");
     info.extent.set_logical(Size::new(1000, 800));
     state.outputs.push(info);

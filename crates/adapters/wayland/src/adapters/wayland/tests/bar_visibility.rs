@@ -8,7 +8,7 @@ use crate::adapters::wayland::tests::fixture::pointer::drain;
 use crate::adapters::wayland::tests::fixture::wire::{Request, id};
 use crate::adapters::wayland::tests::fixture::{Fake, solid};
 use crate::adapters::wayland::types::{ConfigureGate, Resume};
-use cranky_config::domain::{BarConfig, BarsConfig, Config, PopupEmbed, Visibility};
+use cranky_config::domain::{BarConfig, BarsConfig, Config, Paint, Visibility};
 use cranky_events::core::{InteractionEvent, SurfaceLifecycleEvent};
 use cranky_events::signals::{BarSite, BarState, BarStatesMap};
 use cranky_primitives::geometry::{Position, Size};
@@ -37,7 +37,7 @@ fn states(entries: &[(&BarName, Visibility)]) -> BarStatesMap {
 
 /// A state with the shown bars `main` and `side` on DP-1.
 fn with_two_bars(fake: &Fake) -> WaylandState {
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     state.bars.push(fake.bar_of((BarName::main(), "DP-1"), 1));
     state.bars.push(fake.bar_of((side(), "DP-1"), 1));
     state
@@ -175,7 +175,7 @@ fn a_hidden_bar_holds_the_newest_frame_of_each_module_instead_of_attaching_it() 
 /// A state with `main` hidden after it was painted once, and what it held while hidden shown
 /// again but not yet configured.
 fn shown_again_awaiting_configure(fake: &Fake) -> (WaylandState, u32) {
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     state.bars.push(fake.bar_of((BarName::main(), "DP-1"), 1));
     let surface = id(&state.bars[0].surface);
     let main = BarName::main();
@@ -241,7 +241,7 @@ fn a_configured_bar_attaches_the_held_frames_after_the_old_one() {
 #[test]
 fn showing_a_bar_puts_back_the_frame_it_showed_before_it_was_hidden() {
     let fake = Fake::new();
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     state.bars.push(fake.bar_of((BarName::main(), "DP-1"), 1));
     let surface = id(&state.bars[0].surface);
     handle_cmd(
@@ -271,7 +271,7 @@ fn showing_a_bar_puts_back_the_frame_it_showed_before_it_was_hidden() {
 #[test]
 fn a_bar_that_was_never_hidden_attaches_nothing_when_configured() {
     let fake = Fake::new();
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     let mut bar = fake.bar_of((BarName::main(), "DP-1"), 1);
     bar.configure = ConfigureGate::Pending;
     let surface = id(&bar.surface);
@@ -291,7 +291,7 @@ fn config_with(bar: BarConfig) -> Config {
 #[test]
 fn a_bar_configured_hidden_is_created_hidden_and_stays_unmapped() {
     let fake = Fake::new();
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     let hidden = BarConfig::named(side()).with_visible(Visibility::Hidden);
     state
         .hub
@@ -312,7 +312,7 @@ fn a_bar_configured_hidden_is_created_hidden_and_stays_unmapped() {
 #[test]
 fn a_new_bar_takes_the_published_state_over_its_config() {
     let fake = Fake::new();
-    let mut state = fake.state(PopupEmbed::Composite);
+    let mut state = fake.state(Paint::Composite);
     let hidden = BarConfig::named(side()).with_visible(Visibility::Hidden);
     state
         .hub

@@ -20,10 +20,10 @@ pub enum PopupBehavior {
     Global,
 }
 
-/// How a module embedded in a popup is rendered: painted into the popup's own
-/// buffer (`Composite`) or as a separate Wayland subsurface (`Subsurface`).
+/// How the modules of a bar, or those embedded in a popup, reach the screen: painted into the
+/// surface's own buffer (`Composite`) or each as a separate Wayland subsurface (`Subsurface`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum PopupEmbed {
+pub enum Paint {
     /// Painted into the popup's own buffer.
     #[default]
     Composite,
@@ -37,7 +37,7 @@ pub enum PopupEmbed {
 pub struct PopupConfig {
     behavior: PopupBehavior,
     offset: PopupOffset,
-    embed: PopupEmbed,
+    paint: Paint,
 }
 
 impl Default for PopupConfig {
@@ -45,7 +45,7 @@ impl Default for PopupConfig {
         Self {
             behavior: PopupBehavior::default(),
             offset: PopupOffset::new(0, 8),
-            embed: PopupEmbed::default(),
+            paint: Paint::default(),
         }
     }
 }
@@ -53,21 +53,21 @@ impl Default for PopupConfig {
 impl PopupConfig {
     /// Gathers the popup behavior, offset and embedding.
     #[must_use]
-    pub const fn new(behavior: PopupBehavior, offset: PopupOffset, embed: PopupEmbed) -> Self {
+    pub const fn new(behavior: PopupBehavior, offset: PopupOffset, paint: Paint) -> Self {
         Self {
             behavior,
             offset,
-            embed,
+            paint,
         }
     }
 
-    /// This config with the `offset` and `embed` of `over` where it sets them; `behavior` is kept.
+    /// This config with the `offset` and `paint` of `over` where it sets them; `behavior` is kept.
     #[must_use]
     pub fn overridden_by(&self, over: &PopupOverride) -> Self {
         Self {
             behavior: self.behavior,
             offset: over.offset().unwrap_or(self.offset),
-            embed: over.embed().unwrap_or(self.embed),
+            paint: over.paint().unwrap_or(self.paint),
         }
     }
 
@@ -85,32 +85,32 @@ impl PopupConfig {
 
     /// How a module embedded in a popup is rendered.
     #[must_use]
-    pub const fn embed(&self) -> PopupEmbed {
-        self.embed
+    pub const fn paint(&self) -> Paint {
+        self.paint
     }
 }
 
-/// The `offset` and `embed` a bar sets in `[bar.<name>.popup]` to replace the `[popup]` ones for
+/// The `offset` and `paint` a bar sets in `[bar.<name>.popup]` to replace the `[popup]` ones for
 /// its own popups; `behavior` is an exclusivity rule across bars, so a bar cannot override it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct PopupOverride {
     offset: Option<PopupOffset>,
-    embed: Option<PopupEmbed>,
+    paint: Option<Paint>,
 }
 
 impl PopupOverride {
-    /// An override that replaces `offset` and `embed` wherever they are set.
+    /// An override that replaces `offset` and `paint` wherever they are set.
     #[must_use]
-    pub const fn new(offset: Option<PopupOffset>, embed: Option<PopupEmbed>) -> Self {
-        Self { offset, embed }
+    pub const fn new(offset: Option<PopupOffset>, paint: Option<Paint>) -> Self {
+        Self { offset, paint }
     }
 
-    /// This override with the `offset` and `embed` that `over` sets laid on top of it.
+    /// This override with the `offset` and `paint` that `over` sets laid on top of it.
     #[must_use]
     pub fn overridden_by(&self, over: &Self) -> Self {
         Self {
             offset: over.offset.or(self.offset),
-            embed: over.embed.or(self.embed),
+            paint: over.paint.or(self.paint),
         }
     }
 
@@ -122,8 +122,8 @@ impl PopupOverride {
 
     /// How this override embeds modules in place of the global way, if set.
     #[must_use]
-    pub const fn embed(&self) -> Option<PopupEmbed> {
-        self.embed
+    pub const fn paint(&self) -> Option<Paint> {
+        self.paint
     }
 }
 

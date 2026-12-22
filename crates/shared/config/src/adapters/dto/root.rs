@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use serde::Deserialize;
 
-use crate::domain;
+use crate::domain::{self, BarConfigError};
 use crate::ports::FontValidatorPort;
 use cranky_primitives::{DynamicValue, ModuleOptions};
 
@@ -49,17 +49,18 @@ impl ConfigDto {
         _validator: &V,
     ) -> Result<domain::Config, Vec<domain::BarConfigError>> {
         let animation = json_map_to_options(self.animation);
+        let popup = popup_of(self.popup);
+        let late = late_errors(&animation, &popup);
         let bars = into_bars(self.root, self.bar, &animation).map_err(|mut errors| {
-            errors.extend(root_animation_error(&animation));
+            errors.extend(late.clone());
             errors
         })?;
-        if let Some(error) = root_animation_error(&animation) {
-            return Err(vec![error]);
-        }
+        let (Ok(popup), true) = (popup, late.is_empty()) else {
+            return Err(late);
+        };
         let modules = self.modules.into_domain();
         let rendering = self.rendering.into_domain();
         let tooltip = self.tooltip.into_domain();
-        let popup = self.popup.into_domain();
 
         Ok(domain::Config::default()
             .with_bars(bars)
@@ -71,6 +72,25 @@ impl ConfigDto {
             .with_popup(popup)
             .with_stats(self.stats))
     }
+}
+
+/// The `[popup]` table as the domain config, or the error of setting `paint` and `embed` both.
+fn popup_of(popup: PopupConfigDto) -> Result<domain::PopupConfig, BarConfigError> {
+    popup
+        .into_domain()
+        .map_err(|_| BarConfigError::PopupPaintAndEmbed {
+            table: "[popup]".to_owned(),
+        })
+}
+
+/// The errors of the tables read after the bars: the root `[animation]` and `[popup]`.
+fn late_errors(
+    animation: &ModuleOptions,
+    popup: &Result<domain::PopupConfig, BarConfigError>,
+) -> Vec<BarConfigError> {
+    let mut errors: Vec<_> = root_animation_error(animation).into_iter().collect();
+    errors.extend(popup.as_ref().err().cloned());
+    errors
 }
 
 pub(super) const fn default_true() -> bool {

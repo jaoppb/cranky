@@ -334,7 +334,7 @@ fn test_verify_accepts_the_bar_the_root_stood_for() {
                     [bar.main.options]\nleft = [\"clock\"]\n\
                     [[bar.main.rule]]\nfocused = false\nsize = 20\n";
 
-    super::verify::same_bars(LEGACY, migrated).unwrap();
+    super::verify::same_config(LEGACY, migrated).unwrap();
 }
 
 #[test]
@@ -344,11 +344,142 @@ fn test_verify_refuses_a_migration_that_changes_a_value() {
         "[bar.main]\nmodule = \"top\"\nsize = 40\nmargin = 3\n[bar.main.options]\nleft = [\"clock\"]\n",
         "[bar.main]\nsize = 40\nmargin = 3\n[bar.main.options]\nleft = [\"clock\"]\n[[bar.main.rule]]\nfocused = false\nsize = 20\n",
     ] {
-        let error = super::verify::same_bars(LEGACY, changed).unwrap_err();
+        let error = super::verify::same_config(LEGACY, changed).unwrap_err();
 
         assert!(
             matches!(error, MigrateError::Mismatch(_)),
             "{error}: {changed}"
         );
     }
+}
+
+const EMBEDDED: &str = r#"# popups
+[popup]
+offset = { x = 0, y = 8 }
+# how a module in a popup is drawn
+embed = "subsurface"  # for old Hyprland
+behavior = "global"
+
+[bar.main]
+size = 30
+
+[bar.main.popup]
+embed = "composite"
+offset = { x = 1, y = 2 }
+
+[[bar.main.rule]]
+monitors = ["DP-1"]
+popup = { embed = "subsurface", offset = { x = 3, y = 4 } }
+
+[[bar.main.rule]]
+monitors = ["DP-2"]
+popup.embed = "composite"
+"#;
+
+#[test]
+fn test_embed_becomes_paint_in_every_popup_table_and_nothing_else_moves() {
+    let home = TestHome::new("migrate-embed");
+    let path = written(&home, "config.toml", EMBEDDED);
+
+    let outcome = migrate(&path, &[]).unwrap();
+
+    let expected = EMBEDDED.replace("embed = ", "paint = ");
+    assert_eq!(outcome.stdout(), expected);
+    assert_eq!(read(&path), EMBEDDED, "printing writes nothing");
+}
+
+#[test]
+fn test_the_migrated_popups_resolve_as_the_embed_did_and_load_without_a_warning() {
+    let home = TestHome::new("migrate-embed-same");
+    let path = written(&home, "config.toml", EMBEDDED);
+    let migrated = migrate(&path, &[]).unwrap();
+
+    let logs = capture_logs(|| {
+        let dto: cranky_config::adapters::dto::ConfigDto =
+            toml::from_str(migrated.stdout()).unwrap();
+        let config = dto.into_domain(&verify_font()).unwrap();
+        assert_eq!(
+            config.popup().paint(),
+            cranky_config::domain::Paint::Subsurface
+        );
+    });
+
+    assert!(!logs.contains("WARN"), "{logs}");
+    super::verify::same_config(EMBEDDED, migrated.stdout()).unwrap();
+}
+
+#[test]
+fn test_write_replaces_a_config_that_has_only_a_popup_embed() {
+    let home = TestHome::new("migrate-embed-write");
+    let path = written(&home, "config.toml", "[popup]\nembed = \"composite\"\n");
+
+    migrate(&path, &["--write"]).unwrap();
+
+    assert_eq!(read(&path), "[popup]\npaint = \"composite\"\n");
+    assert_eq!(read(&backup_of(&path)), "[popup]\nembed = \"composite\"\n");
+}
+
+#[test]
+fn test_root_and_embed_are_migrated_together_in_one_run() {
+    let home = TestHome::new("migrate-embed-root");
+    let text = "[root]\nheight = 32\n[popup]\nembed = \"subsurface\"\n";
+    let path = written(&home, "config.toml", text);
+
+    let outcome = migrate(&path, &[]).unwrap();
+
+    assert!(
+        outcome.stdout().contains("[bar.main]"),
+        "{}",
+        outcome.stdout()
+    );
+    assert!(outcome.stdout().contains("paint = \"subsurface\""));
+    assert!(!outcome.stdout().contains("embed"));
+}
+
+#[test]
+fn test_paint_and_embed_in_one_popup_table_is_refused_and_not_modified() {
+    let home = TestHome::new("migrate-embed-both");
+    let text = "[bar.main.popup]\npaint = \"composite\"\nembed = \"composite\"\n";
+    let path = written(&home, "config.toml", text);
+
+    let error = migrate(&path, &["--write"]).unwrap_err();
+
+    assert!(matches!(error, MigrateError::PaintAndEmbed(_)), "{error}");
+    assert!(error.to_string().contains("[bar.main.popup]"), "{error}");
+    assert_eq!(read(&path), text);
+    assert!(!backup_of(&path).exists());
+}
+
+#[test]
+fn test_a_config_with_paint_only_has_nothing_to_migrate() {
+    let home = TestHome::new("migrate-paint-only");
+    let text = "[popup]\npaint = \"composite\"\n[bar.main]\nsize = 30\n";
+    let path = written(&home, "config.toml", text);
+
+    let outcome = migrate(&path, &[]).unwrap();
+
+    assert_eq!(outcome.stdout(), text);
+    assert!(outcome.stderr().contains("nothing to migrate"));
+}
+
+#[test]
+fn test_verify_refuses_a_migration_that_changes_the_popup() {
+    let original = "[popup]\nembed = \"subsurface\"\n";
+
+    let error =
+        super::verify::same_config(original, "[popup]\npaint = \"composite\"\n").unwrap_err();
+
+    assert!(matches!(error, MigrateError::Mismatch(_)), "{error}");
+}
+
+#[test]
+fn test_embed_in_the_popup_of_a_rule_written_as_an_inline_array_is_renamed() {
+    let home = TestHome::new("migrate-embed-inline-rules");
+    let text =
+        "[bar.main]\nrule = [{ monitors = [\"DP-1\"], popup = { embed = \"subsurface\" } }]\n";
+    let path = written(&home, "config.toml", text);
+
+    let outcome = migrate(&path, &[]).unwrap();
+
+    assert_eq!(outcome.stdout(), text.replace("embed", "paint"));
 }

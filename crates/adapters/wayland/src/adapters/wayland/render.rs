@@ -210,7 +210,7 @@ mod tests {
     use cranky_config::domain::{
         AxisMargins, BarConfig, BarLayer, BarName, BarOverrides, BarRule, BarSize, BarsConfig,
         Config, DismissTrigger, Edge, KeyboardMode, MarginConfig, MarginOffset, MonitorPatterns,
-        PopupEmbed,
+        Paint,
     };
     use cranky_events::signals::HyprlandState;
     use cranky_events::state::workspaces::MonitorName;
@@ -243,7 +243,7 @@ mod tests {
     /// surfaces.
     fn render_bar(configure: ConfigureGate) -> (usize, usize) {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let mut bar = fake.bar("DP-1", 1);
         bar.configure = configure;
         let bar_objects = [
@@ -295,7 +295,7 @@ mod tests {
     fn render_all_flushes_the_bar_resize() {
         cranky_test_utils::block_on(async {
             let fake = Fake::new();
-            let mut state = fake.state(PopupEmbed::Composite);
+            let mut state = fake.state(Paint::Composite);
             state.bars.push(fake.bar("DP-1", 1));
             let config_rx = state.hub.config_rx();
             let connection = fake.connection().clone();
@@ -386,7 +386,7 @@ mod tests {
     #[test]
     fn no_bar_sends_no_layout() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         assert_eq!(layouts_sent(&fake, &mut state, Some(ModuleId::new(1))), 0);
     }
 
@@ -396,7 +396,7 @@ mod tests {
     #[test]
     fn bar_height_follows_the_monitor_focus() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         state.bars.push(wide_bar(&fake, "DP-1", 800));
         state.bars.push(wide_bar(&fake, "HDMI-A-1", 640));
         focus(&state, "DP-1");
@@ -417,7 +417,7 @@ mod tests {
     #[test]
     fn margin_change_alone_reloads_the_bar() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let mut bar = fake.bar("DP-1", 1);
         let offset = MarginOffset::new(3);
         let margins = AxisMargins::new(offset, offset);
@@ -452,7 +452,7 @@ mod tests {
     fn edge_change_reloads_the_anchors_and_lays_out_at_the_configured_size() {
         const SET_ANCHOR: u16 = 1;
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let mut bar = wide_bar(&fake, "DP-1", 30);
         bar.height = 600;
         let layer_surface = id(&bar.layer_surface);
@@ -479,7 +479,7 @@ mod tests {
     #[test]
     fn without_a_root_module_the_bar_is_resized_but_not_laid_out() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         state.bars.push(fake.bar("DP-1", 1));
         assert_eq!(layouts_sent(&fake, &mut state, None), 0);
         assert_eq!(state.bars[0].geometry, geometry_of_height(30));
@@ -487,7 +487,7 @@ mod tests {
 
     /// A state with a bar `main` 800 wide, `side` 40 wide and `gone` 10 wide on DP-1.
     fn three_bars(fake: &Fake) -> WaylandState {
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         for (name, width) in [("main", 800), ("side", 40), ("gone", 10)] {
             let mut bar = wide_bar(fake, "DP-1", width);
             bar.bar_name = BarName::new(name).expect("valid name");
@@ -530,7 +530,7 @@ mod tests {
     #[test]
     fn bar_matching_the_config_is_not_resized_again() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         state.bars.push(fake.bar("DP-1", 1));
         layouts_sent(&fake, &mut state, Some(ModuleId::new(1)));
         let layer_surface = id(&state.bars[0].layer_surface);
@@ -573,7 +573,7 @@ mod tests {
     #[test]
     fn without_focus_information_every_monitor_is_focused() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         state.bars.push(fake.bar("DP-1", 1));
         state.bars.push(fake.bar("HDMI-A-1", 1));
 
@@ -590,7 +590,7 @@ mod tests {
     #[test]
     fn moving_the_focus_applies_and_removes_the_rule() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         state.bars.push(wide_bar(&fake, "DP-1", 800));
         state.bars.push(wide_bar(&fake, "HDMI-A-1", 640));
 
@@ -613,7 +613,7 @@ mod tests {
     #[test]
     fn a_monitor_rule_moves_only_that_monitors_bar_to_another_edge() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         state.bars.push(fake.bar("eDP-1", 1));
         state.bars.push(fake.bar("DP-2", 1));
         let bottom = BarOverrides::default()
@@ -643,7 +643,7 @@ mod tests {
     fn a_rule_that_changes_the_layer_moves_the_live_surface() {
         const SET_LAYER: u16 = 8;
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let bar = fake.bar("DP-1", 1);
         let layer_surface = id(&bar.layer_surface);
         state.bars.push(bar);
@@ -667,7 +667,7 @@ mod tests {
     fn a_layer_change_moves_the_backdrop_before_the_bar() {
         const SET_LAYER: u16 = 8;
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         let mut bar = fake.bar("DP-1", 1);
         bar.backdrop = Some(fake.backdrop());
         let backdrop = id(bar.backdrop.as_ref().unwrap().layer_surface());
@@ -694,7 +694,7 @@ mod tests {
     #[test]
     fn a_rule_that_breaks_a_cross_key_rule_is_skipped_and_reported_once() {
         let fake = Fake::new();
-        let mut state = fake.state(PopupEmbed::Composite);
+        let mut state = fake.state(Paint::Composite);
         state.bars.push(fake.bar("eDP-1", 1));
         let on_demand = BarOverrides::default()
             .with_keyboard(KeyboardMode::OnDemand)
