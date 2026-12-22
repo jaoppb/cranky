@@ -712,6 +712,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "cranky-audio"
+version = "0.20.0"
+dependencies = [
+ "async-trait",
+ "cranky-config",
+ "cranky-events",
+ "cranky-test-utils",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "cranky-battery"
 version = "0.20.0"
 dependencies = [

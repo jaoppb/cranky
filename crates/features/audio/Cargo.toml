@@ -1,0 +1,31 @@
+[package]
+name = "cranky-audio"
+version.workspace = true
+description = "Follows the default audio output and input of the machine"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cranky-events = { path = "../../shared/events" }
+async-trait.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[features]
+# The test doubles of `test_support`, for the tests of the crates built on this one.
+test-doubles = []
+
+[dev-dependencies]
+cranky-config = { path = "../../shared/config" }
+cranky-test-utils = { path = "../../shared/test-utils" }
