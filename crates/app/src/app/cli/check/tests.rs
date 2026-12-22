@@ -3,6 +3,7 @@ use crate::app::cli::Format;
 use cranky_test_utils::TestHome;
 use serde_json::Value;
 use std::path::Path;
+use std::time::Duration;
 
 const BROKEN_SHEET: &str = "flex { color: red; } @import 'late.css';";
 const BROKEN_RHAI: &str = "fn init( {";
@@ -24,7 +25,17 @@ fn user_file(home: &TestHome, relative: &str) -> std::path::PathBuf {
 }
 
 fn report(home: &TestHome, args: &[&str]) -> Report {
-    cli(args).check(home.fresh_env()).unwrap()
+    report_with(home, args, not_read())
+}
+
+/// The report of a check that found the outputs `outputs`, so no test asks the developer's
+/// compositor.
+fn report_with(home: &TestHome, args: &[&str], outputs: Outputs) -> Report {
+    run_reading(&cli(args), home.fresh_env(), || outputs).unwrap()
+}
+
+fn not_read() -> Outputs {
+    Outputs::NotRead("no Wayland display".to_owned())
 }
 
 /// The `problems` array of the JSON document, after checking it has the stable shape.
@@ -67,7 +78,7 @@ fn test_the_bundled_setup_is_valid() {
     assert_eq!(report.render(Format::Text), "ok\n");
     assert_eq!(
         report.render(Format::Json),
-        "{\"ok\":true,\"problems\":[]}\n"
+        "{\"ok\":true,\"outputs\":null,\"problems\":[]}\n"
     );
 }
 
@@ -246,7 +257,7 @@ fn test_a_module_only_one_content_rule_places_is_checked() {
 
     let problems = problems(&home, &[]);
 
-    assert_eq!(subjects(&problems), [("module", "ghost")]);
+    assert_eq!(subjects(&problems), [("module", "main[1]/ghost")]);
     assert_eq!(problems[0]["message"], "no script found");
 }
 
@@ -403,9 +414,9 @@ fn test_the_modules_checked_are_the_root_then_the_section_names_then_the_unplace
     );
     let (config, _) = load_config(&home.fresh_env()).unwrap();
 
-    let names: Vec<String> = modules::configured(&config)
+    let names: Vec<String> = modules::configured(&config, None)
         .iter()
-        .map(|module| module.name().as_str().to_owned())
+        .map(|placed| placed.subject().to_owned())
         .collect();
 
     assert_eq!(names, ["top", "zeta", "off", "beta", "alpha"]);
@@ -422,4 +433,195 @@ fn test_a_root_table_is_a_config_problem_naming_the_migration() {
     let text = report.render(Format::Text);
     assert!(text.contains("[root] is no longer read"), "{text}");
     assert!(text.contains("cranky config migrate"), "{text}");
+}
+
+/// `ghost` fails in `init()` only when it is given both `a` and `b`, which happens where rules 1
+/// and 3 match without rule 2: rule 1 (`DP-*`) sets `a`, rule 2 (`eDP-1`) clears it and rule 3
+/// (`DP-1`) sets `b` and places it. A slot list comes from one rule, so a combination can only
+/// differ in how a module is configured.
+const ONLY_COMBINED: &str = "[[bar.main.rule]]\nmonitors = [\"DP-*\"]\nmodules = { ghost = { a = true } }\n\
+     [[bar.main.rule]]\nmonitors = [\"eDP-1\"]\nmodules = { ghost = { a = false } }\n\
+     [[bar.main.rule]]\nmonitors = [\"DP-1\"]\nmodules = { ghost = { b = true } }\noptions = { right = [\"ghost\"] }\n";
+const GHOST_LUA: &str = "function init() local set = config.module or config.options or {}\n\
+     if set.a and set.b then error(\"both\") end end\n\
+     function refresh() end\n\
+     function metadata() return { subscriptions = {}, styles = {} } end\n\
+     function render(monitor) return ui.text(\"x\") end\n";
+
+/// The subjects of the problems of `report`.
+fn reported(report: &Report) -> Vec<String> {
+    document(report)["problems"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|problem| problem["subject"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+fn connected(names: &[&str]) -> Outputs {
+    Outputs::Read(names.iter().map(|name| (*name).to_owned()).collect())
+}
+
+fn config_home(name: &str, config: &str) -> TestHome {
+    let home = TestHome::new(name);
+    write(&user_file(&home, "config.toml"), config);
+    write(&user_file(&home, "modules/ghost.lua"), GHOST_LUA);
+    write(
+        &user_file(&home, "styles/ghost.css"),
+        ".root { color: red; }",
+    );
+    home
+}
+
+fn document(report: &Report) -> Value {
+    serde_json::from_str(&report.render(Format::Json)).unwrap()
+}
+
+#[test]
+fn test_a_module_only_the_content_of_a_connected_output_runs_is_reported_with_its_variant() {
+    let home = config_home("check-connected", ONLY_COMBINED);
+
+    let report = report_with(&home, &[], connected(&["DP-1", "eDP-1"]));
+
+    assert_eq!(reported(&report), ["main[1,3]/ghost"]);
+    assert_eq!(
+        document(&report)["outputs"],
+        serde_json::json!(["DP-1", "eDP-1"])
+    );
+}
+
+#[test]
+fn test_without_outputs_the_combination_is_not_checked_and_the_note_says_so() {
+    let home = config_home("check-not-read", ONLY_COMBINED);
+
+    let report = report(&home, &[]);
+
+    assert!(report.is_valid(), "{}", report.render(Format::Text));
+    assert_eq!(
+        report.render(Format::Text),
+        "ok\nnote: outputs not read (no Wayland display); \
+         checked each content rule alone and all together\n"
+    );
+    assert_eq!(document(&report)["outputs"], Value::Null);
+}
+
+#[test]
+fn test_the_note_follows_the_problems_and_leaves_the_result_as_it_was() {
+    let home = config_home("check-note-after", ONLY_COMBINED);
+    write(&user_file(&home, "modules/ghost.rhai"), BROKEN_RHAI);
+
+    let report = report(&home, &[]);
+
+    assert!(!report.is_valid());
+    let text = report.render(Format::Text);
+    assert!(
+        text.lines()
+            .last()
+            .unwrap()
+            .starts_with("note: outputs not read"),
+        "{text}"
+    );
+}
+
+#[test]
+fn test_a_config_without_content_rules_prints_no_note() {
+    let home = TestHome::new("check-no-rules");
+
+    assert_eq!(report(&home, &[]).render(Format::Text), "ok\n");
+}
+
+#[test]
+fn test_no_connected_output_is_an_empty_list_and_no_note() {
+    let home = config_home("check-none-connected", ONLY_COMBINED);
+
+    let report = report_with(&home, &[], connected(&[]));
+
+    assert_eq!(report.render(Format::Text), "ok\n");
+    assert_eq!(document(&report)["outputs"], serde_json::json!([]));
+}
+
+#[test]
+fn test_an_output_the_bar_refuses_adds_nothing() {
+    let config = format!("[bar.main]\nmonitors = [\"!DP-1\"]\n{ONLY_COMBINED}");
+    let home = config_home("check-refused", &config);
+
+    let report = report_with(&home, &[], connected(&["DP-1"]));
+
+    assert!(report.is_valid(), "{}", report.render(Format::Text));
+}
+
+#[test]
+fn test_a_config_that_cannot_be_loaded_still_lists_the_outputs_without_a_note() {
+    let home = config_home("check-broken-outputs", "broken = = =");
+
+    let read = report_with(&home, &[], connected(&["DP-1"]));
+    let unread = report(&home, &[]);
+
+    assert_eq!(document(&read)["outputs"], serde_json::json!(["DP-1"]));
+    let text = unread.render(Format::Text);
+    assert!(!text.contains("note:"), "{text}");
+}
+
+#[test]
+fn test_a_module_placed_only_by_a_connected_content_is_not_also_checked_unplaced() {
+    let config = format!("{ONLY_COMBINED}[modules.ghost]\nenable = true\n");
+    let home = config_home("check-unplaced", &config);
+
+    let report = report_with(&home, &[], connected(&["DP-1"]));
+
+    assert_eq!(reported(&report), ["main[1,3]/ghost"]);
+}
+
+#[test]
+fn test_a_module_the_bar_places_without_rules_keeps_its_bare_name() {
+    let home = config_home(
+        "check-bare",
+        "[bar.other.options]\nleft = [\"ghost\"]\n\
+         [[bar.other.rule]]\nmonitors = [\"DP-1\"]\noptions = { right = [\"ghost\"] }\n\
+         [bar.main.options]\nleft = [\"ghost\"]\n",
+    );
+    write(&user_file(&home, "modules/ghost.lua"), "not lua (");
+
+    let problems = problems(&home, &[]);
+
+    assert_eq!(subjects(&problems), [("module", "ghost")]);
+}
+
+#[test]
+fn test_a_style_sheet_names_the_variant_of_the_module_that_declares_it() {
+    let home = config_home(
+        "check-declared-variant",
+        "[[bar.main.rule]]\nmonitors = [\"DP-1\"]\noptions = { left = [\"mine\"] }\n",
+    );
+    write(&user_file(&home, "modules/mine.lua"), SHEET_LESS_MODULE);
+
+    let report = report_with(&home, &[], connected(&[]));
+
+    let text = report.render(Format::Text);
+    assert!(text.contains("declared by main[1]/mine\n"), "{text}");
+}
+
+#[test]
+fn test_the_reader_gives_the_names_or_the_reason_it_failed() {
+    let wait = Duration::from_secs(5);
+
+    let read = outputs::read(|| Ok::<_, String>(vec!["DP-1".to_owned()]), wait);
+    let failed = outputs::read(|| Err::<Vec<String>, _>("no Wayland display"), wait);
+
+    assert_eq!(read, connected(&["DP-1"]));
+    assert_eq!(failed, not_read());
+}
+
+#[test]
+fn test_a_reader_that_never_answers_ends_as_timed_out() {
+    let (release, blocked) = std::sync::mpsc::channel::<()>();
+    let never = move || {
+        let _ = blocked.recv();
+        Ok::<Vec<String>, String>(Vec::new())
+    };
+
+    let outputs = outputs::read(never, Duration::from_millis(20));
+
+    assert_eq!(outputs, Outputs::NotRead("timed out".to_owned()));
+    drop(release);
 }

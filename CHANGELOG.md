@@ -12,10 +12,12 @@ Entries are written by hand and list only what a user or a script author sees; a
 - A built-in `metrics_card` module: CPU, memory, swap, disk and temperature as labelled usage bars in one card, for a drawer or a popup. Temperature and disk rows need `[metrics]` to enable them; `temperature_max` sets the temperature that fills its bar (#304).
 - The built-in `mpris_card` module and style sheet: the media card of a panel, embedded with `ui.module`, with the cover, track, progress slider, transport and a player switcher of its own; it polls the playback position only while its bar is visible (#302).
 - `signals.mpris.players[...]` has `can_go_next` and `can_go_previous`, from the player's `CanGoNext` and `CanGoPrevious` (#302).
+- `cranky config check` reads the names of the connected outputs when there is a Wayland display, and loads the content each of them runs, so a module configuration that only a combination of content rules produces is checked. Without a display it prints a `note:` line for a bar with content rules, and `--json` has a new `outputs` key (`null` then) (#496).
 
 ### Changed
 
 - `calendar` checks `first_day_of_week` at `init`: a value that is not `"sunday"` or `"monday"` keeps the default and logs a warning, and a value that is not a string no longer fails the module's load (#303).
+- `cranky config check` names a module that only a content variant places or configures as `main[2]/clock`, in the problem subject and in a style sheet's `declared by` (#496).
 
 ## [0.20.0] - 2026-12-22
 
