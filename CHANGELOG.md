@@ -9,6 +9,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 ### Added
 
 - The `calendar` widget takes `week_numbers` (`false`), a column of ISO 8601 week numbers, and `size` (`"compact"` or `"full"`); `full` has larger cells and type and a `Today` button (#303).
+- A built-in `metrics_card` module: CPU, memory, swap, disk and temperature as labelled usage bars in one card, for a drawer or a popup. Temperature and disk rows need `[metrics]` to enable them; `temperature_max` sets the temperature that fills its bar (#304).
 
 ### Changed
 

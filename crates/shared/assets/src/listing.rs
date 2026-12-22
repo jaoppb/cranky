@@ -118,6 +118,7 @@ mod tests {
             "calendar",
             "clock",
             "metrics",
+            "metrics_card",
             "metrics_popup",
             "mpris",
             "mpris_popup",
