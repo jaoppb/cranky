@@ -30,6 +30,8 @@ pub enum SignalKind {
     Battery,
     /// The brightness of the monitors that have a backlight.
     Brightness,
+    /// The default audio output and input devices.
+    Audio,
     /// Whether each bar is shown or hidden, per output; wakes on every change, whoever made it.
     Bars,
 }
@@ -52,6 +54,7 @@ impl SignalHub {
             SignalKind::Mpris => changes_of(self.mpris_rx(), kind),
             SignalKind::Battery => changes_of(self.battery_rx(), kind),
             SignalKind::Brightness => changes_of(self.brightness_rx(), kind),
+            SignalKind::Audio => changes_of(self.audio_rx(), kind),
             SignalKind::DBus => changes_of(self.dbus_rx(), kind),
             SignalKind::Bars => changes_of(self.bars_rx(), kind),
         }

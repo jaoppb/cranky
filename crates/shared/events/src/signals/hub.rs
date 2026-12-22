@@ -7,6 +7,7 @@ use std::sync::Mutex;
 use tokio::sync::{mpsc, watch};
 
 use crate::core::PointerRouter;
+use crate::state::audio::AudioState;
 use crate::state::battery::BatteryState;
 use crate::state::brightness::{BrightnessRequest, BrightnessState};
 use crate::state::metrics::MetricsState;
@@ -50,6 +51,7 @@ pub struct SignalHub {
         watch::Receiver<BrightnessState>,
     ),
     brightness_requests: BrightnessRequests,
+    audio: (watch::Sender<AudioState>, watch::Receiver<AudioState>),
     module_sizes: (
         watch::Sender<ModuleSizesMap>,
         watch::Receiver<ModuleSizesMap>,
@@ -87,6 +89,7 @@ impl SignalHub {
             battery: watch::channel(BatteryState::default()),
             brightness: watch::channel(BrightnessState::default()),
             brightness_requests: BrightnessRequests::new(),
+            audio: watch::channel(AudioState::default()),
             // Pointer interactions, each routed to the module it is for.
             pointer: PointerRouter::default(),
             // What module actors and the Wayland side report to each other, per monitor and site.
@@ -180,6 +183,18 @@ impl SignalHub {
     #[must_use]
     pub fn brightness_rx(&self) -> watch::Receiver<BrightnessState> {
         self.brightness.1.clone()
+    }
+
+    /// A sender that replaces the state of the default audio devices.
+    #[must_use]
+    pub fn audio_tx(&self) -> watch::Sender<AudioState> {
+        self.audio.0.clone()
+    }
+
+    /// A receiver that follows the state of the default audio devices.
+    #[must_use]
+    pub fn audio_rx(&self) -> watch::Receiver<AudioState> {
+        self.audio.1.clone()
     }
 
     /// Asks the brightness adapter to change the brightness of a monitor; the request is dropped

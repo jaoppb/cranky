@@ -3,7 +3,7 @@ use crate::domain::{ErrorCode, MAX_LINE_BYTES, Reply, decode_reply, encode_reply
 use crate::instances::Answer;
 use serde_json::{Value, json};
 
-const SIGNALS: [&str; 9] = [
+const SIGNALS: [&str; 10] = [
     "time",
     "hyprland",
     "dbus",
@@ -12,6 +12,7 @@ const SIGNALS: [&str; 9] = [
     "mpris",
     "battery",
     "brightness",
+    "audio",
     "bars",
 ];
 
