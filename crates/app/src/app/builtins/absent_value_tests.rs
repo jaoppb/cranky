@@ -56,6 +56,30 @@ fn test_mpris_widget_renders_without_a_track_name_or_artist() {
     }
 }
 
+#[test]
+fn test_mpris_card_widget_renders_an_empty_root_without_a_player() {
+    let hub = SignalHub::new(Config::default());
+    for engine in ["lua", "rhai"] {
+        let env = get_test_env();
+        let mut module = init_builtin(&env, ("mpris_card", engine), ModuleOptions::default());
+        let signals = module.subscriptions().to_vec();
+        module.refresh(&hub, &signals);
+        let root = render_on(module.as_ref(), "DP-1");
+        assert!(root.children().is_empty(), "{engine}: {root:?}");
+        let classes = format!("{:?}", root.class_names());
+        assert!(classes.contains("root"), "{engine}: {classes}");
+    }
+}
+
+#[test]
+fn test_mpris_card_widget_renders_without_a_track_name_or_artist() {
+    for engine in ["lua", "rhai"] {
+        let texts = rendered_texts_after(&hub_with_player(None, None), ("mpris_card", engine));
+        let unknown = texts.iter().filter(|text| *text == "Unknown").count();
+        assert_eq!(unknown, 2, "{engine}: {texts:?}");
+    }
+}
+
 /// A hub with one tray item titled `title` and without an item id, or with `item_id` when set.
 fn hub_with_tray_item(title: &str, item_id: Option<&str>) -> SignalHub {
     use cranky_events::state::systray::{

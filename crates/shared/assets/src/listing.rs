@@ -121,6 +121,7 @@ mod tests {
             "metrics_card",
             "metrics_popup",
             "mpris",
+            "mpris_card",
             "mpris_popup",
             "systray",
             "workspace",
