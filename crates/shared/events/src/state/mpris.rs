@@ -82,7 +82,7 @@ impl PartialEq for MprisNumber {
 }
 impl Eq for MprisNumber {}
 
-/// Whether a player supports something, as its `CanSeek` or `CanControl` says.
+/// Whether a player supports something, as its `Can*` properties say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(into = "bool", from = "bool")]
 pub enum Ability {
@@ -141,6 +141,8 @@ pub struct PlayerState {
     length: Option<MprisNumber>,
     can_seek: Ability,
     can_control: Ability,
+    can_go_next: Ability,
+    can_go_previous: Ability,
     track_id: Option<TrackId>,
 }
 
@@ -159,6 +161,8 @@ impl PlayerState {
             length: None,
             can_seek: Ability::Unable,
             can_control: Ability::Unable,
+            can_go_next: Ability::Unable,
+            can_go_previous: Ability::Unable,
             track_id: None,
         }
     }
@@ -199,6 +203,14 @@ impl PlayerState {
     pub const fn set_can_control(&mut self, can_control: Ability) {
         self.can_control = can_control;
     }
+    /// Records whether the player has a next track to skip to.
+    pub const fn set_can_go_next(&mut self, can_go_next: Ability) {
+        self.can_go_next = can_go_next;
+    }
+    /// Records whether the player has a previous track to go back to.
+    pub const fn set_can_go_previous(&mut self, can_go_previous: Ability) {
+        self.can_go_previous = can_go_previous;
+    }
     /// Records the identifier of the track the player is on.
     pub fn set_track_id(&mut self, track_id: Option<TrackId>) {
         self.track_id = track_id;
@@ -228,6 +240,16 @@ impl PlayerState {
     #[must_use]
     pub const fn can_control(&self) -> Ability {
         self.can_control
+    }
+    /// Whether the player has a next track to skip to.
+    #[must_use]
+    pub const fn can_go_next(&self) -> Ability {
+        self.can_go_next
+    }
+    /// Whether the player has a previous track to go back to.
+    #[must_use]
+    pub const fn can_go_previous(&self) -> Ability {
+        self.can_go_previous
     }
     /// The identifier of the track the player is on, if it reported one.
     #[must_use]

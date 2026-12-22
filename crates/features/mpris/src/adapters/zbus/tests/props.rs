@@ -120,6 +120,8 @@ fn test_volume_capabilities_length_and_track_id_land_in_the_state() {
         ("Volume", DBusValue::Float(0.75)),
         ("CanSeek", DBusValue::Bool(true)),
         ("CanControl", DBusValue::Bool(true)),
+        ("CanGoNext", DBusValue::Bool(true)),
+        ("CanGoPrevious", DBusValue::Bool(true)),
     ]);
     let state = applied(PlayerState::new(PlayerName::new("vlc")), &change);
     assert_eq!(state.volume(), Some(MprisNumber::new(0.75)));
@@ -130,6 +132,8 @@ fn test_volume_capabilities_length_and_track_id_land_in_the_state() {
     );
     assert_eq!(state.can_seek(), Ability::Able);
     assert_eq!(state.can_control(), Ability::Able);
+    assert_eq!(state.can_go_next(), Ability::Able);
+    assert_eq!(state.can_go_previous(), Ability::Able);
 }
 
 #[test]
@@ -186,6 +190,19 @@ fn test_properties_of_the_wrong_type_are_ignored() {
         ("Volume", text("loud")),
         ("CanSeek", DBusValue::Int(1)),
         ("CanControl", text("yes")),
+        ("CanGoNext", DBusValue::Int(1)),
+        ("CanGoPrevious", text("yes")),
     ]);
     assert_eq!(applied(full_player(), &change), full_player());
+}
+
+#[test]
+fn test_each_direction_of_skipping_follows_its_own_property() {
+    let mut start = full_player();
+    start.set_can_go_next(Ability::Able);
+    start.set_can_go_previous(Ability::Able);
+    let change = props(vec![("CanGoNext", DBusValue::Bool(false))]);
+    let state = applied(start, &change);
+    assert_eq!(state.can_go_next(), Ability::Unable);
+    assert_eq!(state.can_go_previous(), Ability::Able);
 }
