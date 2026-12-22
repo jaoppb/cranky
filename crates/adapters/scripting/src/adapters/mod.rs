@@ -9,6 +9,8 @@ mod bound_call_parity_tests;
 #[cfg(test)]
 mod brightness_parity_tests;
 #[cfg(test)]
+mod config_bars_parity_tests;
+#[cfg(test)]
 mod ctx_parity_tests;
 #[cfg(test)]
 mod format_parity_tests;
