@@ -190,4 +190,27 @@ device = "sink"
 step = 5
 show_percentage = true
 
+# The quick-actions panel: uncomment the drawer, and add "drawer_toggle" to a slot of your bar to open
+# it (docs/bars.md, "Quick-actions panel")
+# [bar.drawer]
+# module = "quick_actions"
+# edge = "right"
+# size = "auto"
+# margin = { top = 48, right = 8, bottom = 8, left = 0 }
+# layer = "overlay"
+# exclusive = false
+# visible = false
+# dismiss = ["click_outside"]
+#
+# [bar.drawer.animation]
+# kind = "slide_fade"
+# duration_ms = 180
+# easing = "ease_out"
+#
+# [modules.quick_actions]
+# sections = ["media", "volume", "brightness", "system", "calendar"]
+#
+# [modules.drawer_toggle]
+# bar = "drawer"
+
 
