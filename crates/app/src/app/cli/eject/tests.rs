@@ -88,18 +88,20 @@ fn test_engine_picks_the_script_flavour_and_lua_is_the_default() {
 }
 
 /// Every builtin module, sorted.
-const EMBEDDED: [&str; 14] = [
+const EMBEDDED: [&str; 16] = [
     "bar",
     "battery",
     "brightness",
     "calendar",
     "clock",
+    "drawer_toggle",
     "metrics",
     "metrics_card",
     "metrics_popup",
     "mpris",
     "mpris_card",
     "mpris_popup",
+    "quick_actions",
     "systray",
     "volume",
     "workspace",
@@ -171,7 +173,10 @@ fn test_an_unknown_name_lists_the_valid_ones_and_writes_nothing() {
 
     let text = error.to_string();
     assert!(text.contains("nope, nada"), "{text}");
-    assert!(text.contains("calendar, clock, metrics"), "{text}");
+    assert!(
+        text.contains("calendar, clock, drawer_toggle, metrics"),
+        "{text}"
+    );
     assert!(!modules_dir(&home).exists());
 }
 

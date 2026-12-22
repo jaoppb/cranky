@@ -238,6 +238,8 @@ mod calendar_widget_tests;
 #[cfg(test)]
 mod clock_widget_tests;
 #[cfg(test)]
+mod drawer_toggle_widget_tests;
+#[cfg(test)]
 mod metrics_card_widget_tests;
 #[cfg(test)]
 mod metrics_options_tests;
@@ -255,6 +257,8 @@ mod mpris_popup_widget_tests;
 mod mpris_widget_tests;
 #[cfg(test)]
 mod palette_tests;
+#[cfg(test)]
+mod quick_actions_widget_tests;
 #[cfg(test)]
 mod resolution_tests;
 #[cfg(test)]

@@ -72,6 +72,27 @@ fn test_mpris_card_widget_renders_an_empty_root_without_a_player() {
 }
 
 #[test]
+fn test_quick_actions_with_only_media_and_no_player_renders_an_empty_root() {
+    let hub = SignalHub::new(Config::default());
+    let options = ModuleOptions::new(std::collections::HashMap::from([(
+        "sections".to_string(),
+        cranky_primitives::DynamicValue::Array(vec![cranky_primitives::DynamicValue::String(
+            "media".to_string(),
+        )]),
+    )]));
+    for engine in ["lua", "rhai"] {
+        let env = get_test_env();
+        let mut module = init_builtin(&env, ("quick_actions", engine), options.clone());
+        let signals = module.subscriptions().to_vec();
+        module.refresh(&hub, &signals);
+        let root = render_on(module.as_ref(), "DP-1");
+        assert!(root.children().is_empty(), "{engine}: {root:?}");
+        let classes = format!("{:?}", root.class_names());
+        assert!(classes.contains("root"), "{engine}: {classes}");
+    }
+}
+
+#[test]
 fn test_mpris_card_widget_renders_without_a_track_name_or_artist() {
     for engine in ["lua", "rhai"] {
         let texts = rendered_texts_after(&hub_with_player(None, None), ("mpris_card", engine));

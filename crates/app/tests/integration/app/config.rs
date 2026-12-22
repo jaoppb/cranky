@@ -306,6 +306,24 @@ impl ConfigDir {
             "[bar.main]\nedge = \"left\"\nsize = {thickness}\n\n[bar.main.options]\n\
              left = [\"workspace\"]\ncenter = [\"clock\"]\nright = [\"metrics\", \"systray\", \"mpris\"]\n"
         );
+        Self::write_config_only(&toml)
+    }
+
+    /// Writes the configuration of the "Quick-actions panel" recipe: a top bar of `height` pixels
+    /// holding the built-in `drawer_toggle`, and a hidden drawer on the right edge whose root is
+    /// the built-in `quick_actions`, with no module or style sheet of its own.
+    pub(crate) fn create_quick_actions(height: u32) -> Outcome<Self> {
+        let toml = format!(
+            "[bar.main]\nsize = {height}\n\n[bar.main.options]\nright = [\"drawer_toggle\"]\n\n\
+             [bar.drawer]\nmodule = \"quick_actions\"\nedge = \"right\"\nsize = \"auto\"\n\
+             margin = {{ top = {height}, right = 8, bottom = 8, left = 0 }}\nlayer = \"overlay\"\n\
+             exclusive = false\nvisible = false\ndismiss = [\"click_outside\"]\n"
+        );
+        Self::write_config_only(&toml)
+    }
+
+    /// Writes `toml` as the whole configuration directory.
+    fn write_config_only(toml: &str) -> Outcome<Self> {
         let runtime = std::env::var_os("XDG_RUNTIME_DIR").context("XDG_RUNTIME_DIR is not set")?;
         let home = Path::new(&runtime).join(format!("config-{}", std::process::id()));
         let config = Self { home };
