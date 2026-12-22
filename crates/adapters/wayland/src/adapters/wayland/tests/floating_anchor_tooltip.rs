@@ -22,7 +22,7 @@ fn test_resolve_anchor_tooltip_finds_module_embedded_in_open_popup() {
     // The already-open popup's own surface/xdg_surface — what the embedded
     // module's tooltip must nest inside.
     let empty = RenderBuffer::new(Vec::new(), Size::new(0, 0));
-    let mut popup = fake.floating(Size::new(100, 100), empty);
+    let mut popup = fake.floating_with((Size::new(100, 100), empty), PopupEmbed::Subsurface);
     // The module embedded inside that popup's own content (decision 7, gap
     // 4): its own subsurface, parented to the popup's surface rather than
     // to a bar's.
@@ -32,7 +32,10 @@ fn test_resolve_anchor_tooltip_finds_module_embedded_in_open_popup() {
     // surface.
     state.pointer_surface = Some(module.surface.clone());
     state.pointer_pos = (12.0, 4.0);
-    popup.module_surfaces.insert(ModuleId::new(7), module);
+    popup
+        .children
+        .surfaces_map_mut()
+        .insert(ModuleId::new(7), module);
     let owner = PopupTarget::new(ModuleId::new(1), MonitorId::new("DP-1"));
     state
         .floating_surfaces

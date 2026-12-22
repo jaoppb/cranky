@@ -83,6 +83,40 @@ function render(monitor)
 end
 "#;
 
+/// The root of `create_painted`: it embeds the module `inner` and creates a marker when clicked.
+const PAINTED_ROOT: &str = r#"function init() end
+function metadata() return { subscriptions = {}, styles = { "probe" } } end
+function refresh() end
+function render(monitor)
+	return ui.flex({ class = "root", on_click = ui.action.exec("touch {marker}"), children = { ui.module("inner") } })
+end
+"#;
+
+/// The module `inner` of `create_painted`: a box that a click creates `inner-clicked` for and
+/// makes taller, and a scroll turns cyan.
+const PAINTED_INNER: &str = r#"local tall = false
+local scrolled = false
+function init() end
+function metadata() return { subscriptions = {}, styles = { "inner" } } end
+function refresh() end
+function clicked() tall = not tall; sys.exec("touch {marker}") end
+function wheel() scrolled = true end
+function render(monitor)
+	local class = "box"
+	if tall then class = class .. " tall" end
+	if scrolled then class = class .. " scrolled" end
+	return ui.flex({ class = class, on_click = ui.action.call("clicked"), on_scroll = ui.action.call("wheel"), children = {} })
+end
+"#;
+
+/// The style of the module `inner`: 200 by 40 green, yellow under the pointer, 80 tall once
+/// clicked and cyan once scrolled.
+const PAINTED_INNER_CSS: &str = ".box { width: 200px; height: 40px; background-color: #00ff00; }
+.box:hover { background-color: #ffff00; }
+.box.tall { height: 80px; }
+.box.scrolled, .box.scrolled:hover { background-color: #00ffff; }
+";
+
 /// A throwaway `XDG_CONFIG_HOME` holding the probe module, inside the sandbox's runtime directory
 /// and so removed with it.
 #[derive(Debug)]
@@ -95,6 +129,33 @@ impl ConfigDir {
     pub(crate) fn create(colour: Rgb, height: u32) -> Outcome<Self> {
         let toml = format!("[bar.main]\nmodule = \"{PROBE}\"\nsize = {height}\n");
         Self::write(colour, &toml, SCRIPT)
+    }
+
+    /// Writes a configuration of `toml` whose root, painted by `root_css`, embeds the module
+    /// `inner`: a green 200 by 40 box, yellow under the pointer, taller once clicked and cyan once
+    /// scrolled. A click on the root creates `clicked`, a click on the box `inner-clicked`.
+    pub(crate) fn create_painted(toml: &str, root_css: &str) -> Outcome<Self> {
+        let config = Self::write([0, 0, 255], toml, PAINTED_ROOT)?;
+        let dir = config.cranky_dir();
+        let inner = PAINTED_INNER.replace("{marker}", &config.inner_marker().to_string_lossy());
+        for (file, content) in [
+            ("modules/inner.lua", inner.as_str()),
+            ("styles/inner.css", PAINTED_INNER_CSS),
+            ("styles/probe.css", root_css),
+        ] {
+            std::fs::write(dir.join(file), content).context(&format!("write {file}"))?;
+        }
+        Ok(config)
+    }
+
+    /// Replaces the `config.toml` of this directory, which the running app reloads.
+    pub(crate) fn rewrite(&self, toml: &str) -> Outcome {
+        std::fs::write(self.cranky_dir().join("config.toml"), toml).context("rewrite config.toml")
+    }
+
+    /// The file the click on the box of `create_painted` creates.
+    pub(crate) fn inner_marker(&self) -> PathBuf {
+        self.home.join("inner-clicked")
     }
 
     /// Writes a configuration whose bar is `height` pixels tall and `colour`, and whose root

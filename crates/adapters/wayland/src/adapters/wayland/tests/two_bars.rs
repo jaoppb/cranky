@@ -127,7 +127,9 @@ fn with_popups_and_a_second_output(fake: &Fake) -> (WaylandState, Ids) {
     let module = fake.module_surface(&state.bars[1].surface);
     let (subsurface, layer) = (id(&module.subsurface), id(&state.bars[1].layer_surface));
     state.bars[1]
-        .module_surfaces
+        .canvas
+        .children
+        .surfaces_map_mut()
         .insert(ModuleId::new(2), module);
     let popup_on = |monitor: &str, state: &mut WaylandState| {
         let floating = fake.floating(Size::new(2, 2), solid(2, 2, [0; 4]));

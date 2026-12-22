@@ -32,7 +32,7 @@ pub(crate) fn popup(fake: &Fake, scale: u32) -> (WaylandState, WlSurface) {
         .push(fake.bar("DP-1", i32::try_from(scale).unwrap_or(1)));
     let mut floating = fake.floating(Size::new(20, 10), solid(20, 10, [0; 4]));
     let side = 4u32.saturating_mul(scale);
-    floating.layers.upsert(ModuleFrame::new(
+    floating.children.remember(ModuleFrame::new(
         ModuleId::new(CHILD),
         MonitorId::new("DP-1"),
         PlacedBuffer::new(Position::new(10, 2), solid(side, side, [1; 4])),

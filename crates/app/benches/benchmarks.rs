@@ -43,6 +43,7 @@ use cranky_render::vdom::domain::{ElementSelectors, Interactions, NodeKey, TextC
 use cranky_render::vdom::ports::VdomDiffPort;
 use cranky_scripting::adapters::lua::LuaModule;
 use cranky_scripting::adapters::rhai::RhaiModule;
+use cranky_wayland::blend::{Area, Layer, Plane, PlaneMut, rebuild};
 
 // ----------------------------------------------------------------------------
 // Helpers for Benchmark Fixtures
@@ -940,6 +941,69 @@ fn bench_instances(criterion: &mut Criterion) {
     group.finish();
 }
 
+/// The width and height, in pixels, of the bar the blend benches rebuild, and how many layers it has.
+const BLEND_WIDTH: i64 = 3840;
+const BLEND_HEIGHT: i64 = 64;
+const BLEND_LAYERS: i64 = 12;
+
+/// The `BLEND_LAYERS` half-transparent layers of the bar, side by side, as wide as one module.
+fn blend_layers(module_width: i64) -> Vec<Layer> {
+    let pixels = usize::try_from(module_width.saturating_mul(BLEND_HEIGHT)).unwrap_or(0);
+    (0..BLEND_LAYERS)
+        .map(|index| {
+            let origin = (index.saturating_mul(module_width), 0);
+            let area = Area::new(origin, (module_width, BLEND_HEIGHT));
+            Layer::new(area, [0, 0, 128, 128].repeat(pixels))
+        })
+        .collect()
+}
+
+/// The base and the layers of the bar the blend benches rebuild.
+struct BlendScene {
+    base: Vec<u8>,
+    layers: Vec<Layer>,
+}
+
+/// Times the rebuild of `clip` of `composed` from `scene`.
+fn bench_rebuild(
+    group: &mut BenchmarkGroup<'_, WallTime>,
+    name: &str,
+    (scene, composed, clip): (&BlendScene, &mut [u8], Area),
+) {
+    group.bench_function(name, |bencher| {
+        bencher.iter(|| {
+            let dst = PlaneMut::new(composed, BLEND_WIDTH);
+            let source = Plane::new(&scene.base, BLEND_WIDTH);
+            rebuild(dst, source, (black_box(&scene.layers), black_box(clip)));
+        });
+    });
+}
+
+/// Times the blend of a composite bar: the whole 3840 by 64 bar of 12 half-transparent layers, and
+/// the rectangle of one module of it, which is all a module's repaint rebuilds. The budget for the
+/// whole bar is 1 ms.
+fn bench_blend(criterion: &mut Criterion) {
+    let mut group = criterion.benchmark_group("blend");
+    let module_width = BLEND_WIDTH.checked_div(BLEND_LAYERS).unwrap_or(1);
+    let layers = blend_layers(module_width);
+    let pixels = usize::try_from(BLEND_WIDTH.saturating_mul(BLEND_HEIGHT)).unwrap_or(0);
+    let base = [0, 0, 255, 255].repeat(pixels);
+    let whole = Area::new((0, 0), (BLEND_WIDTH, BLEND_HEIGHT));
+    let one_module = Area::new(
+        (module_width.saturating_mul(5), 0),
+        (module_width, BLEND_HEIGHT),
+    );
+    let mut composed = vec![0; base.len()];
+    let scene = BlendScene { base, layers };
+    for (name, clip) in [
+        ("rebuild_whole_bar", whole),
+        ("rebuild_one_module", one_module),
+    ] {
+        bench_rebuild(&mut group, name, (&scene, &mut composed, clip));
+    }
+    group.finish();
+}
+
 criterion_group!(
     benches,
     bench_vdom,
@@ -950,6 +1014,7 @@ criterion_group!(
     bench_scripting,
     bench_pipeline,
     bench_passes,
-    bench_instances
+    bench_instances,
+    bench_blend
 );
 criterion_main!(benches);

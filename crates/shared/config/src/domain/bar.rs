@@ -10,7 +10,7 @@ use super::bar_types::{
     KeyboardMode, MonitorPatterns, Visibility,
 };
 use super::margin::MarginConfig;
-use super::style::PopupOverride;
+use super::style::{PopupEmbed, PopupOverride};
 
 /// A persistent bar or a drawer: one entity, told apart only by its values.
 ///
@@ -29,6 +29,7 @@ pub struct BarConfig {
     layer: BarLayer,
     order: i32,
     exclusive: Exclusivity,
+    paint: PopupEmbed,
     visible: Visibility,
     keyboard: KeyboardMode,
     dismiss: Vec<DismissTrigger>,
@@ -61,6 +62,7 @@ impl BarConfig {
             layer: BarLayer::default(),
             order: 0,
             exclusive: Exclusivity::default(),
+            paint: PopupEmbed::default(),
             visible: Visibility::default(),
             keyboard: KeyboardMode::default(),
             dismiss: Vec::new(),
@@ -194,6 +196,12 @@ impl BarConfig {
         self.exclusive = exclusive;
         self
     }
+    /// This bar painting its modules as `paint` says.
+    #[must_use]
+    pub const fn with_paint(mut self, paint: PopupEmbed) -> Self {
+        self.paint = paint;
+        self
+    }
 }
 
 /// Getters, one per key.
@@ -247,6 +255,11 @@ impl BarConfig {
     #[must_use]
     pub const fn exclusive(&self) -> Exclusivity {
         self.exclusive
+    }
+    /// Whether the bar's modules are painted into the bar's one buffer or each get a subsurface.
+    #[must_use]
+    pub const fn paint(&self) -> PopupEmbed {
+        self.paint
     }
     /// Whether the bar is shown at start.
     #[must_use]

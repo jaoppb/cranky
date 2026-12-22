@@ -61,7 +61,9 @@ fn with_bar(fake: &Fake, kind: &str, modules: u32) -> WaylandState {
     open.geometry = BarGeometry::from_bar(&bar_of(kind), 5);
     for module in 0..modules {
         let surface = fake.module_surface(&open.surface);
-        open.module_surfaces
+        open.canvas
+            .children
+            .surfaces_map_mut()
             .insert(ModuleId::new(module.saturating_add(2)), surface);
     }
     state.bars.push(open);
@@ -72,7 +74,9 @@ fn with_bar(fake: &Fake, kind: &str, modules: u32) -> WaylandState {
 fn surfaces(state: &WaylandState) -> Vec<u32> {
     let bar = &state.bars[0];
     let mut modules: Vec<u32> = bar
-        .module_surfaces
+        .canvas
+        .children
+        .surfaces_map()
         .values()
         .map(|found| id(&found.surface))
         .collect();
@@ -374,7 +378,7 @@ fn a_module_painted_mid_fade_carries_the_current_multiplier() {
     .expect("frame");
     let requests = fake.requests();
 
-    let wire = id(&state.bars[0].module_surfaces[&ModuleId::new(2)].surface);
+    let wire = id(&state.bars[0].canvas.children.surfaces_map()[&ModuleId::new(2)].surface);
     let alpha = alpha_of(&made(&fake, &requests), wire);
     let set = index_of(&requests, alpha, SET_MULTIPLIER);
     assert!(near(requests[set].arg, HALF), "{}", requests[set].arg);
@@ -526,11 +530,99 @@ fn a_popup_of_the_bar_gets_no_alpha_object() {
 
     assert_eq!(made(&fake, &fake.requests()).len(), 0);
     let popup = &state.floating_surfaces[&kind];
-    assert_eq!(popup.module_surfaces.len(), 1, "the frame was painted");
+    assert_eq!(
+        popup.children.surfaces_map().len(),
+        1,
+        "the frame was painted"
+    );
     assert!(
         popup
-            .module_surfaces
+            .children
+            .surfaces_map()
             .values()
             .all(|module| module.alpha.is_none())
     );
+}
+
+/// A state with the composite bar `main` on DP-1 fading as `kind`, holding the root and module 2.
+fn with_composite_bar(fake: &Fake, kind: &str) -> WaylandState {
+    use super::composite_bar::{BASE, GREEN, handle, module, root};
+    let mut state = fake.state_with(config_of(kind, PopupEmbed::Composite));
+    let mut open = fake.composite_bar("DP-1", 1);
+    open.geometry = BarGeometry::from_bar(&bar_of(kind), 5);
+    state.bars.push(open);
+    handle(fake, &mut state, &root(BASE));
+    handle(fake, &mut state, &module(2, GREEN));
+    state
+}
+
+#[test]
+fn a_composite_bar_fades_through_one_alpha_object_on_its_root_and_ends_opaque() {
+    use super::composite_bar::{GREEN, handle, module};
+    let fake = Fake::new();
+    let mut state = with_composite_bar(&fake, "fade");
+    let root = id(&state.bars[0].surface);
+    let origin = Instant::now();
+    fake.requests();
+    hide(&mut state, &fake, origin);
+    let mut all = fake.requests();
+
+    state.step_slide(0, &clock(&fake, after(origin, 100)));
+    handle(&fake, &mut state, &module(3, GREEN));
+    all.extend(fake.requests());
+    state.step_slide(0, &clock(&fake, after(origin, 200)));
+    all.extend(fake.requests());
+
+    let objects = made(&fake, &all);
+    assert_eq!(objects.len(), 1, "one alpha object: {objects:?}");
+    assert_eq!(objects[0].1, root, "on the root");
+    let factors = multipliers(&all, objects[0].0);
+    assert_eq!(factors.len(), 3, "one set_multiplier a step: {factors:?}");
+    assert_eq!(factors[0], u32::MAX);
+    assert!(near(factors[1], HALF), "{factors:?}");
+    assert_eq!(factors[2], u32::MAX, "opaque at the end");
+}
+
+#[test]
+fn a_composite_bar_makes_no_subsurface_while_it_fades() {
+    use super::composite_bar::{GREEN, handle, module};
+    let fake = Fake::new();
+    let mut state = with_composite_bar(&fake, "fade");
+    let origin = Instant::now();
+    fake.requests();
+    hide(&mut state, &fake, origin);
+    state.step_slide(0, &clock(&fake, after(origin, 100)));
+
+    handle(&fake, &mut state, &module(3, GREEN));
+
+    let requests = fake.requests();
+    assert_eq!(sent(&requests, fake.subcompositor_id(), 1), Vec::new());
+    assert!(state.bars[0].canvas.children.subsurfaces().is_none());
+}
+
+#[test]
+fn a_bar_converted_in_the_middle_of_a_fade_keeps_its_multiplier_on_the_new_subsurfaces() {
+    use crate::domain::AppReadModel;
+    let fake = Fake::new();
+    let mut state = with_composite_bar(&fake, "fade");
+    let origin = Instant::now();
+    hide(&mut state, &fake, origin);
+    state.step_slide(0, &clock(&fake, after(origin, 100)));
+    fake.requests();
+    let model = {
+        let bar = bar_of("fade").with_paint(PopupEmbed::Subsurface);
+        let config = Config::default().with_bars(BarsConfig::new(vec![bar]));
+        let mut model = AppReadModel::new(config, std::collections::BTreeMap::new());
+        model.set_module_ids(vec![ModuleId::new(2)]);
+        model
+    };
+
+    state.paint_bars(&fake.queue_handle, &model);
+
+    let requests = fake.requests();
+    let child = id(&state.bars[0].canvas.children.surfaces_map()[&ModuleId::new(2)].surface);
+    let alpha = alpha_of(&made(&fake, &requests), child);
+    let set = multipliers(&requests, alpha);
+    assert_eq!(set.len(), 1);
+    assert!(near(set[0], HALF), "{set:?}");
 }

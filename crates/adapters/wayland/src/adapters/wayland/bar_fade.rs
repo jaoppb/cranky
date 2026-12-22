@@ -94,10 +94,7 @@ pub(super) fn fade(bar: &mut WaylandBar, now: Instant, source: &AlphaSource<'_>)
     };
     let factor = multiplier(slide.transition.position_at(now));
     bar.fade.object(&bar.surface, source).set_multiplier(factor);
-    for module in bar.module_surfaces.values_mut() {
-        module.dim(factor, source);
-        module.surface.commit();
-    }
+    bar.canvas.children.dim(factor, source);
 }
 
 /// Makes every surface of `bar` that has an alpha object opaque again; the module surfaces are
@@ -106,12 +103,7 @@ pub(super) fn restore_opacity(bar: &WaylandBar) {
     if let Some(alpha) = &bar.fade.alpha {
         alpha.set_multiplier(OPAQUE);
     }
-    for module in bar.module_surfaces.values() {
-        if let Some(alpha) = &module.alpha {
-            alpha.set_multiplier(OPAQUE);
-            module.surface.commit();
-        }
-    }
+    bar.canvas.children.restore_opacity();
 }
 
 impl WaylandState {

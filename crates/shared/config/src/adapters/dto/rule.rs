@@ -14,6 +14,7 @@ use cranky_primitives::{ModuleOptions, MonitorFocus};
 use super::bar::{SizeDto, Table, length_of, monitors_of, popup_of, size_of};
 use super::margin::PartialMarginConfigDto;
 use super::root::json_map_to_options;
+use super::style::PopupEmbedDto;
 
 /// The `[[bar.<name>.rule]]` entry. A key that is not per monitor is read only to be refused with
 /// its reason, and any other unknown key is an error.
@@ -30,6 +31,7 @@ pub(super) struct RuleDto {
     layer: Option<BarLayer>,
     order: Option<i32>,
     exclusive: Option<bool>,
+    paint: Option<PopupEmbedDto>,
     keyboard: Option<KeyboardMode>,
     dismiss: Option<Vec<DismissTrigger>>,
     #[serde(default)]
@@ -52,6 +54,10 @@ const MODULE_REASON: &str =
 
 /// Why `options` and `modules` have no place in a rule that states `focused`.
 const FOCUS_CONTENT_REASON: &str = "content that followed focus would respawn the bar's scripts on every focus move; state only monitors, or use a second bar";
+
+/// Why `paint` has no place in a rule that states `focused`.
+const FOCUS_PAINT_REASON: &str =
+    "the bar's surfaces would be rebuilt on every focus move; state only monitors";
 
 /// Where a rule is: the bar it belongs to and its place in the file, from 1.
 struct Place<'a> {
@@ -107,6 +113,11 @@ impl RuleDto {
             ("module", self.module.is_some(), Some(MODULE_REASON)),
             ("options", self.options.is_some(), content),
             ("modules", self.modules.is_some(), content),
+            (
+                "paint",
+                self.paint.is_some(),
+                focused.then_some(FOCUS_PAINT_REASON),
+            ),
         ];
         errors.extend(refused.into_iter().filter_map(|(key, set, reason)| {
             let reason = reason.filter(|_| set)?;
@@ -120,7 +131,7 @@ impl RuleDto {
     }
 
     /// The keys this entry overrides.
-    fn overrides(self, bar: &str, errors: &mut Vec<BarConfigError>) -> BarOverrides {
+    fn overrides(mut self, bar: &str, errors: &mut Vec<BarConfigError>) -> BarOverrides {
         let size = self
             .size
             .as_ref()
@@ -130,21 +141,28 @@ impl RuleDto {
             .as_ref()
             .map(|length| length_of(Some(length), bar, errors));
         let overrides = BarOverrides::default()
-            .with_popup(popup_of(self.popup, bar, errors))
-            .with_animation(json_map_to_options(self.animation))
-            .with_options(json_map_to_options(self.options.unwrap_or_default()))
-            .with_modules(modules_of(self.modules.unwrap_or_default()));
-        let overrides = set(overrides, self.edge, BarOverrides::with_edge);
+            .with_popup(popup_of(std::mem::take(&mut self.popup), bar, errors))
+            .with_animation(json_map_to_options(std::mem::take(&mut self.animation)))
+            .with_options(json_map_to_options(self.options.take().unwrap_or_default()))
+            .with_modules(modules_of(self.modules.take().unwrap_or_default()));
         let overrides = set(overrides, size, BarOverrides::with_size);
         let overrides = set(overrides, length, BarOverrides::with_length);
+        self.surface_overrides(overrides)
+    }
+
+    /// `overrides` with the scalar keys of the surface and of the input this entry sets.
+    fn surface_overrides(&mut self, overrides: BarOverrides) -> BarOverrides {
+        let overrides = set(overrides, self.edge, BarOverrides::with_edge);
         let overrides = set(overrides, self.align, BarOverrides::with_align);
         let overrides = set(overrides, self.layer, BarOverrides::with_layer);
         let overrides = set(overrides, self.order, BarOverrides::with_order);
         let exclusive = self.exclusive.map(Exclusivity::from);
         let overrides = set(overrides, exclusive, BarOverrides::with_exclusive);
+        let paint = self.paint.map(PopupEmbedDto::into_domain);
+        let overrides = set(overrides, paint, BarOverrides::with_paint);
         let overrides = set(overrides, self.keyboard, BarOverrides::with_keyboard);
-        let overrides = set(overrides, self.dismiss, BarOverrides::with_dismiss);
-        let margin = self.margin.map(PartialMarginConfigDto::into_domain);
+        let overrides = set(overrides, self.dismiss.take(), BarOverrides::with_dismiss);
+        let margin = self.margin.take().map(PartialMarginConfigDto::into_domain);
         set(overrides, margin, BarOverrides::with_margin)
     }
 }

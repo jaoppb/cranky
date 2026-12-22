@@ -183,11 +183,28 @@ impl SubsurfaceFrame<'_> {
             SurfaceParent::Bar => state
                 .bars
                 .get_mut(self.bar_index)
-                .map(|bar| &mut bar.module_surfaces),
+                .and_then(|bar| bar.canvas.children.subsurfaces_mut()),
             SurfaceParent::Floating(kind) => state
                 .floating_surfaces
                 .get_mut(kind)
-                .map(|floating| &mut floating.module_surfaces),
+                .and_then(|floating| floating.children.subsurfaces_mut()),
+        }
+    }
+
+    /// Records the frame as its module's last on the children of its parent.
+    pub(super) fn remember(&self, state: &mut WaylandState) {
+        let children = match self.parent {
+            SurfaceParent::Bar => state
+                .bars
+                .get_mut(self.bar_index)
+                .map(|bar| &mut bar.canvas.children),
+            SurfaceParent::Floating(kind) => state
+                .floating_surfaces
+                .get_mut(kind)
+                .map(|floating| &mut floating.children),
+        };
+        if let Some(children) = children {
+            children.remember(self.cmd.frame().clone());
         }
     }
 

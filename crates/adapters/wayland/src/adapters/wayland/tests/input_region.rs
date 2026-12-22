@@ -117,7 +117,7 @@ fn embed_under(fake: &Fake, state: &mut WaylandState, parent: &FloatingKind) -> 
         Some(SurfaceParent::Floating(parent.clone())),
     );
     handle_cmd(state, &fake.queue_handle, &cmd).expect("embed child");
-    let children = &state.floating_surfaces[parent].module_surfaces;
+    let children = &state.floating_surfaces[parent].children.surfaces_map();
     id(&children[&ModuleId::new(2)].surface)
 }
 

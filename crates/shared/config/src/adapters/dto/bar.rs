@@ -13,7 +13,7 @@ use cranky_primitives::ModuleName;
 use super::margin::MarginConfigDto;
 use super::root::json_map_to_options;
 use super::rule::{RuleDto, rules_of};
-use super::style::PopupOverrideDto;
+use super::style::{PopupEmbedDto, PopupOverrideDto};
 
 pub(super) type Table = HashMap<String, serde_json::Value>;
 
@@ -48,6 +48,7 @@ pub(super) struct BarConfigDto {
     layer: Option<BarLayer>,
     order: Option<i32>,
     exclusive: Option<bool>,
+    paint: Option<PopupEmbedDto>,
     visible: Option<bool>,
     keyboard: Option<KeyboardMode>,
     dismiss: Option<Vec<DismissTrigger>>,
@@ -108,7 +109,8 @@ impl BarConfigDto {
             .with_layer(self.layer.unwrap_or_default())
             .with_order(self.order.unwrap_or_default())
             .with_keyboard(self.keyboard.unwrap_or_default())
-            .with_dismiss(self.dismiss.clone().unwrap_or_default());
+            .with_dismiss(self.dismiss.clone().unwrap_or_default())
+            .with_paint(self.paint.unwrap_or_default().into_domain());
         bar.with_exclusive(match self.exclusive {
             Some(false) => Exclusivity::Free,
             _ => Exclusivity::Reserved,

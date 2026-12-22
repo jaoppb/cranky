@@ -121,9 +121,9 @@ impl PopupOverrideDto {
     }
 }
 
-#[derive(Debug, Deserialize, Default)]
+#[derive(Debug, Clone, Copy, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
-enum PopupEmbedDto {
+pub(super) enum PopupEmbedDto {
     #[default]
     Composite,
     Subsurface,

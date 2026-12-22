@@ -548,3 +548,36 @@ fn test_a_rules_popup_table_is_typed_like_the_bars_and_refuses_behavior() {
         "{errors:?}"
     );
 }
+
+#[test]
+fn test_a_bar_paints_composite_unless_it_says_subsurface() {
+    assert_eq!(default_bar().paint(), PopupEmbed::Composite);
+    let composite = load("[bar.main]\npaint = \"composite\"\n").unwrap();
+    let subsurface = load("[bar.main]\npaint = \"subsurface\"\n").unwrap();
+
+    assert_eq!(composite.bars().running().paint(), PopupEmbed::Composite);
+    assert_eq!(subsurface.bars().running().paint(), PopupEmbed::Subsurface);
+}
+
+#[test]
+fn test_an_unknown_paint_is_an_error_that_lists_both_values() {
+    let error = toml::from_str::<ConfigDto>("[bar.main]\npaint = \"layered\"\n").unwrap_err();
+
+    let message = error.to_string();
+    assert!(message.contains("composite"), "{message}");
+    assert!(message.contains("subsurface"), "{message}");
+}
+
+#[test]
+fn test_the_paint_of_a_bar_and_the_embed_of_its_popup_are_independent() {
+    let config = load(
+        "[bar.main]\npaint = \"subsurface\"\n[popup]\nembed = \"composite\"\n\
+         [bar.other]\n[bar.other.popup]\nembed = \"subsurface\"\n",
+    )
+    .unwrap();
+
+    let main = config.bars().running();
+    assert_eq!(main.paint(), PopupEmbed::Subsurface);
+    assert_eq!(main.popup().embed(), None);
+    assert_eq!(config.popup().embed(), PopupEmbed::Composite);
+}

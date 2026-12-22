@@ -15,13 +15,14 @@ mod subsurface;
 pub mod wire;
 
 use crate::adapters::shm::{ShmBuffer, ShmSource};
+use crate::adapters::wayland::bar_canvas::BarCanvas;
 use crate::adapters::wayland::bar_fade::BarFade;
 use crate::adapters::wayland::bar_geometry::BarGeometry;
 use crate::adapters::wayland::bar_resize::ResizeBudget;
+use crate::adapters::wayland::children::Children;
 use crate::adapters::wayland::state::WaylandState;
 use crate::adapters::wayland::types::{ConfigureGate, FloatingSurface, Resume, WaylandBar};
-use crate::composite::CompositeLayers;
-use cranky_config::domain::{BarConfig, BarLayer, BarSize, Visibility};
+use cranky_config::domain::{BarConfig, BarLayer, BarSize, PopupEmbed, Visibility};
 use cranky_primitives::geometry::Size;
 use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::{BarName, ModuleId, MonitorId};
@@ -98,6 +99,18 @@ impl Fake {
         wire::id(&self.alpha_modifier)
     }
 
+    /// The wire id of the subcompositor, the target of `get_subsurface`.
+    pub(crate) fn subcompositor_id(&self) -> u32 {
+        wire::id(&self.subcompositor)
+    }
+
+    /// A configured bar on `name` at `scale` that paints its modules into one buffer.
+    pub(crate) fn composite_bar(&self, name: &str, scale: i32) -> WaylandBar {
+        let mut bar = self.bar(name, scale);
+        bar.canvas = BarCanvas::new(PopupEmbed::Composite);
+        bar
+    }
+
     /// The wire id of the layer-shell global, the target of `get_layer_surface`.
     pub(crate) fn layer_shell_id(&self) -> u32 {
         wire::id(&self.layer_shell)
@@ -126,6 +139,15 @@ impl Fake {
     /// A shown, not yet configured floating surface of `size` whose owner
     /// frame is `base`.
     pub(crate) fn floating(&self, size: Size, base: RenderBuffer) -> FloatingSurface {
+        self.floating_with((size, base), PopupEmbed::Composite)
+    }
+
+    /// [`Fake::floating`] holding its children in the form `embed` names.
+    pub(crate) fn floating_with(
+        &self,
+        (size, base): (Size, RenderBuffer),
+        embed: PopupEmbed,
+    ) -> FloatingSurface {
         let surface = self.compositor.create_surface(&self.queue_handle, ());
         let xdg_surface = self
             .xdg_wm_base
@@ -139,10 +161,9 @@ impl Fake {
             shm_buffer: self.shm_buffer(size),
             size,
             reposition_token: 0,
-            module_surfaces: HashMap::new(),
+            children: Children::new(embed),
             parent: None,
             base,
-            layers: CompositeLayers::default(),
             configure: ConfigureGate::default(),
             scale: 1,
         }
@@ -192,7 +213,7 @@ impl Fake {
             layer: BarLayer::Top,
             skipped_rules: Vec::new(),
             scale,
-            module_surfaces: HashMap::new(),
+            canvas: BarCanvas::new(PopupEmbed::Subsurface),
             configure: ConfigureGate::Configured,
             visibility: Visibility::Shown,
             held: HashMap::new(),

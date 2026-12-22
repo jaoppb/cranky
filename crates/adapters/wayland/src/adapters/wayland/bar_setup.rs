@@ -4,6 +4,7 @@ use super::bar_backdrop::{
     Backdrop, BackdropNeed, BackdropPlace, BackdropSource, backdrop_layer, log_backdrop_failed,
     log_no_viewporter,
 };
+use super::bar_canvas::BarCanvas;
 use super::bar_fade::BarFade;
 use super::bar_geometry::{BarGeometry, ExclusiveEdge, physical_size};
 use super::bar_resize::ResizeBudget;
@@ -208,7 +209,7 @@ impl BarGlobals<'_> {
             layer: spec.bar.layer(),
             skipped_rules: Vec::new(),
             scale: spec.scale,
-            module_surfaces: HashMap::new(),
+            canvas: BarCanvas::new(spec.bar.paint()),
             configure: ConfigureGate::Pending,
             visibility: spec.visibility,
             held: HashMap::new(),

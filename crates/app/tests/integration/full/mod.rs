@@ -5,6 +5,7 @@
 //! unit-tested with fakes.
 
 mod bars;
+mod composite;
 mod drawer;
 mod instance;
 mod other_bars;
@@ -47,6 +48,7 @@ pub(crate) fn cases() -> Vec<Case> {
     ];
     cases.extend(drawer::cases());
     cases.extend(bars::cases());
+    cases.extend(composite::cases());
     cases.extend(other_bars::cases());
     cases.extend(instance::cases());
     cases.extend(shutdown::cases());

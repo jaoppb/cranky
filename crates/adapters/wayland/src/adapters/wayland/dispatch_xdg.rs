@@ -157,7 +157,7 @@ mod tests {
     const BLENDED: [u8; 8] = [5, 5, 5, 255, 1, 2, 3, 255];
 
     fn with_child(mut floating: FloatingSurface) -> FloatingSurface {
-        floating.layers.upsert(ModuleFrame::new(
+        floating.children.remember(ModuleFrame::new(
             ModuleId::new(9),
             MonitorId::new("DP-1"),
             PlacedBuffer::new(Position::new(1, 0), solid(1, 1, [1, 2, 3, 255])),

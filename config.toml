@@ -15,6 +15,8 @@
 # layer = "top"                  # "background", "bottom", "top" or "overlay"
 # order = 0                      # inside a layer, lower reserves its space first
 # exclusive = true               # reserve the bar's space
+# paint = "composite"            # "composite" paints the modules into the bar's one buffer,
+#                                # "subsurface" gives each a surface of its own
 # visible = true                 # shown at start; false makes a bar `cranky bar show <name>` opens
 # keyboard = "none"              # "none" (keys stay with the focused window), "on_demand" or "exclusive"
 # dismiss = []                   # "escape" (needs keyboard), "click_outside", "click_other_bar"
@@ -33,7 +35,8 @@
 # merge key by key, anything else replaces). A rule needs `monitors` (the same globs as the bar's
 # own), `focused` (whether Hyprland reports the monitor as focused; every monitor counts as
 # focused until it reports one), or both. It may set edge, size, length, align, margin, layer,
-# order, exclusive, keyboard, dismiss, popup and animation, never visible or module. A rule with
+# order, exclusive, paint, keyboard, dismiss, popup and animation, never visible or module (`paint`
+# only when it states no `focused`). A rule with
 # `monitors` and no `focused` may also set `options` and `modules`, the content of the bar on
 # those outputs (each variant of the bar runs its own scripts, see docs/bars.md).
 #
