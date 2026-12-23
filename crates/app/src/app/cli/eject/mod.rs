@@ -1,4 +1,4 @@
-//! `module eject`, `style eject` and `config eject`: copy the builtins into the user's
+//! `module eject`, `style eject`, `lib eject` and `config eject`: copy the builtins into the user's
 //! configuration directory as a starting point for customising them.
 //!
 //! The copy is the one the bar would run without the user's override (the assets directory, else
@@ -12,7 +12,8 @@ mod plan;
 
 use super::Cli;
 pub(super) use args::{
-    config_command, module_command, parse_config, parse_module, parse_style, style_command,
+    config_command, lib_command, module_command, parse_config, parse_lib, parse_module,
+    parse_style, style_command,
 };
 use cranky_env::domain::AppEnvironment;
 pub(in crate::app) use error::EjectError;
@@ -82,6 +83,15 @@ pub(in crate::app) enum Eject {
     Style {
         /// The style sheets to eject.
         selection: Selection,
+        /// Whether existing files are replaced.
+        overwrite: Overwrite,
+    },
+    /// `cranky lib eject`.
+    Lib {
+        /// The libraries to eject.
+        selection: Selection,
+        /// The script flavour.
+        engine: Engine,
         /// Whether existing files are replaced.
         overwrite: Overwrite,
     },

@@ -1,6 +1,6 @@
 use super::*;
 use crate::app::cli::Command;
-use cranky_embedded::{config, modules, styles};
+use cranky_embedded::{config, libs, modules, styles};
 use cranky_test_utils::TestHome;
 use std::path::{Path, PathBuf};
 
@@ -406,4 +406,62 @@ fn test_a_mistyped_assets_dir_is_an_error_not_the_binarys_copy() {
 
     assert!(matches!(error, EjectError::Cli(_)), "{error}");
     assert!(!modules_dir(&home).exists());
+}
+
+fn lib_dir(home: &TestHome) -> PathBuf {
+    home.config_dir().lib_dir()
+}
+
+#[test]
+fn test_lib_eject_writes_the_library_of_the_asked_engine() {
+    let home = TestHome::new("eject-lib");
+
+    let output = eject(&home, &["lib", "eject", "options", "--engine", "rhai"]).unwrap();
+
+    let library = lib_dir(&home).join("options.rhai");
+    assert_eq!(output, format!("{}\n", library.display()));
+    assert_eq!(
+        std::fs::read_to_string(library).unwrap(),
+        libs::source("options", "rhai").unwrap()
+    );
+    assert!(!modules_dir(&home).exists());
+}
+
+#[test]
+fn test_lib_eject_all_writes_every_library_in_lua_by_default() {
+    let home = TestHome::new("eject-lib-all");
+
+    eject(&home, &["lib", "eject", "--all"]).unwrap();
+
+    assert_eq!(names_in(&lib_dir(&home)), ["options.lua"]);
+}
+
+#[test]
+fn test_lib_eject_of_an_unknown_name_lists_the_valid_ones_and_writes_nothing() {
+    let home = TestHome::new("eject-lib-unknown");
+
+    let error = eject(&home, &["lib", "eject", "options", "nope"]).unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "Unknown library nope; valid names: options"
+    );
+    assert!(!lib_dir(&home).exists());
+}
+
+#[test]
+fn test_lib_eject_keeps_an_existing_file_unless_forced() {
+    let home = TestHome::new("eject-lib-refuse");
+    let mine = lib_dir(&home).join("options.lua");
+    write(&mine, "-- mine");
+
+    let error = eject(&home, &["lib", "eject", "options"]).unwrap_err();
+    assert!(matches!(error, EjectError::Exists(_)), "{error}");
+    assert_eq!(std::fs::read_to_string(&mine).unwrap(), "-- mine");
+
+    eject(&home, &["lib", "eject", "options", "--force"]).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(mine).unwrap(),
+        libs::source("options", "lua").unwrap()
+    );
 }

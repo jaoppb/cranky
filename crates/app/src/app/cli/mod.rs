@@ -15,7 +15,8 @@ use cranky_env::domain::{AppEnvironment, AssetsDir, AssetsDirError, InstanceName
 pub(in crate::app) use eject::Eject;
 pub(in crate::app) use eject::EjectError;
 use eject::{
-    config_command, module_command, parse_config, parse_module, parse_style, style_command,
+    config_command, lib_command, module_command, parse_config, parse_lib, parse_module,
+    parse_style, style_command,
 };
 use events::{events_command, parse_events};
 pub(in crate::app) use inspect::Format;
@@ -44,6 +45,7 @@ const INSTANCE: &str = "instance";
 const RUN: &str = "run";
 const MODULE: &str = "module";
 const STYLE: &str = "style";
+const LIB: &str = "lib";
 const RELOAD: &str = "reload";
 const EJECT: &str = "eject";
 const EVENTS: &str = "events";
@@ -124,6 +126,7 @@ fn parser() -> ClapCommand {
         .subcommand(bar_group())
         .subcommand(events_command())
         .subcommand(style_group())
+        .subcommand(lib_group())
         .subcommand(config_group())
 }
 
@@ -157,6 +160,18 @@ fn style_group() -> ClapCommand {
             reload_command_def("style sheet", "style sheets"),
             json_command(LIST, "Lists every style sheet and where it loads from"),
             style_command(),
+        ],
+    )
+}
+
+/// `lib`: the script library list and eject.
+fn lib_group() -> ClapCommand {
+    group(
+        LIB,
+        "Commands for the script libraries that widgets require or import",
+        [
+            json_command(LIST, "Lists every library and where it loads from"),
+            lib_command(),
         ],
     )
 }
@@ -261,7 +276,7 @@ fn assets_dir_arg() -> Arg {
         .value_parser(OsStringValueParser::new().map(PathBuf::from))
         .help(
             "Read the builtin widgets and styles from DIR, which must exist and is laid out \
-             like the repository's assets/ (widgets/ and styles/), and watch it. A user override \
+             like the repository's assets/ (widgets/, lib/ and styles/), and watch it. A user override \
              still wins and a file missing from DIR comes from the binary. Default: unset, \
              everything comes from the binary",
         )
@@ -479,6 +494,7 @@ fn command_of(matches: &ArgMatches) -> Result<Command, clap::Error> {
         (MODULE, STATS) => stats_of(leaf),
         (MODULE, EJECT) => Ok(Command::Eject(parse_module(leaf)?)),
         (STYLE, EJECT) => Ok(Command::Eject(parse_style(leaf)?)),
+        (LIB, EJECT) => Ok(Command::Eject(parse_lib(leaf)?)),
         (CONFIG_GROUP, EJECT) => Ok(Command::Eject(parse_config(leaf))),
         (CONFIG_GROUP, CHECK) => Ok(Command::Check(format_of(leaf))),
         (CONFIG_GROUP, migrate::NAME) => Ok(Command::Migrate(parse_migrate(leaf))),
@@ -507,6 +523,7 @@ fn inspect_of(group: &str, verb: &str, leaf: &ArgMatches) -> Option<Command> {
     let inspect = match (group, verb) {
         (MODULE, LIST) => Inspect::ModuleList(format),
         (STYLE, LIST) => Inspect::StyleList(format),
+        (LIB, LIST) => Inspect::LibList(format),
         (CONFIG_GROUP, PATHS) => Inspect::ConfigPaths(format),
         _ => return None,
     };

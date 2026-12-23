@@ -57,6 +57,11 @@ pub(super) fn build(env: &AppEnvironment, eject: &Eject) -> Result<Vec<File>, Ej
             selection,
             overwrite,
         } => (style_sheets(env, selection)?, *overwrite),
+        Eject::Lib {
+            selection,
+            engine,
+            overwrite,
+        } => (libraries(env, selection, *engine)?, *overwrite),
         Eject::Config { overwrite } => (vec![default_config(env)], *overwrite),
     };
     refuse_existing(files, overwrite)
@@ -83,6 +88,29 @@ fn modules(
         }
     }
     Ok(files)
+}
+
+/// The libraries of `selection` in the `engine` flavour.
+fn libraries(
+    env: &AppEnvironment,
+    selection: &Selection,
+    engine: Engine,
+) -> Result<Vec<File>, EjectError> {
+    let extension = engine.extension();
+    let valid = assets::builtin_library_names(env, &[extension]);
+    names(selection, valid, "library")?
+        .into_iter()
+        .map(|name| library(env, &name, extension))
+        .collect()
+}
+
+/// The builtin library `name` in the flavour `extension`, as the file it is ejected to.
+fn library(env: &AppEnvironment, name: &str, extension: &str) -> Result<File, EjectError> {
+    let file = format!("{name}.{extension}");
+    let asset = assets::builtin_library(env, name, extension)
+        .ok_or_else(|| EjectError::Unreadable(file.clone()))?;
+    let path = env.config_dir().lib_dir().join(file);
+    Ok(File::new(path, asset.source()))
 }
 
 /// The style sheets of `selection`.

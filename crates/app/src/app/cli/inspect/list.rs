@@ -1,4 +1,4 @@
-//! `module list` and `style list`.
+//! `module list`, `style list` and `lib list`.
 
 use super::Format;
 use crate::app::builtins::{BuiltinModules, script_order};
@@ -12,7 +12,7 @@ use cranky_primitives::ModuleName;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
-/// One module or style sheet and the copy that wins.
+/// One module, library or style sheet and the copy that wins.
 struct Entry {
     name: String,
     engine: Option<String>,
@@ -43,7 +43,7 @@ impl Entry {
         entry
     }
 
-    /// The table cells; the engine column exists for modules only.
+    /// The table cells; the engine column exists for modules and libraries only.
     fn cells(&self) -> Vec<String> {
         let path = self
             .path
@@ -100,6 +100,32 @@ fn module_entry(env: &AppEnvironment, config: &Config, name: &str) -> Option<Ent
         Some(script.extension()),
         script.asset(),
     ))
+}
+
+/// Every library in each engine it exists for, and the copy the bar loads, as `format` says.
+pub(super) fn libraries(env: &AppEnvironment, format: Format) -> String {
+    const EXTENSIONS: [&str; 2] = ["lua", "rhai"];
+    let entries: Vec<Entry> = assets::library_names(env, &EXTENSIONS)
+        .into_iter()
+        .flat_map(|name| library_entries(env, &name, &EXTENSIONS))
+        .collect();
+    let layout = Layout {
+        key: "libs",
+        header: &["NAME", "ENGINE", "ORIGIN", "PATH"],
+        resolution: None,
+    };
+    render(&entries, &layout, format)
+}
+
+/// The entries of the library `name`, one for each of `extensions` some place has it for.
+fn library_entries(env: &AppEnvironment, name: &str, extensions: &[&str]) -> Vec<Entry> {
+    extensions
+        .iter()
+        .filter_map(|extension| {
+            let asset = assets::library(env, name, extension)?;
+            Some(Entry::new(name.to_owned(), Some(extension), &asset))
+        })
+        .collect()
 }
 
 /// Every style sheet and the copy the bar loads for it, as `format` says.

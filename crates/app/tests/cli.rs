@@ -289,7 +289,7 @@ fn test_config_paths_prefers_the_flag_to_the_variable_and_ignores_an_empty_varia
 
 #[test]
 fn test_the_list_commands_print_json_on_stdout_and_a_table_without_the_flag() {
-    for (group, key) in [("module", "modules"), ("style", "styles")] {
+    for (group, key) in [("module", "modules"), ("style", "styles"), ("lib", "libs")] {
         let output = cranky(&[group, "list", "--json"], &[]);
         assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
         let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
@@ -303,7 +303,7 @@ fn test_the_list_commands_print_json_on_stdout_and_a_table_without_the_flag() {
 
 #[test]
 fn test_a_group_without_its_command_is_a_usage_error() {
-    for group in ["module", "style", "config"] {
+    for group in ["module", "style", "lib", "config"] {
         let output = cranky(&[group], &[]);
 
         assert_eq!(output.status.code(), Some(2), "{group}");
