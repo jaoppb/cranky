@@ -247,3 +247,36 @@ fn test_layer_first_follows_the_given_engine_preference_within_a_place() {
     assert_eq!(first[1].0, "lua");
     assert_eq!(first[1].1, "assets_dir");
 }
+
+#[test]
+fn test_a_library_comes_from_the_user_then_the_assets_dir_then_the_binary() {
+    let home = TestHome::new("assets-library");
+    let env = home.assets_env();
+    let found = library(&env, "options", "lua").unwrap();
+    assert_eq!(found.origin(), &AssetOrigin::Embedded);
+
+    write(&assets(&home, "lib"), "options.lua", "-- assets");
+    assert_eq!(
+        library(&env, "options", "lua").unwrap().source(),
+        "-- assets"
+    );
+
+    write(&user(&home, "lib"), "options.lua", "-- user");
+    let found = library(&env, "options", "lua").unwrap();
+    assert_eq!(
+        found.origin(),
+        &AssetOrigin::User(user(&home, "lib").join("options.lua"))
+    );
+    assert_eq!(found.source(), "-- user");
+    let builtin = builtin_library(&env, "options", "lua").unwrap();
+    assert_eq!(builtin.source(), "-- assets");
+}
+
+#[test]
+fn test_a_library_answers_only_for_its_own_extension() {
+    let home = TestHome::new("assets-library-extension");
+    write(&user(&home, "lib"), "mine.lua", "-- user");
+
+    assert!(library(&home.env(), "mine", "lua").is_some());
+    assert!(library(&home.env(), "mine", "rhai").is_none());
+}

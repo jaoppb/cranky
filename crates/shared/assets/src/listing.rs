@@ -1,6 +1,6 @@
-//! Which modules and style sheets exist, and which copy of one wins.
+//! Which modules, libraries and style sheets exist.
 
-use cranky_embedded::{modules, styles};
+use cranky_embedded::{libs, modules, styles};
 use cranky_env::domain::AppEnvironment;
 use std::collections::BTreeSet;
 use std::ffi::OsString;
@@ -17,6 +17,28 @@ pub fn module_names(env: &AppEnvironment, extensions: &[&str]) -> BTreeSet<Strin
         .map(|dir| file_names_in(&dir.widgets_dir()));
     embedded
         .chain(user)
+        .chain(assets.into_iter().flatten())
+        .filter_map(|file| stem_with(&file, extensions))
+        .collect()
+}
+
+/// Every library name any of the three places holds a file with one of `extensions` for,
+/// sorted.
+#[must_use]
+pub fn library_names(env: &AppEnvironment, extensions: &[&str]) -> BTreeSet<String> {
+    let user = file_names_in(&env.config_dir().lib_dir());
+    let mut names = builtin_library_names(env, extensions);
+    names.extend(user.filter_map(|file| stem_with(&file, extensions)));
+    names
+}
+
+/// Every library name the binary or the assets directory holds a file with one of `extensions`
+/// for, sorted: the libraries that can be ejected.
+#[must_use]
+pub fn builtin_library_names(env: &AppEnvironment, extensions: &[&str]) -> BTreeSet<String> {
+    let embedded = libs::file_names().map(OsString::from);
+    let assets = env.assets_dir().map(|dir| file_names_in(&dir.lib_dir()));
+    embedded
         .chain(assets.into_iter().flatten())
         .filter_map(|file| stem_with(&file, extensions))
         .collect()
@@ -194,6 +216,22 @@ mod tests {
             "{names:?}"
         );
         assert!(!names.contains("other"), "{names:?}");
+    }
+
+    #[test]
+    fn test_library_names_join_the_three_places_once_each_and_sorted() {
+        let home = TestHome::new("assets-lib-names");
+        write(&user(&home, "lib"), "options.rhai", "// user");
+        write(&user(&home, "lib"), "mine.lua", "-- user");
+        write(&assets(&home, "lib"), "extra.lua", "-- assets");
+        write(&assets(&home, "lib"), "notes.txt", "not a library");
+        let env = home.assets_env();
+
+        let all: Vec<String> = library_names(&env, &EXT).into_iter().collect();
+        let builtin: Vec<String> = builtin_library_names(&env, &EXT).into_iter().collect();
+
+        assert_eq!(all, ["extra", "mine", "options"]);
+        assert_eq!(builtin, ["extra", "options"]);
     }
 
     #[test]

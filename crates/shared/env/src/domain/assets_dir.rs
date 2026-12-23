@@ -9,9 +9,10 @@ pub enum AssetsDirError {
     NotADirectory(PathBuf),
 }
 
-/// A directory laid out like the repository's `assets/`, with `widgets/` and `styles/` in it.
+/// A directory laid out like the repository's `assets/`, with `widgets/`, `lib/` and `styles/`
+/// in it.
 ///
-/// Both subdirectories are optional: a file missing from either is read from the binary.
+/// Every subdirectory is optional: a file missing from either is read from the binary.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AssetsDir(PathBuf);
 
@@ -47,6 +48,12 @@ impl AssetsDir {
         self.0.join("widgets")
     }
 
+    /// Where the script libraries are, `lib/` under the assets directory.
+    #[must_use]
+    pub fn lib_dir(&self) -> PathBuf {
+        self.0.join("lib")
+    }
+
     /// Where the style sheets are, `styles/` under the assets directory.
     #[must_use]
     pub fn styles_dir(&self) -> PathBuf {
@@ -64,6 +71,7 @@ mod tests {
         assert_eq!(dir.as_path(), Path::new("/repo/assets"));
         assert_eq!(dir.widgets_dir(), Path::new("/repo/assets/widgets"));
         assert_eq!(dir.styles_dir(), Path::new("/repo/assets/styles"));
+        assert_eq!(dir.lib_dir(), Path::new("/repo/assets/lib"));
     }
 
     #[test]

@@ -3,7 +3,7 @@
 use super::HomeDir;
 use std::path::{Path, PathBuf};
 
-/// The directory of the user's `config.toml`, `modules/` and `styles/`.
+/// The directory of the user's `config.toml`, `modules/`, `lib/` and `styles/`.
 ///
 /// It is `cranky` under `$XDG_CONFIG_HOME`, or under `~/.config` when that variable is unset,
 /// empty, not valid Unicode or not an absolute path, as the XDG Base Directory specification
@@ -60,6 +60,12 @@ impl CrankyConfigDir {
     #[must_use]
     pub fn modules_dir(&self) -> PathBuf {
         self.path.join("modules")
+    }
+
+    /// Where the user's script libraries are, `lib/` in the config directory.
+    #[must_use]
+    pub fn lib_dir(&self) -> PathBuf {
+        self.path.join("lib")
     }
 
     /// Where the user's style sheets are, `styles/` in the config directory.
@@ -119,6 +125,14 @@ mod tests {
     #[test]
     fn test_config_dir_uses_an_absolute_xdg_config_home() {
         assert_eq!(resolved(Some("/etc/xdg")), Path::new("/etc/xdg/cranky"));
+    }
+
+    #[test]
+    fn test_the_subdirectories_are_in_the_config_directory() {
+        let dir = CrankyConfigDir::new(PathBuf::from("/x"));
+        assert_eq!(dir.modules_dir(), Path::new("/x/modules"));
+        assert_eq!(dir.lib_dir(), Path::new("/x/lib"));
+        assert_eq!(dir.styles_dir(), Path::new("/x/styles"));
     }
 
     #[test]
