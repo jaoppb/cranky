@@ -141,7 +141,11 @@ fn test_one_player_shows_its_cover_track_progress_and_transport() {
         let [track, progress, transport] = rows(module.as_ref(), "DP-1");
         let cover = &track.children()[0];
         assert!(matches!(cover.kind(), VNodeKind::Image { .. }), "{engine}");
-        assert_eq!(texts(&track), ["Song", "Band", "Test Player"], "{engine}");
+        assert_eq!(
+            texts(&track.children()[1]),
+            ["Song", "Band", "Test Player"],
+            "{engine}"
+        );
         assert_eq!(texts(&progress), ["1:15", "1:02:05"], "{engine}");
         let sent: Vec<_> = transport.children().iter().map(control_of).collect();
         let expected = [
@@ -150,6 +154,36 @@ fn test_one_player_shows_its_cover_track_progress_and_transport() {
             control("vlc", MprisCommand::Next),
         ];
         assert_eq!(sent, expected, "{engine}");
+    }
+}
+
+/// Asserts `node` is the cover-sized box with the music glyph.
+fn assert_placeholder(node: &VNode, engine: &str) {
+    assert_eq!(node.tag(), NodeTag::Flex, "{engine}: {node:?}");
+    assert!(classes(node).contains("cover"), "{engine}");
+    assert!(classes(node).contains("placeholder"), "{engine}");
+    assert_eq!(texts(node), ["󰎇"], "{engine}");
+}
+
+#[test]
+fn test_no_art_shows_the_placeholder_and_art_carries_it_for_a_failed_load() {
+    for engine in ENGINES {
+        let module = card(engine, &hub_of(vec![("vlc", able_player("vlc"))]));
+        let [track, _, _] = rows(module.as_ref(), "DP-1");
+        assert_placeholder(&track.children()[0], engine);
+
+        let mut player = able_player("vlc");
+        player.set_art_url(Some(ArtUrl::new("https://example.org/a")));
+        let module = card(engine, &hub_of(vec![("vlc", player)]));
+        let [track, _, _] = rows(module.as_ref(), "DP-1");
+        let VNodeKind::Image {
+            fallback: Some(fallback),
+            ..
+        } = track.children()[0].kind()
+        else {
+            panic!("{engine}: a picture with a fallback: {track:?}");
+        };
+        assert_placeholder(fallback, engine);
     }
 }
 
@@ -180,7 +214,7 @@ fn test_a_long_title_and_artist_are_cut_at_thirty_characters() {
         player.set_artist(Some(TrackArtist::new(long)));
         let module = card(engine, &hub_of(vec![("vlc", player)]));
         let [track, _, _] = rows(module.as_ref(), "DP-1");
-        let shown = texts(&track);
+        let shown = texts(&track.children()[1]);
         for line in &shown[..2] {
             assert_eq!(line.chars().count(), 30, "{engine}: {line}");
             assert!(line.ends_with('…'), "{engine}: {line}");

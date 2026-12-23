@@ -67,6 +67,9 @@ pub enum VNodeKind {
         /// Where the picture is loaded from, when the script named it instead of giving pixels.
         #[serde(default)]
         src: Option<ImageSrc>,
+        /// What is drawn in the picture's place while `src` loads or after it failed.
+        #[serde(default)]
+        fallback: Option<Box<VNode>>,
     },
     /// A child module embedded with `ui.module`.
     #[serde(rename = "module")]

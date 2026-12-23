@@ -1,4 +1,4 @@
-/* Three rows: the track (its cover, when it has one, and its lines), the position and the
+/* Three rows: the track (its cover or a placeholder, and its lines), the position and the
    transport buttons. No chrome: the panel that embeds the card draws its own. */
 .root {
     display: flex;
@@ -17,6 +17,18 @@
     height: 64px;
     border-radius: 6px;
     object-fit: cover;
+}
+
+.placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--surface-hover);
+}
+
+.glyph {
+    color: var(--muted);
+    font-size: 28px;
 }
 
 .info {

@@ -68,14 +68,21 @@ local function info_row(p)
 	})
 end
 
--- The cover, when the player publishes one, left of the track's lines.
-local function track_row(p)
-	local children = {}
-	if p.art_url then
-		children[#children + 1] = ui.image({ class = "cover", src = p.art_url })
+-- The cover, or a music glyph in its place while there is no picture to show.
+local function cover(art_url)
+	local placeholder = ui.flex({
+		class = "cover placeholder",
+		children = { ui.text({ class = "glyph", text = "󰎇" }) },
+	})
+	if not art_url then
+		return placeholder
 	end
-	children[#children + 1] = info_row(p)
-	return ui.flex({ class = "track", children = children })
+	return ui.image({ class = "cover", src = art_url, fallback = placeholder })
+end
+
+-- The cover left of the track's lines.
+local function track_row(p)
+	return ui.flex({ class = "track", children = { cover(p.art_url), info_row(p) } })
 end
 
 local function seek_row(p)

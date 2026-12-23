@@ -72,6 +72,7 @@ fn image_parts(node: &cranky_render::vdom::domain::VNode) -> (Vec<u8>, Size, Opt
         data,
         pixel_size,
         src,
+        ..
     } = node.kind()
     else {
         panic!("expected an image node, got {:?}", node.kind());
@@ -153,4 +154,13 @@ fn test_lua_rect_takes_a_class_a_table_or_nothing() {
         assert_eq!(node.tag(), NodeTag::Rect, "{script}");
         assert_eq!(class_names(&node), classes, "{script}");
     }
+}
+
+#[test]
+fn test_lua_image_src_keeps_its_fallback_node() {
+    let node = eval_node(r#"return ui.image({ src = "/a.png", fallback = ui.text("glyph") })"#);
+    let VNodeKind::Image { fallback, .. } = node.kind() else {
+        panic!("expected an image node, got {:?}", node.kind());
+    };
+    assert_eq!(fallback.as_deref().map(text_of).as_deref(), Some("glyph"));
 }

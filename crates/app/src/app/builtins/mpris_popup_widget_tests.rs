@@ -165,7 +165,7 @@ fn the_volume_buttons_step_by_five_percent() {
 fn the_first_row_shows_the_whole_track_artist_and_player() {
     for engine in ENGINES {
         let module = popup_with(engine, Some(able_player()));
-        let shown = texts(&rows(module.as_ref())[0]);
+        let shown = texts(&rows(module.as_ref())[0].children()[1]);
         let expected = [
             "A very long song title that is not cut",
             "Band",
@@ -364,16 +364,41 @@ fn a_player_with_art_shows_the_cover_left_of_the_track_lines() {
     }
 }
 
+/// Asserts `node` is the cover-sized box with the music glyph.
+fn assert_placeholder(node: &VNode, engine: &str) {
+    assert_eq!(node.tag(), NodeTag::Flex, "{engine}: {node:?}");
+    assert!(classes(node).contains("cover"), "{engine}");
+    assert!(classes(node).contains("placeholder"), "{engine}");
+    assert_eq!(texts(node), ["󰎇"], "{engine}");
+}
+
 #[test]
-fn a_player_without_art_has_no_picture_and_only_the_lines_in_the_first_row() {
+fn a_player_without_art_shows_the_placeholder_in_the_covers_place() {
     for engine in ENGINES {
         let module = popup_with(engine, Some(able_player()));
         let root = render_on(module.as_ref(), "DP-1");
         assert!(!has_image(&root), "{engine}: {root:?}");
-        let [info] = root.children()[0].children() else {
-            panic!("{engine}: only the lines");
+        let [placeholder, info] = root.children()[0].children() else {
+            panic!("{engine}: a placeholder and the lines");
         };
+        assert_placeholder(placeholder, engine);
         assert!(classes(info).contains("info"), "{engine}");
+    }
+}
+
+#[test]
+fn a_cover_carries_the_placeholder_for_when_it_cannot_load() {
+    for engine in ENGINES {
+        let module = popup_with(engine, Some(player_with_art("https://example.org/a")));
+        let rows = rows(module.as_ref());
+        let VNodeKind::Image {
+            fallback: Some(fallback),
+            ..
+        } = rows[0].children()[0].kind()
+        else {
+            panic!("{engine}: a picture with a fallback: {rows:?}");
+        };
+        assert_placeholder(fallback, engine);
     }
 }
 
