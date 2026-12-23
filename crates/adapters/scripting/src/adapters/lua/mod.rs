@@ -8,6 +8,7 @@ mod bar;
 mod bound_value;
 pub mod convert;
 mod dsl;
+mod library;
 mod metadata;
 pub mod module;
 mod module_port;

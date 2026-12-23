@@ -16,6 +16,8 @@ mod ctx_parity_tests;
 mod format_parity_tests;
 #[cfg(test)]
 mod hyprland_parity_tests;
+#[cfg(test)]
+mod library_parity_tests;
 pub mod lua;
 #[cfg(test)]
 mod mpris_parity_tests;
@@ -36,12 +38,38 @@ mod slider_parity_tests;
 #[cfg(test)]
 mod test_support;
 
-use crate::ports::{ModuleError, ScriptEnginePort};
+use crate::ports::{LibrarySourcePort, ModuleError, ScriptEnginePort};
 use cranky_module_runtime::ports::AnyModulePort;
+use shared::library::{Libraries, NoLibraries};
+use std::sync::Arc;
 
 /// The Rhai engine: loads a module's `.rhai` script into a module port.
-#[derive(Debug)]
-pub struct RhaiEngineAdapter;
+pub struct RhaiEngineAdapter {
+    libraries: Arc<dyn LibrarySourcePort>,
+}
+
+impl RhaiEngineAdapter {
+    /// An engine whose modules import the libraries of `libraries`.
+    #[must_use]
+    pub fn new(libraries: Arc<dyn LibrarySourcePort>) -> Self {
+        Self { libraries }
+    }
+}
+
+/// An engine whose modules find no library.
+impl Default for RhaiEngineAdapter {
+    fn default() -> Self {
+        Self::new(Arc::new(NoLibraries))
+    }
+}
+
+impl std::fmt::Debug for RhaiEngineAdapter {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("RhaiEngineAdapter")
+            .finish_non_exhaustive()
+    }
+}
 
 impl ScriptEnginePort for RhaiEngineAdapter {
     fn id(&self) -> EngineId {
@@ -53,14 +81,39 @@ impl ScriptEnginePort for RhaiEngineAdapter {
     }
 
     fn load_module(&self, name: &str, source: &str) -> Result<Box<dyn AnyModulePort>, ModuleError> {
-        let module = rhai::RhaiModule::new(name.to_string(), source)?;
+        let libraries = Libraries::new(Arc::clone(&self.libraries), "rhai");
+        let module = rhai::RhaiModule::with_libraries(name.to_string(), source, libraries)?;
         Ok(Box::new(module))
     }
 }
 
 /// The Lua engine: loads a module's `.lua` script into a module port.
-#[derive(Debug)]
-pub struct LuaEngineAdapter;
+pub struct LuaEngineAdapter {
+    libraries: Arc<dyn LibrarySourcePort>,
+}
+
+impl LuaEngineAdapter {
+    /// An engine whose modules import the libraries of `libraries`.
+    #[must_use]
+    pub fn new(libraries: Arc<dyn LibrarySourcePort>) -> Self {
+        Self { libraries }
+    }
+}
+
+/// An engine whose modules find no library.
+impl Default for LuaEngineAdapter {
+    fn default() -> Self {
+        Self::new(Arc::new(NoLibraries))
+    }
+}
+
+impl std::fmt::Debug for LuaEngineAdapter {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("LuaEngineAdapter")
+            .finish_non_exhaustive()
+    }
+}
 
 impl ScriptEnginePort for LuaEngineAdapter {
     fn id(&self) -> EngineId {
@@ -72,7 +125,9 @@ impl ScriptEnginePort for LuaEngineAdapter {
     }
 
     fn load_module(&self, name: &str, source: &str) -> Result<Box<dyn AnyModulePort>, ModuleError> {
-        let module = lua::LuaModule::new(name.to_string(), source.to_string());
+        let libraries = Libraries::new(Arc::clone(&self.libraries), "lua");
+        let module =
+            lua::LuaModule::with_libraries(name.to_string(), source.to_string(), libraries);
         Ok(Box::new(module))
     }
 }

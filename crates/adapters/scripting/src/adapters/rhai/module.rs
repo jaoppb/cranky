@@ -8,9 +8,11 @@ use super::dsl_metrics::register_rhai_metrics;
 use super::dsl_mpris::register_rhai_mpris;
 use super::dsl_popup::register_rhai_popup;
 use super::helpers::create_initial_scope;
+use super::library::install_libraries;
 use crate::adapters::shared::audio::AudioOutbox;
 use crate::adapters::shared::bar_command::BarOutbox;
 use crate::adapters::shared::brightness::BrightnessOutbox;
+use crate::adapters::shared::library::Libraries;
 use crate::adapters::shared::mpris::MprisOutbox;
 use crate::adapters::shared::popup::PopupState;
 use crate::adapters::shared::process_watch::ProcessWatchOutbox;
@@ -46,6 +48,8 @@ pub struct RhaiModule {
     pub(super) time: ScriptTime,
     /// The monitors `sys.popup` has the module's popup open on.
     pub(super) popups: PopupState,
+    /// The libraries `import` finds, and the names it was asked for.
+    pub(super) libraries: Libraries,
     pub(crate) cached_subs: Vec<SignalKind>,
     pub(crate) cached_dbus_subs: Vec<cranky_dbus::domain::DBusSubscription>,
     pub(crate) cached_styles: Vec<cranky_render::styling::domain::StyleSheetName>,
@@ -111,8 +115,18 @@ impl RhaiModule {
     ///
     /// Returns `ModuleError::Internal` if compiling or evaluating the script fails.
     pub fn new(name: String, source: &str) -> Result<Self, ModuleError> {
+        Self::with_libraries(name, source, Libraries::none("rhai"))
+    }
+
+    /// The same as [`new`](Self::new), with `import` finding the libraries of `libraries`.
+    pub(in crate::adapters) fn with_libraries(
+        name: String,
+        source: &str,
+        libraries: Libraries,
+    ) -> Result<Self, ModuleError> {
         let outboxes = Outboxes::default();
-        let engine = engine_with_api(&outboxes);
+        let mut engine = engine_with_api(&outboxes);
+        install_libraries(&mut engine, &libraries);
 
         let ast = compiled(&engine, &name, source)?;
         let scope = top_level_scope(&engine, &ast, &name)?;
@@ -130,6 +144,7 @@ impl RhaiModule {
             mpris: outboxes.mpris,
             time: outboxes.time,
             popups: outboxes.popup,
+            libraries,
             cached_subs: Vec::new(),
             cached_dbus_subs: Vec::new(),
             cached_styles: Vec::new(),

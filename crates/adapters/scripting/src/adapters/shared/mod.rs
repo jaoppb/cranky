@@ -6,6 +6,7 @@ pub(in crate::adapters) mod bound_value;
 pub(in crate::adapters) mod brightness;
 pub(in crate::adapters) mod format;
 pub(in crate::adapters) mod level;
+pub(in crate::adapters) mod library;
 pub(in crate::adapters) mod mpris;
 pub(in crate::adapters) mod popup;
 pub(in crate::adapters) mod process_watch;

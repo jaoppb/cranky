@@ -6,9 +6,11 @@ use super::api::{
 use super::api_audio::register_sys_audio;
 use super::api_format::register_sys_format;
 use super::bar::set_bar;
+use super::library::register_libraries;
 use crate::adapters::shared::audio::AudioOutbox;
 use crate::adapters::shared::bar_command::BarOutbox;
 use crate::adapters::shared::brightness::BrightnessOutbox;
+use crate::adapters::shared::library::Libraries;
 use crate::adapters::shared::mpris::MprisOutbox;
 use crate::adapters::shared::popup::PopupState;
 use crate::adapters::shared::process_watch::ProcessWatchOutbox;
@@ -44,6 +46,8 @@ pub struct LuaModule {
     pub(super) time: ScriptTime,
     /// The monitors `sys.popup` has the module's popup open on.
     pub(super) popups: PopupState,
+    /// The libraries `require` finds, and the names it was asked for.
+    pub(super) libraries: Libraries,
     pub(crate) cached_subs: Vec<SignalKind>,
     pub(crate) cached_dbus_subs: Vec<DBusSubscription>,
     pub(crate) cached_styles: Vec<cranky_render::styling::domain::StyleSheetName>,
@@ -80,13 +84,29 @@ fn register_sys_format_and_popup(lua: &Lua) -> (ScriptTime, PopupState) {
     state
 }
 
+/// A Lua state with `ui` and `sys` set and `require` finding the libraries of `libraries`.
+fn state_with_api(libraries: &Libraries) -> Lua {
+    let lua = Lua::new();
+    let _ = register_libraries(&lua, libraries);
+    let _ = register_vdom_dsl(&lua);
+    lua
+}
+
 impl LuaModule {
     /// Prepares a Lua state with the module API for `source` without running it, so script errors
-    /// surface from `init`.
+    /// surface from `init`. `require` finds no cranky library.
     #[must_use]
     pub fn new(name: String, source: String) -> Self {
-        let lua = Lua::new();
-        let _ = register_vdom_dsl(&lua);
+        Self::with_libraries(name, source, Libraries::none("lua"))
+    }
+
+    /// The same as [`new`](Self::new), with `require` finding the libraries of `libraries`.
+    pub(in crate::adapters) fn with_libraries(
+        name: String,
+        source: String,
+        libraries: Libraries,
+    ) -> Self {
+        let lua = state_with_api(&libraries);
         let bar_outbox = BarOutbox::default();
         let _ = register_sys_bar(&lua, &bar_outbox);
         let (audio_outbox, brightness_outbox, process_watch, mpris) = register_sys_outboxes(&lua);
@@ -105,6 +125,7 @@ impl LuaModule {
             mpris,
             time,
             popups,
+            libraries,
             cached_subs: Vec::new(),
             cached_dbus_subs: Vec::new(),
             cached_styles: Vec::new(),

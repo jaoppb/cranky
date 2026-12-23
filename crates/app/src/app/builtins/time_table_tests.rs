@@ -54,8 +54,8 @@ fn probe_text(engine: &dyn ScriptEnginePort, source: &str, time: cranky_time::Lo
 /// The texts the Lua and the Rhai probe render for `time`.
 fn both_probes(time: &cranky_time::LocalTime) -> [String; 2] {
     [
-        probe_text(&LuaEngineAdapter, LUA_PROBE, time.clone()),
-        probe_text(&RhaiEngineAdapter, RHAI_PROBE, time.clone()),
+        probe_text(&LuaEngineAdapter::default(), LUA_PROBE, time.clone()),
+        probe_text(&RhaiEngineAdapter::default(), RHAI_PROBE, time.clone()),
     ]
 }
 

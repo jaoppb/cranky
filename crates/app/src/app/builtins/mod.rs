@@ -36,8 +36,8 @@ impl BuiltinModules {
         prefer: PreferredEngine,
     ) -> Vec<Box<dyn cranky_scripting::ports::ScriptEnginePort>> {
         let mut engines: Vec<Box<dyn cranky_scripting::ports::ScriptEnginePort>> = vec![
-            Box::new(cranky_scripting::adapters::LuaEngineAdapter),
-            Box::new(cranky_scripting::adapters::RhaiEngineAdapter),
+            Box::new(cranky_scripting::adapters::LuaEngineAdapter::default()),
+            Box::new(cranky_scripting::adapters::RhaiEngineAdapter::default()),
         ];
         engines.sort_by_key(|engine| engine.id().as_str() != prefer.as_str());
         engines

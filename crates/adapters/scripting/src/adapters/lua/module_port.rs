@@ -83,6 +83,10 @@ impl AnyModulePort for LuaModule {
         &self.cached_styles
     }
 
+    fn libraries(&self) -> Vec<String> {
+        self.libraries.asked()
+    }
+
     fn try_refresh(&mut self, hub: &SignalHub, changed: &[SignalKind]) -> Result<(), ScriptError> {
         let start = Instant::now();
         log_refreshing(changed);

@@ -62,8 +62,8 @@ fn module_of(engine: &dyn ScriptEnginePort, source: &str) -> Box<dyn AnyModulePo
 /// A module of each engine.
 fn both() -> [Box<dyn AnyModulePort>; 2] {
     [
-        module_of(&LuaEngineAdapter, LUA_TOGGLE),
-        module_of(&RhaiEngineAdapter, RHAI_TOGGLE),
+        module_of(&LuaEngineAdapter::default(), LUA_TOGGLE),
+        module_of(&RhaiEngineAdapter::default(), RHAI_TOGGLE),
     ]
 }
 
