@@ -109,7 +109,8 @@ const BUILTINS: [(&str, &str); 7] = [
 #[test]
 fn test_rhai_all_builtins() {
     for (name, source) in BUILTINS {
-        let res = RhaiModule::new(name.into(), source);
+        let libraries = crate::adapters::test_support::shipped_libraries("rhai");
+        let res = RhaiModule::with_libraries(name.into(), source, libraries);
         if let Err(error) = &res {
             eprintln!("ERROR for {name}: {error:?}");
         }

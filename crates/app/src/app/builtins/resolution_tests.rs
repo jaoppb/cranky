@@ -167,3 +167,22 @@ fn test_a_users_library_replaces_the_builtin_one_in_each_engine() {
         assert_eq!(probe_text(&home, engine), "mine", "{engine}");
     }
 }
+
+#[test]
+fn test_the_builtin_options_library_writes_the_same_warning_in_both_engines() {
+    let home = TestHome::new("resolution-options-library");
+    let modules = home.config_dir().modules_dir();
+    let lua_probe = r#"local options = require("options")
+function render(monitor)
+    return ui.text(options.rejected("volume", "step", 0, "a number from 1 to 100", 5))
+end"#;
+    let rhai_probe = r#"import "options" as options;
+fn render(monitor) { ui.text(options::rejected("volume", "step", 0, "a number from 1 to 100", 5)) }"#;
+    write(&modules, "probe.lua", lua_probe);
+    write(&modules, "probe.rhai", rhai_probe);
+    let expected = "volume: option step = 0 is not a number from 1 to 100; keeping 5";
+
+    for engine in ["lua", "rhai"] {
+        assert_eq!(probe_text(&home, engine), expected, "{engine}");
+    }
+}

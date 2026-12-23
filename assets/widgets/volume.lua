@@ -1,3 +1,4 @@
+local option_text = require("options")
 local device = "sink"
 local step = 5
 local show_percentage = true
@@ -16,7 +17,7 @@ local ICONS = {
 }
 
 local function warn_option(name, value, wanted, kept)
-	sys.log.warn(string.format("volume: option %s = %s is not %s; keeping %s", name, tostring(value), wanted, tostring(kept)))
+	sys.log.warn(option_text.rejected("volume", name, value, wanted, kept))
 end
 
 function init()

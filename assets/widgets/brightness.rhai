@@ -1,3 +1,5 @@
+import "options" as options;
+
 let step = 5;
 let show_percentage = true;
 let brightness = #{};
@@ -20,7 +22,7 @@ fn init() {
         if is_number(value) && value > 0 && value <= 100 {
             step = value;
         } else {
-            sys.log.warn("brightness: option step = " + value.to_string() + " is not a number above 0 and at most 100; keeping " + step.to_string());
+            sys.log.warn(options::rejected("brightness", "step", value, "a number above 0 and at most 100", step));
         }
     }
     if "show_percentage" in options { show_percentage = options["show_percentage"]; }

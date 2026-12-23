@@ -169,7 +169,9 @@ mod test_accessors {
     impl LuaModule {
         #[must_use]
         pub(crate) fn built_in(name: &str) -> Option<Self> {
-            LuaScriptLoader::load_built_in(name).map(|source| Self::new(name.to_string(), source))
+            let libraries = crate::adapters::test_support::shipped_libraries("lua");
+            LuaScriptLoader::load_built_in(name)
+                .map(|source| Self::with_libraries(name.to_string(), source, libraries))
         }
     }
 }

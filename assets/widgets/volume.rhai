@@ -1,3 +1,5 @@
+import "options" as options;
+
 let device = "sink";
 let step = 5;
 let show_percentage = true;
@@ -11,7 +13,7 @@ let scroll_sums = #{};
 // A Rhai function called from another one cannot see the globals of the script, so what a helper
 // needs is passed to it.
 fn warn_option(sys, name, value, wanted, kept) {
-    sys.log.warn("volume: option " + name + " = " + value.to_string() + " is not " + wanted + "; keeping " + kept.to_string());
+    sys.log.warn(options::rejected("volume", name, value, wanted, kept));
 }
 
 fn is_number(value) {

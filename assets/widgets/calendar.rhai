@@ -1,3 +1,5 @@
+import "options" as options;
+
 let first_day_of_week = "sunday";
 let week_numbers = false;
 let size = "compact";
@@ -37,11 +39,6 @@ fn day_of_week(y, m, d) {
     (adj_y + adj_y / 4 - adj_y / 100 + adj_y / 400 + global::SAKAMOTO[m - 1] + d) % 7
 }
 
-// The warning for the option `name` whose `value` was rejected, so that `kept` stays.
-fn rejected(name, value, kept) {
-    "calendar: option " + name + " = " + value.to_string() + " is not valid; keeping " + kept.to_string()
-}
-
 // The option `name` lowercased when it is one of `allowed`; otherwise `()`.
 fn choice(options, name, allowed) {
     if !(name in options) || type_of(options[name]) != "string" {
@@ -57,19 +54,19 @@ fn init() {
     if new_first_day != () {
         first_day_of_week = new_first_day;
     } else if "first_day_of_week" in options {
-        sys.log.warn(rejected("first_day_of_week", options["first_day_of_week"], first_day_of_week));
+        sys.log.warn(options::rejected("calendar", "first_day_of_week", options["first_day_of_week"], "valid", first_day_of_week));
     }
     let new_size = choice(options, "size", ["compact", "full"]);
     if new_size != () {
         size = new_size;
     } else if "size" in options {
-        sys.log.warn(rejected("size", options["size"], size));
+        sys.log.warn(options::rejected("calendar", "size", options["size"], "valid", size));
     }
     if "week_numbers" in options {
         if type_of(options["week_numbers"]) == "bool" {
             week_numbers = options["week_numbers"];
         } else {
-            sys.log.warn(rejected("week_numbers", options["week_numbers"], week_numbers));
+            sys.log.warn(options::rejected("calendar", "week_numbers", options["week_numbers"], "valid", week_numbers));
         }
     }
     weekdays_node = ();
