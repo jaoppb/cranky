@@ -1,5 +1,6 @@
 //! `sys.format` for Lua scripts.
 use crate::adapters::shared::format::{self, FormatError, FormatValue};
+use crate::adapters::shared::level::level;
 use crate::adapters::shared::script_time::ScriptTime;
 use mlua::Lua;
 
@@ -10,7 +11,8 @@ type OneRule = fn(&FormatValue) -> Result<String, FormatError>;
 type TwoRules = fn(&FormatValue, &FormatValue) -> Result<String, FormatError>;
 
 /// Adds `sys.format.bytes`, `number`, `pad`, `truncate`, `slug` and `time`, which write a value
-/// as text by the rules both engines share; `time` writes the time `time` holds.
+/// as text by the rules both engines share (`time` writes the time `time` holds), and `level`,
+/// which picks the item of a list for a value.
 ///
 /// # Errors
 ///
@@ -22,6 +24,7 @@ pub(super) fn register_sys_format(lua: &Lua, time: &ScriptTime) -> mlua::Result<
     set_two(&table, lua, ("number", format::number))?;
     set_two(&table, lua, ("pad", format::pad))?;
     set_truncate(&table, lua)?;
+    set_level(&table, lua)?;
     set_time(&table, lua, time)?;
     lua.globals()
         .get::<mlua::Table>("sys")?
@@ -60,6 +63,26 @@ fn set_truncate(table: &mlua::Table, lua: &Lua) -> mlua::Result<()> {
             },
         )?,
     )
+}
+
+/// Sets `level` on `table`, which returns the item of a list that stands for a value.
+fn set_level(table: &mlua::Table, lua: &Lua) -> mlua::Result<()> {
+    table.set(
+        "level",
+        lua.create_function(|_, (value, items): (mlua::Value, mlua::Value)| {
+            item_at_level(&format_value(&value), &items)
+        })?,
+    )
+}
+
+/// The item of `items` that stands for `value`; `nil` for an empty list.
+fn item_at_level(value: &FormatValue, items: &mlua::Value) -> mlua::Result<mlua::Value> {
+    let list = items.as_table();
+    let index = level(value, list.map(mlua::Table::raw_len)).map_err(|error| raised(&error))?;
+    match (list, index) {
+        (Some(list), Some(index)) => list.raw_get(index.saturating_add(1)),
+        _ => Ok(mlua::Value::Nil),
+    }
 }
 
 /// Sets `time` on `table`, writing the time `time` holds.

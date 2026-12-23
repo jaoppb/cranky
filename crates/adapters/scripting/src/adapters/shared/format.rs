@@ -34,7 +34,7 @@ pub(in crate::adapters) struct FormatError {
 }
 
 /// The function and the argument a value is read for, to name them in an error.
-type Slot = (&'static str, &'static str);
+pub(super) type Slot = (&'static str, &'static str);
 
 /// What `sys.format.bytes` writes: `value` divided by 1024 while it is at least 1024, up to
 /// `TB`, with one decimal and its unit.
@@ -129,7 +129,7 @@ pub(in crate::adapters) fn time(
 }
 
 /// The error of the argument in `slot` not being `expected`.
-const fn wrong(slot: Slot, expected: &'static str) -> FormatError {
+pub(super) const fn wrong(slot: Slot, expected: &'static str) -> FormatError {
     FormatError {
         function: slot.0,
         argument: slot.1,
@@ -138,7 +138,7 @@ const fn wrong(slot: Slot, expected: &'static str) -> FormatError {
 }
 
 /// `value` as a float, when it is an integer or a float.
-fn a_number(value: &FormatValue, slot: Slot) -> Result<f64, FormatError> {
+pub(super) fn a_number(value: &FormatValue, slot: Slot) -> Result<f64, FormatError> {
     match value {
         FormatValue::Whole(whole) => Ok(i64_to_f64(*whole)),
         FormatValue::Fraction(fraction) => Ok(*fraction),
