@@ -4,11 +4,9 @@ All notable changes to Cranky are recorded here, newest first. The format follow
 
 Entries are written by hand and list only what a user or a script author sees; a breaking change starts with **Breaking:**. A pull request adds its entry under `## [Unreleased]`; "Pull requests" in [`CONTRIBUTING.md`](CONTRIBUTING.md) says when. The sections for 0.14.0 and earlier were written after the fact from the git history, so they are a summary; the [GitHub releases](https://github.com/jaoppb/cranky/releases) have the generated notes.
 
-### Fixed
-
-- A slow or hung mount no longer freezes the bar: disk space is read per mount in the background, so a mount that takes more than 2 s keeps its last reading (or is left out until it has one) and is logged once. Healthy disks appear within 2 s of start-up, and then lag one `update_interval_ms` (#543).
-
 ## [Unreleased]
+
+## [0.21.0] - 2026-12-23
 
 **Upgrading from 0.20.0.** A config whose popup tables still set `embed` no longer loads, so the bar does not start: run `cranky config migrate --write`, which renames it to `paint`. A table that sets both keys needs `embed` removed by hand.
 
@@ -45,6 +43,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 - A D-Bus subscription to a well-known name hears only that name's owner. Every media player received the other players' changes, so a stopped one could blank the playing one's cover, seek bar and skip buttons; scripts' `dbus` signal subscriptions with a destination were affected too (#545).
 - The brightness service no longer spins a CPU core, and starves the rest of the bar, on a machine with a backlight: reading the backlight's level file woke it to read the file again (#305).
+- A slow or hung mount no longer freezes the bar: disk space is read per mount in the background, so a mount that takes more than 2 s keeps its last reading (or is left out until it has one) and is logged once. Healthy disks appear within 2 s of start-up, and then lag one `update_interval_ms` (#543).
 
 ## [0.20.0] - 2026-12-22
 
@@ -500,7 +499,8 @@ Release-process changes only; no user-visible changes (fixes AUR package publish
 
 - Initial release of the Cranky Wayland bar for Hyprland, with a workspace module that styles the focused monitor.
 
-[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/jaoppb/cranky/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/jaoppb/cranky/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/jaoppb/cranky/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/jaoppb/cranky/compare/v0.17.0...v0.18.0
