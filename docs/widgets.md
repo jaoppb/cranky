@@ -35,3 +35,47 @@ Every script defines the four functions the runtime calls, `init()`, `metadata()
 - **`clock`**: with `on_click` set, a click runs the command and the calendar popup no longer opens from the clock.
 - **`mpris_card`**: the media card of a panel, to be embedded with `ui.module("mpris_card")`; it is not a bar entry. It picks a player by itself (per monitor: the one picked with its arrows, shown with two players or more, else the active one, else the first), with its own choice independent of `mpris`. It shows a 64 px cover (a music glyph in a box of that size when the player publishes none, and while it loads or after it failed), the title and artist (cut at 30 characters), the player, the elapsed and total time around a seek slider that seeks on release or on a scroll, and previous, play/pause and next; previous and next are dimmed when the player refuses them. A track that cannot be seeked (a stream) shows only the elapsed time. With no player it draws an empty `.root`. It asks for the playback position while the bar holding it is visible on some output (while the bars are unknown, while there is a player).
 - **`mpris` and `mpris_popup`**: the popup is one `mpris_popup` instance per player. The popup's cover has the same placeholder as the card's (`.cover.placeholder` and `.glyph` in the module's style sheet).
+
+## Sharing code between widgets
+
+There are two ways to share, for two kinds of code:
+
+- **A rule about a value** (which item of a list stands for a percentage, how a number is written) is built into cranky and is the same call in Lua and Rhai: `sys.format` (see [`bars.md`](bars.md)). `sys.format.level(value, items)` picks the item of a list for a value from 0 to 100, which is how `brightness` and `volume` pick their glyph.
+- **Script code** (a node builder, a text built from a script's values) goes in a **library**, a script file a widget imports.
+
+### Libraries
+
+A library is `<name>.lua` or `<name>.rhai`, looked up in this order, the first that exists winning: `lib/` of your config directory (`~/.config/cranky/lib/` by default), `lib/` of `--assets-dir`, then the binary. A script names it without folder or extension, and only finds libraries of its own language:
+
+```lua
+local option_text = require("options")
+sys.log.warn(option_text.rejected("mine", "step", 0, "a number above 0", 5))
+```
+
+```rhai
+import "options" as options;
+
+fn init() {
+    sys.log.warn(options::rejected("mine", "step", 0, "a number above 0", 5));
+}
+```
+
+A Lua library returns a table of its functions; a Rhai library just defines them. A library may import another one. In Lua, `require` still finds what it found before when no cranky library has the name, so a library named like a system Lua module hides it; Rhai's `import` likewise still finds script files. A library that nowhere has fails the importing module with the engine's error naming it, and `cranky config check` reports it. In Rhai, libraries that import each other are an error.
+
+A Rhai library function cannot see the script's `ui`, `sys` or `config`: pass it what it needs (`fn card(ui, children)`).
+
+Editing a library reloads the modules that imported it, and no other. Import at the top of the file: a library first imported by a function that runs after `init()` is not watched for that module.
+
+`cranky lib list` shows each library in each language, where it loads from and its path (`--json` for scripts). `cranky lib eject <name>… | --all [--engine lua|rhai] [--force]` copies builtin libraries into your `lib/`. `cranky module eject` does not copy them: an ejected widget keeps using the built-in library until you eject that too.
+
+The built-in library is `options`, with `rejected(widget, name, value, wanted, kept)`, which returns `<widget>: option <name> = <value> is not <wanted>; keeping <kept>`. The widget logs it itself.
+
+### Shared style sheets
+
+`card.css` holds the box of a `.card`: `display: flex`, its padding, background, border and corners. A module opts in by listing it before its own sheet, and keeps in its own only what differs, since a later sheet wins:
+
+```lua
+function metadata()
+	return { styles = { "card", "mine" } }
+end
+```
