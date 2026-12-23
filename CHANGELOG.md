@@ -4,6 +4,10 @@ All notable changes to Cranky are recorded here, newest first. The format follow
 
 Entries are written by hand and list only what a user or a script author sees; a breaking change starts with **Breaking:**. A pull request adds its entry under `## [Unreleased]`; "Pull requests" in [`CONTRIBUTING.md`](CONTRIBUTING.md) says when. The sections for 0.14.0 and earlier were written after the fact from the git history, so they are a summary; the [GitHub releases](https://github.com/jaoppb/cranky/releases) have the generated notes.
 
+### Fixed
+
+- A slow or hung mount no longer freezes the bar: disk space is read per mount in the background, so a mount that takes more than 2 s keeps its last reading (or is left out until it has one) and is logged once. Healthy disks appear within 2 s of start-up, and then lag one `update_interval_ms` (#543).
+
 ## [Unreleased]
 
 **Upgrading from 0.20.0.** A config whose popup tables still set `embed` no longer loads, so the bar does not start: run `cranky config migrate --write`, which renames it to `paint`. A table that sets both keys needs `embed` removed by hand.

@@ -3,20 +3,24 @@
 use cranky_config::domain::{CpuMode, DiskMode, MetricsConfig, NetworkMode, TemperatureMode};
 use cranky_events::signals::SignalHub;
 use cranky_events::state::metrics::{
-    CpuMetrics, CpuSample, CreateMetricsCommand, DeviceMetrics, DiskMetric, DiskName, DiskSpace,
-    InterfaceRate, InterfaceTraffic, Link, MemoryBytes, MemoryMetrics, MemoryUsage, MetricsState,
-    MountPoint, NetworkMetrics, NetworkSpeed, RawSensor, SystemMetrics, ThermalReadings,
-    interface_rates, network_rates,
+    CpuMetrics, CpuSample, CreateMetricsCommand, DeviceMetrics, DiskMetric, InterfaceRate,
+    InterfaceTraffic, Link, MemoryBytes, MemoryMetrics, MemoryUsage, MetricsState, NetworkMetrics,
+    NetworkSpeed, RawSensor, SystemMetrics, ThermalReadings, interface_rates, network_rates,
 };
 use cranky_primitives::ModuleId;
 use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use sysinfo::{Components, Disks, Networks, System};
+use sysinfo::{Components, Networks, System};
 use tokio::sync::watch;
 
+mod disks;
+mod mounts;
 mod processes;
+mod statvfs;
+pub use disks::DiskMonitor;
+use disks::Settled;
 use processes::{PRIMING_DELAY, ProcessReader, Watching, wait_for_next_pass};
 
 /// Samples the machine with sysinfo on a timer and publishes each sample on the hub.
@@ -24,56 +28,120 @@ use processes::{PRIMING_DELAY, ProcessReader, Watching, wait_for_next_pass};
 pub struct SysinfoAdapter {
     config: MetricsConfig,
     hub: Arc<SignalHub>,
+    disks: DiskMonitor,
 }
 
 impl SysinfoAdapter {
-    /// A sampler that takes the readings `config` asks for and publishes them on `hub`.
+    /// A sampler that takes the readings `config` asks for, the disk ones from `disks`, and
+    /// publishes them on `hub`.
     #[must_use]
-    pub const fn new(config: MetricsConfig, hub: Arc<SignalHub>) -> Self {
-        Self { config, hub }
+    pub const fn new(config: MetricsConfig, hub: Arc<SignalHub>, disks: DiskMonitor) -> Self {
+        Self { config, hub, disks }
     }
 
     /// Spawns the sampler and hands back its task, so the caller can stop it once no module
     /// subscribes to metrics any more.
     #[must_use]
     pub fn start(&self) -> tokio::task::JoinHandle<()> {
-        let config = self.config.clone();
-        let metrics_tx = self.hub.metrics_tx();
-        let watchers = self.hub.process_watchers_rx();
+        let sampler = Sampler {
+            config: self.config.clone(),
+            disks: self.disks.clone(),
+            metrics_tx: self.hub.metrics_tx(),
+            watchers: self.hub.process_watchers_rx(),
+        };
 
-        tokio::spawn(sample_until_closed(config, metrics_tx, watchers))
+        tokio::spawn(sampler.sample_until_closed())
     }
 }
 
-/// Sends a fresh sample on the metrics channel every update interval, until a send fails
-/// because every receiver is gone. The task holds only the sender, never the hub, so the hub's
-/// own receiver goes with the hub and the task ends once the hub and every subscriber are dropped.
-/// The top processes are listed only while a module watches them; the pass after watching starts
-/// comes early, once sysinfo has had the time to measure each process's load.
-async fn sample_until_closed(
+/// The running sampler. It holds only the sender, never the hub, so the hub's own receiver goes
+/// with the hub and the task ends once the hub and every subscriber are dropped.
+struct Sampler {
     config: MetricsConfig,
+    disks: DiskMonitor,
     metrics_tx: watch::Sender<MetricsState>,
-    mut watchers: watch::Receiver<HashSet<ModuleId>>,
-) {
-    let mut sources = match SysinfoSources::new() {
-        Ok(sources) => sources,
-        Err(error) => {
-            log_sources_unavailable(&error);
-            return;
+    watchers: watch::Receiver<HashSet<ModuleId>>,
+}
+
+/// The first sample of a sampler, republished with its disks once their first queries settle.
+struct EarlyPass {
+    sample: MetricsState,
+    settled: Settled,
+}
+
+impl Sampler {
+    /// Sends a fresh sample on the metrics channel every update interval, until a send fails
+    /// because every receiver is gone. The top processes are listed only while a module watches
+    /// them; the pass after watching starts comes early, once sysinfo has had the time to
+    /// measure each process's load.
+    async fn sample_until_closed(mut self) {
+        let mut sources = match SysinfoSources::new() {
+            Ok(sources) => sources,
+            Err(error) => return log_sources_unavailable(&error),
+        };
+        self.disks.restart();
+        let mut first = self.query_disks();
+        let mut before = Watching::Idle;
+        while let Some((watching, sample)) = self.pass(&mut sources, before).await {
+            let early = first.take().map(|settled| EarlyPass { sample, settled });
+            self.pause(watching, early).await;
+            before = watching;
+            drop(self.query_disks());
         }
-    };
-    let mut before = Watching::Idle;
-    loop {
-        let watching = Watching::from_watchers(&watchers.borrow_and_update());
+    }
+
+    /// Takes and sends one sample, given whether anyone was watching the processes `before`.
+    /// Returns it unless every receiver is gone.
+    async fn pass(
+        &mut self,
+        sources: &mut SysinfoSources,
+        before: Watching,
+    ) -> Option<(Watching, MetricsState)> {
+        let watching = Watching::from_watchers(&self.watchers.borrow_and_update());
         if watching.starts_after(before) {
             sources.prime_processes().await;
         }
-        before = watching;
-        if metrics_tx.send(sources.gather(&config, watching)).is_err() {
-            return;
+        let sample = self.publish(sources, watching)?;
+        Some((watching, sample))
+    }
+
+    /// Queries the disks when `config` enables them.
+    fn query_disks(&self) -> Option<Settled> {
+        disk_enabled(&self.config).then(|| self.disks.poll())
+    }
+
+    /// The latest disk readings, or none when disk is off.
+    fn disk_readings(&self) -> Vec<DiskMetric> {
+        if !disk_enabled(&self.config) {
+            return Vec::new();
         }
-        let interval = Duration::from_millis(config.update_interval_ms().value());
-        wait_for_next_pass(interval, watching, &mut watchers).await;
+        self.disks.readings()
+    }
+
+    /// Takes one sample and sends it, returning it unless every receiver is gone.
+    fn publish(&self, sources: &mut SysinfoSources, watching: Watching) -> Option<MetricsState> {
+        let disks = self.disk_readings();
+        let sample = sources.gather(&self.config, Pass { watching, disks });
+        self.metrics_tx.send(sample.clone()).ok()?;
+        Some(sample)
+    }
+
+    /// Waits for the next pass, sending the `early` one when its disks settle before that.
+    async fn pause(&mut self, watching: Watching, early: Option<EarlyPass>) {
+        let interval = Duration::from_millis(self.config.update_interval_ms().value());
+        let next = wait_for_next_pass(interval, watching, &mut self.watchers);
+        tokio::pin!(next);
+        if let Some(EarlyPass { sample, settled }) = early {
+            tokio::select! {
+                () = &mut next => return,
+                () = settled.wait() => {}
+            }
+            // A closed channel ends the sampler at its next regular send.
+            let _ = self
+                .metrics_tx
+                .send(sample.with_disks(self.disks.readings()));
+        }
+        next.await;
     }
 }
 
@@ -83,12 +151,17 @@ fn log_sources_unavailable(error: &sysinfo::Error) {
     tracing::error!(target: "metrics", %error, "sysinfo cannot read this machine; metrics are off");
 }
 
+/// What one sampling pass is given besides the configuration.
+struct Pass {
+    watching: Watching,
+    disks: Vec<DiskMetric>,
+}
+
 /// The sysinfo readers a sampling pass refreshes: the host (`System`, for CPU and memory) and
-/// the three device lists (disks, network interfaces and sensor components).
+/// the two device lists (network interfaces and sensor components).
 struct SysinfoSources {
     sys: System,
     networks: NetworkReader,
-    disks: Disks,
     components: Components,
     processes: ProcessReader,
 }
@@ -100,19 +173,19 @@ impl SysinfoSources {
         Ok(Self {
             sys: System::new()?,
             networks: NetworkReader::new()?,
-            disks: Disks::new_with_refreshed_list()?,
             components: Components::new_with_refreshed_list()?,
             processes: ProcessReader::new()?,
         })
     }
 
-    /// Refreshes what `config` enables and reads it into one snapshot.
+    /// Refreshes what `config` enables and reads it into one snapshot, with the disk readings
+    /// of `pass`.
     #[must_use]
-    fn gather(&mut self, config: &MetricsConfig, watching: Watching) -> MetricsState {
+    fn gather(&mut self, config: &MetricsConfig, pass: Pass) -> MetricsState {
+        let Pass { watching, disks } = pass;
         self.refresh(config, watching);
         let cpu = self.cpu(config);
         let network = self.network(config);
-        let disks = self.disk_metrics(config);
         let temperature = self.temperature(config);
         let state = MetricsState::new(CreateMetricsCommand::new(
             SystemMetrics::new(cpu, self.memory()),
@@ -139,9 +212,6 @@ impl SysinfoSources {
         self.sys.refresh_memory();
         if network_enabled(config) {
             self.networks.refresh();
-        }
-        if disk_enabled(config) {
-            self.disks.refresh(true);
         }
         if temperature_enabled(config) {
             self.components.refresh(true);
@@ -173,14 +243,6 @@ impl SysinfoSources {
         )
     }
 
-    /// One reading per disk, or none when disk is off.
-    fn disk_metrics(&self, config: &MetricsConfig) -> Vec<DiskMetric> {
-        if !disk_enabled(config) {
-            return Vec::new();
-        }
-        self.disks.iter().map(disk_metric).collect()
-    }
-
     /// The selected sensor's temperature and every plausible sensor, in the configured unit.
     fn temperature(&self, config: &MetricsConfig) -> ThermalReadings {
         let sensors = self.components.iter().map(raw_sensor);
@@ -206,19 +268,6 @@ impl SysinfoSources {
 /// The label and Celsius reading of `component`.
 fn raw_sensor(component: &sysinfo::Component) -> RawSensor {
     RawSensor::new(component.label(), component.temperature())
-}
-
-/// The name, mount point and space of `disk`, its used bytes being total minus available.
-fn disk_metric(disk: &sysinfo::Disk) -> DiskMetric {
-    DiskMetric::new(
-        DiskName::new(disk.name().to_string_lossy()),
-        MountPoint::new(disk.mount_point().to_string_lossy()),
-        DiskSpace::new(
-            MemoryBytes::new(disk.total_space()),
-            MemoryBytes::new(disk.available_space()),
-            MemoryBytes::new(disk.total_space().saturating_sub(disk.available_space())),
-        ),
-    )
 }
 
 /// Where Linux lists the interfaces no hardware backs: loopback, bridges, veth pairs, tunnels.
@@ -333,8 +382,19 @@ fn thermal_readings(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl From<Watching> for Pass {
+        /// A pass with no disk reading.
+        fn from(watching: Watching) -> Self {
+            Self {
+                watching,
+                disks: Vec::new(),
+            }
+        }
+    }
     use cranky_config::domain::Config;
     use cranky_config::domain::TemperatureMode;
+    use sysinfo::Disks;
 
     #[test]
     fn test_sysinfo_adapter_gather_metrics_all_enabled() {
@@ -349,7 +409,7 @@ mod tests {
 
         let state = SysinfoSources::new()
             .expect("sysinfo reads this machine")
-            .gather(&config, Watching::Idle);
+            .gather(&config, Watching::Idle.into());
 
         assert!(state.memory_total().value() > 0);
     }
@@ -367,7 +427,7 @@ mod tests {
 
         let state = SysinfoSources::new()
             .expect("sysinfo reads this machine")
-            .gather(&config, Watching::Idle);
+            .gather(&config, Watching::Idle.into());
 
         assert_eq!(state.network_tx().value(), 0);
         assert_eq!(state.network_rx().value(), 0);
@@ -396,7 +456,7 @@ mod tests {
         let config = MetricsConfig::default();
         let state = SysinfoSources::new()
             .expect("sysinfo reads this machine")
-            .gather(&config, Watching::Idle);
+            .gather(&config, Watching::Idle.into());
 
         let readings = (state.network_tx().value(), state.network_rx().value());
         assert_eq!(readings, (0, 0));
@@ -410,7 +470,7 @@ mod tests {
         host.refresh_memory();
         let state = SysinfoSources::new()
             .expect("sysinfo reads this machine")
-            .gather(&MetricsConfig::default(), Watching::Idle);
+            .gather(&MetricsConfig::default(), Watching::Idle.into());
 
         let totals = (state.memory_total().value(), state.swap_total().value());
         assert_eq!(totals, (host.total_memory(), host.total_swap()));
@@ -423,7 +483,7 @@ mod tests {
     fn test_gather_scales_one_reading_per_core_with_the_configured_mode() {
         let config = config_from(serde_json::json!({ "cpu": "disabled" }));
         let mut sources = SysinfoSources::new().expect("sysinfo reads this machine");
-        let state = sources.gather(&config, Watching::Idle);
+        let state = sources.gather(&config, Watching::Idle.into());
         let cores = sources.sys.cpus().len();
 
         let expected = vec![cranky_events::state::metrics::CpuUsage::new(0.0); cores];
@@ -440,19 +500,23 @@ mod tests {
         }
     }
 
+    /// The disk readings of this machine once every mount has answered.
+    fn host_disks() -> Vec<DiskMetric> {
+        cranky_test_utils::block_on(async {
+            let disks = DiskMonitor::system().with_timeout(Duration::from_secs(60));
+            disks.poll().wait().await;
+            disks.readings()
+        })
+    }
+
     #[test]
     fn test_gather_reads_each_disk_when_disk_is_enabled() {
-        let state = SysinfoSources::new()
-            .expect("sysinfo reads this machine")
-            .gather(
-                &config_from(serde_json::json!({ "disk": "absolute" })),
-                Watching::Idle,
-            );
+        let readings = host_disks();
         let fresh = Disks::new_with_refreshed_list().expect("sysinfo lists the disks");
         say_if_vacuous(fresh.iter().count(), "disk");
 
-        assert_eq!(state.disks().len(), fresh.iter().count());
-        for (metric, disk) in state.disks().iter().zip(fresh.iter()) {
+        assert_eq!(readings.len(), fresh.iter().count());
+        for (metric, disk) in readings.iter().zip(fresh.iter()) {
             let (total, available, used) = space_of(metric);
             assert_eq!(metric.name().as_str(), disk.name().to_string_lossy());
             assert_eq!(
@@ -466,7 +530,6 @@ mod tests {
             let fresh_used = disk.total_space().saturating_sub(disk.available_space());
             assert!(available.abs_diff(disk.available_space()) <= available.abs_diff(fresh_used));
         }
-        assert_eq!((state.network_tx().value(), state.temperature()), (0, None));
     }
 
     #[test]
@@ -474,7 +537,7 @@ mod tests {
         let config = config_from(serde_json::json!({ "temperature": "celsius" }));
         let state = SysinfoSources::new()
             .expect("sysinfo reads this machine")
-            .gather(&config, Watching::Idle);
+            .gather(&config, Watching::Idle.into());
         let fresh = Components::new_with_refreshed_list().expect("sysinfo lists the sensors");
         let expected = ThermalReadings::from_sensors(
             fresh.iter().map(raw_sensor),
@@ -499,7 +562,7 @@ mod tests {
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut rx = hub.metrics_rx().clone();
 
-            let adapter = SysinfoAdapter::new(config, hub);
+            let adapter = SysinfoAdapter::new(config, hub, DiskMonitor::system());
             drop(adapter.start());
 
             // Wait for first update
@@ -521,7 +584,7 @@ mod tests {
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut rx = hub.metrics_rx();
 
-            drop(SysinfoAdapter::new(config, hub).start());
+            drop(SysinfoAdapter::new(config, hub, DiskMonitor::system()).start());
 
             let samples = [
                 next_sample(&mut rx).await,
@@ -546,7 +609,7 @@ mod tests {
             let config = config_from(serde_json::json!({ "update_interval_ms": 10 }));
             let hub = Arc::new(SignalHub::new(Config::default()));
             let mut rx = hub.metrics_rx();
-            let task = SysinfoAdapter::new(config, hub.clone()).start();
+            let task = SysinfoAdapter::new(config, hub.clone(), DiskMonitor::system()).start();
             assert!(next_sample(&mut rx).await.is_some());
 
             drop((hub, rx));
@@ -720,9 +783,9 @@ mod tests_readings {
     fn test_a_pass_lists_processes_only_while_watched() {
         let config = MetricsConfig::default();
         let mut sources = SysinfoSources::new().expect("sysinfo reads this machine");
-        let idle = sources.gather(&config, Watching::Idle);
+        let idle = sources.gather(&config, Watching::Idle.into());
         assert_eq!(idle.processes().by_cpu(), []);
-        let watched = sources.gather(&config, Watching::Watched);
+        let watched = sources.gather(&config, Watching::Watched.into());
         assert_ne!(watched.processes().by_memory(), []);
         assert!(watched.processes().by_cpu().len() <= config.process_limit().value());
     }
@@ -731,7 +794,7 @@ mod tests_readings {
     fn test_a_pass_lists_the_counted_interfaces_only_when_network_is_on() {
         let off = SysinfoSources::new()
             .expect("sysinfo reads this machine")
-            .gather(&MetricsConfig::default(), Watching::Idle);
+            .gather(&MetricsConfig::default(), Watching::Idle.into());
         assert_eq!(off.interfaces(), []);
         let listed: MetricsConfig = serde_json::from_value(serde_json::json!({
             "network": "tx_rx",
@@ -740,7 +803,7 @@ mod tests_readings {
         .unwrap();
         let listed_on = SysinfoSources::new()
             .expect("sysinfo reads this machine")
-            .gather(&listed, Watching::Idle);
+            .gather(&listed, Watching::Idle.into());
         assert_eq!(listed_on.interfaces(), []);
     }
 }
