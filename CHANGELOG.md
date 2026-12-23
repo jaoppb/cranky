@@ -30,6 +30,10 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 - **Breaking:** the popup's `embed` key, deprecated in 0.20.0, is no longer read: `[popup]`, `[bar.<name>.popup]` or the popup of a rule that sets it fails the load with an error naming the table (`bar.main.rule[0].popup.embed`), and `cranky config check` reports one problem per table. Use `paint`; `cranky config migrate` rewrites it (#519).
 
+### Fixed
+
+- The brightness service no longer spins a CPU core, and starves the rest of the bar, on a machine with a backlight: reading the backlight's level file woke it to read the file again (#305).
+
 ## [0.20.0] - 2026-12-22
 
 ### Added
