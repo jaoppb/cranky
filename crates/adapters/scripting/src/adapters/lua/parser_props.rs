@@ -42,17 +42,16 @@ fn parse_image_data(lua: &Lua, table: &mlua::Table) -> BinaryData {
     }
 }
 
-/// The picture of an image table: the source its `src` names, which wins over any `data`, else
-/// its `data` and `pixel_size`.
+/// The picture of an image table: the source its `src` names, which wins over any `data`, with
+/// its `fallback` node, else its `data` and `pixel_size`.
 ///
 /// # Errors
 ///
-/// Returns an error naming the type of a `src` that is not a string.
+/// Returns an error naming the type of a `src` that is not a string, or for a `fallback` that is
+/// no node.
 pub(super) fn parse_image_content(lua: &Lua, table: &mlua::Table) -> mlua::Result<ImageContent> {
     match table.get::<mlua::Value>("src")? {
-        mlua::Value::String(src) => {
-            Ok(ImageContent::from_src(ImageSrc::new(src.to_string_lossy())))
-        }
+        mlua::Value::String(src) => sourced_image(lua, table, ImageSrc::new(src.to_string_lossy())),
         mlua::Value::Nil => Ok(ImageContent::new(
             parse_image_data(lua, table),
             parse_pixel_size(table)?,
@@ -61,6 +60,14 @@ pub(super) fn parse_image_content(lua: &Lua, table: &mlua::Table) -> mlua::Resul
             "invalid image src: {}, expected a string",
             other.type_name()
         ))),
+    }
+}
+
+fn sourced_image(lua: &Lua, table: &mlua::Table, src: ImageSrc) -> mlua::Result<ImageContent> {
+    let image = ImageContent::from_src(src);
+    match table.get::<mlua::Value>("fallback")? {
+        mlua::Value::Nil => Ok(image),
+        fallback => Ok(image.with_fallback(value_to_vnode(lua, fallback)?)),
     }
 }
 

@@ -808,6 +808,7 @@ dependencies = [
  "async-trait",
  "cranky-test-utils",
  "futures",
+ "ordered-stream",
  "serde",
  "thiserror 2.0.21",
  "tokio",

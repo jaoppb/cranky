@@ -9,6 +9,8 @@ use std::collections::HashMap;
 use zbus::object_server::{InterfaceRef, SignalEmitter};
 
 pub(crate) const NAME: &str = "org.cranky.Probe";
+/// A second name, for cases that run another service beside the probe.
+pub(crate) const OTHER_NAME: &str = "org.cranky.OtherProbe";
 pub(crate) const PATH: &str = "/org/cranky/Probe";
 pub(crate) const INTERFACE: &str = "org.cranky.Probe";
 
@@ -80,6 +82,11 @@ pub(crate) struct ProbeService {
 
 impl ProbeService {
     pub(crate) async fn start() -> Outcome<Self> {
+        Self::start_named(NAME).await
+    }
+
+    /// The same fake owning `name`.
+    pub(crate) async fn start_named(name: &'static str) -> Outcome<Self> {
         let probe = Probe {
             label: "first".to_string(),
             wrapped: "wrapped reply",
@@ -90,7 +97,7 @@ impl ProbeService {
             limits: HashMap::from([("max".to_string(), 9)]),
         };
         let connection = zbus::connection::Builder::session()
-            .name(NAME)
+            .name(name)
             .serve_at(PATH, probe)
             .build()
             .await

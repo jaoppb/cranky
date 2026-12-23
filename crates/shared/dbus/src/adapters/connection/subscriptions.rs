@@ -6,7 +6,6 @@ use std::pin::Pin;
 use futures::Stream;
 use tokio::sync::mpsc;
 use tokio_stream::StreamExt;
-use zbus::Connection;
 
 use crate::domain::{
     BusObject, BusType, DBusSubscription, DBusValue, Destination, Interface, Member,
@@ -17,6 +16,7 @@ use crate::ports::DbusConnectionError;
 
 use super::adapter::{Connected, ZbusConnectionAdapter};
 use super::methods::{parse_body, parse_value};
+use super::owner::{Messages, open_messages, open_stream};
 
 impl ZbusConnectionAdapter<Connected> {
     pub(crate) async fn subscribe_properties_changed_impl(
@@ -25,8 +25,8 @@ impl ZbusConnectionAdapter<Connected> {
     ) -> Result<PropertyChangedStream, DbusConnectionError> {
         let conn = self.get_conn(object.bus())?.clone();
         let rule = properties_changed_rule(object)?;
-        let stream = open_message_stream(rule, &conn).await?;
-        Ok(forward_messages(stream, decode_properties_changed))
+        let messages = open_messages(rule, &conn).await?;
+        Ok(forward_messages(messages, decode_properties_changed))
     }
 
     pub(crate) async fn subscribe_name_changes_impl(
@@ -35,8 +35,11 @@ impl ZbusConnectionAdapter<Connected> {
     ) -> Result<NameChangedStream, DbusConnectionError> {
         let conn = self.get_conn(bus)?.clone();
         let rule = name_owner_changed_rule()?;
-        let stream = open_message_stream(rule, &conn).await?;
-        Ok(forward_messages(stream, decode_name_owner_changed))
+        let stream = open_stream(rule, &conn).await?;
+        Ok(forward_messages(
+            Box::pin(stream),
+            decode_name_owner_changed,
+        ))
     }
 
     pub(crate) async fn subscribe_signal_impl(
@@ -45,25 +48,15 @@ impl ZbusConnectionAdapter<Connected> {
     ) -> Result<SignalStream, DbusConnectionError> {
         let conn = self.get_conn(sub.bus())?.clone();
         let rule = signal_rule(&sub)?;
-        let stream = open_message_stream(rule, &conn).await?;
-        Ok(forward_messages(stream, decode_signal))
+        let messages = open_messages(rule, &conn).await?;
+        Ok(forward_messages(messages, decode_signal))
     }
-}
-
-/// Opens the stream of the messages `conn` receives that match `rule`.
-async fn open_message_stream(
-    rule: zbus::MatchRule<'_>,
-    conn: &Connection,
-) -> Result<zbus::MessageStream, DbusConnectionError> {
-    zbus::MessageStream::for_match_rule(rule, conn, None)
-        .await
-        .map_err(|error| DbusConnectionError::SubscriptionFailed(error.to_string()))
 }
 
 /// Forwards every message of `stream` that `decode` understands to the returned stream, from a
 /// spawned task that skips unreadable messages and stops once the returned stream is dropped.
 fn forward_messages<T, D>(
-    stream: zbus::MessageStream,
+    stream: Messages,
     decode: D,
 ) -> Pin<Box<dyn Stream<Item = T> + Send + Sync>>
 where
@@ -77,11 +70,8 @@ where
 
 /// Sends `tx` every message of `stream` that `decode` understands, skipping unreadable ones,
 /// until `stream` ends or the receiver of `tx` is dropped.
-async fn send_decoded<T, D>(
-    mut stream: zbus::MessageStream,
-    decode: D,
-    tx: mpsc::UnboundedSender<T>,
-) where
+async fn send_decoded<T, D>(mut stream: Messages, decode: D, tx: mpsc::UnboundedSender<T>)
+where
     D: Fn(&zbus::Message) -> Option<T>,
 {
     while let Some(msg_result) = stream.next().await {

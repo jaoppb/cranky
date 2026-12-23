@@ -140,6 +140,24 @@ fn image_source_change_is_an_update_image_with_the_new_source() {
 }
 
 #[test]
+fn an_image_fallback_is_compared_as_a_tree() {
+    let with_glyph = |glyph: &str| {
+        let content = ImageContent::from_src(ImageSrc::new("/a.png")).with_fallback(text(glyph));
+        VNode::new_image(content, ElementSelectors::default(), None)
+    };
+    let node_id = NodeId::new();
+    // Each render builds new nodes, with new ids.
+    assert_eq!(
+        kind_patch(node_id, &with_glyph("a"), &with_glyph("a")),
+        Some(Patch::NoChange)
+    );
+    assert!(matches!(
+        kind_patch(node_id, &with_glyph("a"), &with_glyph("b")),
+        Some(Patch::UpdateImage { .. })
+    ));
+}
+
+#[test]
 fn rects_are_always_unchanged() {
     let rect = || VNode::new_rect(ElementSelectors::default(), Interactions::default());
     assert_eq!(

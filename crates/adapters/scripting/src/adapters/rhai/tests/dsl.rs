@@ -180,6 +180,7 @@ fn image_parts(node: &cranky_render::vdom::domain::VNode) -> (Vec<u8>, Size, Opt
         data,
         pixel_size,
         src,
+        ..
     } = node.kind()
     else {
         panic!("expected an image node, got {:?}", node.kind());
@@ -234,4 +235,13 @@ fn test_rhai_rect_and_image_are_typed_from_a_class_nothing_or_props() {
         assert_eq!(node.tag(), tag, "{expression}");
         assert_eq!(class_names(&node), classes, "{expression}");
     }
+}
+
+#[test]
+fn test_rhai_image_src_keeps_its_fallback_node() {
+    let node = render_body(r#"ui.image(#{ src: "/a.png", fallback: ui.text("glyph") })"#);
+    let VNodeKind::Image { fallback, .. } = node.kind() else {
+        panic!("expected an image node, got {:?}", node.kind());
+    };
+    assert_eq!(fallback.as_deref().map(text_of).as_deref(), Some("glyph"));
 }

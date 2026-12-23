@@ -10,6 +10,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Added
 
+- `ui.image` takes a `fallback` node, in Lua and Rhai, drawn in the image's place while its `src` loads or after it failed (#545).
 - A built-in quick-actions panel: the `quick_actions` module, the root of a drawer bar, with media, volume, brightness, system and calendar sections picked and ordered by `sections`, and the `drawer_toggle` widget that opens it (`bar`, default `"drawer"`, and `icon`). `docs/bars.md` has the recipe. A `modules/drawer_toggle.*` copied from `examples/drawer` still overrides the built-in and ignores `bar` (#305).
 - `config.bars`, the names of the configured bars, for Lua and Rhai scripts (#305).
 - `signals.audio`: the default audio output and input (`available`, `sink`, `source`, each device with `name`, `description`, `volume` and `muted`) from a `PulseAudio` or `pipewire-pulse` server on a local socket, followed without polling and only while a module subscribes to `audio`. The Arch packages gain the optional dependency `pulse-native-provider` (#301).
@@ -23,6 +24,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Changed
 
+- `mpris_card` and `mpris_popup` show a music glyph in the cover's place when there is no art or it cannot be shown, so the layout no longer jumps (#545).
 - `calendar` checks `first_day_of_week` at `init`: a value that is not `"sunday"` or `"monday"` keeps the default and logs a warning, and a value that is not a string no longer fails the module's load (#303).
 - `cranky config check` names a module that only a content variant places or configures as `main[2]/clock`, in the problem subject and in a style sheet's `declared by` (#496).
 
@@ -32,6 +34,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Fixed
 
+- A D-Bus subscription to a well-known name hears only that name's owner. Every media player received the other players' changes, so a stopped one could blank the playing one's cover, seek bar and skip buttons; scripts' `dbus` signal subscriptions with a destination were affected too (#545).
 - The brightness service no longer spins a CPU core, and starves the rest of the bar, on a machine with a backlight: reading the backlight's level file woke it to read the file again (#305).
 
 ## [0.20.0] - 2026-12-22

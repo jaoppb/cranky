@@ -76,12 +76,21 @@ fn info_row(ui, p, player) {
     })
 }
 
-// The cover, when the player publishes one, left of the track's lines.
+// The cover, or a music glyph in its place while there is no picture to show.
+fn cover(ui, art) {
+    let placeholder = ui.flex(#{
+        class: "cover placeholder",
+        children: [ui.text(#{ class: "glyph", text: "󰎇" })]
+    });
+    if art == () {
+        return placeholder;
+    }
+    ui.image(#{ class: "cover", src: art, fallback: placeholder })
+}
+
+// The cover left of the track's lines.
 fn track_row(ui, p, player) {
-    let children = [];
-    let art = field(p, "art_url");
-    if art != () { children.push(ui.image(#{ class: "cover", src: art })); }
-    children.push(info_row(ui, p, player));
+    let children = [cover(ui, field(p, "art_url")), info_row(ui, p, player)];
     ui.flex(#{ class: "track", children: children })
 }
 

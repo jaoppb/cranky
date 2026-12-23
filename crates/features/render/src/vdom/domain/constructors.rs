@@ -100,11 +100,12 @@ impl ProgressBar {
 }
 
 /// An image element's picture: the RGBA pixels and their size, or the source to load them from.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ImageContent {
     data: BinaryData,
     pixel_size: Size,
     src: Option<ImageSrc>,
+    fallback: Option<Box<VNode>>,
 }
 
 impl ImageContent {
@@ -115,6 +116,7 @@ impl ImageContent {
             data: data.into(),
             pixel_size,
             src: None,
+            fallback: None,
         }
     }
 
@@ -125,7 +127,15 @@ impl ImageContent {
             data: BinaryData::default(),
             pixel_size: Size::new(0, 0),
             src: Some(src),
+            fallback: None,
         }
+    }
+
+    /// This image drawing `fallback` in its place while its source has no picture to show.
+    #[must_use]
+    pub fn with_fallback(mut self, fallback: VNode) -> Self {
+        self.fallback = Some(Box::new(fallback));
+        self
     }
 }
 
@@ -210,6 +220,7 @@ impl VNode {
             data: image.data,
             pixel_size: image.pixel_size,
             src: image.src,
+            fallback: image.fallback,
         };
         Self::from_kind(kind, selectors, Interactions::new(None, None, tooltip))
     }
@@ -356,6 +367,7 @@ mod tests {
             data,
             pixel_size,
             src,
+            fallback: None,
         };
         assert_eq!(image.kind(), &expected);
     }
@@ -372,6 +384,7 @@ mod tests {
             data: BinaryData::default(),
             pixel_size: Size::new(0, 0),
             src: Some(src),
+            fallback: None,
         };
         assert_eq!(image.kind(), &expected);
     }

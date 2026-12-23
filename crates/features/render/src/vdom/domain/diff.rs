@@ -54,7 +54,7 @@ pub enum Patch {
         /// The orientation it has now.
         new_orientation: Orientation,
     },
-    /// An image's pixels or source changed.
+    /// An image's pixels, source or fallback changed.
     UpdateImage {
         /// The node that changed.
         node_id: NodeId,

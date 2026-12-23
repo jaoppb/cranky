@@ -1,6 +1,8 @@
 //! Diffing of what two nodes of the same tag hold besides children: text, progress, image and
 //! embedded-module parameters.
-use crate::vdom::domain::{NodeId, Patch, VNodeKind};
+use super::differ::DefaultVdomDiffAdapter;
+use crate::vdom::domain::{NodeId, Patch, VNode, VNodeKind};
+use crate::vdom::ports::VdomDiffPort;
 use std::mem::discriminant;
 
 #[must_use]
@@ -12,11 +14,45 @@ pub(crate) fn diff_node_kinds(
     if !same_leaf_kind(old_kind, new_kind) {
         return None;
     }
-    if old_kind == new_kind {
+    if unchanged(old_kind, new_kind) {
         Some(Patch::NoChange)
     } else {
         Some(kind_update(node_id, new_kind))
     }
+}
+
+/// Whether two leaves of one kind hold the same content. An image's fallback is compared as a
+/// tree: `==` would tell two renders apart by their node ids alone.
+fn unchanged(old_kind: &VNodeKind, new_kind: &VNodeKind) -> bool {
+    match (old_kind, new_kind) {
+        (
+            VNodeKind::Image {
+                data,
+                pixel_size,
+                src,
+                fallback,
+            },
+            VNodeKind::Image {
+                data: new_data,
+                pixel_size: new_size,
+                src: new_src,
+                fallback: new_fallback,
+            },
+        ) => {
+            (data, pixel_size, src) == (new_data, new_size, new_src)
+                && same_tree(fallback.as_deref(), new_fallback.as_deref())
+        }
+        _ => old_kind == new_kind,
+    }
+}
+
+fn same_tree(old: Option<&VNode>, new: Option<&VNode>) -> bool {
+    let (Some(old), Some(new)) = (old, new) else {
+        return old.is_none() && new.is_none();
+    };
+    DefaultVdomDiffAdapter::new()
+        .diff(Some(old), new)
+        .is_unchanged()
 }
 
 /// Whether both kinds are the same leaf kind, the only pairs this differ patches; containers
@@ -66,6 +102,7 @@ fn content_update(node_id: NodeId, new_kind: &VNodeKind) -> Patch {
             data,
             pixel_size,
             src,
+            ..
         } => Patch::UpdateImage {
             node_id,
             new_data: data.clone(),

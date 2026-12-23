@@ -101,12 +101,20 @@ local function line(class, text)
 	return ui.text({ class = class, text = sys.format.truncate(text, MAX_TEXT) })
 end
 
-local function track_row(p, bus_name)
-	local children = {}
-	if p.art_url then
-		children[#children + 1] = ui.image({ class = "cover", src = p.art_url })
+-- The cover, or a music glyph in its place while there is no picture to show.
+local function cover(art_url)
+	local placeholder = ui.flex({
+		class = "cover placeholder",
+		children = { ui.text({ class = "glyph", text = "󰎇" }) },
+	})
+	if not art_url then
+		return placeholder
 	end
-	children[#children + 1] = ui.flex({
+	return ui.image({ class = "cover", src = art_url, fallback = placeholder })
+end
+
+local function track_row(p, bus_name)
+	local info = ui.flex({
 		class = "info",
 		children = {
 			line("title", p.track_name or "Unknown"),
@@ -114,7 +122,7 @@ local function track_row(p, bus_name)
 			ui.text({ class = "player", text = p.name or bus_name }),
 		},
 	})
-	return ui.flex({ class = "track", children = children })
+	return ui.flex({ class = "track", children = { cover(p.art_url), info } })
 end
 
 -- The elapsed time, then the slider and the length when the player can seek in the track.

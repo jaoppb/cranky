@@ -104,10 +104,20 @@ fn line(ui, sys, class, text) {
     ui.text(#{ class: class, text: sys.format.truncate(text, 30) })
 }
 
+// The cover, or a music glyph in its place while there is no picture to show.
+fn cover(ui, art) {
+    let placeholder = ui.flex(#{
+        class: "cover placeholder",
+        children: [ui.text(#{ class: "glyph", text: "󰎇" })]
+    });
+    if art == () {
+        return placeholder;
+    }
+    ui.image(#{ class: "cover", src: art, fallback: placeholder })
+}
+
 fn track_row(ui, sys, p, bus_name) {
-    let children = [];
-    let art = field(p, "art_url");
-    if art != () { children.push(ui.image(#{ class: "cover", src: art })); }
+    let children = [cover(ui, field(p, "art_url"))];
     children.push(ui.flex(#{
         class: "info",
         children: [
