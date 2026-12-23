@@ -10,6 +10,8 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-23
+
 **Upgrading from 0.20.0.** A config whose popup tables still set `embed` no longer loads, so the bar does not start: run `cranky config migrate --write`, which renames it to `paint`. A table that sets both keys needs `embed` removed by hand.
 
 ### Added
@@ -500,7 +502,8 @@ Release-process changes only; no user-visible changes (fixes AUR package publish
 
 - Initial release of the Cranky Wayland bar for Hyprland, with a workspace module that styles the focused monitor.
 
-[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/jaoppb/cranky/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/jaoppb/cranky/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/jaoppb/cranky/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/jaoppb/cranky/compare/v0.17.0...v0.18.0

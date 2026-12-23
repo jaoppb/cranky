@@ -648,7 +648,7 @@ dependencies = [
 
 [[package]]
 name = "cranky"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "arch-lint",
  "async-trait",
@@ -705,7 +705,7 @@ dependencies = [
 
 [[package]]
 name = "cranky-assets"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "cranky-embedded",
  "cranky-env",
@@ -714,7 +714,7 @@ dependencies = [
 
 [[package]]
 name = "cranky-audio"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "async-trait",
  "cranky-config",
@@ -729,7 +729,7 @@ dependencies = [
 
 [[package]]
 name = "cranky-battery"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "async-trait",
  "cranky-config",
@@ -743,7 +743,7 @@ dependencies = [
 
 [[package]]
 name = "cranky-brightness"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "async-trait",
  "cranky-config",
@@ -760,7 +760,7 @@ dependencies = [
 
 [[package]]
 name = "cranky-canvas"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "cosmic-text",
  "cranky-config",
@@ -771,7 +771,7 @@ dependencies = [
 
 [[package]]
 name = "cranky-config"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "cranky-embedded",
  "cranky-env",
@@ -789,7 +789,7 @@ dependencies = [
 
 [[package]]
 name = "cranky-control"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "cranky-env",
  "cranky-fs",
@@ -803,7 +803,7 @@ dependencies = [
 
 [[package]]
 name = "cranky-dbus"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "async-trait",
  "cranky-test-utils",
@@ -819,18 +819,18 @@ dependencies = [
 
 [[package]]
 name = "cranky-embedded"
-version = "0.20.0"
+version = "0.21.0"
 
 [[package]]
 name = "cranky-env"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "cranky-events"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "cranky-config",
  "cranky-dbus",
@@ -847,7 +847,7 @@ dependencies = [
 
 [[package]]
 name = "cranky-fs"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "cranky-test-utils",
  "thiserror 2.0.21",
@@ -855,7 +855,7 @@ dependencies = [
 
 [[package]]
 name = "cranky-images"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "cranky-primitives",
  "cranky-test-utils",
@@ -870,7 +870,7 @@ dependencies = [
 
 [[package]]
 name = "cranky-metrics"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "cranky-config",
  "cranky-events",
@@ -886,7 +886,7 @@ dependencies = [
 
 [[package]]
 name = "cranky-module-runtime"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "async-trait",
  "cranky-canvas",
@@ -907,7 +907,7 @@ dependencies = [
 
 [[package]]
 name = "cranky-mpris"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "async-trait",
  "cranky-config",
@@ -924,7 +924,7 @@ dependencies = [
 
 [[package]]
 name = "cranky-primitives"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "cranky-test-utils",
  "serde",
@@ -936,7 +936,7 @@ dependencies = [
 
 [[package]]
 name = "cranky-render"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "cranky-assets",
  "cranky-canvas",
@@ -962,7 +962,7 @@ dependencies = [
 
 [[package]]
 name = "cranky-scripting"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "cranky-config",
  "cranky-dbus",
@@ -984,7 +984,7 @@ dependencies = [
 
 [[package]]
 name = "cranky-systray"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "async-trait",
  "cranky-config",
@@ -1004,7 +1004,7 @@ dependencies = [
 
 [[package]]
 name = "cranky-test-utils"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "cranky-env",
  "tiny-skia",
@@ -1015,11 +1015,11 @@ dependencies = [
 
 [[package]]
 name = "cranky-time"
-version = "0.20.0"
+version = "0.21.0"
 
 [[package]]
 name = "cranky-unsafe"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "memmap2",
  "taffy",
@@ -1028,7 +1028,7 @@ dependencies = [
 
 [[package]]
 name = "cranky-wayland"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "async-trait",
  "cranky-config",
@@ -1050,7 +1050,7 @@ dependencies = [
 
 [[package]]
 name = "cranky-workspaces"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "cranky-config",
  "cranky-env",
