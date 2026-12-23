@@ -380,7 +380,9 @@ fn test_watching_reloads_a_script_in_a_user_directory_created_after_start() {
     };
     let watcher = BuiltinModules::late_script_watcher(std::sync::Arc::new(sender), &home).unwrap();
 
+    // The watcher settles once every directory it was asked for exists.
     std::fs::create_dir_all(&modules).unwrap();
+    std::fs::create_dir_all(home.config_dir().lib_dir()).unwrap();
     assert!(watcher.wait_settled(std::time::Duration::from_secs(30)));
     write_user_module(&home, "mine.lua", "-- written");
 

@@ -9,7 +9,7 @@ use std::path::PathBuf;
 ///
 /// Unlike the other two, `config` is the `cranky` subdirectory of the config base, not
 /// `$XDG_CONFIG_HOME` itself.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct XdgDirs {
     state: XdgStateHome,
     config: CrankyConfigDir,
@@ -29,7 +29,7 @@ impl XdgDirs {
 }
 
 /// The directories the app keeps its files under: the XDG ones.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct BaseDirectories {
     xdg: XdgDirs,
 }
@@ -43,7 +43,7 @@ impl BaseDirectories {
 }
 
 /// Everything the app reads from the process environment, captured once at startup.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct AppEnvironment {
     directories: BaseDirectories,
     rust_log: RustLog,

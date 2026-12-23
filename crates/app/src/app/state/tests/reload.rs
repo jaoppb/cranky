@@ -62,6 +62,30 @@ fn reload_style_over(registry: FakeRegistry, name: &str) -> (bool, Vec<String>, 
     })
 }
 
+/// An edited library reloads the modules that import it and no other, and one that none
+/// imports reloads nothing.
+#[test]
+fn test_an_edited_library_reloads_only_the_modules_that_import_it() {
+    for (library, due, reloads) in [
+        ("options", true, vec!["reload clock"]),
+        ("unused", false, Vec::new()),
+    ] {
+        let mut registry = bar_and_clock();
+        registry.library_users =
+            HashMap::from([("options".to_string(), vec![ModuleName::new("clock")])]);
+        let outcome = cranky_test_utils::block_on(async {
+            let calls = registry.calls.clone();
+            let mut app = harness(Config::default(), registry).app;
+            drain(&calls);
+            let deps = app.deps.clone();
+            let command = SystemCommand::LibraryChanged(library.to_string());
+            (app.apply_system_command(command, &deps), drain(&calls))
+        });
+        assert_eq!(outcome.0, due, "{library}");
+        assert_eq!(outcome.1, reloads, "{library}");
+    }
+}
+
 /// A change to the base stylesheet reloads every module, keeps the senders of those that
 /// reloaded, says a render is due even when a reload failed, and logs no failure.
 #[test]

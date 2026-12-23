@@ -339,3 +339,36 @@ fn test_the_options_of_an_embed_beat_the_bars_own_options_for_that_module() {
     assert_eq!(size, Some("full"));
     assert!(module.options().get("week_numbers").is_some());
 }
+
+/// A Lua module that imports the `options` library.
+const IMPORTER: &str = r#"
+    local options = require("options")
+    function render(monitor) return ui.text("") end
+"#;
+
+/// Loading records the libraries a module imports, so that only its importers reload; `clear`
+/// forgets them.
+#[test]
+fn a_loaded_module_records_the_libraries_it_imports() {
+    let home = cranky_test_utils::TestHome::new("registry");
+    write_user_module(home.path(), "importer.lua", IMPORTER);
+    write_user_module(
+        home.path(),
+        "plain.lua",
+        r#"function render(monitor) return ui.text("") end"#,
+    );
+    let (mut registry, _config) = loaded(
+        home.env(),
+        "[bar.main.options]\nleft = [\"importer\", \"plain\"]",
+    );
+
+    assert_eq!(
+        registry.modules_using_library("options"),
+        [ModuleName::new("importer")]
+    );
+    registry.clear();
+    assert_eq!(
+        registry.modules_using_library("options"),
+        Vec::<ModuleName>::new()
+    );
+}

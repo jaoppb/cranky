@@ -1,7 +1,7 @@
 //! Loading every candidate script of a module, for `config check`, which reports the ones the
 //! bar would skip.
 
-use super::{BuiltinError, BuiltinModules, script_order, select_engines};
+use super::{AssetLibraries, BuiltinError, BuiltinModules, script_order, select_engines};
 use cranky_assets as assets;
 use cranky_assets::AssetOrigin;
 use cranky_config::domain::{EngineSelection, FileExtension, ResolutionConfig};
@@ -81,7 +81,8 @@ impl BuiltinModules {
         lookup: (&AppEnvironment, &ResolutionConfig),
     ) -> Result<Vec<Trial>, BuiltinError> {
         let (env, resolution) = lookup;
-        let engines = Self::registered_engines(resolution.prefer_engine());
+        let libraries = AssetLibraries::from_env(env);
+        let engines = Self::registered_engines(resolution.prefer_engine(), libraries);
         let allowed = select_engines(&engines, selection, name)?;
         let extensions = extensions_of(&allowed);
         let extensions: Vec<&str> = extensions.iter().map(FileExtension::as_str).collect();

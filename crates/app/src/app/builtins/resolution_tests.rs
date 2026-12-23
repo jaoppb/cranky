@@ -124,3 +124,46 @@ fn test_the_extensions_follow_the_preference_and_the_pin() {
         ["rhai"]
     );
 }
+
+/// A home whose user directory has a module `probe` in both engines, rendering what the
+/// function of its `options` library says, and a user `options` library of its own.
+fn home_with_a_user_library(label: &str) -> TestHome {
+    let home = TestHome::new(label);
+    let libraries = home.config_dir().lib_dir();
+    let modules = home.config_dir().modules_dir();
+    let lua_library = r#"return { rejected = function() return "mine" end }"#;
+    let lua_probe = r#"local options = require("options")
+function render(monitor) return ui.text(options.rejected()) end"#;
+    let rhai_probe = r#"import "options" as options;
+fn render(monitor) { ui.text(options::rejected()) }"#;
+    write(&libraries, "options.lua", lua_library);
+    write(&libraries, "options.rhai", r#"fn rejected() { "mine" }"#);
+    write(&modules, "probe.lua", lua_probe);
+    write(&modules, "probe.rhai", rhai_probe);
+    home
+}
+
+/// What `probe` renders when pinned to `engine`.
+fn probe_text(home: &TestHome, engine: &str) -> String {
+    let name = ModuleName::new("probe");
+    let pin = EngineSelection::Explicit(EngineId::new(engine));
+    let mut module = BuiltinModules::find_module(&name, &pin, &home.env()).unwrap();
+    let config = ModuleConfig::new(name, ModuleOptions::default());
+    module
+        .init_in_main_bar(&config, &cranky_config::domain::Config::default())
+        .unwrap();
+    let node = module.render_on(&MonitorId::new("DP-1"));
+    let cranky_render::vdom::domain::VNodeKind::Text { text } = node.kind() else {
+        panic!("expected a text node, got {:?}", node.kind());
+    };
+    text.as_str().to_owned()
+}
+
+#[test]
+fn test_a_users_library_replaces_the_builtin_one_in_each_engine() {
+    let home = home_with_a_user_library("resolution-library");
+
+    for engine in ["lua", "rhai"] {
+        assert_eq!(probe_text(&home, engine), "mine", "{engine}");
+    }
+}

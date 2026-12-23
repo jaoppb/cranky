@@ -5,6 +5,8 @@ use cranky_render::styling::domain::StyleSheetName;
 pub(super) enum SystemCommand {
     ReloadModule(ModuleName),
     ReloadStyle(StyleSheetName),
+    /// The library of this name changed, so the modules that import it reload.
+    LibraryChanged(String),
 }
 
 pub(super) trait SystemCommandSender: Send + Sync {

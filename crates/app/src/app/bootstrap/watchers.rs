@@ -10,7 +10,8 @@ use cranky_render::styling::ports::{StyleLoaderPort, StyleReloadSender};
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
-/// The watchers of the style sheets and the module scripts, kept alive while the bar runs.
+/// The watchers of the style sheets and the module scripts and libraries, kept alive while the
+/// bar runs.
 ///
 /// Fields drop in declaration order: the scripts watcher first, then the styles one, as the
 /// locals they replace did.
@@ -99,32 +100,43 @@ mod tests {
         );
     }
 
-    /// The watchers turn an edited sheet in the user directory into a style reload and an edited
-    /// script into a module reload.
+    /// Writes `text` into every file of `files`, creating its directory.
+    fn write_all(files: &[std::path::PathBuf], text: &str) {
+        for file in files {
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, text).unwrap();
+        }
+    }
+
+    /// Fails unless `commands` reload the edited sheet, module and library, each as what it is.
+    fn assert_reloads(commands: &[SystemCommand]) {
+        let expected = [
+            SystemCommand::ReloadStyle(StyleSheetName::new("clock").unwrap()),
+            SystemCommand::ReloadModule("clock".into()),
+            SystemCommand::LibraryChanged("options".into()),
+        ];
+        for command in expected {
+            assert!(commands.contains(&command), "{command:?} in {commands:?}");
+        }
+        let library_as_module = SystemCommand::ReloadModule("options".into());
+        assert!(!commands.contains(&library_as_module), "{commands:?}");
+    }
+
+    /// The watchers turn an edited sheet in the user directory into a style reload, an edited
+    /// script into a module reload and an edited library into a library reload.
     #[test]
     fn test_file_watchers_reload_edited_sheets_and_scripts() {
         let home = cranky_test_utils::TestHome::new("bootstrap-watchers");
-        let modules = home.config_dir().as_path().join("modules");
-        let styles = home.config_dir().as_path().join("styles");
-        std::fs::create_dir_all(&modules).unwrap();
-        std::fs::create_dir_all(&styles).unwrap();
-        std::fs::write(modules.join("clock.lua"), "-- before").unwrap();
-        std::fs::write(styles.join("clock.css"), "/* before */").unwrap();
+        let sheet = home.config_dir().styles_dir().join("clock.css");
+        let script = home.config_dir().modules_dir().join("clock.lua");
+        let library = home.config_dir().lib_dir().join("options.lua");
+        let files = [sheet, script, library];
+        write_all(&files, "-- before");
         let (system_tx, mut system_rx) = mpsc::channel(100);
 
         let _watchers = start_file_watchers(&home.env(), system_tx).unwrap();
-        std::fs::write(styles.join("clock.css"), "/* edited */").unwrap();
-        std::fs::write(modules.join("clock.lua"), "-- edited").unwrap();
+        write_all(&files, "-- edited");
 
-        let commands = received(&mut system_rx);
-        let clock = StyleSheetName::new("clock").unwrap();
-        assert!(
-            commands.contains(&SystemCommand::ReloadStyle(clock)),
-            "{commands:?}"
-        );
-        assert!(
-            commands.contains(&SystemCommand::ReloadModule("clock".into())),
-            "{commands:?}"
-        );
+        assert_reloads(&received(&mut system_rx));
     }
 }

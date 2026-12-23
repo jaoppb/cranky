@@ -96,7 +96,8 @@ return { hello = function(who) return word.text() .. " " .. who end }"#,
         ),
         (
             ("greet", "rhai"),
-            r#"fn hello(who) { import "word" as word; word::text() + " " + who }"#,
+            r#"import "word" as word;
+fn hello(who) { word::text() + " " + who }"#,
         ),
         (("word", "rhai"), r#"fn text() { "hi" }"#),
     ];

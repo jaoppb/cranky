@@ -253,6 +253,9 @@ pub trait ModuleRegistryPort<
         sheet: &cranky_render::styling::domain::StyleSheetName,
     ) -> Vec<cranky_primitives::ModuleName>;
 
+    /// The modules that asked for the library `name`.
+    fn modules_using_library(&self, name: &str) -> Vec<cranky_primitives::ModuleName>;
+
     /// Forgets every loaded module.
     fn clear(&mut self);
 
