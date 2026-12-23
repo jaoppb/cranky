@@ -38,6 +38,20 @@ const STYLES: &[(&str, &str)] = &[
         )),
     ),
     (
+        "drawer_toggle",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/styles/drawer_toggle.css"
+        )),
+    ),
+    (
+        "quick_actions",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/styles/quick_actions.css"
+        )),
+    ),
+    (
         "metrics",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),

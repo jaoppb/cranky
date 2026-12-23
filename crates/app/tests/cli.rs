@@ -484,3 +484,48 @@ fn test_a_boot_failure_reaches_stderr_and_cranky_log_with_its_causes() {
     assert!(log.contains("Cranky failed"), "{log}");
     assert!(log.contains(reason), "{log}");
 }
+
+#[cfg(test)]
+/// The "Quick-actions panel" recipe of `docs/bars.md`, built-ins only.
+const QUICK_ACTIONS_RECIPE: &str = r#"
+[bar.main]
+size = 40
+
+[bar.main.options]
+left = ["workspace"]
+center = ["clock"]
+right = ["drawer_toggle"]
+
+[bar.drawer]
+module = "quick_actions"
+edge = "right"
+size = "auto"
+margin = { top = 48, right = 8, bottom = 8, left = 0 }
+layer = "overlay"
+exclusive = false
+visible = false
+dismiss = ["click_outside"]
+
+[bar.drawer.animation]
+kind = "slide_fade"
+duration_ms = 180
+easing = "ease_out"
+"#;
+
+#[test]
+fn test_config_check_accepts_the_quick_actions_recipe() {
+    let home = new_home();
+    let config = home.join("config/cranky");
+    std::fs::create_dir_all(&config).unwrap();
+    std::fs::write(config.join("config.toml"), QUICK_ACTIONS_RECIPE).unwrap();
+    let documented = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/bars.md"));
+
+    let output = cranky_in(&home, &["config", "check"]);
+    std::fs::remove_dir_all(&home).unwrap();
+
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(
+        documented.contains(QUICK_ACTIONS_RECIPE.trim()),
+        "the recipe moved"
+    );
+}

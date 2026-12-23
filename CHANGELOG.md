@@ -10,6 +10,8 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Added
 
+- A built-in quick-actions panel: the `quick_actions` module, the root of a drawer bar, with media, volume, brightness, system and calendar sections picked and ordered by `sections`, and the `drawer_toggle` widget that opens it (`bar`, default `"drawer"`, and `icon`). `docs/bars.md` has the recipe. A `modules/drawer_toggle.*` copied from `examples/drawer` still overrides the built-in and ignores `bar` (#305).
+- `config.bars`, the names of the configured bars, for Lua and Rhai scripts (#305).
 - `signals.audio`: the default audio output and input (`available`, `sink`, `source`, each device with `name`, `description`, `volume` and `muted`) from a `PulseAudio` or `pipewire-pulse` server on a local socket, followed without polling and only while a module subscribes to `audio`. The Arch packages gain the optional dependency `pulse-native-provider` (#301).
 - `sys.audio.set_volume`, `step_volume`, `set_mute` and `toggle_mute` in Lua and Rhai change the default output (`"sink"`) or input (`"source"`) of a module that subscribes to `audio` (#517).
 - The `calendar` widget takes `week_numbers` (`false`), a column of ISO 8601 week numbers, and `size` (`"compact"` or `"full"`); `full` has larger cells and type and a `Today` button (#303).
@@ -27,6 +29,10 @@ Entries are written by hand and list only what a user or a script author sees; a
 ### Removed
 
 - **Breaking:** the popup's `embed` key, deprecated in 0.20.0, is no longer read: `[popup]`, `[bar.<name>.popup]` or the popup of a rule that sets it fails the load with an error naming the table (`bar.main.rule[0].popup.embed`), and `cranky config check` reports one problem per table. Use `paint`; `cranky config migrate` rewrites it (#519).
+
+### Fixed
+
+- The brightness service no longer spins a CPU core, and starves the rest of the bar, on a machine with a backlight: reading the backlight's level file woke it to read the file again (#305).
 
 ## [0.20.0] - 2026-12-22
 

@@ -198,6 +198,34 @@ const MODULES: &[(&str, &str)] = &[
             "/../../../assets/widgets/volume.rhai"
         )),
     ),
+    (
+        "drawer_toggle.lua",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/widgets/drawer_toggle.lua"
+        )),
+    ),
+    (
+        "drawer_toggle.rhai",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/widgets/drawer_toggle.rhai"
+        )),
+    ),
+    (
+        "quick_actions.lua",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/widgets/quick_actions.lua"
+        )),
+    ),
+    (
+        "quick_actions.rhai",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/widgets/quick_actions.rhai"
+        )),
+    ),
 ];
 
 /// The source of the builtin module script `<name>.<extension>`, if the binary embeds one.
@@ -220,7 +248,7 @@ mod tests {
     use super::*;
 
     /// Every builtin module.
-    const NAMES: [&str; 14] = [
+    const NAMES: [&str; 16] = [
         "bar",
         "clock",
         "calendar",
@@ -235,6 +263,8 @@ mod tests {
         "battery",
         "brightness",
         "volume",
+        "drawer_toggle",
+        "quick_actions",
     ];
 
     #[test]

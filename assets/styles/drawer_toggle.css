@@ -1,0 +1,26 @@
+/* The button of a drawer, filled with the accent colour while the drawer shows. */
+.toggle {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+}
+
+.toggle:hover {
+    background-color: var(--surface-hover);
+}
+
+.toggle.pressed {
+    background-color: var(--accent);
+}
+
+.icon {
+    color: var(--fg);
+    font-size: 16px;
+}
+
+.icon.pressed {
+    color: var(--bg);
+}

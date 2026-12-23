@@ -22,6 +22,11 @@ pub(super) fn setup_config_tables(
         .set("root", root_config_table)
         .map_err(|error| script_error(&error))?;
 
+    let bar_names = bar_names_table(lua, full_config).map_err(|error| script_error(&error))?;
+    config_table
+        .set("bars", bar_names)
+        .map_err(|error| script_error(&error))?;
+
     let options_lua = to_lua(lua, config.options()).map_err(|error| {
         ModuleInitError::ConfigError(format!("Failed to convert config to Lua: {error}"))
     })?;
@@ -48,6 +53,11 @@ fn config_table(lua: &Lua, globals: &mlua::Table) -> mlua::Result<mlua::Table> {
     let table = lua.create_table()?;
     globals.set("config", table.clone())?;
     Ok(table)
+}
+
+/// The `config.bars` list: the names of the configured bars, sorted.
+fn bar_names_table(lua: &Lua, config: &cranky_config::domain::Config) -> mlua::Result<mlua::Table> {
+    lua.create_sequence_from(config.bars().iter().map(|bar| bar.name().as_str()))
 }
 
 /// The `config.root` table: the running bar's script name and height.

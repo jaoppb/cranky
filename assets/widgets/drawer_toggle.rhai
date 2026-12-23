@@ -1,0 +1,50 @@
+// A button that shows and hides a drawer: a bar, most often one with `visible = false`. It is
+// painted pressed while that bar shows on the button's output.
+let target = "drawer";
+let icon = "󰒓";
+// Whether `target` names a configured bar.
+let known = false;
+let bars = #{};
+
+// The option `name` when it is a string; otherwise `kept`, with a warning.
+fn text_option(sys, options, name, kept) {
+    if !(name in options) { return kept; }
+    let value = options[name];
+    if type_of(value) == "string" { return value; }
+    sys.log.warn("drawer_toggle: option " + name + " = " + value.to_string() + " is not a string; keeping " + kept);
+    kept
+}
+
+fn init() {
+    let options = if "options" in config { config.options } else if "module" in config { config["module"] } else { config };
+    target = text_option(sys, options, "bar", target);
+    icon = text_option(sys, options, "icon", icon);
+    known = "bars" in config && target in config.bars;
+    if !known {
+        sys.log.warn("drawer_toggle: no bar called " + target + " is configured");
+    }
+}
+
+fn metadata() {
+    #{
+        subscriptions: ["bars"],
+        styles: ["drawer_toggle"]
+    }
+}
+
+fn refresh() {
+    bars = if "bars" in signals && signals.bars != () { signals.bars } else { #{} };
+}
+
+fn render(monitor) {
+    if !known {
+        return ui.flex(#{ class: "root", children: [] });
+    }
+    let output = monitor.name;
+    let pressed = target in bars && output in bars[target] && bars[target][output].visible;
+    ui.flex(#{
+        class: if pressed { "toggle pressed" } else { "toggle" },
+        on_click: #{ left: ui.action.bar("toggle", target) },
+        children: [ui.text(#{ class: if pressed { "icon pressed" } else { "icon" }, text: icon })]
+    })
+}

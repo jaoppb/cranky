@@ -15,6 +15,7 @@ pub(super) fn setup_config_maps(
     full_config: &cranky_config::domain::Config,
 ) -> Result<(), ModuleInitError> {
     let root_map = root_config_map(full_config.bars().running());
+    let bar_names = bar_names_array(full_config);
     let options_rhai = options_map(script, config)?;
 
     let scope = script.scope_mut();
@@ -22,6 +23,7 @@ pub(super) fn setup_config_maps(
     config_map.insert("module".into(), Dynamic::from(options_rhai.clone()));
     config_map.insert("options".into(), Dynamic::from(options_rhai));
     config_map.insert("root".into(), Dynamic::from(root_map));
+    config_map.insert("bars".into(), Dynamic::from(bar_names));
 
     scope.set_value("config", config_map.clone());
 
@@ -31,6 +33,15 @@ pub(super) fn setup_config_maps(
     }
 
     Ok(())
+}
+
+/// The `config.bars` array: the names of the configured bars, sorted.
+fn bar_names_array(config: &cranky_config::domain::Config) -> rhai::Array {
+    config
+        .bars()
+        .iter()
+        .map(|bar| Dynamic::from(bar.name().as_str().to_string()))
+        .collect()
 }
 
 /// The `config.root` map: the running bar's script name and height.

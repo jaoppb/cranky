@@ -318,3 +318,24 @@ fn loading_a_module_logs_the_sheets_it_depends_on() {
     );
     assert!(logs.contains(&expected), "{logs}");
 }
+
+#[test]
+fn test_the_options_of_an_embed_beat_the_bars_own_options_for_that_module() {
+    let config = config_from(
+        "[bar.drawer]\n[bar.drawer.modules.calendar]\nsize = \"compact\"\nweek_numbers = true\n",
+    );
+    let call = ModuleOptions::new(std::collections::HashMap::from([(
+        "size".to_string(),
+        cranky_primitives::DynamicValue::String("full".to_string()),
+    )]));
+    let scope = BarScope::new(&config, config.bars().running());
+
+    let module = scope.module(&ModuleName::new("calendar"), &call);
+
+    let size = module
+        .options()
+        .get("size")
+        .and_then(|value| value.as_str());
+    assert_eq!(size, Some("full"));
+    assert!(module.options().get("week_numbers").is_some());
+}

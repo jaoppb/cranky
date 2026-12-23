@@ -182,6 +182,8 @@ The command acts on a running bar, at once. A hidden bar unmaps and gives its sp
 
 **`bar`** is a global in Lua and Rhai that tells a module where it is placed: `bar.name`, `bar.edge`, `bar.orientation` (`"horizontal"` or `"vertical"`) and `bar.size` (the thickness in pixels; `0` for `size = "auto"` until measured). On a monitor where a rule changes the edge, the module sees the bar as that rule resolves it.
 
+**`config.bars`** is a read-only list (Lua) or array (Rhai) of the names of the configured `[bar.*]` tables, sorted, hidden bars and bars no output shows included; it is `["main"]` when none is configured. A module can check a bar name against it in `init`, before `signals.bars` has arrived.
+
 **`ui.action.bar(verb, name [, opts])`** is a click action; **`sys.bar(verb, name [, opts])`** does the same from code (a handler, a `refresh`). `verb` is `"show"`, `"hide"` or `"toggle"`. `opts.monitor` is an output name, a list of names or `"all"`; without it a click acts on the monitor clicked and `sys.bar` on the focused one. A name the config lacks shows up as an error of the module that sent it.
 
 ```lua
@@ -375,6 +377,54 @@ Escape hides it again. Add `--instance <name>` or set `CRANKY_INSTANCE` if you r
 ### A quick-settings drawer
 
 `examples/drawer/` has a full worked drawer in Lua and in Rhai: a button in the top bar toggles an overlay bar on the right edge with `ui.action.bar` and `signals.bars`, The drawer leaves the keyboard with the focused window (no `keyboard` key, `dismiss = ["click_outside"]`), and a click on the desktop, its close button or the same button closes it, while the top bar keeps its clicks. Copy one of its two directories into your config directory; its README lists what each part shows.
+
+### Quick-actions panel
+
+The built-in `quick_actions` module is a ready-made panel for a drawer, and the built-in `drawer_toggle` widget opens it from a bar, so nothing is copied:
+
+```toml
+[bar.main]
+size = 40
+
+[bar.main.options]
+left = ["workspace"]
+center = ["clock"]
+right = ["drawer_toggle"]
+
+[bar.drawer]
+module = "quick_actions"
+edge = "right"
+size = "auto"
+margin = { top = 48, right = 8, bottom = 8, left = 0 }
+layer = "overlay"
+exclusive = false
+visible = false
+dismiss = ["click_outside"]
+
+[bar.drawer.animation]
+kind = "slide_fade"
+duration_ms = 180
+easing = "ease_out"
+```
+
+The panel is 360 px wide and lists its sections from top to bottom. `sections` picks them and their order; this is the default:
+
+```toml
+[modules.quick_actions]
+sections = ["media", "volume", "brightness", "system", "calendar"]
+```
+
+| Section | What it shows | Hidden when |
+| --- | --- | --- |
+| `media` | the `mpris_card` of the player | no MPRIS player is running |
+| `volume` | a slider for the default output; a click on its icon mutes | no audio server or no output |
+| `brightness` | a slider for the backlight of the monitor the panel is on | that monitor has none |
+| `system` | the `metrics_card`, with the rows `[metrics]` enables | never |
+| `calendar` | the `calendar` with `size = "full"` | never |
+
+A section left out of `sections` is not followed: its service is not started for the panel. An unknown name or a repeated one is skipped with a warning, and a value that is not a list shows the default sections. To add a section of your own, eject the script (`cranky module eject quick_actions`) and edit it.
+
+`[modules.drawer_toggle]` takes `bar`, the bar it toggles (`"drawer"`), and `icon`. A `bar` that names no configured bar logs a warning and draws nothing. **If you copied `examples/drawer`**, your own `modules/drawer_toggle.lua` or `.rhai` keeps overriding the built-in, and it ignores `bar` and `icon`: delete or rename it to use the built-in.
 
 ## Migrating from `[root]`
 
