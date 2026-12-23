@@ -1,6 +1,9 @@
 // The quick-actions panel, the root of a drawer bar: a column of the sections the `sections`
 // option lists. A section whose source is missing (no player, no audio output, no backlight on
 // this output) is left out of the tree.
+import "icons" as icons;
+import "sliders" as sliders;
+
 let sections = ["media", "volume", "brightness", "system", "calendar"];
 let players = #{};
 let audio = ();
@@ -45,7 +48,7 @@ fn metadata() {
     }
     #{
         subscriptions: subscriptions,
-        styles: ["quick_actions"]
+        styles: ["card", "slider", "quick_actions"]
     }
 }
 
@@ -78,46 +81,34 @@ fn card(ui, class, children) {
     ui.flex(#{ class: class, children: children })
 }
 
-fn slider(ui, value, min, on_change) {
-    ui.slider(value, #{ class: "slider", min: min, max: 100, step: 1, on_change: on_change })
-}
-
-fn volume_icon(sink) {
-    if sink.muted { return "󰖁"; }
-    let level = if sink.volume > 100 { 100 } else { sink.volume };
-    if level <= 33 { "󰕿" } else if level <= 66 { "󰖀" } else { "󰕾" }
-}
-
 fn media_section(ui, players) {
     if players.len() == 0 { return (); }
     card(ui, "card", [embed(ui, "mpris_card", #{})])
 }
 
 // An icon, a slider and the value as text.
-fn volume_section(ui, audio) {
+fn volume_section(ui, sys, audio) {
     if audio == () || !audio.available || audio.sink == () { return (); }
     let sink = audio.sink;
     let muted = if sink.muted { " muted" } else { "" };
     let thumb = if sink.volume > 100 { 100 } else { sink.volume };
-    card(ui, "card row", [
-        ui.text(#{ class: "icon" + muted, text: volume_icon(sink), on_click: #{ left: ui.action.script_call("mute_clicked") } }),
-        slider(ui, thumb, 0, ui.action.script_call("volume_changed")),
+    sliders::slider_row(
+        ui,
+        ui.text(#{ class: "icon" + muted, text: icons::volume(sys, "sink", sink.muted, sink.volume), on_click: #{ left: ui.action.script_call("mute_clicked") } }),
+        sliders::slider(ui, thumb, 0, ui.action.script_call("volume_changed")),
         ui.text(#{ class: "value" + muted, text: sink.volume.to_string() + "%" })
-    ])
+    )
 }
 
-fn brightness_section(ui, brightness, output) {
+fn brightness_section(ui, sys, brightness, output) {
     if !(output in brightness) { return (); }
     let percent = brightness[output].percent;
-    // One icon for the dim, the middle and the bright third of the backlight.
-    let icons = ["󰃞", "󰃟", "󰃠"];
-    let index = percent * 3 / 100;
-    if index > 2 { index = 2; }
-    card(ui, "card row", [
-        ui.text(#{ class: "icon", text: icons[index] }),
-        slider(ui, percent, 1, ui.action.script_call("brightness_changed", output)),
+    sliders::slider_row(
+        ui,
+        ui.text(#{ class: "icon", text: icons::brightness(sys, percent) }),
+        sliders::slider(ui, percent, 1, ui.action.script_call("brightness_changed", output)),
         ui.text(#{ class: "value", text: percent.to_string() + "%" })
-    ])
+    )
 }
 
 fn render(monitor) {
@@ -125,8 +116,8 @@ fn render(monitor) {
     for name in sections {
         let section = switch name {
             "media" => media_section(ui, players),
-            "volume" => volume_section(ui, audio),
-            "brightness" => brightness_section(ui, brightness, monitor.id),
+            "volume" => volume_section(ui, sys, audio),
+            "brightness" => brightness_section(ui, sys, brightness, monitor.id),
             "system" => card(ui, "frame", [embed(ui, "metrics_card", #{})]),
             "calendar" => card(ui, "frame", [embed(ui, "calendar", #{ size: "full" })]),
             _ => (),

@@ -286,6 +286,8 @@ mod quick_actions_widget_tests;
 #[cfg(test)]
 mod resolution_tests;
 #[cfg(test)]
+mod shared_library_tests;
+#[cfg(test)]
 mod stats_tests;
 #[cfg(test)]
 mod systray_widget_tests;

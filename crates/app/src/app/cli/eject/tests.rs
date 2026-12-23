@@ -433,7 +433,10 @@ fn test_lib_eject_all_writes_every_library_in_lua_by_default() {
 
     eject(&home, &["lib", "eject", "--all"]).unwrap();
 
-    assert_eq!(names_in(&lib_dir(&home)), ["options.lua"]);
+    assert_eq!(
+        names_in(&lib_dir(&home)),
+        ["icons.lua", "options.lua", "sliders.lua"]
+    );
 }
 
 #[test]
@@ -444,7 +447,7 @@ fn test_lib_eject_of_an_unknown_name_lists_the_valid_ones_and_writes_nothing() {
 
     assert_eq!(
         error.to_string(),
-        "Unknown library nope; valid names: options"
+        "Unknown library nope; valid names: icons, options, sliders"
     );
     assert!(!lib_dir(&home).exists());
 }

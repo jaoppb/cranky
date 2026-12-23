@@ -11,14 +11,10 @@
     border-radius: 8px;
 }
 
-/* The media card and the slider rows; the system and calendar sections draw their own box. */
+/* The media card and the slider rows, over `card.css`; the system and calendar sections draw
+   their own box. */
 .card {
-    display: flex;
     justify-content: center;
-    padding: 8px 12px;
-    background-color: var(--surface-card);
-    border: 1px solid var(--surface-hover);
-    border-radius: 6px;
 }
 
 .frame {
@@ -26,45 +22,7 @@
     justify-content: center;
 }
 
-.row {
-    align-items: center;
-    gap: 10px;
-}
-
 text {
     color: var(--fg);
     font-size: 14px;
-}
-
-.icon {
-    width: 20px;
-    color: var(--accent);
-    font-size: 16px;
-    text-align: center;
-}
-
-.value {
-    width: 44px;
-    font-size: 12px;
-    text-align: right;
-}
-
-.icon.muted,
-.value.muted {
-    color: var(--muted);
-}
-
-.slider {
-    flex-grow: 1;
-    height: 6px;
-    border-radius: 3px;
-    background-color: var(--outline);
-    accent-color: var(--accent);
-}
-
-.slider::handle {
-    width: 12px;
-    height: 12px;
-    border-radius: 6px;
-    background-color: var(--fg);
 }

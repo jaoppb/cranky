@@ -24,8 +24,12 @@ impl crate::ports::LibrarySourcePort for ShippedLibraries {
             };
         }
         let source = match (name, extension) {
+            ("icons", "lua") => library!("icons.lua"),
+            ("icons", "rhai") => library!("icons.rhai"),
             ("options", "lua") => library!("options.lua"),
             ("options", "rhai") => library!("options.rhai"),
+            ("sliders", "lua") => library!("sliders.lua"),
+            ("sliders", "rhai") => library!("sliders.rhai"),
             _ => return None,
         };
         Some(source.to_string())

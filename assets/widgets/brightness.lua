@@ -1,4 +1,5 @@
 local option_text = require("options")
+local icons = require("icons")
 local step = 5
 local show_percentage = true
 local brightness = {}
@@ -7,9 +8,6 @@ local brightness = {}
 -- scrolled towards the next one (positive is brighter).
 local NOTCH = 15
 local scroll_sums = {}
-
--- One icon for the dim, the middle and the bright third of the range.
-local LEVEL_ICONS = { "󰃞", "󰃟", "󰃠" }
 
 function init()
 	local options = config.module or config.options or {}
@@ -98,10 +96,6 @@ function popup_slider(ctx, name)
 	sys.brightness.set(name, ctx.value)
 end
 
-local function icon_for(info)
-	return sys.format.level(info.percent, LEVEL_ICONS)
-end
-
 local function percent_text(value)
 	return value .. "%"
 end
@@ -142,7 +136,7 @@ function render(monitor)
 		return ui.flex({ class = "container" })
 	end
 
-	local children = { ui.text({ class = "icon", text = icon_for(info) }) }
+	local children = { ui.text({ class = "icon", text = icons.brightness(info.percent) }) }
 	if show_percentage and bar.orientation ~= "vertical" then
 		table.insert(children, ui.text({ class = "label", text = percent_text(info.percent) }))
 	end

@@ -1,13 +1,13 @@
 -- The quick-actions panel, the root of a drawer bar: a column of the sections the `sections`
 -- option lists. A section whose source is missing (no player, no audio output, no backlight on
 -- this output) is left out of the tree.
+local icons = require("icons")
+local sliders = require("sliders")
 local DEFAULT_SECTIONS = { "media", "volume", "brightness", "system", "calendar" }
 -- The signal each section that can hide needs; the others show always.
 local SECTION_SIGNALS = { media = "mpris", volume = "audio", brightness = "brightness" }
 -- Names the embeds, so their call options hold whatever the bar configures for these modules.
 local INSTANCE = "quick_actions"
--- One icon for the dim, the middle and the bright third of the backlight.
-local BRIGHTNESS_ICONS = { "󰃞", "󰃟", "󰃠" }
 
 local sections = DEFAULT_SECTIONS
 local players = {}
@@ -66,7 +66,7 @@ function metadata()
 	end
 	return {
 		subscriptions = subscriptions,
-		styles = { "quick_actions" },
+		styles = { "card", "slider", "quick_actions" },
 	}
 end
 
@@ -96,28 +96,6 @@ local function card(class, children)
 	return ui.flex({ class = class, children = children })
 end
 
--- An icon, a slider and the value as text.
-local function slider_row(icon, slider, value)
-	return card("card row", { icon, slider, value })
-end
-
-local function slider(value, min, on_change)
-	return ui.slider(value, { class = "slider", min = min, max = 100, step = 1, on_change = on_change })
-end
-
-local function volume_icon(sink)
-	if sink.muted then
-		return "󰖁"
-	end
-	local level = math.min(sink.volume, 100)
-	if level <= 33 then
-		return "󰕿"
-	elseif level <= 66 then
-		return "󰖀"
-	end
-	return "󰕾"
-end
-
 local builders = {}
 
 function builders.media()
@@ -133,9 +111,9 @@ function builders.volume()
 		return nil
 	end
 	local muted = sink.muted and " muted" or ""
-	return slider_row(
-		ui.text({ class = "icon" .. muted, text = volume_icon(sink), on_click = { left = ui.action.call("mute_clicked") } }),
-		slider(math.min(sink.volume, 100), 0, ui.action.call("volume_changed")),
+	return sliders.slider_row(
+		ui.text({ class = "icon" .. muted, text = icons.volume("sink", sink.muted, sink.volume), on_click = { left = ui.action.call("mute_clicked") } }),
+		sliders.slider(math.min(sink.volume, 100), 0, ui.action.call("volume_changed")),
 		ui.text({ class = "value" .. muted, text = sink.volume .. "%" })
 	)
 end
@@ -145,10 +123,9 @@ function builders.brightness(monitor)
 	if not info then
 		return nil
 	end
-	local index = math.min(3, math.floor(info.percent * 3 / 100) + 1)
-	return slider_row(
-		ui.text({ class = "icon", text = BRIGHTNESS_ICONS[index] }),
-		slider(info.percent, 1, ui.action.call("brightness_changed", monitor.id)),
+	return sliders.slider_row(
+		ui.text({ class = "icon", text = icons.brightness(info.percent) }),
+		sliders.slider(info.percent, 1, ui.action.call("brightness_changed", monitor.id)),
 		ui.text({ class = "value", text = info.percent .. "%" })
 	)
 end

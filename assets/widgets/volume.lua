@@ -1,4 +1,5 @@
 local option_text = require("options")
+local icons = require("icons")
 local device = "sink"
 local step = 5
 local show_percentage = true
@@ -8,13 +9,6 @@ local audio = {}
 -- scrolled towards the next one (positive is louder).
 local NOTCH = 15
 local scroll_sums = {}
-
--- The muted icon of each device, and the ones for the quiet, the middle and the loud third of
--- the range; a microphone has one icon at any level.
-local ICONS = {
-	sink = { muted = "󰖁", levels = { "󰕿", "󰖀", "󰕾" } },
-	source = { muted = "󰍭", levels = { "󰍬", "󰍬", "󰍬" } },
-}
 
 local function warn_option(name, value, wanted, kept)
 	sys.log.warn(option_text.rejected("volume", name, value, wanted, kept))
@@ -95,14 +89,6 @@ function scrolled(ctx)
 	scroll_sums[key] = sum
 end
 
-local function icon_for(info)
-	local icons = ICONS[device]
-	if info.muted then
-		return icons.muted
-	end
-	return sys.format.level(info.volume, icons.levels)
-end
-
 local function percent_text(value)
 	return value .. "%"
 end
@@ -131,7 +117,7 @@ function render(monitor)
 		return ui.flex({ class = "container" })
 	end
 
-	local children = { ui.text({ class = class_of("icon", info), text = icon_for(info) }) }
+	local children = { ui.text({ class = class_of("icon", info), text = icons.volume(device, info.muted, info.volume) }) }
 	-- A vertical bar is too narrow for the percentage and the `-` and `+` areas.
 	if bar.orientation ~= "vertical" then
 		if show_percentage then

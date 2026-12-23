@@ -3,6 +3,20 @@
 /// Every builtin library as `(file name, source)`: each in Lua and in Rhai.
 const LIBS: &[(&str, &str)] = &[
     (
+        "icons.lua",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/lib/icons.lua"
+        )),
+    ),
+    (
+        "icons.rhai",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/lib/icons.rhai"
+        )),
+    ),
+    (
         "options.lua",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -14,6 +28,20 @@ const LIBS: &[(&str, &str)] = &[
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../../assets/lib/options.rhai"
+        )),
+    ),
+    (
+        "sliders.lua",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/lib/sliders.lua"
+        )),
+    ),
+    (
+        "sliders.rhai",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/lib/sliders.rhai"
         )),
     ),
 ];
@@ -39,8 +67,11 @@ mod tests {
     #[test]
     fn test_every_listed_library_has_a_source_in_both_engines() {
         for extension in ["lua", "rhai"] {
-            let found = source("options", extension).unwrap_or_default();
-            assert!(!found.is_empty(), "options.{extension}");
+            let empty: Vec<&str> = ["icons", "options", "sliders"]
+                .into_iter()
+                .filter(|name| source(name, extension).unwrap_or_default().is_empty())
+                .collect();
+            assert!(empty.is_empty(), "{extension}: {empty:?}");
         }
         assert!(file_names().all(|file_name| {
             let (name, extension) = file_name.split_once('.').unwrap_or_default();
