@@ -98,8 +98,7 @@ function popup_slider(ctx, name)
 end
 
 local function icon_for(info)
-	local index = math.min(3, math.floor(info.percent * 3 / 100) + 1)
-	return LEVEL_ICONS[index]
+	return sys.format.level(info.percent, LEVEL_ICONS)
 end
 
 local function percent_text(value)

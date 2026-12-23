@@ -99,8 +99,7 @@ local function icon_for(info)
 	if info.muted then
 		return icons.muted
 	end
-	local index = math.min(3, math.floor(math.min(info.volume, 100) * 3 / 100) + 1)
-	return icons.levels[index]
+	return sys.format.level(info.volume, icons.levels)
 end
 
 local function percent_text(value)

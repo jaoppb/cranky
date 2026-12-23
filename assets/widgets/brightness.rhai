@@ -95,11 +95,9 @@ fn popup_slider(ctx, name) {
 }
 
 // One icon for the dim, the middle and the bright third of the range.
-fn icon_for(info) {
+fn icon_for(sys, info) {
     let level_icons = ["󰃞", "󰃟", "󰃠"];
-    let index = info.percent * 3 / 100;
-    if index > 2 { index = 2; }
-    level_icons[index]
+    sys.format.level(info.percent, level_icons)
 }
 
 fn percent_text(value) {
@@ -145,7 +143,7 @@ fn render(monitor) {
     let info = brightness[key];
 
     let vertical = bar.orientation == "vertical";
-    let children = [ui.text(#{ class: "icon", text: icon_for(info) })];
+    let children = [ui.text(#{ class: "icon", text: icon_for(sys, info) })];
     if show_percentage && !vertical {
         children.push(ui.text(#{ class: "label", text: percent_text(info.percent) }));
     }
