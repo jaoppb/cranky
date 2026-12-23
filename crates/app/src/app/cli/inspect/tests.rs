@@ -418,3 +418,36 @@ fn test_the_style_list_does_not_report_a_resolution() {
 
     assert!(document.get("resolution").is_none(), "{document}");
 }
+
+/// The engine and origin of every `lib list` entry called `name`.
+fn libraries_called(document: &Value, name: &str) -> Vec<(Value, Value)> {
+    document["libs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entry| entry["name"] == name)
+        .map(|entry| (entry["engine"].clone(), entry["origin"].clone()))
+        .collect()
+}
+
+#[test]
+fn test_lib_list_has_one_row_per_library_and_engine_with_the_copy_that_wins() {
+    let home = TestHome::new("inspect-libs");
+    let embedded = json(&home, &[], Inspect::LibList(Format::Json));
+    let builtin = |engine: &str| (Value::from(engine), Value::from("embedded"));
+    assert_eq!(
+        libraries_called(&embedded, "options"),
+        [builtin("lua"), builtin("rhai")]
+    );
+
+    write(&home.config_dir().lib_dir().join("options.rhai"), "// mine");
+    let overridden = json(&home, &[], Inspect::LibList(Format::Json));
+
+    assert_eq!(
+        libraries_called(&overridden, "options"),
+        [builtin("lua"), (Value::from("rhai"), Value::from("user"))]
+    );
+    let table = run(&home, &[], Inspect::LibList(Format::Text));
+    let header: Vec<&str> = table.lines().next().unwrap().split_whitespace().collect();
+    assert_eq!(header, ["NAME", "ENGINE", "ORIGIN", "PATH"]);
+}

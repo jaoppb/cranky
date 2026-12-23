@@ -14,18 +14,30 @@ const TARGET: &str = "target";
 /// `module eject <name>... | --all [--engine lua|rhai] [--with-style] [--force]`.
 pub(in crate::app::cli) fn module_command() -> ClapCommand {
     selecting("Copies builtin modules into the config directory", "module")
-        .arg(
-            Arg::new(ENGINE)
-                .long(ENGINE)
-                .value_name("ENGINE")
-                .value_parser(PossibleValuesParser::new(["lua", "rhai"]))
-                .default_value("lua")
-                .help("The script flavour to copy"),
-        )
+        .arg(engine_arg())
         .arg(flag(
             WITH_STYLE,
             "Also copy the style sheet of the same name",
         ))
+}
+
+/// `lib eject <name>... | --all [--engine lua|rhai] [--force]`.
+pub(in crate::app::cli) fn lib_command() -> ClapCommand {
+    selecting(
+        "Copies builtin script libraries into the config directory",
+        "library",
+    )
+    .arg(engine_arg())
+}
+
+/// `--engine lua|rhai`, Lua by default.
+fn engine_arg() -> Arg {
+    Arg::new(ENGINE)
+        .long(ENGINE)
+        .value_name("ENGINE")
+        .value_parser(PossibleValuesParser::new(["lua", "rhai"]))
+        .default_value("lua")
+        .help("The script flavour to copy")
 }
 
 /// `style eject <name>... | --all [--force]`.
@@ -51,11 +63,17 @@ fn selecting(about: &'static str, kind: &'static str) -> ClapCommand {
             Arg::new(NAME)
                 .value_name("NAME")
                 .num_args(1..)
-                .help(format!("The {kind}s to copy")),
+                .help(format!("The {} to copy", plural(kind))),
         )
         .arg(flag(ALL, format!("Copy every builtin {kind}")))
         .group(ArgGroup::new(TARGET).args([NAME, ALL]).required(true))
         .arg(force())
+}
+
+/// `kind` in the plural.
+fn plural(kind: &str) -> String {
+    kind.strip_suffix('y')
+        .map_or_else(|| format!("{kind}s"), |stem| format!("{stem}ies"))
 }
 
 /// `--force`.
@@ -102,6 +120,15 @@ fn engine(leaf: &ArgMatches) -> Result<Engine, clap::Error> {
 pub(in crate::app::cli) fn parse_style(leaf: &ArgMatches) -> Result<Eject, clap::Error> {
     Ok(Eject::Style {
         selection: selection(leaf)?,
+        overwrite: overwrite(leaf),
+    })
+}
+
+/// The `lib eject` command `leaf` names.
+pub(in crate::app::cli) fn parse_lib(leaf: &ArgMatches) -> Result<Eject, clap::Error> {
+    Ok(Eject::Lib {
+        selection: selection(leaf)?,
+        engine: engine(leaf)?,
         overwrite: overwrite(leaf),
     })
 }

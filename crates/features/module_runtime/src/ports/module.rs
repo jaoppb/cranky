@@ -144,6 +144,11 @@ pub trait AnyModulePort: Send + Sync {
     }
     /// Stylesheets this module's tree is styled with, as declared in its `metadata().styles`.
     fn styles(&self) -> &[cranky_render::styling::domain::StyleSheetName];
+    /// The libraries this module's script asked for with `require` or `import`, found or not,
+    /// those that libraries asked for included; none by default.
+    fn libraries(&self) -> Vec<String> {
+        Vec::new()
+    }
     /// Lets the script update its state from the hub after `changed_signals` fired.
     ///
     /// # Errors

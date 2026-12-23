@@ -59,6 +59,20 @@ fn a_module_sheet_overrides_the_base_sheet() {
     assert_eq!(probe_background(&registry, &["probe"]), Some(BLUE));
 }
 
+/// Of two sheets a module declares, the later one wins for a property both set, which is what
+/// lets a module's own sheet change the shared `card` one.
+#[test]
+fn a_later_module_sheet_overrides_an_earlier_one() {
+    let home = cranky_test_utils::TestHome::new("registry-styles");
+    let sheets = [("first", BASE_RED), ("second", PROBE_BLUE)];
+    let registry = registry_with_user_styles(&home, &sheets);
+    assert_eq!(
+        probe_background(&registry, &["first", "second"]),
+        Some(BLUE)
+    );
+    assert_eq!(probe_background(&registry, &["second", "first"]), Some(RED));
+}
+
 /// Listed after the module's sheet, `base` still yields to it: `base` stays in the base
 /// layer, whatever its place in the list.
 #[test]

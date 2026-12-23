@@ -64,7 +64,7 @@ type ParentLookup = Box<dyn Fn(ModuleId) -> Option<ModuleId> + Send + Sync>;
 /// `load` fails when `load_failure` names a module; `reload_module` fails for
 /// the names in `failing_reloads` and otherwise hands out a fresh sender for
 /// every id `name_to_ids` lists under the name; `modules_using_style` answers
-/// from `style_users`. `calls` keeps every `clear`, `load`, `spawn_all` and
+/// from `style_users` and `modules_using_library` from `library_users`. `calls` keeps every `clear`, `load`, `spawn_all` and
 /// `reload <name>` call, in order.
 pub(super) struct FakeRegistry {
     pub(crate) root_modules: std::collections::BTreeMap<VariantKey, ModuleId>,
@@ -84,6 +84,7 @@ pub(super) struct FakeRegistry {
     pub(crate) load_failure: Option<ModuleName>,
     pub(crate) failing_reloads: HashSet<ModuleName>,
     pub(crate) style_users: HashMap<String, Vec<ModuleName>>,
+    pub(crate) library_users: HashMap<String, Vec<ModuleName>>,
     pub(crate) calls: Arc<Mutex<Vec<String>>>,
     active_signals: HashSet<SignalKind>,
     /// Where a test reports a panicked module task, as the registry's watchers do.
@@ -110,6 +111,7 @@ impl Default for FakeRegistry {
             load_failure: None,
             failing_reloads: HashSet::new(),
             style_users: HashMap::new(),
+            library_users: HashMap::new(),
             calls: Arc::new(Mutex::new(Vec::new())),
             active_signals: HashSet::new(),
             panic_tx,
@@ -253,6 +255,10 @@ impl
             .get(sheet.as_str())
             .cloned()
             .unwrap_or_default()
+    }
+
+    fn modules_using_library(&self, name: &str) -> Vec<ModuleName> {
+        self.library_users.get(name).cloned().unwrap_or_default()
     }
 
     fn clear(&mut self) {

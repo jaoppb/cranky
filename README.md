@@ -66,7 +66,7 @@ The binary will be available at `target/release/cranky`.
 
 ## ⚙️ Configuration
 
-Cranky looks for its configuration file at `config.toml` in its config directory, `$XDG_CONFIG_HOME/cranky`. When `XDG_CONFIG_HOME` is unset, empty or not an absolute path, that is `~/.config/cranky`. The `modules/` and `styles/` folders mentioned below live in the same directory.
+Cranky looks for its configuration file at `config.toml` in its config directory, `$XDG_CONFIG_HOME/cranky`. When `XDG_CONFIG_HOME` is unset, empty or not an absolute path, that is `~/.config/cranky`. The `modules/`, `lib/` and `styles/` folders mentioned below live in the same directory.
 
 ### Command line
 
@@ -74,8 +74,8 @@ Cranky looks for its configuration file at `config.toml` in its config directory
 
 | Option | Variable | Meaning |
 | --- | --- | --- |
-| `--config <path>` | `CRANKY_CONFIG` | The configuration file. The flag wins over the variable, the variable over `config.toml` in the config directory, and that over the default bundled in the binary. A path you name must exist: a missing file stops the start instead of falling back to the bundled default. A relative path is read from the directory you start `cranky` in, and an empty value counts as not given. Only the file changes: `modules/` and `styles/` still come from the config directory, and the file is watched for edits wherever it is. |
-| `--assets-dir <dir>` | `CRANKY_ASSETS_DIR` | Reads the builtin widgets and styles from `<dir>`, laid out like this repository's [`assets/`](assets) (`widgets/` and `styles/`), instead of from the binary, and reloads them when a file in it changes. The flag wins over the variable. The directory must exist, and a missing `widgets/` or `styles/` inside it is fine. A relative path is read from the directory you start `cranky` in, and an empty value counts as not given. Without it, the builtins come from the binary. |
+| `--config <path>` | `CRANKY_CONFIG` | The configuration file. The flag wins over the variable, the variable over `config.toml` in the config directory, and that over the default bundled in the binary. A path you name must exist: a missing file stops the start instead of falling back to the bundled default. A relative path is read from the directory you start `cranky` in, and an empty value counts as not given. Only the file changes: `modules/`, `lib/` and `styles/` still come from the config directory, and the file is watched for edits wherever it is. |
+| `--assets-dir <dir>` | `CRANKY_ASSETS_DIR` | Reads the builtin widgets and styles from `<dir>`, laid out like this repository's [`assets/`](assets) (`widgets/`, `lib/` and `styles/`), instead of from the binary, and reloads them when a file in it changes. The flag wins over the variable. The directory must exist, and a missing `widgets/`, `lib/` or `styles/` inside it is fine. A relative path is read from the directory you start `cranky` in, and an empty value counts as not given. Without it, the builtins come from the binary. |
 | `--instance <name>` | `CRANKY_INSTANCE` | The name of this bar, made of letters, digits, `.`, `_` and `-`; anything else, and `.` or `..` alone, is a usage error (exit code 2). Default: `default`, whatever the session. It names the control socket, and only one bar can run under a name: see [Controlling a running bar](#controlling-a-running-bar). |
 
 #### Seeing what is loaded
@@ -86,6 +86,7 @@ Three read-only commands show which copy of a module or style sheet the bar woul
 | --- | --- |
 | `cranky module list` | Every module (builtin, in your `modules/` folder or in the assets directory) with its engine, where it loads from and the file. |
 | `cranky style list` | The same for style sheets, without the engine. |
+| `cranky lib list` | Every script library, in each language, with where it loads from. |
 | `cranky config paths` | The config file, the config directory, the assets directory and the state directory of the instance (where its logs go), each with the rule that picked it and whether it exists. |
 
 A module is shown once, as the copy the bar loads when no engine is pinned, in the order of `[resolution]` (see below; by default your override first, then the assets directory, then the binary, trying Lua before Rhai in each place), with a module that pins an `engine` in `[modules.<name>]` resolved for that engine. The text table ends with a `resolution:` line and the JSON has a `resolution` object with `order` and `prefer_engine`. The origin is `user`, `assets_dir` or `embedded`, and `path` is `null` for `embedded`. A script that fails to parse is still listed as the winner; the bar skips it at load time.
@@ -209,6 +210,7 @@ To change a builtin, copy it into your config directory and edit the copy; the b
 | --- | --- |
 | `cranky module eject <name>…` | The module script into `modules/`. `--with-style` also writes the style sheet of the same name into `styles/`, `--engine lua\|rhai` picks the flavour (default `lua`), and `--all` ejects every builtin module. |
 | `cranky style eject <name>…` | The style sheet into `styles/`; `--all` ejects every builtin one, `base` included. |
+| `cranky lib eject <name>…` | The script library into `lib/`; `--engine lua\|rhai` picks the flavour (default `lua`) and `--all` ejects every builtin one. |
 | `cranky config eject` | The default `config.toml`, to the file `--config` or the config directory names. |
 
 For example, `cranky module eject clock --with-style` writes `modules/clock.lua` and `styles/clock.css`. The copy is the builtin the bar would run without your override: from `--assets-dir` when given, else from the binary. An existing file is never overwritten unless you pass `--force`, and a refusal or an unknown name (the error lists the valid ones) exits 1 without writing anything.
@@ -249,7 +251,7 @@ function render(monitor)
 end
 ```
 
-The modules in [`assets/widgets/`](assets/widgets) show the rest of the API: `ui` (`flex`, `grid`, `text`, `progress`, `rect`, `image`, `module`, `popup`, `panel` and the click actions), `signals`, `config` and `sys`. Classes are scoped to the module, so `.label` in `hello.css` styles only `hello`.
+The modules in [`assets/widgets/`](assets/widgets) show the rest of the API: `ui` (`flex`, `grid`, `text`, `progress`, `rect`, `image`, `module`, `popup`, `panel` and the click actions), `signals`, `config` and `sys`. Classes are scoped to the module, so `.label` in `hello.css` styles only `hello`. To share code or a style sheet between widgets, see "Sharing code between widgets" in [`docs/widgets.md`](docs/widgets.md).
 
 ## 🧪 Development
 

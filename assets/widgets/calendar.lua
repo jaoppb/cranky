@@ -1,3 +1,4 @@
+local option_text = require("options")
 local first_day_of_week = "sunday"
 local week_numbers = false
 local size = "compact"
@@ -46,10 +47,6 @@ local function day_of_week(y, m, d)
 	return (y + math.floor(y / 4) - math.floor(y / 100) + math.floor(y / 400) + t[m] + d) % 7
 end
 
-local function warn_rejected(name, value, kept)
-	sys.log.warn(string.format("calendar: option %s = %s is not valid; keeping %s", name, tostring(value), tostring(kept)))
-end
-
 -- The option `name` lowercased when it is one of `allowed`; otherwise `kept`, with a warning.
 local function choice(options, name, allowed, kept)
 	local value = options[name]
@@ -60,7 +57,7 @@ local function choice(options, name, allowed, kept)
 	if lowered and allowed[lowered] then
 		return lowered
 	end
-	warn_rejected(name, value, kept)
+	sys.log.warn(option_text.rejected("calendar", name, value, "valid", kept))
 	return kept
 end
 
@@ -71,7 +68,7 @@ function init()
 	if type(options.week_numbers) == "boolean" then
 		week_numbers = options.week_numbers
 	elseif options.week_numbers ~= nil then
-		warn_rejected("week_numbers", options.week_numbers, week_numbers)
+		sys.log.warn(option_text.rejected("calendar", "week_numbers", options.week_numbers, "valid", week_numbers))
 	end
 	weekdays_node = nil
 	cell_cache = {}

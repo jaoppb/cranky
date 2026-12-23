@@ -1,7 +1,7 @@
 //! The lookup order itself: user directory, assets directory, then the binary.
 
 use super::{Asset, AssetOrigin};
-use cranky_embedded::{modules, styles};
+use cranky_embedded::{libs, modules, styles};
 use cranky_env::domain::AppEnvironment;
 use std::path::{Path, PathBuf};
 
@@ -117,6 +117,37 @@ pub fn builtin_stylesheet(env: &AppEnvironment, name: &str) -> Option<Asset> {
     [Layer::AssetsDir, Layer::Embedded]
         .into_iter()
         .find_map(|layer| style_in(layer, env, name))
+}
+
+/// The library `<name>.<extension>` from the first place that has it.
+#[must_use]
+pub fn library(env: &AppEnvironment, name: &str, extension: &str) -> Option<Asset> {
+    LAYERS
+        .into_iter()
+        .find_map(|layer| library_in(layer, env, (name, extension)))
+}
+
+/// The builtin library `(name, extension)`: the copy the bar runs when the user has not
+/// overridden it, from the assets directory or else the binary.
+#[must_use]
+pub fn builtin_library(env: &AppEnvironment, name: &str, extension: &str) -> Option<Asset> {
+    [Layer::AssetsDir, Layer::Embedded]
+        .into_iter()
+        .find_map(|layer| library_in(layer, env, (name, extension)))
+}
+
+/// The library `(name, extension)` in `layer`, if it has one.
+fn library_in(
+    layer: Layer,
+    env: &AppEnvironment,
+    (name, extension): (&str, &str),
+) -> Option<Asset> {
+    let file = format!("{name}.{extension}");
+    match layer {
+        Layer::User => read(&env.config_dir().lib_dir(), &file, AssetOrigin::User),
+        Layer::AssetsDir => read(&env.assets_dir()?.lib_dir(), &file, AssetOrigin::AssetsDir),
+        Layer::Embedded => libs::source(name, extension).map(embedded),
+    }
 }
 
 /// The script `(name, extension)` in `layer`, if it has one.

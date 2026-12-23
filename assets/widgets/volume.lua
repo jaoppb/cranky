@@ -1,3 +1,4 @@
+local option_text = require("options")
 local device = "sink"
 local step = 5
 local show_percentage = true
@@ -16,7 +17,7 @@ local ICONS = {
 }
 
 local function warn_option(name, value, wanted, kept)
-	sys.log.warn(string.format("volume: option %s = %s is not %s; keeping %s", name, tostring(value), wanted, tostring(kept)))
+	sys.log.warn(option_text.rejected("volume", name, value, wanted, kept))
 end
 
 function init()
@@ -99,8 +100,7 @@ local function icon_for(info)
 	if info.muted then
 		return icons.muted
 	end
-	local index = math.min(3, math.floor(math.min(info.volume, 100) * 3 / 100) + 1)
-	return icons.levels[index]
+	return sys.format.level(info.volume, icons.levels)
 end
 
 local function percent_text(value)

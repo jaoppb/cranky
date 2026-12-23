@@ -120,6 +120,12 @@ fn skips_shown(engine: &dyn ScriptEnginePort, source: &str) -> String {
 
 #[test]
 fn both_engines_read_whether_a_player_can_skip_each_way() {
-    assert_eq!(skips_shown(&LuaEngineAdapter, LUA_SKIPS), "true false");
-    assert_eq!(skips_shown(&RhaiEngineAdapter, RHAI_SKIPS), "true false");
+    assert_eq!(
+        skips_shown(&LuaEngineAdapter::default(), LUA_SKIPS),
+        "true false"
+    );
+    assert_eq!(
+        skips_shown(&RhaiEngineAdapter::default(), RHAI_SKIPS),
+        "true false"
+    );
 }

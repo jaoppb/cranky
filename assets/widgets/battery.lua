@@ -1,3 +1,4 @@
+local option_text = require("options")
 local low = 20
 local critical = 10
 local show_percentage = true
@@ -26,7 +27,8 @@ local function percent_option(options, name)
 	if type(value) == "number" and value >= 0 and value <= 100 then
 		return value
 	end
-	sys.log.warn(string.format("battery: option %s = %s is not a number from 0 to 100; keeping %s", name, tostring(value), tostring(name == "low" and low or critical)))
+	local kept = name == "low" and low or critical
+	sys.log.warn(option_text.rejected("battery", name, value, "a number from 0 to 100", kept))
 	return nil
 end
 

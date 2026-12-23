@@ -1,5 +1,6 @@
 -- A button that shows and hides a drawer: a bar, most often one with `visible = false`. It is
 -- painted pressed while that bar shows on the button's output.
+local option_text = require("options")
 local DEFAULT_BAR = "drawer"
 local DEFAULT_ICON = "󰒓"
 
@@ -18,7 +19,7 @@ local function text_option(options, name, kept)
 	if type(value) == "string" then
 		return value
 	end
-	sys.log.warn(string.format("drawer_toggle: option %s = %s is not a string; keeping %s", name, tostring(value), kept))
+	sys.log.warn(option_text.rejected("drawer_toggle", name, value, "a string", kept))
 	return kept
 end
 

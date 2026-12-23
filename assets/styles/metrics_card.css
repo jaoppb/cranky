@@ -1,12 +1,8 @@
 /* The system usage card: one row per metric, a label, a bar and the value. */
+/* The box comes from `card.css`. */
 .card {
-    display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 8px 12px;
-    background-color: var(--surface-card);
-    border: 1px solid var(--surface-hover);
-    border-radius: 6px;
 }
 
 .row {

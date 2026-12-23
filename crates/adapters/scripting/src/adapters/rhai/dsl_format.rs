@@ -1,5 +1,6 @@
 //! `sys.format` for Rhai scripts.
 use crate::adapters::shared::format::{self, FormatError, FormatValue};
+use crate::adapters::shared::level::level;
 use crate::adapters::shared::script_time::ScriptTime;
 use rhai::{Dynamic, Engine, EvalAltResult};
 
@@ -16,14 +17,15 @@ type OneRule = fn(&FormatValue) -> Result<String, FormatError>;
 type TwoRules = fn(&FormatValue, &FormatValue) -> Result<String, FormatError>;
 
 /// Registers `bytes`, `number`, `pad`, `truncate`, `slug` and `time` for the `sys.format` map,
-/// which write a value as text by the rules both engines share; `time` writes the time `time`
-/// holds.
+/// which write a value as text by the rules both engines share (`time` writes the time `time`
+/// holds), and `level`, which picks the item of a list for a value.
 pub(super) fn register_rhai_format(engine: &mut Engine, time: &ScriptTime) {
     register_one(engine, ("bytes", format::bytes));
     register_one(engine, ("slug", format::slug));
     register_two(engine, ("number", format::number));
     register_two(engine, ("pad", format::pad));
     register_truncate(engine);
+    register_level(engine);
     let source = time.clone();
     engine.register_fn(
         "time",
@@ -77,6 +79,30 @@ fn register_truncate(engine: &mut Engine) {
                 .map_err(|error| error.to_string().into())
         },
     );
+}
+
+/// Registers `level`, which returns the item of a list that stands for a value.
+fn register_level(engine: &mut Engine) {
+    engine.register_fn(
+        "level",
+        |target: rhai::Map,
+         value: Dynamic,
+         items: Dynamic|
+         -> Result<Dynamic, Box<EvalAltResult>> {
+            check_namespace("level", &target)?;
+            item_at_level(&format_value(&value), items)
+        },
+    );
+}
+
+/// The item of `items` that stands for `value`; `()` for an empty list.
+fn item_at_level(value: &FormatValue, items: Dynamic) -> Result<Dynamic, Box<EvalAltResult>> {
+    let list = items.into_array().ok();
+    let index = level(value, list.as_ref().map(Vec::len)).map_err(|error| error.to_string())?;
+    let item = list
+        .zip(index)
+        .and_then(|(mut list, index)| (index < list.len()).then(|| list.swap_remove(index)));
+    Ok(item.unwrap_or(Dynamic::UNIT))
 }
 
 /// Fails unless `target` is the `sys.format` map rather than any other map.

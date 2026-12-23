@@ -5,7 +5,9 @@ use notify::Watcher;
 use std::path::Path;
 use thiserror::Error;
 
+mod libraries;
 mod trial;
+use libraries::AssetLibraries;
 pub(super) use trial::Trial;
 
 #[derive(Error, Debug, PartialEq, Eq)]
@@ -32,12 +34,19 @@ pub(super) struct BuiltinModules;
 impl BuiltinModules {
     /// The registered engines, `prefer` first (Lua then Rhai otherwise): the order the loader
     /// tries them when no engine is pinned.
+    /// Their modules import from `libraries`.
     fn registered_engines(
         prefer: PreferredEngine,
+        libraries: AssetLibraries,
     ) -> Vec<Box<dyn cranky_scripting::ports::ScriptEnginePort>> {
+        let libraries = std::sync::Arc::new(libraries);
         let mut engines: Vec<Box<dyn cranky_scripting::ports::ScriptEnginePort>> = vec![
-            Box::new(cranky_scripting::adapters::LuaEngineAdapter),
-            Box::new(cranky_scripting::adapters::RhaiEngineAdapter),
+            Box::new(cranky_scripting::adapters::LuaEngineAdapter::new(
+                libraries.clone(),
+            )),
+            Box::new(cranky_scripting::adapters::RhaiEngineAdapter::new(
+                libraries,
+            )),
         ];
         engines.sort_by_key(|engine| engine.id().as_str() != prefer.as_str());
         engines
@@ -49,7 +58,7 @@ impl BuiltinModules {
         selection: &EngineSelection,
         prefer: PreferredEngine,
     ) -> Vec<String> {
-        Self::registered_engines(prefer)
+        Self::registered_engines(prefer, AssetLibraries::default())
             .iter()
             .filter(|engine| selection.as_explicit().is_none_or(|id| &engine.id() == id))
             .map(|engine| engine.file_extension().as_str().to_owned())
@@ -70,15 +79,16 @@ impl BuiltinModules {
         lookup: (&cranky_env::domain::AppEnvironment, &ResolutionConfig),
     ) -> Result<Box<dyn AnyModulePort>, BuiltinError> {
         let (app_env, resolution) = lookup;
-        let engines = Self::registered_engines(resolution.prefer_engine());
+        let libraries = AssetLibraries::from_env(app_env);
+        let engines = Self::registered_engines(resolution.prefer_engine(), libraries);
         let target_engines = select_engines(&engines, selection, name)?;
 
         load_first_found(app_env, &target_engines, (name, resolution.order()))
             .ok_or_else(|| not_found(name, selection))
     }
 
-    /// Watches the user module directory, and the `widgets/` of the assets directory when there
-    /// is one, for changes and triggers reloads.
+    /// Watches the user module and library directories, and the `widgets/` and `lib/` of the
+    /// assets directory when there is one, for changes and triggers reloads.
     ///
     /// # Errors
     ///
@@ -104,19 +114,24 @@ impl BuiltinModules {
         )
         .map_err(|error| ScriptWatchError(error.to_string()))?;
 
-        let _ = watcher.watch(
-            &app_env.config_dir().modules_dir(),
-            notify::RecursiveMode::NonRecursive,
-        );
-        if let Some(assets_dir) = app_env.assets_dir() {
-            let _ = watcher.watch(
-                &assets_dir.widgets_dir(),
-                notify::RecursiveMode::NonRecursive,
-            );
+        for dir in script_dirs(app_env) {
+            let _ = watcher.watch(&dir, notify::RecursiveMode::NonRecursive);
         }
 
         Ok(watcher)
     }
+}
+
+/// The directories of module scripts and libraries, the user's and the assets directory's.
+fn script_dirs(app_env: &cranky_env::domain::AppEnvironment) -> Vec<std::path::PathBuf> {
+    let user = app_env.config_dir();
+    let assets = app_env
+        .assets_dir()
+        .map(|dir| [dir.widgets_dir(), dir.lib_dir()]);
+    [user.modules_dir(), user.lib_dir()]
+        .into_iter()
+        .chain(assets.into_iter().flatten())
+        .collect()
 }
 
 /// The engines of `engines` that `selection` allows, in registration order.
@@ -187,7 +202,8 @@ fn not_found(
     }
 }
 
-/// Asks for a reload of every module whose script the watcher event `res` reports modified.
+/// Asks for a reload of every module or library whose file the watcher event `res` reports
+/// modified.
 fn reload_modified_scripts(
     res: notify::Result<notify::Event>,
     command_tx: &dyn crate::app::commands::SystemCommandSender,
@@ -201,15 +217,23 @@ fn reload_modified_scripts(
     }
 }
 
-/// Asks for a reload of the module the script at `path` defines, named after its file stem; a
-/// path with no readable stem is ignored.
+/// Asks for a reload of what the script at `path` defines, named after its file stem: a library
+/// when it is in a `lib/` directory, else a module. A path with no readable stem is ignored.
 fn reload_script(path: &Path, command_tx: &dyn crate::app::commands::SystemCommandSender) {
     if let Some(stem) = path.file_stem().and_then(|file_stem| file_stem.to_str()) {
         log_script_modified(path);
-        command_tx.send_system_command(crate::app::commands::SystemCommand::ReloadModule(
-            cranky_primitives::ModuleName::new(stem),
-        ));
+        command_tx.send_system_command(reload_of(path, stem));
     }
+}
+
+/// The reload of the script at `path`, whose file stem is `stem`.
+fn reload_of(path: &Path, stem: &str) -> crate::app::commands::SystemCommand {
+    use crate::app::commands::SystemCommand;
+    let folder = path.parent().and_then(Path::file_name);
+    if folder.is_some_and(|folder| folder == "lib") {
+        return SystemCommand::LibraryChanged(stem.to_owned());
+    }
+    SystemCommand::ReloadModule(cranky_primitives::ModuleName::new(stem))
 }
 
 /// Logs that the script at `path` changed on disk.

@@ -11,6 +11,10 @@ Entries are written by hand and list only what a user or a script author sees; a
 ### Added
 
 - `ui.image` takes a `fallback` node, in Lua and Rhai, drawn in the image's place while its `src` loads or after it failed (#545).
+- Script libraries: `require("<name>")` in Lua and `import "<name>" as <name>;` in Rhai load a library from the config directory's `lib/`, then `--assets-dir`, then the binary, and editing one reloads the modules that import it. The first one built in is `options` (#539).
+- `cranky lib list` and `cranky lib eject` show the libraries and copy them into `lib/` (#539).
+- `sys.format.level(value, items)` in Lua and Rhai: the item of a list that stands for a value from 0 to 100 (#539).
+- A shared `card.css` with the box of a card, which `metrics_card` and `metrics_popup` use (#539).
 - A built-in quick-actions panel: the `quick_actions` module, the root of a drawer bar, with media, volume, brightness, system and calendar sections picked and ordered by `sections`, and the `drawer_toggle` widget that opens it (`bar`, default `"drawer"`, and `icon`). `docs/bars.md` has the recipe. A `modules/drawer_toggle.*` copied from `examples/drawer` still overrides the built-in and ignores `bar` (#305).
 - `config.bars`, the names of the configured bars, for Lua and Rhai scripts (#305).
 - `signals.audio`: the default audio output and input (`available`, `sink`, `source`, each device with `name`, `description`, `volume` and `muted`) from a `PulseAudio` or `pipewire-pulse` server on a local socket, followed without polling and only while a module subscribes to `audio`. The Arch packages gain the optional dependency `pulse-native-provider` (#301).

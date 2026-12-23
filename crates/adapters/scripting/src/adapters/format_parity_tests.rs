@@ -206,3 +206,62 @@ fn test_number_prints_what_lua_string_format_prints() {
         .unwrap();
     assert_eq!(shown(&module), "same");
 }
+
+/// A Lua script that shows the items `sys.format.level` picks, and fails on wrong arguments.
+const LUA_LEVEL: &str = r#"
+function render(monitor)
+    local items = { "low", "mid", "high" }
+    local parts = {
+        sys.format.level(0, items),
+        sys.format.level(34, items),
+        sys.format.level(100, items),
+        sys.format.level(12.5, items),
+        tostring(sys.format.level(50, { 1, 2 })),
+        tostring(sys.format.level(50, {}) == nil),
+    }
+    return ui.text({ text = table.concat(parts, "|") })
+end
+function bad_value(ctx) sys.format.level("50", { "a" }) end
+function bad_items(ctx) sys.format.level(50, "a") end
+"#;
+
+/// The Rhai script of the same cases as `LUA_LEVEL`.
+const RHAI_LEVEL: &str = r#"
+fn render(monitor) {
+    let items = ["low", "mid", "high"];
+    let text = sys.format.level(0, items);
+    text += "|" + sys.format.level(34, items);
+    text += "|" + sys.format.level(100, items);
+    text += "|" + sys.format.level(12.5, items);
+    text += "|" + sys.format.level(50, [1, 2]).to_string();
+    text += "|" + (sys.format.level(50, []) == ()).to_string();
+    ui.text(#{ text: text })
+}
+fn bad_value(ctx) { sys.format.level("50", ["a"]); }
+fn bad_items(ctx) { sys.format.level(50, "a"); }
+"#;
+
+#[test]
+fn test_level_picks_the_same_item_and_fails_the_same_way_in_both_engines() {
+    let lua = crate::adapters::lua::LuaModule::new("format".into(), LUA_LEVEL.into());
+    let rhai = crate::adapters::rhai::RhaiModule::new("format".into(), RHAI_LEVEL).unwrap();
+    let mut modules: Vec<Box<dyn AnyModulePort>> = vec![Box::new(lua), Box::new(rhai)];
+    let config = ModuleConfig::new("format".into(), ModuleOptions::default());
+    let cases = [
+        (
+            "bad_value",
+            "sys.format.level: expected value to be a number",
+        ),
+        ("bad_items", "sys.format.level: expected items to be a list"),
+    ];
+    for module in &mut modules {
+        module
+            .init_in_main_bar(&config, &Config::default())
+            .unwrap();
+        assert_eq!(shown(module.as_ref()), "low|mid|high|low|2|true");
+        for (function, message) in cases {
+            let error = call(module.as_mut(), function).unwrap_err();
+            assert!(error.contains(message), "{function}: {error}");
+        }
+    }
+}

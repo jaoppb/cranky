@@ -7,6 +7,40 @@ use cranky_primitives::MonitorId;
 use cranky_primitives::geometry::Scale;
 use std::collections::{BTreeMap, HashMap};
 
+/// The shipped libraries, read from the repository's `assets/lib/`.
+#[derive(Debug)]
+struct ShippedLibraries;
+
+impl crate::ports::LibrarySourcePort for ShippedLibraries {
+    fn library(&self, name: &str, extension: &str) -> Option<String> {
+        /// The shipped library `file`.
+        macro_rules! library {
+            ($file:literal) => {
+                include_str!(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../../../assets/lib/",
+                    $file
+                ))
+            };
+        }
+        let source = match (name, extension) {
+            ("options", "lua") => library!("options.lua"),
+            ("options", "rhai") => library!("options.rhai"),
+            _ => return None,
+        };
+        Some(source.to_string())
+    }
+}
+
+/// The shipped libraries for an engine with the file `extension`, for tests of the shipped
+/// widgets.
+pub(super) fn shipped_libraries(
+    extension: &'static str,
+) -> crate::adapters::shared::library::Libraries {
+    let source = std::sync::Arc::new(ShippedLibraries);
+    crate::adapters::shared::library::Libraries::new(source, extension)
+}
+
 /// A hub with DP-1 at scale 2, focused and known to Hyprland on workspace 4, and DP-2 at scale 1.5.
 pub(super) fn hub_with_monitors() -> SignalHub {
     let hub = SignalHub::new(Config::default());

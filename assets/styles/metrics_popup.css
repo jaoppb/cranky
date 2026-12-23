@@ -13,14 +13,11 @@
     border-image-source: var(--focus-ring);
 }
 
+/* The box comes from `card.css`; these cards are tighter. */
 .card {
-    display: flex;
     flex-direction: column;
     gap: 4px;
     padding: 8px;
-    background-color: var(--surface-card);
-    border: 1px solid var(--surface-hover);
-    border-radius: 6px;
 }
 
 .title {

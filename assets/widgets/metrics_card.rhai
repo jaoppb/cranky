@@ -1,3 +1,5 @@
+import "options" as options;
+
 let state = ();
 
 // The `temperature_max` option, unset until a number above 0 is given.
@@ -11,14 +13,14 @@ fn init() {
     if (kind == "i64" || kind == "f64") && value > 0 {
         custom_max = value;
     } else {
-        sys.log.warn("metrics_card: option temperature_max = " + value.to_string() + " is not a number above 0; keeping the default");
+        sys.log.warn(options::rejected("metrics_card", "temperature_max", value, "a number above 0", "the default"));
     }
 }
 
 fn metadata() {
     #{
         subscriptions: ["metrics"],
-        styles: ["metrics_card"]
+        styles: ["card", "metrics_card"]
     }
 }
 

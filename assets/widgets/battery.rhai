@@ -1,3 +1,5 @@
+import "options" as options;
+
 let low = 20;
 let critical = 10;
 let show_percentage = true;
@@ -12,16 +14,12 @@ fn percent_option(options, name) {
     if (kind == "i64" || kind == "f64") && value >= 0 && value <= 100 { value } else { () }
 }
 
-fn rejected(name, value, kept) {
-    "battery: option " + name + " = " + value.to_string() + " is not a number from 0 to 100; keeping " + kept.to_string()
-}
-
 fn init() {
     let options = if "options" in config { config.options } else if "module" in config { config["module"] } else { config };
     let new_low = percent_option(options, "low");
     let new_critical = percent_option(options, "critical");
-    if new_low == () && "low" in options { sys.log.warn(rejected("low", options["low"], low)); }
-    if new_critical == () && "critical" in options { sys.log.warn(rejected("critical", options["critical"], critical)); }
+    if new_low == () && "low" in options { sys.log.warn(options::rejected("battery", "low", options["low"], "a number from 0 to 100", low)); }
+    if new_critical == () && "critical" in options { sys.log.warn(options::rejected("battery", "critical", options["critical"], "a number from 0 to 100", critical)); }
     let effective_low = if new_low == () { low } else { new_low };
     let effective_critical = if new_critical == () { critical } else { new_critical };
     if effective_critical > effective_low {

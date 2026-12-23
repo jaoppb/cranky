@@ -698,6 +698,22 @@ impl<
         any_reloaded
     }
 
+    /// Reloads the modules that asked for the library `name`, and says whether any of them
+    /// reloaded.
+    fn reload_modules_importing(
+        &mut self,
+        name: &str,
+        deps: &ModuleRuntimeDependencies<F, LS, DS, US>,
+    ) -> bool {
+        let mods = self.registry.modules_using_library(name);
+        log_reloading_importers(name, &mods);
+        let mut any_reloaded = false;
+        for mod_name in mods {
+            any_reloaded |= self.reload_or_log(&mod_name, deps);
+        }
+        any_reloaded
+    }
+
     /// Reloads the module called `name`, and says whether it reloaded; a failure is logged.
     fn reload_or_log(
         &mut self,
@@ -760,6 +776,7 @@ impl<
                 self.reload_or_log(&name, deps)
             }
             SystemCommand::ReloadStyle(sheet_name) => self.handle_reload_style(&sheet_name, deps),
+            SystemCommand::LibraryChanged(name) => self.reload_modules_importing(&name, deps),
         }
     }
 
@@ -1107,6 +1124,17 @@ fn log_reloading_dependents(
         stylesheet = %sheet_name.as_str(),
         dependent_modules = ?mods.iter().map(cranky_primitives::ModuleName::as_str).collect::<Vec<_>>(),
         "Reloading modules dependent on modified stylesheet"
+    );
+}
+
+/// Logs the modules about to reload because the library `name`, which they import, changed.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_reloading_importers(name: &str, mods: &[cranky_primitives::ModuleName]) {
+    tracing::info!(
+        library = %name,
+        dependent_modules = ?mods.iter().map(cranky_primitives::ModuleName::as_str).collect::<Vec<_>>(),
+        "Reloading modules that import a modified library"
     );
 }
 

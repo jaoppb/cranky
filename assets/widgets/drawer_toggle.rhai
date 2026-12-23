@@ -1,5 +1,7 @@
 // A button that shows and hides a drawer: a bar, most often one with `visible = false`. It is
 // painted pressed while that bar shows on the button's output.
+import "options" as options;
+
 let target = "drawer";
 let icon = "󰒓";
 // Whether `target` names a configured bar.
@@ -11,7 +13,7 @@ fn text_option(sys, options, name, kept) {
     if !(name in options) { return kept; }
     let value = options[name];
     if type_of(value) == "string" { return value; }
-    sys.log.warn("drawer_toggle: option " + name + " = " + value.to_string() + " is not a string; keeping " + kept);
+    sys.log.warn(options::rejected("drawer_toggle", name, value, "a string", kept));
     kept
 }
 

@@ -1,3 +1,5 @@
+import "options" as options;
+
 let step = 5;
 let show_percentage = true;
 let brightness = #{};
@@ -20,7 +22,7 @@ fn init() {
         if is_number(value) && value > 0 && value <= 100 {
             step = value;
         } else {
-            sys.log.warn("brightness: option step = " + value.to_string() + " is not a number above 0 and at most 100; keeping " + step.to_string());
+            sys.log.warn(options::rejected("brightness", "step", value, "a number above 0 and at most 100", step));
         }
     }
     if "show_percentage" in options { show_percentage = options["show_percentage"]; }
@@ -95,11 +97,9 @@ fn popup_slider(ctx, name) {
 }
 
 // One icon for the dim, the middle and the bright third of the range.
-fn icon_for(info) {
+fn icon_for(sys, info) {
     let level_icons = ["󰃞", "󰃟", "󰃠"];
-    let index = info.percent * 3 / 100;
-    if index > 2 { index = 2; }
-    level_icons[index]
+    sys.format.level(info.percent, level_icons)
 }
 
 fn percent_text(value) {
@@ -145,7 +145,7 @@ fn render(monitor) {
     let info = brightness[key];
 
     let vertical = bar.orientation == "vertical";
-    let children = [ui.text(#{ class: "icon", text: icon_for(info) })];
+    let children = [ui.text(#{ class: "icon", text: icon_for(sys, info) })];
     if show_percentage && !vertical {
         children.push(ui.text(#{ class: "label", text: percent_text(info.percent) }));
     }

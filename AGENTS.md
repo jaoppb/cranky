@@ -91,7 +91,7 @@ Each feature and shared unit repeats the same shape: `domain/` (pure logic and v
 
 ### Modules are scripts, and each one is an actor
 
-Every visual element — including the bar itself (`bar.lua`) — is a Lua or Rhai script in `assets/widgets/`, embedded in the binary via `include_str!` (`crates/shared/embedded/`, which also embeds the style sheets of `assets/styles/`) and never written to disk. User overrides live in `modules/` of the cranky config directory (`$XDG_CONFIG_HOME/cranky`, else `~/.config/cranky`, resolved once in `AppEnvironment::config_dir`) and take precedence over the embedded copy. `EngineSelection::Auto` tries Lua then Rhai; `EngineSelection::Explicit` pins one.
+Every visual element — including the bar itself (`bar.lua`) — is a Lua or Rhai script in `assets/widgets/`, embedded in the binary via `include_str!` (`crates/shared/embedded/`, which also embeds the script libraries of `assets/lib/` and the style sheets of `assets/styles/`) and never written to disk. User overrides live in `modules/` (and `lib/` for libraries, which `require` and `import` load) of the cranky config directory (`$XDG_CONFIG_HOME/cranky`, else `~/.config/cranky`, resolved once in `AppEnvironment::config_dir`) and take precedence over the embedded copy. `EngineSelection::Auto` tries Lua then Rhai; `EngineSelection::Explicit` pins one.
 
 The Rust side sees a module only through `AnyModulePort` (`crates/features/module_runtime/src/ports/module.rs`): `init`, `subscriptions`, `dbus_subscriptions`, `styles`, `refresh`, `render(monitor) -> VNode`, `call_function`, `call_function_with_args`. The Lua and Rhai adapters (`crates/adapters/scripting/src/adapters/`) both implement it — **any change to the scripting API must be mirrored in both, and both are covered by the same tests in `crates/app/src/app/builtins/tests.rs`.**
 
@@ -113,7 +113,7 @@ CSS files in `assets/styles/`, embedded like widgets and resolved per module —
 
 ### Hot reload
 
-`notify` watchers on the config file, the config directory's `modules/` and `styles/` push `SystemCommand::ReloadModule` / `ReloadStyle` into `CrankyApp`'s system channel, which rebuilds the affected modules in place. Editing a widget script or CSS file requires no restart.
+`notify` watchers on the config file, the config directory's `modules/`, `lib/` and `styles/` push `SystemCommand::ReloadModule` / `LibraryChanged` / `ReloadStyle` into `CrankyApp`'s system channel, which rebuilds the affected modules in place. Editing a widget script or CSS file requires no restart.
 
 ## Testing
 

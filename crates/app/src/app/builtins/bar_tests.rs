@@ -64,8 +64,8 @@ fn seen_by_handler(module: &mut dyn AnyModulePort) -> String {
 /// A module of each engine, initialised as one of `bar`.
 fn both_in(bar: &BarView) -> [Box<dyn AnyModulePort>; 2] {
     [
-        module_in(&LuaEngineAdapter, LUA_PROBE, bar),
-        module_in(&RhaiEngineAdapter, RHAI_PROBE, bar),
+        module_in(&LuaEngineAdapter::default(), LUA_PROBE, bar),
+        module_in(&RhaiEngineAdapter::default(), RHAI_PROBE, bar),
     ]
 }
 

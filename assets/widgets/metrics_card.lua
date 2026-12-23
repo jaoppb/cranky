@@ -1,3 +1,4 @@
+local option_text = require("options")
 local state = nil
 
 -- The `temperature_max` option, unset until a number above 0 is given.
@@ -12,14 +13,14 @@ function init()
 	if type(value) == "number" and value > 0 then
 		custom_max = value
 	else
-		sys.log.warn(string.format("metrics_card: option temperature_max = %s is not a number above 0; keeping the default", tostring(value)))
+		sys.log.warn(option_text.rejected("metrics_card", "temperature_max", value, "a number above 0", "the default"))
 	end
 end
 
 function metadata()
 	return {
 		subscriptions = { "metrics" },
-		styles = { "metrics_card" },
+		styles = { "card", "metrics_card" },
 	}
 end
 

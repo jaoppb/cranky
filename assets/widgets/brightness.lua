@@ -1,3 +1,4 @@
+local option_text = require("options")
 local step = 5
 local show_percentage = true
 local brightness = {}
@@ -17,7 +18,7 @@ function init()
 		if type(value) == "number" and value > 0 and value <= 100 then
 			step = value
 		else
-			sys.log.warn(string.format("brightness: option step = %s is not a number above 0 and at most 100; keeping %s", tostring(value), step))
+			sys.log.warn(option_text.rejected("brightness", "step", value, "a number above 0 and at most 100", step))
 		end
 	end
 	if options.show_percentage ~= nil then
@@ -98,8 +99,7 @@ function popup_slider(ctx, name)
 end
 
 local function icon_for(info)
-	local index = math.min(3, math.floor(info.percent * 3 / 100) + 1)
-	return LEVEL_ICONS[index]
+	return sys.format.level(info.percent, LEVEL_ICONS)
 end
 
 local function percent_text(value)

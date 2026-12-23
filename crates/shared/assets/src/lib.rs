@@ -1,17 +1,21 @@
-//! Where the builtin module scripts and style sheets come from.
+//! Where the builtin module scripts, script libraries and style sheets come from.
 //!
 //! Each is looked up in three places, the first one that has it winning: the user's own copy in
 //! the config directory, then the assets directory (`--assets-dir`), then the copy in the binary
 //! ([`cranky_embedded`]). The loaders, and the commands that list or eject assets, all
-//! resolve through [`module_scripts`] and [`stylesheet`], so they agree on which copy is in use.
+//! resolve through [`module_scripts`], [`library`] and [`stylesheet`], so they agree on which
+//! copy is in use.
 
 mod listing;
 mod resolve;
 
-pub use listing::{builtin_module_names, builtin_style_names, module_names, style_names};
+pub use listing::{
+    builtin_library_names, builtin_module_names, builtin_style_names, library_names, module_names,
+    style_names,
+};
 pub use resolve::{
-    Candidates, ModuleScript, ScriptOrder, builtin_script, builtin_stylesheet, module_scripts,
-    stylesheet,
+    Candidates, ModuleScript, ScriptOrder, builtin_library, builtin_script, builtin_stylesheet,
+    library, module_scripts, stylesheet,
 };
 
 use std::path::{Path, PathBuf};
@@ -49,7 +53,7 @@ impl AssetOrigin {
     }
 }
 
-/// The source of a module script or style sheet, and the place it came from.
+/// The source of a module script, library or style sheet, and the place it came from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Asset {
     origin: AssetOrigin,

@@ -1,3 +1,5 @@
+import "options" as options;
+
 let device = "sink";
 let step = 5;
 let show_percentage = true;
@@ -11,7 +13,7 @@ let scroll_sums = #{};
 // A Rhai function called from another one cannot see the globals of the script, so what a helper
 // needs is passed to it.
 fn warn_option(sys, name, value, wanted, kept) {
-    sys.log.warn("volume: option " + name + " = " + value.to_string() + " is not " + wanted + "; keeping " + kept.to_string());
+    sys.log.warn(options::rejected("volume", name, value, wanted, kept));
 }
 
 fn is_number(value) {
@@ -95,16 +97,13 @@ fn scrolled(ctx) {
 
 // The muted icon of each device, and the ones for the quiet, the middle and the loud third of
 // the range; a microphone has one icon at any level.
-fn icon_for(device, info) {
+fn icon_for(sys, device, info) {
     if info.muted {
         return if device == "source" { "󰍭" } else { "󰖁" };
     }
     if device == "source" { return "󰍬"; }
     let level_icons = ["󰕿", "󰖀", "󰕾"];
-    let volume = if info.volume > 100 { 100 } else { info.volume };
-    let index = volume * 3 / 100;
-    if index > 2 { index = 2; }
-    level_icons[index]
+    sys.format.level(info.volume, level_icons)
 }
 
 fn percent_text(value) {
@@ -135,7 +134,7 @@ fn render(monitor) {
         return ui.flex(#{ class: "container", children: [] });
     }
 
-    let children = [ui.text(#{ class: class_of("icon", info), text: icon_for(device, info) })];
+    let children = [ui.text(#{ class: class_of("icon", info), text: icon_for(sys, device, info) })];
     // A vertical bar is too narrow for the percentage and the `-` and `+` areas.
     if bar.orientation != "vertical" {
         if show_percentage {

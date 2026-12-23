@@ -14,6 +14,13 @@ pub enum ModuleError {
     },
 }
 
+/// Where the engines read the libraries a script imports from.
+pub trait LibrarySourcePort: Send + Sync {
+    /// The source of the library `name` with the engine's file `extension`, if there is one.
+    #[must_use]
+    fn library(&self, name: &str, extension: &str) -> Option<String>;
+}
+
 /// A scripting language the bar can run a module in.
 pub trait ScriptEnginePort: Send + Sync {
     /// The name the configuration pins the engine by.

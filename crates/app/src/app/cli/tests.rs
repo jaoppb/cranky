@@ -324,6 +324,8 @@ fn test_the_inspection_commands_parse_with_and_without_json() {
         (&["module", "list", "--json"][..], ModuleList(Json)),
         (&["style", "list"][..], StyleList(Text)),
         (&["style", "list", "--json"][..], StyleList(Json)),
+        (&["lib", "list"][..], LibList(Text)),
+        (&["lib", "list", "--json"][..], LibList(Json)),
         (&["config", "paths"][..], ConfigPaths(Text)),
         (&["config", "paths", "--json"][..], ConfigPaths(Json)),
     ] {

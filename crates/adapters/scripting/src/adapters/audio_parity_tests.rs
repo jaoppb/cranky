@@ -62,15 +62,21 @@ fn audio_shown(engine: &dyn ScriptEnginePort, source: &str) -> String {
 #[test]
 fn test_both_engines_read_the_same_audio_signal() {
     let expected = "true alsa Speakers 130 true true";
-    assert_eq!(audio_shown(&LuaEngineAdapter, LUA_AUDIO), expected);
-    assert_eq!(audio_shown(&RhaiEngineAdapter, RHAI_AUDIO), expected);
+    assert_eq!(
+        audio_shown(&LuaEngineAdapter::default(), LUA_AUDIO),
+        expected
+    );
+    assert_eq!(
+        audio_shown(&RhaiEngineAdapter::default(), RHAI_AUDIO),
+        expected
+    );
 }
 
 #[test]
 fn test_audio_in_metadata_subscribes_both_engines_to_the_signal() {
     let engines: [(&dyn ScriptEnginePort, &str); 2] = [
-        (&LuaEngineAdapter, LUA_AUDIO),
-        (&RhaiEngineAdapter, RHAI_AUDIO),
+        (&LuaEngineAdapter::default(), LUA_AUDIO),
+        (&RhaiEngineAdapter::default(), RHAI_AUDIO),
     ];
     for (engine, source) in engines {
         let module = audio_module(engine, source);

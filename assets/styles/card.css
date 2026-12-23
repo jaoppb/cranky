@@ -1,0 +1,9 @@
+/* The box of a card, shared by the widgets that draw cards: a module opts in with
+   `styles = { "card", "<own>" }` and keeps in its own sheet only what differs. */
+.card {
+    display: flex;
+    padding: 8px 12px;
+    background-color: var(--surface-card);
+    border: 1px solid var(--surface-hover);
+    border-radius: 6px;
+}

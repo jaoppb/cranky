@@ -61,6 +61,10 @@ impl AnyModulePort for RhaiModule {
         &self.cached_styles
     }
 
+    fn libraries(&self) -> Vec<String> {
+        self.libraries.asked()
+    }
+
     fn try_refresh(&mut self, hub: &SignalHub, changed: &[SignalKind]) -> Result<(), ScriptError> {
         self.time.record(hub, changed);
         let (mut scope, engine) = self.locked_state();
