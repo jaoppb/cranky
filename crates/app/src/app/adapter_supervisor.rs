@@ -3,7 +3,7 @@ use cranky_dbus::ports::DbusConnectionPort;
 use cranky_env::domain::AppEnvironment;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_events::state::audio::AudioState;
-use cranky_metrics::adapters::SysinfoAdapter;
+use cranky_metrics::adapters::{DiskMonitor, SysinfoAdapter};
 use cranky_workspaces::adapters::hyprland::HyprlandAdapter;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -26,6 +26,8 @@ pub(super) struct AdapterSupervisor {
     metrics_config: MetricsConfig,
     dbus_conn: Arc<dyn DbusConnectionPort>,
     started: HashSet<SignalKind>,
+    /// The disk readings and queries, kept across sampler restarts.
+    disks: DiskMonitor,
     /// The running metrics sampler, aborted once no module subscribes to metrics.
     metrics_task: Option<tokio::task::JoinHandle<()>>,
     /// The running audio service, aborted once no module subscribes to audio. One that ended by
@@ -47,6 +49,7 @@ impl AdapterSupervisor {
             metrics_config,
             dbus_conn,
             started: HashSet::new(),
+            disks: DiskMonitor::system(),
             metrics_task: None,
             audio_task: None,
         }
@@ -196,7 +199,11 @@ impl AdapterSupervisor {
     /// Starts the metrics sampler with the `[metrics]` settings the supervisor was built with,
     /// and keeps its task so it can be stopped.
     fn start_metrics(&mut self) {
-        let adapter = SysinfoAdapter::new(self.metrics_config.clone(), self.hub.clone());
+        let adapter = SysinfoAdapter::new(
+            self.metrics_config.clone(),
+            self.hub.clone(),
+            self.disks.clone(),
+        );
         self.metrics_task = Some(adapter.start());
     }
 

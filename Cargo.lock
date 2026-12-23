@@ -876,8 +876,10 @@ dependencies = [
  "cranky-events",
  "cranky-primitives",
  "cranky-test-utils",
+ "rustix",
  "serde_json",
  "sysinfo",
+ "thiserror 2.0.21",
  "tokio",
  "tracing",
 ]

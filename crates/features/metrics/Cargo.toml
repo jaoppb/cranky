@@ -21,6 +21,8 @@ cranky-events = { path = "../../shared/events" }
 cranky-primitives = { path = "../../shared/primitives" }
 tokio.workspace = true
 sysinfo.workspace = true
+rustix.workspace = true
+thiserror.workspace = true
 tracing.workspace = true
 serde_json.workspace = true
 
