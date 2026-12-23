@@ -1,4 +1,5 @@
 import "options" as options;
+import "icons" as icons;
 
 let device = "sink";
 let step = 5;
@@ -95,17 +96,6 @@ fn scrolled(ctx) {
     scroll_sums[key] = sum;
 }
 
-// The muted icon of each device, and the ones for the quiet, the middle and the loud third of
-// the range; a microphone has one icon at any level.
-fn icon_for(sys, device, info) {
-    if info.muted {
-        return if device == "source" { "󰍭" } else { "󰖁" };
-    }
-    if device == "source" { return "󰍬"; }
-    let level_icons = ["󰕿", "󰖀", "󰕾"];
-    sys.format.level(info.volume, level_icons)
-}
-
 fn percent_text(value) {
     value.to_string() + "%"
 }
@@ -134,7 +124,7 @@ fn render(monitor) {
         return ui.flex(#{ class: "container", children: [] });
     }
 
-    let children = [ui.text(#{ class: class_of("icon", info), text: icon_for(sys, device, info) })];
+    let children = [ui.text(#{ class: class_of("icon", info), text: icons::volume(sys, device, info.muted, info.volume) })];
     // A vertical bar is too narrow for the percentage and the `-` and `+` areas.
     if bar.orientation != "vertical" {
         if show_percentage {

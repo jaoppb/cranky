@@ -68,11 +68,21 @@ Editing a library reloads the modules that imported it, and no other. Import at 
 
 `cranky lib list` shows each library in each language, where it loads from and its path (`--json` for scripts). `cranky lib eject <name>… | --all [--engine lua|rhai] [--force]` copies builtin libraries into your `lib/`. `cranky module eject` does not copy them: an ejected widget keeps using the built-in library until you eject that too.
 
-The built-in library is `options`, with `rejected(widget, name, value, wanted, kept)`, which returns `<widget>: option <name> = <value> is not <wanted>; keeping <kept>`. The widget logs it itself.
+The built-in libraries are below. In Rhai each function also takes `sys` or `ui` first, as the table shows.
+
+| Library | Lua | Rhai | What it does |
+| --- | --- | --- | --- |
+| `options` | `rejected(widget, name, value, wanted, kept)` | the same | returns `<widget>: option <name> = <value> is not <wanted>; keeping <kept>`; the widget logs it itself |
+| `icons` | `volume(device, muted, level)` | `volume(sys, device, muted, level)` | the glyph of the `"sink"` or `"source"` device at a volume in percent: its muted one when `muted`, else by thirds of the range for a sink, one microphone glyph for a source |
+| `icons` | `brightness(percent)` | `brightness(sys, percent)` | the glyph of a backlight, by thirds of the range |
+| `sliders` | `slider_row(icon, slider, value)` | `slider_row(ui, icon, slider, value)` | a `.card.row` holding the three nodes you built |
+| `sliders` | `slider(value, min, on_change)` | `slider(ui, value, min, on_change)` | a `.slider` from `min` to 100 in steps of 1, calling the action `on_change` |
+
+`volume`, `brightness` and `quick_actions` draw their glyphs with `icons`, and `quick_actions` its rows with `sliders`. A library cannot bring a style sheet: a module that uses `sliders` lists `card` and `slider` in its styles (see below).
 
 ### Shared style sheets
 
-`card.css` holds the box of a `.card`: `display: flex`, its padding, background, border and corners. A module opts in by listing it before its own sheet, and keeps in its own only what differs, since a later sheet wins:
+`card.css` holds the box of a `.card`: `display: flex`, its padding, background, border and corners. `slider.css` holds what is inside a slider row of `sliders`: `.row`, `.icon`, `.value` (and their `.muted` state), `.slider` and `.slider::handle`. A module opts in by listing it before its own sheet, and keeps in its own only what differs, since a later sheet wins:
 
 ```lua
 function metadata()

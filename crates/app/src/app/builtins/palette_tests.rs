@@ -21,7 +21,7 @@ macro_rules! sheet {
 
 const BASE: &str = sheet!("base.css");
 
-const MODULE_SHEETS: [(&str, &str); 17] = [
+const MODULE_SHEETS: [(&str, &str); 18] = [
     ("bar", sheet!("bar.css")),
     ("battery", sheet!("battery.css")),
     ("brightness", sheet!("brightness.css")),
@@ -36,6 +36,7 @@ const MODULE_SHEETS: [(&str, &str); 17] = [
     ("mpris_card", sheet!("mpris_card.css")),
     ("mpris_popup", sheet!("mpris_popup.css")),
     ("quick_actions", sheet!("quick_actions.css")),
+    ("slider", sheet!("slider.css")),
     ("systray", sheet!("systray.css")),
     ("volume", sheet!("volume.css")),
     ("workspace", sheet!("workspace.css")),

@@ -230,8 +230,8 @@ mod tests {
         let all: Vec<String> = library_names(&env, &EXT).into_iter().collect();
         let builtin: Vec<String> = builtin_library_names(&env, &EXT).into_iter().collect();
 
-        assert_eq!(all, ["extra", "mine", "options"]);
-        assert_eq!(builtin, ["extra", "options"]);
+        assert_eq!(all, ["extra", "icons", "mine", "options", "sliders"]);
+        assert_eq!(builtin, ["extra", "icons", "options", "sliders"]);
     }
 
     #[test]
