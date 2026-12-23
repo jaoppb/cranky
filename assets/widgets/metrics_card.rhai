@@ -20,7 +20,7 @@ fn init() {
 fn metadata() {
     #{
         subscriptions: ["metrics"],
-        styles: ["metrics_card"]
+        styles: ["card", "metrics_card"]
     }
 }
 
