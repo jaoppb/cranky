@@ -12,7 +12,8 @@ use crate::support::{Context, Outcome, ensure, ensure_eq, within};
 use cranky_dbus::adapters::connection::{Connected, ZbusConnectionAdapter};
 use cranky_dbus::domain::{
     BusObject, BusType, DBusSubscription, DBusValue, Destination, Interface, Member,
-    NameChangedStream, NameOwnerChanged, Path, PropertyName, QualifiedMember,
+    NameChangedStream, NameOwnerChanged, Path, PropertyChangedStream, PropertyName,
+    QualifiedMember, SignalStream,
 };
 use cranky_dbus::ports::{DbusConnectionError, DbusConnectionPort};
 use probe::{ProbeService, Stray};
@@ -29,6 +30,9 @@ pub(crate) fn cases() -> Vec<Case> {
         case!(dbus::reads_all_properties_with_their_types),
         case!(dbus::streams_property_changes),
         case!(dbus::streams_name_owner_changes),
+        case!(dbus::streams_only_the_property_changes_of_its_own_name),
+        case!(dbus::streams_only_the_signals_of_its_own_name),
+        case!(dbus::follows_a_name_to_each_new_owner),
         case!(dbus::streams_a_signal_with_a_variant_body),
         case!(dbus::streams_a_signal_with_a_bare_body),
         case!(dbus::streams_a_signal_with_several_arguments),
@@ -202,6 +206,128 @@ async fn streams_property_changes() -> Outcome {
         .get(&PropertyName::new("Label"))
         .context("the change does not carry Label")?;
     ensure_eq("Label", label, &DBusValue::String("second".to_string()))
+}
+
+fn other_object() -> BusObject {
+    let destination = Destination::new(probe::OTHER_NAME);
+    BusObject::new(BusType::Session, destination, probe_path())
+}
+
+/// The `Label` the next change on `updates` carries.
+async fn next_label(updates: &mut PropertyChangedStream) -> Outcome<DBusValue> {
+    let (_, changed) = within("a PropertiesChanged signal", updates.next())
+        .await?
+        .context("the property stream ended")?;
+    changed
+        .get(&PropertyName::new("Label"))
+        .cloned()
+        .context("the change does not carry Label")
+}
+
+/// The probe and a second service beside it, at the same path.
+async fn two_probes() -> Outcome<(ProbeService, ProbeService)> {
+    let probe = ProbeService::start().await?;
+    let other = ProbeService::start_named(probe::OTHER_NAME).await?;
+    Ok((probe, other))
+}
+
+async fn property_changes(
+    adapter: &ZbusConnectionAdapter<Connected>,
+    object: &BusObject,
+) -> Outcome<PropertyChangedStream> {
+    adapter
+        .subscribe_properties_changed(object)
+        .await
+        .context("subscribe to property changes")
+}
+
+/// The other service changes first, so a stream that hears both would yield it first.
+async fn relabel_both(probe: &ProbeService, other: &ProbeService) -> Outcome {
+    other.relabel("from the other").await?;
+    probe.relabel("from the probe").await
+}
+
+/// Two services at one path, both subscribed to, so the daemon delivers both to the adapter's
+/// connection: each stream must still hear only its own (#545).
+async fn streams_only_the_property_changes_of_its_own_name() -> Outcome {
+    let adapter = adapter().await;
+    let (probe, other) = two_probes().await?;
+    let mut updates = property_changes(&adapter, &probe_object()).await?;
+    let mut other_updates = property_changes(&adapter, &other_object()).await?;
+    relabel_both(&probe, &other).await?;
+    expect_label(&mut updates, "from the probe").await?;
+    expect_label(&mut other_updates, "from the other").await
+}
+
+/// Fails unless the next change on `updates` sets `Label` to `expected`.
+async fn expect_label(updates: &mut PropertyChangedStream, expected: &str) -> Outcome {
+    let label = next_label(updates).await?;
+    ensure_eq("Label", &label, &DBusValue::String(expected.into()))
+}
+
+async fn pings(adapter: &ZbusConnectionAdapter<Connected>, name: &str) -> Outcome<SignalStream> {
+    adapter
+        .subscribe_signal(pinged_from(name))
+        .await
+        .context("subscribe to Pinged")
+}
+
+/// The same for an arbitrary signal subscription that names a destination.
+async fn streams_only_the_signals_of_its_own_name() -> Outcome {
+    let adapter = adapter().await;
+    let (probe, other) = two_probes().await?;
+    let mut signals = pings(&adapter, probe::NAME).await?;
+    let _others = pings(&adapter, probe::OTHER_NAME).await?;
+    other.ping("from the other").await?;
+    probe.ping("from the probe").await?;
+    expect_body(&mut signals, "from the probe").await
+}
+
+/// Fails unless the next signal on `signals` carries `expected`.
+async fn expect_body(signals: &mut SignalStream, expected: &str) -> Outcome {
+    let (_, _, body) = within("a Pinged signal", signals.next())
+        .await?
+        .context("the signal stream ended")?;
+    ensure_eq("body", &body, &DBusValue::String(expected.into()))
+}
+
+fn pinged_from(name: &str) -> DBusSubscription {
+    DBusSubscription::new(BusType::Session)
+        .with_destination(Some(Destination::new(name)))
+        .with_path(Some(probe_path()))
+        .with_interface(Some(probe_interface()))
+        .with_member(Some(Member::new("Pinged")))
+}
+
+/// Waits until the probe's name has no owner, after its service was dropped.
+async fn probe_name_released(adapter: &ZbusConnectionAdapter<Connected>) -> Outcome {
+    within("the probe name to be released", async {
+        while adapter
+            .list_names(BusType::Session)
+            .await
+            .is_ok_and(|names| names.contains(&probe_destination()))
+        {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+}
+
+/// A subscription made before the name is owned hears its owner, and the next one after that.
+async fn follows_a_name_to_each_new_owner() -> Outcome {
+    let adapter = adapter().await;
+    let mut updates = adapter
+        .subscribe_properties_changed(&probe_object())
+        .await
+        .context("subscribe to an unowned name")?;
+    for label in ["first owner", "second owner"] {
+        let probe = ProbeService::start().await?;
+        probe.relabel(label).await?;
+        expect_label(&mut updates, label).await?;
+        drop(probe);
+        probe_name_released(&adapter).await?;
+    }
+    Ok(())
 }
 
 /// The next change of the probe's name; other names come and go around it.

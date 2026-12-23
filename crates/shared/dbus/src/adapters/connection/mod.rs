@@ -3,6 +3,7 @@
 
 mod adapter;
 mod methods;
+mod owner;
 mod subscriptions;
 
 pub use adapter::{Connected, Disconnected, ZbusConnectionAdapter};
