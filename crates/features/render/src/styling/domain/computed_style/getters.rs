@@ -55,6 +55,17 @@ impl ComputedStyle {
     pub(crate) const fn height(&self) -> Option<CssLength> {
         self.height
     }
+    /// The width that sizes the box itself: `None` when none is declared and when it is `auto`,
+    /// which both leave the content to size it.
+    #[must_use]
+    pub(crate) fn declared_width(&self) -> Option<CssLength> {
+        self.width.filter(|length| *length != CssLength::Auto)
+    }
+    /// The height that sizes the box itself, as [`Self::declared_width`] does the width.
+    #[must_use]
+    pub(crate) fn declared_height(&self) -> Option<CssLength> {
+        self.height.filter(|length| *length != CssLength::Auto)
+    }
     #[must_use]
     pub(crate) const fn min_width(&self) -> Option<CssLength> {
         self.min_width

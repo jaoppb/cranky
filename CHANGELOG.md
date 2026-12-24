@@ -31,6 +31,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Fixed
 
+- `width: auto` and `height: auto` on a text, progress bar, rect, image or embedded module now give it its content's size, as declaring nothing does; before, a text got no size at all, so the metrics popup cut off its network and sensor values. An embedded module with `height: auto` also keeps following its content (#583).
 - `font-family: inherit`, `initial` and `unset` are read as CSS keywords, not as the name of a font (#565).
 - cranky no longer exits on `wrong configure serial` when a bar is hidden and shown again before it has read what the compositor sent in between (#528).
 - The log of a panicked module says `the crash list was busy` when that may be why it has no crash report entry, instead of `no entry recorded` (#535).

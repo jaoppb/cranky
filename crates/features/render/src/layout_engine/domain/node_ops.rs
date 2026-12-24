@@ -21,11 +21,11 @@ const fn layout_surface_of(surface: SurfaceSpace) -> LayoutSurface {
 /// call (the Shadow DOM split): its resolved width — from the embedder's width, min-*, grow,
 /// stretch or percentages, in whatever units the CSS used — is the child's definite width, so the
 /// child fills it. A zero width is "nothing resolved yet", not a pin. Height is pinned only by an
-/// explicit CSS height, so the popup keeps following its content.
+/// explicit CSS height, which `auto` is not, so the popup keeps following its content.
 fn module_constraint(rect: Rect, style: &ComputedStyle) -> SizeConstraint {
     SizeConstraint::new(
         (rect.width() > 0).then(|| rect.width()),
-        style.height().is_some().then(|| rect.height()),
+        style.declared_height().is_some().then(|| rect.height()),
     )
 }
 
