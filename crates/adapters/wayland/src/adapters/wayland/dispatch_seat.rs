@@ -7,9 +7,10 @@
 //! panel), Esc closes the bar's popups and otherwise asks for the bar to be hidden
 //! (`bar_dismiss`). A keyboard `leave` is never acted on.
 use super::bar_dismiss::dismiss_bar_of;
+use super::cursor::entered_with;
 use super::dispatch_pointer::{
-    handle_pointer_axis, handle_pointer_button, handle_pointer_enter, handle_pointer_leave,
-    handle_pointer_motion, record_button_serial,
+    handle_pointer_axis, handle_pointer_button, handle_pointer_leave, handle_pointer_motion,
+    record_button_serial,
 };
 use super::floating_lifecycle::{TeardownCause, teardown_floating};
 use super::keyboard::KeymapSource;
@@ -37,9 +38,9 @@ impl Dispatch<WlSeat, ()> for WaylandState {
         let caps = wayland_client::protocol::wl_seat::Capability::from_bits(capabilities.into())
             .unwrap_or(wayland_client::protocol::wl_seat::Capability::empty());
         if caps.contains(wayland_client::protocol::wl_seat::Capability::Pointer)
-            && state.pointer.is_none()
+            && state.pointer.proxy.is_none()
         {
-            state.pointer = Some(proxy.get_pointer(queue_handle, ()));
+            state.pointer.proxy = Some(proxy.get_pointer(queue_handle, ()));
         }
         if caps.contains(wl_seat::Capability::Keyboard) {
             state.keyboard.bind(proxy, queue_handle);
@@ -60,11 +61,11 @@ impl Dispatch<WlPointer, ()> for WaylandState {
     ) {
         match event {
             wl_pointer::Event::Enter {
+                serial,
                 surface,
                 surface_x,
                 surface_y,
-                ..
-            } => handle_pointer_enter(state, &surface, (surface_x, surface_y)),
+            } => entered_with(state, serial, (&surface, (surface_x, surface_y))),
             wl_pointer::Event::Leave { .. } => handle_pointer_leave(state),
             wl_pointer::Event::Motion {
                 surface_x,
@@ -171,7 +172,7 @@ mod dispatch_seat_tests {
         state.seat = Some(fake.seat());
         state.keyboard = KeyboardInput::with_escape_code(ESC_EVDEV);
         fake.seat_capabilities(&mut state, Capability::Keyboard | Capability::Pointer);
-        assert!(state.pointer.is_some());
+        assert!(state.pointer.proxy.is_some());
         assert!(state.keyboard.is_escape(ESC_EVDEV));
         fake.seat_capabilities(&mut state, Capability::empty());
         assert!(!state.keyboard.is_escape(ESC_EVDEV));
@@ -255,7 +256,7 @@ mod dispatch_seat_tests {
         }
 
         let mut expected = vec![
-            child(enter(SurfaceKind::Bar)),
+            child(enter(SurfaceKind::Bar, 1, 1)),
             child(motion(SurfaceKind::Bar, 1, 1)),
             child(motion(SurfaceKind::Bar, 2, 1)),
         ];

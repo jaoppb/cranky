@@ -10,6 +10,7 @@ mod click_other_bar;
 mod composite_bar;
 mod composite_pointer;
 mod create_bar;
+mod cursor;
 pub mod fixture;
 mod floating_anchor_popup;
 mod floating_anchor_tooltip;

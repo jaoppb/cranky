@@ -108,6 +108,8 @@ pub enum PointerEvent {
     PointerEnter {
         /// The surface it entered.
         surface: SurfaceKind,
+        /// Where it is on that surface, in logical pixels.
+        pos: Position,
     },
     /// The pointer left a surface.
     PointerLeave {
@@ -164,7 +166,7 @@ impl PointerEvent {
     #[must_use]
     pub const fn surface(&self) -> SurfaceKind {
         match self {
-            Self::PointerEnter { surface }
+            Self::PointerEnter { surface, .. }
             | Self::PointerLeave { surface }
             | Self::PointerMotion { surface, .. }
             | Self::ButtonPress { surface, .. }

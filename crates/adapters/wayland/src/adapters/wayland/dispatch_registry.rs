@@ -116,9 +116,17 @@ fn on_global(state: &mut WaylandState, interface: &str, global: &AnnouncedGlobal
             xdg_output: None,
         }),
         "wl_seat" => state.seat = Some(global.bind()),
+        "wp_cursor_shape_manager_v1" => bind_cursor(state, global),
         _ => return,
     }
     state.track_output_sizes(global.queue_handle);
+}
+
+/// Binds the cursor-shape manager, at the version whose shapes are all the CSS ones.
+fn bind_cursor(state: &mut WaylandState, global: &AnnouncedGlobal<'_>) {
+    state
+        .pointer
+        .bind(global.bind_at_most(1), global.queue_handle.clone());
 }
 
 /// Forgets the output that was global `name`, if it was one: destroys its

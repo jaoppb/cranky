@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use cranky_events::state::systray::{SystrayActionCall, SystrayId};
 use cranky_module_runtime::ports::LayoutSender;
 use cranky_primitives::ModuleId;
-use cranky_render::layout_engine::domain::{FloatingKind, ShowFloating};
+use cranky_render::layout_engine::domain::{CursorRequest, FloatingKind, ShowFloating};
 use cranky_systray::ports::{SniPort, SniPortError};
 use cranky_wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
 use std::collections::HashMap;
@@ -105,6 +105,11 @@ impl DisplayServerPort for RecordingDisplay {
 
     fn hide_floating_surface(&mut self, kind: &FloatingKind) -> Result<(), DisplayServerError> {
         self.record(format!("hide {kind:?}"));
+        self.outcome()
+    }
+
+    fn set_cursor(&mut self, request: &CursorRequest) -> Result<(), DisplayServerError> {
+        self.record(format!("cursor {:?}", request.shape()));
         self.outcome()
     }
 }

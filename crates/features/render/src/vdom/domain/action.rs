@@ -210,6 +210,12 @@ impl ClickHandlers {
         }
     }
 
+    /// Whether any button has an action; a scroll action alone does not count.
+    #[must_use]
+    pub fn takes_clicks(&self) -> bool {
+        !self.handlers.is_empty()
+    }
+
     /// These handlers also running `action` on a scroll, replacing a previous one.
     #[must_use]
     pub fn with_scroll(mut self, action: UiAction) -> Self {

@@ -104,7 +104,7 @@ impl<'a> SliderTouch<'a> {
     }
 
     /// The slider with a script `on_change` at the spot, with that function.
-    fn slider(&self) -> Option<(SliderView<'a>, &'a ScriptCall)> {
+    pub(super) fn slider(&self) -> Option<(SliderView<'a>, &'a ScriptCall)> {
         let hit = self.target.tree().hit_test(self.pos);
         let node = hit.last().copied()?;
         let view = node.slider()?;
@@ -155,6 +155,12 @@ impl SliderState {
     pub(crate) fn dragged_fraction(&self, monitor: &MonitorId) -> Option<f32> {
         let drag = self.drags.get(monitor)?;
         Some(drag.range.fraction(drag.value))
+    }
+
+    /// The track of the slider the pointer drags on `monitor`, if there is one.
+    #[must_use]
+    pub(crate) fn dragged_track(&self, monitor: &MonitorId) -> Option<Rect> {
+        self.drags.get(monitor).map(|drag| drag.track)
     }
 
     /// Forgets what the pointer collected or dragged on every monitor not in `live`.

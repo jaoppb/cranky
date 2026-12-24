@@ -1,10 +1,11 @@
+use super::cursor::surface_tree;
 use super::runner::EventLoop;
 use crate::domain::pointer_handler::{PointerOutcome, PointerTarget};
 use crate::domain::stats::{ScriptErrorKind, Stage};
 use crate::domain::{PointerAction, PointerHandler};
 use crate::ports::{LayoutEventSender, ModuleInitError, ScriptArgs, ScriptCtx};
 use cranky_canvas::ports::canvas::CanvasFactory;
-use cranky_events::core::{InteractionEvent, PointerEvent, SurfaceKind, SurfaceLifecycleEvent};
+use cranky_events::core::{InteractionEvent, PointerEvent, SurfaceLifecycleEvent};
 use cranky_primitives::{FunctionName, ModuleId, MonitorId};
 use cranky_render::layout_engine::domain::DisplayCommandSender;
 use cranky_render::vdom::domain::{ScriptCall, UiCommand, UiCommandSender};
@@ -46,11 +47,23 @@ impl<
             "Received pointer event in module actor"
         );
 
+        // Followed even without a tree yet, which the next render gives a cursor.
+        self.pointer_handler.cursor.track(monitor_id, event);
         let Some(outcome) = self.pointer_outcome(monitor_id, event) else {
             log_no_render_tree(ctx_id, monitor_id);
             return false;
         };
-        self.execute_outcome(&outcome)
+        self.apply_outcome(&outcome)
+    }
+
+    /// Runs what a pointer event asked for, and then asks for its cursor unless a render follows,
+    /// which asks itself, against the tree it lays out.
+    fn apply_outcome(&mut self, outcome: &PointerOutcome) -> bool {
+        let renders = self.execute_outcome(outcome);
+        if !renders {
+            self.refresh_cursor();
+        }
+        renders
     }
 
     /// Handles `event` against the tree of the surface it happened on, on `monitor_id`; `None`
@@ -60,17 +73,14 @@ impl<
         monitor_id: &MonitorId,
         event: &PointerEvent,
     ) -> Option<PointerOutcome> {
-        let render_tree = match event.surface() {
-            SurfaceKind::Bar => self.render_pipeline.render_trees().get(monitor_id),
-            SurfaceKind::Popup => self
-                .popup_render_trees
-                .get(monitor_id)
-                .map(|(_, node)| node),
-            SurfaceKind::Panel => self
-                .panel_render_trees
-                .get(monitor_id)
-                .map(|(_, node)| node),
-        }?;
+        let render_tree = surface_tree(
+            (
+                &self.render_pipeline,
+                &self.popup_render_trees,
+                &self.panel_render_trees,
+            ),
+            (monitor_id, event.surface()),
+        )?;
         let target = PointerTarget::new(monitor_id, render_tree);
         Some(self.pointer_handler.handle_event(event, target))
     }

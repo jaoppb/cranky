@@ -53,6 +53,7 @@ impl<
         for monitor_id in monitors {
             self.render_and_dispatch(&mut pass, &monitor_id);
         }
+        self.refresh_cursor();
 
         log_ui_updated(self.ctx.id(), started);
     }

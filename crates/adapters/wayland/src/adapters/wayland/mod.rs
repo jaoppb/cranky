@@ -16,6 +16,7 @@ mod bar_transition;
 mod bar_visibility;
 mod children;
 pub mod command;
+pub mod cursor;
 mod dispatch_output;
 mod dispatch_pointer;
 mod dispatch_registry;

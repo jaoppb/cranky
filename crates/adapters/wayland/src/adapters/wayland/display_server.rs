@@ -1,5 +1,6 @@
 use super::adapter::{WaylandAdapter, connection_failed};
 use super::command::SurfaceCommand;
+use super::cursor::request_cursor;
 use super::floating_surface::{hide_floating, show_floating};
 use super::render::render_outputs;
 use super::surface_handler::handle_cmd;
@@ -7,7 +8,7 @@ use crate::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
 use async_trait::async_trait;
 use cranky_module_runtime::ports::LayoutSender;
 use cranky_primitives::ModuleId;
-use cranky_render::layout_engine::domain::FloatingKind;
+use cranky_render::layout_engine::domain::{CursorRequest, FloatingKind};
 use std::collections::HashMap;
 use std::time::Instant;
 use tokio::io::Interest;
@@ -76,6 +77,15 @@ impl DisplayServerPort for WaylandAdapter {
     fn hide_floating_surface(&mut self, kind: &FloatingKind) -> Result<(), DisplayServerError> {
         hide_floating(&mut self.state, kind);
         Ok(())
+    }
+
+    fn set_cursor(&mut self, request: &CursorRequest) -> Result<(), DisplayServerError> {
+        request_cursor(&mut self.state, request);
+        self.connection
+            .flush()
+            .map_err(|error| DisplayServerError::ConnectionFailed {
+                reason: error.to_string(),
+            })
     }
 }
 

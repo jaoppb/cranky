@@ -125,6 +125,19 @@ impl Fake {
         .expect("shm buffer")
     }
 
+    /// Binds the global `name` at `version` as whatever interface the caller names.
+    pub(crate) fn global<I>(&self, name: u32, version: u32) -> I
+    where
+        I: wayland_client::Proxy + 'static,
+        WaylandState: Dispatch<I, ()>,
+    {
+        let registry = self
+            .connection
+            .display()
+            .get_registry(&self.queue_handle, ());
+        registry.bind(name, version, &self.queue_handle, ())
+    }
+
     /// A bare `wl_surface`, standing in for a bar module's subsurface.
     pub(crate) fn surface(&self) -> WlSurface {
         self.compositor.create_surface(&self.queue_handle, ())
