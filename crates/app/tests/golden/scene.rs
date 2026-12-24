@@ -56,6 +56,29 @@ impl Scene {
         Self::load(source, orientation, (embed, "lua"))
     }
 
+    /// A module of a user's own, written as `script` in Lua with the sheet `sheet`, both
+    /// named `name`, in a horizontal or vertical bar.
+    pub(crate) fn written(
+        orientation: Orientation,
+        (name, script, sheet): (&str, &str, &str),
+    ) -> Outcome<Self> {
+        let home = TestHome::new("golden");
+        let config = configuration(&home, "")?;
+        for (path, text) in [
+            (format!("modules/{name}.lua"), script),
+            (format!("styles/{name}.css"), sheet),
+        ] {
+            let file = home.config_dir().as_path().join(path);
+            let parent = file.parent().ok_or("a file with no folder")?;
+            std::fs::create_dir_all(parent).map_err(because("the module's folder"))?;
+            std::fs::write(file, text).map_err(because("the module's file"))?;
+        }
+        let bar = BarView::new(BarName::main(), orientation.edge(), BAR_SIZE);
+        let embed = Embed::named(name);
+        let module = initialised((&embed, "lua"), &home, (&config, &bar))?;
+        Ok(Self { home, bar, module })
+    }
+
     fn load(
         case: &Case,
         orientation: Orientation,

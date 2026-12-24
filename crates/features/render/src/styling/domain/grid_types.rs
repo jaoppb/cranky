@@ -2,10 +2,14 @@
 use cranky_primitives::Edge;
 use serde::{Deserialize, Serialize};
 
+/// The `display` of an element.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub(crate) enum DisplayMode {
+pub enum DisplayMode {
+    /// A flex container.
     Flex,
+    /// A grid container.
     Grid,
+    /// No box, and nothing painted.
     None,
 }
 

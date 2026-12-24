@@ -22,7 +22,7 @@ pub(crate) enum Zoom {
 }
 
 impl Zoom {
-    const fn scale(self) -> Scale {
+    pub(crate) const fn scale(self) -> Scale {
         match self {
             Self::One => Scale::new(1.0),
             Self::Two => Scale::new(2.0),
