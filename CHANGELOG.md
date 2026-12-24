@@ -39,6 +39,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Fixed
 
+- The `mpris` track tooltip draws its lines one under the other, not run together in one row (#551).
 - On a vertical bar `metrics` writes its text readings compactly, so they fit: a rounded number and a unit letter (`6G`), the network on two lines and the temperature as `55°`. The popup has the full readings (#551).
 - On a vertical bar an empty `systray` shows `–` in place of `systray: none` (or the first character of your own `empty_label`), and with `show_icons = false` each title's first character (#551).
 - On a vertical bar `workspace` shows the first character of a named workspace, as it already did for special ones; numbers stay whole. The tooltip has the full name (#551).
