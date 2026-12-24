@@ -299,6 +299,23 @@ fn test_a_vertical_bar_shows_a_non_ascii_first_character_lua_and_rhai() {
     }
 }
 
+/// A vertical bar has no room for a name, so a named workspace shows its first character, as a
+/// special one does; a number stays whole, however many digits it has (#551).
+#[test]
+fn test_a_vertical_bar_shortens_named_workspaces_and_keeps_numbers_lua_and_rhai() {
+    use super::vertical_bar_helper_tests::vertical_bar;
+    use cranky_events::state::workspaces::WorkspaceId;
+    use cranky_primitives::Edge;
+    let named = [(WorkspaceId::new(12), "12"), (WorkspaceId::new(13), "mail")];
+    for engine in ["lua", "rhai"] {
+        let state = state_with_specials(&named, None);
+        let bar = vertical_bar(Edge::Left);
+        let items = workspace_items(&render_workspace_in_bar(engine, state, &bar));
+        let labels: Vec<_> = items.iter().map(|item| item.0.as_str()).collect();
+        assert!(labels.ends_with(&["12", "m"]), "{engine}: {labels:?}");
+    }
+}
+
 /// Workspaces 1 and 2 on `DP-1` (showing 1), 3 and 4 on `DP-2` (showing 4), with `focused` the
 /// monitor the pointer is on.
 fn two_monitor_state(focused: &str) -> cranky_events::signals::HyprlandState {

@@ -39,6 +39,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Fixed
 
+- On a vertical bar `workspace` shows the first character of a named workspace, as it already did for special ones; numbers stay whole. The tooltip has the full name (#551).
 - `drawer_toggle` draws only the first character of its `icon` option; a longer one was cut off by the button (#551).
 - `metrics_popup`: a memory or disk value such as `610.0 GB / 900.0 GB` and a process's memory such as `1024.0 MB` no longer run past their column; the popup is a little wider (#551).
 - `display: none` hides an element and everything in it; before, it took no room but was still painted, so a hidden text was drawn over its neighbours. On a vertical bar the `systray` titles no longer cover the icons (#551).

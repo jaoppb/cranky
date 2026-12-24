@@ -17,6 +17,14 @@ fn has_special(id) {
     kind == "string" || ((kind == "i64" || kind == "i32") && id != 0)
 }
 
+// Whether `text` is a number, written in digits alone.
+fn is_number(text) {
+    for letter in text {
+        if letter < '0' || letter > '9' { return false; }
+    }
+    text != ""
+}
+
 // Regular workspaces first, then numbered specials, then specials known only by name.
 fn order_rank(id) {
     if type_of(id) == "string" { return 2; }
@@ -124,9 +132,9 @@ fn render(monitor) {
                 ui.action.hyprland.focus_workspace(ws.id)
             };
             
-            // A narrow bar shows only the first character of a special workspace's name.
+            // A narrow bar shows only the first character of a name; a number stays whole.
             let shown = label;
-            if is_special && bar.orientation == "vertical" && label.len() > 0 {
+            if bar.orientation == "vertical" && !is_number(label) && label.len() > 0 {
                 shown = label.sub_string(0, 1);
             }
             let text_node = ui.text(#{
