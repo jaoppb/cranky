@@ -455,6 +455,7 @@ fn build_core(
     let registry = Box::new(
         crate::app::registry::ModuleRegistry::new(app_env.clone())
             .with_images(images)
+            .with_font_validator(CosmicFontValidatorAdapter::new())
             .with_stats(Arc::clone(&stats)),
     );
     // The app starts from the configuration the hub holds, the initial one: it must be built

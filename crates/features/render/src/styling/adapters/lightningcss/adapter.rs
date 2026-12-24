@@ -4,6 +4,7 @@ use super::bar_names::rewrite_bar_pseudo_classes;
 use super::parsed_stylesheet::LightningParsedStyleSheet;
 use super::properties::{
     declared_parts, detect_custom_property_declarations, detect_pending_var_properties,
+    named_families,
 };
 use super::selector::compile_selector;
 use crate::styling::domain::{
@@ -47,12 +48,19 @@ impl CssParserPort for LightningCssAdapter {
             .map_err(|error| parse_failure(&name, &error))?;
 
         let mut rule_entries = Vec::new();
+        let mut families = Vec::new();
         for style_rule in stylesheet.rules.0.iter().filter_map(as_style_rule) {
+            families.extend(named_families(&style_rule.declarations.declarations));
+            families.extend(named_families(
+                &style_rule.declarations.important_declarations,
+            ));
             push_rule_entries(style_rule, &mut rule_entries);
         }
 
         log_parsed(&name, rule_entries.len());
-        Ok(Box::new(LightningParsedStyleSheet::new(name, rule_entries)))
+        Ok(Box::new(
+            LightningParsedStyleSheet::new(name, rule_entries).with_named_families(families),
+        ))
     }
 }
 

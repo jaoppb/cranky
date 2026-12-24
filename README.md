@@ -30,6 +30,20 @@ Cranky is a minimalist, performant, and modular bar for Hyprland, written in Rus
 
 Cranky needs a Wayland compositor with layer-shell support; it is built for [Hyprland](https://hyprland.org/).
 
+### The default font
+
+The built-in style uses [FiraCode Nerd Font Mono](https://www.nerdfonts.com/font-downloads), with ligatures. The three AUR packages depend on it (`ttf-firacode-nerd`); the Nix package and the release tarball do not carry it, so install it yourself (on NixOS, `nerd-fonts.fira-code`). Without it, text is drawn in another font and cranky logs a warning at startup.
+
+To use another font, set it in one of two ways (`docs/bars.md` has the rules):
+
+```css
+/* every module: your own copy of base.css (`cranky style eject base`), in the `*` block */
+--font-family: "Iosevka Nerd Font";
+
+/* one module: that module's sheet, on a container */
+.root { font-family: "Iosevka Nerd Font"; }
+```
+
 ### Arch Linux (AUR)
 
 - [`cranky`](https://aur.archlinux.org/packages/cranky): builds the latest release from source, and needs Rust 1.100 or newer.
