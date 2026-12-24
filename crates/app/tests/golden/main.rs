@@ -25,6 +25,8 @@ mod gallery_tests;
 #[cfg(test)]
 mod harness_tests;
 #[cfg(test)]
+mod invariants_rows_tests;
+#[cfg(test)]
 mod invariants_tests;
 #[cfg(test)]
 mod matrix_tests;
