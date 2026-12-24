@@ -18,7 +18,10 @@ pre-commit:
       run: just loc-check
 
 pre-push:
-  parallel: false
-  commands:
-    check:
-      run: just check
+  # A script, not a command: lefthook skips a command by itself ("no matching
+  # push files") on some pushes of another ref, a tag or a delete. It runs
+  # .lefthook/pre-push/gate.sh, and use_stdin hands it git's ref lines.
+  scripts:
+    "gate.sh":
+      runner: sh
+      use_stdin: true

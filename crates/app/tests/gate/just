@@ -1,0 +1,5 @@
+#!/bin/sh
+# The `just` the gate tests run: logs its arguments, then does what the test asks.
+printf '%s\n' "$*" >>"$GATE_LOG"
+[ -z "${GATE_DO:-}" ] || eval "$GATE_DO"
+exit "${GATE_EXIT:-0}"

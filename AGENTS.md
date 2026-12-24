@@ -44,7 +44,9 @@ Every recipe runs only inside the flake devShell (`nix develop`, or direnv with 
 | Tool pins | `just flake-update [input…]` (moves `flake.lock`, in a pull request of its own) |
 | Release | `just release-issue <major|minor|patch|X.Y.Z>`, then `just release-bump <major|minor|patch|X.Y.Z> <issue>` (see "Releasing" in `CONTRIBUTING.md`); `just release-check` builds the release tarball and the three AUR packages as `release-check.yml` does (needs docker) |
 
-`lefthook.yml` calls the recipes: `lint-fix`, `fmt` and `lint` in sequence, `arch-check`, and `loc-check` pre-commit; `check` pre-push.
+`lefthook.yml` calls the recipes: `lint-fix`, `fmt` and `lint` in sequence, `arch-check`, and `loc-check` pre-commit; pre-push it runs `scripts/gate.sh push` (through `.lefthook/pre-push/gate.sh`).
+
+A successful `just check` records the tree of `HEAD` in the worktree's own git directory (`cranky-gate-passed`), only when the worktree, untracked files included, was clean before and after; starting a run removes the record. The pre-push hook then runs only `just deps-check workflows-check` (both read the network, so they can start failing on unchanged code) when the push is one ref, the checked-out branch at `HEAD`, the worktree is clean and the tree of `HEAD` is the recorded one. Anything else (another ref, a tag, a delete, several refs, no readable record, any change) runs the full `just check`.
 
 ## Hard constraints (these fail the build, not just review)
 
@@ -154,7 +156,7 @@ CSS files in `assets/styles/`, embedded like modules and resolved per module —
 - **Board:** every issue, open or closed, is a card of the Project board.
 - **Branches:** `<type>/<issue>`, the type being the issue's `type:*` label (`docs/24`). A layer of stacked pull requests adds a suffix (`chore/31-shared`). One issue per branch.
 - **Commits:** Conventional Commits with a scope: `feat(popup): ...`, `refactor(wayland): ...`. Reference the issue with `Refs #<n>`; only the pull request body closes it, with `Closes #<n>`. Never close a parent epic from a commit.
-- **Gate:** `just check` passes before every push; the pre-push hook runs it, and it is never skipped with `--no-verify`. A pull request also needs the 11 required CI checks green: `fmt`, `lint`, `arch`, `loc`, `test`, `build`, `deps`, `coverage`, `bench`, `workflows`, `nix`. A change that can affect coverage or the benchmarks also passes `just coverage-check` or `just bench-check`, which CI runs. A change to `tools.toml`, the labels block of `AGENTS.md` or `CONTRIBUTING.md`, or the issue forms also passes `just repo-check`.
+- **Gate:** `just check` passes before every push; the pre-push hook runs it, unless it already passed on the tree being pushed (see "Commands"), and it is never skipped with `--no-verify`. A pull request also needs the 11 required CI checks green: `fmt`, `lint`, `arch`, `loc`, `test`, `build`, `deps`, `coverage`, `bench`, `workflows`, `nix`. A change that can affect coverage or the benchmarks also passes `just coverage-check` or `just bench-check`, which CI runs. A change to `tools.toml`, the labels block of `AGENTS.md` or `CONTRIBUTING.md`, or the issue forms also passes `just repo-check`.
 - **Merging:** merge commits only (squash and rebase are disabled), done by the maintainer.
 
 <!-- ai-memory:start -->

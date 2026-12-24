@@ -33,6 +33,8 @@ To see a change to a module or style without rebuilding, start the bar with `jus
 
 Run the gate that "Issues, branches and commits" in `AGENTS.md` describes: `just check`, plus the extra recipes it names for your kind of change.
 
+Commit first, then run `just check`: a pass on a clean worktree is recorded, and the pre-push hook then runs only the two network checks, `deps-check` and `workflows-check`, instead of the whole gate again. It says which it does and why; the rules are under "Commands" in `AGENTS.md`.
+
 ## Golden images
 
 `just check` draws every built-in module under the cases of `crates/app/tests/golden/matrix.rs`, with fake signals and the pinned font and no compositor, and compares each image with its reference under `crates/app/tests/golden/references/`. It also checks that each Rhai script renders the same tree as its Lua one.

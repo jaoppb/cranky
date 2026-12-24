@@ -1,0 +1,5 @@
+#!/bin/sh
+# The `git` the gate tests run: the real one, except for the subcommand a test breaks.
+[ "$1" != "${GATE_GIT_FAILS:-}" ] || exit 1
+[ "$1" != "${GATE_GIT_EMPTY:-}" ] || exit 0
+exec "$GATE_GIT" "$@"
