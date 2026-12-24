@@ -81,18 +81,19 @@ fn test_no_module_sheet_holds_a_literal_colour() {
     }
 }
 
-/// Every `var(--name)` a module sheet uses is declared in the palette of `base.css`.
+/// Every `var(--name)` a module sheet uses is declared in `base.css` or in the sheet itself.
 #[test]
-fn test_every_variable_a_module_sheet_uses_is_declared_in_base() {
+fn test_every_variable_a_module_sheet_uses_is_declared() {
     for (name, css) in MODULE_SHEETS {
         for reference in css.split("var(--").skip(1) {
             let variable: String = reference
                 .chars()
                 .take_while(|char| char.is_ascii_alphanumeric() || *char == '-')
                 .collect();
+            let declaration = format!("--{variable}:");
             assert!(
-                BASE.contains(&format!("--{variable}:")),
-                "{name}.css uses --{variable}, which base.css does not declare"
+                BASE.contains(&declaration) || css.contains(&declaration),
+                "{name}.css uses --{variable}, which neither it nor base.css declares"
             );
         }
     }

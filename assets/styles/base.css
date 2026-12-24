@@ -22,6 +22,29 @@
     --surface-active: #3b4261;
     --focus-ring: linear-gradient(45deg, var(--accent), var(--accent-alt));
     --font-family: "FiraCode Nerd Font Mono";
+
+    /* Spacing: `gap`, `padding` and `margin`. */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --text-sm: 12px;
+    --text-md: 14px;
+    --text-lg: 16px;
+    --text-xl: 28px;
+
+    /* Sizes the built-in sheets share. */
+    --row-height: 28px;
+    --icon-size: 24px;
+    --card-width: 240px;
+    --popup-width: 360px;
+    --border-width: 2px;
+    --slider-track: 6px;
+    --slider-handle: 12px;
+    --progress-size: 8px;
+    --cover-size: 64px;
 }
 
 /* The top element of each tree takes the font, and everything below inherits it. A rule of `*`
@@ -32,21 +55,21 @@
 
 /* The top element of a bar's root module. Its thickness and margin are `[bar.<name>]` keys. */
 bar {
-    font-size: 14px;
-    gap: 8px;
+    font-size: var(--text-md);
+    gap: var(--space-2);
 }
 
 .tooltip {
     background-color: var(--surface);
-    border-radius: 4px;
-    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    padding: var(--space-1) var(--space-2);
     color: var(--fg-bright);
 }
 
 .module-error {
     background-color: var(--danger);
     color: var(--bg);
-    padding: 4px 8px;
-    border-radius: 4px;
-    font-size: 12px;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
 }

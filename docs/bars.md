@@ -263,6 +263,24 @@ A fractional `percent` or `delta` is rounded to a whole number. Another target, 
 
 Everything below the top element inherits that font. To change it for every module, copy `base.css` into your `styles/` folder (`cranky style eject base`) and change the value of `--font-family`. To change it for one module, set `font-family` on one of its containers, or `--font-family` on its top element (`.root { --font-family: "Hack"; }`), in the module's sheet; declaring the token on a nested element changes nothing by itself, as for any custom property. `:root` is as specific as a class, and a rule of a module's sheet wins over `base.css`, so `.root { font-family: "Hack"; }` does it too.
 
+**Theme tokens.** `base.css` declares the colours and the sizes of the built-in sheets once, as custom properties in its `*` block. To change one for every module, copy the sheet with `cranky style eject base` and edit the value. To change one for a single module, declare it again in the `*` block of your copy of that module's sheet.
+
+| Token | Value | What it sizes |
+| --- | --- | --- |
+| `--space-1` … `--space-4` | 4, 8, 12, 16px | `gap`, `padding` and `margin`. No built-in sheet uses `--space-4`; it is there for yours. |
+| `--radius-sm`, `--radius-md` | 4, 8px | corners: items and cards; bars, popups and panels |
+| `--text-sm`, `--text-md`, `--text-lg`, `--text-xl` | 12, 14, 16, 28px | `font-size` |
+| `--row-height` | 28px | the drawer button |
+| `--icon-size` | 24px | tray icons |
+| `--card-width` | 240px | the calendar's minimum width |
+| `--popup-width` | 360px | the quick actions panel |
+| `--border-width` | 2px | the border of the bar and of the metrics and media popups |
+| `--slider-track`, `--slider-handle` | 6, 12px | sliders |
+| `--progress-size` | 8px | the thickness of a progress bar |
+| `--cover-size` | 64px | the media cover |
+
+The colours are `--bg`, `--fg`, `--fg-dim`, `--fg-bright`, `--muted`, `--outline`, `--accent`, `--accent-alt`, `--info`, `--ok`, `--warn`, `--danger`, the `--surface` family and `--focus-ring`; `--font-family` is above. A copy of `base.css` replaces the built-in one, so it has to declare every token: there is no fallback. The bar's thickness and margin are not tokens: they are `size` and `margin` of [`[bar.<name>]`](#the-bar-table).
+
 **Images**: `ui.image` paints a picture either from raw pixels, `ui.image({ data = <RGBA bytes>, pixel_size = { width = w, height = h } })`, or from a source, `ui.image({ src = "<source>" })` (Rhai: `ui.image(#{ src: "<source>" })`), the same in both engines. `src` is a `file://` URL, an absolute path (`/home/me/cover.png`) or an `https://` URL; anything else (`http://`, a relative path, a `data:` URL) paints nothing and logs a warning. A node with both `src` and `data` uses `src`. A node with `src` may also give a `fallback`, any node (`ui.image({ src = url, fallback = ui.text("?") })`, Rhai: `fallback: ui.text("?")`): it is drawn in the image's place while the source loads and after it failed. The fallback replaces the whole image node, so it carries its own `class` and `tooltip`. The picture loads in the background, so without a `fallback` the image is an empty box, keeping the size its CSS gives it (24 by 24 without one), until it arrives, and the module is rendered again when it does. The formats are PNG, JPEG, WebP, GIF (its first frame), BMP and ICO; a source over 16 MiB is refused, and a picture is shrunk so its longer side is at most 512 px. Cranky keeps the 32 most recently used sources, failures included. A source that fails to load is logged at warn, paints nothing and is tried again by the first render a minute later. An `https://` source makes Cranky send an outbound request (at most 3 redirects, 10 s in all, certificates checked against the system store); a file that changes on disk under the same path is not noticed while its picture is cached.
 
 **Pointer cursor.** Over a bar, a popup or a panel, Cranky shows a hand (`pointer`) on anything with a click action (`on_click` on any button), a resize arrow (`ew-resize`, or `ns-resize` on a vertical one) on a slider with an `on_change`, a grabbing hand (`grabbing`) while that slider is dragged, and the arrow (`default`) everywhere else, tooltips included. A click action on an element also covers its children. Scroll and hover actions alone do not change the cursor.

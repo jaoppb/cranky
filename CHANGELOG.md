@@ -14,6 +14,34 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Changed
 
+- **Breaking:** the built-in modules look different: they share one scale of sizes, declared as custom properties in `base.css` (`docs/bars.md` lists them). Spacing is 4, 8, 12 or 16px, corners 4 or 8px and text 12, 14, 16 or 28px, so padding, gaps and some font sizes changed, and a vertical bar writes its metric readings at 12px in at most four characters, with the network arrows on their own line. If you have your own copy of `base.css`, add this block to it, or the built-in modules lose their sizes and font:
+
+  ```css
+  * {
+      --font-family: "FiraCode Nerd Font Mono";
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --radius-sm: 4px;
+      --radius-md: 8px;
+      --text-sm: 12px;
+      --text-md: 14px;
+      --text-lg: 16px;
+      --text-xl: 28px;
+      --row-height: 28px;
+      --icon-size: 24px;
+      --card-width: 240px;
+      --popup-width: 360px;
+      --border-width: 2px;
+      --slider-track: 6px;
+      --slider-handle: 12px;
+      --progress-size: 8px;
+      --cover-size: 64px;
+  }
+
+  :root { font-family: var(--font-family); }
+  ```
 - **Breaking:** the built-in font is now FiraCode Nerd Font Mono; before, the built-in style named a font that never applied, and text was drawn in the system's monospace (#565). The AUR packages depend on it (`ttf-firacode-nerd`); other installs have to get it. Two ways out: install FiraCode Nerd Font Mono, or choose another font, either for every module with `--font-family` in your own `base.css` (a copy of the whole sheet) or for one module with `font-family` on a container in its sheet:
 
   ```css
