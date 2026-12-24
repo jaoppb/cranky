@@ -36,7 +36,7 @@
 .nav-btn {
     color: var(--accent);
     font-size: var(--text-md);
-    padding: var(--space-1);
+    padding: var(--space-1) var(--space-2);
     border-radius: var(--radius-sm);
 }
 
@@ -106,7 +106,7 @@
 .today-btn {
     color: var(--accent);
     font-size: var(--text-sm);
-    padding: var(--space-1);
+    padding: var(--space-1) var(--space-2);
     border-radius: var(--radius-sm);
 }
 

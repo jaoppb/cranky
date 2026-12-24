@@ -181,9 +181,9 @@ fn test_calendar_title_is_centered_across_the_space_between_nav_buttons() {
         .find(|(painted, _)| painted == "May 2026")
         .unwrap();
     // 280 host - 2*12 padding - 2*1 border = 254 header; each nav button is
-    // 8 (glyph) + 2*4 padding = 16 wide, so `flex-grow: 1` must hand the
-    // title the remaining 222, not just its own 64-wide glyph run.
-    assert_eq!(*title, TextAlignment::new(TextAlign::Center, 222));
+    // 8 (glyph) + 2*8 padding = 24 wide, so `flex-grow: 1` must hand the
+    // title the remaining 206, not just its own 64-wide glyph run.
+    assert_eq!(*title, TextAlignment::new(TextAlign::Center, 206));
 }
 
 #[test]
