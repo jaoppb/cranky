@@ -166,7 +166,7 @@ pub(crate) fn detect_inheritable_keywords(props: &[Property<'_>]) -> Inheritable
     found
 }
 
-fn css_wide_keyword(prop: &Property<'_>) -> Option<CssWideKeyword> {
+pub(super) fn css_wide_keyword(prop: &Property<'_>) -> Option<CssWideKeyword> {
     let full = prop.to_css_string(false, PrinterOptions::default()).ok()?;
     let value = full
         .split_once(':')

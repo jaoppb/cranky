@@ -67,6 +67,68 @@ impl DeclaredLengths {
     setter!(margin_bottom, set_margin_bottom);
     setter!(margin_left, set_margin_left);
 
+    /// Resets every length `property` names, so that it has no value.
+    pub(crate) fn unset(&mut self, property: &str) {
+        match property {
+            "padding" | "padding-top" | "padding-right" | "padding-bottom" | "padding-left" => {
+                reset(self.padding_named(property));
+            }
+            "margin" | "margin-top" | "margin-right" | "margin-bottom" | "margin-left" => {
+                reset(self.margin_named(property));
+            }
+            _ => self.unset_sizes(property),
+        }
+    }
+
+    /// The padding sides `property` names, all four for the shorthand.
+    fn padding_named(&mut self, property: &str) -> Vec<&mut Cascade<DeclaredLength>> {
+        let sides = [
+            ("padding-top", &mut self.padding_top),
+            ("padding-right", &mut self.padding_right),
+            ("padding-bottom", &mut self.padding_bottom),
+            ("padding-left", &mut self.padding_left),
+        ];
+        named(sides, property, "padding")
+    }
+
+    /// The margin sides `property` names, all four for the shorthand.
+    fn margin_named(&mut self, property: &str) -> Vec<&mut Cascade<DeclaredLength>> {
+        let sides = [
+            ("margin-top", &mut self.margin_top),
+            ("margin-right", &mut self.margin_right),
+            ("margin-bottom", &mut self.margin_bottom),
+            ("margin-left", &mut self.margin_left),
+        ];
+        named(sides, property, "margin")
+    }
+
+    /// Resets the box sizes `property` names, or else its border or gap lengths.
+    fn unset_sizes(&mut self, property: &str) {
+        let field = match property {
+            "width" => &mut self.width,
+            "height" => &mut self.height,
+            "min-width" => &mut self.min_width,
+            "min-height" => &mut self.min_height,
+            "max-width" => &mut self.max_width,
+            "max-height" => &mut self.max_height,
+            "flex" | "flex-basis" => &mut self.flex_basis,
+            _ => return self.unset_border_and_gap(property),
+        };
+        *field = Cascade::Initial;
+    }
+
+    fn unset_border_and_gap(&mut self, property: &str) {
+        let fields = match property {
+            "border" | "border-width" => vec![&mut self.border_size],
+            "border-radius" => vec![&mut self.border_radius],
+            "gap" => vec![&mut self.gap, &mut self.row_gap, &mut self.column_gap],
+            "row-gap" => vec![&mut self.row_gap],
+            "column-gap" => vec![&mut self.column_gap],
+            _ => return,
+        };
+        reset(fields);
+    }
+
     pub(crate) fn merge_with(&mut self, other: &Self) {
         self.width.override_with(&other.width);
         self.height.override_with(&other.height);
@@ -88,6 +150,25 @@ impl DeclaredLengths {
         self.margin_right.override_with(&other.margin_right);
         self.margin_bottom.override_with(&other.margin_bottom);
         self.margin_left.override_with(&other.margin_left);
+    }
+}
+
+/// The fields `property` names among `sides`: every one when it is the `shorthand`.
+fn named<'field>(
+    sides: [(&str, &'field mut Cascade<DeclaredLength>); 4],
+    property: &str,
+    shorthand: &str,
+) -> Vec<&'field mut Cascade<DeclaredLength>> {
+    sides
+        .into_iter()
+        .filter(|(name, _)| property == shorthand || property == *name)
+        .map(|(_, field)| field)
+        .collect()
+}
+
+fn reset(fields: Vec<&mut Cascade<DeclaredLength>>) {
+    for field in fields {
+        *field = Cascade::Initial;
     }
 }
 

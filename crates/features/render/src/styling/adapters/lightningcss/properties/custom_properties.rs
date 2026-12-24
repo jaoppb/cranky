@@ -1,4 +1,5 @@
 //! Detects `--name` custom-property declarations and properties whose value uses `var()`.
+use crate::styling::domain::VarUse;
 use lightningcss::properties::Property;
 use lightningcss::properties::custom::CustomPropertyName;
 use lightningcss::stylesheet::PrinterOptions;
@@ -42,38 +43,43 @@ pub(crate) fn detect_custom_property_declarations(
 }
 
 /// Scans a rule's raw declarations for properties whose value contains
-/// `var(...)`.
+/// `var(...)`, in source order.
 ///
 /// These fail their normal value grammar (lightningcss can't know what a
 /// variable resolves to at parse time) and fall back to
 /// `Property::Unparsed`, the same catch-all the CSS-wide-keyword detection
-/// already reads from.
+/// already reads from; a property lightningcss does not know at all, such as
+/// `object-fit`, comes as `Property::Custom` with an unknown name.
 ///
-/// Returns each such property's name and raw value text, to be substituted
+/// Returns each such declaration's property and raw value text, to be substituted
 /// and re-parsed once the element's resolved custom properties are known —
 /// which can't happen until `DeclaredStyle::collapse`, since substitution
 /// depends on inheritance.
 #[must_use]
-pub(crate) fn detect_pending_var_properties(props: &[Property<'_>]) -> HashMap<String, String> {
-    let mut pending = HashMap::new();
-    for prop in props {
-        let Property::Unparsed(unparsed) = prop else {
-            continue;
-        };
-        let Ok(full) = prop.to_css_string(false, PrinterOptions::default()) else {
-            continue;
-        };
-        if !full.contains("var(") {
-            continue;
-        }
-        let value = full
-            .split_once(':')
-            .map_or(full.as_str(), |(_, raw_value)| raw_value)
-            .trim()
-            .to_string();
-        pending.insert(unparsed.property_id.name().to_string(), value);
+pub(crate) fn detect_pending_var_properties(props: &[Property<'_>]) -> Vec<VarUse> {
+    props.iter().filter_map(pending_var).collect()
+}
+
+/// The `var()` use `prop` is, if it is one.
+fn pending_var(prop: &Property<'_>) -> Option<VarUse> {
+    let name = unresolved_name(prop)?;
+    let full = prop.to_css_string(false, PrinterOptions::default()).ok()?;
+    let (_, value) = full.split_once(':')?;
+    value
+        .contains("var(")
+        .then(|| VarUse::new(name, value.trim().to_string()))
+}
+
+/// The name of the property `prop` declares, when its value was not parsed.
+fn unresolved_name(prop: &Property<'_>) -> Option<String> {
+    match prop {
+        Property::Unparsed(unparsed) => Some(unparsed.property_id.name().to_string()),
+        Property::Custom(custom) => match &custom.name {
+            CustomPropertyName::Unknown(name) => Some(name.0.to_string()),
+            CustomPropertyName::Custom(_) => None,
+        },
+        _ => None,
     }
-    pending
 }
 
 #[cfg(test)]
@@ -101,15 +107,13 @@ mod tests {
     fn test_detects_pending_var_use() {
         let props = declarations("bar { background-color: var(--bg); }");
         let pending = detect_pending_var_properties(&props);
-        assert_eq!(
-            pending.get("background-color").map(String::as_str),
-            Some("var(--bg)")
-        );
+        let expected = VarUse::new("background-color".to_string(), "var(--bg)".to_string());
+        assert_eq!(pending, vec![expected]);
     }
 
     #[test]
     fn test_ignores_declarations_without_var() {
         let props = declarations("bar { background-color: #ffffff; }");
-        assert!(detect_pending_var_properties(&props).is_empty());
+        assert_eq!(detect_pending_var_properties(&props), Vec::new());
     }
 }

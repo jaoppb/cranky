@@ -3,14 +3,11 @@
 use super::bar_names::rewrite_bar_pseudo_classes;
 use super::parsed_stylesheet::LightningParsedStyleSheet;
 use super::properties::{
-    detect_custom_property_declarations, detect_inheritable_keywords,
-    detect_pending_var_properties, detect_relative_font_size, detect_relative_lengths,
-    parse_property_list,
+    declared_parts, detect_custom_property_declarations, detect_pending_var_properties,
 };
 use super::selector::compile_selector;
 use crate::styling::domain::{
-    ComputedStyle, DeclaredStyle, DeclaredValues, FontRelativeLengths, Importance,
-    InheritableKeywords, RuleEntry, StyleSheetName, StylingError, VarDeclarations,
+    DeclaredStyle, Importance, RuleEntry, StyleSheetName, StylingError, VarDeclarations, VarUse,
 };
 use crate::styling::ports::{CssParserPort, ParsedStyleSheetPort};
 use lightningcss::error::{Error, ParserError};
@@ -18,29 +15,6 @@ use lightningcss::properties::Property;
 use lightningcss::rules::CssRule;
 use lightningcss::rules::style::StyleRule;
 use lightningcss::stylesheet::{ParserOptions, StyleSheet};
-use std::collections::HashMap;
-
-/// True if any of the four inheritable properties carried an explicit
-/// CSS-wide keyword, even when nothing else in the declaration list parsed
-/// to a normal value (e.g. a rule containing only `color: inherit;`).
-const fn has_keyword(keywords: InheritableKeywords) -> bool {
-    keywords.color.is_some()
-        || keywords.accent_color.is_some()
-        || keywords.font_family.is_some()
-        || keywords.font_size.is_some()
-        || keywords.text_align.is_some()
-}
-
-/// True if a rule's declarations were entirely `--name: ...`/`var(...)`
-/// properties — those produce nothing in the ordinary `ComputedStyle` and
-/// carry no CSS-wide keyword, so without this check they'd look empty and
-/// get silently dropped.
-fn has_custom_or_pending(
-    custom: &HashMap<String, String>,
-    pending: &HashMap<String, String>,
-) -> bool {
-    !custom.is_empty() || !pending.is_empty()
-}
 
 /// Parses CSS source into a [`ParsedStyleSheetPort`]; the registry uses one to build every
 /// module's stylesheets.
@@ -122,24 +96,32 @@ fn push_rule_entries(style_rule: &StyleRule<'_>, rule_entries: &mut Vec<RuleEntr
 }
 
 /// What one half of a rule declares, or `None` when it declares no value, no CSS-wide keyword,
-/// no custom property and no `var()` use.
+/// no custom property and no `var()` use. Each `var()` use keeps its place in source order
+/// between the runs of declarations around it.
 fn declared_style(declarations: &[Property<'_>]) -> Option<DeclaredStyle> {
-    let style = parse_property_list(declarations);
-    let keywords = detect_inheritable_keywords(declarations);
-    let font_size = detect_relative_font_size(declarations);
-    let lengths = detect_relative_lengths(declarations);
-    let custom = detect_custom_property_declarations(declarations);
-    let pending_vars = detect_pending_var_properties(declarations);
-    let declares_something = style != ComputedStyle::default()
-        || has_keyword(keywords)
-        || has_custom_or_pending(&custom, &pending_vars);
-    declares_something.then(|| {
-        DeclaredStyle::from_parts(
-            DeclaredValues::new(style, keywords),
-            FontRelativeLengths::new(font_size, lengths),
-            VarDeclarations::new(custom, pending_vars),
-        )
-    })
+    declarations
+        .chunk_by(|first, second| var_use(first).is_none() && var_use(second).is_none())
+        .filter_map(declared_chunk)
+        .reduce(|mut style, later| {
+            style.merge_with(&later);
+            style
+        })
+}
+
+/// The `var()` use `declaration` is, if it is one.
+fn var_use(declaration: &Property<'_>) -> Option<VarUse> {
+    detect_pending_var_properties(std::slice::from_ref(declaration)).pop()
+}
+
+/// The style of one `var()` use, or of a run of declarations that use none.
+fn declared_chunk(chunk: &[Property<'_>]) -> Option<DeclaredStyle> {
+    if let Some(used) = chunk.first().and_then(var_use) {
+        return Some(DeclaredStyle::from_var(used));
+    }
+    let custom = detect_custom_property_declarations(chunk);
+    let (values, apart) = declared_parts(chunk);
+    (values.declares_something() || !custom.is_empty())
+        .then(|| DeclaredStyle::from_parts(values, apart, VarDeclarations::new(custom, Vec::new())))
 }
 
 /// Logs that the sheet `name` is about to be parsed from `css_source`.

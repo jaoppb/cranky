@@ -2,11 +2,12 @@
 //! property, the font-relative lengths and the `var()` data, through their public results.
 #[cfg(test)]
 mod tests {
+    use super::super::declarations::{Declarations, InheritableKeywords};
     use super::super::declared_length::DeclaredLength;
     use super::super::declared_lengths::DeclaredLengths;
     use super::super::declared_parts::CssWideKeyword;
-    use super::super::declared_parts::{DeclaredValues, FontRelativeLengths, VarDeclarations};
-    use super::super::declared_style::{DeclaredStyle, InheritableKeywords};
+    use super::super::declared_parts::{DeclaredValues, SubDeclarations, VarDeclarations, VarUse};
+    use super::super::declared_style::DeclaredStyle;
     use super::super::inherited::InheritedStyle;
     use crate::styling::domain::{ComputedStyle, CssLength};
     use crate::styling::ports::PropertyReparser;
@@ -20,14 +21,17 @@ mod tests {
     struct ColorAndWidthReparser;
 
     impl PropertyReparser for ColorAndWidthReparser {
-        fn reparse(&self, name: &str, value: &str) -> ComputedStyle {
+        fn reparse(&self, name: &str, value: &str) -> Option<Declarations> {
             let mut style = ComputedStyle::default();
+            let mut lengths = DeclaredLengths::default();
             match name {
                 "color" => style.set_color(color(value.trim())),
-                "width" => style.set_width(CssLength::Pixels(pixels(value))),
-                _ => (),
+                "width" => lengths.set_width(DeclaredLength::Pixels(pixels(value))),
+                _ => return None,
             }
-            style
+            let values = DeclaredValues::new(style, InheritableKeywords::default());
+            let apart = SubDeclarations::new(None, lengths);
+            Some(Declarations::from_parts(values, apart))
         }
     }
 
@@ -54,7 +58,7 @@ mod tests {
     fn declared(computed: ComputedStyle, keywords: InheritableKeywords) -> DeclaredStyle {
         DeclaredStyle::from_parts(
             DeclaredValues::new(computed, keywords),
-            FontRelativeLengths::default(),
+            SubDeclarations::default(),
             VarDeclarations::default(),
         )
     }
@@ -66,17 +70,21 @@ mod tests {
                 .map(|(key, value)| ((*key).to_string(), (*value).to_string()))
                 .collect()
         };
+        let uses = pending
+            .iter()
+            .map(|(name, value)| VarUse::new((*name).to_string(), (*value).to_string()))
+            .collect();
         DeclaredStyle::from_parts(
             DeclaredValues::new(ComputedStyle::default(), InheritableKeywords::default()),
-            FontRelativeLengths::default(),
-            VarDeclarations::new(map(custom), map(pending)),
+            SubDeclarations::default(),
+            VarDeclarations::new(map(custom), uses),
         )
     }
 
     fn with_lengths(computed: ComputedStyle, lengths: DeclaredLengths) -> DeclaredStyle {
         DeclaredStyle::from_parts(
             DeclaredValues::new(computed, InheritableKeywords::default()),
-            FontRelativeLengths::new(None, lengths),
+            SubDeclarations::new(None, lengths),
             VarDeclarations::default(),
         )
     }
@@ -208,7 +216,7 @@ mod tests {
         own.set_font_size(FontSize::new(10.0));
         let relative = DeclaredStyle::from_parts(
             DeclaredValues::new(own.clone(), InheritableKeywords::default()),
-            FontRelativeLengths::new(Some(DeclaredLength::Ems(2.0)), DeclaredLengths::default()),
+            SubDeclarations::new(Some(DeclaredLength::Ems(2.0)), DeclaredLengths::default()),
             VarDeclarations::default(),
         );
 
@@ -384,7 +392,7 @@ mod tests {
     }
 
     #[test]
-    fn test_pending_vars_apply_after_lengths_and_reach_the_children() {
+    fn test_later_vars_override_earlier_lengths_and_reach_the_children() {
         let mut lengths = DeclaredLengths::default();
         lengths.set_width(DeclaredLength::Ems(2.0));
         let mut style = with_lengths(ComputedStyle::default(), lengths);

@@ -19,6 +19,15 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 - cranky no longer exits on `wrong configure serial` when a bar is hidden and shown again before it has read what the compositor sent in between (#528).
 - The log of a panicked module says `the crash list was busy` when that may be why it has no crash report entry, instead of `no entry recorded` (#535).
+- **Breaking:** a higher-priority style declaration always wins, and it overrides only what it names (#567). No built-in module changes look; a user sheet can, after upgrading:
+  - A `var()` value no longer beats a higher-priority written value. With `.root { padding-left: var(--space); }` and `.root:vertical { padding-left: 0; }`, a vertical bar had the left padding of `--space`, and now has `0`.
+  - A side that a longhand does not name keeps its value. With `.card { padding: 8px; }` and `.card.wide { padding-left: 0; }`, the other three sides were `0`, and are now `8px`. `margin`, and `grid-column-start` and its like, work the same way.
+  - A lower-priority `em` or `rem` length no longer beats a higher-priority `px` one. With `.item { padding: 1em; }` and `.item:hover { padding-left: 0; }`, a hovered item had `1em` on the left, and now has `0`.
+  - An `em` length follows a `font-size` set through `var()`. With `.title { font-size: var(--big); padding-left: 1em; }` and `--big: 20px`, the padding was `1em` of the parent's font size, and is now `20px`.
+  - `em` and `rem` inside `var()` resolve as they do when written. With `--pad: 1em` on a 12px font, `padding: var(--pad)` was `16px`, and is now `12px`.
+  - A `var()` that is undeclared, or whose value does not fit the property, unsets the property as in browser CSS; an inherited one takes the parent's value. With `.a { width: 40px; }` and `.a.b { width: var(--typo); }`, the width was `40px`, and is now not set.
+  - `initial`, and `inherit` where the parent has no value, beat a lower-priority value of `color`, `accent-color` and `text-align`. With `.a { color: red; }` and `.a.b { color: initial; }`, the colour was `red`, and is now not set.
+- `object-fit` accepts `var()`, and `var()` on two longhands of one box (`padding-left` and `padding-right`) keeps both (#567).
 
 ## [0.21.0] - 2026-12-23
 

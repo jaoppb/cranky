@@ -7,26 +7,28 @@ pub mod custom_properties;
 pub mod flex;
 pub mod gradient;
 pub mod grid;
+pub mod lengths;
 pub mod object_fit;
-pub mod relative_lengths;
 
 use box_model::{
     apply_border_properties, apply_margin_properties, apply_padding_properties,
     apply_sizing_properties,
 };
 use color_font::apply_color_and_font;
+use color_font::css_wide_keyword;
 pub(crate) use color_font::detect_inheritable_keywords;
 pub(crate) use custom_properties::{
     detect_custom_property_declarations, detect_pending_var_properties,
 };
 use flex::{apply_flex_container_properties, apply_flex_item_properties};
+use grid::detect_grid_ends;
 use grid::{
     apply_display_and_gap_properties, apply_grid_container_properties, apply_grid_item_properties,
 };
+pub(crate) use lengths::{detect_lengths, detect_relative_font_size};
 use object_fit::apply_object_fit;
-pub(crate) use relative_lengths::{detect_relative_font_size, detect_relative_lengths};
 
-use crate::styling::domain::ComputedStyle;
+use crate::styling::domain::{ComputedStyle, Declarations, DeclaredValues, SubDeclarations};
 use lightningcss::properties::Property;
 
 /// Applies one list of declarations (either a rule's normal declarations or
@@ -51,4 +53,39 @@ pub(crate) fn parse_property_list(props: &[Property<'_>]) -> ComputedStyle {
     }
 
     style
+}
+
+/// What a run of declarations that use no `var()` declares: the parsed values with their
+/// CSS-wide keywords, and the lengths and grid line ends kept apart from them.
+#[must_use]
+pub(crate) fn declared_parts(props: &[Property<'_>]) -> (DeclaredValues, SubDeclarations) {
+    let values = DeclaredValues::new(
+        parse_property_list(props),
+        detect_inheritable_keywords(props),
+    );
+    let apart = SubDeclarations::new(detect_relative_font_size(props), detect_lengths(props))
+        .with_grid_ends(detect_grid_ends(props));
+    (values, apart)
+}
+
+/// What a substituted `var()` declaration declares, or `None` when lightningcss could not parse
+/// its value as one of the property and it is no CSS-wide keyword.
+#[must_use]
+pub(crate) fn reparsed_declarations(props: &[Property<'_>]) -> Option<Declarations> {
+    let (values, apart) = declared_parts(props);
+    let rejected = props
+        .iter()
+        .any(|prop| matches!(prop, Property::Unparsed(_) | Property::Custom(_)));
+    let has_keyword = props.iter().any(is_css_wide_keyword);
+    // `object-fit` is unknown to lightningcss, so only its own applier can tell.
+    let understood = values.declares_something() && props.iter().all(is_custom);
+    (!rejected || has_keyword || understood).then(|| Declarations::from_parts(values, apart))
+}
+
+const fn is_custom(prop: &Property<'_>) -> bool {
+    matches!(prop, Property::Custom(_))
+}
+
+fn is_css_wide_keyword(prop: &Property<'_>) -> bool {
+    css_wide_keyword(prop).is_some()
 }

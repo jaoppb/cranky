@@ -1,7 +1,8 @@
 //! The traits separating the styling domain from CSS parsing, stylesheet loading and reload
 //! notification.
 use crate::styling::domain::{
-    ComputedStyle, ElementQuery, InheritedStyle, RuleMatch, StyleSheetName, StylingError,
+    ComputedStyle, Declarations, ElementQuery, InheritedStyle, RuleMatch, StyleSheetName,
+    StylingError,
 };
 use std::sync::Arc;
 
@@ -29,10 +30,10 @@ where
 /// for that specific element. Implemented by whichever adapter owns actual
 /// CSS parsing, so the domain cascade can ask for a re-parse without
 /// depending on it directly.
-pub trait PropertyReparser: Send + Sync {
-    /// Parses `name: value` as a single declaration and returns the style it sets; an invalid
-    /// declaration yields an empty style, so it simply has no effect.
-    fn reparse(&self, name: &str, value: &str) -> ComputedStyle;
+pub(crate) trait PropertyReparser: Send + Sync {
+    /// Parses `name: value` as a single declaration and returns what it declares, or `None`
+    /// when `value` is not a value of that property.
+    fn reparse(&self, name: &str, value: &str) -> Option<Declarations>;
 }
 
 /// One stylesheet after parsing, able to report which of its rules match an element and to
