@@ -97,6 +97,7 @@ pub(super) fn commit_blend(bar: &mut WaylandBar, damage: Area) {
     );
     bar.surface.commit();
     bar.shm_buffer.swap_buffers();
+    bar.canvas.content.attached();
 }
 
 /// `value` as the `i32` of a Wayland request, saturating.

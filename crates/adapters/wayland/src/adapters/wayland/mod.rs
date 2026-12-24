@@ -36,6 +36,7 @@ pub mod state;
 mod surface_handler;
 mod tooltip_anchor;
 pub mod types;
+mod unmap_barrier;
 
 #[cfg(test)]
 pub mod tests;

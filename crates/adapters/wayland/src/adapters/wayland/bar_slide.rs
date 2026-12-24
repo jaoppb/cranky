@@ -155,6 +155,7 @@ impl WaylandState {
                 bar.surface.attach(None, 0, 0);
                 restore_opacity(bar);
                 bar.surface.commit();
+                bar.canvas.content.unmapped();
             }
             Target::Shown if bar.configure.is_configured() => {
                 restore_opacity(bar);

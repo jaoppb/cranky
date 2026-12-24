@@ -43,7 +43,7 @@ fn sliding_bar(edge: Edge) -> BarConfig {
 }
 
 /// A state with the animated bar `main` on DP-1, configured and shown.
-fn with_bar(fake: &Fake, edge: Edge) -> WaylandState {
+pub(super) fn with_bar(fake: &Fake, edge: Edge) -> WaylandState {
     let mut state = fake.state(Paint::Composite);
     let bar = sliding_bar(edge);
     state

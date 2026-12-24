@@ -13,6 +13,7 @@
 use super::floating_anchor::to_i32;
 use super::state::{WaylandState, allocate_buffer};
 use super::types::WaylandBar;
+use super::unmap_barrier::LayerContent;
 use crate::adapters::shm::{ShmBuffer, ShmSource};
 use crate::ports::DisplayServerError;
 use cranky_config::domain::DismissTrigger;
@@ -86,6 +87,7 @@ pub(super) struct Backdrop {
     /// A 1x1 transparent frame, stretched to the output by `viewport`.
     buffer: ShmBuffer,
     mapping: Mapping,
+    pub(super) content: LayerContent,
 }
 
 impl Drop for Backdrop {
@@ -130,6 +132,7 @@ impl Backdrop {
             viewport,
             buffer,
             mapping: Mapping::Unmapped,
+            content: LayerContent::default(),
         })
     }
 
@@ -152,6 +155,7 @@ impl Backdrop {
                 .attach(Some(self.buffer.current_buffer()), 0, 0);
             self.surface.damage_buffer(0, 0, 1, 1);
             self.mapping = Mapping::Mapped;
+            self.content.attached();
         }
         self.surface.commit();
     }
@@ -173,6 +177,7 @@ impl Backdrop {
         self.mapping = Mapping::Unmapped;
         self.surface.attach(None, 0, 0);
         self.surface.commit();
+        self.content.unmapped();
     }
 
     /// Moves the backdrop to `layer`, with its bar.

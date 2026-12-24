@@ -145,6 +145,7 @@ fn handle_bar_surface(
     copy_surface_data(&mut bar.shm_buffer, cmd.buffer().data());
     attach_and_commit(&bar.surface, &bar.shm_buffer, bar.scale);
     bar.shm_buffer.swap_buffers();
+    bar.canvas.content.attached();
     bar.canvas.set_root(cmd.frame().clone());
 
     state.surface_to_id.insert(
