@@ -15,7 +15,7 @@ pub use current_module::{CurrentModule, InModule, current_module};
 pub(crate) use identity::ModuleIdentity;
 pub(crate) use pointer_handler::{PointerAction, PointerHandler};
 pub use render_pipeline::{
-    LayoutContext, PopupRenderLayout, RenderOutcome, RenderPipeline, RenderServices,
+    LayoutContext, PopupRenderLayout, RenderOutcome, RenderPipeline, RenderServices, paint_floating,
 };
 pub use stats::{
     ModuleStats, MonitorStats, PassEnd, PassTimings, ScriptErrorKind, Segment, SegmentStats,

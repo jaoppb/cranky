@@ -169,6 +169,20 @@ impl<'a, F: CanvasFactory> ScaledCanvasFactory<'a, F> {
     }
 }
 
+/// Paints the floating content `node` (a popup's, panel's or tooltip's) at `scale` into a buffer
+/// of its own: the buffer and the time it took, or `None` when the node has no area.
+///
+/// The one paint path of floating content, which the event loop shows.
+#[must_use]
+pub fn paint_floating<F: CanvasFactory>(
+    node: &RenderNode,
+    canvas_factory: &mut F,
+    scale: Scale,
+) -> Option<(RenderBuffer, Duration)> {
+    let canvases = ScaledCanvasFactory::new(canvas_factory, scale);
+    paint_timed(node, Some(node.rect()), canvases).map(|(buffer, _, took)| (buffer, took))
+}
+
 /// `paint_pipeline` with the time it took to make the buffer; `None`, with nothing to time, when
 /// there are no bounds to paint into.
 pub(crate) fn paint_timed<F: CanvasFactory>(
