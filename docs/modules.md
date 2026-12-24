@@ -1,6 +1,6 @@
 # Built-in widgets
 
-Each built-in widget is a script in `assets/widgets/` (Lua and Rhai, the same behaviour in both). A widget reads its options from `[modules.<name>]` in `config.toml`, or from `[bar.<name>.modules.<name>]` for one bar (see [`bars.md`](bars.md)); a key a widget does not read is ignored, so this page lists every one that does. A value of the wrong type is kept at its default only where the table says it is checked.
+Each built-in widget is a script in `assets/modules/` (Lua and Rhai, the same behaviour in both). A widget reads its options from `[modules.<name>]` in `config.toml`, or from `[bar.<name>.modules.<name>]` for one bar (see [`bars.md`](bars.md)); a key a widget does not read is ignored, so this page lists every one that does. A value of the wrong type is kept at its default only where the table says it is checked.
 
 Every script defines the four functions the runtime calls, `init()`, `metadata()`, `refresh()` and `render(monitor)` (the `bar` and the popup modules too); the "Functions" column lists the others, which a click, a scroll, a slider or a popup dismissal calls as `fn(ctx, ...)` (see "Callback context" in [`bars.md`](bars.md)).
 

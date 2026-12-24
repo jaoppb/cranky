@@ -2,7 +2,7 @@
 //! cut of long mount paths and process names, and the temperature levels, each one run against
 //! both the Lua and the Rhai script so the two stay mirrored.
 
-use super::metrics_popup_widget_tests::{ENGINES, busy_state, module_with, state_with};
+use super::metrics_popup_module_tests::{ENGINES, busy_state, module_with, state_with};
 use super::tests::render_on;
 use cranky_events::state::metrics::MetricsState;
 use cranky_render::vdom::domain::{NodeTag, VNode, VNodeKind};

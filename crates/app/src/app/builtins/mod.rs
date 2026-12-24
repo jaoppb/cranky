@@ -127,7 +127,7 @@ fn script_dirs(app_env: &cranky_env::domain::AppEnvironment) -> Vec<std::path::P
     let user = app_env.config_dir();
     let assets = app_env
         .assets_dir()
-        .map(|dir| [dir.widgets_dir(), dir.lib_dir()]);
+        .map(|dir| [dir.modules_dir(), dir.lib_dir()]);
     [user.modules_dir(), user.lib_dir()]
         .into_iter()
         .chain(assets.into_iter().flatten())
@@ -250,39 +250,39 @@ mod assets_dir_tests;
 #[cfg(test)]
 mod bar_action_tests;
 #[cfg(test)]
+mod bar_module_tests;
+#[cfg(test)]
 mod bar_tests;
 #[cfg(test)]
-mod bar_widget_tests;
+mod battery_module_tests;
 #[cfg(test)]
-mod battery_widget_tests;
+mod brightness_module_tests;
 #[cfg(test)]
-mod brightness_widget_tests;
+mod calendar_module_tests;
 #[cfg(test)]
-mod calendar_widget_tests;
+mod clock_module_tests;
 #[cfg(test)]
-mod clock_widget_tests;
+mod drawer_toggle_module_tests;
 #[cfg(test)]
-mod drawer_toggle_widget_tests;
+mod metrics_card_module_tests;
 #[cfg(test)]
-mod metrics_card_widget_tests;
+mod metrics_module_tests;
 #[cfg(test)]
 mod metrics_options_tests;
 #[cfg(test)]
 mod metrics_popup_layout_tests;
 #[cfg(test)]
-mod metrics_popup_widget_tests;
+mod metrics_popup_module_tests;
 #[cfg(test)]
-mod metrics_widget_tests;
+mod mpris_card_module_tests;
 #[cfg(test)]
-mod mpris_card_widget_tests;
+mod mpris_module_tests;
 #[cfg(test)]
-mod mpris_popup_widget_tests;
-#[cfg(test)]
-mod mpris_widget_tests;
+mod mpris_popup_module_tests;
 #[cfg(test)]
 mod palette_tests;
 #[cfg(test)]
-mod quick_actions_widget_tests;
+mod quick_actions_module_tests;
 #[cfg(test)]
 mod resolution_tests;
 #[cfg(test)]
@@ -290,7 +290,7 @@ mod shared_library_tests;
 #[cfg(test)]
 mod stats_tests;
 #[cfg(test)]
-mod systray_widget_tests;
+mod systray_module_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -298,9 +298,9 @@ mod time_table_tests;
 #[cfg(test)]
 mod vertical_bar_helper_tests;
 #[cfg(test)]
-mod volume_widget_tests;
+mod volume_module_tests;
 #[cfg(test)]
-mod workspace_widget_tests;
+mod workspace_module_tests;
 
 #[cfg(test)]
 mod test_accessors {

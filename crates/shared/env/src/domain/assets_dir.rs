@@ -44,8 +44,8 @@ impl AssetsDir {
 
     /// Where the module scripts are, `widgets/` under the assets directory.
     #[must_use]
-    pub fn widgets_dir(&self) -> PathBuf {
-        self.0.join("widgets")
+    pub fn modules_dir(&self) -> PathBuf {
+        self.0.join("modules")
     }
 
     /// Where the script libraries are, `lib/` under the assets directory.
@@ -69,7 +69,7 @@ mod tests {
     fn test_the_subdirectories_follow_the_repository_layout() {
         let dir = AssetsDir::new(PathBuf::from("/repo/assets"));
         assert_eq!(dir.as_path(), Path::new("/repo/assets"));
-        assert_eq!(dir.widgets_dir(), Path::new("/repo/assets/widgets"));
+        assert_eq!(dir.modules_dir(), Path::new("/repo/assets/modules"));
         assert_eq!(dir.styles_dir(), Path::new("/repo/assets/styles"));
         assert_eq!(dir.lib_dir(), Path::new("/repo/assets/lib"));
     }

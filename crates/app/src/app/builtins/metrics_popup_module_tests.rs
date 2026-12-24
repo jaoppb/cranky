@@ -67,7 +67,7 @@ fn test_a_click_toggles_a_popup_on_one_monitor_lua_and_rhai() {
 }
 
 #[test]
-fn test_the_widget_has_a_click_handler_that_opens_the_popup_lua_and_rhai() {
+fn test_the_module_has_a_click_handler_that_opens_the_popup_lua_and_rhai() {
     for engine in ENGINES {
         let module = module_with("metrics", engine, state_with(&serde_json::json!({})));
         let root = render_on(module.as_ref(), "DP-1");
@@ -108,7 +108,7 @@ fn test_dismissing_the_last_monitor_stops_the_watch_lua_and_rhai() {
 }
 
 #[test]
-fn test_both_widgets_subscribe_to_what_they_need_lua_and_rhai() {
+fn test_both_module_subscribe_to_what_they_need_lua_and_rhai() {
     for engine in ENGINES {
         let metrics = module_with("metrics", engine, MetricsState::default());
         assert_eq!(

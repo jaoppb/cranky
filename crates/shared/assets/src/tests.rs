@@ -85,7 +85,7 @@ fn test_without_an_assets_dir_the_user_still_beats_the_binary_and_the_assets_are
 #[test]
 fn test_a_missing_assets_subdirectory_falls_back_to_the_binary() {
     let home = TestHome::new("assets-style-partial");
-    write(&assets(&home, "widgets"), "clock.lua", "-- assets");
+    write(&assets(&home, "modules"), "clock.lua", "-- assets");
 
     let found = stylesheet(&home.assets_env(), "clock").unwrap();
 
@@ -103,8 +103,8 @@ fn test_module_scripts_list_every_place_before_the_next_with_each_places_engines
     let home = TestHome::new("assets-module");
     let env = home.assets_env();
     write(&user(&home, "modules"), "clock.rhai", "// user rhai");
-    write(&assets(&home, "widgets"), "clock.lua", "-- assets lua");
-    write(&assets(&home, "widgets"), "clock.rhai", "// assets rhai");
+    write(&assets(&home, "modules"), "clock.lua", "-- assets lua");
+    write(&assets(&home, "modules"), "clock.rhai", "// assets rhai");
 
     let found: Vec<_> = scripts(&env, &["lua", "rhai"])
         .into_iter()
@@ -126,7 +126,7 @@ fn test_module_scripts_list_every_place_before_the_next_with_each_places_engines
 #[test]
 fn test_module_scripts_carry_the_source_of_their_place() {
     let home = TestHome::new("assets-module-source");
-    write(&assets(&home, "widgets"), "clock.lua", "-- assets lua");
+    write(&assets(&home, "modules"), "clock.lua", "-- assets lua");
 
     let found = scripts(&home.assets_env(), &["lua"]);
 
@@ -140,7 +140,7 @@ fn test_module_scripts_carry_the_source_of_their_place() {
 #[test]
 fn test_only_the_asked_extensions_are_looked_up() {
     let home = TestHome::new("assets-module-ext");
-    write(&assets(&home, "widgets"), "clock.rhai", "// assets rhai");
+    write(&assets(&home, "modules"), "clock.rhai", "// assets rhai");
 
     let found = scripts(&home.assets_env(), &["lua"]);
 
@@ -173,7 +173,7 @@ fn test_the_builtin_lookups_skip_the_user_copy() {
 #[test]
 fn test_the_builtin_lookups_prefer_the_assets_dir_and_ignore_user_only_files() {
     let home = TestHome::new("assets-builtin-dir");
-    write(&assets(&home, "widgets"), "clock.lua", "-- assets");
+    write(&assets(&home, "modules"), "clock.lua", "-- assets");
     write(&assets(&home, "styles"), "clock.css", "/* assets */");
     write(&user(&home, "modules"), "mine.lua", "-- user");
     let env = home.assets_env();
@@ -193,8 +193,8 @@ fn test_the_builtin_lookups_prefer_the_assets_dir_and_ignore_user_only_files() {
 /// The (extension, place) of every `clock` script, engine first, for `extensions`.
 fn engine_first(home: &TestHome, extensions: &[&str]) -> Vec<(String, &'static str)> {
     write(&user(home, "modules"), "clock.rhai", "// user rhai");
-    write(&assets(home, "widgets"), "clock.lua", "-- assets lua");
-    write(&assets(home, "widgets"), "clock.rhai", "// assets rhai");
+    write(&assets(home, "modules"), "clock.lua", "-- assets lua");
+    write(&assets(home, "modules"), "clock.rhai", "// assets rhai");
     ordered_scripts(&home.assets_env(), extensions, ScriptOrder::EngineFirst)
         .into_iter()
         .map(|(extension, label, _)| (extension, label))
@@ -237,8 +237,8 @@ fn test_engine_first_follows_the_engine_order_it_is_given() {
 fn test_layer_first_follows_the_given_engine_preference_within_a_place() {
     let home = TestHome::new("assets-module-prefer");
     let env = home.assets_env();
-    write(&assets(&home, "widgets"), "clock.lua", "-- assets lua");
-    write(&assets(&home, "widgets"), "clock.rhai", "// assets rhai");
+    write(&assets(&home, "modules"), "clock.lua", "-- assets lua");
+    write(&assets(&home, "modules"), "clock.rhai", "// assets rhai");
 
     let first = ordered_scripts(&env, &["rhai", "lua"], ScriptOrder::LayerFirst);
 

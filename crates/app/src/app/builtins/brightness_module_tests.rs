@@ -38,7 +38,7 @@ fn hub_with(monitors: &[(&str, u8)]) -> SignalHub {
 }
 
 /// The widget of `engine` in `bar`, refreshed from `hub`.
-fn widget_with(
+fn build_module_with(
     (engine, options): (&str, ModuleOptions),
     hub: &SignalHub,
     bar: &BarView,
@@ -49,12 +49,12 @@ fn widget_with(
     module
 }
 
-fn widget(engine: &str, hub: &SignalHub, bar: &BarView) -> Box<dyn AnyModulePort> {
-    widget_with((engine, ModuleOptions::default()), hub, bar)
+fn build_module(engine: &str, hub: &SignalHub, bar: &BarView) -> Box<dyn AnyModulePort> {
+    build_module_with((engine, ModuleOptions::default()), hub, bar)
 }
 
 fn render(engine: &str, hub: &SignalHub, bar: &BarView) -> VNode {
-    render_in_bar(widget(engine, hub, bar).as_ref(), bar)
+    render_in_bar(build_module(engine, hub, bar).as_ref(), bar)
 }
 
 fn texts(tree: &VNode) -> Vec<String> {
@@ -166,7 +166,7 @@ fn test_show_percentage_off_leaves_only_the_icon() {
     )]));
     for engine in ENGINES {
         let hub = hub_with(&[("DP-1", 70)]);
-        let module = widget_with((engine, off.clone()), &hub, &top_bar());
+        let module = build_module_with((engine, off.clone()), &hub, &top_bar());
         let tree = render_in_bar(module.as_ref(), &top_bar());
         assert_eq!(texts(&tree), ["-", "󰃠", "+"], "{engine}");
     }
@@ -234,7 +234,7 @@ fn test_the_minus_and_plus_areas_surround_the_item_and_step_on_left_click() {
 #[test]
 fn test_stepping_asks_the_clicked_monitor_to_move_by_the_step() {
     for engine in ENGINES {
-        let mut module = widget(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
+        let mut module = build_module(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
         let call = |module: &mut dyn AnyModulePort, name: &str| {
             module
                 .call_function_with_args(&FunctionName::new(name), &click_on("DP-1"))
@@ -292,7 +292,7 @@ fn test_the_item_calls_scrolled_on_scroll() {
 #[test]
 fn test_scrolling_up_raises_and_down_lowers_by_the_step_a_notch_at_a_time() {
     for engine in ENGINES {
-        let mut module = widget(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
+        let mut module = build_module(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
         scroll(module.as_mut(), "DP-1", ("vertical", -15.0));
         scroll(module.as_mut(), "DP-1", ("vertical", 15.0));
         assert_eq!(
@@ -306,7 +306,7 @@ fn test_scrolling_up_raises_and_down_lowers_by_the_step_a_notch_at_a_time() {
 #[test]
 fn test_scrolling_less_than_a_notch_adds_up_and_the_remainder_carries() {
     for engine in ENGINES {
-        let mut module = widget(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
+        let mut module = build_module(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
         scroll(module.as_mut(), "DP-1", ("vertical", -6.0));
         scroll(module.as_mut(), "DP-1", ("vertical", -6.0));
         assert!(queued(module.as_mut()).is_empty(), "{engine}");
@@ -322,7 +322,7 @@ fn test_scrolling_less_than_a_notch_adds_up_and_the_remainder_carries() {
 #[test]
 fn test_turning_back_drops_what_was_left_over() {
     for engine in ENGINES {
-        let mut module = widget(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
+        let mut module = build_module(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
         scroll(module.as_mut(), "DP-1", ("vertical", -10.0));
         scroll(module.as_mut(), "DP-1", ("vertical", 10.0));
         assert!(queued(module.as_mut()).is_empty(), "{engine}");
@@ -334,7 +334,7 @@ fn test_turning_back_drops_what_was_left_over() {
 #[test]
 fn test_horizontal_scrolling_to_the_right_is_brighter_and_shares_the_sum() {
     for engine in ENGINES {
-        let mut module = widget(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
+        let mut module = build_module(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
         scroll(module.as_mut(), "DP-1", ("horizontal", 15.0));
         scroll(module.as_mut(), "DP-1", ("horizontal", -15.0));
         scroll(module.as_mut(), "DP-1", ("horizontal", 8.0));
@@ -355,7 +355,7 @@ fn test_each_monitor_scrolls_on_its_own_and_the_step_option_applies() {
     )]));
     for engine in ENGINES {
         let hub = hub_with(&[("DP-1", 70), ("eDP-1", 30)]);
-        let mut module = widget_with((engine, custom.clone()), &hub, &top_bar());
+        let mut module = build_module_with((engine, custom.clone()), &hub, &top_bar());
         scroll(module.as_mut(), "DP-1", ("vertical", -10.0));
         scroll(module.as_mut(), "eDP-1", ("vertical", -10.0));
         assert!(queued(module.as_mut()).is_empty(), "{engine}");
@@ -367,7 +367,7 @@ fn test_each_monitor_scrolls_on_its_own_and_the_step_option_applies() {
 #[test]
 fn test_an_unknown_axis_is_ignored() {
     for engine in ENGINES {
-        let mut module = widget(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
+        let mut module = build_module(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
         scroll(module.as_mut(), "DP-1", ("diagonal", 30.0));
         assert!(queued(module.as_mut()).is_empty(), "{engine}");
     }
@@ -381,7 +381,7 @@ fn test_the_step_is_a_module_option() {
     )]));
     for engine in ENGINES {
         let hub = hub_with(&[("DP-1", 70)]);
-        let mut module = widget_with((engine, custom.clone()), &hub, &top_bar());
+        let mut module = build_module_with((engine, custom.clone()), &hub, &top_bar());
         module
             .call_function_with_args(&FunctionName::new("step_down"), &click_on("DP-1"))
             .unwrap();
@@ -403,7 +403,7 @@ fn step_after_option(
     let hub = hub_with(&[("DP-1", 70)]);
     let mut module = None;
     let logs = cranky_test_utils::capture_logs(|| {
-        module = Some(widget_with((engine, custom), &hub, &top_bar()));
+        module = Some(build_module_with((engine, custom), &hub, &top_bar()));
     });
     let mut module = module.unwrap();
     module
@@ -470,7 +470,7 @@ fn popup_after(module: &mut dyn AnyModulePort, function: &str) -> Option<VNode> 
 fn test_a_click_toggles_a_popup_listing_every_monitor_with_a_backlight() {
     for engine in ENGINES {
         let hub = hub_with(&[("eDP-1", 30), ("DP-1", 70)]);
-        let mut module = widget(engine, &hub, &top_bar());
+        let mut module = build_module(engine, &hub, &top_bar());
         assert!(render_in_bar(module.as_ref(), &top_bar()).popup().is_none());
 
         let open = popup_after(module.as_mut(), "toggle_popup").expect("the popup opens");
@@ -493,7 +493,7 @@ fn test_a_click_toggles_a_popup_listing_every_monitor_with_a_backlight() {
 fn test_the_popup_buttons_step_the_monitor_they_are_bound_to() {
     for engine in ENGINES {
         let hub = hub_with(&[("eDP-1", 30), ("DP-1", 70)]);
-        let mut module = widget(engine, &hub, &top_bar());
+        let mut module = build_module(engine, &hub, &top_bar());
         for (function, name) in [
             ("popup_up", "eDP-1"),
             ("popup_down", "DP-1"),
@@ -528,7 +528,7 @@ fn test_the_popup_lists_every_monitor_with_no_limit_of_rows() {
             ("E", 5),
             ("DP-1", 6),
         ]);
-        let mut module = widget(engine, &hub, &top_bar());
+        let mut module = build_module(engine, &hub, &top_bar());
         assert_eq!(popup_sliders(module.as_mut()).len(), 6, "{engine}");
     }
 }
@@ -551,7 +551,7 @@ fn row_calls(popup: &VNode) -> Vec<Vec<Option<String>>> {
 fn test_the_popup_buttons_call_one_function_bound_to_the_name_of_their_row() {
     for engine in ENGINES {
         let hub = hub_with(&[("eDP-1", 30), ("DP-1", 70)]);
-        let mut module = widget(engine, &hub, &top_bar());
+        let mut module = build_module(engine, &hub, &top_bar());
         let open = popup_after(module.as_mut(), "toggle_popup").unwrap();
         let some = |name: &str| Some(name.to_string());
         let row = |name: &str| {
@@ -576,8 +576,8 @@ fn test_lua_and_rhai_render_the_same_tree_closed_and_open() {
     ];
     for hub in &hubs {
         for bar in [top_bar(), vertical_bar(Edge::Left)] {
-            let mut lua = widget("lua", hub, &bar);
-            let mut rhai = widget("rhai", hub, &bar);
+            let mut lua = build_module("lua", hub, &bar);
+            let mut rhai = build_module("rhai", hub, &bar);
             assert_eq!(
                 shape(&render_in_bar(lua.as_ref(), &bar)),
                 shape(&render_in_bar(rhai.as_ref(), &bar))
@@ -632,7 +632,7 @@ fn slider_summary(node: &VNode, engine: &str) -> (f32, (f32, f32, f32), String) 
 fn test_each_popup_row_has_a_slider_of_its_percent_calling_one_function_bound_to_its_monitor() {
     for engine in ENGINES {
         let hub = hub_with(&[("eDP-1", 30), ("DP-1", 70)]);
-        let mut module = widget(engine, &hub, &top_bar());
+        let mut module = build_module(engine, &hub, &top_bar());
         let sliders = popup_sliders(module.as_mut());
         let summary: Vec<_> = sliders
             .iter()
@@ -669,7 +669,7 @@ fn drag_row(module: &mut dyn AnyModulePort, name: &str, (value, phase): (f64, &s
 fn test_dragging_a_row_slider_sets_its_own_monitor_on_every_phase() {
     for engine in ENGINES {
         let hub = hub_with(&[("eDP-1", 30), ("DP-1", 70)]);
-        let mut module = widget(engine, &hub, &top_bar());
+        let mut module = build_module(engine, &hub, &top_bar());
         for (name, change) in [
             ("eDP-1", (42.0, "drag")),
             ("DP-1", (9.0, "end")),
@@ -693,7 +693,7 @@ fn test_dragging_a_row_slider_sets_its_own_monitor_on_every_phase() {
 fn test_the_popup_opens_and_closes_per_monitor_lua_and_rhai() {
     for engine in ENGINES {
         let hub = hub_with(&[("DP-1", 70), ("DP-2", 40)]);
-        let mut module = widget(engine, &hub, &top_bar());
+        let mut module = build_module(engine, &hub, &top_bar());
         let click = |module: &mut dyn AnyModulePort, function: &str, monitor: &str| {
             module
                 .call_function_with_args(&FunctionName::new(function), &click_on(monitor))

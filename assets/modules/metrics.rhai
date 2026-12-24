@@ -91,7 +91,7 @@ fn is_enabled(metric_name, global_mode, cfg) {
     true
 }
 
-fn usage_widget(sys, label, mode, used, total) {
+fn usage_reading(sys, label, mode, used, total) {
     if mode == "absolute" {
         return #{ type: "text", label: label, text: sys.format.bytes(used) };
     }
@@ -102,45 +102,45 @@ fn usage_widget(sys, label, mode, used, total) {
     #{ type: "bar", label: label, value: percent, max: 100.0 }
 }
 
-fn get_widgets(sys, s, cfg) {
-    let widgets = [];
-    if s.config == () { return widgets; }
+fn get_readings(sys, s, cfg) {
+    let readings = [];
+    if s.config == () { return readings; }
 
     if "cpu" in s.config && is_enabled("cpu", s.config.cpu, cfg) {
         let max = 100.0;
         if s.config.cpu == "percentage_nproc" {
             max = 100.0 * (if s.cores > 1 { s.cores } else { 1 }).to_float();
         }
-        widgets.push(#{ type: "bar", label: "CPU", value: s.cpu, max: max });
+        readings.push(#{ type: "bar", label: "CPU", value: s.cpu, max: max });
     }
 
     if "memory" in s.config && is_enabled("memory", s.config.memory, cfg) {
-        widgets.push(usage_widget(sys, "RAM", s.config.memory, s.ram_used, s.ram_total));
+        readings.push(usage_reading(sys, "RAM", s.config.memory, s.ram_used, s.ram_total));
     }
 
     if "swap" in s.config && is_enabled("swap", s.config.swap, cfg) && s.swap_total > 0 {
-        widgets.push(usage_widget(sys, "SWP", s.config.swap, s.swap_used, s.swap_total));
+        readings.push(usage_reading(sys, "SWP", s.config.swap, s.swap_used, s.swap_total));
     }
 
     let mount = if "disk_mount" in s.config { s.config.disk_mount } else { "/" };
     let d = find_disk(s.disks, mount);
     if "disk" in s.config && is_enabled("disk", s.config.disk, cfg) && d != () {
-        widgets.push(usage_widget(sys, "DSK", s.config.disk, d.used_bytes, d.total_bytes));
+        readings.push(usage_reading(sys, "DSK", s.config.disk, d.used_bytes, d.total_bytes));
     }
 
     if "network" in s.config && is_enabled("network", s.config.network, cfg) {
         let text_val = "▼" + sys.format.bytes(s.net_rx) + "/s ▲" + sys.format.bytes(s.net_tx) + "/s";
-        widgets.push(#{ type: "text", label: "NET", text: text_val });
+        readings.push(#{ type: "text", label: "NET", text: text_val });
     }
 
     if "temperature" in s.config && is_enabled("temperature", s.config.temperature, cfg) {
         let unit = if s.config.temperature == "celsius" { "°C" } else { "°F" };
         let value = if s.temp == () { "--" } else { sys.format.number(s.temp, 1) };
         let text_val = value + unit;
-        widgets.push(#{ type: "text", label: "TMP", text: text_val });
+        readings.push(#{ type: "text", label: "TMP", text: text_val });
     }
 
-    widgets
+    readings
 }
 
 fn render(monitor) {
@@ -148,17 +148,17 @@ fn render(monitor) {
         return ui.flex(#{ class: "container", children: [] });
     }
     
-    let widgets = get_widgets(sys, state, config);
-    if widgets.len() == 0 {
+    let readings = get_readings(sys, state, config);
+    if readings.len() == 0 {
         return ui.flex(#{ class: "container", children: [] });
     }
 
     let children = [];
     let orientation = if bar.orientation == "vertical" { "vertical" } else { "horizontal" };
 
-    for w in widgets {
-        let widget_children = [];
-        widget_children.push(ui.text(#{
+    for w in readings {
+        let reading_children = [];
+        reading_children.push(ui.text(#{
             class: "label",
             text: w.label,
         }));
@@ -167,13 +167,13 @@ fn render(monitor) {
             let percent = w.value / w.max * 100.0;
             if percent > 100.0 { percent = 100.0; }
             if percent < 0.0 { percent = 0.0; }
-            widget_children.push(ui.progress(#{
+            reading_children.push(ui.progress(#{
                 class: get_progress_class(percent),
                 value: percent / 100.0,
                 orientation: orientation
             }));
         } else if w.type == "text" {
-            widget_children.push(ui.text(#{
+            reading_children.push(ui.text(#{
                 class: "value",
                 text: w.text,
             }));
@@ -181,7 +181,7 @@ fn render(monitor) {
 
         children.push(ui.flex(#{
             class: "item",
-            children: widget_children
+            children: reading_children
         }));
     }
 

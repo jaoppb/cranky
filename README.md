@@ -150,7 +150,7 @@ step = 5
 show_percentage = true
 ```
 
-Every option a built-in widget reads, with its default, signals and functions, is in [`docs/widgets.md`](docs/widgets.md).
+Every option a built-in widget reads, with its default, signals and functions, is in [`docs/modules.md`](docs/modules.md).
 
 ### Bars
 
@@ -251,7 +251,7 @@ function render(monitor)
 end
 ```
 
-The modules in [`assets/widgets/`](assets/widgets) show the rest of the API: `ui` (`flex`, `grid`, `text`, `progress`, `rect`, `image`, `module`, `popup`, `panel` and the click actions), `signals`, `config` and `sys`. Classes are scoped to the module, so `.label` in `hello.css` styles only `hello`. To share code or a style sheet between widgets, see "Sharing code between widgets" in [`docs/widgets.md`](docs/widgets.md).
+The modules in [`assets/modules/`](assets/modules) show the rest of the API: `ui` (`flex`, `grid`, `text`, `progress`, `rect`, `image`, `module`, `popup`, `panel` and the click actions), `signals`, `config` and `sys`. Classes are scoped to the module, so `.label` in `hello.css` styles only `hello`. To share code or a style sheet between widgets, see "Sharing code between widgets" in [`docs/modules.md`](docs/modules.md).
 
 ## 🧪 Development
 

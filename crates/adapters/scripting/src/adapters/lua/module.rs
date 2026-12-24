@@ -142,13 +142,13 @@ mod test_accessors {
     impl LuaScriptLoader {
         #[must_use]
         fn load_built_in(name: &str) -> Option<String> {
-            /// The shipped Lua script `file`, read from the repository's `assets/widgets/`.
+            /// The shipped Lua script `file`, read from the repository's `assets/modules/`.
             macro_rules! script {
                 ($file:literal) => {
                     Some(
                         include_str!(concat!(
                             env!("CARGO_MANIFEST_DIR"),
-                            "/../../../assets/widgets/",
+                            "/../../../assets/modules/",
                             $file
                         ))
                         .to_string(),

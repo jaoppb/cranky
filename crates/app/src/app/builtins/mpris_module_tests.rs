@@ -92,7 +92,7 @@ fn assert_one_button_with_the_track(engine: &str, edge: Edge, hub: &SignalHub) {
 
 /// A vertical bar shows one play/pause button whose tooltip is the track, whichever the edge.
 #[test]
-fn test_the_mpris_widget_renders_one_button_with_the_track_as_tooltip_in_a_vertical_bar() {
+fn test_the_mpris_module_renders_one_button_with_the_track_as_tooltip_in_a_vertical_bar() {
     let hub = hub_with_player(PlaybackStatus::Playing);
     for engine in ["lua", "rhai"] {
         for edge in [Edge::Left, Edge::Right] {
@@ -422,7 +422,7 @@ fn has_exec(node: &VNode) -> bool {
 
 /// No node the widget renders runs a shell command, in either engine and either orientation.
 #[test]
-fn test_the_mpris_widget_builds_no_exec_action() {
+fn test_the_mpris_module_builds_no_exec_action() {
     let hub = hub_with_player(PlaybackStatus::Playing);
     for engine in ["lua", "rhai"] {
         for bar in [top_bar(), vertical_bar(Edge::Left)] {

@@ -87,7 +87,7 @@ fn all_but(name: &str) -> Vec<String> {
 }
 
 #[test]
-fn test_the_metrics_widget_shows_every_metric_by_default_lua_and_rhai() {
+fn test_the_metrics_module_shows_every_metric_by_default_lua_and_rhai() {
     let expected: Vec<String> = METRICS
         .iter()
         .map(|(_, label)| (*label).to_string())

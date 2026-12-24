@@ -291,7 +291,7 @@ end
 if sys.popup.is_open(monitor) then node.popup = ui.popup({ content = ui.module({ name = "calendar" }) }) end
 ```
 
-An `:edge()` that names no edge matches nothing and is logged. [`widgets.md`](widgets.md) lists the options each built-in module reads. The built-in `bar`, `clock`, `workspace`, `metrics`, `systray`, `mpris`, `battery` and `brightness` modules already lay themselves out for a left or right bar (the clock stacks its time, with a `vertical_format` option; mpris shows one play/pause icon; the battery and the brightness show their icon, with the percentage as a tooltip). The calendar only opens from the clock's popup, the metrics dashboard only from the metrics widget's, and the `mpris_popup` only from the mpris widget's.
+An `:edge()` that names no edge matches nothing and is logged. [`modules.md`](modules.md) lists the options each built-in module reads. The built-in `bar`, `clock`, `workspace`, `metrics`, `systray`, `mpris`, `battery` and `brightness` modules already lay themselves out for a left or right bar (the clock stacks its time, with a `vertical_format` option; mpris shows one play/pause icon; the battery and the brightness show their icon, with the percentage as a tooltip). The calendar only opens from the clock's popup, the metrics dashboard only from the metrics widget's, and the `mpris_popup` only from the mpris widget's.
 
 ## Recipes
 

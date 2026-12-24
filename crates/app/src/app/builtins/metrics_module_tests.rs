@@ -276,7 +276,7 @@ fn render_metrics_texts(
 }
 
 #[test]
-fn test_metrics_widget_shows_the_temperature_lua_and_rhai() {
+fn test_metrics_module_shows_the_temperature_lua_and_rhai() {
     for engine in ["lua", "rhai"] {
         let texts = render_metrics_texts(
             engine,
@@ -288,7 +288,7 @@ fn test_metrics_widget_shows_the_temperature_lua_and_rhai() {
 }
 
 #[test]
-fn test_metrics_widget_shows_dashes_without_a_temperature_lua_and_rhai() {
+fn test_metrics_module_shows_dashes_without_a_temperature_lua_and_rhai() {
     for engine in ["lua", "rhai"] {
         let texts = render_metrics_texts(engine, None);
         assert!(texts.contains(&"TMP".to_string()), "{engine}: {texts:?}");

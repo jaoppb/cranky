@@ -1,5 +1,5 @@
 //! A left bar holding every built-in widget, so the vertical layouts are covered together: the
-//! real app paints the built-in `bar` module with the widgets of `assets/widgets` in a narrow
+//! real app paints the built-in `bar` module with the widgets of `assets/modules` in a narrow
 //! column. The workspace widget renders empty (the sandbox has no Hyprland), and so do the
 //! systray and the mpris widget (no tray item, no player).
 
@@ -23,15 +23,15 @@ const THICKNESS: u32 = 100;
 const LOOK: Duration = Duration::from_millis(20);
 
 pub(super) fn cases() -> Vec<Case> {
-    vec![case!(bars::paints_every_widget_inside_a_left_bar)]
+    vec![case!(bars::paints_every_module_inside_a_left_bar)]
 }
 
 /// The bar is painted on the left edge, and the clock and the metrics paint inside it and never past it.
-async fn paints_every_widget_inside_a_left_bar() -> Outcome {
+async fn paints_every_module_inside_a_left_bar() -> Outcome {
     sway::set_scale(crate::wayland::bar::OUTPUT, 1).await?;
-    let config = ConfigDir::create_left_bar_of_every_widget(THICKNESS)?;
+    let config = ConfigDir::create_left_bar_of_every_module(THICKNESS)?;
     let app = RunningApp::start(&config)?;
-    let found = within("the widgets to be painted", widgets_painted())
+    let found = within("the widgets to be painted", modules_painted())
         .await
         .and_then(|found| found)
         .map_err(|failure| Failure::new(format!("{failure}\n{}", app.logged())))?;
@@ -40,7 +40,7 @@ async fn paints_every_widget_inside_a_left_bar() -> Outcome {
 }
 
 /// Waits until the bar, the clock's text and a metrics track are on screen, and returns their boxes.
-async fn widgets_painted() -> Outcome<[(usize, usize, usize, usize); 3]> {
+async fn modules_painted() -> Outcome<[(usize, usize, usize, usize); 3]> {
     loop {
         let screenshot = Screenshot::take().await?;
         if let (Some(bar), Some(clock), Some(metrics)) = (

@@ -14,7 +14,7 @@ pub fn module_names(env: &AppEnvironment, extensions: &[&str]) -> BTreeSet<Strin
     let user = file_names_in(&env.config_dir().modules_dir());
     let assets = env
         .assets_dir()
-        .map(|dir| file_names_in(&dir.widgets_dir()));
+        .map(|dir| file_names_in(&dir.modules_dir()));
     embedded
         .chain(user)
         .chain(assets.into_iter().flatten())
@@ -64,7 +64,7 @@ pub fn builtin_module_names(env: &AppEnvironment, extensions: &[&str]) -> BTreeS
     let embedded = modules::file_names().map(OsString::from);
     let assets = env
         .assets_dir()
-        .map(|dir| file_names_in(&dir.widgets_dir()));
+        .map(|dir| file_names_in(&dir.modules_dir()));
     embedded
         .chain(assets.into_iter().flatten())
         .filter_map(|file| stem_with(&file, extensions))
@@ -147,9 +147,9 @@ mod tests {
         let home = TestHome::new("assets-names");
         write(&user(&home, "modules"), "clock.rhai", "// user");
         write(&user(&home, "modules"), "mine.lua", "-- user");
-        write(&assets(&home, "widgets"), "extra.lua", "-- assets");
-        write(&assets(&home, "widgets"), "extra.rhai", "// assets");
-        write(&assets(&home, "widgets"), "notes.txt", "not a module");
+        write(&assets(&home, "modules"), "extra.lua", "-- assets");
+        write(&assets(&home, "modules"), "extra.rhai", "// assets");
+        write(&assets(&home, "modules"), "notes.txt", "not a module");
 
         let names: Vec<String> = module_names(&home.assets_env(), &EXT).into_iter().collect();
 
@@ -161,7 +161,7 @@ mod tests {
     #[test]
     fn test_module_names_ignore_the_assets_dir_unless_one_is_given() {
         let home = TestHome::new("assets-names-none");
-        write(&assets(&home, "widgets"), "extra.lua", "-- assets");
+        write(&assets(&home, "modules"), "extra.lua", "-- assets");
 
         assert!(!module_names(&home.env(), &EXT).contains("extra"));
     }
@@ -239,7 +239,7 @@ mod tests {
         let home = TestHome::new("assets-builtin-names");
         write(&user(&home, "modules"), "mine.lua", "-- user");
         write(&user(&home, "styles"), "mine.css", "/* user */");
-        write(&assets(&home, "widgets"), "extra.lua", "-- assets");
+        write(&assets(&home, "modules"), "extra.lua", "-- assets");
         write(&assets(&home, "styles"), "extra.css", "/* assets */");
         let env = home.assets_env();
 
