@@ -39,6 +39,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Fixed
 
+- On a vertical bar an empty `systray` shows `–` in place of `systray: none` (or the first character of your own `empty_label`), and with `show_icons = false` each title's first character (#551).
 - On a vertical bar `workspace` shows the first character of a named workspace, as it already did for special ones; numbers stay whole. The tooltip has the full name (#551).
 - `drawer_toggle` draws only the first character of its `icon` option; a longer one was cut off by the button (#551).
 - `metrics_popup`: a memory or disk value such as `610.0 GB / 900.0 GB` and a process's memory such as `1024.0 MB` no longer run past their column; the popup is a little wider (#551).

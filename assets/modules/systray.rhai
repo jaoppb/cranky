@@ -28,11 +28,25 @@ fn refresh() {
     }
 }
 
+// The first character of `text`.
+fn first_character(text) {
+    if text.len() > 0 { text.sub_string(0, 1) } else { "" }
+}
+
+// What an empty tray says in a bar of `orientation`: a vertical one has room for one character, a
+// dash for the built-in label.
+fn empty_text(orientation, label) {
+    if orientation != "vertical" { return label; }
+    if label == "systray: none" { "–" } else { first_character(label) }
+}
+
 fn render(monitor) {
+    // A vertical bar hides titles, so an item with no icon shows the first character of its own.
+    let initials = bar.orientation == "vertical" && !show_icons;
     if items.len() == 0 {
         return ui.text(#{
             class: "empty",
-            text: empty_label,
+            text: empty_text(bar.orientation, empty_label),
             tooltip: ui.flex(#{
                 class: "tooltip",
                 children: [
@@ -79,8 +93,8 @@ fn render(monitor) {
                 label = item.item_id;
             }
             item_children.push(ui.text(#{
-                class: "title",
-                text: label
+                class: if initials { "initial" } else { "title" },
+                text: if initials { first_character(label) } else { label }
             }));
         }
         

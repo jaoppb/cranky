@@ -32,11 +32,37 @@ function refresh()
 	items = signals.systray or {}
 end
 
+-- The first character, not the first byte, which can be half of one.
+local function first_character(text)
+	return text:sub(1, (utf8.offset(text, 2) or #text + 1) - 1)
+end
+
+-- What an empty tray says: a vertical bar has room for one character, a dash for the built-in
+-- label.
+local function empty_text()
+	if bar.orientation ~= "vertical" then
+		return empty_label
+	end
+	if empty_label == "systray: none" then
+		return "–"
+	end
+	return first_character(empty_label)
+end
+
+-- An item's title. A vertical bar hides titles, so an item with no icon shows the first
+-- character of its own.
+local function title_node(label)
+	if bar.orientation == "vertical" and not show_icons then
+		return ui.text({ class = "initial", text = first_character(label) })
+	end
+	return ui.text({ class = "title", text = label })
+end
+
 function render(monitor)
 	if #items == 0 then
 		return ui.text({
 			class = "empty",
-			text = empty_label,
+			text = empty_text(),
 			tooltip = ui.flex({
 				class = "tooltip",
 				children = {
@@ -80,13 +106,7 @@ function render(monitor)
 
 		if show_titles then
 			local label = (item.title and item.title ~= "") and item.title or item.item_id or "app"
-			table.insert(
-				item_children,
-				ui.text({
-					class = "title",
-					text = label,
-				})
-			)
+			table.insert(item_children, title_node(label))
 		end
 
 		local tooltip_children = {}
