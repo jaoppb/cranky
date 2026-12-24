@@ -77,6 +77,10 @@ name = "integration"
 path = "tests/integration/main.rs"
 harness = false
 
+[[test]]
+name = "golden"
+path = "tests/golden/main.rs"
+
 [[bench]]
 name = "benchmarks"
 harness = false
