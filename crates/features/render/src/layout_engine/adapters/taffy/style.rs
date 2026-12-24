@@ -11,6 +11,7 @@ use crate::layout_engine::domain::{
 };
 use crate::styling::domain::{ComputedStyle, CssLength, DisplayMode};
 use cranky_canvas::ports::text::TextMeasurer;
+use cranky_config::domain::BorderSize;
 use cranky_primitives::numeric::f64_to_f32;
 use taffy::geometry::Size as TaffySize;
 use taffy::style::{
@@ -140,6 +141,17 @@ fn apply_flex_item(style: &mut Style, computed: &ComputedStyle) {
     }
 }
 
+/// The border width taffy reserves on every side, so content is laid out inside it.
+fn border_of(computed: &ComputedStyle) -> taffy::geometry::Rect<LengthPercentage> {
+    let width = LengthPercentage::length(computed.border_size().map_or(0.0, BorderSize::value));
+    taffy::geometry::Rect {
+        left: width,
+        right: width,
+        top: width,
+        bottom: width,
+    }
+}
+
 /// The gap between columns and between rows: each axis's own gap, else the shorthand, else zero.
 fn gaps_of(computed: &ComputedStyle) -> TaffySize<LengthPercentage> {
     let length = |gap: Option<&Gap>| {
@@ -165,6 +177,7 @@ pub(super) fn node_to_style(node: &StyledNode, measurer: &mut dyn TextMeasurer) 
         margin: computed
             .margin()
             .map_or_else(taffy::geometry::Rect::zero, Into::into),
+        border: border_of(computed),
         gap: gaps_of(computed),
         justify_content: computed
             .justify_content()

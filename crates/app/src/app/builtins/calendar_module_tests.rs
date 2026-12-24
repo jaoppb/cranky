@@ -1008,8 +1008,8 @@ fn test_calendar_full_with_week_numbers_fills_its_host_lua_and_rhai() {
         let days: Vec<i32> = row.iter().skip(1).map(|(x, _)| *x).collect();
         assert_even_columns(&days, engine);
         let right = row[7].0 + i32::try_from(row[7].1).unwrap();
-        // 336 less the root's 12px padding.
-        assert_eq!(right, 324, "{engine}: {row:?}");
+        // 336 less the root's 12px padding and 1px border.
+        assert_eq!(right, 323, "{engine}: {row:?}");
         let compact_options = calendar_options(&[("week_numbers", DynamicValue::Bool(true))]);
         let compact = lay_out_with(&env, (engine, compact_options), (&resolver, 336));
         let (compact_row, compact_height) = first_row(&compact);

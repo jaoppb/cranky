@@ -22,6 +22,14 @@ Entries are written by hand and list only what a user or a script author sees; a
 
   If you already have your own copy of `base.css`, installing the font changes nothing until you add both the token, in the `*` block, and the rule that applies it: `:root { font-family: var(--font-family); }`.
 - cranky warns, once for each, about a font that a loaded style sheet names and no installed font provides (#565).
+- **Breaking:** a border now takes room, as in browser CSS: content is laid out inside the border and the padding; before, `border` was only painted, over the padding. The built-in bar, popups, panels and cards that have a border are that much larger, or hold their content that much further in. In a user sheet, a box sized by its content grows by twice the border width, and a box with a declared size keeps it and has that much less room inside. To keep the old size, take the border width off the padding:
+
+  ```css
+  .card { border: 2px solid #565f89; padding: 8px; }  /* before: content 8px from the edge */
+  .card { border: 2px solid #565f89; padding: 6px; }  /* after: the same */
+  ```
+
+  Where the padding is smaller than the border, remove the padding and make the border thinner, or accept the larger box (#551).
 - Every script is now called a module, not a widget: the built-in scripts live in `assets/modules/`, and `docs/widgets.md` is now `docs/modules.md` (#546).
 - **Breaking:** `--assets-dir` / `CRANKY_ASSETS_DIR` reads `modules/`, no longer `widgets/`, with no fallback: rename the folder. A directory with `widgets/` and no `modules/` stops the start with an error, and `cranky module list`, `style list`, `lib list` and `config paths` warn about it on stderr and ignore the whole directory (#546).
 

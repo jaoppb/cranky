@@ -5,7 +5,7 @@ use crate::layout_engine::domain::{
 };
 use crate::styling::domain::grid_types::{DisplayMode, GridAutoFlow, GridLinePlacement, GridTrack};
 use crate::styling::domain::values::{CssLength, FlexGrow, FlexShrink, ObjectFit};
-use cranky_config::domain::{BorderRadius, BorderSize, FontFamily, FontSize};
+use cranky_config::domain::{AxisMargins, BorderRadius, BorderSize, FontFamily, FontSize};
 use cranky_primitives::TextAlign;
 use cranky_primitives::color::DrawingColor;
 
@@ -85,6 +85,20 @@ impl ComputedStyle {
     #[must_use]
     pub(crate) const fn padding(&self) -> Option<&BoxMargin> {
         self.padding.as_ref()
+    }
+    /// How far the content box lies inside the border box on each side: the padding, none when
+    /// negative, plus the border width.
+    #[must_use]
+    pub fn content_insets(&self) -> BoxMargin {
+        let border = self
+            .border_size
+            .map_or(0.0, |size| f64::from(size.value()).max(0.0));
+        let padding = self.padding.clone().unwrap_or_default();
+        let inset = |edge: f64| edge.max(0.0) + border;
+        BoxMargin::new(
+            AxisMargins::new(inset(padding.top()), inset(padding.bottom())),
+            AxisMargins::new(inset(padding.left()), inset(padding.right())),
+        )
     }
     #[must_use]
     pub(crate) const fn margin(&self) -> Option<&BoxMargin> {
