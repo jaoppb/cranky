@@ -1,6 +1,7 @@
 //! The app, channels and layout values the `CrankyApp` tests are built from.
 
 use crate::app::commands::SystemCommand;
+use crate::app::crash::CrashList;
 use crate::app::registry::WatchLayoutSender;
 use crate::app::state::{
     AppError, BusAdapters, CrankyApp, ModuleOnMonitor, ModuleReceivers, StateChannels,
@@ -56,6 +57,7 @@ pub(super) fn harness(config: Config, registry: FakeRegistry) -> Harness {
 }
 
 /// What `CrankyApp::new` makes of `registry` and `config`: a harness, or the error it fails with.
+/// The app reads a crash list of its own, so that no other test can hold it.
 pub(super) fn try_harness(config: Config, registry: FakeRegistry) -> Result<Harness, AppError> {
     let hub = Arc::new(SignalHub::new(config));
     let (queues, channels) = fresh_channels();
@@ -68,7 +70,8 @@ pub(super) fn try_harness(config: Config, registry: FakeRegistry) -> Result<Harn
         ModuleHandles::new(hub.clone(), Arc::new(MockSurfaceManager), senders),
         TinySkiaCanvasFactory::new(),
     );
-    let app = CrankyApp::new(deps, channels, Box::new(registry))?;
+    let mut app = CrankyApp::new(deps, channels, Box::new(registry))?;
+    app.crashes = Box::leak(Box::new(CrashList::new()));
     Ok(Harness { app, hub, queues })
 }
 

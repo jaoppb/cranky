@@ -2,6 +2,7 @@
 //! display, layout, UI and system commands between the modules and the Wayland adapter.
 
 use crate::app::commands::SystemCommand;
+use crate::app::crash::{CrashList, process_crash_list};
 use cranky_config::domain::Config;
 use cranky_control::domain::ControlRequest;
 use cranky_control::messages::ControlEvent;
@@ -102,6 +103,9 @@ pub(super) struct CrankyApp<
     panic_rx: Option<mpsc::UnboundedReceiver<cranky_module_runtime::ports::ModulePanic>>,
     /// The modules a copy of which panicked since its last reload, which the stats list as dead.
     dead: std::collections::HashSet<cranky_module_runtime::domain::stats::StatsKey>,
+    /// Where the panic hook leaves what became of each crash report: the process-wide list, or
+    /// a list of its own in a test.
+    crashes: &'static CrashList,
     /// What answers `module.stats` from the control socket's own thread.
     stats_view: Arc<stats::StatsView>,
 }
@@ -188,12 +192,11 @@ impl<
         let config = deps.handles().hub().config_rx().borrow().clone();
         registry.load(&config).map_err(AppError::Module)?;
         let panic_rx = registry.take_panic_reports();
-        let read_model = Self::read_model_of(&registry, config);
 
         let mut app = Self {
             stats_view: Arc::new(stats::StatsView::from_handles(deps.handles())),
             deps,
-            read_model,
+            read_model: Self::read_model_of(&registry, config),
             display_rx: channels.modules.display,
             layout_rx: channels.modules.layout,
             ui_rx: channels.modules.interface,
@@ -207,6 +210,7 @@ impl<
             control_events: None,
             panic_rx,
             dead: std::collections::HashSet::new(),
+            crashes: process_crash_list(),
         };
         app.layout_senders = app.registry.spawn_all(&app.deps);
         app.publish_stats_view();

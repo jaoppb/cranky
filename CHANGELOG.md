@@ -18,6 +18,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 ### Fixed
 
 - cranky no longer exits on `wrong configure serial` when a bar is hidden and shown again before it has read what the compositor sent in between (#528).
+- The log of a panicked module says `the crash list was busy` when that may be why it has no crash report entry, instead of `no entry recorded` (#535).
 
 ## [0.21.0] - 2026-12-23
 

@@ -9,9 +9,8 @@ mod list;
 mod prune;
 mod report;
 
-#[cfg(test)]
-pub(in crate::app) use hook::record_crash_entry;
-pub(in crate::app) use hook::take_crash_note;
+pub(in crate::app) use hook::process_crash_list;
 pub use hook::{crash_entries, install_crash_hook};
+pub(in crate::app) use list::CrashList;
 pub use list::{CrashEntry, CrashOutcome};
 pub(in crate::app) use prune::prune_crash_reports;
