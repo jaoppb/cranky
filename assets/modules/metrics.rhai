@@ -91,9 +91,33 @@ fn is_enabled(metric_name, global_mode, cfg) {
     true
 }
 
-fn usage_reading(sys, label, mode, used, total) {
-    if mode == "absolute" {
-        return #{ type: "text", label: label, text: sys.format.bytes(used) };
+// A vertical bar holds five characters, so a reading there keeps a rounded number and the first
+// letter of its unit, in the next unit up when that is still too long.
+fn compact_bytes(sys, prefix, bytes, room) {
+    let units = ["B", "K", "M", "G", "T"];
+    let amount = bytes.to_float();
+    let unit = 0;
+    while amount >= 1024.0 && unit < units.len() - 1 {
+        amount /= 1024.0;
+        unit += 1;
+    }
+    let text = sys.format.number(amount, 0) + units[unit];
+    // Rounding can reach 1024, which belongs to the next unit too.
+    if (text.len() > room || text.starts_with("1024")) && unit < units.len() - 1 {
+        text = sys.format.number(amount / 1024.0, 1) + units[unit + 1];
+    }
+    prefix + text
+}
+
+fn usage_reading(sys, reading, used, total) {
+    let label = reading.label;
+    if reading.mode == "absolute" {
+        let text = if reading.vertical {
+            compact_bytes(sys, "", used, 5)
+        } else {
+            sys.format.bytes(used)
+        };
+        return #{ type: "text", label: label, lines: [text] };
     }
     let percent = 0.0;
     if total > 0 {
@@ -115,29 +139,34 @@ fn get_readings(sys, s, cfg) {
     }
 
     if "memory" in s.config && is_enabled("memory", s.config.memory, cfg) {
-        readings.push(usage_reading(sys, "RAM", s.config.memory, s.ram_used, s.ram_total));
+        readings.push(usage_reading(sys, #{ label: "RAM", mode: s.config.memory, vertical: s.vertical }, s.ram_used, s.ram_total));
     }
 
     if "swap" in s.config && is_enabled("swap", s.config.swap, cfg) && s.swap_total > 0 {
-        readings.push(usage_reading(sys, "SWP", s.config.swap, s.swap_used, s.swap_total));
+        readings.push(usage_reading(sys, #{ label: "SWP", mode: s.config.swap, vertical: s.vertical }, s.swap_used, s.swap_total));
     }
 
     let mount = if "disk_mount" in s.config { s.config.disk_mount } else { "/" };
     let d = find_disk(s.disks, mount);
     if "disk" in s.config && is_enabled("disk", s.config.disk, cfg) && d != () {
-        readings.push(usage_reading(sys, "DSK", s.config.disk, d.used_bytes, d.total_bytes));
+        readings.push(usage_reading(sys, #{ label: "DSK", mode: s.config.disk, vertical: s.vertical }, d.used_bytes, d.total_bytes));
     }
 
     if "network" in s.config && is_enabled("network", s.config.network, cfg) {
-        let text_val = "▼" + sys.format.bytes(s.net_rx) + "/s ▲" + sys.format.bytes(s.net_tx) + "/s";
-        readings.push(#{ type: "text", label: "NET", text: text_val });
+        // The arrow takes one of a vertical bar's five characters.
+        let lines = if s.vertical {
+            [compact_bytes(sys, "▼", s.net_rx, 4), compact_bytes(sys, "▲", s.net_tx, 4)]
+        } else {
+            ["▼" + sys.format.bytes(s.net_rx) + "/s ▲" + sys.format.bytes(s.net_tx) + "/s"]
+        };
+        readings.push(#{ type: "text", label: "NET", lines: lines });
     }
 
     if "temperature" in s.config && is_enabled("temperature", s.config.temperature, cfg) {
-        let unit = if s.config.temperature == "celsius" { "°C" } else { "°F" };
-        let value = if s.temp == () { "--" } else { sys.format.number(s.temp, 1) };
-        let text_val = value + unit;
-        readings.push(#{ type: "text", label: "TMP", text: text_val });
+        let unit = if s.vertical { "°" } else if s.config.temperature == "celsius" { "°C" } else { "°F" };
+        let decimals = if s.vertical { 0 } else { 1 };
+        let value = if s.temp == () { "--" } else { sys.format.number(s.temp, decimals) };
+        readings.push(#{ type: "text", label: "TMP", lines: [value + unit] });
     }
 
     readings
@@ -148,7 +177,9 @@ fn render(monitor) {
         return ui.flex(#{ class: "container", children: [] });
     }
     
-    let readings = get_readings(sys, state, config);
+    let shown = state;
+    shown.vertical = bar.orientation == "vertical";
+    let readings = get_readings(sys, shown, config);
     if readings.len() == 0 {
         return ui.flex(#{ class: "container", children: [] });
     }
@@ -173,10 +204,12 @@ fn render(monitor) {
                 orientation: orientation
             }));
         } else if w.type == "text" {
-            reading_children.push(ui.text(#{
-                class: "value",
-                text: w.text,
-            }));
+            for line in w.lines {
+                reading_children.push(ui.text(#{
+                    class: "value",
+                    text: line,
+                }));
+            }
         }
 
         children.push(ui.flex(#{

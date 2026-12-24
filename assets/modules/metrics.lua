@@ -89,9 +89,30 @@ local function is_enabled(metric_name, global_mode)
 	return true
 end
 
+-- A vertical bar holds five characters, so a reading there keeps a rounded number and the first
+-- letter of its unit, in the next unit up when that is still too long.
+local function compact_bytes(prefix, amount, room)
+	local units = { "B", "K", "M", "G", "T" }
+	local unit = 1
+	while amount >= 1024 and unit < #units do
+		amount = amount / 1024
+		unit = unit + 1
+	end
+	local text = sys.format.number(amount, 0) .. units[unit]
+	-- Rounding can reach 1024, which belongs to the next unit too.
+	if (#text > room or text:find("^1024")) and unit < #units then
+		text = sys.format.number(amount / 1024, 1) .. units[unit + 1]
+	end
+	return prefix .. text
+end
+
 local function usage_reading(label, mode, used, total)
 	if mode == "absolute" then
-		return { type = "text", label = label, text = sys.format.bytes(used) }
+		local text = sys.format.bytes(used)
+		if bar.orientation == "vertical" then
+			text = compact_bytes("", used, 5)
+		end
+		return { type = "text", label = label, lines = { text } }
 	end
 	local percent = 0
 	if total > 0 then
@@ -128,20 +149,22 @@ local function get_readings()
 	end
 
 	if state.config.network and is_enabled("network", state.config.network) then
-		table.insert(
-			readings,
-			{
-				type = "text",
-				label = "NET",
-				text = "▼" .. sys.format.bytes(state.net_rx) .. "/s ▲" .. sys.format.bytes(state.net_tx) .. "/s",
-			}
-		)
+		local lines = { "▼" .. sys.format.bytes(state.net_rx) .. "/s ▲" .. sys.format.bytes(state.net_tx) .. "/s" }
+		if bar.orientation == "vertical" then
+			-- The arrow takes one of the five characters.
+			lines = { compact_bytes("▼", state.net_rx, 4), compact_bytes("▲", state.net_tx, 4) }
+		end
+		table.insert(readings, { type = "text", label = "NET", lines = lines })
 	end
 
 	if state.config.temperature and is_enabled("temperature", state.config.temperature) then
 		local unit = state.config.temperature == "celsius" and "°C" or "°F"
-		local value = state.temp and sys.format.number(state.temp, 1) or "--"
-		table.insert(readings, { type = "text", label = "TMP", text = value .. unit })
+		local decimals = 1
+		if bar.orientation == "vertical" then
+			unit, decimals = "°", 0
+		end
+		local value = state.temp and sys.format.number(state.temp, decimals) or "--"
+		table.insert(readings, { type = "text", label = "TMP", lines = { value .. unit } })
 	end
 
 	return readings
@@ -182,13 +205,15 @@ function render(monitor)
 				})
 			)
 		elseif w.type == "text" then
-			table.insert(
-				reading_children,
-				ui.text({
-					class = "value",
-					text = w.text,
-				})
-			)
+			for _, line in ipairs(w.lines) do
+				table.insert(
+					reading_children,
+					ui.text({
+						class = "value",
+						text = line,
+					})
+				)
+			end
 		end
 
 		table.insert(

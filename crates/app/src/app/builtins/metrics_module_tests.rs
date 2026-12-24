@@ -213,6 +213,34 @@ fn test_numbers_round_to_one_decimal_lua_and_rhai() {
     }
 }
 
+/// A vertical bar holds five characters: a rounded number and a unit letter, the next unit when
+/// that is too long, the network on two lines and the temperature without its unit (#551).
+#[test]
+fn test_a_vertical_bar_writes_compact_readings_lua_and_rhai() {
+    use cranky_events::state::metrics::Temperature;
+    let widest = 1_023 * (1 << 30) + 900 * (1 << 20);
+    let state = MetricsState::default()
+        .with_memory_used(MemoryBytes::new(widest))
+        .with_network_rx(NetworkSpeed::new(1_072_600_000))
+        .with_network_tx(NetworkSpeed::new(200))
+        .with_temperature(Some(Temperature::new(45.06)))
+        .with_config(config(serde_json::json!({
+            "cpu": "disabled", "memory": "absolute", "network": "tx_rx",
+            "temperature": "celsius",
+        })));
+    let bar = vertical_bar(Edge::Left);
+    for engine in ["lua", "rhai"] {
+        let mut module = init_in_bar(("metrics", engine), ModuleOptions::default(), &bar);
+        let hub = SignalHub::new(Config::default());
+        hub.metrics_tx().send(state.clone()).unwrap();
+        module.refresh(&hub, &[SignalKind::Metrics]);
+        let mut texts = Vec::new();
+        collect_texts(&render_in_bar(module.as_ref(), &bar), &mut texts);
+        let expected = ["RAM", "1.0T", "NET", "▼1.0G", "▲200B", "TMP", "45°"];
+        assert_eq!(texts, expected, "{engine}");
+    }
+}
+
 /// Metrics at 50% CPU, 1 KiB of 2 KiB of memory used, no swap, disk or traffic, and 45 °C.
 fn sample_metrics_state() -> cranky_events::state::metrics::MetricsState {
     use cranky_config::domain::{MetricsConfig, TemperatureMode};
