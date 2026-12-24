@@ -349,3 +349,12 @@ fn is_auto_line(style: &ComputedStyle) -> bool {
     rest.grid_row = None;
     rest == ComputedStyle::default() && auto(style.grid_column()) && auto(style.grid_row())
 }
+
+#[test]
+fn test_css_wide_keyword_beats_a_lower_value() {
+    let style = layered(
+        "color: #ff0000; accent-color: #123456; text-align: center;",
+        "color: initial; accent-color: inherit; text-align: initial;",
+    );
+    assert_eq!(style, ComputedStyle::default());
+}

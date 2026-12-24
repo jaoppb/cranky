@@ -26,6 +26,7 @@ Entries are written by hand and list only what a user or a script author sees; a
   - An `em` length follows a `font-size` set through `var()`. With `.title { font-size: var(--big); padding-left: 1em; }` and `--big: 20px`, the padding was `1em` of the parent's font size, and is now `20px`.
   - `em` and `rem` inside `var()` resolve as they do when written. With `--pad: 1em` on a 12px font, `padding: var(--pad)` was `16px`, and is now `12px`.
   - A `var()` that is undeclared, or whose value does not fit the property, unsets the property as in browser CSS; an inherited one takes the parent's value. With `.a { width: 40px; }` and `.a.b { width: var(--typo); }`, the width was `40px`, and is now not set.
+  - `initial`, and `inherit` where the parent has no value, beat a lower-priority value of `color`, `accent-color` and `text-align`. With `.a { color: red; }` and `.a.b { color: initial; }`, the colour was `red`, and is now not set.
 - `object-fit` accepts `var()`, and `var()` on two longhands of one box (`padding-left` and `padding-right`) keeps both (#567).
 
 ## [0.21.0] - 2026-12-23
