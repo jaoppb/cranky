@@ -35,9 +35,13 @@ run:
 run-release:
     CRANKY_INSTANCE=dev cargo run --release
 
-# Run the full gate a pull request must pass: formatting, Clippy, documentation, architecture, LOC limits, tests, dependencies and workflows
+# Run the full gate a pull request must pass: formatting, Clippy, documentation, architecture, LOC limits, tests, dependencies and workflows; a pass on a clean worktree lets the pre-push hook skip it
 [group('quality')]
-check: fmt-check lint doc-check arch-check loc-check test deps-check workflows-check pkgbuild-check
+check:
+    ./scripts/gate.sh run {{quote(just_executable())}} _check
+
+[private]
+_check: fmt-check lint doc-check arch-check loc-check test deps-check workflows-check pkgbuild-check
 
 # Format all code with rustfmt
 [group('quality')]
