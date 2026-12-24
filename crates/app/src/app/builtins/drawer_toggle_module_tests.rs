@@ -94,6 +94,19 @@ fn test_the_button_toggles_the_drawer_bar_by_default() {
     }
 }
 
+/// The button holds one glyph, so a longer `icon` shows its first character, which may be more
+/// than one byte (#551).
+#[test]
+fn test_a_long_icon_shows_only_its_first_character() {
+    for engine in ENGINES {
+        for (icon, shown) in [("Quick actions", "Q"), ("éclair", "é")] {
+            let (mut module, _) = build_module(engine, &[("icon", icon)]);
+            let tree = rendered(module.as_mut(), ("drawer", Visibility::Hidden));
+            assert_eq!(texts(&tree), [shown], "{engine}");
+        }
+    }
+}
+
 #[test]
 fn test_the_options_name_the_bar_and_the_icon() {
     for engine in ENGINES {

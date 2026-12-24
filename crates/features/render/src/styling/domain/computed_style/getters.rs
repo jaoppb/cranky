@@ -5,7 +5,7 @@ use crate::layout_engine::domain::{
 };
 use crate::styling::domain::grid_types::{DisplayMode, GridAutoFlow, GridLinePlacement, GridTrack};
 use crate::styling::domain::values::{CssLength, FlexGrow, FlexShrink, ObjectFit};
-use cranky_config::domain::{BorderRadius, BorderSize, FontFamily, FontSize};
+use cranky_config::domain::{AxisMargins, BorderRadius, BorderSize, FontFamily, FontSize};
 use cranky_primitives::TextAlign;
 use cranky_primitives::color::DrawingColor;
 
@@ -23,16 +23,18 @@ impl ComputedStyle {
     pub(crate) const fn accent_color(&self) -> Option<&DrawingColor> {
         self.accent_color.as_ref()
     }
+    /// The font family the element's text is set in, if any.
     #[must_use]
-    pub(crate) const fn font_family(&self) -> Option<&FontFamily> {
+    pub const fn font_family(&self) -> Option<&FontFamily> {
         self.font_family.as_ref()
     }
     #[must_use]
     pub(crate) const fn text_align(&self) -> Option<TextAlign> {
         self.text_align
     }
+    /// The size the element's text is set at, if any.
     #[must_use]
-    pub(crate) const fn font_size(&self) -> Option<FontSize> {
+    pub const fn font_size(&self) -> Option<FontSize> {
         self.font_size
     }
     #[must_use]
@@ -86,6 +88,20 @@ impl ComputedStyle {
     pub(crate) const fn padding(&self) -> Option<&BoxMargin> {
         self.padding.as_ref()
     }
+    /// How far the content box lies inside the border box on each side: the padding, none when
+    /// negative, plus the border width.
+    #[must_use]
+    pub fn content_insets(&self) -> BoxMargin {
+        let border = self
+            .border_size
+            .map_or(0.0, |size| f64::from(size.value()).max(0.0));
+        let padding = self.padding.clone().unwrap_or_default();
+        let inset = |edge: f64| edge.max(0.0) + border;
+        BoxMargin::new(
+            AxisMargins::new(inset(padding.top()), inset(padding.bottom())),
+            AxisMargins::new(inset(padding.left()), inset(padding.right())),
+        )
+    }
     #[must_use]
     pub(crate) const fn margin(&self) -> Option<&BoxMargin> {
         self.margin.as_ref()
@@ -102,20 +118,23 @@ impl ComputedStyle {
     pub(crate) const fn row_gap(&self) -> Option<&Gap> {
         self.row_gap.as_ref()
     }
+    /// The element's `display`, if declared.
     #[must_use]
-    pub(crate) const fn display(&self) -> Option<DisplayMode> {
+    pub const fn display(&self) -> Option<DisplayMode> {
         self.display
     }
+    /// The main axis of a flex container, if declared.
     #[must_use]
-    pub(crate) const fn flex_direction(&self) -> Option<FlexDirection> {
+    pub const fn flex_direction(&self) -> Option<FlexDirection> {
         self.flex_direction
     }
     #[must_use]
     pub(crate) const fn justify_content(&self) -> Option<JustifyContent> {
         self.justify_content
     }
+    /// How the container places its children on the cross axis, if declared.
     #[must_use]
-    pub(crate) const fn align_items(&self) -> Option<AlignItems> {
+    pub const fn align_items(&self) -> Option<AlignItems> {
         self.align_items
     }
     #[must_use]

@@ -38,3 +38,8 @@
     font-size: 12px;
     color: var(--ok);
 }
+
+/* The tooltip names the track line by line. */
+.tooltip {
+    flex-direction: column;
+}

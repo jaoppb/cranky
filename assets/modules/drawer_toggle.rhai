@@ -8,6 +8,11 @@ let icon = "󰒓";
 let known = false;
 let bars = #{};
 
+// The button holds one glyph.
+fn first_character(text) {
+    if text.len() > 0 { text.sub_string(0, 1) } else { "" }
+}
+
 // The option `name` when it is a string; otherwise `kept`, with a warning.
 fn text_option(sys, options, name, kept) {
     if !(name in options) { return kept; }
@@ -47,6 +52,6 @@ fn render(monitor) {
     ui.flex(#{
         class: if pressed { "toggle pressed" } else { "toggle" },
         on_click: #{ left: ui.action.bar("toggle", target) },
-        children: [ui.text(#{ class: if pressed { "icon pressed" } else { "icon" }, text: icon })]
+        children: [ui.text(#{ class: if pressed { "icon pressed" } else { "icon" }, text: first_character(icon) })]
     })
 }

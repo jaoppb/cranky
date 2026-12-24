@@ -44,3 +44,8 @@ progress:vertical {
     width: 8px;
     height: 40px;
 }
+
+/* Five characters of a reading fit the bar at this size. */
+.value:vertical {
+    font-size: 11px;
+}

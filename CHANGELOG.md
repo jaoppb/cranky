@@ -22,6 +22,14 @@ Entries are written by hand and list only what a user or a script author sees; a
 
   If you already have your own copy of `base.css`, installing the font changes nothing until you add both the token, in the `*` block, and the rule that applies it: `:root { font-family: var(--font-family); }`.
 - cranky warns, once for each, about a font that a loaded style sheet names and no installed font provides (#565).
+- **Breaking:** a border now takes room, as in browser CSS: content is laid out inside the border and the padding; before, `border` was only painted, over the padding. The built-in bar, popups, panels and cards that have a border are that much larger, or hold their content that much further in. In a user sheet, a box sized by its content grows by twice the border width, and a box with a declared size keeps it and has that much less room inside. To keep the old size, take the border width off the padding:
+
+  ```css
+  .card { border: 2px solid #565f89; padding: 8px; }  /* before: content 8px from the edge */
+  .card { border: 2px solid #565f89; padding: 6px; }  /* after: the same */
+  ```
+
+  Where the padding is smaller than the border, remove the padding and make the border thinner, or accept the larger box (#551).
 - Every script is now called a module, not a widget: the built-in scripts live in `assets/modules/`, and `docs/widgets.md` is now `docs/modules.md` (#546).
 - **Breaking:** `--assets-dir` / `CRANKY_ASSETS_DIR` reads `modules/`, no longer `widgets/`, with no fallback: rename the folder. A directory with `widgets/` and no `modules/` stops the start with an error, and `cranky module list`, `style list`, `lib list` and `config paths` warn about it on stderr and ignore the whole directory (#546).
 
@@ -31,6 +39,13 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Fixed
 
+- The `mpris` track tooltip draws its lines one under the other, not run together in one row (#551).
+- On a vertical bar `metrics` writes its text readings compactly, so they fit: a rounded number and a unit letter (`6G`), the network on two lines and the temperature as `55°`. The popup has the full readings (#551).
+- On a vertical bar an empty `systray` shows `–` in place of `systray: none` (or the first character of your own `empty_label`), and with `show_icons = false` each title's first character (#551).
+- On a vertical bar `workspace` shows the first character of a named workspace, as it already did for special ones; numbers stay whole. The tooltip has the full name (#551).
+- `drawer_toggle` draws only the first character of its `icon` option; a longer one was cut off by the button (#551).
+- `metrics_popup`: a memory or disk value such as `610.0 GB / 900.0 GB` and a process's memory such as `1024.0 MB` no longer run past their column; the popup is a little wider (#551).
+- `display: none` hides an element and everything in it; before, it took no room but was still painted, so a hidden text was drawn over its neighbours. On a vertical bar the `systray` titles no longer cover the icons (#551).
 - `width: auto` and `height: auto` on a text, progress bar, rect, image or embedded module now give it its content's size, as declaring nothing does; before, a text got no size at all, so the metrics popup cut off its network and sensor values. An embedded module with `height: auto` also keeps following its content (#583).
 - `font-family: inherit`, `initial` and `unset` are read as CSS keywords, not as the name of a font (#565).
 - cranky no longer exits on `wrong configure serial` when a bar is hidden and shown again before it has read what the compositor sent in between (#528).

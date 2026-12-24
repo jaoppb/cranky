@@ -298,7 +298,7 @@ impl RenderNode {
 
     /// This node's children, in order, or an empty slice for a leaf variant.
     #[must_use]
-    pub(crate) fn children(&self) -> &[Self] {
+    pub fn children(&self) -> &[Self] {
         match self {
             Self::Flex { children, .. } | Self::Grid { children, .. } => children,
             _ => &[],

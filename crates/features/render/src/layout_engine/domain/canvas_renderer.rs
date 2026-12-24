@@ -3,7 +3,7 @@
 use super::image_fit::fitted_area;
 use super::render_node::RenderNode;
 use super::slider_painter::{SliderTrack, render_slider};
-use crate::styling::domain::{ComputedStyle, Orientation};
+use crate::styling::domain::{ComputedStyle, DisplayMode, Orientation};
 use cranky_canvas::ports::canvas::Canvas;
 use cranky_canvas::ports::draw::{BorderStroke, ImagePlacement, RgbaImage, RoundedRect};
 use cranky_canvas::ports::text::{TextFont, TextPlacement, TextRun};
@@ -142,8 +142,12 @@ fn render_container(canvas: &mut dyn Canvas, styled: StyledBox<'_>, children: &[
 }
 
 impl RenderNode {
-    /// Paints this node and its descendants onto `canvas`, parents before children.
+    /// Paints this node and its descendants onto `canvas`, parents before children; a node
+    /// with `display: none` paints neither itself nor them.
     pub fn render_to_canvas(&self, canvas: &mut dyn Canvas) {
+        if self.style().display() == Some(DisplayMode::None) {
+            return;
+        }
         match self {
             Self::Flex {
                 rect,
@@ -229,30 +233,30 @@ fn render_image(canvas: &mut dyn Canvas, styled: StyledBox<'_>, image: RgbaImage
     canvas.draw_image(image, ImagePlacement::new(area, clip));
 }
 
-/// A padding edge as whole pixels; negative padding counts as none.
+/// An inset as whole pixels.
 fn inset(edge: f64) -> u32 {
     u32::try_from(f64_to_i64(edge.max(0.0))).unwrap_or(0)
 }
 
 /// Where a text leaf's glyphs start: the box's origin moved in by its
-/// padding, which layout already added to the box (see `tree_builder`).
+/// padding and border, which layout already added to the box (see `tree_builder`).
 fn text_origin(rect: &Rect, style: &ComputedStyle) -> Position {
+    let insets = style.content_insets();
     let signed = |edge: f64| i32::try_from(inset(edge)).unwrap_or(0);
-    let (left, top) = style.padding().map_or((0, 0), |padding| {
-        (signed(padding.left()), signed(padding.top()))
-    });
-    Position::new(rect.x().saturating_add(left), rect.y().saturating_add(top))
+    Position::new(
+        rect.x().saturating_add(signed(insets.left())),
+        rect.y().saturating_add(signed(insets.top())),
+    )
 }
 
-/// The width left for glyphs once layout's padding is taken off the box;
+/// The width left for glyphs once layout's padding and border are taken off the box;
 /// what `text-align` aligns within.
 fn text_alignment(rect: &Rect, style: &ComputedStyle) -> TextAlignment {
-    let padding = style.padding().map_or(0, |edges| {
-        inset(edges.left()).saturating_add(inset(edges.right()))
-    });
+    let insets = style.content_insets();
+    let taken = inset(insets.left()).saturating_add(inset(insets.right()));
     TextAlignment::new(
         style.text_align().unwrap_or_default(),
-        rect.width().saturating_sub(padding),
+        rect.width().saturating_sub(taken),
     )
 }
 
@@ -260,7 +264,9 @@ fn text_alignment(rect: &Rect, style: &ComputedStyle) -> TextAlignment {
 mod tests {
     use super::super::render_node::RenderNode;
     use super::super::style::BoxMargin;
-    use crate::styling::domain::{ComputedStyle, ObjectFit, Orientation, ProgressValue};
+    use crate::styling::domain::{
+        ComputedStyle, DisplayMode, ObjectFit, Orientation, ProgressValue,
+    };
     use crate::vdom::domain::{NodePath, SurfaceSpace, TextContent};
     use cranky_canvas::ports::canvas::{CanvasCall, RecordingCanvas};
     use cranky_config::domain::{AxisMargins, BorderRadius, BorderSize, FontFamily, FontSize};
@@ -393,6 +399,28 @@ mod tests {
         }
     }
 
+    /// `display: none` hides a whole subtree: layout gives it no box, and its text would
+    /// otherwise still be drawn at its origin (#551).
+    #[test]
+    fn test_a_hidden_node_paints_neither_itself_nor_its_children() {
+        let mut hidden_text = parent_of_text();
+        let RenderNode::Flex { children, .. } = &mut hidden_text else {
+            panic!("flex_node builds a flex container");
+        };
+        children.clear();
+        children.push(text_node(styled(|style| {
+            style.set_display(DisplayMode::None);
+        })));
+        assert_eq!(painted(&hidden_text).kinds(), ["rect"]);
+
+        let mut hidden_parent = parent_of_text();
+        let RenderNode::Flex { style, .. } = &mut hidden_parent else {
+            panic!("flex_node builds a flex container");
+        };
+        style.set_display(DisplayMode::None);
+        assert_eq!(painted(&hidden_parent).kinds(), [""; 0]);
+    }
+
     fn text_node(style: ComputedStyle) -> RenderNode {
         RenderNode::Text {
             path: NodePath::root_in(SurfaceSpace::Bar),
@@ -452,6 +480,33 @@ mod tests {
             drawn_text(&canvas).1,
             TextAlignment::new(TextAlign::Center, 26)
         );
+    }
+
+    /// Glyphs start inside the border and padding, and align over what is left of the box (#551).
+    #[test]
+    fn test_text_is_drawn_inside_its_border() {
+        let mut bordered = ComputedStyle::default();
+        bordered.set_border_size(BorderSize::new(3.0));
+        bordered.set_padding(BoxMargin::new(
+            AxisMargins::new(4.0, 4.0),
+            AxisMargins::new(2.0, 2.0),
+        ));
+        let mut canvas = RecordingCanvas::default();
+        text_node(bordered).render_to_canvas(&mut canvas);
+        let (position, alignment) = canvas
+            .calls()
+            .iter()
+            .find_map(|call| match call {
+                CanvasCall::Text {
+                    position,
+                    alignment,
+                    ..
+                } => Some((*position, *alignment)),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(position, Position::new(25, 37));
+        assert_eq!(alignment, TextAlignment::new(TextAlign::Left, 20));
     }
 
     #[test]

@@ -119,9 +119,9 @@ function render(monitor)
 			-- A special workspace's name has a colon, which an element id cannot hold.
 			local item_id = "ws-" .. sys.format.slug(tostring(ws.id))
 
-			-- A narrow bar shows only the first character of a special workspace's name.
+			-- A narrow bar shows only the first character of a name; a number stays whole.
 			local shown = label
-			if is_special and bar.orientation == "vertical" then
+			if bar.orientation == "vertical" and not label:match("^%d+$") then
 				-- The first character, not the first byte, which can be half of one.
 				shown = label:sub(1, (utf8.offset(label, 2) or #label + 1) - 1)
 			end

@@ -6,7 +6,7 @@ use crate::layout_engine::ports::LayoutEnginePort;
 use crate::styling::domain::ComputedStyle;
 use cranky_canvas::ports::text::TextFont;
 use cranky_canvas::ports::text::TextMeasurer;
-use cranky_config::domain::{AxisMargins, FontFamily, FontSize};
+use cranky_config::domain::{AxisMargins, BorderSize, FontFamily, FontSize};
 use cranky_primitives::SizeConstraint;
 use cranky_primitives::geometry::{Position, Size};
 
@@ -35,6 +35,32 @@ fn test_leaf_padding_grows_the_box_instead_of_eating_the_glyph() {
 
     assert_eq!(tree.rect().width(), 54);
     assert_eq!(tree.rect().height(), 28);
+}
+
+/// A border takes room of its own around the padding, on a leaf and around a container's
+/// children (#551).
+#[test]
+fn a_border_is_reserved_around_the_padding_and_the_content() {
+    let mut style = ComputedStyle::default();
+    style.set_border_size(BorderSize::new(3.0));
+    style.set_padding(BoxMargin::new(
+        AxisMargins::new(4.0, 4.0),
+        AxisMargins::new(2.0, 2.0),
+    ));
+    let mut adapter = TaffyLayoutAdapter::new();
+
+    let leaf = lay_out(&mut adapter, text_leaf("hello", style.clone()));
+    let root = flex_node(
+        root_path(),
+        vec![text_leaf("hello", ComputedStyle::default())],
+        style,
+    );
+    let tree = lay_out(&mut TaffyLayoutAdapter::new(), root);
+
+    assert_eq!((leaf.rect().width(), leaf.rect().height()), (60, 34));
+    assert_eq!((tree.rect().width(), tree.rect().height()), (60, 34));
+    let child = flex_children(tree)[0].rect();
+    assert_eq!((child.x(), child.y()), (5, 7));
 }
 
 /// Sizes text from its font: ten pixels per character of the family name plus one per

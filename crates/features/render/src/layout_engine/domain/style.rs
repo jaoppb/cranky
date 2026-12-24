@@ -98,20 +98,24 @@ impl BoxMargin {
         }
     }
 
+    /// The length on the top side.
     #[must_use]
-    pub(crate) const fn top(&self) -> f64 {
+    pub const fn top(&self) -> f64 {
         self.top
     }
+    /// The length on the bottom side.
     #[must_use]
-    pub(crate) const fn bottom(&self) -> f64 {
+    pub const fn bottom(&self) -> f64 {
         self.bottom
     }
+    /// The length on the left side.
     #[must_use]
-    pub(crate) const fn left(&self) -> f64 {
+    pub const fn left(&self) -> f64 {
         self.left
     }
+    /// The length on the right side.
     #[must_use]
-    pub(crate) const fn right(&self) -> f64 {
+    pub const fn right(&self) -> f64 {
         self.right
     }
 }

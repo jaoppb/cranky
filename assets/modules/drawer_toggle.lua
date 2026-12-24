@@ -10,6 +10,11 @@ local icon = DEFAULT_ICON
 local known = false
 local bars = {}
 
+-- The first character, not the first byte, which can be half of one: the button holds one glyph.
+local function first_character(text)
+	return text:sub(1, (utf8.offset(text, 2) or #text + 1) - 1)
+end
+
 -- The option `name` when it is a string; otherwise `kept`, with a warning.
 local function text_option(options, name, kept)
 	local value = options[name]
@@ -62,6 +67,6 @@ function render(monitor)
 	return ui.flex({
 		class = pressed and "toggle pressed" or "toggle",
 		on_click = { left = ui.action.bar("toggle", target) },
-		children = { ui.text({ class = pressed and "icon pressed" or "icon", text = icon }) },
+		children = { ui.text({ class = pressed and "icon pressed" or "icon", text = first_character(icon) }) },
 	})
 end

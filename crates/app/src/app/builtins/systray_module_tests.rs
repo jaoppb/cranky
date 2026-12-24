@@ -111,6 +111,47 @@ fn test_the_lua_and_the_rhai_systray_render_the_same_tree_with_items() {
     }
 }
 
+/// A vertical bar has room for one character: an empty tray shows a dash for the built-in label
+/// and the first character of a label of the user's, keeping its tooltip (#551).
+#[test]
+fn test_an_empty_tray_in_a_vertical_bar_shows_one_character_lua_and_rhai() {
+    let hub = SignalHub::new(Config::default());
+    let bar = vertical_bar(Edge::Left);
+    let custom = DynamicValue::String("éteint".to_string());
+    for engine in ["lua", "rhai"] {
+        let plain = render_systray(engine, &hub, &bar);
+        assert_eq!(texts(&plain), ["–"], "{engine}");
+        assert!(plain.tooltip().is_some(), "{engine}");
+        let own = render_in_vertical(engine, &hub, ("empty_label", custom.clone()));
+        assert_eq!(texts(&own), ["é"], "{engine}");
+    }
+}
+
+/// With icons off a vertical bar shows each title's first character, under a class its sheet
+/// does not hide (#551).
+#[test]
+fn test_titles_only_in_a_vertical_bar_show_first_characters_lua_and_rhai() {
+    let hub = hub_with_titles(&["Chat", "Updates"]);
+    for engine in ["lua", "rhai"] {
+        let tree = render_in_vertical(engine, &hub, ("show_icons", DynamicValue::Bool(false)));
+        assert_eq!(texts(&tree), ["C", "U"], "{engine}");
+        let parts = item_parts(&tree).concat().join(",");
+        assert!(parts.contains("initial"), "{engine}: {parts}");
+        assert!(!parts.contains("title"), "{engine}: {parts}");
+    }
+}
+
+/// What the systray of `engine` renders on a vertical bar over `hub`, configured with the option
+/// `key` set to `value`.
+fn render_in_vertical(engine: &str, hub: &SignalHub, (key, value): (&str, DynamicValue)) -> VNode {
+    let bar = vertical_bar(Edge::Left);
+    let options = ModuleOptions::new(std::collections::HashMap::from([(key.to_string(), value)]));
+    let mut module = init_in_bar(("systray", engine), options, &bar);
+    let signals = module.subscriptions().to_vec();
+    module.refresh(hub, &signals);
+    render_in_bar(module.as_ref(), &bar)
+}
+
 /// The text of the rule that follows `selector` in the shipped `systray.css`.
 fn rule_after(selector: &str) -> String {
     let css = include_str!(concat!(

@@ -72,28 +72,22 @@ pub(super) fn size_to_dimension(val: u32) -> Dimension {
     Dimension::length(f32::from(u16::try_from(val).unwrap_or(u16::MAX)))
 }
 
-/// A leaf's intrinsic size is its content *plus* its padding. Taffy sizes
-/// boxes border-box, so handing it the bare content size would let padding
-/// eat into the glyph instead of growing the box.
-fn padded_dimension(content: u32, before: f64, after: f64) -> Dimension {
-    let padding = f64_to_f32(before.max(0.0) + after.max(0.0));
+/// A leaf's intrinsic size is its content *plus* its padding and border. Taffy sizes boxes
+/// border-box, so handing it the bare content size would let them eat into the glyph instead of
+/// growing the box.
+fn outer_dimension(content: u32, before: f64, after: f64) -> Dimension {
+    let insets = f64_to_f32(before + after);
     let content = f32::from(u16::try_from(content).unwrap_or(u16::MAX));
-    Dimension::length(content + padding)
+    Dimension::length(content + insets)
 }
 
 fn apply_intrinsic(style: &mut Style, computed: &ComputedStyle, intrinsic: Size) {
-    let pad = computed.padding();
+    let insets = computed.content_insets();
     if computed.declared_width().is_none() {
-        style.size.width = pad.map_or_else(
-            || size_to_dimension(intrinsic.width()),
-            |padding| padded_dimension(intrinsic.width(), padding.left(), padding.right()),
-        );
+        style.size.width = outer_dimension(intrinsic.width(), insets.left(), insets.right());
     }
     if computed.declared_height().is_none() {
-        style.size.height = pad.map_or_else(
-            || size_to_dimension(intrinsic.height()),
-            |padding| padded_dimension(intrinsic.height(), padding.top(), padding.bottom()),
-        );
+        style.size.height = outer_dimension(intrinsic.height(), insets.top(), insets.bottom());
     }
 }
 
