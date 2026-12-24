@@ -149,8 +149,8 @@ pub(crate) fn apply_font_size(style: &mut ComputedStyle, size: &LightningFontSiz
 
 /// Scans a rule's raw declarations for a CSS-wide keyword.
 ///
-/// Looks for `inherit`, `initial`, or `unset` on any of the five properties
-/// this renderer inherits. A property that failed its normal value grammar
+/// Looks for `inherit`, `initial`, or `unset` on any of the six properties
+/// this renderer inherits, and for `cursor: auto`, its initial value. A property that failed its normal value grammar
 /// falls back to `Property::Unparsed` (lightningcss's catch-all for exactly
 /// this case), which is where these keywords actually live.
 #[must_use]
@@ -160,9 +160,11 @@ pub(crate) fn detect_inheritable_keywords(props: &[Property<'_>]) -> Inheritable
         let name = match prop {
             Property::Unparsed(unparsed) => unparsed.property_id.name(),
             Property::FontFamily(_) => "font-family",
+            Property::Cursor(_) => "cursor",
             _ => continue,
         };
-        let Some(keyword) = css_wide_keyword(prop) else {
+        let keyword = css_wide_keyword(prop).or_else(|| super::cursor::auto_keyword(prop));
+        let Some(keyword) = keyword else {
             continue;
         };
         match name {
@@ -171,6 +173,7 @@ pub(crate) fn detect_inheritable_keywords(props: &[Property<'_>]) -> Inheritable
             "font-family" => found.font_family = Some(keyword),
             "font-size" => found.font_size = Some(keyword),
             "text-align" => found.text_align = Some(keyword),
+            "cursor" => found.cursor = Some(keyword),
             _ => {}
         }
     }

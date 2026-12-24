@@ -4,6 +4,7 @@ use super::super::computed_style::ComputedStyle;
 use cranky_config::domain::FontSize;
 use cranky_primitives::TextAlign;
 use cranky_primitives::color::DrawingColor;
+use cranky_primitives::cursor::CursorShape;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -15,7 +16,7 @@ use std::sync::Arc;
 pub(crate) const DEFAULT_FONT_SIZE: f32 = 14.0;
 
 /// The subset of computed style that CSS actually inherits down the element
-/// tree: `color`, `accent-color`, `font-family`, `font-size`, `text-align`.
+/// tree: `color`, `accent-color`, `font-family`, `font-size`, `text-align`, `cursor`.
 ///
 /// Plus custom properties (`--name`, inherited by default, same as real
 /// CSS) and the fixed `rem` base — the latter isn't inherited in the CSS
@@ -35,6 +36,7 @@ pub struct InheritedStyle {
     font_family: Option<Arc<str>>,
     font_size: Option<FontSize>,
     text_align: Option<TextAlign>,
+    cursor: Option<CursorShape>,
     root_font_size: FontSize,
     custom_properties: Arc<HashMap<String, String>>,
 }
@@ -47,6 +49,7 @@ impl Default for InheritedStyle {
             font_family: None,
             font_size: None,
             text_align: None,
+            cursor: None,
             root_font_size: FontSize::new(DEFAULT_FONT_SIZE),
             custom_properties: Arc::new(HashMap::new()),
         }
@@ -77,6 +80,11 @@ impl InheritedStyle {
     #[must_use]
     pub(crate) const fn text_align(&self) -> Option<TextAlign> {
         self.text_align
+    }
+
+    #[must_use]
+    pub(crate) const fn cursor(&self) -> Option<CursorShape> {
+        self.cursor
     }
 
     /// The size `1rem` resolves against — fixed for the whole tree
@@ -111,6 +119,7 @@ impl InheritedStyle {
             font_family: style.font_family().map(|family| Arc::from(family.as_str())),
             font_size: style.font_size(),
             text_align: style.text_align(),
+            cursor: style.cursor(),
             root_font_size: self.root_font_size,
             custom_properties,
         }

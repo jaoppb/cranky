@@ -11,9 +11,10 @@ use super::inherited::{DEFAULT_FONT_SIZE, InheritedStyle};
 use cranky_config::domain::{FontFamily, FontSize};
 use cranky_primitives::TextAlign;
 use cranky_primitives::color::DrawingColor;
+use cranky_primitives::cursor::CursorShape;
 use std::sync::Arc;
 
-/// The five properties this renderer treats as naturally inherited, each
+/// The six properties this renderer treats as naturally inherited, each
 /// possibly carrying an explicit CSS-wide keyword instead of a normal
 /// value.
 ///
@@ -27,6 +28,7 @@ pub(crate) struct InheritableKeywords {
     pub(crate) font_family: Option<CssWideKeyword>,
     pub(crate) font_size: Option<CssWideKeyword>,
     pub(crate) text_align: Option<CssWideKeyword>,
+    pub(crate) cursor: Option<CssWideKeyword>,
 }
 
 impl InheritableKeywords {
@@ -37,12 +39,13 @@ impl InheritableKeywords {
             || self.font_family.is_some()
             || self.font_size.is_some()
             || self.text_align.is_some()
+            || self.cursor.is_some()
     }
 }
 
 /// The values one or more declarations set, before inheritance and `em`/`rem` are resolved.
 ///
-/// The five inheritable properties keep their CSS-wide keyword, and every length and grid line
+/// The six inheritable properties keep their CSS-wide keyword, and every length and grid line
 /// end is kept on its own, so a later declaration overrides only what it names. Everything
 /// else is in `rest`; the lengths `rest` also carries are overwritten by `lengths`.
 #[derive(Debug, Clone, Default)]
@@ -53,6 +56,7 @@ pub(crate) struct Declarations {
     font_family: Cascade<Arc<str>>,
     font_size: Cascade<DeclaredLength>,
     text_align: Cascade<TextAlign>,
+    cursor: Cascade<CursorShape>,
     lengths: DeclaredLengths,
     grid_ends: GridEnds,
 }
@@ -72,6 +76,7 @@ impl Declarations {
             font_family: cascade_from(keywords.font_family, font_family),
             font_size: font_size_cascade(keywords.font_size, font_size_declared, &computed),
             text_align: cascade_from(keywords.text_align, computed.text_align()),
+            cursor: cascade_from(keywords.cursor, computed.cursor()),
             rest: computed,
             lengths,
             grid_ends,
@@ -94,6 +99,7 @@ impl Declarations {
         self.font_family.override_with(&later.font_family);
         self.font_size.override_with(&later.font_size);
         self.text_align.override_with(&later.text_align);
+        self.cursor.override_with(&later.cursor);
         self.lengths.merge_with(&later.lengths);
         self.grid_ends.merge_with(&later.grid_ends);
     }
@@ -108,6 +114,7 @@ impl Declarations {
             "font-family" => self.font_family = Cascade::Inherit,
             "font-size" => self.font_size = Cascade::Inherit,
             "text-align" => self.text_align = Cascade::Inherit,
+            "cursor" => self.cursor = Cascade::Inherit,
             _ => self.unset_uninherited(property),
         }
     }
@@ -132,7 +139,7 @@ impl Declarations {
         computed
     }
 
-    /// Sets color, accent color, font family and text alignment on `computed`, each from the
+    /// Sets color, accent color, font family, text alignment and cursor on `computed`, each from the
     /// cascade or else the parent's value.
     fn resolve_inheritable(&mut self, computed: &mut ComputedStyle, inherited: &InheritedStyle) {
         computed.color = resolve(std::mem::take(&mut self.color), inherited.color());
@@ -146,6 +153,7 @@ impl Declarations {
         )
         .map(|family| FontFamily::new(family.to_string()));
         computed.text_align = resolve(self.text_align, inherited.text_align().as_ref());
+        computed.cursor = resolve(self.cursor, inherited.cursor().as_ref());
     }
 
     /// Resolves this element's own font-size onto `computed`, then every other length against
