@@ -184,7 +184,7 @@ impl<'a> Stage<'a> {
 }
 
 /// The painted `buffer`, premultiplied BGRA, as a premultiplied RGBA pixmap.
-fn pixmap(buffer: &RenderBuffer) -> Outcome<Pixmap> {
+pub(crate) fn pixmap(buffer: &RenderBuffer) -> Outcome<Pixmap> {
     let size = *buffer.size();
     let data: Vec<u8> = buffer
         .data()

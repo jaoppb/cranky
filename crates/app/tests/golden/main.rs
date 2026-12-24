@@ -13,3 +13,5 @@ pub mod support;
 mod harness_tests;
 #[cfg(test)]
 mod matrix_tests;
+#[cfg(test)]
+mod reference_tests;

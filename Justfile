@@ -101,6 +101,11 @@ test-unit:
     cargo test --workspace --lib --bins
     cargo test -p cranky --test architecture
 
+# Accept the golden images the built-in modules draw now and delete the references no case owns; look at them before committing
+[group('test')]
+golden-update:
+    CRANKY_GOLDEN=update cargo test -p cranky --test golden the_images_match_the_references
+
 # Run the D-Bus, Wayland and full-app integration tests alone, optionally only the cases matching a name
 [group('test')]
 test-integration *args:
