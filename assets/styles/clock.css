@@ -1,13 +1,17 @@
+* {
+    --clock-calendar-width: 280px;
+}
+
 text {
     color: var(--fg);
-    font-size: 14px;
+    font-size: var(--text-md);
 }
 
 /* The embedder's rule on the embed node wins over the calendar's own
    `.root` default (240px) and persists: the popup is 280px wide, and the
    calendar lays itself out to fill it. Height follows the calendar's content. */
 .calendar {
-    min-width: 280px;
+    min-width: var(--clock-calendar-width);
 }
 
 /* A vertical bar stacks the clock's lines, each one centred on the bar. */
