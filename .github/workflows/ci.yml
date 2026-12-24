@@ -58,6 +58,9 @@ jobs:
             recipe: workflows-check
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The golden references are in Git LFS, and only these jobs compare them.
+          lfs: ${{ matrix.name == 'test' || matrix.name == 'coverage' }}
 
       # Single-user Nix, so the store belongs to the runner's user and the
       # next step can restore it.

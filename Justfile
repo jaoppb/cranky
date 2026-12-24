@@ -198,9 +198,10 @@ project-settings-check *args:
 project-settings-sync:
     tools project settings sync
 
-# Install git hooks with Lefthook
+# Install git hooks with Lefthook, and turn on the Git LFS filters for this clone
 [group('setup')]
 setup:
+    git lfs install --local --skip-repo
     lefthook install
 
 # Update flake.lock, the pin of every tool in the devShell: all inputs, or only the ones named (flake.nix holds the jaoppb/tools tag)

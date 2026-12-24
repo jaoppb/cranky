@@ -97,6 +97,8 @@
             pkgs.pkg-config
             pkgs.just
             pkgs.lefthook
+            # The golden references are in Git LFS.
+            pkgs.git-lfs
             pkgs.cargo-deny
             pkgs.cargo-llvm-cov
             pkgs.actionlint
