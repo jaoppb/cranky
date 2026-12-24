@@ -92,6 +92,29 @@ function render(monitor)
 end
 "#;
 
+/// The root of `create_cursor`, left to right: a button that opens a clickable popup, a slider, a
+/// box whose sheet declares a cursor, the module `inner` and the plain rest; it also opens a panel
+/// with a button below the start of the bar.
+const CURSOR_ROOT: &str = r#"local open = false
+function init() end
+function metadata() return { subscriptions = {}, styles = { "probe" } } end
+function refresh() end
+function toggle() open = not open end
+function slid() end
+function nothing() end
+local function box(class)
+	return ui.flex({ class = class, on_click = ui.action.call("nothing"), children = {} })
+end
+function render(monitor)
+	local popup = open and ui.popup({ content = box("popped"), anchor = "bottom" }) or nil
+	local button = ui.flex({ class = "button", popup = popup, on_click = ui.action.call("toggle"), children = {} })
+	local slider = ui.slider(50, { class = "slider", on_change = ui.action.call("slid") })
+	local busy = ui.flex({ class = "busy", children = {} })
+	local children = { button, slider, busy, ui.module("inner") }
+	return ui.flex({ class = "root", panel = ui.panel({ content = box("paneled") }), children = children })
+end
+"#;
+
 /// The module `inner` of `create_painted`: a box that a click creates `inner-clicked` for and
 /// makes taller, and a scroll turns cyan.
 const PAINTED_INNER: &str = r#"local tall = false
@@ -145,6 +168,15 @@ impl ConfigDir {
         ] {
             std::fs::write(dir.join(file), content).context(&format!("write {file}"))?;
         }
+        Ok(config)
+    }
+
+    /// Writes a configuration of `create_painted` whose root is the script of [`CURSOR_ROOT`],
+    /// styled by `root_css`.
+    pub(crate) fn create_cursor(toml: &str, root_css: &str) -> Outcome<Self> {
+        let config = Self::create_painted(toml, root_css)?;
+        std::fs::write(config.cranky_dir().join("modules/probe.lua"), CURSOR_ROOT)
+            .context("write modules/probe.lua")?;
         Ok(config)
     }
 
