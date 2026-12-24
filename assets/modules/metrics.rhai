@@ -91,9 +91,9 @@ fn is_enabled(metric_name, global_mode, cfg) {
     true
 }
 
-// A vertical bar holds five characters, so a reading there keeps a rounded number and the first
+// A vertical bar holds four characters, so a reading there keeps a rounded number and the first
 // letter of its unit, in the next unit up when that is still too long.
-fn compact_bytes(sys, prefix, bytes, room) {
+fn compact_bytes(sys, bytes) {
     let units = ["B", "K", "M", "G", "T"];
     let amount = bytes.to_float();
     let unit = 0;
@@ -103,17 +103,17 @@ fn compact_bytes(sys, prefix, bytes, room) {
     }
     let text = sys.format.number(amount, 0) + units[unit];
     // Rounding can reach 1024, which belongs to the next unit too.
-    if (text.len() > room || text.starts_with("1024")) && unit < units.len() - 1 {
+    if (text.len() > 4 || text.starts_with("1024")) && unit < units.len() - 1 {
         text = sys.format.number(amount / 1024.0, 1) + units[unit + 1];
     }
-    prefix + text
+    text
 }
 
 fn usage_reading(sys, reading, used, total) {
     let label = reading.label;
     if reading.mode == "absolute" {
         let text = if reading.vertical {
-            compact_bytes(sys, "", used, 5)
+            compact_bytes(sys, used)
         } else {
             sys.format.bytes(used)
         };
@@ -153,9 +153,9 @@ fn get_readings(sys, s, cfg) {
     }
 
     if "network" in s.config && is_enabled("network", s.config.network, cfg) {
-        // The arrow takes one of a vertical bar's five characters.
+        // In a vertical bar an arrow beside a reading would not fit, so each takes a line.
         let lines = if s.vertical {
-            [compact_bytes(sys, "▼", s.net_rx, 4), compact_bytes(sys, "▲", s.net_tx, 4)]
+            ["▼", compact_bytes(sys, s.net_rx), "▲", compact_bytes(sys, s.net_tx)]
         } else {
             ["▼" + sys.format.bytes(s.net_rx) + "/s ▲" + sys.format.bytes(s.net_tx) + "/s"]
         };
