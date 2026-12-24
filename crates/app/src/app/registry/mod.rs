@@ -11,10 +11,13 @@ use std::sync::Arc;
 use crate::app::builtins;
 
 mod bars;
+mod fonts;
 mod variants;
 mod watch;
 use bars::BarScope;
 pub(in crate::app) use bars::bar_modules;
+use cranky_config::ports::FontValidatorPort;
+use fonts::FontWarnings;
 
 use cranky_render::styling::adapters::fs_loader::{CompositeStyleResolver, FsStyleLoader};
 use cranky_render::styling::adapters::lightningcss::LightningCssAdapter;
@@ -121,6 +124,8 @@ pub(super) struct ModuleRegistry {
     /// The stats of every module, which a failed `init` is counted in: that module has no task to
     /// count it.
     stats: Arc<cranky_module_runtime::domain::stats::StatsTable>,
+    /// Reports the fonts the loaded sheets name that are not installed; `None` reports nothing.
+    font_warnings: Option<FontWarnings>,
 }
 
 impl ModuleRegistry {
@@ -143,6 +148,17 @@ impl ModuleRegistry {
         images: Arc<dyn cranky_images::ports::ImageStorePort>,
     ) -> Self {
         self.images = images;
+        self
+    }
+
+    /// This registry, warning once about each font a loaded sheet names that `validator` does
+    /// not find.
+    #[must_use]
+    pub(crate) fn with_font_validator(
+        mut self,
+        validator: impl FontValidatorPort + 'static,
+    ) -> Self {
+        self.font_warnings = Some(FontWarnings::new(Box::new(validator)));
         self
     }
 
@@ -169,6 +185,7 @@ impl ModuleRegistry {
             app_env,
             images: Arc::new(cranky_images::ports::NoImages::new()),
             stats: Arc::default(),
+            font_warnings: None,
         }
     }
 
@@ -240,7 +257,15 @@ impl ModuleRegistry {
                 .filter_map(|style_name| load_parsed_sheet(&loader, &parser, style_name)),
         );
 
+        self.check_fonts(&parsed_sheets);
+
         std::sync::Arc::new(CompositeStyleResolver::new(parsed_sheets))
+    }
+
+    fn check_fonts(&self, sheets: &[Box<dyn ParsedStyleSheetPort>]) {
+        if let Some(warnings) = &self.font_warnings {
+            warnings.check(sheets);
+        }
     }
 
     /// Mints an id for the module `config` names, finds and initialises it,

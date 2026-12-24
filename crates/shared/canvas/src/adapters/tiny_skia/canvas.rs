@@ -5,10 +5,30 @@ use super::measurer::CosmicTextMeasurer;
 use crate::ports::canvas::{Canvas, CanvasFactory};
 use crate::ports::draw::{BorderStroke, ImagePlacement, PaintTarget, RgbaImage, RoundedRect};
 use crate::ports::text::{Font, TextPlacement, TextRun};
+use cosmic_text::fontdb::Database;
 use cosmic_text::{FontSystem, SwashCache};
 use cranky_primitives::color::DrawingColor;
 use cranky_primitives::geometry::Scale;
+use std::path::{Path, PathBuf};
 use tiny_skia::PixmapMut;
+
+/// The family of the built-in default font, which a factory made from a font directory draws
+/// generic monospace text with.
+pub const PINNED_FONT_FAMILY: &str = "FiraCode Nerd Font Mono";
+
+/// The locale a factory made from a font directory shapes text for, whatever the machine's is.
+const PINNED_LOCALE: &str = "en-US";
+
+/// Why a factory could not be made from a font directory.
+#[derive(Debug, thiserror::Error)]
+pub enum FontDirError {
+    /// The directory is missing, unreadable or holds no face of [`PINNED_FONT_FAMILY`].
+    #[error("no face of {PINNED_FONT_FAMILY} in the font directory {}", directory.display())]
+    MissingPinnedFont {
+        /// The directory that was read.
+        directory: PathBuf,
+    },
+}
 
 pub(crate) struct TinySkiaCosmicCanvas<'a> {
     pub(crate) pixmap: Option<PixmapMut<'a>>,
@@ -73,12 +93,46 @@ impl FontCache {
             swash_cache: SwashCache::new(),
         }
     }
+
+    /// A font system over the fonts of `directory` and its subdirectories alone, with generic
+    /// monospace set to [`PINNED_FONT_FAMILY`].
+    fn from_dir(directory: &Path) -> Result<Self, FontDirError> {
+        let mut database = Database::new();
+        database.load_fonts_dir(directory);
+        let pinned = database.faces().any(|face| {
+            face.families
+                .iter()
+                .any(|(name, _)| name == PINNED_FONT_FAMILY)
+        });
+        if !pinned {
+            return Err(FontDirError::MissingPinnedFont {
+                directory: directory.to_path_buf(),
+            });
+        }
+        database.set_monospace_family(PINNED_FONT_FAMILY);
+        Ok(Self::over(PINNED_LOCALE.to_string(), database))
+    }
+
+    fn over(locale: String, database: Database) -> Self {
+        Self {
+            font_system: FontSystem::new_with_locale_and_db(locale, database),
+            swash_cache: SwashCache::new(),
+        }
+    }
+
+    /// A cache over the same fonts and locale, with an empty glyph cache.
+    fn same_fonts(&self) -> Self {
+        Self::over(
+            self.font_system.locale().to_string(),
+            self.font_system.db().clone(),
+        )
+    }
 }
 
 /// Makes the canvases and text measurers a render pipeline paints with, all sharing its one font
 /// system and glyph cache.
 ///
-/// A clone loads its own font system and cache rather than sharing them.
+/// A clone has the same fonts in a font system and cache of its own.
 #[derive(Debug)]
 pub struct TinySkiaCanvasFactory {
     fonts: FontCache,
@@ -92,7 +146,9 @@ impl Default for TinySkiaCanvasFactory {
 
 impl Clone for TinySkiaCanvasFactory {
     fn clone(&self) -> Self {
-        Self::new()
+        Self {
+            fonts: self.fonts.same_fonts(),
+        }
     }
 }
 
@@ -103,6 +159,26 @@ impl TinySkiaCanvasFactory {
         Self {
             fonts: FontCache::new(),
         }
+    }
+
+    /// A factory that draws with the fonts in `directory` and its subdirectories alone, none
+    /// of the system's, for output that does not depend on the machine.
+    ///
+    /// Generic monospace text is set in [`PINNED_FONT_FAMILY`] and text is shaped for the
+    /// `en-US` locale.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FontDirError`] when the directory holds no face of [`PINNED_FONT_FAMILY`].
+    pub fn from_font_dir(directory: &Path) -> Result<Self, FontDirError> {
+        FontCache::from_dir(directory).map(|fonts| Self { fonts })
+    }
+}
+
+#[cfg(test)]
+impl TinySkiaCanvasFactory {
+    pub(super) const fn fonts(&self) -> &FontCache {
+        &self.fonts
     }
 }
 

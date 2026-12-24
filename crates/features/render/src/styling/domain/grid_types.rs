@@ -76,6 +76,9 @@ pub enum PseudoClass {
     /// `:focus` (also `:focus-visible`, `:focused`): the element a pointer button was last released
     /// over, or the bar root of the focused monitor; does not match ancestors.
     Focused,
+    /// `:root`: the top element of its own tree (a module's, a popup's, a panel's or a
+    /// tooltip's), whatever its parent selectors see.
+    Root,
     /// `:first-child`.
     FirstChild,
     /// `:last-child`.

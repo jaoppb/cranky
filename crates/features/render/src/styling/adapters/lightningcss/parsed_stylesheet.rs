@@ -9,6 +9,7 @@ use crate::styling::domain::{
     selector_specificity,
 };
 use crate::styling::ports::{ParsedStyleSheetPort, PropertyReparser};
+use cranky_config::domain::FontFamily;
 use lightningcss::rules::CssRule;
 use lightningcss::stylesheet::{ParserOptions, StyleSheet};
 
@@ -16,19 +17,36 @@ pub(crate) struct LightningParsedStyleSheet {
     name: StyleSheetName,
     rules: Vec<RuleEntry>,
     index: RuleIndex,
+    named_families: Vec<FontFamily>,
 }
 
 impl LightningParsedStyleSheet {
     #[must_use]
     pub(crate) fn new(name: StyleSheetName, rules: Vec<RuleEntry>) -> Self {
         let index = RuleIndex::build(&rules);
-        Self { name, rules, index }
+        Self {
+            name,
+            rules,
+            index,
+            named_families: Vec::new(),
+        }
+    }
+
+    /// This sheet, naming `families`.
+    #[must_use]
+    pub(crate) fn with_named_families(mut self, families: Vec<FontFamily>) -> Self {
+        self.named_families = families;
+        self
     }
 }
 
 impl ParsedStyleSheetPort for LightningParsedStyleSheet {
     fn name(&self) -> &StyleSheetName {
         &self.name
+    }
+
+    fn named_font_families(&self) -> &[FontFamily] {
+        &self.named_families
     }
 
     fn resolve_style(

@@ -1,6 +1,7 @@
 //! Tests for `ModuleRegistry`: loading a configuration, spawning and lazily spawning actors,
 //! reloading a module, and the style resolver each actor gets.
 mod bars;
+mod fonts;
 mod lifecycle;
 mod loading;
 mod reload;

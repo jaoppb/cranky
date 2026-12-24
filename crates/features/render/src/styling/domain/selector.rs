@@ -244,6 +244,7 @@ pub(crate) fn pseudo_matches(pseudo: &PseudoClass, query: &ElementQuery<'_>) -> 
         PseudoClass::Hover
         | PseudoClass::Active
         | PseudoClass::Focused
+        | PseudoClass::Root
         | PseudoClass::Horizontal
         | PseudoClass::Vertical
         | PseudoClass::Edge(_) => query.pseudo_classes().contains(pseudo),

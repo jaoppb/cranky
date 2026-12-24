@@ -8,6 +8,7 @@ pub mod flex;
 pub mod gradient;
 pub mod grid;
 pub mod lengths;
+pub mod named_fonts;
 pub mod object_fit;
 
 use box_model::{
@@ -26,6 +27,7 @@ use grid::{
     apply_display_and_gap_properties, apply_grid_container_properties, apply_grid_item_properties,
 };
 pub(crate) use lengths::{detect_lengths, detect_relative_font_size};
+pub(crate) use named_fonts::named_families;
 use object_fit::apply_object_fit;
 
 use crate::styling::domain::{ComputedStyle, Declarations, DeclaredValues, SubDeclarations};

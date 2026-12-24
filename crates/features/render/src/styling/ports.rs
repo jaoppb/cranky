@@ -4,6 +4,7 @@ use crate::styling::domain::{
     ComputedStyle, Declarations, ElementQuery, InheritedStyle, RuleMatch, StyleSheetName,
     StylingError,
 };
+use cranky_config::domain::FontFamily;
 use std::sync::Arc;
 
 /// Where the style watcher announces a style sheet that changed.
@@ -42,6 +43,9 @@ pub trait ParsedStyleSheetPort: Send + Sync {
     /// The sheet's name; the composite resolver puts the sheet named `base` in the lowest cascade
     /// layer.
     fn name(&self) -> &StyleSheetName;
+    /// The font families the sheet's rules name, in `font-family` or `--font-family`, without
+    /// generic names, keywords and `var()` values.
+    fn named_font_families(&self) -> &[FontFamily];
     /// Resolves this sheet's rules for `query`, applying inheritance from
     /// `inherited` and re-parsing any property whose `var()` references were
     /// substituted with the same CSS engine that parsed the sheet. Returns the

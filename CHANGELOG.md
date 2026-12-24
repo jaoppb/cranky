@@ -6,8 +6,21 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+### Added
+
+- The `:root` selector matches the top element of a module's tree and of each popup, panel and tooltip content (#565).
+
 ### Changed
 
+- **Breaking:** the built-in font is now FiraCode Nerd Font Mono; before, the built-in style named a font that never applied, and text was drawn in the system's monospace (#565). The AUR packages depend on it (`ttf-firacode-nerd`); other installs have to get it. Two ways out: install FiraCode Nerd Font Mono, or choose another font, either for every module with `--font-family` in your own `base.css` (a copy of the whole sheet) or for one module with `font-family` on a container in its sheet:
+
+  ```css
+  --font-family: "Iosevka Nerd Font";          /* in base.css, in the `*` block */
+  .root { font-family: "Iosevka Nerd Font"; }  /* in one module's sheet */
+  ```
+
+  If you already have your own copy of `base.css`, installing the font changes nothing until you add both the token, in the `*` block, and the rule that applies it: `:root { font-family: var(--font-family); }`.
+- cranky warns, once for each, about a font that a loaded style sheet names and no installed font provides (#565).
 - Every script is now called a module, not a widget: the built-in scripts live in `assets/modules/`, and `docs/widgets.md` is now `docs/modules.md` (#546).
 - **Breaking:** `--assets-dir` / `CRANKY_ASSETS_DIR` reads `modules/`, no longer `widgets/`, with no fallback: rename the folder. A directory with `widgets/` and no `modules/` stops the start with an error, and `cranky module list`, `style list`, `lib list` and `config paths` warn about it on stderr and ignore the whole directory (#546).
 
@@ -17,6 +30,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Fixed
 
+- `font-family: inherit`, `initial` and `unset` are read as CSS keywords, not as the name of a font (#565).
 - cranky no longer exits on `wrong configure serial` when a bar is hidden and shown again before it has read what the compositor sent in between (#528).
 - The log of a panicked module says `the crash list was busy` when that may be why it has no crash report entry, instead of `no entry recorded` (#535).
 - **Breaking:** a higher-priority style declaration always wins, and it overrides only what it names (#567). No built-in module changes look; a user sheet can, after upgrading:

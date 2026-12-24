@@ -54,13 +54,22 @@ fn apply_accent_color(style: &mut ComputedStyle, color: &impl ToCss) {
 
 /// Sets the first family of the list, without its quotes.
 fn apply_font_family(style: &mut ComputedStyle, families: &[LightningFontFamily<'_>]) {
-    if let Some(first) = families.first() {
-        let name = first
-            .to_css_string(PrinterOptions::default())
-            .unwrap_or_default();
-        let trimmed = name.trim_matches('"').trim_matches('\'').to_string();
-        style.set_font_family(FontFamily::new(trimmed));
+    if let Some(name) = first_family_name(families) {
+        style.set_font_family(FontFamily::new(name));
     }
+}
+
+/// The first family of a `font-family` list, without its quotes, or `None` when the list is
+/// empty or is a CSS-wide keyword (which lightningcss reads as a family name; written in quotes
+/// it is one).
+pub(super) fn first_family_name(families: &[LightningFontFamily<'_>]) -> Option<String> {
+    let written = families
+        .first()?
+        .to_css_string(PrinterOptions::default())
+        .unwrap_or_default();
+    keyword_of(&written)
+        .is_none()
+        .then(|| written.trim_matches('"').trim_matches('\'').to_string())
 }
 
 /// Sets `text-align` when it is one of the keywords the painter honours.
@@ -148,13 +157,15 @@ pub(crate) fn apply_font_size(style: &mut ComputedStyle, size: &LightningFontSiz
 pub(crate) fn detect_inheritable_keywords(props: &[Property<'_>]) -> InheritableKeywords {
     let mut found = InheritableKeywords::default();
     for prop in props {
-        let Property::Unparsed(unparsed) = prop else {
-            continue;
+        let name = match prop {
+            Property::Unparsed(unparsed) => unparsed.property_id.name(),
+            Property::FontFamily(_) => "font-family",
+            _ => continue,
         };
         let Some(keyword) = css_wide_keyword(prop) else {
             continue;
         };
-        match unparsed.property_id.name() {
+        match name {
             "color" => found.color = Some(keyword),
             "accent-color" => found.accent_color = Some(keyword),
             "font-family" => found.font_family = Some(keyword),
@@ -172,6 +183,11 @@ pub(super) fn css_wide_keyword(prop: &Property<'_>) -> Option<CssWideKeyword> {
         .split_once(':')
         .map_or(full.as_str(), |(_, raw_value)| raw_value)
         .trim();
+    keyword_of(value)
+}
+
+/// The CSS-wide keyword `value` is, if it is one.
+const fn keyword_of(value: &str) -> Option<CssWideKeyword> {
     if value.eq_ignore_ascii_case("inherit") || value.eq_ignore_ascii_case("unset") {
         Some(CssWideKeyword::Inherit)
     } else if value.eq_ignore_ascii_case("initial") {

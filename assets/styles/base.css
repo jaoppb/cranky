@@ -21,10 +21,16 @@
     --surface-button: #313244;
     --surface-active: #3b4261;
     --focus-ring: linear-gradient(45deg, var(--accent), var(--accent-alt));
+    --font-family: "FiraCode Nerd Font Mono";
+}
+
+/* The top element of each tree takes the font, and everything below inherits it. A rule of `*`
+   would reach every element directly and override the font a module sets on a container. */
+:root {
+    font-family: var(--font-family);
 }
 
 bar {
-    font-family: "JetBrainsMono Nerd Font";
     font-size: 14px;
     height: 40px;
     gap: 8px;

@@ -159,6 +159,7 @@ fn compile_component(component: &Component<'_>, step: &mut SelectorStep) {
         Component::Nth(nth_data) => compile_nth_data(nth_data, step),
         Component::NthOf(nth_of_data) => compile_nth_data(nth_of_data.nth_data(), step),
         Component::Empty => step.pseudo_classes.push(PseudoClass::Empty),
+        Component::Root => step.pseudo_classes.push(PseudoClass::Root),
         Component::Negation(selectors) => {
             step.negations
                 .extend(selectors.as_ref().iter().map(compile_selector));
