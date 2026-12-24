@@ -426,7 +426,8 @@ fn test_the_metrics_stylesheet_stacks_items_in_a_column_only_in_a_vertical_bar()
     }
     let bar = rule_after("progress:vertical");
     assert!(
-        bar.contains("width: 8px") && bar.contains("height: 40px"),
+        bar.contains("width: var(--progress-size)")
+            && bar.contains("height: var(--metrics-bar-length)"),
         "{bar}"
     );
     let css = include_str!(concat!(

@@ -1,24 +1,28 @@
+* {
+    --metrics-bar-length: 40px;
+}
+
 .container {
-    gap: 8px;
+    gap: var(--space-2);
     align-items: center;
 }
 
 .item {
-    gap: 4px;
+    gap: var(--space-1);
     align-items: center;
     color: var(--fg);
 }
 
 .label {
-    font-size: 12px;
+    font-size: var(--text-sm);
     color: var(--accent);
 }
 
 progress {
-    width: 40px;
-    height: 8px;
+    width: var(--metrics-bar-length);
+    height: var(--progress-size);
     background-color: var(--surface-raised);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     accent-color: var(--accent);
 }
 
@@ -41,11 +45,11 @@ progress.critical {
 }
 
 progress:vertical {
-    width: 8px;
-    height: 40px;
+    width: var(--progress-size);
+    height: var(--metrics-bar-length);
 }
 
-/* Five characters of a reading fit the bar at this size. */
+/* Four characters of a reading fit the bar at this size. */
 .value:vertical {
-    font-size: 11px;
+    font-size: var(--text-sm);
 }
