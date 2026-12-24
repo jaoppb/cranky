@@ -1,11 +1,15 @@
+* {
+    --brightness-slider-width: 120px;
+}
+
 .container {
-    gap: 6px;
+    gap: var(--space-1);
     align-items: center;
 }
 
 text {
     color: var(--fg);
-    font-size: 14px;
+    font-size: var(--text-md);
 }
 
 .icon {
@@ -14,31 +18,31 @@ text {
 
 .popup {
     flex-direction: column;
-    gap: 4px;
-    padding: 8px 12px;
-    border-radius: 8px;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
     background-color: var(--surface);
 }
 
 .row {
-    gap: 8px;
+    gap: var(--space-2);
     align-items: center;
 }
 
 .name {
     color: var(--fg);
-    font-size: 13px;
+    font-size: var(--text-sm);
 }
 
 .value {
     color: var(--fg);
-    font-size: 13px;
+    font-size: var(--text-sm);
 }
 
 .button {
     color: var(--accent);
-    font-size: 16px;
-    padding: 0px 6px;
+    font-size: var(--text-lg);
+    padding: 0 var(--space-1);
 }
 
 .button:hover {
@@ -46,16 +50,16 @@ text {
 }
 
 .slider {
-    width: 120px;
-    height: 6px;
-    border-radius: 3px;
+    width: var(--brightness-slider-width);
+    height: var(--slider-track);
+    border-radius: var(--radius-sm);
     background-color: var(--outline);
     accent-color: var(--accent);
 }
 
 .slider::handle {
-    width: 12px;
-    height: 12px;
-    border-radius: 6px;
+    width: var(--slider-handle);
+    height: var(--slider-handle);
+    border-radius: var(--radius-md);
     background-color: var(--fg);
 }
