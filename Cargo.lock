@@ -766,6 +766,7 @@ dependencies = [
  "cranky-config",
  "cranky-primitives",
  "cranky-test-utils",
+ "thiserror 2.0.21",
  "tiny-skia",
 ]
 

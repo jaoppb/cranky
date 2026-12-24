@@ -8,4 +8,4 @@ mod physical_box;
 #[cfg(test)]
 mod tests;
 
-pub use canvas::TinySkiaCanvasFactory;
+pub use canvas::{FontDirError, PINNED_FONT_FAMILY, TinySkiaCanvasFactory};

@@ -20,6 +20,7 @@ cranky-config = { path = "../config" }
 cranky-primitives = { path = "../primitives" }
 tiny-skia.workspace = true
 cosmic-text.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 cranky-test-utils = { path = "../test-utils" }

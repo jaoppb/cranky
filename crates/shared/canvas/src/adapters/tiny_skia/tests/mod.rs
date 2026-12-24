@@ -1,4 +1,5 @@
 mod canvas;
+mod font_dir;
 mod fonts;
 mod glyphs;
 mod measure;

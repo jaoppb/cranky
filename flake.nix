@@ -120,6 +120,9 @@
           buildInputs = [ pkgs.libxkbcommon ];
           # Checked by the Justfile's `_devshell` guard: recipes run only here.
           CRANKY_DEVSHELL = "1";
+          # The one font the tests that draw text may use, pinned by flake.lock
+          # like every tool here, so their output is the same on every machine.
+          CRANKY_GOLDEN_FONT_DIR = "${pkgs.nerd-fonts.fira-code}/share/fonts/truetype/NerdFonts/FiraCode";
           # Every cargo build, test and clippy run goes through sccache, whose
           # cache directory is its default, ~/.cache/sccache. A caller that
           # sets RUSTC_WRAPPER first, even to nothing, keeps its own value: CI
