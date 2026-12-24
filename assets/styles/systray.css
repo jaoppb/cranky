@@ -1,13 +1,13 @@
 .container {
-    gap: 6px;
+    gap: var(--space-1);
     align-items: center;
 }
 
 .item {
-    gap: 4px;
+    gap: var(--space-1);
     align-items: center;
-    padding: 2px 4px;
-    border-radius: 4px;
+    padding: var(--space-1);
+    border-radius: var(--radius-sm);
 }
 
 .item:hover {
@@ -15,30 +15,30 @@
 }
 
 .icon {
-    width: 24px;
-    height: 24px;
+    width: var(--icon-size);
+    height: var(--icon-size);
 }
 
 .icon-placeholder {
-    width: 24px;
-    height: 24px;
+    width: var(--icon-size);
+    height: var(--icon-size);
     background-color: var(--fg);
-    border-radius: 2px;
+    border-radius: var(--radius-sm);
 }
 
 .title {
-    font-size: 12px;
+    font-size: var(--text-sm);
     color: var(--fg);
 }
 
 /* The first character of a title, shown by a vertical bar when icons are off. */
 .initial {
-    font-size: 12px;
+    font-size: var(--text-sm);
     color: var(--fg);
 }
 
 .empty {
-    font-size: 12px;
+    font-size: var(--text-sm);
     color: var(--muted);
 }
 
@@ -55,12 +55,12 @@
 
 /* A tooltip names the item in bold, then describes it in a smaller, muted line. */
 .tooltip-title {
-    font-size: 12px;
+    font-size: var(--text-sm);
     font-weight: bold;
     color: var(--fg);
 }
 
 .tooltip-desc {
-    font-size: 11px;
+    font-size: var(--text-sm);
     color: var(--muted);
 }
