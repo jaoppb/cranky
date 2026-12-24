@@ -7,6 +7,7 @@ use crate::layout_engine::domain::{
 use cranky_config::domain::{BorderRadius, BorderSize, FontFamily, FontSize};
 use cranky_primitives::TextAlign;
 use cranky_primitives::color::DrawingColor;
+use cranky_primitives::cursor::CursorShape;
 
 /// Every property the renderer understands, each `None` unless a rule, inheritance or the
 /// flex/grid defaults set it; the layout and paint phases fall back to their own defaults for
@@ -54,6 +55,7 @@ pub struct ComputedStyle {
     pub(crate) flex_shrink: Option<FlexShrink>,
     pub(crate) flex_basis: Option<CssLength>,
     pub(crate) align_self: Option<AlignItems>,
+    pub(crate) cursor: Option<CursorShape>,
 }
 
 impl ComputedStyle {
@@ -93,6 +95,7 @@ impl ComputedStyle {
         override_if_set(&mut self.font_family, other.font_family.as_ref());
         override_if_set(&mut self.font_size, other.font_size.as_ref());
         override_if_set(&mut self.text_align, other.text_align.as_ref());
+        override_if_set(&mut self.cursor, other.cursor.as_ref());
         override_if_set(&mut self.border_size, other.border_size.as_ref());
         override_if_set(&mut self.border_color, other.border_color.as_ref());
         override_if_set(&mut self.border_radius, other.border_radius.as_ref());
@@ -243,7 +246,7 @@ mod tests {
         }
     }
 
-    /// A style with all forty properties set, each to a value no other property of the same
+    /// A style with all forty-one properties set, each to a value no other property of the same
     /// type shares, so a dropped or crossed field in the merge shows up as a difference.
     fn every_property(seed: u8) -> ComputedStyle {
         let seed = Seed(seed);
@@ -266,6 +269,7 @@ mod tests {
         style.border_size = Some(BorderSize::new(seed.number(5.0)));
         style.border_color = Some(seed.color(6));
         style.border_radius = Some(BorderRadius::new(seed.number(7.0)));
+        style.cursor = Some([CursorShape::Pointer, CursorShape::Grab][seed.flip()]);
     }
 
     fn set_sizes_and_spacing(style: &mut ComputedStyle, seed: Seed) {

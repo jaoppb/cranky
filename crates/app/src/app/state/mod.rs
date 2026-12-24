@@ -13,7 +13,9 @@ use cranky_module_runtime::ports::{
 use cranky_primitives::{
     ChildBounds, ChildModuleLayout, ChildReport, ModuleId, ModuleSite, MonitorId,
 };
-use cranky_render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
+use cranky_render::layout_engine::domain::{
+    CursorRequest, DisplayCommand, FloatingKind, ShowFloating,
+};
 use cranky_render::vdom::domain::UiCommand;
 use cranky_wayland::ports::{DisplayServerError, DisplayServerPort};
 use std::collections::HashMap;
@@ -282,6 +284,7 @@ impl<
             DisplayCommand::HideFloatingSurface { kind } => {
                 Self::hide_floating_surface(&kind, display);
             }
+            DisplayCommand::SetCursor(request) => Self::set_cursor(&request, display),
         }
         false
     }
@@ -293,6 +296,13 @@ impl<
             log_show_failed(&error);
         } else {
             log_show_succeeded();
+        }
+    }
+
+    /// Asks the display to show the cursor `request` names, logging a failure.
+    fn set_cursor(request: &CursorRequest, display: &mut impl DisplayServerPort) {
+        if let Err(error) = display.set_cursor(request) {
+            log_cursor_failed(&error);
         }
     }
 
@@ -960,6 +970,13 @@ fn log_hide_requested(kind: &FloatingKind) {
         ?kind,
         "Received DisplayCommand::HideFloatingSurface, calling display.hide_floating_surface"
     );
+}
+
+/// Logs that the display could not set the pointer cursor.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_cursor_failed(error: &DisplayServerError) {
+    tracing::warn!(err = ?error, "display.set_cursor failed");
 }
 
 /// Logs that the display refused to hide a floating surface.

@@ -556,7 +556,7 @@ mod floating_teardown_tests {
         hide_floating(&mut state, &popup_kind());
         assert_eq!(drain(&mut rx), vec![child(leave(SurfaceKind::Bar))]);
         handle_pointer_enter(&mut state, &bar_surface, (4.0, 4.0));
-        assert_eq!(drain(&mut rx), vec![bar(enter(SurfaceKind::Bar))]);
+        assert_eq!(drain(&mut rx), vec![bar(enter(SurfaceKind::Bar, 4, 4))]);
     }
 
     #[test]

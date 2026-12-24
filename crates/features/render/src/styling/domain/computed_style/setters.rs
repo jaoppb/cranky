@@ -120,6 +120,11 @@ impl ComputedStyle {
     pub(crate) const fn set_position(&mut self, position: PositionType) {
         self.position = Some(position);
     }
+    /// Sets the cursor the element declares.
+    pub const fn set_cursor(&mut self, cursor: cranky_primitives::cursor::CursorShape) {
+        self.cursor = Some(cursor);
+    }
+
     pub(crate) const fn set_object_fit(&mut self, object_fit: ObjectFit) {
         self.object_fit = Some(object_fit);
     }

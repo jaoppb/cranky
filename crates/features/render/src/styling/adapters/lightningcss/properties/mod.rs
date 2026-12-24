@@ -3,6 +3,7 @@
 pub mod box_model;
 pub mod calc;
 pub mod color_font;
+pub mod cursor;
 pub mod custom_properties;
 pub mod flex;
 pub mod gradient;
@@ -18,6 +19,7 @@ use box_model::{
 use color_font::apply_color_and_font;
 use color_font::css_wide_keyword;
 pub(crate) use color_font::detect_inheritable_keywords;
+use cursor::apply_cursor;
 pub(crate) use custom_properties::{
     detect_custom_property_declarations, detect_pending_var_properties,
 };
@@ -51,7 +53,8 @@ pub(crate) fn parse_property_list(props: &[Property<'_>]) -> ComputedStyle {
             || apply_flex_item_properties(&mut style, prop)
             || apply_grid_container_properties(&mut style, prop)
             || apply_grid_item_properties(&mut style, prop)
-            || apply_object_fit(&mut style, prop);
+            || apply_object_fit(&mut style, prop)
+            || apply_cursor(&mut style, prop);
     }
 
     style

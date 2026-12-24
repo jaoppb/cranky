@@ -116,6 +116,22 @@ impl Devices {
         self.settle()
     }
 
+    /// Presses the left button where the pointer is and keeps it down.
+    pub(crate) fn hold_button(&mut self) -> Outcome {
+        self.button(ButtonState::Pressed)
+    }
+
+    /// Releases the left button held by [`Self::hold_button`].
+    pub(crate) fn release_button(&mut self) -> Outcome {
+        self.button(ButtonState::Released)
+    }
+
+    fn button(&mut self, state: ButtonState) -> Outcome {
+        self.pointer.button(self.now(), BUTTON_LEFT, state);
+        self.pointer.frame();
+        self.settle()
+    }
+
     /// Scrolls the wheel down one notch where the pointer is.
     pub(crate) fn scroll(&mut self) -> Outcome {
         self.pointer.axis(self.now(), Axis::VerticalScroll, 10.0);

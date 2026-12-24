@@ -1,5 +1,6 @@
 //! Turns pointer events on a module into the actions to run and the hover, press and focus
 //! state to keep, per monitor.
+use super::cursor::CursorTracker;
 use super::scroll::ScrollCall;
 use super::slider_input::{SliderCall, SliderState, SliderTouch};
 use crate::domain::Change;
@@ -47,6 +48,8 @@ pub(crate) struct PointerHandler {
     pub(crate) last_positions: HashMap<(MonitorId, SurfaceKind), Position>,
     /// The slider the pointer drags on each monitor and the wheel distance sliders collected.
     pub(crate) sliders: SliderState,
+    /// Where the pointer is and the cursor last asked for there.
+    pub(crate) cursor: CursorTracker,
 }
 
 impl PointerHandler {
@@ -82,6 +85,7 @@ impl PointerHandler {
         self.focused.retain(|id, _| live.contains(id));
         self.last_positions.retain(|(id, _), _| live.contains(id));
         self.sliders.retain_monitors(live);
+        self.cursor.retain_monitors(live);
     }
 }
 
@@ -571,6 +575,7 @@ mod tests_actions {
         let mon = MonitorId::new("DP-1");
         let node = tree(Some(tray("Activate")), None);
         let enter = PointerEvent::PointerEnter {
+            pos: Position::new(0, 0),
             surface: SurfaceKind::Bar,
         };
         let scroll = PointerEvent::Scroll {

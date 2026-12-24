@@ -1,6 +1,7 @@
 mod bar_context;
 mod child_layouts;
 mod context_stats;
+mod cursor;
 mod discover_monitors;
 mod dispatch;
 mod embedded_report;

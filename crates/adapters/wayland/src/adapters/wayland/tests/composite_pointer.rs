@@ -66,12 +66,12 @@ fn crossing_into_a_module_and_out_sends_leave_and_enter() {
     assert_eq!(
         drain(&mut rx),
         vec![
-            routed(ROOT, enter(bar)),
+            routed(ROOT, enter(bar, 0, 0)),
             routed(ROOT, leave(bar)),
-            routed(MODULE, enter(bar)),
+            routed(MODULE, enter(bar, 1, 0)),
             routed(MODULE, motion(bar, 1, 0)),
             routed(MODULE, leave(bar)),
-            routed(ROOT, enter(bar)),
+            routed(ROOT, enter(bar, 6, 0)),
             routed(ROOT, motion(bar, 6, 0)),
         ]
     );
@@ -98,7 +98,7 @@ fn a_press_on_a_module_keeps_its_target_while_the_button_is_held() {
         routed(MODULE, motion(bar, 4, 0)),
     ];
     expected.extend(release(bar, 4, 0).map(|event| routed(MODULE, event)));
-    expected.extend([routed(MODULE, leave(bar)), routed(ROOT, enter(bar))]);
+    expected.extend([routed(MODULE, leave(bar)), routed(ROOT, enter(bar, 6, 0))]);
     assert_eq!(drain(&mut rx), expected);
 }
 

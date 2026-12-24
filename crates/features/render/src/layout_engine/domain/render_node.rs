@@ -209,6 +209,20 @@ impl RenderNode {
         }
     }
 
+    /// The resolved style of the node.
+    #[must_use]
+    pub const fn style(&self) -> &ComputedStyle {
+        match self {
+            Self::Flex { style, .. }
+            | Self::Grid { style, .. }
+            | Self::Text { style, .. }
+            | Self::Progress { style, .. }
+            | Self::Rect { style, .. }
+            | Self::Image { style, .. }
+            | Self::Module { style, .. } => style,
+        }
+    }
+
     /// The rect the node occupies.
     #[must_use]
     pub const fn rect(&self) -> Rect {

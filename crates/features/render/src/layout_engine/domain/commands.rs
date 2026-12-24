@@ -1,9 +1,11 @@
-//! Commands that modules and the Wayland adapter send to the app loop to render or to show and
-//! hide floating surfaces.
+//! Commands that modules and the Wayland adapter send to the app loop to render, to show and
+//! hide floating surfaces or to set the pointer cursor.
 use super::popup::FloatingKind;
-use cranky_primitives::MonitorId;
+use cranky_events::core::SurfaceKind;
+use cranky_primitives::cursor::CursorShape;
 use cranky_primitives::geometry::{Rect, Size};
 use cranky_primitives::render::RenderBuffer;
+use cranky_primitives::{ModuleId, MonitorId};
 
 /// Everything needed to show or update one floating surface.
 ///
@@ -127,6 +129,33 @@ impl ShowFloating {
     }
 }
 
+/// The cursor a module wants while the pointer is over one of its surfaces.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CursorRequest {
+    target: (ModuleId, MonitorId, SurfaceKind),
+    shape: CursorShape,
+}
+
+impl CursorRequest {
+    /// Asks for `shape` while the pointer is over `target`: a module's surface on a monitor.
+    #[must_use]
+    pub const fn new(target: (ModuleId, MonitorId, SurfaceKind), shape: CursorShape) -> Self {
+        Self { target, shape }
+    }
+
+    /// The surface the pointer must be over for the request to apply.
+    #[must_use]
+    pub const fn target(&self) -> &(ModuleId, MonitorId, SurfaceKind) {
+        &self.target
+    }
+
+    /// The cursor asked for.
+    #[must_use]
+    pub const fn shape(&self) -> CursorShape {
+        self.shape
+    }
+}
+
 /// Request from a module or the Wayland adapter to the app loop, which owns the display server.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DisplayCommand {
@@ -142,6 +171,8 @@ pub enum DisplayCommand {
         /// Which floating surface to hide.
         kind: FloatingKind,
     },
+    /// Set the pointer cursor, if the pointer is still where the request says.
+    SetCursor(CursorRequest),
 }
 
 /// Where a module sends the requests the app loop answers by driving the display server.

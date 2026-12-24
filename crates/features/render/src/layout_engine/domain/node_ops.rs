@@ -72,11 +72,13 @@ impl RenderNode {
     #[must_use]
     pub fn hit_test(&self, pos: Position) -> Vec<&Self> {
         let mut path = Vec::new();
-        self.hit_test_internal(pos, &mut path);
+        self.for_each_hit(pos, &mut |node| path.push(node));
         path
     }
 
-    fn hit_test_internal<'a>(&'a self, pos: Position, path: &mut Vec<&'a Self>) {
+    /// Calls `visit` with every node under `pos`, in the order of [`Self::hit_test`], without
+    /// allocating.
+    pub fn for_each_hit<'a>(&'a self, pos: Position, visit: &mut dyn FnMut(&'a Self)) {
         let rect = self.rect();
         let width_i32 = i32::try_from(rect.width()).unwrap_or(i32::MAX);
         let height_i32 = i32::try_from(rect.height()).unwrap_or(i32::MAX);
@@ -87,9 +89,9 @@ impl RenderNode {
         if !inside {
             return;
         }
-        path.push(self);
+        visit(self);
         for child in self.children() {
-            child.hit_test_internal(pos, path);
+            child.for_each_hit(pos, visit);
         }
     }
 

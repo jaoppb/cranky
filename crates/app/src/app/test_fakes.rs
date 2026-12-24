@@ -12,7 +12,9 @@ use cranky_module_runtime::ports::{
     ModuleRuntimeDependencies, ModuleSetup, RegistryLoadError, SpawnedModule,
 };
 use cranky_primitives::{BarName, ContentVariant, ModuleId, ModuleKey, ModuleName};
-use cranky_render::layout_engine::domain::{DisplayCommand, FloatingKind, ShowFloating};
+use cranky_render::layout_engine::domain::{
+    CursorRequest, DisplayCommand, FloatingKind, ShowFloating,
+};
 use cranky_render::styling::domain::StyleSheetName;
 use cranky_render::vdom::domain::UiCommand;
 use cranky_systray::ports::{SniPort, SniPortError};
@@ -330,6 +332,10 @@ impl DisplayServerPort for FakeDisplayServer {
     }
 
     fn hide_floating_surface(&mut self, _kind: &FloatingKind) -> Result<(), DisplayServerError> {
+        Ok(())
+    }
+
+    fn set_cursor(&mut self, _request: &CursorRequest) -> Result<(), DisplayServerError> {
         Ok(())
     }
 }

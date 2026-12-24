@@ -151,6 +151,12 @@ impl ComputedStyle {
     pub(crate) const fn object_fit(&self) -> Option<ObjectFit> {
         self.object_fit
     }
+
+    /// The cursor the pointer takes over the element, declared or inherited; `None` is `auto`.
+    #[must_use]
+    pub const fn cursor(&self) -> Option<cranky_primitives::cursor::CursorShape> {
+        self.cursor
+    }
     #[must_use]
     pub(crate) const fn position(&self) -> Option<PositionType> {
         self.position

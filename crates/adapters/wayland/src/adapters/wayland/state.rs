@@ -1,4 +1,5 @@
 //! The Wayland dispatch state: bound globals, outputs, bars, input devices and floating surfaces.
+use super::cursor::PointerDevice;
 use super::keyboard::KeyboardInput;
 use super::pointer_grab::PointerGrab;
 use super::types::{FloatingSurface, OutputList, WaylandBar};
@@ -18,8 +19,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use wayland_client::QueueHandle;
 use wayland_client::protocol::{
-    wl_compositor::WlCompositor, wl_pointer::WlPointer, wl_seat::WlSeat, wl_shm::WlShm,
-    wl_subcompositor::WlSubcompositor, wl_surface::WlSurface,
+    wl_compositor::WlCompositor, wl_seat::WlSeat, wl_shm::WlShm, wl_subcompositor::WlSubcompositor,
+    wl_surface::WlSurface,
 };
 use wayland_protocols::xdg::shell::client::xdg_wm_base::XdgWmBase;
 use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_shell_v1::ZwlrLayerShellV1;
@@ -37,7 +38,7 @@ pub struct WaylandState {
     /// Follows the state of every bar, which the bars are mapped and unmapped to match.
     pub(crate) bars_rx: tokio::sync::watch::Receiver<BarStatesMap>,
     pub(crate) seat: Option<WlSeat>,
-    pub(crate) pointer: Option<WlPointer>,
+    pub(crate) pointer: PointerDevice,
     pub(crate) keyboard: KeyboardInput,
 
     pub(crate) command_tx: tokio::sync::mpsc::Sender<DisplayCommand>,
@@ -91,7 +92,7 @@ impl WaylandState {
             outputs: OutputList::default(),
             bars: Vec::new(),
             seat: None,
-            pointer: None,
+            pointer: PointerDevice::default(),
             keyboard: KeyboardInput::default(),
             command_tx,
             ui_tx: None,

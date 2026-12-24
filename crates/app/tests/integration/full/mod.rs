@@ -7,6 +7,7 @@
 mod bars;
 mod check;
 mod composite;
+mod cursor;
 mod drawer;
 mod instance;
 mod other_bars;
@@ -52,6 +53,7 @@ pub(crate) fn cases() -> Vec<Case> {
     cases.extend(bars::cases());
     cases.extend(check::cases());
     cases.extend(composite::cases());
+    cases.extend(cursor::cases());
     cases.extend(other_bars::cases());
     cases.extend(quick_actions::cases());
     cases.extend(instance::cases());

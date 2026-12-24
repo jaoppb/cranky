@@ -3,6 +3,7 @@
 mod bar;
 mod binary;
 pub mod color;
+pub mod cursor;
 pub mod dynamic;
 mod edge;
 mod focus;

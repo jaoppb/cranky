@@ -69,4 +69,14 @@ pub trait DisplayServerPort: Send + Sync {
         &mut self,
         kind: &cranky_render::layout_engine::domain::FloatingKind,
     ) -> Result<(), DisplayServerError>;
+
+    /// Shows the pointer cursor `request` asks for, if the pointer is still on its surface.
+    ///
+    /// # Errors
+    ///
+    /// Returns `DisplayServerError` if sending the request fails.
+    fn set_cursor(
+        &mut self,
+        request: &cranky_render::layout_engine::domain::CursorRequest,
+    ) -> Result<(), DisplayServerError>;
 }

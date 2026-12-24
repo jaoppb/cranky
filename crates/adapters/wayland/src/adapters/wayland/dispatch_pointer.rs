@@ -9,6 +9,7 @@
 //! surface of its own for the compositor's implicit grab to hold, so while any button is held the
 //! target is frozen here instead.
 use super::bar_dismiss::press_outside;
+use super::cursor::cursor_left;
 use super::state::WaylandState;
 use crate::composite::{Hit, PointerTarget, crossing};
 use cranky_events::core::{
@@ -95,7 +96,16 @@ pub(super) fn retarget(state: &mut WaylandState) -> Option<(PointerTarget, Posit
         send(state, old, PointerEvent::PointerLeave { surface: old.2 });
     }
     if let Some(new) = &cross.enter {
-        send(state, new, PointerEvent::PointerEnter { surface: new.2 });
+        let local = next.as_ref().map_or(pos, |(_, local)| *local);
+        let surface = new.2;
+        send(
+            state,
+            new,
+            PointerEvent::PointerEnter {
+                surface,
+                pos: local,
+            },
+        );
     }
     state.pointer_target = next_target.cloned();
     next
@@ -156,6 +166,7 @@ pub(super) fn handle_pointer_motion(state: &mut WaylandState, position: (f64, f6
 /// `PointerLeave` once, and the next Enter routes from scratch.
 pub(super) fn handle_pointer_leave(state: &mut WaylandState) {
     tracing::debug!("wl_pointer Leave");
+    cursor_left(state);
     state.pointer_grab.cancel();
     state.pointer_surface = None;
     leave_pointer_target(state);
@@ -369,7 +380,7 @@ mod dispatch_pointer_tests {
         let (mut state, surface) = popup(&fake, 1);
         let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (1.0, 1.0));
-        assert_eq!(drain(&mut rx), vec![owner(enter(SurfaceKind::Popup))]);
+        assert_eq!(drain(&mut rx), vec![owner(enter(SurfaceKind::Popup, 1, 1))]);
     }
 
     #[test]
@@ -381,7 +392,7 @@ mod dispatch_pointer_tests {
         assert_eq!(
             drain(&mut rx),
             vec![
-                child(enter(SurfaceKind::Bar)),
+                child(enter(SurfaceKind::Bar, 1, 1)),
                 child(motion(SurfaceKind::Bar, 1, 1))
             ]
         );
@@ -399,7 +410,7 @@ mod dispatch_pointer_tests {
             drain(&mut rx),
             vec![
                 owner(leave(SurfaceKind::Popup)),
-                child(enter(SurfaceKind::Bar)),
+                child(enter(SurfaceKind::Bar, 1, 1)),
                 child(motion(SurfaceKind::Bar, 1, 1)),
             ]
         );
@@ -410,7 +421,7 @@ mod dispatch_pointer_tests {
             drain(&mut rx),
             vec![
                 child(leave(SurfaceKind::Bar)),
-                owner(enter(SurfaceKind::Popup)),
+                owner(enter(SurfaceKind::Popup, 2, 2)),
                 owner(motion(SurfaceKind::Popup, 2, 2)),
             ]
         );
@@ -473,7 +484,7 @@ mod dispatch_pointer_tests {
         handle_pointer_button(&mut state, LEFT, RELEASED);
         handle_pointer_leave(&mut state);
         let mut expected = vec![
-            bar(enter(SurfaceKind::Bar)),
+            bar(enter(SurfaceKind::Bar, 5, 6)),
             bar(motion(SurfaceKind::Bar, 5, 6)),
         ];
         expected.extend(clicks(SurfaceKind::Bar, 5, 6).map(bar));
@@ -492,7 +503,10 @@ mod dispatch_pointer_tests {
         handle_pointer_enter(&mut state, &bar_surface, (4.0, 4.0));
         assert_eq!(
             drain(&mut rx),
-            vec![child(leave(SurfaceKind::Bar)), bar(enter(SurfaceKind::Bar))]
+            vec![
+                child(leave(SurfaceKind::Bar)),
+                bar(enter(SurfaceKind::Bar, 4, 4))
+            ]
         );
     }
 
@@ -591,7 +605,7 @@ mod dispatch_pointer_button_tests {
         let mut expected = release(SurfaceKind::Bar, x, y).map(child).to_vec();
         expected.extend([
             child(leave(SurfaceKind::Bar)),
-            owner(enter(SurfaceKind::Popup)),
+            owner(enter(SurfaceKind::Popup, 2, 2)),
         ]);
         expected
     }
@@ -648,7 +662,7 @@ mod dispatch_pointer_button_tests {
         let mut expected = release(SurfaceKind::Bar, 1, 1).map(child).to_vec();
         expected.extend([
             child(leave(SurfaceKind::Bar)),
-            owner(enter(SurfaceKind::Popup)),
+            owner(enter(SurfaceKind::Popup, 11, 3)),
         ]);
         assert_eq!(drain(&mut rx), expected);
     }
@@ -666,7 +680,7 @@ mod dispatch_pointer_button_tests {
         let mut expected = release(SurfaceKind::Bar, 1, 1).map(child).to_vec();
         expected.extend([
             child(leave(SurfaceKind::Bar)),
-            owner(enter(SurfaceKind::Popup)),
+            owner(enter(SurfaceKind::Popup, 2, 2)),
             owner(motion(SurfaceKind::Popup, 2, 2)),
         ]);
         assert_eq!(drain(&mut rx), expected);
@@ -693,7 +707,7 @@ mod dispatch_pointer_button_tests {
         let mut expected = release(SurfaceKind::Bar, -8, 0).map(child).to_vec();
         expected.extend([
             child(leave(SurfaceKind::Bar)),
-            owner(enter(SurfaceKind::Popup)),
+            owner(enter(SurfaceKind::Popup, 2, 2)),
         ]);
         assert_eq!(drain(&mut rx), expected);
     }
@@ -716,7 +730,7 @@ mod dispatch_pointer_button_tests {
             drain(&mut rx),
             vec![
                 child(leave(SurfaceKind::Bar)),
-                owner(enter(SurfaceKind::Popup)),
+                owner(enter(SurfaceKind::Popup, 2, 2)),
                 owner(motion(SurfaceKind::Popup, 3, 3)),
             ]
         );
@@ -730,7 +744,10 @@ mod dispatch_pointer_button_tests {
         let mut rx = state.hub.pointer_router().tap();
         handle_pointer_enter(&mut state, &surface, (5.0, 6.0));
         scroll_down(&mut state);
-        let expected = vec![bar(enter(SurfaceKind::Bar)), bar(scroll(SurfaceKind::Bar))];
+        let expected = vec![
+            bar(enter(SurfaceKind::Bar, 5, 6)),
+            bar(scroll(SurfaceKind::Bar)),
+        ];
         assert_eq!(drain(&mut rx), expected);
     }
 

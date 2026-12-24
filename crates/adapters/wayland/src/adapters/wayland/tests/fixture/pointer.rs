@@ -88,8 +88,11 @@ pub(crate) fn bar(event: PointerEvent) -> Event {
     routed_event(BAR_MODULE, "HDMI-A-1", event)
 }
 
-pub(crate) const fn enter(surface: SurfaceKind) -> PointerEvent {
-    PointerEvent::PointerEnter { surface }
+pub(crate) const fn enter(surface: SurfaceKind, x: i32, y: i32) -> PointerEvent {
+    PointerEvent::PointerEnter {
+        surface,
+        pos: Position::new(x, y),
+    }
 }
 
 pub(crate) const fn leave(surface: SurfaceKind) -> PointerEvent {

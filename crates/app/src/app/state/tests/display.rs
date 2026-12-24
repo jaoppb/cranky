@@ -4,7 +4,10 @@ use super::fakes::RecordingDisplay;
 use super::fixtures::{drain, errors_in, harness, hide_tooltip, send_all, show_tooltip};
 use crate::app::test_fakes::FakeRegistry;
 use cranky_config::domain::Config;
-use cranky_render::layout_engine::domain::DisplayCommand;
+use cranky_events::core::SurfaceKind;
+use cranky_primitives::cursor::CursorShape;
+use cranky_primitives::{ModuleId, MonitorId};
+use cranky_render::layout_engine::domain::{CursorRequest, DisplayCommand};
 use cranky_test_utils::capture_logs;
 
 /// Every command already queued behind the first one is carried out in the order it was sent,
@@ -103,4 +106,22 @@ fn test_handle_display_commands_logs_a_refused_request_and_goes_on() {
         ]
     );
     assert!(!logs.contains("succeeded"));
+}
+
+/// A cursor request is handed to the display and does not render the bar.
+#[test]
+fn test_handle_display_commands_sets_the_cursor_without_rendering() {
+    cranky_test_utils::block_on(async {
+        let mut harness = harness(Config::default(), FakeRegistry::default());
+        let mut display = RecordingDisplay::new();
+        let calls = display.calls();
+        let target = (ModuleId::new(1), MonitorId::new("DP-1"), SurfaceKind::Bar);
+        let request = CursorRequest::new(target, CursorShape::Pointer);
+
+        harness
+            .app
+            .handle_display_commands(DisplayCommand::SetCursor(request), &mut display);
+
+        assert_eq!(drain(&calls), ["cursor Pointer"]);
+    });
 }

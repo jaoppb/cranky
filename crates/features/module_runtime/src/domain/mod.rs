@@ -2,6 +2,7 @@
 //! per-monitor render pipeline.
 pub mod change;
 pub mod current_module;
+pub mod cursor;
 pub mod identity;
 pub mod pointer_handler;
 pub mod render_pipeline;
