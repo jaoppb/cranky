@@ -84,6 +84,7 @@ impl WaylandState {
         bar.slide = None;
         bar.surface.attach(None, 0, 0);
         bar.surface.commit();
+        bar.canvas.content.unmapped();
     }
 
     /// Shows the bar at `index` again. A bar still in its hide transition turns around where it is; an
@@ -165,7 +166,7 @@ fn desired_in(bar: &WaylandBar, states: &BarStatesMap, config: &Config) -> Optio
 }
 
 /// Puts the frame `bar` attached before it was hidden back on its surface.
-fn attach_front(bar: &WaylandBar) {
+fn attach_front(bar: &mut WaylandBar) {
     bar.surface.set_buffer_scale(bar.scale);
     bar.surface
         .attach(Some(bar.shm_buffer.front_buffer()), 0, 0);
@@ -177,6 +178,7 @@ fn attach_front(bar: &WaylandBar) {
     );
     bar.surface.commit();
     bar.shm_buffer.mark_front_busy();
+    bar.canvas.content.attached();
 }
 
 /// Logs that the bar `bar` on `output` is `doing` something to its visibility.

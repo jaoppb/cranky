@@ -2,6 +2,7 @@ use super::bar_backdrop::on_backdrop_configure;
 use super::bar_geometry::physical_size;
 use super::state::WaylandState;
 use super::types::{WaylandBar, WaylandOutputInfo};
+use super::unmap_barrier::SyncSource;
 use crate::adapters::shm::{ShmBuffer, ShmSource};
 use cranky_primitives::geometry::Size;
 use tracing::debug;
@@ -84,7 +85,7 @@ impl Dispatch<ZwlrLayerSurfaceV1, ()> for WaylandState {
         proxy: &ZwlrLayerSurfaceV1,
         event: zwlr_layer_surface_v1::Event,
         (): &(),
-        _conn: &Connection,
+        conn: &Connection,
         queue_handle: &QueueHandle<Self>,
     ) {
         let zwlr_layer_surface_v1::Event::Configure {
@@ -95,6 +96,10 @@ impl Dispatch<ZwlrLayerSurfaceV1, ()> for WaylandState {
         else {
             return;
         };
+        let syncs = SyncSource::new(conn.display(), queue_handle.clone());
+        if !state.admits_configure(proxy, syncs) {
+            return;
+        }
         if state.takes_ack(proxy) {
             proxy.ack_configure(serial);
         }

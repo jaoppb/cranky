@@ -20,3 +20,4 @@ mod show_floating;
 mod stacking;
 mod surface_handler;
 mod two_bars;
+mod unmap_barrier;

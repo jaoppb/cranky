@@ -6,6 +6,10 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+### Fixed
+
+- cranky no longer exits on `wrong configure serial` when a bar is hidden and shown again before it has read what the compositor sent in between (#528).
+
 ## [0.21.0] - 2026-12-23
 
 **Upgrading from 0.20.0.** A config whose popup tables still set `embed` no longer loads, so the bar does not start: run `cranky config migrate --write`, which renames it to `paint`. A table that sets both keys needs `embed` removed by hand.

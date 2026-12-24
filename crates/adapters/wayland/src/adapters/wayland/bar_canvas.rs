@@ -2,6 +2,7 @@
 //! and, while the children are composited, the blend of both with what each shm slot still misses,
 //! so a commit copies and damages only what changed.
 use super::children::Children;
+use super::unmap_barrier::LayerContent;
 use crate::blend::{Area, Plane, PlaneMut, rebuild_from};
 use crate::composite::{CompositeLayers, layer_area};
 use cranky_config::domain::Paint;
@@ -69,6 +70,8 @@ pub(super) struct BarCanvas {
     /// repainting.
     root: Option<ModuleFrame>,
     blend: BarBlend,
+    /// Whether the bar's layer surface has a buffer, and the configures its last unmap discarded.
+    pub(super) content: LayerContent,
 }
 
 impl BarCanvas {
@@ -78,6 +81,7 @@ impl BarCanvas {
             children: Children::new(paint),
             root: None,
             blend: BarBlend::default(),
+            content: LayerContent::default(),
         }
     }
 
