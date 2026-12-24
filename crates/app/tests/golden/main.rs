@@ -3,12 +3,16 @@
 
 pub mod case;
 pub mod compare;
+pub mod gallery;
+pub mod inputs;
 pub mod matrix;
 pub mod render;
 pub mod scene;
 pub mod signals;
 pub mod support;
 
+#[cfg(test)]
+mod gallery_tests;
 #[cfg(test)]
 mod harness_tests;
 #[cfg(test)]

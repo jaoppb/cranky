@@ -106,6 +106,11 @@ test-unit:
 golden-update:
     CRANKY_GOLDEN=update cargo test -p cranky --test golden the_images_match_the_references
 
+# Draw every built-in module and case onto target/gallery/sheet.png, with target/gallery/index.html and the images beside it
+[group('test')]
+gallery:
+    CRANKY_GOLDEN=gallery cargo test -p cranky --test golden the_gallery_writes
+
 # Run the D-Bus, Wayland and full-app integration tests alone, optionally only the cases matching a name
 [group('test')]
 test-integration *args:
