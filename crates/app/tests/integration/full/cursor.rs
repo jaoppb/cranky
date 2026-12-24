@@ -129,6 +129,8 @@ async fn asks_for_the_shape_of_what_is_under_the_pointer() -> Outcome {
 
 /// Motion within an element asks for nothing more.
 async fn sends_nothing_while_the_shape_holds(devices: &mut Devices, app: &RunningApp) -> Outcome {
+    // Through the arrow, so the wait for the hand is for this motion and not an earlier one.
+    hover(devices, app, (PLAIN, DEFAULT)).await?;
     hover(devices, app, (BUTTON, POINTER)).await?;
     let before = asked(app).len();
     for offset in 1..10 {
