@@ -235,11 +235,13 @@ pub(crate) fn compute_pseudo_classes(
     path: &NodePath,
     resolved: Option<&ResolvedInteraction>,
 ) -> Vec<PseudoClass> {
-    let Some(resolved) = resolved else {
-        return Vec::new();
-    };
-
     let mut pseudo_classes = Vec::new();
+    if path.is_root() {
+        pseudo_classes.push(PseudoClass::Root);
+    }
+    let Some(resolved) = resolved else {
+        return pseudo_classes;
+    };
     if resolved.is_hovered_or_ancestor(path) {
         pseudo_classes.push(PseudoClass::Hover);
     }

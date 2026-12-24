@@ -246,9 +246,9 @@ mod tests {
         let resolver = resolve_hovering(&button_with_every_floating_kind(), hovered);
 
         for id in ["button", "tip", "pop", "pan"] {
-            let expected: Vec<_> = (id == hovered_id)
-                .then_some(PseudoClass::Hover)
-                .into_iter()
+            // Each of them is the top element of its tree.
+            let expected: Vec<_> = std::iter::once(PseudoClass::Root)
+                .chain((id == hovered_id).then_some(PseudoClass::Hover))
                 .collect();
             assert_eq!(
                 resolver.pseudo_classes_of(id),
