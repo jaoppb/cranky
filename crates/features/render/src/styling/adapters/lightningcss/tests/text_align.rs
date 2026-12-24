@@ -147,10 +147,17 @@ fn calendar_tree() -> VNode {
 /// Lays out a calendar-shaped tree under the shipped `calendar.css` and
 /// returns every `draw_text` call as `(text, alignment)` in paint order.
 fn paint_calendar() -> Vec<(String, TextAlignment)> {
-    let resolver = resolver(include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../../assets/styles/calendar.css"
-    )));
+    // With `base.css`, whose tokens size the calendar.
+    let resolver = resolver(concat!(
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/styles/base.css"
+        )),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/styles/calendar.css"
+        ))
+    ));
     let styled = calendar_tree()
         .resolve_styles(&crate::vdom::domain::styling_bridge::StylePass::for_main_bar(&resolver));
     let laid_out = TaffyLayoutAdapter::new()
@@ -173,10 +180,10 @@ fn test_calendar_title_is_centered_across_the_space_between_nav_buttons() {
         .iter()
         .find(|(painted, _)| painted == "May 2026")
         .unwrap();
-    // 280 host - 2*12 padding = 256 header; each nav button is
-    // 8 (glyph) + 2*6 padding = 20 wide, so `flex-grow: 1` must hand the
-    // title the remaining 216, not just its own 64-wide glyph run.
-    assert_eq!(*title, TextAlignment::new(TextAlign::Center, 216));
+    // 280 host - 2*12 padding - 2*1 border = 254 header; each nav button is
+    // 8 (glyph) + 2*4 padding = 16 wide, so `flex-grow: 1` must hand the
+    // title the remaining 222, not just its own 64-wide glyph run.
+    assert_eq!(*title, TextAlignment::new(TextAlign::Center, 222));
 }
 
 #[test]
@@ -185,8 +192,8 @@ fn test_calendar_day_and_weekday_cells_are_centered_in_their_column() {
     for label in ["Su", "Sa", "1", "7"] {
         let (_, alignment) = calls.iter().find(|(painted, _)| painted == label).unwrap();
         assert_eq!(alignment.align(), TextAlign::Center, "{label}");
-        // 7 columns, 4px gaps across 254: ~32px wide (days lose 4px padding),
+        // 7 columns and 6 gaps of 4px across 254: ~32px wide (days lose 2*4px of padding),
         // far more than the 16px glyph run a content-sized box would give.
-        assert!(alignment.available_width() >= 28, "{label}: {alignment:?}");
+        assert!(alignment.available_width() >= 24, "{label}: {alignment:?}");
     }
 }

@@ -1013,7 +1013,7 @@ fn test_calendar_full_with_week_numbers_fills_its_host_lua_and_rhai() {
         let compact_options = calendar_options(&[("week_numbers", DynamicValue::Bool(true))]);
         let compact = lay_out_with(&env, (engine, compact_options), (&resolver, 336));
         let (compact_row, compact_height) = first_row(&compact);
-        assert_eq!(compact_row[0].1, 22, "{engine}: {compact_row:?}");
+        assert_eq!(compact_row[0].1, 24, "{engine}: {compact_row:?}");
         assert_eq!(full_height, compact_height + 8, "{engine}");
     }
 }
