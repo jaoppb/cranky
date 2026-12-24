@@ -117,6 +117,13 @@ pub(crate) fn alone_and_paused(hub: &SignalHub) -> Vec<SignalKind> {
     one(hub, state)
 }
 
+/// What the panel reads, and the readings its embedded metrics card shows.
+pub(crate) fn full_panel(hub: &SignalHub) -> Vec<SignalKind> {
+    let mut kinds = panel(hub);
+    kinds.extend(super::metrics::card(hub));
+    kinds
+}
+
 /// What the quick actions panel reads: a player, the audio devices and a backlight.
 pub(crate) fn panel(hub: &SignalHub) -> Vec<SignalKind> {
     let mut kinds = playing(hub);

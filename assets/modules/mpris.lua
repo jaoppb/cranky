@@ -124,7 +124,7 @@ local function create_button(icon, action, tooltip_text, class_name)
 	end
 
 	return ui.flex({
-		class = class_name or "btn",
+		class = class_name,
 		on_click = action,
 		tooltip = ttip,
 		children = {

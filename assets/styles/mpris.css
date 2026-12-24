@@ -3,7 +3,7 @@
     align-items: center;
 }
 
-.btn, .btn-play, .btn-prev, .btn-next, .btn-cycle {
+.btn-play, .btn-prev, .btn-next, .btn-cycle {
     padding: 2px 6px;
     border-radius: 4px;
     background-color: var(--surface-button);
@@ -12,7 +12,7 @@
     align-items: center;
 }
 
-.btn:hover, .btn-play:hover, .btn-prev:hover, .btn-next:hover, .btn-cycle:hover {
+.btn-play:hover, .btn-prev:hover, .btn-next:hover, .btn-cycle:hover {
     background-color: var(--outline);
 }
 

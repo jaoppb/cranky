@@ -137,8 +137,9 @@ impl RenderOutcome {
         self.layout.floating.panel()
     }
 
+    /// The tooltip of the hovered node as this render laid it out, if the node has one.
     #[must_use]
-    pub(crate) const fn tooltip_layout(&self) -> Option<&RenderNode> {
+    pub const fn tooltip_layout(&self) -> Option<&RenderNode> {
         self.layout.floating.tooltip()
     }
 
@@ -162,8 +163,10 @@ impl RenderOutcome {
         self.layout.report.size_change()
     }
 
+    /// Where this render placed each module it embeds, in the bar tree and then in its floating
+    /// content, for whoever draws them there.
     #[must_use]
-    pub(crate) fn child_layouts(&self) -> &[ChildModuleLayout] {
+    pub fn child_layouts(&self) -> &[ChildModuleLayout] {
         self.layout.report.child_layouts()
     }
 

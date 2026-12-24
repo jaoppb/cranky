@@ -240,7 +240,11 @@ pub(crate) const INPUTS: &[(&str, &str, &str)] = &[
     ("brightness", "popup-long-text", "a long monitor name"),
     ("bar", "default", "the slots of the default configuration"),
     ("bar", "no-data", "empty slots"),
-    ("quick_actions", "default", "every section"),
+    (
+        "quick_actions",
+        "default",
+        "every section, with metrics readings",
+    ),
     (
         "quick_actions",
         "no-data",

@@ -271,7 +271,7 @@ fn composed_cases() -> Vec<Case> {
     vec![
         bar("default"),
         bar("no-data").over(EMPTY_SLOTS),
-        panel("default", media::panel),
+        panel("default", media::full_panel),
         panel("no-data", nothing),
         panel("muted", media::panel_muted),
         panel("some-sections", media::panel)

@@ -37,6 +37,8 @@ Run the gate that "Issues, branches and commits" in `AGENTS.md` describes: `just
 
 `just check` draws every built-in module under the cases of `crates/app/tests/golden/matrix.rs`, with fake signals and the pinned font and no compositor, and compares each image with its reference under `crates/app/tests/golden/references/`. It also checks that each Rhai script renders the same tree as its Lua one.
 
+- **Beyond the cases** (#566): the default bar composed from its modules (both orientations, scales 1 and 2) and the composed `quick_actions` panel; one image per `:hover` or `:focus` selector of a module's sheets, on the first element it matches, which must differ from the same render with the state off; and one per place of a script that builds a tooltip (`PLACES` in `tooltips.rs`, approved by the maintainer). A selector no case matches, a rule that changes nothing, a `class = "tooltip"` a script builds that the table does not declare, and a declared tooltip its row does not draw each fail.
+- **The composed trees** are `composed::bar(&painter, orientation, zoom)` and `composed::quick_actions(&painter)`: the parent's laid-out tree, each embedded module's tree with where its parent placed it, and the image.
 - **A mismatch** fails with the module, the case, how many pixels differ and where, and writes the actual and diff images under `target/golden/`.
 - **To accept a deliberate change**, run `just golden-update`, which also deletes the references no case owns, look at the images it changed, and commit them with the change that caused them. Nothing updates them on its own.
 - **To see everything at once**, run `just gallery` and open `target/gallery/sheet.png` or `target/gallery/index.html`.

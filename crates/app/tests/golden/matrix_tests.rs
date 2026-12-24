@@ -4,6 +4,7 @@ use crate::case::{Case, Check, Host, Orientation};
 use crate::matrix::{cases, rows};
 use crate::render::Painter;
 use crate::scene::Scene;
+use crate::shot::{self, Shot};
 use crate::support::{Outcome, because};
 use cranky_config::domain::Config;
 use cranky_events::signals::SignalHub;
@@ -24,6 +25,23 @@ fn the_matrix_holds_the_approved_cases_rows_and_images() {
         .map(|(case, orientation)| case.reference(*orientation))
         .collect();
     assert_eq!((cases().len(), rows().len(), images.len()), (86, 172, 105));
+}
+
+#[test]
+fn the_shots_add_the_composed_the_state_and_the_tooltip_images() {
+    let painter = Painter::new().expect("the pinned font");
+    let count = |shots: Vec<Outcome<Shot>>| {
+        let drawn: Outcome<Vec<Shot>> = shots.into_iter().collect();
+        let names: BTreeSet<String> = drawn
+            .expect("every shot")
+            .iter()
+            .map(|shot| shot.reference().to_owned())
+            .collect();
+        names.len()
+    };
+
+    assert_eq!(count(shot::composed(&painter)), 5);
+    assert_eq!(count(shot::pointer(&painter)), 31);
 }
 
 #[test]

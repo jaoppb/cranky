@@ -5,10 +5,14 @@ use super::pipeline::RenderPipeline;
 use crate::test_support::{MockCanvasFactory, PipelineFixture, TestModulePort, process_monitor};
 use cranky_primitives::MonitorId;
 use cranky_primitives::geometry::{Position, Rect, Scale, Size};
+use cranky_primitives::{ModuleName, ModuleOptions, MonitorFocus};
 use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use cranky_render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
 use cranky_render::styling::domain::ComputedStyle;
-use cranky_render::vdom::domain::{ElementSelectors, Interactions, PopupSpec, TextContent, VNode};
+use cranky_render::vdom::domain::{
+    ElementSelectors, InteractedNodes, InteractionContext, Interactions, ModuleParams, NodeRef,
+    PopupSpec, TextContent, VNode,
+};
 
 fn text(content: &str) -> VNode {
     VNode::new_text(
@@ -78,4 +82,43 @@ fn floating_content_with_no_area_is_not_painted() {
     let node = laid_out(Size::new(0, 7));
 
     assert!(paint_floating(&node, &mut factory, Scale::new(1.0)).is_none());
+}
+
+#[test]
+fn a_hovered_node_exposes_its_laid_out_tooltip() {
+    let mut pipeline = RenderPipeline::new();
+    let mut fixture = PipelineFixture::<TaffyLayoutAdapter>::default();
+    let mon = MonitorId::new("DP-1");
+    let port = TestModulePort::new(text("a").with_tooltip(Box::new(text("tip"))));
+    let root = NodeRef::new(Vec::new(), NodePath::root_in(SurfaceSpace::Bar));
+    let nodes = InteractedNodes::new(Some(root), None, None);
+    let mut ctx = fixture.ctx(&mon);
+    ctx.interaction_context = Some(InteractionContext::new(nodes, MonitorFocus::Focused));
+
+    let outcome = process_monitor(&mut pipeline, &port, ctx).expect("rendered");
+
+    let tooltip = outcome.tooltip_layout().expect("a tooltip");
+    assert!(matches!(tooltip, RenderNode::Text { text, .. } if text.as_str() == "tip"));
+}
+
+#[test]
+fn an_embedded_module_is_listed_with_where_it_was_placed() {
+    let mut pipeline = RenderPipeline::new();
+    let mut fixture = PipelineFixture::<TaffyLayoutAdapter>::default();
+    let mon = MonitorId::new("DP-1");
+    let child = VNode::new_module(
+        ModuleParams::new(ModuleName::new("clock"), None, ModuleOptions::default()),
+        ElementSelectors::default(),
+        Interactions::default(),
+    );
+    let port = TestModulePort::new(child);
+
+    let outcome = process_monitor(&mut pipeline, &port, fixture.ctx(&mon)).expect("rendered");
+
+    let names: Vec<&str> = outcome
+        .child_layouts()
+        .iter()
+        .map(|layout| layout.key().name().as_str())
+        .collect();
+    assert_eq!(names, ["clock"]);
 }
