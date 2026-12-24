@@ -30,11 +30,10 @@
     font-family: var(--font-family);
 }
 
+/* The top element of a bar's root module. Its thickness and margin are `[bar.<name>]` keys. */
 bar {
     font-size: 14px;
-    height: 40px;
     gap: 8px;
-    margin: 8px 8px -8px 8px;
 }
 
 .tooltip {

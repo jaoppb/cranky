@@ -1,6 +1,6 @@
 //! What a render tells the script and the stylesheet about the bar: the render context the port is
 //! called with, and the bar pseudo-classes of every element.
-use super::fixture::{ChannelEventLoop, Wiring, hub_with_dp1, wired_event_loop};
+use super::fixture::{ChannelEventLoop, Wiring, embed, hub_with_dp1, wired_event_loop};
 use crate::domain::RenderServices;
 use crate::ports::BarView;
 use crate::test_support::{MockCanvasFactory, PortLog, RecordingModulePort};
@@ -9,10 +9,14 @@ use cranky_config::domain::{
 };
 use cranky_events::signals::HyprlandState;
 use cranky_events::state::workspaces::MonitorName;
-use cranky_primitives::{BarName, Edge, MonitorFocus, MonitorId};
+use cranky_primitives::{BarName, Edge, LayoutSurface, MonitorFocus, MonitorId};
 use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-use cranky_render::styling::domain::{ComputedStyle, ElementQuery, InheritedStyle, PseudoClass};
-use cranky_render::styling::ports::StyleResolverPort;
+use cranky_render::styling::adapters::fs_loader::CompositeStyleResolver;
+use cranky_render::styling::adapters::lightningcss::LightningCssAdapter;
+use cranky_render::styling::domain::{
+    ComputedStyle, ElementQuery, InheritedStyle, PseudoClass, StyleSheetName,
+};
+use cranky_render::styling::ports::{CssParserPort, StyleResolverPort};
 use cranky_render::vdom::adapters::DefaultVdomDiffAdapter;
 use cranky_render::vdom::domain::{ElementSelectors, Interactions, VNode};
 use std::collections::{BTreeMap, HashMap};
@@ -228,4 +232,62 @@ fn test_a_focus_rule_applies_while_the_monitor_loses_the_focus_and_lifts_when_it
     let back = harness.render().contexts[0].1.edge();
 
     assert_eq!((before, away, back), (Edge::Top, Edge::Left, Edge::Top));
+}
+
+/// Records whether a `bar` rule matched each element it resolves.
+struct BarRuleRecorder {
+    sheets: CompositeStyleResolver,
+    matched: Mutex<Vec<bool>>,
+}
+
+impl StyleResolverPort for BarRuleRecorder {
+    fn resolve_style(
+        &self,
+        query: &ElementQuery<'_>,
+        inherited: &InheritedStyle,
+    ) -> (ComputedStyle, InheritedStyle) {
+        let resolved = self.sheets.resolve_style(query, inherited);
+        self.matched
+            .lock()
+            .unwrap()
+            .push(resolved.0.background().is_some());
+        resolved
+    }
+}
+
+/// Which elements of a module's one-rect tree a `bar` rule matched, embedded or not as `place`
+/// leaves it.
+fn matched_by_bar(place: impl FnOnce(ChannelEventLoop) -> ChannelEventLoop) -> Vec<bool> {
+    let sheet = LightningCssAdapter::new()
+        .parse_stylesheet(
+            StyleSheetName::new("bar").unwrap(),
+            "bar { background-color: #ffffff; }",
+        )
+        .unwrap();
+    let resolver = Arc::new(BarRuleRecorder {
+        sheets: CompositeStyleResolver::new(vec![sheet]),
+        matched: Mutex::default(),
+    });
+    let rect = VNode::new_rect(ElementSelectors::default(), Interactions::default());
+    let port = RecordingModulePort::new(rect, Vec::new());
+    let (event_loop, _wiring) = wired_event_loop(port, hub_with_dp1(1.0));
+    let mut event_loop = place(event_loop);
+    event_loop.services = RenderServices::new(
+        MockCanvasFactory,
+        resolver.clone(),
+        Arc::new(DefaultVdomDiffAdapter::new()),
+    );
+    event_loop.render_all_monitors(&mut HashMap::<_, TaffyLayoutAdapter>::new());
+    std::mem::take(&mut *resolver.matched.lock().unwrap())
+}
+
+#[test]
+fn test_a_bar_rule_styles_the_root_module_of_a_bar() {
+    assert_eq!(matched_by_bar(|event_loop| event_loop), [true]);
+}
+
+#[test]
+fn test_a_bar_rule_leaves_an_embedded_module_alone() {
+    let embedded = matched_by_bar(|event_loop| embed(event_loop, LayoutSurface::Bar));
+    assert_eq!(embedded, [false]);
 }

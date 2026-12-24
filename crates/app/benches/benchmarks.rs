@@ -715,6 +715,7 @@ macro_rules! layout_context {
         LayoutContext {
             monitor_id: &$fixture.monitor_id,
             bar_view: &$fixture.bar_view,
+            tree_role: cranky_render::vdom::domain::styling_bridge::TreeRole::BarRoot,
             scale: Scale::new(1.0),
             style_resolver: &$fixture.style_resolver,
             images: &$fixture.images,

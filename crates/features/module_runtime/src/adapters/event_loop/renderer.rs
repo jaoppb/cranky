@@ -11,6 +11,7 @@ use cranky_render::layout_engine::domain::DisplayCommandSender;
 use cranky_render::layout_engine::ports::LayoutEnginePort;
 use cranky_render::vdom::domain::InteractionContext;
 use cranky_render::vdom::domain::UiCommandSender;
+use cranky_render::vdom::domain::styling_bridge::TreeRole;
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
@@ -124,13 +125,13 @@ impl<
         let layout_ctx = LayoutContext {
             monitor_id,
             bar_view: &bar_view,
+            tree_role: self.tree_role(),
             scale: self.monitor_scale(monitor_id),
             style_resolver: self.services.style_resolver.as_ref(),
             images: self.services.images.as_ref(),
             child_errors: pass.child_errors,
             current_bounds: current.map(|bounds| bounds.rect()),
-            current_constraint: current
-                .map_or(SizeConstraint::none(), |bounds| bounds.constraint()),
+            current_constraint: constraint_of(current),
             current_child_sizes: module_sizes_guard.get(monitor_id),
             interaction_context: Some(self.interaction_on(monitor_id, bar_view.edge())),
             canvas_factory: &mut self.services.canvas_factory,
@@ -142,6 +143,15 @@ impl<
         let input = layout_ctx.diff_input(self.services.vdom_diff.as_ref());
         let diff = self.render_pipeline.diff(self.port.as_ref(), input)?;
         self.render_pipeline.layout_and_paint(diff, layout_ctx)
+    }
+
+    /// A module no other module places or embeds is its bar's root.
+    const fn tree_role(&self) -> TreeRole {
+        if self.ctx.parent_id().is_some() {
+            TreeRole::Placed
+        } else {
+            TreeRole::BarRoot
+        }
     }
 
     /// The bar this module sits in as `monitor_id` shows it now: the configuration's bar with the
@@ -188,6 +198,11 @@ impl<
             .copied()
             .unwrap_or_else(|| Scale::new(1.0))
     }
+}
+
+/// The space a module may take within the bounds its parent gave it, unconstrained before any.
+fn constraint_of(bounds: Option<ChildBounds>) -> SizeConstraint {
+    bounds.map_or(SizeConstraint::none(), |bounds| bounds.constraint())
 }
 
 /// Logs a render pass of module `module` that began at `started`.

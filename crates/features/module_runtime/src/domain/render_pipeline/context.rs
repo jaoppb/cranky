@@ -12,6 +12,7 @@ use cranky_primitives::geometry::{Rect, Scale};
 use cranky_primitives::{ChildSizesMap, ModuleKey, MonitorId, SizeConstraint};
 use cranky_render::layout_engine::ports::LayoutEnginePort;
 use cranky_render::styling::ports::StyleResolverPort;
+use cranky_render::vdom::domain::styling_bridge::TreeRole;
 use cranky_render::vdom::domain::{InteractionContext, VNode};
 use cranky_render::vdom::ports::VdomDiffPort;
 use std::collections::{HashMap, HashSet};
@@ -29,6 +30,8 @@ pub struct LayoutContext<'a, F: CanvasFactory, E: LayoutEnginePort> {
     /// The bar the module belongs to, which keys every module its tree embeds, as the module's
     /// script sees it when it renders on this monitor.
     pub bar_view: &'a BarView,
+    /// Whether the module is its bar's root, whose top element the `bar` selector matches.
+    pub tree_role: TreeRole,
     /// Resolves the module's stylesheets against each node of its tree.
     pub style_resolver: &'a dyn StyleResolverPort,
     /// The pictures the module's `ui.image` sources name; asking it for one it does not know

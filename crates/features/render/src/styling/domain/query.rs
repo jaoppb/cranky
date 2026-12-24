@@ -61,6 +61,15 @@ impl SiblingPosition {
     }
 }
 
+/// Whether an element is the top element of a bar's root module, which the `bar` selector matches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BarElement {
+    /// The top element of the tree a bar's root module draws on the bar.
+    Root,
+    /// Every other element.
+    Other,
+}
+
 /// What a selector can see of one element: tag, id, classes, active pseudo-classes, position
 /// among its siblings, emptiness and a chain to its parent's query for combinators.
 #[derive(Debug, Clone)]
@@ -70,6 +79,7 @@ pub struct ElementQuery<'a> {
     position: SiblingPosition,
     emptiness: Emptiness,
     parent: Option<&'a Self>,
+    bar: BarElement,
 }
 
 impl<'a> ElementQuery<'a> {
@@ -87,7 +97,19 @@ impl<'a> ElementQuery<'a> {
             position: SiblingPosition::root(),
             emptiness: Emptiness::NonEmpty,
             parent,
+            bar: BarElement::Other,
         }
+    }
+
+    #[must_use]
+    pub(crate) const fn with_bar_element(mut self, bar: BarElement) -> Self {
+        self.bar = bar;
+        self
+    }
+
+    #[must_use]
+    pub(crate) const fn bar_element(&self) -> BarElement {
+        self.bar
     }
 
     #[must_use]

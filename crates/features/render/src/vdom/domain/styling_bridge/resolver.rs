@@ -6,8 +6,8 @@ use super::mapper::{
 };
 use crate::layout_engine::domain::{StyledNode, StyledPanel, StyledPopup};
 use crate::styling::domain::{
-    ClassNameList, ComputedStyle, ElementIdentity, ElementQuery, Emptiness, InheritedStyle,
-    PseudoClass, SiblingPosition,
+    BarElement, ClassNameList, ComputedStyle, ElementIdentity, ElementQuery, Emptiness,
+    InheritedStyle, PseudoClass, SiblingPosition,
 };
 use crate::styling::ports::StyleResolverPort;
 use crate::vdom::domain::{InteractionContext, NodePath, SurfaceSpace, VNode, VNodeKind};
@@ -22,6 +22,7 @@ struct SurfacePass<'a> {
     resolver: &'a dyn StyleResolverPort,
     bar: &'a BarVariant,
     ctx: Option<&'a InteractionContext>,
+    tree: TreeRole,
     resolved: Option<&'a ResolvedInteraction>,
 }
 
@@ -51,6 +52,16 @@ struct ParentSite<'a> {
     inherited: &'a InheritedStyle,
 }
 
+/// Where a module's tree sits, which decides whether the `bar` selector matches its top element.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TreeRole {
+    /// The root module of a bar: `bar` matches the top element it draws on the bar.
+    BarRoot,
+    /// A module another module places or embeds, which `bar` never matches.
+    #[default]
+    Placed,
+}
+
 /// What one module's styling pass resolves with.
 ///
 /// The resolver its CSS comes from, the bar the module belongs to (every module node it embeds is
@@ -60,6 +71,7 @@ pub struct StylePass<'a> {
     resolver: &'a dyn StyleResolverPort,
     bar: &'a BarVariant,
     interaction: Option<&'a InteractionContext>,
+    tree: TreeRole,
 }
 
 impl std::fmt::Debug for StylePass<'_> {
@@ -79,7 +91,15 @@ impl<'a> StylePass<'a> {
             resolver,
             bar,
             interaction: None,
+            tree: TreeRole::Placed,
         }
+    }
+
+    /// This pass over a tree that sits where `tree` says.
+    #[must_use]
+    pub const fn with_tree_role(mut self, tree: TreeRole) -> Self {
+        self.tree = tree;
+        self
     }
 
     /// This pass with the pointer `interaction` that drives `:hover`, `:active` and `:focus`.
@@ -102,6 +122,7 @@ impl VNode {
                 resolver: pass.resolver,
                 bar: pass.bar,
                 ctx: interaction,
+                tree: pass.tree,
                 resolved: resolved_interaction.as_ref(),
             },
             &ChildSite {
@@ -115,7 +136,9 @@ impl VNode {
 
     fn resolve_styles_recursive(&self, pass: SurfacePass<'_>, site: &ChildSite<'_>) -> StyledNode {
         let pseudo_classes = compute_pseudo_classes(site.path, pass.resolved);
-        let query = self.element_query(site, &pseudo_classes);
+        let query = self
+            .element_query(site, &pseudo_classes)
+            .with_bar_element(bar_element(pass.tree, site.path));
         let (matched_style, child_inherited) = pass.resolver.resolve_style(&query, site.inherited);
         let mut style = self.kind_default_style();
         style.merge_with(&matched_style);
@@ -211,6 +234,16 @@ impl VNode {
                 )
             })
             .collect()
+    }
+}
+
+/// Only the top element of a bar root's tree on the bar is the bar: a tooltip, popup or panel is
+/// a tree of its own.
+fn bar_element(tree: TreeRole, path: &NodePath) -> BarElement {
+    if tree == TreeRole::BarRoot && path.is_root() && path.surface() == SurfaceSpace::Bar {
+        BarElement::Root
+    } else {
+        BarElement::Other
     }
 }
 

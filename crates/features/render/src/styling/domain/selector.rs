@@ -2,7 +2,7 @@
 
 use super::cascade::{DeclaredStyle, Importance};
 use super::grid_types::PseudoClass;
-use super::query::ElementQuery;
+use super::query::{BarElement, ElementQuery};
 use std::collections::HashMap;
 
 /// Relationship between two consecutive steps in a compiled selector.
@@ -115,6 +115,11 @@ impl RuleIndex {
         if let Some(indices) = self.by_tag.get(&query.tag().to_lowercase()) {
             found.extend(indices);
         }
+        if query.bar_element() == BarElement::Root
+            && let Some(indices) = self.by_tag.get("bar")
+        {
+            found.extend(indices);
+        }
 
         found.sort_unstable();
         found.dedup();
@@ -214,11 +219,14 @@ pub(crate) fn step_matches(step: &SelectorStep, query: &ElementQuery<'_>) -> boo
             .any(|not_sel| matches_selector(not_sel, query))
 }
 
-/// Whether the step names no tag, the universal `*`, or the element's tag in lower case.
+/// Whether the step names no tag, the universal `*`, the element's tag in lower case, or `bar`
+/// on the top element of a bar's root module.
 fn tag_matches(step: &SelectorStep, query: &ElementQuery<'_>) -> bool {
-    step.tag
-        .as_ref()
-        .is_none_or(|tag| tag == "*" || tag == &query.tag().to_lowercase())
+    step.tag.as_ref().is_none_or(|tag| {
+        tag == "*"
+            || tag == &query.tag().to_lowercase()
+            || (tag == "bar" && query.bar_element() == BarElement::Root)
+    })
 }
 
 /// Whether the step names no id, or the element's own.

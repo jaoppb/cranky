@@ -92,6 +92,7 @@ impl<E: cranky_render::layout_engine::ports::LayoutEnginePort> PipelineFixture<E
         crate::domain::LayoutContext {
             monitor_id,
             bar_view: &MAIN_BAR_VIEW,
+            tree_role: cranky_render::vdom::domain::styling_bridge::TreeRole::Placed,
             scale: Scale::new(1.0),
             style_resolver: &self.resolver,
             images: &self.images,

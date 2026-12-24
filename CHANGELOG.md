@@ -10,6 +10,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 - Cranky sets the pointer cursor over its bars, popups and panels: a hand over anything clickable, a resize arrow over a slider and a grabbing hand while it is dragged, the arrow elsewhere. A new `cursor` CSS property overrides it, inherited as in CSS. It needs a compositor with `cursor-shape-v1` (Hyprland and sway have it) (#544).
 - The `:root` selector matches the top element of a module's tree and of each popup, panel and tooltip content (#565).
+- The `bar` selector matches the top element of a bar's root module; before, it matched nothing. The built-in `bar { }` rule of `base.css` keeps its `font-size` and `gap` and loses `height` and `margin`, which never applied and stay `[bar.<name>]` keys. In your own copy of `base.css`, remove those two lines: they would now apply to that element (#550).
 
 ### Changed
 

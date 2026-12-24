@@ -104,6 +104,7 @@ fn resolve_styles<F: CanvasFactory, E: LayoutEnginePort>(
     ctx: &LayoutContext<'_, F, E>,
 ) -> StyledNode {
     let pass = StylePass::new(ctx.style_resolver, ctx.bar_view.home())
+        .with_tree_role(ctx.tree_role)
         .with_interaction(ctx.interaction_context.as_ref());
     if ctx.child_errors.is_empty() {
         vdom.resolve_styles(&pass)

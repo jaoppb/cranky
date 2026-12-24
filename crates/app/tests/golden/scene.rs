@@ -15,6 +15,7 @@ use cranky_module_runtime::ports::{
 use cranky_primitives::geometry::Scale;
 use cranky_primitives::{BarName, FunctionName, ModuleName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::VNode;
+use cranky_render::vdom::domain::styling_bridge::TreeRole;
 use cranky_test_utils::TestHome;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -36,6 +37,7 @@ pub(crate) struct Scene {
     home: TestHome,
     bar: BarView,
     module: Box<dyn AnyModulePort>,
+    tree_role: TreeRole,
 }
 
 impl Scene {
@@ -76,7 +78,12 @@ impl Scene {
         let bar = BarView::new(BarName::main(), orientation.edge(), BAR_SIZE);
         let embed = Embed::named(name);
         let module = initialised((&embed, "lua"), &home, (&config, &bar))?;
-        Ok(Self { home, bar, module })
+        Ok(Self {
+            home,
+            bar,
+            module,
+            tree_role: TreeRole::Placed,
+        })
     }
 
     fn load(
@@ -88,7 +95,17 @@ impl Scene {
         let config = configuration(&home, case.overlay())?;
         let bar = BarView::new(BarName::main(), orientation.edge(), BAR_SIZE);
         let module = initialised((embed, engine), &home, (&config, &bar))?;
-        let mut scene = Self { home, bar, module };
+        let tree_role = if embed.name.as_str() == "bar" {
+            TreeRole::BarRoot
+        } else {
+            TreeRole::Placed
+        };
+        let mut scene = Self {
+            home,
+            bar,
+            module,
+            tree_role,
+        };
         scene.feed(case, config);
         Ok(scene)
     }
@@ -125,6 +142,10 @@ impl Scene {
 
     pub(crate) fn module(&self) -> &dyn AnyModulePort {
         self.module.as_ref()
+    }
+
+    pub(crate) const fn tree_role(&self) -> TreeRole {
+        self.tree_role
     }
 
     pub(crate) const fn bar(&self) -> &BarView {
