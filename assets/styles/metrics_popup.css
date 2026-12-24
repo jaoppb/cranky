@@ -1,12 +1,25 @@
 /* Four cards, two by two: CPU | Memory & Disks, then Processes | Network & Sensors. */
+* {
+    --metrics-popup-label-width: 104px;
+    --metrics-popup-value-width: 152px;
+    --metrics-popup-bar-length: 100px;
+    --metrics-popup-core-label-width: 20px;
+    --metrics-popup-core-value-width: 36px;
+    --metrics-popup-core-bar-length: 64px;
+    --metrics-popup-pid-width: 56px;
+    --metrics-popup-name-width: 120px;
+    --metrics-popup-cpu-width: 48px;
+    --metrics-popup-mem-width: 72px;
+}
+
 .root {
     display: grid;
     grid-template-columns: auto auto;
-    gap: 10px;
-    padding: 12px;
+    gap: var(--space-2);
+    padding: var(--space-3);
     background-color: var(--bg);
-    border-radius: 8px;
-    border: 2px solid var(--muted);
+    border-radius: var(--radius-md);
+    border: var(--border-width) solid var(--muted);
 }
 
 .root:focus {
@@ -16,41 +29,41 @@
 /* The box comes from `card.css`; these cards are tighter. */
 .card {
     flex-direction: column;
-    gap: 4px;
-    padding: 8px;
+    gap: var(--space-1);
+    padding: var(--space-2);
 }
 
 .title {
     color: var(--accent);
-    font-size: 13px;
+    font-size: var(--text-md);
     font-weight: bold;
 }
 
 .row {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
 }
 
 /* Fixed label, bar and value columns, so the RAM, SWP and disk bars line up. */
 .label {
-    width: 104px;
+    width: var(--metrics-popup-label-width);
     color: var(--accent);
-    font-size: 12px;
+    font-size: var(--text-sm);
 }
 
 .value {
-    width: 152px;
+    width: var(--metrics-popup-value-width);
     color: var(--fg);
-    font-size: 12px;
+    font-size: var(--text-sm);
     text-align: right;
 }
 
 progress {
-    width: 100px;
-    height: 8px;
+    width: var(--metrics-popup-bar-length);
+    height: var(--progress-size);
     background-color: var(--surface-raised);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     accent-color: var(--accent);
 }
 
@@ -66,8 +79,8 @@ progress.critical {
 .cores {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    column-gap: 12px;
-    row-gap: 4px;
+    column-gap: var(--space-3);
+    row-gap: var(--space-1);
 }
 
 .cores.wide {
@@ -75,15 +88,15 @@ progress.critical {
 }
 
 .cores .label {
-    width: 20px;
+    width: var(--metrics-popup-core-label-width);
 }
 
 .cores .value {
-    width: 36px;
+    width: var(--metrics-popup-core-value-width);
 }
 
 .cores progress {
-    width: 64px;
+    width: var(--metrics-popup-core-bar-length);
 }
 
 .header {
@@ -94,7 +107,7 @@ progress.critical {
 
 .sort {
     color: var(--accent);
-    font-size: 12px;
+    font-size: var(--text-sm);
 }
 
 .sort:hover {
@@ -104,9 +117,9 @@ progress.critical {
 .process {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     color: var(--fg);
-    font-size: 12px;
+    font-size: var(--text-sm);
 }
 
 .heading {
@@ -114,27 +127,27 @@ progress.critical {
 }
 
 .pid {
-    width: 56px;
+    width: var(--metrics-popup-pid-width);
     color: var(--muted);
 }
 
 .name {
-    width: 120px;
+    width: var(--metrics-popup-name-width);
 }
 
 .cpu {
-    width: 48px;
+    width: var(--metrics-popup-cpu-width);
     text-align: right;
 }
 
 .mem {
-    width: 72px;
+    width: var(--metrics-popup-mem-width);
     text-align: right;
 }
 
 .empty {
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--text-sm);
 }
 
 /* Network and sensor rows: the key on the left, the value on the right. */
@@ -142,12 +155,12 @@ progress.critical {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 12px;
+    gap: var(--space-3);
 }
 
 .key {
     color: var(--accent);
-    font-size: 12px;
+    font-size: var(--text-sm);
 }
 
 .pair .value {
