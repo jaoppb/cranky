@@ -88,7 +88,7 @@ fn test_lua_module_table_reads_name_instance_options_and_class() {
         &module_kind("clock", Some("c2"), &[("fmt", "x")])
     );
     assert_eq!(class_names(&node), ["m"]);
-    let bare = eval_node(r#"return ui.widget({ name = "clock" })"#);
+    let bare = eval_node(r#"return ui.load_module({ name = "clock" })"#);
     assert_eq!(bare.kind(), &module_kind("clock", None, &[]));
 }
 

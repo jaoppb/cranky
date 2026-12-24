@@ -117,7 +117,7 @@ fn test_rhai_every_module_alias_takes_props_a_name_or_a_name_and_class() {
         options: ModuleOptions::default(),
     };
     // `module` is a reserved word in Rhai, so scripts reach that alias only through the others.
-    for alias in ["widget", "load_module", "mod_element"] {
+    for alias in ["load_module", "mod_element"] {
         for (arguments, classes) in [
             (r#"#{ name: "clock", class: "m" }"#, vec!["m"]),
             (r#""clock""#, vec![]),
@@ -132,8 +132,9 @@ fn test_rhai_every_module_alias_takes_props_a_name_or_a_name_and_class() {
 
 #[test]
 fn test_rhai_module_props_keep_instance_and_options() {
-    let node =
-        render_body(r#"ui.widget(#{ name: "clock", instance_id: "c1", options: #{ fmt: "x" } })"#);
+    let node = render_body(
+        r#"ui.load_module(#{ name: "clock", instance_id: "c1", options: #{ fmt: "x" } })"#,
+    );
     let options = std::collections::HashMap::from([(
         "fmt".to_string(),
         DynamicValue::String("x".to_string()),

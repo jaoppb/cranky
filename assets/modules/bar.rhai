@@ -21,17 +21,17 @@ fn refresh() {}
 fn render(monitor) {
     let left_children = [];
     for mod_name in left {
-        left_children.push(ui.widget(mod_name));
+        left_children.push(ui.load_module(mod_name));
     }
 
     let center_children = [];
     for mod_name in center {
-        center_children.push(ui.widget(mod_name));
+        center_children.push(ui.load_module(mod_name));
     }
 
     let right_children = [];
     for mod_name in right {
-        right_children.push(ui.widget(mod_name));
+        right_children.push(ui.load_module(mod_name));
     }
 
     ui.flex(#{

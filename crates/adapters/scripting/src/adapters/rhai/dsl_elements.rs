@@ -38,7 +38,7 @@ fn register_rhai_flex_and_grid(engine: &mut Engine) {
 /// Registers `ui.module` and its aliases, each taking props, a module name, or a name and a
 /// class.
 fn register_rhai_module_aliases(engine: &mut Engine) {
-    for fn_name in ["module", "widget", "load_module", "mod_element"] {
+    for fn_name in ["module", "load_module", "mod_element"] {
         engine.register_fn(fn_name, |_target: rhai::Map, props: rhai::Map| {
             with_type(props, "module")
         });

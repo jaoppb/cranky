@@ -192,7 +192,7 @@ fn render(monitor) {
     };
     if sys.popup.is_open(monitor) {
         node.popup = ui.popup(#{
-            content: ui.widget("metrics_popup", "metrics_popup"),
+            content: ui.load_module("metrics_popup", "metrics_popup"),
             anchor: "bottom"
         });
     }

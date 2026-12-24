@@ -213,7 +213,7 @@ pub(super) fn create_ui_element_table(lua: &Lua) -> mlua::Result<mlua::Table> {
     element_table.set("popup", lua.create_function(popup_element)?)?;
     element_table.set("panel", lua.create_function(panel_element)?)?;
     let module_fn = lua.create_function(module_element)?;
-    set_table_aliases!(element_table, module_fn, "module", "widget", "load_module");
+    set_table_aliases!(element_table, module_fn, "module", "load_module");
     Ok(element_table)
 }
 
