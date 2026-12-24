@@ -26,6 +26,7 @@ Every recipe runs only inside the flake devShell (`nix develop`, or direnv with 
 | Build / run | `just build`, `just release`, `just run`, `just run-release`, `just clean`; `just sccache-stats` shows the hit rate of the compile cache the devShell wraps `rustc` with (`RUSTC_WRAPPER=sccache`, shared by every worktree; CI empties it and keeps `Swatinem/rust-cache`) |
 | Full gate | `just check` (fmt-check, lint, doc-check, arch-check, loc-check, test, deps-check, workflows-check, pkgbuild-check) |
 | Tests | `just test` (= `cargo test --workspace`: unit, architecture and integration), `just test-unit` (no running service needed), `just test-integration [name]` |
+| Golden images | `just golden-update` accepts the built-in modules' new reference images (in Git LFS) and deletes orphans, `just gallery` draws them all into `target/gallery/` (see "Golden images" in `CONTRIBUTING.md`) |
 | Single test | `cargo test <name>` — e.g. `cargo test test_find_module_clock_rhai_format` |
 | Lints | `just lint` (Clippy, `--workspace --all-targets --all-features -- -D warnings`), `just lint-fix` |
 | Docs | `just doc-check` (`cargo doc` with private items, warnings denied) |
@@ -120,6 +121,7 @@ CSS files in `assets/styles/`, embedded like modules and resolved per module —
 - **Unit tests** live inline in `#[cfg(test)] mod tests` next to the code; the `cranky-test-utils` crate (`crates/shared/test-utils`) holds the shared helpers (`block_on`, `TestHome`, `capture_logs`, the pixel assertions), always as a dev-dependency. The fakes of the module runtime's ports (`crates/features/module_runtime/src/test_support/`) are compiled for that crate's own tests and, through its `test-doubles` feature, for the tests of the crates built on it; the feature is enabled only under `[dev-dependencies]`, so a normal build never compiles them, and they follow the production lint rules. New behaviour comes with unit tests.
 - **Intent, not just behaviour:** a test must fail when the logic it covers changes incorrectly.
 - **`crates/app/tests/architecture.rs`** is a structural gate (lint tables, lint exceptions, LOC limits, layer rules, version files), not a behaviour test.
+- **`crates/app/tests/golden/`** draws every built-in module through the render pipeline, with no compositor, against reference images in Git LFS, and holds each Rhai script to the tree of its Lua one. A change to what a module looks like updates its references with `just golden-update`.
 - **`crates/app/tests/integration/`** proves the D-Bus and Wayland adapters against real servers: it starts a private `dbus-daemon` and a headless `sway`, and takes screenshots with `grim`, all provided by the devShell. It never touches your own session bus or compositor.
 - **Coverage:** CI fails a pull request under 80% of lines (`just coverage-check`, `cargo-llvm-cov` 0.9.1).
 

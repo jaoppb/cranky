@@ -11,13 +11,14 @@ This is the procedure: how to set up, file an issue, open a pull request and cut
    nix develop    # or, once: direnv allow
    ```
 
-   The devShell provides everything the gate needs, at the versions `flake.lock` pins: the Rust toolchain from `rust-toolchain.toml` (`stable`, the release `flake.lock` pins), `just`, `lefthook`, `cargo-deny`, `cargo-llvm-cov`, `actionlint`, `shellcheck`, `tools` and `gh`, and `dbus-daemon`, `sway` and `grim` for the integration tests. Nothing else needs installing.
+   The devShell provides everything the gate needs, at the versions `flake.lock` pins: the Rust toolchain from `rust-toolchain.toml` (`stable`, the release `flake.lock` pins), `just`, `lefthook`, `cargo-deny`, `cargo-llvm-cov`, `actionlint`, `shellcheck`, `git-lfs`, `tools` and `gh`, and `dbus-daemon`, `sway` and `grim` for the integration tests. Nothing else needs installing.
 
    Every `just` recipe refuses to run outside the devShell (see "Commands" in `AGENTS.md`). From outside, run `nix develop -c just <recipe>`.
-3. Install the git hooks:
+3. Install the git hooks, and turn on Git LFS for the clone (the golden images are stored in it):
 
    ```bash
    just setup
+   git lfs pull    # fetches the images if the clone was made without git-lfs
    ```
 
 4. Check that everything works with `just check`.
@@ -31,6 +32,16 @@ To see a change to a module or style without rebuilding, start the bar with `jus
 ## Before you push
 
 Run the gate that "Issues, branches and commits" in `AGENTS.md` describes: `just check`, plus the extra recipes it names for your kind of change.
+
+## Golden images
+
+`just check` draws every built-in module under the cases of `crates/app/tests/golden/matrix.rs`, with fake signals and the pinned font and no compositor, and compares each image with its reference under `crates/app/tests/golden/references/`. It also checks that each Rhai script renders the same tree as its Lua one.
+
+- **A mismatch** fails with the module, the case, how many pixels differ and where, and writes the actual and diff images under `target/golden/`.
+- **To accept a deliberate change**, run `just golden-update`, which also deletes the references no case owns, look at the images it changed, and commit them with the change that caused them. Nothing updates them on its own.
+- **To see everything at once**, run `just gallery` and open `target/gallery/sheet.png` or `target/gallery/index.html`.
+- **Git LFS:** the references are in LFS (`.gitattributes`). `just setup` turns on its filters for your clone, and lefthook's hooks upload the objects when you push. A test that finds a pointer where an image should be tells you to run `git lfs install --local` and `git lfs pull`. A fork needs LFS storage of its own to push new references.
+- **The cases are fixed:** adding or dropping one needs the maintainer.
 
 ## Filing an issue
 
