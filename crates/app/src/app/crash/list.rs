@@ -2,8 +2,8 @@
 
 use cranky_primitives::ModuleId;
 use std::path::PathBuf;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, TryLockError};
 
 /// How many panics of a process each get a report attempt and a list entry.
 pub(super) const LIMIT: usize = 5;
@@ -55,17 +55,20 @@ impl CrashEntry {
     }
 }
 
-/// The panics handled so far and the entries of the first [`LIMIT`] of them.
+/// The panics handled so far, the entries of the first [`LIMIT`] of them and how many of those
+/// entries were dropped because the list was busy.
 #[derive(Debug)]
-pub(super) struct CrashList {
+pub(in crate::app) struct CrashList {
     handled: AtomicUsize,
+    dropped: AtomicUsize,
     entries: Mutex<Vec<CrashEntry>>,
 }
 
 impl CrashList {
-    pub(super) const fn new() -> Self {
+    pub(in crate::app) const fn new() -> Self {
         Self {
             handled: AtomicUsize::new(0),
+            dropped: AtomicUsize::new(0),
             entries: Mutex::new(Vec::new()),
         }
     }
@@ -79,10 +82,15 @@ impl CrashList {
         (number <= LIMIT).then_some(number)
     }
 
-    /// Adds `entry`; skipped when the list is busy or poisoned, since the hook never waits.
-    pub(super) fn record(&self, entry: CrashEntry) {
-        if let Ok(mut entries) = self.entries.try_lock() {
-            entries.push(entry);
+    /// Adds `entry`; skipped when the list is busy or poisoned, since the hook never waits. An
+    /// entry dropped by a busy list is counted.
+    pub(in crate::app) fn record(&self, entry: CrashEntry) {
+        match self.entries.try_lock() {
+            Ok(mut entries) => entries.push(entry),
+            Err(TryLockError::WouldBlock) => {
+                self.dropped.fetch_add(1, Ordering::Relaxed);
+            }
+            Err(TryLockError::Poisoned(_)) => {}
         }
     }
 
@@ -102,7 +110,7 @@ impl CrashList {
 
     /// What the log says about the report of the panic of module `id`: the path, or
     /// `no report written: <reason>`. The entry is taken, so a second ask finds none.
-    pub(super) fn note_for(&self, id: ModuleId) -> String {
+    pub(in crate::app) fn note_for(&self, id: ModuleId) -> String {
         match self.take(id).map(|entry| entry.outcome) {
             Some(CrashOutcome::Written(path)) => path.display().to_string(),
             Some(CrashOutcome::NotWritten(reason)) => format!("no report written: {reason}"),
@@ -110,10 +118,13 @@ impl CrashList {
         }
     }
 
-    /// Why there is no entry: the limit was passed, or the list was busy or never had one.
+    /// Why there is no entry: the limit was passed, a busy list dropped one (of whichever
+    /// module), or none was recorded.
     fn missing_reason(&self) -> &'static str {
         if self.handled.load(Ordering::Relaxed) > LIMIT {
             LIMIT_REACHED
+        } else if self.dropped.load(Ordering::Relaxed) > 0 {
+            "the crash list was busy"
         } else {
             "no entry recorded"
         }
@@ -221,6 +232,26 @@ mod tests {
 
         drop(held);
         assert_eq!(list.entries().len(), 0);
+        assert_eq!(
+            list.note_for(ModuleId::new(1)),
+            "no report written: the crash list was busy"
+        );
+    }
+
+    #[test]
+    fn test_the_limit_is_named_over_a_dropped_entry() {
+        let list = CrashList::new();
+        let held = list.entries.lock().unwrap();
+        list.record(entry(1, written("/state/a.txt")));
+        drop(held);
+        for _ in 0..6 {
+            let _ = list.admit();
+        }
+
+        assert_eq!(
+            list.note_for(ModuleId::new(1)),
+            "no report written: limit of 5 reached"
+        );
     }
 
     #[test]

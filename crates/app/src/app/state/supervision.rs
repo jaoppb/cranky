@@ -2,7 +2,6 @@
 //! and a reload brings it back. Nothing restarts it.
 
 use super::CrankyApp;
-use crate::app::crash::take_crash_note;
 use cranky_module_runtime::domain::stats::StatsKey;
 use cranky_module_runtime::ports::ModulePanic;
 use cranky_primitives::{ModuleKey, ModuleName, ModuleSite};
@@ -35,7 +34,8 @@ impl<
         let Some(key) = self.registry.module_keys().remove(&panic.id()) else {
             return;
         };
-        log_module_panicked(&key, panic.message(), &take_crash_note(panic.id()));
+        let report = self.crashes.note_for(panic.id());
+        log_module_panicked(&key, panic.message(), &report);
         self.dead.insert(StatsKey::from(&key));
         let site = ModuleSite::new(self.registry.parent_of(panic.id()), key);
         self.record_module_error(site, format!("panicked: {}", panic.message()));

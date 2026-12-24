@@ -6,7 +6,6 @@
 use super::list::{CrashEntry, CrashList, CrashOutcome, LIMIT_REACHED};
 use super::report::{CrashReport, ReportName, write_crash_report};
 use cranky_module_runtime::domain::{CurrentModule, current_module};
-use cranky_primitives::ModuleId;
 use std::io::Write as _;
 use std::panic::PanicHookInfo;
 use std::path::PathBuf;
@@ -42,15 +41,9 @@ pub fn crash_entries() -> Vec<CrashEntry> {
     LIST.entries()
 }
 
-/// What the log says about the report of the panic of module `id`, taking its entry.
-pub(in crate::app) fn take_crash_note(id: ModuleId) -> String {
-    LIST.note_for(id)
-}
-
-/// Puts `entry` in the list as the hook would, for the tests of what reads it.
-#[cfg(test)]
-pub(in crate::app) fn record_crash_entry(entry: CrashEntry) {
-    LIST.record(entry);
+/// The list the hook records into, for the app that reads it.
+pub(in crate::app) const fn process_crash_list() -> &'static CrashList {
+    &LIST
 }
 
 /// Writes the report of the panic `info`, says what became of it on stderr and lists it.
