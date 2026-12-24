@@ -1,11 +1,11 @@
 .container {
-    gap: 6px;
+    gap: var(--space-1);
     align-items: center;
 }
 
 text {
     color: var(--fg);
-    font-size: 14px;
+    font-size: var(--text-md);
 }
 
 .icon {
@@ -14,8 +14,8 @@ text {
 
 .button {
     color: var(--accent);
-    font-size: 16px;
-    padding: 0px 6px;
+    font-size: var(--text-lg);
+    padding: 0 var(--space-1);
 }
 
 .button:hover {
@@ -29,5 +29,5 @@ text {
 
 .tooltip {
     flex-direction: column;
-    gap: 2px;
+    gap: var(--space-1);
 }
