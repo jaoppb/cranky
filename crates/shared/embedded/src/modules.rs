@@ -6,224 +6,224 @@ const MODULES: &[(&str, &str)] = &[
         "bar.lua",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/bar.lua"
+            "/../../../assets/modules/bar.lua"
         )),
     ),
     (
         "bar.rhai",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/bar.rhai"
+            "/../../../assets/modules/bar.rhai"
         )),
     ),
     (
         "clock.lua",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/clock.lua"
+            "/../../../assets/modules/clock.lua"
         )),
     ),
     (
         "clock.rhai",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/clock.rhai"
+            "/../../../assets/modules/clock.rhai"
         )),
     ),
     (
         "calendar.lua",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/calendar.lua"
+            "/../../../assets/modules/calendar.lua"
         )),
     ),
     (
         "calendar.rhai",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/calendar.rhai"
+            "/../../../assets/modules/calendar.rhai"
         )),
     ),
     (
         "workspace.lua",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/workspace.lua"
+            "/../../../assets/modules/workspace.lua"
         )),
     ),
     (
         "workspace.rhai",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/workspace.rhai"
+            "/../../../assets/modules/workspace.rhai"
         )),
     ),
     (
         "systray.lua",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/systray.lua"
+            "/../../../assets/modules/systray.lua"
         )),
     ),
     (
         "systray.rhai",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/systray.rhai"
+            "/../../../assets/modules/systray.rhai"
         )),
     ),
     (
         "metrics.lua",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/metrics.lua"
+            "/../../../assets/modules/metrics.lua"
         )),
     ),
     (
         "metrics.rhai",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/metrics.rhai"
+            "/../../../assets/modules/metrics.rhai"
         )),
     ),
     (
         "battery.lua",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/battery.lua"
+            "/../../../assets/modules/battery.lua"
         )),
     ),
     (
         "battery.rhai",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/battery.rhai"
+            "/../../../assets/modules/battery.rhai"
         )),
     ),
     (
         "brightness.lua",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/brightness.lua"
+            "/../../../assets/modules/brightness.lua"
         )),
     ),
     (
         "brightness.rhai",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/brightness.rhai"
+            "/../../../assets/modules/brightness.rhai"
         )),
     ),
     (
         "metrics_popup.lua",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/metrics_popup.lua"
+            "/../../../assets/modules/metrics_popup.lua"
         )),
     ),
     (
         "metrics_popup.rhai",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/metrics_popup.rhai"
+            "/../../../assets/modules/metrics_popup.rhai"
         )),
     ),
     (
         "metrics_card.lua",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/metrics_card.lua"
+            "/../../../assets/modules/metrics_card.lua"
         )),
     ),
     (
         "metrics_card.rhai",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/metrics_card.rhai"
+            "/../../../assets/modules/metrics_card.rhai"
         )),
     ),
     (
         "mpris_popup.lua",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/mpris_popup.lua"
+            "/../../../assets/modules/mpris_popup.lua"
         )),
     ),
     (
         "mpris_popup.rhai",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/mpris_popup.rhai"
+            "/../../../assets/modules/mpris_popup.rhai"
         )),
     ),
     (
         "mpris_card.lua",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/mpris_card.lua"
+            "/../../../assets/modules/mpris_card.lua"
         )),
     ),
     (
         "mpris_card.rhai",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/mpris_card.rhai"
+            "/../../../assets/modules/mpris_card.rhai"
         )),
     ),
     (
         "mpris.lua",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/mpris.lua"
+            "/../../../assets/modules/mpris.lua"
         )),
     ),
     (
         "mpris.rhai",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/mpris.rhai"
+            "/../../../assets/modules/mpris.rhai"
         )),
     ),
     (
         "volume.lua",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/volume.lua"
+            "/../../../assets/modules/volume.lua"
         )),
     ),
     (
         "volume.rhai",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/volume.rhai"
+            "/../../../assets/modules/volume.rhai"
         )),
     ),
     (
         "drawer_toggle.lua",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/drawer_toggle.lua"
+            "/../../../assets/modules/drawer_toggle.lua"
         )),
     ),
     (
         "drawer_toggle.rhai",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/drawer_toggle.rhai"
+            "/../../../assets/modules/drawer_toggle.rhai"
         )),
     ),
     (
         "quick_actions.lua",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/quick_actions.lua"
+            "/../../../assets/modules/quick_actions.lua"
         )),
     ),
     (
         "quick_actions.rhai",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/quick_actions.rhai"
+            "/../../../assets/modules/quick_actions.rhai"
         )),
     ),
 ];

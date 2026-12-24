@@ -194,7 +194,7 @@ fn test_a_module_the_user_wrote_is_not_a_builtin() {
 fn test_an_engine_without_the_module_lists_that_engines_names() {
     let home = TestHome::new("eject-engine-names");
     let assets = home.assets_path();
-    write(&assets.join("widgets/lua-only.lua"), "-- lua");
+    write(&assets.join("modules/lua-only.lua"), "-- lua");
     let assets = assets.to_str().unwrap();
 
     let lua = eject(
@@ -222,7 +222,7 @@ fn test_an_engine_without_the_module_lists_that_engines_names() {
 fn test_the_copy_is_the_one_the_assets_dir_holds_before_the_binary() {
     let home = TestHome::new("eject-assets");
     let assets = home.assets_path();
-    write(&assets.join("widgets/clock.lua"), "-- from assets");
+    write(&assets.join("modules/clock.lua"), "-- from assets");
     write(&assets.join("styles/clock.css"), "/* from assets */");
 
     eject(
@@ -292,7 +292,7 @@ fn test_the_same_name_given_twice_is_written_once() {
 #[test]
 fn test_a_module_without_a_style_sheet_fails_with_style_and_writes_nothing() {
     let home = TestHome::new("eject-no-style");
-    write(&home.assets_path().join("widgets/solo.lua"), "-- solo");
+    write(&home.assets_path().join("modules/solo.lua"), "-- solo");
     let assets = home.assets_path();
     let args = ["--assets-dir", assets.to_str().unwrap()];
 
@@ -375,7 +375,7 @@ fn test_a_file_that_cannot_be_written_names_its_path() {
 #[test]
 fn test_a_listed_builtin_that_cannot_be_read_is_an_error_not_a_silent_skip() {
     let home = TestHome::new("eject-unreadable");
-    std::fs::create_dir_all(home.assets_path().join("widgets/odd.lua")).unwrap();
+    std::fs::create_dir_all(home.assets_path().join("modules/odd.lua")).unwrap();
     std::fs::create_dir_all(home.assets_path().join("styles/odd.css")).unwrap();
     let assets = home.assets_path();
     let assets = assets.to_str().unwrap();

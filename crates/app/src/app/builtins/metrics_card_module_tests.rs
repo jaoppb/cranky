@@ -1,4 +1,4 @@
-//! Tests of the built-in `metrics_card` widget, each one run against both the Lua and the Rhai
+//! Tests of the built-in `metrics_card` module, each one run against both the Lua and the Rhai
 //! script so the two stay mirrored.
 
 use super::tests::{collect_texts, get_test_env, init_builtin, render_on};

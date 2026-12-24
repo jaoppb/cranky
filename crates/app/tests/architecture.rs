@@ -253,7 +253,7 @@ fn no_source_file_suppresses_a_lint() {
     );
 }
 
-/// Builtin widgets and styles are loaded from the binary, so nothing in the sources names the
+/// Builtin modules and styles are loaded from the binary, so nothing in the sources names the
 /// folder older versions deployed them to.
 #[test]
 fn no_source_file_names_the_old_deployment_folder() {

@@ -168,7 +168,7 @@ fn style_group() -> ClapCommand {
 fn lib_group() -> ClapCommand {
     group(
         LIB,
-        "Commands for the script libraries that widgets require or import",
+        "Commands for the script libraries that modules require or import",
         [
             json_command(LIST, "Lists every library and where it loads from"),
             lib_command(),
@@ -275,8 +275,8 @@ fn assets_dir_arg() -> Arg {
         .global(true)
         .value_parser(OsStringValueParser::new().map(PathBuf::from))
         .help(
-            "Read the builtin widgets and styles from DIR, which must exist and is laid out \
-             like the repository's assets/ (widgets/, lib/ and styles/), and watch it. A user override \
+            "Read the builtin modules and styles from DIR, which must exist and is laid out \
+             like the repository's assets/ (modules/, lib/ and styles/), and watch it. A user override \
              still wins and a file missing from DIR comes from the binary. Default: unset, \
              everything comes from the binary",
         )
@@ -378,12 +378,23 @@ impl Cli {
         inspect::render(self, env, inspect)
     }
 
-    /// Like [`Self::apply`], but an `--assets-dir` that is not a directory is left out instead of
-    /// being an error, which is what the loaders do with it.
+    /// Like [`Self::apply`], but an `--assets-dir` that cannot be used is left out instead of
+    /// being an error; [`Self::assets_dir_warning`] says when it has to be told.
     fn apply_lenient(&self, env: AppEnvironment) -> Result<AppEnvironment, CliError> {
         let assets =
             given_path(self.assets_dir.as_ref())?.and_then(|path| AssetsDir::open(path).ok());
         self.apply_with(env, assets)
+    }
+
+    /// The stderr line of a command that goes on without an `--assets-dir` that still has the old
+    /// `widgets/` folder; none for any other directory.
+    pub(super) fn assets_dir_warning(&self) -> Option<String> {
+        match self.assets_dir() {
+            Err(CliError::AssetsDir(error @ AssetsDirError::LeftoverWidgets(_))) => {
+                Some(format!("warning: {error}; ignoring the directory\n"))
+            }
+            _ => None,
+        }
     }
 
     /// What to print for `eject`, once its files are written, against the environment `env`

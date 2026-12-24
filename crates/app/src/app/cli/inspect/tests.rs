@@ -52,7 +52,7 @@ fn test_a_user_override_shadows_the_builtin_in_the_module_list() {
 fn test_the_module_list_reports_each_origin_and_user_only_modules() {
     let home = TestHome::new("inspect-origins");
     let assets = home.assets_path();
-    write(&assets.join("widgets/extra.lua"), "-- assets");
+    write(&assets.join("modules/extra.lua"), "-- assets");
     write(
         &home.config_dir().as_path().join("modules/mine.lua"),
         "-- user",
@@ -68,7 +68,7 @@ fn test_the_module_list_reports_each_origin_and_user_only_modules() {
     assert_eq!(entry(&document, "modules", "extra")["origin"], "assets_dir");
     assert_eq!(
         entry(&document, "modules", "extra")["path"],
-        assets.join("widgets/extra.lua").to_str().unwrap()
+        assets.join("modules/extra.lua").to_str().unwrap()
     );
     assert_eq!(entry(&document, "modules", "mine")["origin"], "user");
     assert_eq!(entry(&document, "modules", "clock")["origin"], "embedded");
@@ -337,7 +337,7 @@ fn write_config(home: &TestHome, text: &str) {
 /// A home where `clock` is a Rhai script of the user and a Lua one of the assets directory.
 fn clock_in_two_places(home: &TestHome) -> String {
     let assets = home.assets_path();
-    write(&assets.join("widgets/clock.lua"), "-- assets");
+    write(&assets.join("modules/clock.lua"), "-- assets");
     write(
         &home.config_dir().as_path().join("modules/clock.rhai"),
         "// mine",

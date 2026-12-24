@@ -6,6 +6,15 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+### Changed
+
+- Every script is now called a module, not a widget: the built-in scripts live in `assets/modules/`, and `docs/widgets.md` is now `docs/modules.md` (#546).
+- **Breaking:** `--assets-dir` / `CRANKY_ASSETS_DIR` reads `modules/`, no longer `widgets/`, with no fallback: rename the folder. A directory with `widgets/` and no `modules/` stops the start with an error, and `cranky module list`, `style list`, `lib list` and `config paths` warn about it on stderr and ignore the whole directory (#546).
+
+### Removed
+
+- **Breaking:** the `ui.widget` alias of `ui.module`, in Lua and Rhai. A Lua script calls `ui.module`, a Rhai script (where `module` is a reserved word) `ui.load_module` (#546).
+
 ### Fixed
 
 - cranky no longer exits on `wrong configure serial` when a bar is hidden and shown again before it has read what the compositor sent in between (#528).

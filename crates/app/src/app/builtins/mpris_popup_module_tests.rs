@@ -1,4 +1,4 @@
-//! Tests of the `mpris_popup` widget: its four rows, the controls they send and how a row the
+//! Tests of the `mpris_popup` module: its four rows, the controls they send and how a row the
 //! player cannot do is drawn, each run against both the Lua and the Rhai script so the two stay
 //! mirrored.
 

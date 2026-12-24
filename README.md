@@ -75,7 +75,7 @@ Cranky looks for its configuration file at `config.toml` in its config directory
 | Option | Variable | Meaning |
 | --- | --- | --- |
 | `--config <path>` | `CRANKY_CONFIG` | The configuration file. The flag wins over the variable, the variable over `config.toml` in the config directory, and that over the default bundled in the binary. A path you name must exist: a missing file stops the start instead of falling back to the bundled default. A relative path is read from the directory you start `cranky` in, and an empty value counts as not given. Only the file changes: `modules/`, `lib/` and `styles/` still come from the config directory, and the file is watched for edits wherever it is. |
-| `--assets-dir <dir>` | `CRANKY_ASSETS_DIR` | Reads the builtin widgets and styles from `<dir>`, laid out like this repository's [`assets/`](assets) (`widgets/`, `lib/` and `styles/`), instead of from the binary, and reloads them when a file in it changes. The flag wins over the variable. The directory must exist, and a missing `widgets/`, `lib/` or `styles/` inside it is fine. A relative path is read from the directory you start `cranky` in, and an empty value counts as not given. Without it, the builtins come from the binary. |
+| `--assets-dir <dir>` | `CRANKY_ASSETS_DIR` | Reads the builtin modules and styles from `<dir>`, laid out like this repository's [`assets/`](assets) (`modules/`, `lib/` and `styles/`), instead of from the binary, and reloads them when a file in it changes. The flag wins over the variable. The directory must exist, and a missing `modules/`, `lib/` or `styles/` inside it is fine. A relative path is read from the directory you start `cranky` in, and an empty value counts as not given. Without it, the builtins come from the binary. |
 | `--instance <name>` | `CRANKY_INSTANCE` | The name of this bar, made of letters, digits, `.`, `_` and `-`; anything else, and `.` or `..` alone, is a usage error (exit code 2). Default: `default`, whatever the session. It names the control socket, and only one bar can run under a name: see [Controlling a running bar](#controlling-a-running-bar). |
 
 #### Seeing what is loaded
@@ -150,7 +150,7 @@ step = 5
 show_percentage = true
 ```
 
-Every option a built-in widget reads, with its default, signals and functions, is in [`docs/widgets.md`](docs/widgets.md).
+Every option a built-in module reads, with its default, signals and functions, is in [`docs/modules.md`](docs/modules.md).
 
 ### Bars
 
@@ -251,7 +251,7 @@ function render(monitor)
 end
 ```
 
-The modules in [`assets/widgets/`](assets/widgets) show the rest of the API: `ui` (`flex`, `grid`, `text`, `progress`, `rect`, `image`, `module`, `popup`, `panel` and the click actions), `signals`, `config` and `sys`. Classes are scoped to the module, so `.label` in `hello.css` styles only `hello`. To share code or a style sheet between widgets, see "Sharing code between widgets" in [`docs/widgets.md`](docs/widgets.md).
+The modules in [`assets/modules/`](assets/modules) show the rest of the API: `ui` (`flex`, `grid`, `text`, `progress`, `rect`, `image`, `module`, `popup`, `panel` and the click actions), `signals`, `config` and `sys`. Classes are scoped to the module, so `.label` in `hello.css` styles only `hello`. To share code or a style sheet between modules, see "Sharing code between modules" in [`docs/modules.md`](docs/modules.md).
 
 ## 🧪 Development
 

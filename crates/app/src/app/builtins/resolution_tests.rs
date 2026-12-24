@@ -25,10 +25,10 @@ fn rhai_text(text: &str) -> String {
 fn home_with_copies(label: &str) -> TestHome {
     let home = TestHome::new(label);
     let user = home.config_dir().as_path().join("modules");
-    let widgets = home.assets_path().join("widgets");
+    let modules = home.assets_path().join("modules");
     write(&user, "clock.rhai", &rhai_text("user-rhai"));
-    write(&widgets, "clock.lua", &lua_text("assets-lua"));
-    write(&widgets, "clock.rhai", &rhai_text("assets-rhai"));
+    write(&modules, "clock.lua", &lua_text("assets-lua"));
+    write(&modules, "clock.rhai", &rhai_text("assets-rhai"));
     home
 }
 

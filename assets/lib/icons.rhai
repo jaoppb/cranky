@@ -1,4 +1,4 @@
-// The glyphs the built-in widgets draw for a volume and for a backlight.
+// The glyphs the built-in modules draw for a volume and for a backlight.
 
 // The glyph of `device`, "sink" or "source", at `level` percent, or its muted one. A microphone
 // has one glyph at any level.

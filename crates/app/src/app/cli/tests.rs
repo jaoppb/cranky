@@ -420,6 +420,20 @@ fn test_apply_lenient_drops_an_assets_dir_that_apply_rejects() {
 }
 
 #[test]
+fn test_only_a_leftover_widgets_folder_is_warned_about_and_dropped() {
+    let home = cranky_test_utils::TestHome::new("cli_leftover");
+    let cli = parse(&["--assets-dir", home.path().to_str().unwrap()]);
+    assert_eq!(cli.assets_dir_warning(), None);
+
+    std::fs::create_dir_all(home.path().join("widgets")).unwrap();
+
+    assert!(cli.assets_dir_warning().unwrap().contains("widgets/"));
+    assert!(cli.apply(home.fresh_env()).is_err());
+    let env = cli.apply_lenient(home.fresh_env()).unwrap();
+    assert!(env.assets_dir().is_none());
+}
+
+#[test]
 fn test_module_eject_parses_every_option() {
     let module = parse(&[
         "module",

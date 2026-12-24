@@ -1,4 +1,4 @@
-//! Tests of the built-in `drawer_toggle` widget, each one run against both the Lua and the Rhai
+//! Tests of the built-in `drawer_toggle` module, each one run against both the Lua and the Rhai
 //! script.
 
 use super::tests::{collect_texts, find_builtin, get_test_env, render_on};
@@ -39,9 +39,9 @@ fn module_config(engine: &str, options: &[(&str, &str)]) -> ModuleConfig {
     .with_engine(EngineSelection::Explicit(EngineId::new(engine)))
 }
 
-/// The widget of `engine` initialised with `options` under [`config`], and the warnings its
+/// The module of `engine` initialised with `options` under [`config`], and the warnings its
 /// `init` logged.
-fn widget(engine: &str, options: &[(&str, &str)]) -> (Box<dyn AnyModulePort>, String) {
+fn build_module(engine: &str, options: &[(&str, &str)]) -> (Box<dyn AnyModulePort>, String) {
     let (config, module_config) = (config(), module_config(engine, options));
     let env = get_test_env();
     let mut module = find_builtin(&env, "drawer_toggle", engine);
@@ -85,7 +85,7 @@ fn toggle_of(bar: &str) -> UiAction {
 #[test]
 fn test_the_button_toggles_the_drawer_bar_by_default() {
     for engine in ENGINES {
-        let (mut module, logs) = widget(engine, &[]);
+        let (mut module, logs) = build_module(engine, &[]);
         let tree = rendered(module.as_mut(), ("drawer", Visibility::Hidden));
         assert_eq!(toggled(&tree), Some(toggle_of("drawer")), "{engine}");
         assert_eq!(texts(&tree), ["󰒓"], "{engine}");
@@ -97,7 +97,7 @@ fn test_the_button_toggles_the_drawer_bar_by_default() {
 #[test]
 fn test_the_options_name_the_bar_and_the_icon() {
     for engine in ENGINES {
-        let (mut module, _) = widget(engine, &[("bar", "side"), ("icon", "S")]);
+        let (mut module, _) = build_module(engine, &[("bar", "side"), ("icon", "S")]);
         let tree = rendered(module.as_mut(), ("side", Visibility::Shown));
         assert_eq!(toggled(&tree), Some(toggle_of("side")), "{engine}");
         assert_eq!(texts(&tree), ["S"], "{engine}");
@@ -108,7 +108,7 @@ fn test_the_options_name_the_bar_and_the_icon() {
 #[test]
 fn test_the_pressed_state_follows_only_its_own_bar() {
     for engine in ENGINES {
-        let (mut module, _) = widget(engine, &[]);
+        let (mut module, _) = build_module(engine, &[]);
         let other = rendered(module.as_mut(), ("side", Visibility::Shown));
         assert!(!classes(&other).contains("pressed"), "{engine}");
         let own = rendered(module.as_mut(), ("drawer", Visibility::Shown));
@@ -121,7 +121,7 @@ fn test_the_pressed_state_follows_only_its_own_bar() {
 #[test]
 fn test_a_bar_that_is_not_configured_warns_once_and_renders_nothing() {
     for engine in ENGINES {
-        let (mut module, logs) = widget(engine, &[("bar", "nope")]);
+        let (mut module, logs) = build_module(engine, &[("bar", "nope")]);
         let tree = rendered(module.as_mut(), ("drawer", Visibility::Shown));
         assert!(tree.children().is_empty(), "{engine}");
         assert!(tree.on_click().is_none(), "{engine}");

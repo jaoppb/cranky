@@ -63,7 +63,7 @@ fn on_popup_dismiss(ctx) {
 fn with_popup(ui, is_open, node, bus_name) {
     if is_open {
         node.popup = ui.popup(#{
-            content: ui.widget(#{
+            content: ui.load_module(#{
                 name: "mpris_popup",
                 class: "mpris_popup",
                 instance_id: bus_name,

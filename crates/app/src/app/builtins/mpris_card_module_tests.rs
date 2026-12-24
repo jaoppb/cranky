@@ -1,4 +1,4 @@
-//! Tests of the `mpris_card` widget: what it shows of a player, which player it picks, when it
+//! Tests of the `mpris_card` module: what it shows of a player, which player it picks, when it
 //! polls the position and what its slider sends, each run against both the Lua and the Rhai
 //! script so the two stay mirrored.
 

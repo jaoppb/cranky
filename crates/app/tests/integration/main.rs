@@ -20,7 +20,7 @@
 //! - [`client`]: a second window that takes keyboard focus, so the bar loses it, and records the
 //!   keys it receives.
 //!
-//! There is no Hyprland in the sandbox, so the workspace widget has no data and `focused` rules
+//! There is no Hyprland in the sandbox, so the workspace module has no data and `focused` rules
 //! cannot be driven here; both stay unit-tested with fakes.
 
 pub mod app;

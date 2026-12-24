@@ -53,55 +53,55 @@ fn test_rhai_call_function_optional_not_found() {
     );
 }
 
-/// The name and source of every built-in Rhai widget.
+/// The name and source of every built-in Rhai module.
 const BUILTINS: [(&str, &str); 7] = [
     (
         "clock",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/clock.rhai"
+            "/../../../assets/modules/clock.rhai"
         )),
     ),
     (
         "calendar",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/calendar.rhai"
+            "/../../../assets/modules/calendar.rhai"
         )),
     ),
     (
         "workspace",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/workspace.rhai"
+            "/../../../assets/modules/workspace.rhai"
         )),
     ),
     (
         "systray",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/systray.rhai"
+            "/../../../assets/modules/systray.rhai"
         )),
     ),
     (
         "metrics",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/metrics.rhai"
+            "/../../../assets/modules/metrics.rhai"
         )),
     ),
     (
         "mpris",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/mpris.rhai"
+            "/../../../assets/modules/mpris.rhai"
         )),
     ),
     (
         "bar",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/widgets/bar.rhai"
+            "/../../../assets/modules/bar.rhai"
         )),
     ),
 ];

@@ -1,7 +1,7 @@
 //! The full app and the input and clients around it: the real `cranky` on the sandbox's sway,
 //! with the script module of a configuration a case wrote, clicked, and made to lose focus.
 //!
-//! Hyprland is not in the sandbox, so what needs it (the workspace widget, `focused` rules) stays
+//! Hyprland is not in the sandbox, so what needs it (the workspace module, `focused` rules) stays
 //! unit-tested with fakes.
 
 mod bars;

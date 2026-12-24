@@ -1,4 +1,4 @@
--- The state of a widget with no data yet.
+-- The state of a module with no data yet.
 local function empty_state()
 	return {
 		cpu = 0.0,
@@ -89,7 +89,7 @@ local function is_enabled(metric_name, global_mode)
 	return true
 end
 
-local function usage_widget(label, mode, used, total)
+local function usage_reading(label, mode, used, total)
 	if mode == "absolute" then
 		return { type = "text", label = label, text = sys.format.bytes(used) }
 	end
@@ -100,10 +100,10 @@ local function usage_widget(label, mode, used, total)
 	return { type = "bar", label = label, value = percent, max = 100 }
 end
 
-local function get_widgets()
-	local widgets = {}
+local function get_readings()
+	local readings = {}
 	if not state.config then
-		return widgets
+		return readings
 	end
 
 	if is_enabled("cpu", state.config.cpu) then
@@ -111,25 +111,25 @@ local function get_widgets()
 		if state.config.cpu == "percentage_nproc" then
 			max = 100 * math.max(1, state.cores)
 		end
-		table.insert(widgets, { type = "bar", label = "CPU", value = state.cpu, max = max })
+		table.insert(readings, { type = "bar", label = "CPU", value = state.cpu, max = max })
 	end
 
 	if is_enabled("memory", state.config.memory) then
-		table.insert(widgets, usage_widget("RAM", state.config.memory, state.ram_used, state.ram_total))
+		table.insert(readings, usage_reading("RAM", state.config.memory, state.ram_used, state.ram_total))
 	end
 
 	if is_enabled("swap", state.config.swap) and state.swap_total > 0 then
-		table.insert(widgets, usage_widget("SWP", state.config.swap, state.swap_used, state.swap_total))
+		table.insert(readings, usage_reading("SWP", state.config.swap, state.swap_used, state.swap_total))
 	end
 
 	local d = find_disk(state.disks, state.config.disk_mount or "/")
 	if state.config.disk and is_enabled("disk", state.config.disk) and d then
-		table.insert(widgets, usage_widget("DSK", state.config.disk, d.used_bytes, d.total_bytes))
+		table.insert(readings, usage_reading("DSK", state.config.disk, d.used_bytes, d.total_bytes))
 	end
 
 	if state.config.network and is_enabled("network", state.config.network) then
 		table.insert(
-			widgets,
+			readings,
 			{
 				type = "text",
 				label = "NET",
@@ -141,10 +141,10 @@ local function get_widgets()
 	if state.config.temperature and is_enabled("temperature", state.config.temperature) then
 		local unit = state.config.temperature == "celsius" and "°C" or "°F"
 		local value = state.temp and sys.format.number(state.temp, 1) or "--"
-		table.insert(widgets, { type = "text", label = "TMP", text = value .. unit })
+		table.insert(readings, { type = "text", label = "TMP", text = value .. unit })
 	end
 
-	return widgets
+	return readings
 end
 
 function render(monitor)
@@ -152,19 +152,19 @@ function render(monitor)
 		return ui.flex({ class = "container" })
 	end
 
-	local widgets = get_widgets()
-	if #widgets == 0 then
+	local readings = get_readings()
+	if #readings == 0 then
 		return ui.flex({ class = "container" })
 	end
 
 	local children = {}
 	local orientation = bar.orientation == "vertical" and "vertical" or "horizontal"
 
-	for i, w in ipairs(widgets) do
-		local widget_children = {}
+	for i, w in ipairs(readings) do
+		local reading_children = {}
 
 		table.insert(
-			widget_children,
+			reading_children,
 			ui.text({
 				class = "label",
 				text = w.label,
@@ -174,7 +174,7 @@ function render(monitor)
 		if w.type == "bar" then
 			local percent = math.min(100, math.max(0, w.value / w.max * 100))
 			table.insert(
-				widget_children,
+				reading_children,
 				ui.progress({
 					class = get_progress_class(percent),
 					value = percent / 100.0,
@@ -183,7 +183,7 @@ function render(monitor)
 			)
 		elseif w.type == "text" then
 			table.insert(
-				widget_children,
+				reading_children,
 				ui.text({
 					class = "value",
 					text = w.text,
@@ -195,7 +195,7 @@ function render(monitor)
 			children,
 			ui.flex({
 				class = "item",
-				children = widget_children,
+				children = reading_children,
 			})
 		)
 	end

@@ -186,7 +186,7 @@ pub(super) fn parse_common_props(lua: &Lua, table: &mlua::Table) -> mlua::Result
     };
     let popup = parse_popup_spec(lua, table.get::<Option<mlua::Value>>("popup")?)?;
     let panel = parse_panel_spec(lua, table.get::<Option<mlua::Value>>("panel")?)?;
-    // Reconciliation identity, distinct from `id` (a CSS selector). A widget
+    // Reconciliation identity, distinct from `id` (a CSS selector). A module
     // rendering a variable-length list sets this so the layout and vdom
     // reconcilers can track a child across insertions/removals instead of by
     // position — see `NodeKey` for the "all siblings keyed, or none" policy.

@@ -17,8 +17,8 @@ fn user_dir(home: &TestHome) -> std::path::PathBuf {
     home.config_dir().as_path().join("modules")
 }
 
-fn widgets_dir(home: &TestHome) -> std::path::PathBuf {
-    home.assets_path().join("widgets")
+fn modules_dir(home: &TestHome) -> std::path::PathBuf {
+    home.assets_path().join("modules")
 }
 
 fn lua_text(text: &str) -> String {
@@ -54,7 +54,7 @@ fn clock_text(home: &TestHome, selection: &EngineSelection) -> String {
 fn test_a_module_comes_from_the_user_then_the_assets_dir_then_the_binary() {
     let home = TestHome::new("builtins-assets-order");
     let auto = EngineSelection::Auto;
-    write(&widgets_dir(&home), "clock.lua", &lua_text("assets"));
+    write(&modules_dir(&home), "clock.lua", &lua_text("assets"));
     assert_eq!(clock_text(&home, &auto), "assets");
 
     write(&user_dir(&home), "clock.lua", &lua_text("user"));
@@ -64,7 +64,7 @@ fn test_a_module_comes_from_the_user_then_the_assets_dir_then_the_binary() {
 #[test]
 fn test_a_module_missing_from_the_assets_dir_falls_back_to_the_embedded_one() {
     let home = TestHome::new("builtins-assets-fallback");
-    write(&widgets_dir(&home), "other.lua", &lua_text("other"));
+    write(&modules_dir(&home), "other.lua", &lua_text("other"));
     let name = ModuleName::new("clock");
     let embedded =
         BuiltinModules::find_module(&name, &EngineSelection::Auto, home.env().as_ref()).unwrap();
@@ -84,7 +84,7 @@ fn test_a_module_missing_from_the_assets_dir_falls_back_to_the_embedded_one() {
 #[test]
 fn test_an_assets_script_of_any_engine_beats_the_embedded_builtin() {
     let home = TestHome::new("builtins-assets-engine");
-    write(&widgets_dir(&home), "clock.rhai", &rhai_text("assets rhai"));
+    write(&modules_dir(&home), "clock.rhai", &rhai_text("assets rhai"));
 
     assert_eq!(clock_text(&home, &EngineSelection::Auto), "assets rhai");
 }
@@ -92,7 +92,7 @@ fn test_an_assets_script_of_any_engine_beats_the_embedded_builtin() {
 #[test]
 fn test_a_user_script_of_any_engine_beats_an_assets_script() {
     let home = TestHome::new("builtins-assets-user-engine");
-    write(&widgets_dir(&home), "clock.lua", &lua_text("assets lua"));
+    write(&modules_dir(&home), "clock.lua", &lua_text("assets lua"));
     write(&user_dir(&home), "clock.rhai", &rhai_text("user rhai"));
 
     assert_eq!(clock_text(&home, &EngineSelection::Auto), "user rhai");
@@ -101,8 +101,8 @@ fn test_a_user_script_of_any_engine_beats_an_assets_script() {
 #[test]
 fn test_an_explicit_engine_ignores_the_assets_script_of_the_other_one() {
     let home = TestHome::new("builtins-assets-explicit");
-    write(&widgets_dir(&home), "clock.lua", &lua_text("assets lua"));
-    write(&widgets_dir(&home), "clock.rhai", &rhai_text("assets rhai"));
+    write(&modules_dir(&home), "clock.lua", &lua_text("assets lua"));
+    write(&modules_dir(&home), "clock.rhai", &rhai_text("assets rhai"));
 
     let rhai = EngineSelection::Explicit(EngineId::new("rhai"));
     assert_eq!(clock_text(&home, &rhai), "assets rhai");
@@ -112,7 +112,7 @@ fn test_an_explicit_engine_ignores_the_assets_script_of_the_other_one() {
 #[test]
 fn test_a_broken_assets_script_falls_through_to_the_embedded_one() {
     let home = TestHome::new("builtins-assets-broken");
-    write(&widgets_dir(&home), "clock.rhai", "fn render(monitor) {");
+    write(&modules_dir(&home), "clock.rhai", "fn render(monitor) {");
 
     let rhai = EngineSelection::Explicit(EngineId::new("rhai"));
     let module =
@@ -131,7 +131,7 @@ fn test_a_broken_assets_script_falls_through_to_the_embedded_one() {
 #[test]
 fn test_without_an_assets_dir_the_assets_folder_is_not_read() {
     let home = TestHome::new("builtins-assets-unset");
-    write(&widgets_dir(&home), "mine.lua", &lua_text("assets"));
+    write(&modules_dir(&home), "mine.lua", &lua_text("assets"));
     let name = ModuleName::new("mine");
 
     let without = BuiltinModules::find_module(&name, &EngineSelection::Auto, home.env().as_ref());
@@ -173,10 +173,10 @@ fn watch(
 #[test]
 fn test_watching_reloads_a_script_modified_in_the_assets_dir() {
     let home = TestHome::new("builtins-assets-watch");
-    write(&widgets_dir(&home), "mine.lua", &lua_text("before"));
+    write(&modules_dir(&home), "mine.lua", &lua_text("before"));
     let (_watcher, rx) = watch(&home);
 
-    write(&widgets_dir(&home), "mine.lua", &lua_text("after"));
+    write(&modules_dir(&home), "mine.lua", &lua_text("after"));
 
     let names = reloads(&rx);
     assert!(names.contains(&"mine".to_owned()), "{names:?}");
@@ -185,12 +185,12 @@ fn test_watching_reloads_a_script_modified_in_the_assets_dir() {
 #[test]
 fn test_watching_reloads_the_user_directory_and_the_assets_dir_together() {
     let home = TestHome::new("builtins-assets-watch-both");
-    write(&widgets_dir(&home), "theirs.lua", &lua_text("before"));
+    write(&modules_dir(&home), "theirs.lua", &lua_text("before"));
     write(&user_dir(&home), "mine.lua", &lua_text("before"));
     let (_watcher, rx) = watch(&home);
 
     write(&user_dir(&home), "mine.lua", &lua_text("after"));
-    write(&widgets_dir(&home), "theirs.lua", &lua_text("after"));
+    write(&modules_dir(&home), "theirs.lua", &lua_text("after"));
 
     let names = reloads(&rx);
     assert!(names.contains(&"mine".to_owned()), "{names:?}");
@@ -198,7 +198,7 @@ fn test_watching_reloads_the_user_directory_and_the_assets_dir_together() {
 }
 
 #[test]
-fn test_watching_starts_when_the_assets_dir_has_no_widgets_folder() {
+fn test_watching_starts_when_the_assets_dir_has_no_module_folder() {
     let home = TestHome::new("builtins-assets-watch-empty");
     fs::create_dir_all(home.assets_path()).unwrap();
     // `watch` fails the test when `watch_scripts` returns an error.

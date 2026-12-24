@@ -37,7 +37,7 @@ impl crate::ports::LibrarySourcePort for ShippedLibraries {
 }
 
 /// The shipped libraries for an engine with the file `extension`, for tests of the shipped
-/// widgets.
+/// modules.
 pub(super) fn shipped_libraries(
     extension: &'static str,
 ) -> crate::adapters::shared::library::Libraries {

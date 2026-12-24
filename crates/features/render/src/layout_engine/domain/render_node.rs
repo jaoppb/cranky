@@ -16,7 +16,7 @@ pub enum RenderNode {
     Flex {
         /// Positional path of this node within its surface's tree.
         path: NodePath,
-        /// Script-set reconciliation key, if the widget opted in.
+        /// Script-set reconciliation key, if the element opted in.
         node_key: Option<NodeKey>,
         /// Laid-out box in logical pixels, already offset by the pass's start position.
         rect: Rect,
@@ -39,7 +39,7 @@ pub enum RenderNode {
     Grid {
         /// Positional path of this node within its surface's tree.
         path: NodePath,
-        /// Script-set reconciliation key, if the widget opted in.
+        /// Script-set reconciliation key, if the element opted in.
         node_key: Option<NodeKey>,
         /// Laid-out box in logical pixels, already offset by the pass's start position.
         rect: Rect,
@@ -62,7 +62,7 @@ pub enum RenderNode {
     Text {
         /// Positional path of this node within its surface's tree.
         path: NodePath,
-        /// Script-set reconciliation key, if the widget opted in.
+        /// Script-set reconciliation key, if the element opted in.
         node_key: Option<NodeKey>,
         /// Laid-out box in logical pixels, already offset by the pass's start position.
         rect: Rect,
@@ -85,7 +85,7 @@ pub enum RenderNode {
     Progress {
         /// Positional path of this node within its surface's tree.
         path: NodePath,
-        /// Script-set reconciliation key, if the widget opted in.
+        /// Script-set reconciliation key, if the element opted in.
         node_key: Option<NodeKey>,
         /// Laid-out box in logical pixels, already offset by the pass's start position.
         rect: Rect,
@@ -112,7 +112,7 @@ pub enum RenderNode {
     Rect {
         /// Positional path of this node within its surface's tree.
         path: NodePath,
-        /// Script-set reconciliation key, if the widget opted in.
+        /// Script-set reconciliation key, if the element opted in.
         node_key: Option<NodeKey>,
         /// Laid-out box in logical pixels, already offset by the pass's start position.
         rect: Rect,
@@ -133,7 +133,7 @@ pub enum RenderNode {
     Image {
         /// Positional path of this node within its surface's tree.
         path: NodePath,
-        /// Script-set reconciliation key, if the widget opted in.
+        /// Script-set reconciliation key, if the element opted in.
         node_key: Option<NodeKey>,
         /// Laid-out box in logical pixels, already offset by the pass's start position.
         rect: Rect,
@@ -154,7 +154,7 @@ pub enum RenderNode {
     Module {
         /// Positional path of this node within its surface's tree.
         path: NodePath,
-        /// Script-set reconciliation key, if the widget opted in.
+        /// Script-set reconciliation key, if the element opted in.
         node_key: Option<NodeKey>,
         /// Laid-out box in logical pixels, already offset by the pass's start position.
         rect: Rect,

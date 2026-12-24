@@ -74,7 +74,7 @@ fn brightness_changed(ctx, output) {
 
 // The embeds are named, so their call options hold whatever the bar configures for these modules.
 fn embed(ui, name, options) {
-    ui.widget(#{ name: name, instance_id: "quick_actions", options: options })
+    ui.load_module(#{ name: name, instance_id: "quick_actions", options: options })
 }
 
 fn card(ui, class, children) {

@@ -33,7 +33,7 @@ fn test_reload_preserves_embedded_surface() {
             |registry: &ModuleRegistry| registry.sites.get(&id).map(ModuleSiteInfo::surface);
         assert_eq!(surface_of(&bar.registry), Some(LayoutSurface::Popup));
 
-        // Trigger a reload for that module name — the same path a widget
+        // Trigger a reload for that module name — the same path a module
         // script or config hot-reload drives.
         let setup = ModuleSetup::new(&bar.config, &bar.deps);
         let name = ModuleName::new("calendar");

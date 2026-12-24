@@ -1,4 +1,4 @@
-//! Tests of the built-in volume widget, run against the Lua and the Rhai script so the two stay
+//! Tests of the built-in volume module, run against the Lua and the Rhai script so the two stay
 //! mirrored.
 
 use super::tests::collect_texts;
@@ -58,8 +58,8 @@ fn source_options() -> ModuleOptions {
     options(&[("device", DynamicValue::String("source".to_string()))])
 }
 
-/// The widget of `engine` in `bar` with `options`, refreshed from `hub`.
-fn widget_with(
+/// The module of `engine` in `bar` with `options`, refreshed from `hub`.
+fn build_module_with(
     (engine, options): (&str, ModuleOptions),
     hub: &SignalHub,
     bar: &BarView,
@@ -70,12 +70,12 @@ fn widget_with(
     module
 }
 
-fn widget(engine: &str, hub: &SignalHub) -> Box<dyn AnyModulePort> {
-    widget_with((engine, ModuleOptions::default()), hub, &top_bar())
+fn build_module(engine: &str, hub: &SignalHub) -> Box<dyn AnyModulePort> {
+    build_module_with((engine, ModuleOptions::default()), hub, &top_bar())
 }
 
 fn render(engine: &str, hub: &SignalHub) -> VNode {
-    render_in_bar(widget(engine, hub).as_ref(), &top_bar())
+    render_in_bar(build_module(engine, hub).as_ref(), &top_bar())
 }
 
 fn texts(tree: &VNode) -> Vec<String> {
@@ -225,7 +225,7 @@ fn test_a_source_shows_the_input_with_a_microphone_at_any_level() {
                 None,
                 Some(device("Microphone", volume, muted)),
             ));
-            let module = widget_with((engine, source_options()), &hub, &top_bar());
+            let module = build_module_with((engine, source_options()), &hub, &top_bar());
             let tree = render_in_bar(module.as_ref(), &top_bar());
             assert_eq!(
                 texts(&tree),
@@ -258,7 +258,7 @@ fn test_no_server_or_no_device_of_the_kind_renders_an_empty_container() {
 fn test_a_vertical_bar_shows_only_the_icon() {
     let bar = vertical_bar(Edge::Right);
     for engine in ENGINES {
-        let module = widget_with(
+        let module = build_module_with(
             (engine, ModuleOptions::default()),
             &hub_with(70, Mute::Unmuted),
             &bar,
@@ -273,7 +273,7 @@ fn test_a_vertical_bar_shows_only_the_icon() {
 fn test_both_orientations_have_a_tooltip_of_the_description_and_percent() {
     for engine in ENGINES {
         for bar in [top_bar(), vertical_bar(Edge::Left)] {
-            let module = widget_with(
+            let module = build_module_with(
                 (engine, ModuleOptions::default()),
                 &hub_with(70, Mute::Unmuted),
                 &bar,
@@ -289,7 +289,7 @@ fn test_both_orientations_have_a_tooltip_of_the_description_and_percent() {
 fn test_show_percentage_off_leaves_the_icon_and_the_step_areas() {
     let off = options(&[("show_percentage", DynamicValue::Bool(false))]);
     for engine in ENGINES {
-        let module = widget_with(
+        let module = build_module_with(
             (engine, off.clone()),
             &hub_with(70, Mute::Unmuted),
             &top_bar(),
@@ -303,7 +303,7 @@ fn test_show_percentage_off_leaves_the_icon_and_the_step_areas() {
 fn test_a_left_click_toggles_mute_and_middle_and_right_do_nothing() {
     for engine in ENGINES {
         let hub = hub_with(70, Mute::Unmuted);
-        let mut module = widget(engine, &hub);
+        let mut module = build_module(engine, &hub);
         let tree = render_in_bar(module.as_ref(), &top_bar());
         assert_eq!(
             click_call(&tree, PointerButton::Left).as_deref(),
@@ -324,7 +324,7 @@ fn test_a_left_click_toggles_mute_and_middle_and_right_do_nothing() {
 #[test]
 fn test_the_minus_and_plus_areas_step_the_volume_on_a_left_click() {
     for engine in ENGINES {
-        let mut module = widget(engine, &hub_with(70, Mute::Unmuted));
+        let mut module = build_module(engine, &hub_with(70, Mute::Unmuted));
         let tree = render_in_bar(module.as_ref(), &top_bar());
         let areas = [tree.children().first(), tree.children().last()];
         for (area, (label, function)) in areas
@@ -346,9 +346,9 @@ fn test_the_minus_and_plus_areas_step_the_volume_on_a_left_click() {
 }
 
 #[test]
-fn test_a_source_widget_changes_the_input() {
+fn test_a_source_module_changes_the_input() {
     for engine in ENGINES {
-        let mut module = widget_with(
+        let mut module = build_module_with(
             (engine, source_options()),
             &hub_with(70, Mute::Unmuted),
             &top_bar(),
@@ -372,7 +372,7 @@ fn test_a_source_widget_changes_the_input() {
 #[test]
 fn test_a_notch_of_scroll_sends_one_step_and_smaller_scrolls_add_up() {
     for engine in ENGINES {
-        let mut module = widget(engine, &hub_with(70, Mute::Unmuted));
+        let mut module = build_module(engine, &hub_with(70, Mute::Unmuted));
         scroll(module.as_mut(), "DP-1", ("vertical", -15.0));
         assert_eq!(queued(module.as_mut()), [step(5)], "{engine}");
         scroll(module.as_mut(), "DP-1", ("vertical", 6.0));
@@ -388,7 +388,7 @@ fn test_a_notch_of_scroll_sends_one_step_and_smaller_scrolls_add_up() {
 #[test]
 fn test_scroll_drops_the_rest_on_turning_back_and_reads_both_axes_per_monitor() {
     for engine in ENGINES {
-        let mut module = widget(engine, &hub_with(70, Mute::Unmuted));
+        let mut module = build_module(engine, &hub_with(70, Mute::Unmuted));
         scroll(module.as_mut(), "DP-1", ("vertical", -10.0));
         scroll(module.as_mut(), "DP-1", ("vertical", 10.0));
         scroll(module.as_mut(), "DP-2", ("vertical", 10.0));
@@ -412,13 +412,13 @@ fn test_the_item_calls_scrolled_on_scroll() {
     }
 }
 
-/// What the widget of `engine` logs at init with `custom`, what it then shows and what a
+/// What the module of `engine` logs at init with `custom`, what it then shows and what a
 /// `step_down` asks for.
 fn run_with(engine: &str, custom: ModuleOptions) -> (String, Vec<String>, Vec<AudioRequest>) {
     let hub = hub_with(70, Mute::Unmuted);
     let mut module = None;
     let logs = cranky_test_utils::capture_logs(|| {
-        module = Some(widget_with((engine, custom), &hub, &top_bar()));
+        module = Some(build_module_with((engine, custom), &hub, &top_bar()));
     });
     let mut module = module.unwrap();
     let shown = texts(&render_in_bar(module.as_ref(), &top_bar()));
@@ -426,7 +426,7 @@ fn run_with(engine: &str, custom: ModuleOptions) -> (String, Vec<String>, Vec<Au
     (logs, shown, queued(module.as_mut()))
 }
 
-/// Option values the widget must refuse, each under the key it is given as.
+/// Option values the module must refuse, each under the key it is given as.
 fn rejected_options() -> Vec<(&'static str, DynamicValue)> {
     let number = DynamicValue::Number;
     let text = |value: &str| DynamicValue::String(value.to_string());

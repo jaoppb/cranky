@@ -1,10 +1,10 @@
-# Built-in widgets
+# Built-in modules
 
-Each built-in widget is a script in `assets/widgets/` (Lua and Rhai, the same behaviour in both). A widget reads its options from `[modules.<name>]` in `config.toml`, or from `[bar.<name>.modules.<name>]` for one bar (see [`bars.md`](bars.md)); a key a widget does not read is ignored, so this page lists every one that does. A value of the wrong type is kept at its default only where the table says it is checked.
+Each built-in module is a script in `assets/modules/` (Lua and Rhai, the same behaviour in both). A module reads its options from `[modules.<name>]` in `config.toml`, or from `[bar.<name>.modules.<name>]` for one bar (see [`bars.md`](bars.md)); a key a module does not read is ignored, so this page lists every one that does. A value of the wrong type is kept at its default only where the table says it is checked.
 
 Every script defines the four functions the runtime calls, `init()`, `metadata()`, `refresh()` and `render(monitor)` (the `bar` and the popup modules too); the "Functions" column lists the others, which a click, a scroll, a slider or a popup dismissal calls as `fn(ctx, ...)` (see "Callback context" in [`bars.md`](bars.md)).
 
-| Widget | Options (default) | Signals | Functions |
+| Module | Options (default) | Signals | Functions |
 | --- | --- | --- | --- |
 | `bar` | `left`, `center`, `right`: lists of module names (`[]`); they are the bar's `options`, not `[modules.bar]` | none | none |
 | `workspace` | none | `hyprland` | none |
@@ -36,12 +36,12 @@ Every script defines the four functions the runtime calls, `init()`, `metadata()
 - **`mpris_card`**: the media card of a panel, to be embedded with `ui.module("mpris_card")`; it is not a bar entry. It picks a player by itself (per monitor: the one picked with its arrows, shown with two players or more, else the active one, else the first), with its own choice independent of `mpris`. It shows a 64 px cover (a music glyph in a box of that size when the player publishes none, and while it loads or after it failed), the title and artist (cut at 30 characters), the player, the elapsed and total time around a seek slider that seeks on release or on a scroll, and previous, play/pause and next; previous and next are dimmed when the player refuses them. A track that cannot be seeked (a stream) shows only the elapsed time. With no player it draws an empty `.root`. It asks for the playback position while the bar holding it is visible on some output (while the bars are unknown, while there is a player).
 - **`mpris` and `mpris_popup`**: the popup is one `mpris_popup` instance per player. The popup's cover has the same placeholder as the card's (`.cover.placeholder` and `.glyph` in the module's style sheet).
 
-## Sharing code between widgets
+## Sharing code between modules
 
 There are two ways to share, for two kinds of code:
 
 - **A rule about a value** (which item of a list stands for a percentage, how a number is written) is built into cranky and is the same call in Lua and Rhai: `sys.format` (see [`bars.md`](bars.md)). `sys.format.level(value, items)` picks the item of a list for a value from 0 to 100, which is how `brightness` and `volume` pick their glyph.
-- **Script code** (a node builder, a text built from a script's values) goes in a **library**, a script file a widget imports.
+- **Script code** (a node builder, a text built from a script's values) goes in a **library**, a script file a module imports.
 
 ### Libraries
 
@@ -66,13 +66,13 @@ A Rhai library function cannot see the script's `ui`, `sys` or `config`: pass it
 
 Editing a library reloads the modules that imported it, and no other. Import at the top of the file: a library first imported by a function that runs after `init()` is not watched for that module.
 
-`cranky lib list` shows each library in each language, where it loads from and its path (`--json` for scripts). `cranky lib eject <name>… | --all [--engine lua|rhai] [--force]` copies builtin libraries into your `lib/`. `cranky module eject` does not copy them: an ejected widget keeps using the built-in library until you eject that too.
+`cranky lib list` shows each library in each language, where it loads from and its path (`--json` for scripts). `cranky lib eject <name>… | --all [--engine lua|rhai] [--force]` copies builtin libraries into your `lib/`. `cranky module eject` does not copy them: an ejected module keeps using the built-in library until you eject that too.
 
 The built-in libraries are below. In Rhai each function also takes `sys` or `ui` first, as the table shows.
 
 | Library | Lua | Rhai | What it does |
 | --- | --- | --- | --- |
-| `options` | `rejected(widget, name, value, wanted, kept)` | the same | returns `<widget>: option <name> = <value> is not <wanted>; keeping <kept>`; the widget logs it itself |
+| `options` | `rejected(module_name, name, value, wanted, kept)` | the same | returns `<module>: option <name> = <value> is not <wanted>; keeping <kept>`; the module logs it itself |
 | `icons` | `volume(device, muted, level)` | `volume(sys, device, muted, level)` | the glyph of the `"sink"` or `"source"` device at a volume in percent: its muted one when `muted`, else by thirds of the range for a sink, one microphone glyph for a source |
 | `icons` | `brightness(percent)` | `brightness(sys, percent)` | the glyph of a backlight, by thirds of the range |
 | `sliders` | `slider_row(icon, slider, value)` | `slider_row(ui, icon, slider, value)` | a `.card.row` holding the three nodes you built |

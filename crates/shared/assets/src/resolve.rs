@@ -160,7 +160,7 @@ fn script_in<'ext>(
     let asset = match layer {
         Layer::User => read(&env.config_dir().modules_dir(), &file, AssetOrigin::User),
         Layer::AssetsDir => read(
-            &env.assets_dir()?.widgets_dir(),
+            &env.assets_dir()?.modules_dir(),
             &file,
             AssetOrigin::AssetsDir,
         ),

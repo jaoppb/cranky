@@ -1,4 +1,4 @@
-//! Tests of the built-in widgets that read a signal with absent values: a missing track name,
+//! Tests of the built-in modules that read a signal with absent values: a missing track name,
 //! artist or item id.
 
 use super::tests::{collect_texts, get_test_env, init_builtin, render_on};
@@ -37,7 +37,7 @@ fn hub_with_player(track: Option<&str>, artist: Option<&str>) -> SignalHub {
 }
 
 #[test]
-fn test_mpris_widget_renders_without_a_track_name_or_artist() {
+fn test_mpris_module_renders_without_a_track_name_or_artist() {
     for engine in ["lua", "rhai"] {
         let texts = rendered_texts_after(&hub_with_player(None, None), ("mpris", engine));
         assert!(
@@ -57,7 +57,7 @@ fn test_mpris_widget_renders_without_a_track_name_or_artist() {
 }
 
 #[test]
-fn test_mpris_card_widget_renders_an_empty_root_without_a_player() {
+fn test_mpris_card_module_renders_an_empty_root_without_a_player() {
     let hub = SignalHub::new(Config::default());
     for engine in ["lua", "rhai"] {
         let env = get_test_env();
@@ -93,7 +93,7 @@ fn test_quick_actions_with_only_media_and_no_player_renders_an_empty_root() {
 }
 
 #[test]
-fn test_mpris_card_widget_renders_without_a_track_name_or_artist() {
+fn test_mpris_card_module_renders_without_a_track_name_or_artist() {
     for engine in ["lua", "rhai"] {
         let texts = rendered_texts_after(&hub_with_player(None, None), ("mpris_card", engine));
         let unknown = texts.iter().filter(|text| *text == "Unknown").count();
@@ -122,7 +122,7 @@ fn hub_with_tray_item(title: &str, item_id: Option<&str>) -> SignalHub {
 }
 
 #[test]
-fn test_systray_widget_labels_an_untitled_item_without_an_id() {
+fn test_systray_module_labels_an_untitled_item_without_an_id() {
     for engine in ["lua", "rhai"] {
         let texts = rendered_texts_after(&hub_with_tray_item("", None), ("systray", engine));
         assert!(texts.contains(&"app".to_string()), "{engine}: {texts:?}");
@@ -200,12 +200,12 @@ fn hub_with_metrics() -> SignalHub {
     hub
 }
 
-/// A widget refreshed from a hub with no data renders the empty state, and one that had data
+/// A module refreshed from a hub with no data renders the empty state, and one that had data
 /// goes back to it: the Lua and the Rhai script render the same tree both ways.
 #[test]
-fn test_a_missing_signal_resets_the_widget_to_the_empty_state_in_both_engines() {
+fn test_a_missing_signal_resets_the_module_to_the_empty_state_in_both_engines() {
     let empty = SignalHub::new(Config::default());
-    let widgets: [(&str, SignalHub); 6] = [
+    let modules: [(&str, SignalHub); 6] = [
         ("battery", hub_with_battery()),
         ("brightness", hub_with_brightness()),
         ("metrics_popup", hub_with_metrics()),
@@ -213,7 +213,7 @@ fn test_a_missing_signal_resets_the_widget_to_the_empty_state_in_both_engines() 
         ("metrics_card", hub_with_metrics()),
         ("volume", hub_with_audio()),
     ];
-    for (name, filled) in &widgets {
+    for (name, filled) in &modules {
         let fresh_lua = tree_after(&[&empty], (name, "lua"));
         let fresh_rhai = tree_after(&[&empty], (name, "rhai"));
         assert_eq!(fresh_lua, fresh_rhai, "{name}: empty hub");
@@ -227,7 +227,7 @@ fn test_a_missing_signal_resets_the_widget_to_the_empty_state_in_both_engines() 
 
 /// A snapshot with data does render something, so the reset test above compares real trees.
 #[test]
-fn test_a_widget_with_data_renders_differently_from_one_without() {
+fn test_a_module_with_data_renders_differently_from_one_without() {
     let empty = SignalHub::new(Config::default());
     for (name, filled) in [
         ("battery", hub_with_battery()),
@@ -272,12 +272,12 @@ fn tree_after_unpublished_refresh(
     (shape(&tree), texts)
 }
 
-/// A refresh that publishes none of a widget's signals leaves it empty, and both engines render
+/// A refresh that publishes none of a module's signals leaves it empty, and both engines render
 /// the same tree.
 #[test]
-fn test_a_refresh_that_publishes_no_signal_leaves_the_widget_empty_in_both_engines() {
+fn test_a_refresh_that_publishes_no_signal_leaves_the_module_empty_in_both_engines() {
     let empty = SignalHub::new(Config::default());
-    let widgets: [(&str, SignalHub); 6] = [
+    let modules: [(&str, SignalHub); 6] = [
         ("battery", hub_with_battery()),
         ("brightness", hub_with_brightness()),
         ("metrics_popup", hub_with_metrics()),
@@ -285,7 +285,7 @@ fn test_a_refresh_that_publishes_no_signal_leaves_the_widget_empty_in_both_engin
         ("metrics_card", hub_with_metrics()),
         ("volume", hub_with_audio()),
     ];
-    for (name, filled) in &widgets {
+    for (name, filled) in &modules {
         let lua = tree_after_unpublished_refresh(filled, (name, "lua"));
         let rhai = tree_after_unpublished_refresh(filled, (name, "rhai"));
         assert_eq!(lua, rhai, "{name}");
@@ -297,7 +297,7 @@ fn test_a_refresh_that_publishes_no_signal_leaves_the_widget_empty_in_both_engin
     }
 }
 
-/// The script lines of `engine` that drop `signal` from the `signals` the widget reads: the
+/// The script lines of `engine` that drop `signal` from the `signals` the module reads: the
 /// `absent` function removes the signal, the `unit` function leaves a unit (nil) value in its place.
 fn probe_functions(engine: &str, signal: &str) -> String {
     if engine == "lua" {
@@ -312,9 +312,9 @@ fn probe_functions(engine: &str, signal: &str) -> String {
     )
 }
 
-/// The shape and texts of the widget `name` of `engine`, a copy of the built-in script with the
+/// The shape and texts of the module `name` of `engine`, a copy of the built-in script with the
 /// probe functions added: it is refreshed from `hub` when `hub` is set, then `step` is called (if
-/// any) and the widget refreshes without a signal published, then it is rendered.
+/// any) and the module refreshes without a signal published, then it is rendered.
 fn probed_tree(
     (name, signal, engine): (&str, &str, &str),
     hub: Option<&SignalHub>,
@@ -344,7 +344,7 @@ fn probed_tree(
     (shape(&tree), texts)
 }
 
-/// Asserts the widget `key` of one engine renders its empty state after `filled` and then a loss
+/// Asserts the module `key` of one engine renders its empty state after `filled` and then a loss
 /// of its signal, absent or unit.
 fn assert_resets_after_losing_signal(key: (&str, &str, &str), filled: &SignalHub) {
     let initial = probed_tree(key, None, None);
@@ -356,11 +356,11 @@ fn assert_resets_after_losing_signal(key: (&str, &str, &str), filled: &SignalHub
     }
 }
 
-/// A widget that saw data and then loses its signal, absent or unit, renders what it did before
-/// any data, in both engines: the Rhai widgets used to keep the previous value.
+/// A module that saw data and then loses its signal, absent or unit, renders what it did before
+/// any data, in both engines: the Rhai modules used to keep the previous value.
 #[test]
-fn test_a_signal_that_goes_absent_after_data_resets_the_widget_in_both_engines() {
-    let widgets: [(&str, &str, SignalHub); 6] = [
+fn test_a_signal_that_goes_absent_after_data_resets_the_module_in_both_engines() {
+    let modules: [(&str, &str, SignalHub); 6] = [
         ("battery", "battery", hub_with_battery()),
         ("metrics_card", "metrics", hub_with_metrics()),
         ("brightness", "brightness", hub_with_brightness()),
@@ -368,7 +368,7 @@ fn test_a_signal_that_goes_absent_after_data_resets_the_widget_in_both_engines()
         ("metrics", "metrics", hub_with_metrics()),
         ("volume", "audio", hub_with_audio()),
     ];
-    for (name, signal, filled) in &widgets {
+    for (name, signal, filled) in &modules {
         for engine in ["lua", "rhai"] {
             assert_resets_after_losing_signal((name, signal, engine), filled);
         }

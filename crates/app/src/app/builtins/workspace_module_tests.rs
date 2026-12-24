@@ -1,4 +1,4 @@
-//! Tests of the built-in workspace widget, each one run against both the Lua and the Rhai script
+//! Tests of the built-in workspace module, each one run against both the Lua and the Rhai script
 //! so the two stay mirrored.
 
 use super::tests::{collect_texts, get_test_env, init_builtin, render_on};
@@ -35,7 +35,7 @@ fn state_with_special_workspaces(
     )
 }
 
-/// Renders the built-in workspace widget of `engine` on `DP-1` over the Hyprland state `state`.
+/// Renders the built-in workspace module of `engine` on `DP-1` over the Hyprland state `state`.
 fn render_workspace(engine: &str, state: cranky_events::signals::HyprlandState) -> VNode {
     let env = get_test_env();
     let mut module = init_builtin(&env, ("workspace", engine), ModuleOptions::default());
@@ -69,7 +69,7 @@ fn workspace_items(bar: &VNode) -> Vec<(String, String, String, String)> {
 /// Regular workspaces come first, then numbered specials, then specials known only by name; the
 /// open special is the active item, its id has no colon, and its click toggles it by name.
 #[test]
-fn test_workspace_widget_orders_and_marks_special_workspaces_lua_and_rhai() {
+fn test_workspace_module_orders_and_marks_special_workspaces_lua_and_rhai() {
     use cranky_events::state::workspaces::WorkspaceId;
     for engine in ["lua", "rhai"] {
         let open = Some(WorkspaceId::special("special:magic"));
@@ -92,7 +92,7 @@ fn test_workspace_widget_orders_and_marks_special_workspaces_lua_and_rhai() {
 
 /// With no special workspace open, the regular workspace is the active item.
 #[test]
-fn test_workspace_widget_activates_the_regular_workspace_when_no_special_is_open_lua_and_rhai() {
+fn test_workspace_module_activates_the_regular_workspace_when_no_special_is_open_lua_and_rhai() {
     for engine in ["lua", "rhai"] {
         let items = workspace_items(&render_workspace(
             engine,
@@ -103,7 +103,7 @@ fn test_workspace_widget_activates_the_regular_workspace_when_no_special_is_open
     }
 }
 
-/// Renders the built-in workspace widget of `engine` on `DP-1` inside the bar `bar`.
+/// Renders the built-in workspace module of `engine` on `DP-1` inside the bar `bar`.
 fn render_workspace_in_bar(
     engine: &str,
     state: cranky_events::signals::HyprlandState,
@@ -216,7 +216,7 @@ fn state_with_specials(
 /// class list and click in Lua and Rhai: the id holds only `[A-Za-z0-9_-]` and the empty label
 /// reads `special`.
 #[test]
-fn test_workspace_widget_builds_the_same_id_and_label_for_odd_special_names_lua_and_rhai() {
+fn test_workspace_module_builds_the_same_id_and_label_for_odd_special_names_lua_and_rhai() {
     use cranky_events::state::workspaces::WorkspaceId;
     let cases = [
         ("special:my.ws", "my.ws", "ws-special-my-ws"),
@@ -240,7 +240,7 @@ fn test_workspace_widget_builds_the_same_id_and_label_for_odd_special_names_lua_
 /// A special workspace named with `'`, `"` and `\` toggles that exact name, and a regular one
 /// focuses its number, through typed Hyprland actions in Lua and Rhai: no shell string is built.
 #[test]
-fn test_workspace_widget_clicks_send_typed_hyprland_dispatches_lua_and_rhai() {
+fn test_workspace_module_clicks_send_typed_hyprland_dispatches_lua_and_rhai() {
     use cranky_events::state::workspaces::{HyprlandDispatch, WorkspaceId};
     use cranky_render::vdom::domain::{ClickHandlers, UiAction};
     let name = r#"special:it's "odd" \ one"#;
@@ -265,7 +265,7 @@ fn test_workspace_widget_clicks_send_typed_hyprland_dispatches_lua_and_rhai() {
 /// A special id of -1 is Hyprland's "no workspace": it never makes a special item active, in
 /// Lua or Rhai, and the regular workspace stays active.
 #[test]
-fn test_workspace_widget_never_treats_special_id_minus_one_as_open_lua_and_rhai() {
+fn test_workspace_module_never_treats_special_id_minus_one_as_open_lua_and_rhai() {
     use cranky_events::state::workspaces::WorkspaceId;
     for engine in ["lua", "rhai"] {
         let state = state_with_specials(
@@ -327,7 +327,7 @@ fn two_monitor_state(focused: &str) -> cranky_events::signals::HyprlandState {
     )
 }
 
-/// The label of every workspace item the widget of `engine` renders on `monitor`, with whether
+/// The label of every workspace item the module of `engine` renders on `monitor`, with whether
 /// it is `active` and whether it is `focused`.
 fn items_on(
     engine: &str,

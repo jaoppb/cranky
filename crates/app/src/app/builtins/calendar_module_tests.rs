@@ -1,4 +1,4 @@
-//! Tests of the built-in calendar widget, each one run against both the Lua and the Rhai script
+//! Tests of the built-in calendar module, each one run against both the Lua and the Rhai script
 //! so the two stay mirrored.
 
 use super::tests::{get_test_env, init_builtin, refresh_time, render_on};
@@ -314,7 +314,7 @@ fn test_calendar_fills_its_host_lua_and_rhai() {
     );
 }
 
-/// One calendar scenario: the moment the widget is refreshed to, its `first_day_of_week`, how
+/// One calendar scenario: the moment the module is refreshed to, its `first_day_of_week`, how
 /// many months it is navigated (negative goes back), and what the viewed month must render.
 struct CalendarCase {
     name: &'static str,

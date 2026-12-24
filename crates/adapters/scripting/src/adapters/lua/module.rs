@@ -1,4 +1,4 @@
-//! The Lua module type and, in tests, a loader for the built-in Lua widgets.
+//! The Lua module type and, in tests, a loader for the built-in Lua modules.
 use super::api::{
     register_sys_bar, register_sys_brightness, register_sys_metrics, register_sys_mpris,
     register_sys_popup, register_vdom_dsl,
@@ -142,13 +142,13 @@ mod test_accessors {
     impl LuaScriptLoader {
         #[must_use]
         fn load_built_in(name: &str) -> Option<String> {
-            /// The shipped Lua script `file`, read from the repository's `assets/widgets/`.
+            /// The shipped Lua script `file`, read from the repository's `assets/modules/`.
             macro_rules! script {
                 ($file:literal) => {
                     Some(
                         include_str!(concat!(
                             env!("CARGO_MANIFEST_DIR"),
-                            "/../../../assets/widgets/",
+                            "/../../../assets/modules/",
                             $file
                         ))
                         .to_string(),

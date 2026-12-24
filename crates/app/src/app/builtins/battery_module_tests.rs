@@ -1,4 +1,4 @@
-//! Tests of the built-in battery widget, run against the Lua and the Rhai script so the two stay
+//! Tests of the built-in battery module, run against the Lua and the Rhai script so the two stay
 //! mirrored.
 
 use super::tests::{collect_texts, render_on};
@@ -53,12 +53,12 @@ fn options(entries: &[(&str, f64)]) -> ModuleOptions {
     ModuleOptions::new(map)
 }
 
-/// The battery widget of `engine` in `bar`, refreshed from `hub`.
-fn widget(engine: &str, hub: &SignalHub, bar: &BarView) -> Box<dyn AnyModulePort> {
-    widget_with((engine, ModuleOptions::default()), hub, bar)
+/// The battery module of `engine` in `bar`, refreshed from `hub`.
+fn build_module(engine: &str, hub: &SignalHub, bar: &BarView) -> Box<dyn AnyModulePort> {
+    build_module_with((engine, ModuleOptions::default()), hub, bar)
 }
 
-fn widget_with(
+fn build_module_with(
     (engine, options): (&str, ModuleOptions),
     hub: &SignalHub,
     bar: &BarView,
@@ -70,7 +70,7 @@ fn widget_with(
 }
 
 fn render(engine: &str, hub: &SignalHub, bar: &BarView) -> VNode {
-    render_in_bar(widget(engine, hub, bar).as_ref(), bar)
+    render_in_bar(build_module(engine, hub, bar).as_ref(), bar)
 }
 
 fn texts(tree: &VNode) -> Vec<String> {
@@ -167,13 +167,13 @@ fn test_the_thresholds_are_module_options() {
         let hub = hub_with(40.0, ChargeState::Discharging);
         let custom = options(&[("low", 50.0), ("critical", 45.0)]);
         let tree = render_in_bar(
-            widget_with((engine, custom), &hub, &top_bar()).as_ref(),
+            build_module_with((engine, custom), &hub, &top_bar()).as_ref(),
             &top_bar(),
         );
         assert!(label_class(&tree).contains("critical"), "{engine}");
         let custom = options(&[("low", 50.0)]);
         let tree = render_in_bar(
-            widget_with((engine, custom), &hub, &top_bar()).as_ref(),
+            build_module_with((engine, custom), &hub, &top_bar()).as_ref(),
             &top_bar(),
         );
         assert!(label_class(&tree).contains("low"), "{engine}");
@@ -190,13 +190,13 @@ fn mixed_options(entries: &[(&str, DynamicValue)]) -> ModuleOptions {
     )
 }
 
-/// What the widget of `engine` logs at init with `custom`, and the class a battery at
+/// What the module of `engine` logs at init with `custom`, and the class a battery at
 /// `percentage` percent gets from it.
 fn class_with(engine: &str, custom: ModuleOptions, percentage: f64) -> (String, String) {
     let hub = hub_with(percentage, ChargeState::Discharging);
     let mut module = None;
     let logs = cranky_test_utils::capture_logs(|| {
-        module = Some(widget_with((engine, custom), &hub, &top_bar()));
+        module = Some(build_module_with((engine, custom), &hub, &top_bar()));
     });
     let tree = render_in_bar(module.unwrap().as_ref(), &top_bar());
     (logs, label_class(&tree))
@@ -288,7 +288,7 @@ fn test_show_percentage_off_leaves_only_the_icon() {
     )]));
     for engine in ENGINES {
         let hub = hub_with(73.0, ChargeState::Discharging);
-        let module = widget_with((engine, off.clone()), &hub, &top_bar());
+        let module = build_module_with((engine, off.clone()), &hub, &top_bar());
         let tree = render_in_bar(module.as_ref(), &top_bar());
         assert_eq!(texts(&tree), ["󰂁"], "{engine}");
     }
@@ -348,7 +348,7 @@ fn popup_after(
 fn test_a_click_toggles_a_popup_with_time_power_and_health() {
     for engine in ENGINES {
         let hub = hub_with(73.0, ChargeState::Discharging);
-        let mut module = widget(engine, &hub, &top_bar());
+        let mut module = build_module(engine, &hub, &top_bar());
         assert!(render_in_bar(module.as_ref(), &top_bar()).popup().is_none());
 
         let open = popup_after(module.as_mut(), "toggle_popup", &top_bar());
@@ -377,7 +377,7 @@ fn test_a_click_toggles_a_popup_with_time_power_and_health() {
 fn test_a_charging_battery_counts_down_to_full() {
     for engine in ENGINES {
         let hub = hub_with(40.0, ChargeState::Charging);
-        let mut module = widget(engine, &hub, &top_bar());
+        let mut module = build_module(engine, &hub, &top_bar());
         let rows = popup_after(module.as_mut(), "toggle_popup", &top_bar()).unwrap();
         assert_eq!(
             rows.get(1).map(String::as_str),
@@ -395,7 +395,7 @@ fn test_an_unknown_time_is_said_so() {
         hub.battery_tx()
             .send(BatteryState::new(unknown, Vec::new()))
             .unwrap();
-        let mut module = widget(engine, &hub, &top_bar());
+        let mut module = build_module(engine, &hub, &top_bar());
         let rows = popup_after(module.as_mut(), "toggle_popup", &top_bar()).unwrap();
         assert_eq!(
             rows.get(1).map(String::as_str),
@@ -409,7 +409,7 @@ fn test_an_unknown_time_is_said_so() {
 #[test]
 fn test_the_popup_lists_each_battery_when_there_are_several() {
     for engine in ENGINES {
-        let mut module = widget(engine, &hub_with_two_batteries(), &top_bar());
+        let mut module = build_module(engine, &hub_with_two_batteries(), &top_bar());
         let rows = popup_after(module.as_mut(), "toggle_popup", &top_bar()).unwrap();
         let tail: Vec<&str> = rows.iter().skip(4).map(String::as_str).collect();
         assert_eq!(
@@ -433,8 +433,8 @@ fn test_lua_and_rhai_render_the_same_tree_closed_and_open() {
     ];
     for hub in &hubs {
         for bar in [top_bar(), vertical_bar(Edge::Left)] {
-            let mut lua = widget("lua", hub, &bar);
-            let mut rhai = widget("rhai", hub, &bar);
+            let mut lua = build_module("lua", hub, &bar);
+            let mut rhai = build_module("rhai", hub, &bar);
             assert_eq!(
                 shape(&render_in_bar(lua.as_ref(), &bar)),
                 shape(&render_in_bar(rhai.as_ref(), &bar))
@@ -461,7 +461,7 @@ fn click_function(module: &mut dyn AnyModulePort, function: &str, monitor: &str)
 fn test_the_popup_opens_and_closes_per_monitor_lua_and_rhai() {
     for engine in ENGINES {
         let hub = hub_with(73.0, ChargeState::Discharging);
-        let mut module = widget(engine, &hub, &top_bar());
+        let mut module = build_module(engine, &hub, &top_bar());
         let open_on = |module: &dyn AnyModulePort, monitor: &str| {
             render_on(module, monitor).popup().is_some()
         };

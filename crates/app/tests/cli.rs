@@ -529,3 +529,30 @@ fn test_config_check_accepts_the_quick_actions_recipe() {
         "the recipe moved"
     );
 }
+
+#[test]
+fn test_a_leftover_widgets_folder_stops_the_start_and_only_warns_an_inspect_command() {
+    let dir = std::env::temp_dir().join(format!("cranky-cli-leftover-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("widgets")).unwrap();
+    let assets = ["--assets-dir", dir.to_str().unwrap()];
+
+    let start = cranky(&assets, &[]);
+    let check = cranky(&["config", "check", assets[0], assets[1]], &[]);
+    let list = cranky(&["module", "list", assets[0], assets[1]], &[]);
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    for failed in [&start, &check] {
+        assert_eq!(failed.status.code(), Some(1));
+        assert!(
+            stderr(failed).contains("rename the folder"),
+            "{}",
+            stderr(failed)
+        );
+    }
+    assert_eq!(list.status.code(), Some(0));
+    assert!(
+        stderr(&list).contains("rename the folder"),
+        "{}",
+        stderr(&list)
+    );
+}

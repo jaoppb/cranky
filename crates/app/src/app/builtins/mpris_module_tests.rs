@@ -1,4 +1,4 @@
-//! Tests of the built-in mpris widget in a vertical bar, run against the Lua and the Rhai script
+//! Tests of the built-in mpris module in a vertical bar, run against the Lua and the Rhai script
 //! so the two stay mirrored.
 
 use super::tests::collect_texts;
@@ -32,7 +32,7 @@ fn hub_with_player(status: PlaybackStatus) -> SignalHub {
     hub
 }
 
-/// What the mpris widget of `engine` renders in `bar` over `hub`.
+/// What the mpris module of `engine` renders in `bar` over `hub`.
 fn render_mpris(engine: &str, hub: &SignalHub, bar: &BarView) -> VNode {
     let mut module = init_in_bar(("mpris", engine), ModuleOptions::default(), bar);
     let signals = module.subscriptions().to_vec();
@@ -69,7 +69,7 @@ fn left_click_control(node: &VNode) -> MprisControl {
     }
 }
 
-/// Asserts that the `engine` widget in a bar on `edge` is one play/pause button whose tooltip is
+/// Asserts that the `engine` module in a bar on `edge` is one play/pause button whose tooltip is
 /// the track.
 fn assert_one_button_with_the_track(engine: &str, edge: Edge, hub: &SignalHub) {
     let tree = render_mpris(engine, hub, &vertical_bar(edge));
@@ -92,7 +92,7 @@ fn assert_one_button_with_the_track(engine: &str, edge: Edge, hub: &SignalHub) {
 
 /// A vertical bar shows one play/pause button whose tooltip is the track, whichever the edge.
 #[test]
-fn test_the_mpris_widget_renders_one_button_with_the_track_as_tooltip_in_a_vertical_bar() {
+fn test_the_mpris_module_renders_one_button_with_the_track_as_tooltip_in_a_vertical_bar() {
     let hub = hub_with_player(PlaybackStatus::Playing);
     for engine in ["lua", "rhai"] {
         for edge in [Edge::Left, Edge::Right] {
@@ -185,7 +185,7 @@ fn cycle_on(module: &mut dyn AnyModulePort, function: &str, monitor: &str) {
         .unwrap();
 }
 
-/// A fresh mpris widget of `engine` in `bar`, refreshed over `hub`.
+/// A fresh mpris module of `engine` in `bar`, refreshed over `hub`.
 fn mpris_over(engine: &str, bar: &BarView, hub: &SignalHub) -> Box<dyn AnyModulePort> {
     let mut module = init_in_bar(("mpris", engine), ModuleOptions::default(), bar);
     let signals = module.subscriptions().to_vec();
@@ -420,9 +420,9 @@ fn has_exec(node: &VNode) -> bool {
     own || node.children().iter().any(has_exec) || node.tooltip().is_some_and(has_exec)
 }
 
-/// No node the widget renders runs a shell command, in either engine and either orientation.
+/// No node the module renders runs a shell command, in either engine and either orientation.
 #[test]
-fn test_the_mpris_widget_builds_no_exec_action() {
+fn test_the_mpris_module_builds_no_exec_action() {
     let hub = hub_with_player(PlaybackStatus::Playing);
     for engine in ["lua", "rhai"] {
         for bar in [top_bar(), vertical_bar(Edge::Left)] {
@@ -494,7 +494,7 @@ fn test_clicking_the_track_toggles_the_popup_on_that_monitor_only_lua_and_rhai()
     }
 }
 
-/// The track text is what a click on the widget toggles the popup from, and it keeps its tooltip.
+/// The track text is what a click on the module toggles the popup from, and it keeps its tooltip.
 #[test]
 fn test_the_track_text_calls_toggle_popup_and_keeps_its_tooltip_lua_and_rhai() {
     let top = top_bar();
