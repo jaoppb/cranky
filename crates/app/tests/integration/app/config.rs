@@ -300,7 +300,7 @@ impl ConfigDir {
     }
 
     /// Writes a configuration whose bar sits on the left edge, `thickness` pixels wide, and is the
-    /// built-in `bar` module holding every built-in widget, with no module of its own.
+    /// built-in `bar` module holding every built-in module, with no user module of its own.
     pub(crate) fn create_left_bar_of_every_module(thickness: u32) -> Outcome<Self> {
         let toml = format!(
             "[bar.main]\nedge = \"left\"\nsize = {thickness}\n\n[bar.main.options]\n\

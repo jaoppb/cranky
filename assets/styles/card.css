@@ -1,4 +1,4 @@
-/* The box of a card, shared by the widgets that draw cards: a module opts in with
+/* The box of a card, shared by the modules that draw cards: a module opts in with
    `styles = { "card", "<own>" }` and keeps in its own sheet only what differs. */
 .card {
     display: flex;

@@ -53,7 +53,7 @@ fn test_rhai_call_function_optional_not_found() {
     );
 }
 
-/// The name and source of every built-in Rhai widget.
+/// The name and source of every built-in Rhai module.
 const BUILTINS: [(&str, &str); 7] = [
     (
         "clock",

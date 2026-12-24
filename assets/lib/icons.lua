@@ -1,4 +1,4 @@
--- The glyphs the built-in widgets draw for a volume and for a backlight.
+-- The glyphs the built-in modules draw for a volume and for a backlight.
 local icons = {}
 
 -- The muted glyph of each device, and the ones for the quiet, the middle and the loud third of

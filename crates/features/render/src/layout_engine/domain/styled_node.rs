@@ -7,14 +7,14 @@ use crate::vdom::domain::{ClickHandlers, NodeKey, NodePath, TextContent, UiActio
 use cranky_primitives::geometry::Size;
 use cranky_primitives::{BinaryData, ModuleKey, ModuleOptions};
 
-/// A widget node with its CSS resolved but no geometry yet; the input to a layout pass.
+/// An element node with its CSS resolved but no geometry yet; the input to a layout pass.
 #[derive(Debug, Clone, PartialEq)]
 pub enum StyledNode {
     /// Flexbox container.
     Flex {
         /// Positional path of this node within its surface's tree.
         path: NodePath,
-        /// Script-set reconciliation key, if the widget opted in.
+        /// Script-set reconciliation key, if the element opted in.
         node_key: Option<NodeKey>,
         /// Child nodes in document order.
         children: Vec<Self>,
@@ -35,7 +35,7 @@ pub enum StyledNode {
     Grid {
         /// Positional path of this node within its surface's tree.
         path: NodePath,
-        /// Script-set reconciliation key, if the widget opted in.
+        /// Script-set reconciliation key, if the element opted in.
         node_key: Option<NodeKey>,
         /// Child nodes in document order.
         children: Vec<Self>,
@@ -56,7 +56,7 @@ pub enum StyledNode {
     Text {
         /// Positional path of this node within its surface's tree.
         path: NodePath,
-        /// Script-set reconciliation key, if the widget opted in.
+        /// Script-set reconciliation key, if the element opted in.
         node_key: Option<NodeKey>,
         /// The string to shape and draw.
         text: TextContent,
@@ -77,7 +77,7 @@ pub enum StyledNode {
     Progress {
         /// Positional path of this node within its surface's tree.
         path: NodePath,
-        /// Script-set reconciliation key, if the widget opted in.
+        /// Script-set reconciliation key, if the element opted in.
         node_key: Option<NodeKey>,
         /// Fill fraction, 0.0 to 1.0.
         value: ProgressValue,
@@ -103,7 +103,7 @@ pub enum StyledNode {
     Rect {
         /// Positional path of this node within its surface's tree.
         path: NodePath,
-        /// Script-set reconciliation key, if the widget opted in.
+        /// Script-set reconciliation key, if the element opted in.
         node_key: Option<NodeKey>,
         /// Resolved CSS for this node.
         style: ComputedStyle,
@@ -122,7 +122,7 @@ pub enum StyledNode {
     Image {
         /// Positional path of this node within its surface's tree.
         path: NodePath,
-        /// Script-set reconciliation key, if the widget opted in.
+        /// Script-set reconciliation key, if the element opted in.
         node_key: Option<NodeKey>,
         /// Straight-alpha RGBA pixels, `pixel_size` in size.
         data: BinaryData,
@@ -141,7 +141,7 @@ pub enum StyledNode {
     Module {
         /// Positional path of this node within its surface's tree.
         path: NodePath,
-        /// Script-set reconciliation key, if the widget opted in.
+        /// Script-set reconciliation key, if the element opted in.
         node_key: Option<NodeKey>,
         /// Name and instance of the embedded child module.
         key: ModuleKey,
@@ -177,9 +177,9 @@ impl StyledNode {
         }
     }
 
-    /// Reconciliation identity set by the widget script (`key = "..."` in
+    /// Reconciliation identity set by the module script (`key = "..."` in
     /// the DSL), distinct from `path` (positional) and from `Module`'s own
-    /// `key: ModuleKey`. `None` unless the widget opted in.
+    /// `key: ModuleKey`. `None` unless the element opted in.
     #[must_use]
     pub(crate) const fn node_key(&self) -> Option<&NodeKey> {
         match self {

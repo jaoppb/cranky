@@ -1,4 +1,4 @@
--- The state of a widget with no data yet.
+-- The state of a module with no data yet.
 local function empty_state()
 	return {
 		cpu = 0.0,

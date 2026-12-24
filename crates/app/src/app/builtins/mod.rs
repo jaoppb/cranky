@@ -87,7 +87,7 @@ impl BuiltinModules {
             .ok_or_else(|| not_found(name, selection))
     }
 
-    /// Watches the user module and library directories, and the `widgets/` and `lib/` of the
+    /// Watches the user module and library directories, and the `modules/` and `lib/` of the
     /// assets directory when there is one, for changes and triggers reloads.
     ///
     /// # Errors

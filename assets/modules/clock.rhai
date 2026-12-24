@@ -50,7 +50,7 @@ fn render(monitor) {
     }
     if sys.popup.is_open(monitor) {
         node.popup = ui.popup(#{
-            // `module` is a reserved keyword in Rhai — `widget` is the alias.
+            // `module` is a reserved keyword in Rhai — `module` is the alias.
             content: ui.widget("calendar", "calendar"),
             anchor: "bottom",
         });

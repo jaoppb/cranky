@@ -1,4 +1,4 @@
-// The popup of the mpris widget: one instance per player, with the seek and volume controls of
+// The popup of the mpris module: one instance per player, with the seek and volume controls of
 // the player it is given in `options.player`.
 let player = ();
 let state = ();

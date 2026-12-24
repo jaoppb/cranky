@@ -1,4 +1,4 @@
-//! Tests of the built-in brightness widget, run against the Lua and the Rhai script so the two
+//! Tests of the built-in brightness module, run against the Lua and the Rhai script so the two
 //! stay mirrored.
 
 use super::tests::{collect_texts, render_on};
@@ -37,7 +37,7 @@ fn hub_with(monitors: &[(&str, u8)]) -> SignalHub {
     hub
 }
 
-/// The widget of `engine` in `bar`, refreshed from `hub`.
+/// The module of `engine` in `bar`, refreshed from `hub`.
 fn build_module_with(
     (engine, options): (&str, ModuleOptions),
     hub: &SignalHub,
@@ -393,7 +393,7 @@ fn test_the_step_is_a_module_option() {
     }
 }
 
-/// Initialises the widget of `engine` with `step` as its option, returning what it logged and the
+/// Initialises the module of `engine` with `step` as its option, returning what it logged and the
 /// step a `step_down` click then asks for.
 fn step_after_option(
     engine: &str,

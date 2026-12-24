@@ -1,4 +1,4 @@
-//! Tests of the metrics widget's popup and of the `metrics_popup` dashboard it embeds, each one
+//! Tests of the metrics module's popup and of the `metrics_popup` dashboard it embeds, each one
 //! run against both the Lua and the Rhai script so the two stay mirrored.
 
 use super::tests::{collect_texts, get_test_env, init_builtin, render_on};

@@ -1,7 +1,7 @@
 [package]
 name = "cranky-embedded"
 version.workspace = true
-description = "The builtin widgets, style sheets and default config embedded in the binary"
+description = "The builtin modules, style sheets and default config embedded in the binary"
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true

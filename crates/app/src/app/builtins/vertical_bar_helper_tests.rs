@@ -1,5 +1,5 @@
-//! Helpers that render a built-in widget inside a bar of a given edge, in Lua and in Rhai, so the
-//! tree tests of every widget share one way of placing it in a vertical bar.
+//! Helpers that render a built-in module inside a bar of a given edge, in Lua and in Rhai, so the
+//! tree tests of every module share one way of placing it in a vertical bar.
 
 use super::tests::{find_builtin, get_test_env};
 use cranky_config::domain::{Config, EngineId, EngineSelection, ModuleConfig};

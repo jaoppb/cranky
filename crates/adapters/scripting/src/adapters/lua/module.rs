@@ -1,4 +1,4 @@
-//! The Lua module type and, in tests, a loader for the built-in Lua widgets.
+//! The Lua module type and, in tests, a loader for the built-in Lua modules.
 use super::api::{
     register_sys_bar, register_sys_brightness, register_sys_metrics, register_sys_mpris,
     register_sys_popup, register_vdom_dsl,

@@ -1,4 +1,4 @@
-//! Tests of the built-in systray widget in a vertical bar, run against the Lua and the Rhai
+//! Tests of the built-in systray module in a vertical bar, run against the Lua and the Rhai
 //! script so the two stay mirrored.
 
 use super::calendar_module_tests::{collect_classes, has_rule};

@@ -1,4 +1,4 @@
-//! The directory builtin widgets and styles are read from instead of the binary's copy.
+//! The directory builtin modules and styles are read from instead of the binary's copy.
 use std::path::{Path, PathBuf};
 
 /// Why a path cannot be the assets directory.
@@ -9,7 +9,7 @@ pub enum AssetsDirError {
     NotADirectory(PathBuf),
 }
 
-/// A directory laid out like the repository's `assets/`, with `widgets/`, `lib/` and `styles/`
+/// A directory laid out like the repository's `assets/`, with `modules/`, `lib/` and `styles/`
 /// in it.
 ///
 /// Every subdirectory is optional: a file missing from either is read from the binary.
@@ -42,7 +42,7 @@ impl AssetsDir {
         &self.0
     }
 
-    /// Where the module scripts are, `widgets/` under the assets directory.
+    /// Where the module scripts are, `modules/` under the assets directory.
     #[must_use]
     pub fn modules_dir(&self) -> PathBuf {
         self.0.join("modules")

@@ -106,12 +106,12 @@ impl UpdateInterval {
 
 /// The `[metrics]` table: which readings the sampler takes and how often.
 ///
-/// It also holds the unit each reading is shown in (the bundled widget scripts apply the memory
+/// It also holds the unit each reading is shown in (the bundled module scripts apply the memory
 /// swap and disk modes) and the sampling interval in
 /// milliseconds (1000 by default). Network, temperature and disk are off unless set. The
 /// temperature is the sensor labelled `temperature_sensor`, or the CPU package sensor when unset;
 /// the network rates count the `network_interfaces`, or every physical interface when unset;
-/// the widgets show the disk mounted on `disk_mount` (`/` by default). While a module watches
+/// the modules show the disk mounted on `disk_mount` (`/` by default). While a module watches
 /// processes, each top list holds `process_limit` processes (8 by default) and `process_sort`
 /// picks the list shown first.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

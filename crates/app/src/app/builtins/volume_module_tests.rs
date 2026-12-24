@@ -1,4 +1,4 @@
-//! Tests of the built-in volume widget, run against the Lua and the Rhai script so the two stay
+//! Tests of the built-in volume module, run against the Lua and the Rhai script so the two stay
 //! mirrored.
 
 use super::tests::collect_texts;
@@ -58,7 +58,7 @@ fn source_options() -> ModuleOptions {
     options(&[("device", DynamicValue::String("source".to_string()))])
 }
 
-/// The widget of `engine` in `bar` with `options`, refreshed from `hub`.
+/// The module of `engine` in `bar` with `options`, refreshed from `hub`.
 fn build_module_with(
     (engine, options): (&str, ModuleOptions),
     hub: &SignalHub,
@@ -412,7 +412,7 @@ fn test_the_item_calls_scrolled_on_scroll() {
     }
 }
 
-/// What the widget of `engine` logs at init with `custom`, what it then shows and what a
+/// What the module of `engine` logs at init with `custom`, what it then shows and what a
 /// `step_down` asks for.
 fn run_with(engine: &str, custom: ModuleOptions) -> (String, Vec<String>, Vec<AudioRequest>) {
     let hub = hub_with(70, Mute::Unmuted);
@@ -426,7 +426,7 @@ fn run_with(engine: &str, custom: ModuleOptions) -> (String, Vec<String>, Vec<Au
     (logs, shown, queued(module.as_mut()))
 }
 
-/// Option values the widget must refuse, each under the key it is given as.
+/// Option values the module must refuse, each under the key it is given as.
 fn rejected_options() -> Vec<(&'static str, DynamicValue)> {
     let number = DynamicValue::Number;
     let text = |value: &str| DynamicValue::String(value.to_string());

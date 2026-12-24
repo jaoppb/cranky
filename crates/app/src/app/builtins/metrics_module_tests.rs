@@ -1,4 +1,4 @@
-//! Tests of the built-in metrics widget, each one run against both the Lua and the Rhai script
+//! Tests of the built-in metrics module, each one run against both the Lua and the Rhai script
 //! so the two stay mirrored.
 
 use super::tests::{collect_texts, find_builtin, get_test_env, init_builtin, render_on};
@@ -14,7 +14,7 @@ use cranky_primitives::{BarName, Edge, ModuleOptions};
 use cranky_render::styling::domain::Orientation;
 use cranky_render::vdom::domain::{NodeTag, VNode, VNodeKind};
 
-/// What one item of the widget shows after its label.
+/// What one item of the module shows after its label.
 #[derive(Debug, PartialEq)]
 enum Shown {
     Text(String),
@@ -27,7 +27,7 @@ fn config(json: serde_json::Value) -> MetricsConfig {
     serde_json::from_value(json).unwrap()
 }
 
-/// The label and value of every item the built-in metrics widget of `engine` renders for
+/// The label and value of every item the built-in metrics module of `engine` renders for
 /// `state`, in order.
 fn items_for(engine: &str, state: MetricsState) -> Vec<(String, Shown)> {
     let env = get_test_env();
@@ -55,7 +55,7 @@ fn item(node: &VNode) -> (String, Shown) {
     (text.as_str().to_string(), shown)
 }
 
-/// What the item labelled `label` shows, if the widget renders one.
+/// What the item labelled `label` shows, if the module renders one.
 fn shown<'items>(items: &'items [(String, Shown)], label: &str) -> Option<&'items Shown> {
     items
         .iter()
@@ -63,7 +63,7 @@ fn shown<'items>(items: &'items [(String, Shown)], label: &str) -> Option<&'item
         .map(|(_, value)| value)
 }
 
-/// The text `text` as the widget shows it.
+/// The text `text` as the module shows it.
 fn text(text: &str) -> Shown {
     Shown::Text(text.to_string())
 }
@@ -251,7 +251,7 @@ fn test_find_module_systray_and_metrics_rhai() {
     assert_eq!(metrics_node.tag(), NodeTag::Flex);
 }
 
-/// Renders the built-in metrics widget of `engine` with temperature on in Celsius and
+/// Renders the built-in metrics module of `engine` with temperature on in Celsius and
 /// `temperature` as the sampled value, and returns every text it shows.
 fn render_metrics_texts(
     engine: &str,
@@ -308,7 +308,7 @@ fn orientations(node: &VNode) -> Vec<Orientation> {
     found
 }
 
-/// What the metrics widget of `engine` renders as a module of `bar` for the sample metrics.
+/// What the metrics module of `engine` renders as a module of `bar` for the sample metrics.
 fn render_sample_in(engine: &str, bar: &BarView) -> VNode {
     let mut module = init_in_bar(("metrics", engine), ModuleOptions::default(), bar);
     let hub = SignalHub::new(Config::default());
@@ -323,7 +323,7 @@ fn shape(tree: &VNode) -> String {
     format!("{:?}.{:?}.{kids:?}", tree.tag(), tree.class_names())
 }
 
-/// Asserts every progress bar the metrics widget of `engine` renders in `bar` has `expected`.
+/// Asserts every progress bar the metrics module of `engine` renders in `bar` has `expected`.
 fn assert_orientations(engine: &str, bar: &BarView, expected: Orientation) -> VNode {
     let tree = render_sample_in(engine, bar);
     let found = orientations(&tree);

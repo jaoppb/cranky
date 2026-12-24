@@ -200,7 +200,7 @@ fn hub_with_metrics() -> SignalHub {
     hub
 }
 
-/// A widget refreshed from a hub with no data renders the empty state, and one that had data
+/// A module refreshed from a hub with no data renders the empty state, and one that had data
 /// goes back to it: the Lua and the Rhai script render the same tree both ways.
 #[test]
 fn test_a_missing_signal_resets_the_module_to_the_empty_state_in_both_engines() {
@@ -272,7 +272,7 @@ fn tree_after_unpublished_refresh(
     (shape(&tree), texts)
 }
 
-/// A refresh that publishes none of a widget's signals leaves it empty, and both engines render
+/// A refresh that publishes none of a module's signals leaves it empty, and both engines render
 /// the same tree.
 #[test]
 fn test_a_refresh_that_publishes_no_signal_leaves_the_module_empty_in_both_engines() {
@@ -297,7 +297,7 @@ fn test_a_refresh_that_publishes_no_signal_leaves_the_module_empty_in_both_engin
     }
 }
 
-/// The script lines of `engine` that drop `signal` from the `signals` the widget reads: the
+/// The script lines of `engine` that drop `signal` from the `signals` the module reads: the
 /// `absent` function removes the signal, the `unit` function leaves a unit (nil) value in its place.
 fn probe_functions(engine: &str, signal: &str) -> String {
     if engine == "lua" {
@@ -312,9 +312,9 @@ fn probe_functions(engine: &str, signal: &str) -> String {
     )
 }
 
-/// The shape and texts of the widget `name` of `engine`, a copy of the built-in script with the
+/// The shape and texts of the module `name` of `engine`, a copy of the built-in script with the
 /// probe functions added: it is refreshed from `hub` when `hub` is set, then `step` is called (if
-/// any) and the widget refreshes without a signal published, then it is rendered.
+/// any) and the module refreshes without a signal published, then it is rendered.
 fn probed_tree(
     (name, signal, engine): (&str, &str, &str),
     hub: Option<&SignalHub>,
@@ -344,7 +344,7 @@ fn probed_tree(
     (shape(&tree), texts)
 }
 
-/// Asserts the widget `key` of one engine renders its empty state after `filled` and then a loss
+/// Asserts the module `key` of one engine renders its empty state after `filled` and then a loss
 /// of its signal, absent or unit.
 fn assert_resets_after_losing_signal(key: (&str, &str, &str), filled: &SignalHub) {
     let initial = probed_tree(key, None, None);
@@ -356,8 +356,8 @@ fn assert_resets_after_losing_signal(key: (&str, &str, &str), filled: &SignalHub
     }
 }
 
-/// A widget that saw data and then loses its signal, absent or unit, renders what it did before
-/// any data, in both engines: the Rhai widgets used to keep the previous value.
+/// A module that saw data and then loses its signal, absent or unit, renders what it did before
+/// any data, in both engines: the Rhai modules used to keep the previous value.
 #[test]
 fn test_a_signal_that_goes_absent_after_data_resets_the_module_in_both_engines() {
     let modules: [(&str, &str, SignalHub); 6] = [

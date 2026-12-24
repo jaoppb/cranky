@@ -1,4 +1,4 @@
-// The state of a widget with no data yet.
+// The state of a module with no data yet.
 fn empty_state() {
     #{
         cpu: 0.0,

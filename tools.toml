@@ -72,7 +72,7 @@ items = [
     { name = "area:wayland", color = "2ea44f", description = "Surfaces, popups, input and shared-memory buffers" },
     { name = "area:rendering", color = "2ea44f", description = "Layout engine, styling, vdom and painting" },
     { name = "area:scripting", color = "2ea44f", description = "Lua and Rhai adapters, module runtime and the script API" },
-    { name = "area:modules", color = "2ea44f", description = "Built-in widgets, their data sources and the configuration" },
+    { name = "area:modules", color = "2ea44f", description = "Built-in modules, their data sources and the configuration" },
     { name = "area:tooling", color = "2ea44f", description = "Just, CI, lints, Nix and repository tooling" },
     { name = "area:docs", color = "2ea44f", description = "Documentation, guides and contributor rules" },
     # The workflow recognises an epic by this exact name: its card is never moved by the sync.

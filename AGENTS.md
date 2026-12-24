@@ -109,11 +109,11 @@ State kept per `MonitorId`, so multi-monitor is a first-class dimension througho
 
 ### Styling
 
-CSS files in `assets/styles/`, embedded like widgets and resolved per module — a module declares its sheets in `metadata().styles`. Classes are scoped per module (convention 7). Element tags (`bar`, `text`, `flex`, …) and pseudo-classes (`:focus`, `:hover`) are selectable.
+CSS files in `assets/styles/`, embedded like modules and resolved per module — a module declares its sheets in `metadata().styles`. Classes are scoped per module (convention 7). Element tags (`bar`, `text`, `flex`, …) and pseudo-classes (`:focus`, `:hover`) are selectable.
 
 ### Hot reload
 
-`notify` watchers on the config file, the config directory's `modules/`, `lib/` and `styles/` push `SystemCommand::ReloadModule` / `LibraryChanged` / `ReloadStyle` into `CrankyApp`'s system channel, which rebuilds the affected modules in place. Editing a widget script or CSS file requires no restart.
+`notify` watchers on the config file, the config directory's `modules/`, `lib/` and `styles/` push `SystemCommand::ReloadModule` / `LibraryChanged` / `ReloadStyle` into `CrankyApp`'s system channel, which rebuilds the affected modules in place. Editing a module script or CSS file requires no restart.
 
 ## Testing
 

@@ -1,4 +1,4 @@
-//! Tests of the built-in battery widget, run against the Lua and the Rhai script so the two stay
+//! Tests of the built-in battery module, run against the Lua and the Rhai script so the two stay
 //! mirrored.
 
 use super::tests::{collect_texts, render_on};
@@ -53,7 +53,7 @@ fn options(entries: &[(&str, f64)]) -> ModuleOptions {
     ModuleOptions::new(map)
 }
 
-/// The battery widget of `engine` in `bar`, refreshed from `hub`.
+/// The battery module of `engine` in `bar`, refreshed from `hub`.
 fn build_module(engine: &str, hub: &SignalHub, bar: &BarView) -> Box<dyn AnyModulePort> {
     build_module_with((engine, ModuleOptions::default()), hub, bar)
 }
@@ -190,7 +190,7 @@ fn mixed_options(entries: &[(&str, DynamicValue)]) -> ModuleOptions {
     )
 }
 
-/// What the widget of `engine` logs at init with `custom`, and the class a battery at
+/// What the module of `engine` logs at init with `custom`, and the class a battery at
 /// `percentage` percent gets from it.
 fn class_with(engine: &str, custom: ModuleOptions, percentage: f64) -> (String, String) {
     let hub = hub_with(percentage, ChargeState::Discharging);

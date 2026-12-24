@@ -1,4 +1,4 @@
-//! Tests of the built-in `drawer_toggle` widget, each one run against both the Lua and the Rhai
+//! Tests of the built-in `drawer_toggle` module, each one run against both the Lua and the Rhai
 //! script.
 
 use super::tests::{collect_texts, find_builtin, get_test_env, render_on};
@@ -39,7 +39,7 @@ fn module_config(engine: &str, options: &[(&str, &str)]) -> ModuleConfig {
     .with_engine(EngineSelection::Explicit(EngineId::new(engine)))
 }
 
-/// The widget of `engine` initialised with `options` under [`config`], and the warnings its
+/// The module of `engine` initialised with `options` under [`config`], and the warnings its
 /// `init` logged.
 fn build_module(engine: &str, options: &[(&str, &str)]) -> (Box<dyn AnyModulePort>, String) {
     let (config, module_config) = (config(), module_config(engine, options));

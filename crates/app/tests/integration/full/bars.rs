@@ -1,7 +1,7 @@
-//! A left bar holding every built-in widget, so the vertical layouts are covered together: the
-//! real app paints the built-in `bar` module with the widgets of `assets/modules` in a narrow
-//! column. The workspace widget renders empty (the sandbox has no Hyprland), and so do the
-//! systray and the mpris widget (no tray item, no player).
+//! A left bar holding every built-in module, so the vertical layouts are covered together: the
+//! real app paints the built-in `bar` module with the modules of `assets/modules` in a narrow
+//! column. The workspace module renders empty (the sandbox has no Hyprland), and so do the
+//! systray and the mpris module (no tray item, no player).
 
 use crate::app::RunningApp;
 use crate::app::config::ConfigDir;
@@ -31,7 +31,7 @@ async fn paints_every_module_inside_a_left_bar() -> Outcome {
     sway::set_scale(crate::wayland::bar::OUTPUT, 1).await?;
     let config = ConfigDir::create_left_bar_of_every_module(THICKNESS)?;
     let app = RunningApp::start(&config)?;
-    let found = within("the widgets to be painted", modules_painted())
+    let found = within("the modules to be painted", modules_painted())
         .await
         .and_then(|found| found)
         .map_err(|failure| Failure::new(format!("{failure}\n{}", app.logged())))?;
@@ -54,7 +54,7 @@ async fn modules_painted() -> Outcome<[(usize, usize, usize, usize); 3]> {
     }
 }
 
-/// Fails unless the bar and the widgets are inside the bar's width.
+/// Fails unless the bar and the modules are inside the bar's width.
 fn ensure_inside_the_column(boxes: [(usize, usize, usize, usize); 3]) -> Outcome {
     let width = usize::try_from(THICKNESS).map_err(|_| Failure::new("a width beyond usize"))?;
     for (name, bounds) in ["the bar", "the clock", "the metrics"]

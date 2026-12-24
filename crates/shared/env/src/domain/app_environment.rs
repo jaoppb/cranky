@@ -80,7 +80,7 @@ impl AppEnvironment {
         self
     }
 
-    /// Reads the builtin widgets and styles from `dir` before the copy in the binary; the user's
+    /// Reads the builtin modules and styles from `dir` before the copy in the binary; the user's
     /// own overrides in the config directory still win.
     #[must_use]
     pub fn with_assets_dir(mut self, dir: AssetsDir) -> Self {
@@ -118,7 +118,7 @@ impl AppEnvironment {
         )
     }
 
-    /// The directory of builtin widgets and styles that replaces the binary's copy, when one was
+    /// The directory of builtin modules and styles that replaces the binary's copy, when one was
     /// given.
     #[must_use]
     pub const fn assets_dir(&self) -> Option<&AssetsDir> {

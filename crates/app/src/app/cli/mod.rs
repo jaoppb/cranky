@@ -168,7 +168,7 @@ fn style_group() -> ClapCommand {
 fn lib_group() -> ClapCommand {
     group(
         LIB,
-        "Commands for the script libraries that widgets require or import",
+        "Commands for the script libraries that modules require or import",
         [
             json_command(LIST, "Lists every library and where it loads from"),
             lib_command(),
@@ -275,8 +275,8 @@ fn assets_dir_arg() -> Arg {
         .global(true)
         .value_parser(OsStringValueParser::new().map(PathBuf::from))
         .help(
-            "Read the builtin widgets and styles from DIR, which must exist and is laid out \
-             like the repository's assets/ (widgets/, lib/ and styles/), and watch it. A user override \
+            "Read the builtin modules and styles from DIR, which must exist and is laid out \
+             like the repository's assets/ (modules/, lib/ and styles/), and watch it. A user override \
              still wins and a file missing from DIR comes from the binary. Default: unset, \
              everything comes from the binary",
         )

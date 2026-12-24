@@ -1,4 +1,4 @@
-//! Tests of the per-module `<metric> = false` option of the built-in metrics widget, run against
+//! Tests of the per-module `<metric> = false` option of the built-in metrics module, run against
 //! the Lua and the Rhai script so the two stay mirrored.
 
 use super::tests::{get_test_env, init_builtin, render_on};
@@ -11,7 +11,7 @@ use cranky_primitives::{DynamicValue, ModuleOptions};
 use cranky_render::vdom::domain::VNodeKind;
 use std::collections::HashMap;
 
-/// Every metric the widget can show, in the order it shows them, as option name and label.
+/// Every metric the module can show, in the order it shows them, as option name and label.
 const METRICS: [(&str, &str); 6] = [
     ("cpu", "CPU"),
     ("memory", "RAM"),
@@ -54,7 +54,7 @@ fn disabled(names: &[&str]) -> ModuleOptions {
     ))
 }
 
-/// The labels the metrics widget of `engine` shows for `state` when configured with `options`.
+/// The labels the metrics module of `engine` shows for `state` when configured with `options`.
 fn labels(engine: &str, options: ModuleOptions, state: MetricsState) -> Vec<String> {
     let env = get_test_env();
     let mut module = init_builtin(&env, ("metrics", engine), options);

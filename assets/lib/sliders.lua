@@ -1,4 +1,4 @@
--- A slider row of the built-in widgets. The `card` and `slider` style sheets draw it.
+-- A slider row of the built-in modules. The `card` and `slider` style sheets draw it.
 local sliders = {}
 
 -- A card holding an icon, a slider and the value as text, each a node the caller built.

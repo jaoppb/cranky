@@ -1,4 +1,4 @@
-//! Tests of the built-in workspace widget, each one run against both the Lua and the Rhai script
+//! Tests of the built-in workspace module, each one run against both the Lua and the Rhai script
 //! so the two stay mirrored.
 
 use super::tests::{collect_texts, get_test_env, init_builtin, render_on};
@@ -35,7 +35,7 @@ fn state_with_special_workspaces(
     )
 }
 
-/// Renders the built-in workspace widget of `engine` on `DP-1` over the Hyprland state `state`.
+/// Renders the built-in workspace module of `engine` on `DP-1` over the Hyprland state `state`.
 fn render_workspace(engine: &str, state: cranky_events::signals::HyprlandState) -> VNode {
     let env = get_test_env();
     let mut module = init_builtin(&env, ("workspace", engine), ModuleOptions::default());
@@ -103,7 +103,7 @@ fn test_workspace_module_activates_the_regular_workspace_when_no_special_is_open
     }
 }
 
-/// Renders the built-in workspace widget of `engine` on `DP-1` inside the bar `bar`.
+/// Renders the built-in workspace module of `engine` on `DP-1` inside the bar `bar`.
 fn render_workspace_in_bar(
     engine: &str,
     state: cranky_events::signals::HyprlandState,
@@ -327,7 +327,7 @@ fn two_monitor_state(focused: &str) -> cranky_events::signals::HyprlandState {
     )
 }
 
-/// The label of every workspace item the widget of `engine` renders on `monitor`, with whether
+/// The label of every workspace item the module of `engine` renders on `monitor`, with whether
 /// it is `active` and whether it is `focused`.
 fn items_on(
     engine: &str,

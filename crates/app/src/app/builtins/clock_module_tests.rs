@@ -1,4 +1,4 @@
-//! Tests of the built-in clock widget and its calendar popup, each one run against both the Lua
+//! Tests of the built-in clock module and its calendar popup, each one run against both the Lua
 //! and the Rhai script so the two stay mirrored.
 
 use super::tests::{get_test_env, init_builtin, refresh_time, render_on};
