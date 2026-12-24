@@ -1,35 +1,41 @@
 /* The system usage card: one row per metric, a label, a bar and the value. */
+* {
+    --metrics-card-label-width: 32px;
+    --metrics-card-value-width: 72px;
+    --metrics-card-bar-length: 120px;
+}
+
 /* The box comes from `card.css`. */
 .card {
     flex-direction: column;
-    gap: 6px;
+    gap: var(--space-1);
 }
 
 .row {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
 }
 
 /* Fixed label and value columns, so the bars line up. */
 .label {
-    width: 32px;
+    width: var(--metrics-card-label-width);
     color: var(--accent);
-    font-size: 12px;
+    font-size: var(--text-sm);
 }
 
 .value {
-    width: 72px;
+    width: var(--metrics-card-value-width);
     color: var(--fg);
-    font-size: 12px;
+    font-size: var(--text-sm);
     text-align: right;
 }
 
 progress {
-    width: 120px;
-    height: 8px;
+    width: var(--metrics-card-bar-length);
+    height: var(--progress-size);
     background-color: var(--surface-raised);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     accent-color: var(--accent);
 }
 

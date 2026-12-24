@@ -1,13 +1,17 @@
 /* Four rows: the track (its cover or a placeholder, and its lines), the position, the transport
    buttons and the volume. */
+* {
+    --mpris-popup-slider-width: 140px;
+}
+
 .root {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 12px;
+    gap: var(--space-2);
+    padding: var(--space-3);
     background-color: var(--bg);
-    border-radius: 8px;
-    border: 2px solid var(--muted);
+    border-radius: var(--radius-md);
+    border: var(--border-width) solid var(--muted);
 }
 
 .root:focus {
@@ -17,13 +21,13 @@
 .track {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-2);
 }
 
 .cover {
-    width: 64px;
-    height: 64px;
-    border-radius: 6px;
+    width: var(--cover-size);
+    height: var(--cover-size);
+    border-radius: var(--radius-sm);
     object-fit: cover;
 }
 
@@ -36,35 +40,35 @@
 
 .glyph {
     color: var(--muted);
-    font-size: 28px;
+    font-size: var(--text-xl);
 }
 
 .info {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--space-1);
 }
 
 .title {
     color: var(--fg);
-    font-size: 14px;
+    font-size: var(--text-md);
     font-weight: bold;
 }
 
 .artist {
     color: var(--accent);
-    font-size: 12px;
+    font-size: var(--text-sm);
 }
 
 .player {
     color: var(--muted);
-    font-size: 11px;
+    font-size: var(--text-sm);
 }
 
 .row {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
 }
 
 .row.disabled {
@@ -74,14 +78,14 @@
 .time,
 .value {
     color: var(--fg-dim);
-    font-size: 12px;
+    font-size: var(--text-sm);
 }
 
 .button {
     color: var(--fg);
-    font-size: 14px;
-    padding: 2px 6px;
-    border-radius: 4px;
+    font-size: var(--text-md);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
     background-color: var(--surface-hover);
 }
 
@@ -90,16 +94,16 @@
 }
 
 .slider {
-    width: 140px;
-    height: 6px;
-    border-radius: 3px;
+    width: var(--mpris-popup-slider-width);
+    height: var(--slider-track);
+    border-radius: var(--radius-sm);
     background-color: var(--outline);
     accent-color: var(--accent);
 }
 
 .slider::handle {
-    width: 12px;
-    height: 12px;
-    border-radius: 6px;
+    width: var(--slider-handle);
+    height: var(--slider-handle);
+    border-radius: var(--radius-md);
     background-color: var(--fg);
 }

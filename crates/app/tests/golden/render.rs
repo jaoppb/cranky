@@ -196,6 +196,7 @@ impl Painter {
             monitor_id: &monitor,
             scale: pass.scale,
             bar_view: stage.scene.bar(),
+            tree_role: stage.scene.tree_role(),
             style_resolver: stage.styles.as_ref(),
             images: &self.images,
             child_errors: &HashMap::new(),

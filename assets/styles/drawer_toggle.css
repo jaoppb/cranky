@@ -3,9 +3,9 @@
     display: flex;
     justify-content: center;
     align-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 6px;
+    width: var(--row-height);
+    height: var(--row-height);
+    border-radius: var(--radius-sm);
 }
 
 .toggle:hover {
@@ -18,7 +18,7 @@
 
 .icon {
     color: var(--fg);
-    font-size: 16px;
+    font-size: var(--text-lg);
 }
 
 .icon.pressed {

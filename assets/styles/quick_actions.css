@@ -3,12 +3,12 @@
 .root {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    width: 360px;
-    padding: 12px;
+    gap: var(--space-2);
+    width: var(--popup-width);
+    padding: var(--space-3);
     background-color: var(--bg);
     border: 1px solid var(--outline);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
 }
 
 /* The media card and the slider rows, over `card.css`; the system and calendar sections draw
@@ -24,5 +24,5 @@
 
 text {
     color: var(--fg);
-    font-size: 14px;
+    font-size: var(--text-md);
 }

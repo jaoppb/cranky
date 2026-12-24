@@ -1,11 +1,11 @@
 .container {
-    gap: 6px;
+    gap: var(--space-1);
     align-items: center;
 }
 
 .item {
-    padding: 4px 8px;
-    border-radius: 4px;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
     background-color: transparent;
     color: var(--accent);
     justify-content: center;

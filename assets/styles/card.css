@@ -2,8 +2,8 @@
    `styles = { "card", "<own>" }` and keeps in its own sheet only what differs. */
 .card {
     display: flex;
-    padding: 8px 12px;
+    padding: var(--space-2) var(--space-3);
     background-color: var(--surface-card);
     border: 1px solid var(--surface-hover);
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
 }

@@ -81,18 +81,19 @@ fn test_no_module_sheet_holds_a_literal_colour() {
     }
 }
 
-/// Every `var(--name)` a module sheet uses is declared in the palette of `base.css`.
+/// Every `var(--name)` a module sheet uses is declared in `base.css` or in the sheet itself.
 #[test]
-fn test_every_variable_a_module_sheet_uses_is_declared_in_base() {
+fn test_every_variable_a_module_sheet_uses_is_declared() {
     for (name, css) in MODULE_SHEETS {
         for reference in css.split("var(--").skip(1) {
             let variable: String = reference
                 .chars()
                 .take_while(|char| char.is_ascii_alphanumeric() || *char == '-')
                 .collect();
+            let declaration = format!("--{variable}:");
             assert!(
-                BASE.contains(&format!("--{variable}:")),
-                "{name}.css uses --{variable}, which base.css does not declare"
+                BASE.contains(&declaration) || css.contains(&declaration),
+                "{name}.css uses --{variable}, which neither it nor base.css declares"
             );
         }
     }
@@ -134,4 +135,60 @@ fn test_the_bar_focus_ring_resolves_to_the_palette_gradient() {
                 Color { red: 187, green: 154, blue: 247, alpha: 255 }], 45.0)";
     assert!(!plain.contains("Gradient"), "{plain}");
     assert!(focused.contains(ring), "{focused}");
+}
+
+/// The lengths `css` states outside a custom-property declaration: a number with a length unit,
+/// `calc()` terms included. `0` and `1px` are not reported.
+fn raw_lengths(css: &str) -> Vec<String> {
+    let mut code = String::new();
+    for (index, part) in css.split("/*").enumerate() {
+        let after = part.split_once("*/").map_or("", |(_, rest)| rest);
+        code.push_str(if index == 0 { part } else { after });
+    }
+    code.split(['{', '}', ';'])
+        .filter(|declaration| !declaration.trim_start().starts_with("--"))
+        .flat_map(|declaration| declaration.split([' ', '\t', '\n', '(', ')', ',', ':', '*', '/']))
+        .filter(|word| is_raw_length(word))
+        .map(str::to_owned)
+        .collect()
+}
+
+fn is_raw_length(word: &str) -> bool {
+    let number = ["px", "rem", "em", "pt"]
+        .into_iter()
+        .find_map(|unit| word.strip_suffix(unit));
+    number
+        .and_then(|number| number.parse::<f64>().ok())
+        .is_some_and(|number| number != 0.0 && word != "1px")
+}
+
+/// No built-in sheet states a length of its own: sizes come from the tokens of `base.css`, or
+/// from a custom property the sheet declares.
+#[test]
+fn test_no_built_in_sheet_holds_a_raw_length() {
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/styles");
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        let css = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(
+            raw_lengths(&css),
+            Vec::<String>::new(),
+            "{}",
+            path.display()
+        );
+    }
+}
+
+#[test]
+fn test_the_length_gate_reports_a_raw_length() {
+    let css = ".a { gap: 6px; margin: -2px 0 1px 50%; width: calc(100% - 1.5em); }\n\
+               .b { padding: 2rem; height: 3pt; }";
+    assert_eq!(raw_lengths(css), ["6px", "-2px", "1.5em", "2rem", "3pt"]);
+}
+
+#[test]
+fn test_the_length_gate_passes_what_is_allowed() {
+    let css = "/* 4px */ * { --gap: 6px; } .a:hover { gap: var(--gap); margin: 0 0px 1px; \
+               flex: 1 1 0%; opacity: 0.4; }";
+    assert_eq!(raw_lengths(css), Vec::<String>::new());
 }

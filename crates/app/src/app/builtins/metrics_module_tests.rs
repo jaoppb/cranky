@@ -213,21 +213,29 @@ fn test_numbers_round_to_one_decimal_lua_and_rhai() {
     }
 }
 
-/// A vertical bar holds five characters: a rounded number and a unit letter, the next unit when
-/// that is too long, the network on two lines and the temperature without its unit (#551).
-#[test]
-fn test_a_vertical_bar_writes_compact_readings_lua_and_rhai() {
+/// Readings at each limit of a vertical bar's four characters: the top unit, the first amount
+/// that needs the next one, both network directions and a temperature.
+fn readings_too_wide_for_a_vertical_bar() -> cranky_events::state::metrics::MetricsState {
     use cranky_events::state::metrics::Temperature;
     let widest = 1_023 * (1 << 30) + 900 * (1 << 20);
-    let state = MetricsState::default()
+    MetricsState::default()
         .with_memory_used(MemoryBytes::new(widest))
+        .with_swap_used(MemoryBytes::new(1_000 << 20))
+        .with_swap_total(MemoryBytes::new(2 << 30))
         .with_network_rx(NetworkSpeed::new(1_072_600_000))
         .with_network_tx(NetworkSpeed::new(200))
         .with_temperature(Some(Temperature::new(45.06)))
         .with_config(config(serde_json::json!({
-            "cpu": "disabled", "memory": "absolute", "network": "tx_rx",
+            "cpu": "disabled", "memory": "absolute", "swap": "absolute", "network": "tx_rx",
             "temperature": "celsius",
-        })));
+        })))
+}
+
+/// A vertical bar holds four characters: a rounded number and a unit letter, the next unit when
+/// that is too long, each network arrow on its own line and the temperature without its unit.
+#[test]
+fn test_a_vertical_bar_writes_compact_readings_lua_and_rhai() {
+    let state = readings_too_wide_for_a_vertical_bar();
     let bar = vertical_bar(Edge::Left);
     for engine in ["lua", "rhai"] {
         let mut module = init_in_bar(("metrics", engine), ModuleOptions::default(), &bar);
@@ -236,7 +244,9 @@ fn test_a_vertical_bar_writes_compact_readings_lua_and_rhai() {
         module.refresh(&hub, &[SignalKind::Metrics]);
         let mut texts = Vec::new();
         collect_texts(&render_in_bar(module.as_ref(), &bar), &mut texts);
-        let expected = ["RAM", "1.0T", "NET", "▼1.0G", "▲200B", "TMP", "45°"];
+        let expected = [
+            "RAM", "1.0T", "SWP", "1.0G", "NET", "▼", "1.0G", "▲", "200B", "TMP", "45°",
+        ];
         assert_eq!(texts, expected, "{engine}");
     }
 }
@@ -416,7 +426,8 @@ fn test_the_metrics_stylesheet_stacks_items_in_a_column_only_in_a_vertical_bar()
     }
     let bar = rule_after("progress:vertical");
     assert!(
-        bar.contains("width: 8px") && bar.contains("height: 40px"),
+        bar.contains("width: var(--progress-size)")
+            && bar.contains("height: var(--metrics-bar-length)"),
         "{bar}"
     );
     let css = include_str!(concat!(

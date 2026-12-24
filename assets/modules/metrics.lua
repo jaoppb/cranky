@@ -89,9 +89,9 @@ local function is_enabled(metric_name, global_mode)
 	return true
 end
 
--- A vertical bar holds five characters, so a reading there keeps a rounded number and the first
+-- A vertical bar holds four characters, so a reading there keeps a rounded number and the first
 -- letter of its unit, in the next unit up when that is still too long.
-local function compact_bytes(prefix, amount, room)
+local function compact_bytes(amount)
 	local units = { "B", "K", "M", "G", "T" }
 	local unit = 1
 	while amount >= 1024 and unit < #units do
@@ -100,17 +100,17 @@ local function compact_bytes(prefix, amount, room)
 	end
 	local text = sys.format.number(amount, 0) .. units[unit]
 	-- Rounding can reach 1024, which belongs to the next unit too.
-	if (#text > room or text:find("^1024")) and unit < #units then
+	if (#text > 4 or text:find("^1024")) and unit < #units then
 		text = sys.format.number(amount / 1024, 1) .. units[unit + 1]
 	end
-	return prefix .. text
+	return text
 end
 
 local function usage_reading(label, mode, used, total)
 	if mode == "absolute" then
 		local text = sys.format.bytes(used)
 		if bar.orientation == "vertical" then
-			text = compact_bytes("", used, 5)
+			text = compact_bytes(used)
 		end
 		return { type = "text", label = label, lines = { text } }
 	end
@@ -151,8 +151,8 @@ local function get_readings()
 	if state.config.network and is_enabled("network", state.config.network) then
 		local lines = { "▼" .. sys.format.bytes(state.net_rx) .. "/s ▲" .. sys.format.bytes(state.net_tx) .. "/s" }
 		if bar.orientation == "vertical" then
-			-- The arrow takes one of the five characters.
-			lines = { compact_bytes("▼", state.net_rx, 4), compact_bytes("▲", state.net_tx, 4) }
+			-- An arrow beside a reading would not fit, so each takes a line of its own.
+			lines = { "▼", compact_bytes(state.net_rx), "▲", compact_bytes(state.net_tx) }
 		end
 		table.insert(readings, { type = "text", label = "NET", lines = lines })
 	end

@@ -6,10 +6,10 @@
 	height: 100%;
 	background-color: var(--bg);
 	color: var(--fg);
-	border-radius: 8px;
-	border: 2px solid var(--muted);
-	padding-left: 8px;
-	padding-right: 8px;
+	border-radius: var(--radius-md);
+	border: var(--border-width) solid var(--muted);
+	padding-left: var(--space-2);
+	padding-right: var(--space-2);
 }
 
 .root:focus {
@@ -22,7 +22,7 @@
 	flex-direction: row;
 	justify-content: flex-start;
 	align-items: center;
-	gap: 8px;
+	gap: var(--space-2);
 }
 
 .center {
@@ -31,7 +31,7 @@
 	flex-direction: row;
 	justify-content: center;
 	align-items: center;
-	gap: 8px;
+	gap: var(--space-2);
 }
 
 .right {
@@ -40,7 +40,7 @@
 	flex-direction: row;
 	justify-content: flex-end;
 	align-items: center;
-	gap: 8px;
+	gap: var(--space-2);
 }
 
 .root:vertical {
@@ -48,8 +48,8 @@
 	align-items: stretch;
 	padding-left: 0;
 	padding-right: 0;
-	padding-top: 8px;
-	padding-bottom: 8px;
+	padding-top: var(--space-2);
+	padding-bottom: var(--space-2);
 }
 
 .left:vertical {

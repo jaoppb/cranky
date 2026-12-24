@@ -1,4 +1,5 @@
 mod auto_size;
+mod bar_selector;
 mod basic;
 mod cascade;
 mod cascade_order;

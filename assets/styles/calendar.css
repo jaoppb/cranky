@@ -1,24 +1,29 @@
+* {
+    --calendar-week-column: 24px;
+    --calendar-full-week-column: 28px;
+}
+
 .root {
     display: flex;
     flex-direction: column;
-    padding: 12px;
+    padding: var(--space-3);
     background-color: var(--bg);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     border: 1px solid var(--outline);
-    min-width: 240px;
-    gap: 8px;
+    min-width: var(--card-width);
+    gap: var(--space-2);
 }
 
 .header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 4px;
+    margin-bottom: var(--space-1);
 }
 
 .title {
     color: var(--fg);
-    font-size: 14px;
+    font-size: var(--text-md);
     font-weight: bold;
     flex-grow: 1;
     text-align: center;
@@ -30,9 +35,9 @@
 
 .nav-btn {
     color: var(--accent);
-    font-size: 14px;
-    padding: 2px 6px;
-    border-radius: 4px;
+    font-size: var(--text-md);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
 }
 
 .nav-btn:hover {
@@ -42,15 +47,15 @@
 .weekdays {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    gap: 4px;
-    margin-bottom: 2px;
+    gap: var(--space-1);
+    margin-bottom: var(--space-1);
 }
 
 /* width: 100% makes the text leaf fill its grid column; a leaf is otherwise
    exactly as wide as its glyphs, leaving text-align: center nothing to do. */
 .weekday {
     color: var(--muted);
-    font-size: 11px;
+    font-size: var(--text-sm);
     width: 100%;
     text-align: center;
     font-weight: bold;
@@ -59,16 +64,16 @@
 .grid {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    gap: 4px;
+    gap: var(--space-1);
 }
 
 .day {
     color: var(--fg);
-    font-size: 12px;
+    font-size: var(--text-sm);
     width: 100%;
     text-align: center;
-    padding: 4px 2px;
-    border-radius: 4px;
+    padding: var(--space-1);
+    border-radius: var(--radius-sm);
 }
 
 .day:hover {
@@ -87,22 +92,22 @@
 
 /* The ISO week column, when `week_numbers` is on. */
 .weeks {
-    grid-template-columns: 22px repeat(7, 1fr);
+    grid-template-columns: var(--calendar-week-column) repeat(7, 1fr);
 }
 
 .week {
     color: var(--muted);
-    font-size: 10px;
+    font-size: var(--text-sm);
     width: 100%;
     text-align: center;
-    padding: 4px 2px;
+    padding: var(--space-1);
 }
 
 .today-btn {
     color: var(--accent);
-    font-size: 12px;
-    padding: 2px 6px;
-    border-radius: 4px;
+    font-size: var(--text-sm);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
 }
 
 .today-btn:hover {
@@ -111,23 +116,23 @@
 
 /* `size = "full"`: the larger look, for a panel. */
 .full .title {
-    font-size: 16px;
+    font-size: var(--text-lg);
 }
 
 .full .weekday {
-    font-size: 12px;
+    font-size: var(--text-sm);
 }
 
 .full .day {
-    font-size: 14px;
-    padding: 8px 2px;
+    font-size: var(--text-md);
+    padding: var(--space-2) var(--space-1);
 }
 
 .full .week {
-    font-size: 12px;
-    padding: 8px 2px;
+    font-size: var(--text-sm);
+    padding: var(--space-2) var(--space-1);
 }
 
 .full .weeks {
-    grid-template-columns: 28px repeat(7, 1fr);
+    grid-template-columns: var(--calendar-full-week-column) repeat(7, 1fr);
 }

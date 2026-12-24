@@ -1,21 +1,25 @@
 /* Three rows: the track (its cover or a placeholder, and its lines), the position and the
    transport buttons. No chrome: the panel that embeds the card draws its own. */
+* {
+    --mpris-card-slider-width: 160px;
+}
+
 .root {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--space-2);
 }
 
 .track {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-2);
 }
 
 .cover {
-    width: 64px;
-    height: 64px;
-    border-radius: 6px;
+    width: var(--cover-size);
+    height: var(--cover-size);
+    border-radius: var(--radius-sm);
     object-fit: cover;
 }
 
@@ -28,53 +32,53 @@
 
 .glyph {
     color: var(--muted);
-    font-size: 28px;
+    font-size: var(--text-xl);
 }
 
 .info {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--space-1);
 }
 
 .title {
     color: var(--fg);
-    font-size: 14px;
+    font-size: var(--text-md);
     font-weight: bold;
 }
 
 .artist {
     color: var(--accent);
-    font-size: 12px;
+    font-size: var(--text-sm);
 }
 
 .player {
     color: var(--muted);
-    font-size: 11px;
+    font-size: var(--text-sm);
 }
 
 .progress {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
 }
 
 .time {
     color: var(--fg-dim);
-    font-size: 12px;
+    font-size: var(--text-sm);
 }
 
 .transport {
     display: flex;
     justify-content: center;
-    gap: 8px;
+    gap: var(--space-2);
 }
 
 .button {
     color: var(--fg);
-    font-size: 14px;
-    padding: 2px 8px;
-    border-radius: 4px;
+    font-size: var(--text-md);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
     background-color: var(--surface-hover);
 }
 
@@ -87,16 +91,16 @@
 }
 
 .slider {
-    width: 160px;
-    height: 6px;
-    border-radius: 3px;
+    width: var(--mpris-card-slider-width);
+    height: var(--slider-track);
+    border-radius: var(--radius-sm);
     background-color: var(--outline);
     accent-color: var(--accent);
 }
 
 .slider::handle {
-    width: 12px;
-    height: 12px;
-    border-radius: 6px;
+    width: var(--slider-handle);
+    height: var(--slider-handle);
+    border-radius: var(--radius-md);
     background-color: var(--fg);
 }
