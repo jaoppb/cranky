@@ -45,6 +45,30 @@ impl FontSizeBases {
             Cascade::NotDeclared | Cascade::Inherit | Cascade::Initial => None,
         }
     }
+
+    /// `current` (zero when unset) with each of the `sides`, in CSS order, that carries a value
+    /// written over it, or `None` when none does.
+    fn spacing(
+        self,
+        sides: [Cascade<DeclaredLength>; 4],
+        current: Option<&BoxMargin>,
+    ) -> Option<BoxMargin> {
+        let declared = sides.map(|side| self.resolve_scalar(side).map(f64::from));
+        declared.iter().any(Option::is_some).then(|| {
+            let current = current.cloned().unwrap_or_default();
+            let [top, right, bottom, left] = declared;
+            BoxMargin::new(
+                AxisMargins::new(
+                    top.unwrap_or_else(|| current.top()),
+                    bottom.unwrap_or_else(|| current.bottom()),
+                ),
+                AxisMargins::new(
+                    left.unwrap_or_else(|| current.left()),
+                    right.unwrap_or_else(|| current.right()),
+                ),
+            )
+        })
+    }
 }
 
 impl DeclaredLengths {
@@ -104,57 +128,27 @@ impl DeclaredLengths {
     }
 
     fn apply_padding(&self, computed: &mut ComputedStyle, bases: FontSizeBases) {
-        if matches!(self.padding_top, Cascade::NotDeclared)
-            && matches!(self.padding_right, Cascade::NotDeclared)
-            && matches!(self.padding_bottom, Cascade::NotDeclared)
-            && matches!(self.padding_left, Cascade::NotDeclared)
-        {
-            return;
+        let sides = [
+            self.padding_top,
+            self.padding_right,
+            self.padding_bottom,
+            self.padding_left,
+        ];
+        if let Some(padding) = bases.spacing(sides, computed.padding()) {
+            computed.set_padding(padding);
         }
-        let current = computed.padding().cloned().unwrap_or_default();
-        let top = bases
-            .resolve_scalar(self.padding_top)
-            .map_or_else(|| current.top(), f64::from);
-        let right = bases
-            .resolve_scalar(self.padding_right)
-            .map_or_else(|| current.right(), f64::from);
-        let bottom = bases
-            .resolve_scalar(self.padding_bottom)
-            .map_or_else(|| current.bottom(), f64::from);
-        let left = bases
-            .resolve_scalar(self.padding_left)
-            .map_or_else(|| current.left(), f64::from);
-        computed.set_padding(BoxMargin::new(
-            AxisMargins::new(top, bottom),
-            AxisMargins::new(left, right),
-        ));
     }
 
     fn apply_margin(&self, computed: &mut ComputedStyle, bases: FontSizeBases) {
-        if matches!(self.margin_top, Cascade::NotDeclared)
-            && matches!(self.margin_right, Cascade::NotDeclared)
-            && matches!(self.margin_bottom, Cascade::NotDeclared)
-            && matches!(self.margin_left, Cascade::NotDeclared)
-        {
-            return;
+        let sides = [
+            self.margin_top,
+            self.margin_right,
+            self.margin_bottom,
+            self.margin_left,
+        ];
+        if let Some(margin) = bases.spacing(sides, computed.margin()) {
+            computed.set_margin(margin);
         }
-        let current = computed.margin().cloned().unwrap_or_default();
-        let top = bases
-            .resolve_scalar(self.margin_top)
-            .map_or_else(|| current.top(), f64::from);
-        let right = bases
-            .resolve_scalar(self.margin_right)
-            .map_or_else(|| current.right(), f64::from);
-        let bottom = bases
-            .resolve_scalar(self.margin_bottom)
-            .map_or_else(|| current.bottom(), f64::from);
-        let left = bases
-            .resolve_scalar(self.margin_left)
-            .map_or_else(|| current.left(), f64::from);
-        computed.set_margin(BoxMargin::new(
-            AxisMargins::new(top, bottom),
-            AxisMargins::new(left, right),
-        ));
     }
 }
 

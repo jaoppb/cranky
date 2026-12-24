@@ -1,8 +1,9 @@
-//! Detects `em`/`rem` (and `calc()`) values on length properties, so the cascade can resolve
-//! them against the right font size instead of the 16px guess.
+//! Reads every declared length, in any unit, so the cascade orders them all together and
+//! resolves `em`/`rem` against the winning font size.
 
+use super::box_model::{parse_length_str, parse_size_str};
 use super::calc::{calc_from_length_percentage_or_auto, calc_from_max_size, calc_from_size};
-use crate::styling::domain::{DeclaredLength, DeclaredLengths};
+use crate::styling::domain::{CssLength, DeclaredLength, DeclaredLengths};
 use lightningcss::properties::Property;
 use lightningcss::properties::font::FontSize as LightningFontSize;
 use lightningcss::properties::size::{MaxSize, Size};
@@ -10,16 +11,20 @@ use lightningcss::stylesheet::PrinterOptions;
 use lightningcss::traits::ToCss;
 use lightningcss::values::length::LengthPercentageOrAuto;
 
-/// The declared `font-size`, if it used `em`/`rem`.
+/// The declared `font-size`, if the last one used `em`/`rem`.
 ///
 /// A `Pixels`/`%`/absolute keyword result means `color_font::apply_font_size`
 /// already got it right, so there's nothing for the caller to correct.
-/// Kept separate from `detect_relative_lengths` below: font-size resolves
+/// Kept separate from `detect_lengths` below: font-size resolves
 /// against the *parent's* size, not the element's own, so `DeclaredStyle`
 /// treats it differently.
 #[must_use]
 pub(crate) fn detect_relative_font_size(props: &[Property<'_>]) -> Option<DeclaredLength> {
-    props.iter().find_map(relative_font_size)
+    props
+        .iter()
+        .rev()
+        .find(|prop| matches!(prop, Property::FontSize(_)))
+        .and_then(relative_font_size)
 }
 
 /// The `em`/`rem` length `prop` declares, if it is a `font-size` declared in one of those units.
@@ -34,18 +39,17 @@ fn relative_font_size(prop: &Property<'_>) -> Option<DeclaredLength> {
         .filter(|len| matches!(len, DeclaredLength::Ems(_) | DeclaredLength::Rem(_)))
 }
 
-/// Scans a rule's raw declarations for `em`/`rem` on any of the twenty
-/// length-bearing properties `DeclaredLengths` tracks.
+/// Scans a rule's raw declarations for the twenty length-bearing properties
+/// `DeclaredLengths` tracks.
 ///
 /// Everything but `font-size`, handled above since it needs different —
 /// parent-relative, not own-element-relative — resolution.
 ///
-/// Mirrors the matching in `box_model`/`flex`/`grid::container`'s ordinary
-/// property appliers property-for-property; those keep writing a
-/// (possibly wrong, until this pass corrects it) pixel guess to
-/// `ComputedStyle`, so non-relative values need no changes here at all.
+/// Mirrors the matching in `box_model`/`flex`/`grid`'s ordinary property
+/// appliers property-for-property, and reads each value as they do; what they
+/// write to the length fields of `ComputedStyle` is overwritten by these.
 #[must_use]
-pub(crate) fn detect_relative_lengths(props: &[Property<'_>]) -> DeclaredLengths {
+pub(crate) fn detect_lengths(props: &[Property<'_>]) -> DeclaredLengths {
     let mut lengths = DeclaredLengths::default();
     for prop in props {
         apply_sizing(&mut lengths, prop);
@@ -57,20 +61,43 @@ pub(crate) fn detect_relative_lengths(props: &[Property<'_>]) -> DeclaredLengths
     lengths
 }
 
-/// The declared length, if `value`'s serialized form used `em`/`rem` — a
-/// `Pixels`/`Percent`/`Auto` result means the ordinary pipeline already got it
-/// right, so there's nothing for this pass to do.
-fn relative(value: &impl ToCss) -> Option<DeclaredLength> {
+/// The pixels, or the `em`/`rem` length, a serialized scalar declares; anything unreadable is 0.
+fn scalar_text(css_text: &str) -> DeclaredLength {
+    match DeclaredLength::parse(css_text) {
+        Some(length @ (DeclaredLength::Ems(_) | DeclaredLength::Rem(_))) => length,
+        _ => DeclaredLength::Pixels(parse_length_str(css_text)),
+    }
+}
+
+/// As `scalar_text`, for a value of a property that only ever holds a pixel scalar.
+fn scalar(value: &impl ToCss) -> DeclaredLength {
+    scalar_text(
+        &value
+            .to_css_string(PrinterOptions::default())
+            .unwrap_or_default(),
+    )
+}
+
+/// The length a size property declares, or `None` when it declares none (`none`).
+fn sized(value: &impl ToCss) -> Option<DeclaredLength> {
     let css_text = value.to_css_string(PrinterOptions::default()).ok()?;
-    match DeclaredLength::parse(&css_text)? {
-        len @ (DeclaredLength::Ems(_) | DeclaredLength::Rem(_)) => Some(len),
-        // `DeclaredLength::parse` (string-based) never actually produces
-        // `Calc` — only `calc.rs`'s typed tree walk does — but the match
-        // still has to be exhaustive.
-        DeclaredLength::Pixels(_)
-        | DeclaredLength::Percent(_)
-        | DeclaredLength::Auto
-        | DeclaredLength::Calc { .. } => None,
+    match DeclaredLength::parse(&css_text) {
+        Some(length @ (DeclaredLength::Ems(_) | DeclaredLength::Rem(_))) => Some(length),
+        _ => parse_size_str(&css_text).map(from_css_length),
+    }
+}
+
+const fn from_css_length(length: CssLength) -> DeclaredLength {
+    match length {
+        CssLength::Pixels(pixels) => DeclaredLength::Pixels(pixels),
+        CssLength::Percent(percentage) => DeclaredLength::Percent(percentage),
+        CssLength::Auto => DeclaredLength::Auto,
+        CssLength::Calc { percent, px } => DeclaredLength::Calc {
+            percent,
+            px,
+            ems: 0.0,
+            rem: 0.0,
+        },
     }
 }
 
@@ -96,7 +123,7 @@ fn set_size(
     size: &Size,
     setter: fn(&mut DeclaredLengths, DeclaredLength),
 ) {
-    if let Some(declared) = calc_from_size(size).or_else(|| relative(size)) {
+    if let Some(declared) = calc_from_size(size).or_else(|| sized(size)) {
         setter(lengths, declared);
     }
 }
@@ -107,7 +134,7 @@ fn set_max_size(
     size: &MaxSize,
     setter: fn(&mut DeclaredLengths, DeclaredLength),
 ) {
-    if let Some(declared) = calc_from_max_size(size).or_else(|| relative(size)) {
+    if let Some(declared) = calc_from_max_size(size).or_else(|| sized(size)) {
         setter(lengths, declared);
     }
 }
@@ -115,16 +142,12 @@ fn set_max_size(
 fn apply_border(lengths: &mut DeclaredLengths, prop: &Property<'_>) {
     match prop {
         Property::BorderRadius(radius, _) => {
-            relative(&radius.top_left.0).inspect(|&declared| lengths.set_border_radius(declared))
+            lengths.set_border_radius(scalar(&radius.top_left.0));
         }
-        Property::BorderWidth(width) => {
-            relative(&width.top).inspect(|&declared| lengths.set_border_size(declared))
-        }
-        Property::Border(border) => {
-            relative(&border.width).inspect(|&declared| lengths.set_border_size(declared))
-        }
-        _ => None,
-    };
+        Property::BorderWidth(width) => lengths.set_border_size(scalar(&width.top)),
+        Property::Border(border) => lengths.set_border_size(scalar(&border.width)),
+        _ => {}
+    }
 }
 
 fn apply_flex(lengths: &mut DeclaredLengths, prop: &Property<'_>) {
@@ -132,18 +155,16 @@ fn apply_flex(lengths: &mut DeclaredLengths, prop: &Property<'_>) {
         Property::FlexBasis(basis, _) => set_flex_basis(lengths, basis),
         Property::Flex(flex, _) => set_flex_basis(lengths, &flex.basis),
         Property::Gap(gap) => {
-            if let Some(declared) = relative(&gap.row) {
-                lengths.set_gap(declared);
-                lengths.set_row_gap(declared);
-            }
-            relative(&gap.column).inspect(|&declared| lengths.set_column_gap(declared));
+            lengths.set_gap(scalar(&gap.row));
+            lengths.set_row_gap(scalar(&gap.row));
+            lengths.set_column_gap(scalar(&gap.column));
         }
         _ => {}
     }
 }
 
 fn set_flex_basis(lengths: &mut DeclaredLengths, value: &LengthPercentageOrAuto) {
-    if let Some(declared) = calc_from_length_percentage_or_auto(value).or_else(|| relative(value)) {
+    if let Some(declared) = calc_from_length_percentage_or_auto(value).or_else(|| sized(value)) {
         lengths.set_flex_basis(declared);
     }
 }
@@ -160,75 +181,51 @@ fn apply_gap_longhand(lengths: &mut DeclaredLengths, prop: &Property<'_>) {
         .map_or(("", full.as_str()), |(property, value)| {
             (property.trim(), value.trim())
         });
-    let Some(declared @ (DeclaredLength::Ems(_) | DeclaredLength::Rem(_))) =
-        DeclaredLength::parse(val)
-    else {
-        return;
-    };
     match name {
-        "column-gap" => lengths.set_column_gap(declared),
-        "row-gap" => lengths.set_row_gap(declared),
+        "column-gap" => lengths.set_column_gap(scalar_text(val)),
+        "row-gap" => lengths.set_row_gap(scalar_text(val)),
         _ => {}
     }
 }
 
-/// `em`/`rem` detection for `padding`/`margin`.
-/// No `calc()` support here (unlike width/height/flex-basis): these
-/// properties have no percentage-mixing use case this renderer resolves
-/// (they never carried `Percent` at all before `calc()` existed), so a
-/// `calc()` value here still falls through to the ordinary pipeline's
-/// pixel guess, same as before this stage.
+/// `padding` and `margin`, side by side.
+/// No `calc()` support here (unlike width/height/flex-basis): a `calc()` value
+/// reads as 0, as the ordinary pipeline reads it.
 fn apply_spacing(lengths: &mut DeclaredLengths, prop: &Property<'_>) {
     apply_padding(lengths, prop);
     apply_margin(lengths, prop);
 }
 
-/// `em`/`rem` detection for `padding` and its per-side longhands.
+/// `padding` and its per-side longhands.
 fn apply_padding(lengths: &mut DeclaredLengths, prop: &Property<'_>) {
     match prop {
         Property::Padding(padding) => {
-            relative(&padding.top).inspect(|&declared| lengths.set_padding_top(declared));
-            relative(&padding.right).inspect(|&declared| lengths.set_padding_right(declared));
-            relative(&padding.bottom).inspect(|&declared| lengths.set_padding_bottom(declared));
-            relative(&padding.left).inspect(|&declared| lengths.set_padding_left(declared));
+            lengths.set_padding_top(scalar(&padding.top));
+            lengths.set_padding_right(scalar(&padding.right));
+            lengths.set_padding_bottom(scalar(&padding.bottom));
+            lengths.set_padding_left(scalar(&padding.left));
         }
-        Property::PaddingTop(value) => {
-            relative(value).inspect(|&declared| lengths.set_padding_top(declared));
-        }
-        Property::PaddingRight(value) => {
-            relative(value).inspect(|&declared| lengths.set_padding_right(declared));
-        }
-        Property::PaddingBottom(value) => {
-            relative(value).inspect(|&declared| lengths.set_padding_bottom(declared));
-        }
-        Property::PaddingLeft(value) => {
-            relative(value).inspect(|&declared| lengths.set_padding_left(declared));
-        }
+        Property::PaddingTop(value) => lengths.set_padding_top(scalar(value)),
+        Property::PaddingRight(value) => lengths.set_padding_right(scalar(value)),
+        Property::PaddingBottom(value) => lengths.set_padding_bottom(scalar(value)),
+        Property::PaddingLeft(value) => lengths.set_padding_left(scalar(value)),
         _ => {}
     }
 }
 
-/// `em`/`rem` detection for `margin` and its per-side longhands.
+/// `margin` and its per-side longhands.
 fn apply_margin(lengths: &mut DeclaredLengths, prop: &Property<'_>) {
     match prop {
         Property::Margin(margin) => {
-            relative(&margin.top).inspect(|&declared| lengths.set_margin_top(declared));
-            relative(&margin.right).inspect(|&declared| lengths.set_margin_right(declared));
-            relative(&margin.bottom).inspect(|&declared| lengths.set_margin_bottom(declared));
-            relative(&margin.left).inspect(|&declared| lengths.set_margin_left(declared));
+            lengths.set_margin_top(scalar(&margin.top));
+            lengths.set_margin_right(scalar(&margin.right));
+            lengths.set_margin_bottom(scalar(&margin.bottom));
+            lengths.set_margin_left(scalar(&margin.left));
         }
-        Property::MarginTop(value) => {
-            relative(value).inspect(|&declared| lengths.set_margin_top(declared));
-        }
-        Property::MarginRight(value) => {
-            relative(value).inspect(|&declared| lengths.set_margin_right(declared));
-        }
-        Property::MarginBottom(value) => {
-            relative(value).inspect(|&declared| lengths.set_margin_bottom(declared));
-        }
-        Property::MarginLeft(value) => {
-            relative(value).inspect(|&declared| lengths.set_margin_left(declared));
-        }
+        Property::MarginTop(value) => lengths.set_margin_top(scalar(value)),
+        Property::MarginRight(value) => lengths.set_margin_right(scalar(value)),
+        Property::MarginBottom(value) => lengths.set_margin_bottom(scalar(value)),
+        Property::MarginLeft(value) => lengths.set_margin_left(scalar(value)),
         _ => {}
     }
 }
@@ -253,9 +250,9 @@ mod tests {
     }
 
     #[test]
-    fn test_detects_em_width_ignores_px_height() {
+    fn test_detects_em_width_and_px_height() {
         let props = declarations("bar { width: 2em; height: 10px; }");
-        let lengths = detect_relative_lengths(&props);
+        let lengths = detect_lengths(&props);
 
         let mut computed = ComputedStyle::default();
         lengths.apply(
@@ -264,8 +261,7 @@ mod tests {
         );
 
         assert_eq!(computed.width(), Some(CssLength::Pixels(20.0)));
-        // height was px, not relative: nothing pending, untouched here.
-        assert_eq!(computed.height(), None);
+        assert_eq!(computed.height(), Some(CssLength::Pixels(10.0)));
     }
 
     #[test]
@@ -284,21 +280,22 @@ mod tests {
         assert_eq!(font_size("bar { width: 2em; }"), None);
     }
 
-    /// The scan passes over other properties and absolute font sizes to the first relative one.
+    /// The last `font-size` decides, whatever unit an earlier one used.
     #[test]
-    fn test_relative_font_size_is_the_first_relative_declaration() {
-        let props =
-            declarations("bar { width: 2em; font-size: 12px; font-size: 3em; font-size: 4rem; }");
+    fn test_relative_font_size_is_the_last_declaration_when_relative() {
+        let props = declarations("bar { font-size: 3em; width: 2em; font-size: 4rem; }");
         assert_eq!(
             detect_relative_font_size(&props),
-            Some(DeclaredLength::Ems(3.0))
+            Some(DeclaredLength::Rem(4.0))
         );
+        let props = declarations("bar { font-size: 3em; font-size: 12px; }");
+        assert_eq!(detect_relative_font_size(&props), None);
     }
 
     #[test]
     fn test_detects_rem_padding_per_side() {
         let props = declarations("bar { padding: 1rem 0 0 0; }");
-        let lengths = detect_relative_lengths(&props);
+        let lengths = detect_lengths(&props);
 
         let mut computed = ComputedStyle::default();
         lengths.apply(

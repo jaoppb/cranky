@@ -2,14 +2,15 @@
 //! and the cascade value type they use.
 
 use super::super::computed_style::ComputedStyle;
+use super::declarations::InheritableKeywords;
 use super::declared_length::DeclaredLength;
 use super::declared_lengths::DeclaredLengths;
-use super::declared_style::InheritableKeywords;
+use super::grid_ends::GridEnds;
 use std::collections::HashMap;
 
 /// A rule's values as the plain property pipeline parsed them, with the CSS-wide keywords
 /// (`inherit`, `initial`) it found on the five inheritable properties.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct DeclaredValues {
     computed: ComputedStyle,
     keywords: InheritableKeywords,
@@ -22,55 +23,95 @@ impl DeclaredValues {
         Self { computed, keywords }
     }
 
+    /// Whether there is any value or CSS-wide keyword at all.
+    #[must_use]
+    pub(crate) fn declares_something(&self) -> bool {
+        self.computed != ComputedStyle::default() || self.keywords.any()
+    }
+
     pub(super) fn into_parts(self) -> (ComputedStyle, InheritableKeywords) {
         (self.computed, self.keywords)
     }
 }
 
-/// A rule's declarations in font-relative units (`em`, `rem`), which only resolve once the
-/// element's font sizes are known: `font-size`'s own and every other length's.
+/// The declarations kept apart from the parsed values: `font-size` in a font-relative unit,
+/// every other length in any unit, and the grid line ends.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct FontRelativeLengths {
+pub(crate) struct SubDeclarations {
     font_size: Option<DeclaredLength>,
     lengths: DeclaredLengths,
+    grid_ends: GridEnds,
 }
 
-impl FontRelativeLengths {
-    /// `font-size`'s font-relative declaration, if any, and the other lengths declared so.
+impl SubDeclarations {
+    /// `font-size`'s font-relative declaration, if any, and the declared lengths.
     #[must_use]
-    pub(crate) const fn new(font_size: Option<DeclaredLength>, lengths: DeclaredLengths) -> Self {
-        Self { font_size, lengths }
+    pub(crate) fn new(font_size: Option<DeclaredLength>, lengths: DeclaredLengths) -> Self {
+        Self {
+            font_size,
+            lengths,
+            grid_ends: GridEnds::default(),
+        }
     }
 
-    pub(super) const fn into_parts(self) -> (Option<DeclaredLength>, DeclaredLengths) {
-        (self.font_size, self.lengths)
+    /// Adds the declared grid line ends.
+    #[must_use]
+    pub(crate) const fn with_grid_ends(mut self, grid_ends: GridEnds) -> Self {
+        self.grid_ends = grid_ends;
+        self
+    }
+
+    pub(super) const fn into_parts(self) -> (Option<DeclaredLength>, DeclaredLengths, GridEnds) {
+        (self.font_size, self.lengths, self.grid_ends)
+    }
+}
+
+/// One declaration whose value uses `var()`: the property it names and its raw value text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct VarUse {
+    property: String,
+    value: String,
+}
+
+impl VarUse {
+    /// The declaration `property: value`.
+    #[must_use]
+    pub(crate) const fn new(property: String, value: String) -> Self {
+        Self { property, value }
+    }
+
+    #[must_use]
+    pub(crate) fn property(&self) -> &str {
+        &self.property
+    }
+
+    #[must_use]
+    pub(crate) fn value(&self) -> &str {
+        &self.value
     }
 }
 
 /// A rule's `var()` data, which only means something against the element's inherited custom
-/// properties: its own `--name: value` declarations, and the properties whose value uses
-/// `var(...)`.
+/// properties: its own `--name: value` declarations, and the declarations that use `var(...)`,
+/// in source order.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct VarDeclarations {
     custom_properties: HashMap<String, String>,
-    pending_vars: HashMap<String, String>,
+    uses: Vec<VarUse>,
 }
 
 impl VarDeclarations {
-    /// The rule's `custom_properties` and its `pending_vars`, each keyed by property name.
+    /// The rule's `custom_properties`, keyed by name, and its `var()` uses.
     #[must_use]
-    pub(crate) const fn new(
-        custom_properties: HashMap<String, String>,
-        pending_vars: HashMap<String, String>,
-    ) -> Self {
+    pub(crate) const fn new(custom_properties: HashMap<String, String>, uses: Vec<VarUse>) -> Self {
         Self {
             custom_properties,
-            pending_vars,
+            uses,
         }
     }
 
-    pub(super) fn into_parts(self) -> (HashMap<String, String>, HashMap<String, String>) {
-        (self.custom_properties, self.pending_vars)
+    pub(super) fn into_parts(self) -> (HashMap<String, String>, Vec<VarUse>) {
+        (self.custom_properties, self.uses)
     }
 }
 

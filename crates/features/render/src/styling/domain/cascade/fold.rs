@@ -64,10 +64,10 @@ impl RuleMatch {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::styling::domain::cascade::declarations::{Declarations, InheritableKeywords};
     use crate::styling::domain::cascade::declared_parts::{
-        DeclaredValues, FontRelativeLengths, VarDeclarations,
+        DeclaredValues, SubDeclarations, VarDeclarations,
     };
-    use crate::styling::domain::cascade::declared_style::InheritableKeywords;
     use crate::styling::domain::cascade::inherited::InheritedStyle;
     use crate::styling::domain::cascade::priority::Specificity;
     use crate::styling::domain::cascade::priority::{CascadeOrigin, Importance, Layer, RuleRank};
@@ -77,8 +77,8 @@ mod tests {
 
     struct NoopReparser;
     impl PropertyReparser for NoopReparser {
-        fn reparse(&self, _name: &str, _value: &str) -> ComputedStyle {
-            ComputedStyle::default()
+        fn reparse(&self, _name: &str, _value: &str) -> Option<Declarations> {
+            None
         }
     }
 
@@ -87,7 +87,7 @@ mod tests {
         style.set_color(DrawingColor::parse(hex).unwrap());
         DeclaredStyle::from_parts(
             DeclaredValues::new(style, InheritableKeywords::default()),
-            FontRelativeLengths::default(),
+            SubDeclarations::default(),
             VarDeclarations::default(),
         )
     }

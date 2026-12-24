@@ -2,10 +2,11 @@
 //! match an element, and the re-parse of a single declaration once its `var()` references
 //! have been substituted.
 
-use super::properties::parse_property_list;
+use super::properties::reparsed_declarations;
 use crate::styling::domain::{
-    CascadeOrigin, ComputedStyle, ElementQuery, InheritedStyle, Layer, RuleEntry, RuleIndex,
-    RuleMatch, RuleRank, StyleSheetName, fold_matches, matches_selector, selector_specificity,
+    CascadeOrigin, ComputedStyle, Declarations, ElementQuery, InheritedStyle, Layer, RuleEntry,
+    RuleIndex, RuleMatch, RuleRank, StyleSheetName, fold_matches, matches_selector,
+    selector_specificity,
 };
 use crate::styling::ports::{ParsedStyleSheetPort, PropertyReparser};
 use lightningcss::rules::CssRule;
@@ -98,15 +99,17 @@ impl ParsedStyleSheetPort for LightningParsedStyleSheet {
 pub struct LightningPropertyReparser;
 
 impl PropertyReparser for LightningPropertyReparser {
-    fn reparse(&self, name: &str, value: &str) -> ComputedStyle {
+    fn reparse(&self, name: &str, value: &str) -> Option<Declarations> {
+        // An empty value parses for some properties (`flex` reads it as `1`).
+        if value.trim().is_empty() {
+            return None;
+        }
         let css = format!("x{{{name}:{value};}}");
-        let Ok(sheet) = StyleSheet::parse(&css, ParserOptions::default()) else {
-            return ComputedStyle::default();
-        };
+        let sheet = StyleSheet::parse(&css, ParserOptions::default()).ok()?;
         let Some(CssRule::Style(rule)) = sheet.rules.0.first() else {
-            return ComputedStyle::default();
+            return None;
         };
-        parse_property_list(&rule.declarations.declarations)
+        reparsed_declarations(&rule.declarations.declarations)
     }
 }
 
@@ -118,13 +121,16 @@ mod tests {
     fn test_reparses_a_substituted_declaration() {
         let reparser = LightningPropertyReparser;
         let style = reparser.reparse("background-color", "#7aa2f7");
-        assert!(style.background().is_some());
+        let style = style.map(|values| values.resolve(&InheritedStyle::default()));
+        assert!(style.is_some_and(|style| style.background().is_some()));
     }
 
     #[test]
-    fn test_invalid_declaration_yields_default() {
+    fn test_invalid_or_empty_value_declares_nothing() {
         let reparser = LightningPropertyReparser;
         let style = reparser.reparse("not-a-real-property", "nonsense(((");
-        assert_eq!(style, ComputedStyle::default());
+        assert!(style.is_none());
+        assert!(reparser.reparse("padding", "zzz(1)").is_none());
+        assert!(reparser.reparse("flex", " ").is_none());
     }
 }

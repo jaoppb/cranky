@@ -4,7 +4,7 @@ use super::box_model::parse_length_str;
 use super::flex::justify_content_from_css;
 use crate::layout_engine::domain::{AlignItems, Gap};
 use crate::styling::domain::{ComputedStyle, DisplayMode, GridAutoFlow, GridTrack};
-use crate::styling::domain::{GridLinePlacement, GridPlacement};
+use crate::styling::domain::{GridEnds, GridLinePlacement, GridPlacement};
 use lightningcss::properties::Property;
 use lightningcss::stylesheet::PrinterOptions;
 
@@ -271,6 +271,26 @@ pub(crate) fn apply_grid_item_properties(style: &mut ComputedStyle, prop: &Prope
         _ => return false,
     }
     true
+}
+
+/// The grid line ends a rule's raw declarations declare.
+#[must_use]
+pub(super) fn detect_grid_ends(props: &[Property<'_>]) -> GridEnds {
+    let mut ends = GridEnds::default();
+    for prop in props {
+        declare_grid_end(&mut ends, prop);
+    }
+    ends
+}
+
+fn declare_grid_end(ends: &mut GridEnds, prop: &Property<'_>) {
+    let Ok(full) = prop.to_css_string(false, PrinterOptions::default()) else {
+        return;
+    };
+    let (name, val) = split_declaration(&full);
+    if name.starts_with("grid-column") || name.starts_with("grid-row") {
+        ends.declare(name, parse_line_placement(val));
+    }
 }
 
 /// `current` (auto at both ends when undeclared) with its start replaced by `val`.

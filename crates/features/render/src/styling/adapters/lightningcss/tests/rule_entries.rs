@@ -70,9 +70,9 @@ fn a_half_holding_only_custom_properties_is_kept() {
 fn a_half_holding_only_var_uses_is_kept() {
     let matches = matches("flex { padding: var(--a); margin: var(--b) !important; }");
     let important = entry(&matches, "Important");
-    assert!(important.contains(r#"pending_vars: {"margin": "var(--b)"}"#));
+    assert!(important.contains(r#"Var(VarUse { property: "margin", value: "var(--b)" })"#));
     let normal = entry(&matches, "Normal");
-    assert!(normal.contains(r#"pending_vars: {"padding": "var(--a)"}"#));
+    assert!(normal.contains(r#"Var(VarUse { property: "padding", value: "var(--a)" })"#));
 }
 
 #[test]

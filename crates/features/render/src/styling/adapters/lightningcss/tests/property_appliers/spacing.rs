@@ -3,7 +3,7 @@ use crate::layout_engine::domain::BoxMargin;
 use crate::styling::adapters::lightningcss::properties::box_model::{
     apply_margin_properties, apply_padding_properties,
 };
-use crate::styling::adapters::lightningcss::properties::detect_relative_lengths;
+use crate::styling::adapters::lightningcss::properties::detect_lengths;
 use crate::styling::domain::ComputedStyle;
 use crate::styling::domain::cascade::declared_lengths_apply::FontSizeBases;
 use cranky_config::domain::{AxisMargins, FontSize};
@@ -65,7 +65,7 @@ fn spacing_appliers_decline_each_other_and_the_rest() {
     assert_eq!(handled, [false, false, false]);
 }
 
-/// The computed style `detect_relative_lengths` leaves for `declarations`,
+/// The computed style `detect_lengths` leaves for `declarations`,
 /// with a 10px element font size and a 100px root one.
 fn relative(declarations: &str) -> ComputedStyle {
     let css = format!("flex {{ {declarations} }}");
@@ -73,7 +73,7 @@ fn relative(declarations: &str) -> ComputedStyle {
     let CssRule::Style(style_rule) = sheet.rules.0.first().unwrap() else {
         panic!("expected a style rule");
     };
-    let lengths = detect_relative_lengths(&style_rule.declarations.declarations);
+    let lengths = detect_lengths(&style_rule.declarations.declarations);
     let mut computed = ComputedStyle::default();
     lengths.apply(
         &mut computed,
@@ -99,9 +99,10 @@ fn relative_spacing_longhands_resolve_their_own_side() {
     assert_eq!(style.margin(), Some(&sides([50.0, 60.0, 70.0, 80.0])));
 }
 
+/// Pixel sides are declared too, so that they override an `em` of a lower rule.
 #[test]
-fn relative_spacing_ignores_pixel_sides() {
+fn spacing_declares_pixel_sides_beside_relative_ones() {
     let style = relative("padding-top: 3px; margin: 1px 2em 3px 4px;");
-    assert_eq!(style.padding(), None);
-    assert_eq!(style.margin(), Some(&sides([0.0, 20.0, 0.0, 0.0])));
+    assert_eq!(style.padding(), Some(&sides([3.0, 0.0, 0.0, 0.0])));
+    assert_eq!(style.margin(), Some(&sides([1.0, 20.0, 3.0, 4.0])));
 }
