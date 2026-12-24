@@ -49,6 +49,15 @@ impl DeclaredStyle {
         }
     }
 
+    /// The style of one `var()` use, which declares nothing until it is substituted.
+    #[must_use]
+    pub(crate) fn from_var(used: VarUse) -> Self {
+        Self {
+            steps: vec![Arc::new(Step::Var(used))],
+            custom_properties: HashMap::new(),
+        }
+    }
+
     /// Appends a later rule's declarations, which therefore override these, and overlays its
     /// custom properties on these.
     pub(crate) fn merge_with(&mut self, other: &Self) {

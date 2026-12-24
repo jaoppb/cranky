@@ -7,8 +7,7 @@ use super::properties::{
 };
 use super::selector::compile_selector;
 use crate::styling::domain::{
-    DeclaredStyle, DeclaredValues, Importance, RuleEntry, StyleSheetName, StylingError,
-    SubDeclarations, VarDeclarations, VarUse,
+    DeclaredStyle, Importance, RuleEntry, StyleSheetName, StylingError, VarDeclarations, VarUse,
 };
 use crate::styling::ports::{CssParserPort, ParsedStyleSheetPort};
 use lightningcss::error::{Error, ParserError};
@@ -16,7 +15,6 @@ use lightningcss::properties::Property;
 use lightningcss::rules::CssRule;
 use lightningcss::rules::style::StyleRule;
 use lightningcss::stylesheet::{ParserOptions, StyleSheet};
-use std::collections::HashMap;
 
 /// Parses CSS source into a [`ParsedStyleSheetPort`]; the registry uses one to build every
 /// module's stylesheets.
@@ -118,11 +116,7 @@ fn var_use(declaration: &Property<'_>) -> Option<VarUse> {
 /// The style of one `var()` use, or of a run of declarations that use none.
 fn declared_chunk(chunk: &[Property<'_>]) -> Option<DeclaredStyle> {
     if let Some(used) = chunk.first().and_then(var_use) {
-        return Some(DeclaredStyle::from_parts(
-            DeclaredValues::default(),
-            SubDeclarations::default(),
-            VarDeclarations::new(HashMap::new(), vec![used]),
-        ));
+        return Some(DeclaredStyle::from_var(used));
     }
     let custom = detect_custom_property_declarations(chunk);
     let (values, apart) = declared_parts(chunk);
