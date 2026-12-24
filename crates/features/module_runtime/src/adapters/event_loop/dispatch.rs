@@ -1,8 +1,8 @@
 //! Dispatches what one render produced: the monitors the actor covers, the layout events and
 //! child buffer sent to the parent, and the popup, panel and tooltip display commands.
 use super::runner::EventLoop;
-use crate::domain::render_pipeline::{FloatingHold, ScaledCanvasFactory, paint_timed};
-use crate::domain::{ModuleStats, PopupRenderLayout, RenderOutcome};
+use crate::domain::render_pipeline::FloatingHold;
+use crate::domain::{ModuleStats, PopupRenderLayout, RenderOutcome, paint_floating};
 use crate::ports::SurfaceParent;
 use crate::ports::{LayoutEvent, LayoutEventSender};
 use cranky_canvas::ports::canvas::CanvasFactory;
@@ -296,11 +296,7 @@ impl<DS: DisplayCommandSender, F: CanvasFactory> FloatingDispatcher<'_, DS, F> {
     /// request's anchor and offset, nested under `self.parent`; nothing when it cannot be painted.
     fn show(&mut self, node: &RenderNode, request: FloatingRequest<'_>) {
         let logical_size = *node.rect().size();
-        let Some((buffer, _, took)) = paint_timed(
-            node,
-            Some(node.rect()),
-            ScaledCanvasFactory::new(self.canvas_factory, self.scale),
-        ) else {
+        let Some((buffer, took)) = paint_floating(node, self.canvas_factory, self.scale) else {
             return;
         };
         self.stats.record_floating_paint(self.monitor_id, took);

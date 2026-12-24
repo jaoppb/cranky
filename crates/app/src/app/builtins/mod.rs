@@ -5,21 +5,31 @@ use notify::Watcher;
 use std::path::Path;
 use thiserror::Error;
 
+mod entry;
 mod libraries;
 mod trial;
+pub(in crate::app) use entry::parsed_sheets;
+pub use entry::{load_module, style_resolver};
 use libraries::AssetLibraries;
 pub(super) use trial::Trial;
 
+/// Why no script could be loaded for a module.
 #[derive(Error, Debug, PartialEq, Eq)]
-pub(super) enum BuiltinError {
+pub enum BuiltinError {
+    /// The configuration pins an engine that is not registered.
     #[error("Unsupported engine '{engine}' for module '{module_name}' (expected 'rhai' or 'lua')")]
     UnsupportedEngine {
+        /// The engine asked for.
         engine: String,
+        /// The module it was asked for.
         module_name: cranky_primitives::ModuleName,
     },
+    /// No script of the name, in an allowed engine, loads from any place.
     #[error("Module '{module_name}' not found{engine_suffix}")]
     ModuleNotFound {
+        /// The module asked for.
         module_name: cranky_primitives::ModuleName,
+        /// The pinned engine as the message names it, empty when none is pinned.
         engine_suffix: String,
     },
 }

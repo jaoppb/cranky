@@ -1,0 +1,2 @@
+# The golden references (crates/app/tests/golden) are binary and live in Git LFS.
+crates/app/tests/golden/references/**/*.png filter=lfs diff=lfs merge=lfs -text

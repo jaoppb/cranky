@@ -138,8 +138,9 @@ impl PopupRenderLayout {
         self.anchor_rect
     }
 
+    /// The popup's content as laid out, positioned from the popup's own origin.
     #[must_use]
-    pub(crate) const fn node(&self) -> &RenderNode {
+    pub const fn node(&self) -> &RenderNode {
         &self.node
     }
 

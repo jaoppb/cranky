@@ -19,11 +19,9 @@ pub(in crate::app) use bars::bar_modules;
 use cranky_config::ports::FontValidatorPort;
 use fonts::FontWarnings;
 
-use cranky_render::styling::adapters::fs_loader::{CompositeStyleResolver, FsStyleLoader};
-use cranky_render::styling::adapters::lightningcss::LightningCssAdapter;
+use cranky_render::styling::adapters::fs_loader::CompositeStyleResolver;
 use cranky_render::styling::domain::StyleSheetName;
-use cranky_render::styling::ports::CssParserPort;
-use cranky_render::styling::ports::{ParsedStyleSheetPort, StyleLoaderPort, StyleResolverPort};
+use cranky_render::styling::ports::{ParsedStyleSheetPort, StyleResolverPort};
 use std::collections::HashSet;
 
 /// One module site's durable facts: its full key (name + instance), the
@@ -236,30 +234,12 @@ impl ModuleRegistry {
         &self,
         styles: &[StyleSheetName],
     ) -> std::sync::Arc<dyn StyleResolverPort> {
-        let loader = FsStyleLoader::new(self.app_env.clone());
-        let parser = LightningCssAdapter::new();
-        let mut parsed_sheets: Vec<Box<dyn ParsedStyleSheetPort>> = Vec::new();
-
         tracing::debug!(requested_styles = ?styles.iter().map(cranky_render::styling::domain::StyleSheetName::as_str).collect::<Vec<_>>(), "Creating composite style resolver for module");
 
-        // 1. Always load base.css first if available
-        parsed_sheets.extend(
-            StyleSheetName::new("base")
-                .ok()
-                .and_then(|base_name| load_parsed_sheet(&loader, &parser, &base_name)),
-        );
+        let sheets = builtins::parsed_sheets(styles, &self.app_env);
+        self.check_fonts(&sheets);
 
-        // 2. Load module stylesheets
-        parsed_sheets.extend(
-            styles
-                .iter()
-                .filter(|style_name| style_name.as_str() != "base")
-                .filter_map(|style_name| load_parsed_sheet(&loader, &parser, style_name)),
-        );
-
-        self.check_fonts(&parsed_sheets);
-
-        std::sync::Arc::new(CompositeStyleResolver::new(parsed_sheets))
+        std::sync::Arc::new(CompositeStyleResolver::new(sheets))
     }
 
     fn check_fonts(&self, sheets: &[Box<dyn ParsedStyleSheetPort>]) {
@@ -611,17 +591,6 @@ fn lazy_module_config(
                 .module(key.name(), call)
         },
     )
-}
-
-/// The sheet `name`, read by `loader` and parsed by `parser`, or `None` if
-/// either step fails.
-fn load_parsed_sheet(
-    loader: &FsStyleLoader,
-    parser: &LightningCssAdapter,
-    name: &StyleSheetName,
-) -> Option<Box<dyn ParsedStyleSheetPort>> {
-    let css = loader.load_stylesheet(name).ok()?;
-    parser.parse_stylesheet(name.clone(), &css).ok()
 }
 
 /// The registry error a failed script lookup stands for.

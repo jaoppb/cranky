@@ -1,0 +1,81 @@
+//! What a render hands to code outside this crate: the painted buffer, the open popup's tree and
+//! the paint of floating content.
+use super::paint_floating;
+use super::pipeline::RenderPipeline;
+use crate::test_support::{MockCanvasFactory, PipelineFixture, TestModulePort, process_monitor};
+use cranky_primitives::MonitorId;
+use cranky_primitives::geometry::{Position, Rect, Scale, Size};
+use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
+use cranky_render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
+use cranky_render::styling::domain::ComputedStyle;
+use cranky_render::vdom::domain::{ElementSelectors, Interactions, PopupSpec, TextContent, VNode};
+
+fn text(content: &str) -> VNode {
+    VNode::new_text(
+        TextContent::new(content.to_string()),
+        ElementSelectors::default(),
+        Interactions::default(),
+    )
+}
+
+/// A laid-out rect of `size` at (3, 4).
+fn laid_out(size: Size) -> RenderNode {
+    RenderNode::Rect {
+        path: NodePath::root_in(SurfaceSpace::Popup),
+        node_key: None,
+        rect: Rect::new(Position::new(3, 4), size),
+        style: ComputedStyle::default(),
+        on_click: None,
+        on_hover: None,
+        tooltip: None,
+        popup: None,
+        panel: None,
+    }
+}
+
+#[test]
+fn a_painted_module_exposes_a_buffer_of_the_size_of_its_bounds() {
+    let mut pipeline = RenderPipeline::new();
+    let mut fixture = PipelineFixture::<TaffyLayoutAdapter>::default();
+    let mon = MonitorId::new("DP-1");
+    let port = TestModulePort::new(text("a"));
+    let mut ctx = fixture.ctx(&mon);
+    ctx.current_bounds = Some(Rect::new(Position::new(5, 6), Size::new(30, 20)));
+
+    let outcome = process_monitor(&mut pipeline, &port, ctx).expect("rendered");
+
+    let (buffer, position) = outcome.buffer().expect("painted");
+    assert_eq!(*buffer.size(), Size::new(30, 20));
+    assert_eq!(*position, Position::new(5, 6));
+}
+
+#[test]
+fn an_open_popup_exposes_its_laid_out_tree() {
+    let mut pipeline = RenderPipeline::new();
+    let mut fixture = PipelineFixture::<TaffyLayoutAdapter>::default();
+    let mon = MonitorId::new("DP-1");
+    let port = TestModulePort::new(text("a").with_popup(PopupSpec::new(Box::new(text("inside")))));
+
+    let outcome = process_monitor(&mut pipeline, &port, fixture.ctx(&mon)).expect("rendered");
+
+    let popup = outcome.popup_layout().expect("an open popup");
+    assert!(matches!(popup.node(), RenderNode::Text { text, .. } if text.as_str() == "inside"));
+}
+
+#[test]
+fn floating_content_is_painted_at_its_size_times_the_scale() {
+    let mut factory = MockCanvasFactory;
+    let node = laid_out(Size::new(10, 7));
+
+    let (buffer, _) = paint_floating(&node, &mut factory, Scale::new(2.0)).expect("painted");
+
+    assert_eq!(*buffer.size(), Size::new(20, 14));
+}
+
+#[test]
+fn floating_content_with_no_area_is_not_painted() {
+    let mut factory = MockCanvasFactory;
+    let node = laid_out(Size::new(0, 7));
+
+    assert!(paint_floating(&node, &mut factory, Scale::new(1.0)).is_none());
+}

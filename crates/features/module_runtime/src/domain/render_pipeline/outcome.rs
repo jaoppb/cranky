@@ -126,8 +126,9 @@ impl RenderOutcome {
         }
     }
 
+    /// The open popup this render laid out, if the module has one open.
     #[must_use]
-    pub(crate) const fn popup_layout(&self) -> Option<&PopupRenderLayout> {
+    pub const fn popup_layout(&self) -> Option<&PopupRenderLayout> {
         self.layout.floating.popup()
     }
 
@@ -172,8 +173,10 @@ impl RenderOutcome {
         &self.layout.render_tree
     }
 
+    /// The pixels this render painted and where they go on their surface; `None` when the module
+    /// had no bounds to paint into.
     #[must_use]
-    pub(crate) const fn buffer(&self) -> Option<&(RenderBuffer, Position)> {
+    pub const fn buffer(&self) -> Option<&(RenderBuffer, Position)> {
         self.buffer.as_ref()
     }
 

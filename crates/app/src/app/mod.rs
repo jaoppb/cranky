@@ -13,6 +13,7 @@ mod stats_recorder;
 mod time_adapter;
 
 pub use bootstrap::{BootError, run};
+pub use builtins::{BuiltinError, load_module, style_resolver};
 pub use crash::{CrashEntry, CrashOutcome, crash_entries, install_crash_hook};
 
 #[cfg(test)]
