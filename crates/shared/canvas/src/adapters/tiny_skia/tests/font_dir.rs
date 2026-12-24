@@ -1,7 +1,9 @@
 //! A factory made from a font directory: what it loads, what it keeps when cloned and when
 //! it is refused.
 use super::super::canvas::{FontCache, FontDirError};
+use super::super::paint::get_family;
 use super::super::{PINNED_FONT_FAMILY, TinySkiaCanvasFactory};
+use crate::ports::text::Font;
 use cosmic_text::fontdb::{Family, Source};
 use cranky_test_utils::TestHome;
 use std::path::{Path, PathBuf};
@@ -58,4 +60,11 @@ fn test_refuses_a_directory_without_the_pinned_font() {
         assert_eq!(named, &directory);
         assert!(error.to_string().contains(PINNED_FONT_FAMILY));
     }
+}
+
+/// Text whose sheets name no family is shaped with the default font, which names none either.
+#[test]
+fn test_text_without_a_family_is_generic_monospace() {
+    let font = Font::fallback();
+    assert_eq!(get_family(font.family().as_str()), Family::Monospace);
 }
