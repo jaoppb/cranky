@@ -3,7 +3,7 @@
 use super::image_fit::fitted_area;
 use super::render_node::RenderNode;
 use super::slider_painter::{SliderTrack, render_slider};
-use crate::styling::domain::{ComputedStyle, Orientation};
+use crate::styling::domain::{ComputedStyle, DisplayMode, Orientation};
 use cranky_canvas::ports::canvas::Canvas;
 use cranky_canvas::ports::draw::{BorderStroke, ImagePlacement, RgbaImage, RoundedRect};
 use cranky_canvas::ports::text::{TextFont, TextPlacement, TextRun};
@@ -142,8 +142,12 @@ fn render_container(canvas: &mut dyn Canvas, styled: StyledBox<'_>, children: &[
 }
 
 impl RenderNode {
-    /// Paints this node and its descendants onto `canvas`, parents before children.
+    /// Paints this node and its descendants onto `canvas`, parents before children; a node
+    /// with `display: none` paints neither itself nor them.
     pub fn render_to_canvas(&self, canvas: &mut dyn Canvas) {
+        if self.style().display() == Some(DisplayMode::None) {
+            return;
+        }
         match self {
             Self::Flex {
                 rect,
@@ -260,7 +264,9 @@ fn text_alignment(rect: &Rect, style: &ComputedStyle) -> TextAlignment {
 mod tests {
     use super::super::render_node::RenderNode;
     use super::super::style::BoxMargin;
-    use crate::styling::domain::{ComputedStyle, ObjectFit, Orientation, ProgressValue};
+    use crate::styling::domain::{
+        ComputedStyle, DisplayMode, ObjectFit, Orientation, ProgressValue,
+    };
     use crate::vdom::domain::{NodePath, SurfaceSpace, TextContent};
     use cranky_canvas::ports::canvas::{CanvasCall, RecordingCanvas};
     use cranky_config::domain::{AxisMargins, BorderRadius, BorderSize, FontFamily, FontSize};
@@ -391,6 +397,28 @@ mod tests {
         for (node, kinds) in cases {
             assert_eq!(painted(&node).kinds(), kinds);
         }
+    }
+
+    /// `display: none` hides a whole subtree: layout gives it no box, and its text would
+    /// otherwise still be drawn at its origin (#551).
+    #[test]
+    fn test_a_hidden_node_paints_neither_itself_nor_its_children() {
+        let mut hidden_text = parent_of_text();
+        let RenderNode::Flex { children, .. } = &mut hidden_text else {
+            panic!("flex_node builds a flex container");
+        };
+        children.clear();
+        children.push(text_node(styled(|style| {
+            style.set_display(DisplayMode::None);
+        })));
+        assert_eq!(painted(&hidden_text).kinds(), ["rect"]);
+
+        let mut hidden_parent = parent_of_text();
+        let RenderNode::Flex { style, .. } = &mut hidden_parent else {
+            panic!("flex_node builds a flex container");
+        };
+        style.set_display(DisplayMode::None);
+        assert_eq!(painted(&hidden_parent).kinds(), [""; 0]);
     }
 
     fn text_node(style: ComputedStyle) -> RenderNode {
