@@ -81,7 +81,7 @@ impl Composition {
 }
 
 /// The case `name` of `module` in the matrix.
-fn case_of(module: &str, name: &str) -> Outcome<Case> {
+pub(crate) fn case_of(module: &str, name: &str) -> Outcome<Case> {
     cases()
         .into_iter()
         .find(|case| (case.module(), case.name()) == (module, name))

@@ -34,3 +34,5 @@ mod matrix_tests;
 mod pointer_tests;
 #[cfg(test)]
 mod reference_tests;
+#[cfg(test)]
+mod token_tests;
