@@ -1,20 +1,25 @@
 /* A slider row, the `sliders` library's: an icon, a slider and a value in a `.card`. A module
    opts in with `styles = { "card", "slider", "<own>" }`. */
+* {
+    --slider-icon-width: 20px;
+    --slider-value-width: 44px;
+}
+
 .row {
     align-items: center;
-    gap: 10px;
+    gap: var(--space-2);
 }
 
 .icon {
-    width: 20px;
+    width: var(--slider-icon-width);
     color: var(--accent);
-    font-size: 16px;
+    font-size: var(--text-lg);
     text-align: center;
 }
 
 .value {
-    width: 44px;
-    font-size: 12px;
+    width: var(--slider-value-width);
+    font-size: var(--text-sm);
     text-align: right;
 }
 
@@ -25,15 +30,15 @@
 
 .slider {
     flex-grow: 1;
-    height: 6px;
-    border-radius: 3px;
+    height: var(--slider-track);
+    border-radius: var(--radius-sm);
     background-color: var(--outline);
     accent-color: var(--accent);
 }
 
 .slider::handle {
-    width: 12px;
-    height: 12px;
-    border-radius: 6px;
+    width: var(--slider-handle);
+    height: var(--slider-handle);
+    border-radius: var(--radius-md);
     background-color: var(--fg);
 }
