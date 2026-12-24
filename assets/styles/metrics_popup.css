@@ -40,7 +40,7 @@
 }
 
 .value {
-    width: 136px;
+    width: 152px;
     color: var(--fg);
     font-size: 12px;
     text-align: right;
@@ -128,7 +128,7 @@ progress.critical {
 }
 
 .mem {
-    width: 64px;
+    width: 72px;
     text-align: right;
 }
 

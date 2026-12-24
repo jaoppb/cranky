@@ -39,6 +39,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Fixed
 
+- `metrics_popup`: a memory or disk value such as `610.0 GB / 900.0 GB` and a process's memory such as `1024.0 MB` no longer run past their column; the popup is a little wider (#551).
 - `display: none` hides an element and everything in it; before, it took no room but was still painted, so a hidden text was drawn over its neighbours. On a vertical bar the `systray` titles no longer cover the icons (#551).
 - `width: auto` and `height: auto` on a text, progress bar, rect, image or embedded module now give it its content's size, as declaring nothing does; before, a text got no size at all, so the metrics popup cut off its network and sensor values. An embedded module with `height: auto` also keeps following its content (#583).
 - `font-family: inherit`, `initial` and `unset` are read as CSS keywords, not as the name of a font (#565).
