@@ -83,13 +83,13 @@ fn padded_dimension(content: u32, before: f64, after: f64) -> Dimension {
 
 fn apply_intrinsic(style: &mut Style, computed: &ComputedStyle, intrinsic: Size) {
     let pad = computed.padding();
-    if computed.width().is_none() {
+    if computed.declared_width().is_none() {
         style.size.width = pad.map_or_else(
             || size_to_dimension(intrinsic.width()),
             |padding| padded_dimension(intrinsic.width(), padding.left(), padding.right()),
         );
     }
-    if computed.height().is_none() {
+    if computed.declared_height().is_none() {
         style.size.height = pad.map_or_else(
             || size_to_dimension(intrinsic.height()),
             |padding| padded_dimension(intrinsic.height(), padding.top(), padding.bottom()),
@@ -141,12 +141,12 @@ fn leaf_intrinsic_size(node: &StyledNode, measurer: &mut dyn TextMeasurer) -> Op
 }
 
 /// Sizes an embedded module's node to the `size` the module reported, on each axis its style
-/// leaves unset.
+/// leaves unset or `auto`.
 fn apply_module_size(style: &mut Style, computed: &ComputedStyle, size: Size) {
-    if computed.width().is_none() {
+    if computed.declared_width().is_none() {
         style.size.width = size_to_dimension(size.width());
     }
-    if computed.height().is_none() {
+    if computed.declared_height().is_none() {
         style.size.height = size_to_dimension(size.height());
     }
 }

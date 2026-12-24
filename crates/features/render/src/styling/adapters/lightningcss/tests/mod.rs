@@ -1,3 +1,4 @@
+mod auto_size;
 mod basic;
 mod cascade;
 mod cascade_order;
