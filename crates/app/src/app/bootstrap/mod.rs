@@ -319,6 +319,9 @@ fn log_failure_report(report: &str) {
 fn run_inspect(cli: &Cli, inspect: Inspect) -> Result<(), BootError> {
     let env_adapter = cranky_env::adapters::OsEnvironmentAdapter;
     let output = cli.inspect(env_adapter.read_environment()?, inspect)?;
+    if let Some(warning) = cli.assets_dir_warning() {
+        print_notes(&warning)?;
+    }
     print_output(&output)
 }
 
