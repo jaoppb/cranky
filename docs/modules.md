@@ -19,7 +19,7 @@ Every script defines the four functions the runtime calls, `init()`, `metadata()
 | `mpris_card` | none | `mpris`, `bars` | `seek_to`, `cycle_prev`, `cycle_next` |
 | `battery` | `low` (`20`) and `critical` (`10`): percentages from 0 to 100 with `critical <= low`, checked at `init` (a bad one keeps its default and logs a warning); `show_percentage` (`true`) | `battery` | `toggle_popup`, `on_popup_dismiss` |
 | `quick_actions` | `sections`: list of `"media"`, `"volume"`, `"brightness"`, `"system"`, `"calendar"` (all five, in this order), checked at `init` (see "Quick-actions panel" in [`bars.md`](bars.md)) | `mpris`, `audio`, `brightness`, for the sections listed | `mute_clicked`, `volume_changed`, `brightness_changed` |
-| `drawer_toggle` | `bar`: the bar it shows and hides (`"drawer"`); `icon` (`"󰒓"`); checked at `init` | `bars` | none |
+| `drawer_toggle` | `bar`: the bar it shows and hides (`"drawer"`); `icon` (`"󰒓"`), a glyph: only its first character is drawn; checked at `init` | `bars` | none |
 | `brightness` | `step`: percent per step, above 0 and at most 100 (`5`), checked at `init`; `show_percentage` (`true`) | `brightness` | `toggle_popup`, `on_popup_dismiss`, `step_up`, `step_down`, `scrolled`, `popup_up`, `popup_down`, `popup_slider` |
 | `volume` | `device`: `"sink"` (output) or `"source"` (input) (`"sink"`); `step`: percent per step, from 1 to 100 (`5`); `show_percentage` (`true`); all checked at `init` (a bad one keeps its default and logs a warning) | `audio` | `toggle_device_mute`, `step_up`, `step_down`, `scrolled` |
 
