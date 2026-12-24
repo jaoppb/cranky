@@ -163,6 +163,11 @@ repo-labels-check *args:
 repo-milestones-check *args:
     tools repo milestones check {{args}}
 
+# Create, update and close the GitHub milestones as tools.toml declares them, the last step of a release (needs gh authentication with push access)
+[group('repo')]
+repo-milestones-sync:
+    tools repo milestones sync
+
 # Audit the `uses:` references of the workflows against [actions] of tools.toml (needs gh authentication or GH_TOKEN)
 [group('repo')]
 actions-check *args:
@@ -203,7 +208,12 @@ setup:
 flake-update *inputs:
     nix flake update {{inputs}}
 
-# Open the pull request that bumps the version (major, minor, patch or X.Y.Z) for issue N: Cargo.toml, Cargo.lock, CHANGELOG.md and the Arch packaging; merging it tags and releases (see "Releasing" in CONTRIBUTING.md; needs gh authentication)
+# File the issue of the next release (major, minor, patch or X.Y.Z), or reuse the open one, on its milestone and the board; --dry-run writes nothing (needs gh authentication with the project scope)
+[group('release')]
+release-issue bump *args:
+    tools release issue {{bump}} {{args}}
+
+# Open the pull request that bumps the version (major, minor, patch or X.Y.Z) for issue N: Cargo.toml, Cargo.lock, CHANGELOG.md, the milestone in tools.toml and the Arch packaging; merging it tags and releases (see "Releasing" in CONTRIBUTING.md; needs gh authentication)
 [group('release')]
 release-bump bump issue *args:
     tools release bump {{bump}} --issue {{issue}} {{args}}

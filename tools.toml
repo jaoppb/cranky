@@ -140,13 +140,22 @@ latest_major = true
 pin_format = "tag"
 allow = ["actions/*", "nixbuild/nix-quick-install-action", "nix-community/cache-nix-action", "Swatinem/rust-cache", "jaoppb/tools", "KSXGitHub/github-actions-deploy-aur"]
 
-# The release: `tools release bump` opens the bump pull request (`just release-bump`) and
+# The release: `tools release issue` (`just release-issue`) files the bump issue, `tools release bump` opens the bump pull request (`just release-bump`) and
 # `tools release tag push` tags the merged commit (.github/workflows/tag-release.yml).
 [release.version]
 source = "builtin:cargo"
 
+# The bump issue `just release-issue` files, on the release's milestone and the board. The
+# marker it appends to the body is how `tools repo check` recognises it, and so accepts the
+# milestone the bump closes here while GitHub keeps it open until `just repo-milestones-sync`.
+[release.issue]
+title = "chore(release): release {tag}"
+body_file = ".github/release-issue.md"
+labels = ["type:chore", "area:tooling"]
+
 # The bump commit holds Cargo.toml, Cargo.lock and the changelog; the verify command runs the
-# gate on it. A final bump also writes `pkgver` and `pkgrel` of the declared release PKGBUILDs;
+# gate on it. A final bump also closes the release's milestone in this file and writes `pkgver`
+# and `pkgrel` of the declared release PKGBUILDs;
 # the checksums are not touched: `tools release arch update` needs the published release for
 # them, and the release workflow writes them (`tools release arch publish`).
 [release.bump]
