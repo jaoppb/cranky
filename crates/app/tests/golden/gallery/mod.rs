@@ -1,6 +1,6 @@
 //! The whole look at once: every module and case on one contact sheet and one HTML page.
 //!
-//! Modules that embed others (`bar`, `quick_actions`) are left out: #566 composes their images.
+//! The composed bar and panel come first, the hover, focus and tooltip images last.
 
 mod html;
 mod sheet;
@@ -10,6 +10,7 @@ use crate::compare::save;
 use crate::matrix::cases;
 use crate::render::Painter;
 use crate::scene::Scene;
+use crate::shot::{self, Shot};
 use crate::support::{Outcome, because};
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -19,6 +20,12 @@ use tiny_skia::Pixmap;
 struct Entry {
     case: Case,
     images: Vec<(Orientation, Pixmap)>,
+}
+
+/// The images beyond the cases, by the section that shows them.
+struct Extras {
+    composed: Vec<Shot>,
+    pointer: Vec<Shot>,
 }
 
 /// The orientations whose images differ: popups and panels share one.
@@ -72,12 +79,25 @@ fn sections() -> Vec<Case> {
         .collect()
 }
 
+fn extras(painter: &Painter) -> Outcome<Extras> {
+    Ok(Extras {
+        composed: shot::composed(painter)
+            .into_iter()
+            .collect::<Outcome<_>>()?,
+        pointer: shot::pointer(painter).into_iter().collect::<Outcome<_>>()?,
+    })
+}
+
 /// Writes `sheet.png`, `index.html` and `images/` into `folder`.
 pub(crate) fn write(painter: &Painter, folder: &Path) -> Outcome {
     let entries = sections()
         .into_iter()
         .map(|case| entry(painter, case))
         .collect::<Outcome<Vec<_>>>()?;
+    let extras = extras(painter)?;
+    for shot in extras.composed.iter().chain(&extras.pointer) {
+        save(&folder.join("images").join(shot.reference()), shot.image())?;
+    }
     for found in &entries {
         for (orientation, image) in &found.images {
             let path = folder
@@ -86,6 +106,8 @@ pub(crate) fn write(painter: &Painter, folder: &Path) -> Outcome {
             save(&path, image)?;
         }
     }
-    save(&folder.join("sheet.png"), &sheet::draw(painter, &entries)?)?;
-    std::fs::write(folder.join("index.html"), html::page(&entries)).map_err(because("index.html"))
+    let sheet = sheet::draw(painter, (&entries, &extras))?;
+    save(&folder.join("sheet.png"), &sheet)?;
+    let page = html::page(&entries, &extras);
+    std::fs::write(folder.join("index.html"), page).map_err(because("index.html"))
 }

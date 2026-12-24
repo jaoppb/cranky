@@ -1,6 +1,6 @@
 //! A row drawn by the render pipeline: script, `VNode`, taffy layout and the tiny-skia canvas.
 
-use crate::case::{Case, Content};
+use crate::case::{BAR_SIZE, Case, Content};
 use crate::scene::Scene;
 use crate::signals::media::COVER;
 use crate::support::{Outcome, because};
@@ -12,10 +12,10 @@ use cranky_module_runtime::domain::{LayoutContext, RenderOutcome, RenderPipeline
 use cranky_module_runtime::test_support::{FakeImageStore, process_monitor};
 use cranky_primitives::geometry::{Position, Rect, Scale, Size};
 use cranky_primitives::render::RenderBuffer;
-use cranky_primitives::{BinaryData, MonitorFocus, MonitorId, SizeConstraint};
+use cranky_primitives::{BinaryData, ChildSizesMap, Edge, MonitorFocus, MonitorId, SizeConstraint};
 use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use cranky_render::styling::ports::StyleResolverPort;
-use cranky_render::vdom::domain::{InteractedNodes, InteractionContext};
+use cranky_render::vdom::domain::{InteractedNodes, InteractionContext, NodeRef};
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -23,6 +23,60 @@ use std::sync::Arc;
 use tiny_skia::{IntSize, Pixmap};
 
 const FONT_VARIABLE: &str = "CRANKY_GOLDEN_FONT_DIR";
+
+/// The length of the horizontal bar's output and the height of the vertical one's.
+const OUTPUT_LENGTH: u32 = 1920;
+
+/// The size of the whole bar on `edge`: the full length of its output's edge.
+pub(crate) const fn bar_area(edge: Edge) -> Size {
+    match edge {
+        Edge::Top | Edge::Bottom => Size::new(OUTPUT_LENGTH, BAR_SIZE),
+        Edge::Left | Edge::Right => Size::new(BAR_SIZE, OUTPUT_LENGTH),
+    }
+}
+
+/// How the pointer and the monitor's focus stand while a module is drawn.
+#[derive(Debug, Clone)]
+pub(crate) struct Look {
+    hovered: Option<NodeRef>,
+    focused: Option<NodeRef>,
+    monitor: MonitorFocus,
+}
+
+impl Look {
+    /// No pointer on the module, on the focused monitor.
+    pub(crate) const fn at_rest() -> Self {
+        Self {
+            hovered: None,
+            focused: None,
+            monitor: MonitorFocus::Focused,
+        }
+    }
+
+    /// The pointer on `node`.
+    pub(crate) fn hovering(node: NodeRef) -> Self {
+        Self {
+            hovered: Some(node),
+            ..Self::at_rest()
+        }
+    }
+
+    /// The keyboard focus on `node`.
+    pub(crate) fn focusing(node: NodeRef) -> Self {
+        Self {
+            focused: Some(node),
+            ..Self::at_rest()
+        }
+    }
+
+    /// No pointer on the module, on a monitor without the focus.
+    pub(crate) fn unfocused() -> Self {
+        Self {
+            monitor: MonitorFocus::Unfocused,
+            ..Self::at_rest()
+        }
+    }
+}
 
 /// The folder of the pinned font that `value`, the variable's, names.
 pub(crate) fn font_dir(value: Option<OsString>) -> Outcome<PathBuf> {
@@ -73,18 +127,30 @@ impl Painter {
 
     /// Draws `scene` as `case` asks: a size pass, then a paint pass at the measured size.
     pub(crate) fn draw(&self, case: &Case, scene: &Scene) -> Outcome<Drawn> {
-        let styles = style_resolver(scene.module().styles(), &scene.environment());
-        let mut stage = Stage::new(scene, styles);
-        let size_pass = Pass {
-            bounds: None,
-            constraint: SizeConstraint::new(case.host_width(), None),
+        self.draw_as(case, &mut Stage::new(scene, &Look::at_rest()))
+    }
+
+    /// Draws the row on `stage`, which holds its interaction state.
+    pub(crate) fn draw_as(&self, case: &Case, stage: &mut Stage<'_>) -> Outcome<Drawn> {
+        let size_pass = Pass::measure(SizeConstraint::new(case.host_width(), None));
+        let measured = self.run(stage, size_pass)?;
+        let measured_size = *measured.render_tree().rect().size();
+        // The bar's surface is what the output gives it, not what its slots measure.
+        let (size, height) = if case.module() == "bar" {
+            let area = bar_area(stage.scene.bar().edge());
+            (area, Some(area.height()))
+        } else {
+            (measured_size, None)
         };
-        let measured = self.run(&mut stage, size_pass)?;
-        let size = *measured.render_tree().rect().size();
         match case.content() {
             Content::Module => {
                 let width = case.host_width().unwrap_or_else(|| size.width());
-                self.draw_module(&mut stage, Extent { size, width })
+                let extent = Extent {
+                    size,
+                    width,
+                    height,
+                };
+                self.draw_module(stage, extent)
             }
             Content::OpenPopup => self.draw_popup(&measured),
         }
@@ -92,15 +158,17 @@ impl Painter {
 
     /// Paints the module at its measured size, its constraint pinned to the extent's width.
     fn draw_module(&self, stage: &mut Stage<'_>, extent: Extent) -> Outcome<Drawn> {
-        let Extent { size, width } = extent;
+        let Extent {
+            size,
+            width,
+            height,
+        } = extent;
         if size.width() == 0 || size.height() == 0 {
             return Ok(Drawn { size, image: None });
         }
-        let paint_pass = Pass {
-            bounds: Some(Rect::new(Position::new(0, 0), size)),
-            constraint: SizeConstraint::new(Some(width), None),
-        };
-        let outcome = self.run(stage, paint_pass)?;
+        let bounds = Rect::new(Position::new(0, 0), size);
+        let constraint = SizeConstraint::new(Some(width), height);
+        let outcome = self.run(stage, Pass::paint(bounds, constraint))?;
         let (buffer, _) = outcome.buffer().ok_or("nothing was painted")?;
         let image = Some(pixmap(buffer)?);
         Ok(Drawn { size, image })
@@ -119,20 +187,21 @@ impl Painter {
         })
     }
 
-    fn run(&self, stage: &mut Stage<'_>, pass: Pass) -> Outcome<RenderOutcome> {
+    /// Runs one pass of the pipeline over `stage`.
+    pub(crate) fn run(&self, stage: &mut Stage<'_>, pass: Pass<'_>) -> Outcome<RenderOutcome> {
         let monitor = MonitorId::new("DP-1");
         let mut canvases = self.canvases();
         let [tree, popup, panel, tooltip] = &mut stage.engines;
         let context = LayoutContext {
             monitor_id: &monitor,
-            scale: Scale::new(1.0),
+            scale: pass.scale,
             bar_view: stage.scene.bar(),
             style_resolver: stage.styles.as_ref(),
             images: &self.images,
             child_errors: &HashMap::new(),
             current_bounds: pass.bounds,
             current_constraint: pass.constraint,
-            current_child_sizes: None,
+            current_child_sizes: pass.child_sizes,
             interaction_context: Some(stage.interaction.clone()),
             canvas_factory: &mut canvases,
             layout_engine: tree,
@@ -145,22 +214,57 @@ impl Painter {
     }
 }
 
-/// The size a module measured and the width it is painted under.
+/// The size a module is painted at and the constraint it is painted under.
 #[derive(Clone, Copy)]
 struct Extent {
     size: Size,
     width: u32,
+    height: Option<u32>,
 }
 
-/// The bounds and constraint of one pass.
-#[derive(Clone, Copy)]
-struct Pass {
+/// What one pass is given: where to paint, the constraint, the scale and the children's sizes.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Pass<'a> {
     bounds: Option<Rect>,
     constraint: SizeConstraint,
+    scale: Scale,
+    child_sizes: Option<&'a ChildSizesMap>,
 }
 
-/// What both passes of one row share.
-struct Stage<'a> {
+impl<'a> Pass<'a> {
+    /// A size pass under `constraint`, at scale 1: it lays out and paints nothing.
+    pub(crate) const fn measure(constraint: SizeConstraint) -> Self {
+        Self {
+            bounds: None,
+            constraint,
+            scale: Scale::new(1.0),
+            child_sizes: None,
+        }
+    }
+
+    /// A pass that paints into `bounds` under `constraint`, at scale 1.
+    pub(crate) const fn paint(bounds: Rect, constraint: SizeConstraint) -> Self {
+        Self {
+            bounds: Some(bounds),
+            ..Self::measure(constraint)
+        }
+    }
+
+    /// This pass at `scale`.
+    pub(crate) const fn zoomed(mut self, scale: Scale) -> Self {
+        self.scale = scale;
+        self
+    }
+
+    /// This pass with the sizes the embedded modules reported.
+    pub(crate) const fn with_children(mut self, sizes: &'a ChildSizesMap) -> Self {
+        self.child_sizes = Some(sizes);
+        self
+    }
+}
+
+/// What the passes of one module share.
+pub(crate) struct Stage<'a> {
     scene: &'a Scene,
     styles: Arc<dyn StyleResolverPort>,
     interaction: InteractionContext,
@@ -169,13 +273,14 @@ struct Stage<'a> {
 }
 
 impl<'a> Stage<'a> {
-    fn new(scene: &'a Scene, styles: Arc<dyn StyleResolverPort>) -> Self {
-        let nodes = InteractedNodes::new(None, None, None);
+    /// The passes of `scene` under the pointer and focus of `look`.
+    pub(crate) fn new(scene: &'a Scene, look: &Look) -> Self {
+        let nodes = InteractedNodes::new(look.hovered.clone(), None, look.focused.clone());
         let interaction =
-            InteractionContext::new(nodes, MonitorFocus::Focused).with_bar_edge(scene.bar().edge());
+            InteractionContext::new(nodes, look.monitor).with_bar_edge(scene.bar().edge());
         Self {
             scene,
-            styles,
+            styles: style_resolver(scene.module().styles(), &scene.environment()),
             interaction,
             pipeline: RenderPipeline::new(),
             engines: std::array::from_fn(|_| TaffyLayoutAdapter::default()),

@@ -1,8 +1,9 @@
 //! The page of the gallery: plain HTML and CSS, opened from disk.
 
-use super::Entry;
+use super::{Entry, Extras};
 use crate::case::Check;
 use crate::inputs::INPUTS;
+use crate::shot::Shot;
 
 const HEAD: &str = "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
 <title>Cranky golden images</title>\n<style>\n\
@@ -50,14 +51,28 @@ fn figure(entry: &Entry) -> String {
     )
 }
 
-/// The whole page, modules and cases in the order of the sheet.
-pub(super) fn page(entries: &[Entry]) -> String {
+/// A section of images beyond the cases, each captioned with its reference.
+fn extras(heading: &str, shots: &[Shot]) -> String {
+    let figures = shots.iter().map(|shot| {
+        let source = shot.reference();
+        format!(
+            "<figure>\n<figcaption>{source}</figcaption>\n\
+             <img src=\"images/{source}\" alt=\"{source}\">\n</figure>\n"
+        )
+    });
+    format!("<h2>{heading}</h2>\n{}", figures.collect::<String>())
+}
+
+/// The whole page: the composed images, the modules and cases, then the pointer states.
+pub(super) fn page(entries: &[Entry], shots: &Extras) -> String {
     let mut body = HEAD.to_owned();
+    body.push_str(&extras("composed", &shots.composed));
     for module in entries.chunk_by(|left, right| left.case.module() == right.case.module()) {
         let name = module.first().map_or("", |entry| entry.case.module());
         body.extend(["<h2>", name, "</h2>\n"]);
         body.extend(module.iter().map(figure));
     }
+    body.push_str(&extras("pointer states", &shots.pointer));
     body.push_str("</body>\n</html>\n");
     body
 }

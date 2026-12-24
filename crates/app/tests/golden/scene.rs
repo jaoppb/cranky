@@ -41,13 +41,32 @@ pub(crate) struct Scene {
 impl Scene {
     /// The row of `case` in `orientation`, in the engine `engine`.
     pub(crate) fn set_up(case: &Case, orientation: Orientation, engine: &str) -> Outcome<Self> {
+        let embed = Embed::named(case.module());
+        let mut scene = Self::load(case, orientation, (&embed, engine))?;
+        scene.call(case.calls())?;
+        Ok(scene)
+    }
+
+    /// The module `embed` names, under the configuration and signals of `source`.
+    pub(crate) fn embedded(
+        source: &Case,
+        orientation: Orientation,
+        embed: &Embed,
+    ) -> Outcome<Self> {
+        Self::load(source, orientation, (embed, "lua"))
+    }
+
+    fn load(
+        case: &Case,
+        orientation: Orientation,
+        (embed, engine): (&Embed, &str),
+    ) -> Outcome<Self> {
         let home = TestHome::new("golden");
         let config = configuration(&home, case.overlay())?;
         let bar = BarView::new(BarName::main(), orientation.edge(), BAR_SIZE);
-        let module = initialised((case.module(), engine), &home, (&config, &bar))?;
+        let module = initialised((embed, engine), &home, (&config, &bar))?;
         let mut scene = Self { home, bar, module };
         scene.feed(case, config);
-        scene.call(case.calls())?;
         Ok(scene)
     }
 
@@ -123,6 +142,25 @@ fn configuration(home: &TestHome, overlay: &str) -> Outcome<Config> {
         .map_err(because("the configuration"))
 }
 
+/// A module to load and the options of the call that embeds it.
+#[derive(Debug, Clone)]
+pub(crate) struct Embed {
+    name: ModuleName,
+    call: ModuleOptions,
+}
+
+impl Embed {
+    /// The module `name`, embedded with no options of its own.
+    pub(crate) fn named(name: &str) -> Self {
+        Self::with(ModuleName::new(name), ModuleOptions::default())
+    }
+
+    /// The module `name`, embedded with the options `call`.
+    pub(crate) const fn with(name: ModuleName, call: ModuleOptions) -> Self {
+        Self { name, call }
+    }
+}
+
 /// The options the configuration gives the module `name`, the bar's root taking the bar's.
 fn options_of(config: &Config, name: &ModuleName) -> ModuleOptions {
     let options = if name.as_str() == "bar" {
@@ -133,16 +171,16 @@ fn options_of(config: &Config, name: &ModuleName) -> ModuleOptions {
     options.cloned().unwrap_or_default()
 }
 
-/// The module `name` in `engine`, initialised as the bar `home_bar` initialises it.
+/// The module `embed` names in `engine`, initialised as the bar `home_bar` initialises it.
 fn initialised(
-    (name, engine): (&str, &str),
+    (embed, engine): (&Embed, &str),
     home: &TestHome,
     (config, bar): (&Config, &BarView),
 ) -> Outcome<Box<dyn AnyModulePort>> {
-    let name = ModuleName::new(name);
+    let name = embed.name.clone();
     let selection = EngineSelection::Explicit(EngineId::new(engine));
     let mut module = load_module(&name, &selection, home).map_err(because(engine))?;
-    let options = options_of(config, &name);
+    let options = embed.call.merged_over(&options_of(config, &name));
     let module_config = ModuleConfig::new(name, options).with_engine(selection);
     module
         .init(&module_config, &InitContext::new(config, bar))

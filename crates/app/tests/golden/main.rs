@@ -1,21 +1,30 @@
 //! Golden tests of the built-in modules (#549): every module of the matrix drawn by the render
-//! pipeline, with no compositor, under fake signals and the pinned font.
+//! pipeline, with no compositor, under fake signals and the pinned font; the composed bar and panel and the pointer states (#566).
 
 pub mod case;
 pub mod compare;
+pub mod composed;
 pub mod gallery;
 pub mod inputs;
 pub mod matrix;
 pub mod render;
 pub mod scene;
+pub mod shot;
 pub mod signals;
+pub mod states;
 pub mod support;
+pub mod tooltips;
+pub mod tree;
 
+#[cfg(test)]
+mod composed_tests;
 #[cfg(test)]
 mod gallery_tests;
 #[cfg(test)]
 mod harness_tests;
 #[cfg(test)]
 mod matrix_tests;
+#[cfg(test)]
+mod pointer_tests;
 #[cfg(test)]
 mod reference_tests;
