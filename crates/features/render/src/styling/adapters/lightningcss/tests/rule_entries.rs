@@ -61,9 +61,9 @@ fn a_half_holding_only_a_css_wide_keyword_is_kept() {
 fn a_half_holding_only_custom_properties_is_kept() {
     let matches = matches("flex { --a: 1; --b: 2 !important; }");
     let important = entry(&matches, "Important");
-    assert!(important.contains(r#"custom_properties: {"--b": "2"}"#));
+    assert!(important.contains(r#"custom_properties: [{"--b": "2"}]"#));
     let normal = entry(&matches, "Normal");
-    assert!(normal.contains(r#"custom_properties: {"--a": "1"}"#));
+    assert!(normal.contains(r#"custom_properties: [{"--a": "1"}]"#));
 }
 
 #[test]

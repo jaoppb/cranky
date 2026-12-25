@@ -107,6 +107,7 @@ fn log_sheet_modified(path: &Path) {
 /// Resolves an element's style from the sheets a module declared, in order.
 pub struct CompositeStyleResolver {
     stylesheets: Vec<Box<dyn ParsedStyleSheetPort>>,
+    reparser: LightningPropertyReparser,
 }
 
 impl std::fmt::Debug for CompositeStyleResolver {
@@ -122,7 +123,10 @@ impl CompositeStyleResolver {
     /// A resolver over `stylesheets`, which a later sheet overrides.
     #[must_use]
     pub fn new(stylesheets: Vec<Box<dyn ParsedStyleSheetPort>>) -> Self {
-        Self { stylesheets }
+        Self {
+            stylesheets,
+            reparser: LightningPropertyReparser::default(),
+        }
     }
 }
 
@@ -146,7 +150,7 @@ impl StyleResolverPort for CompositeStyleResolver {
                 rule_matches.map(move |rule_match| rule_match.into_matched(origin))
             })
             .collect();
-        fold_matches(matches).collapse(inherited, &LightningPropertyReparser)
+        fold_matches(matches).collapse(inherited, &self.reparser)
     }
 }
 
