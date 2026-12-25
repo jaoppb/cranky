@@ -25,7 +25,7 @@ enum Step {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct DeclaredStyle {
     steps: Vec<Arc<Step>>,
-    custom_properties: HashMap<String, String>,
+    custom_properties: Vec<Arc<HashMap<String, String>>>,
 }
 
 impl DeclaredStyle {
@@ -43,6 +43,10 @@ impl DeclaredStyle {
             .chain(uses.into_iter().map(Step::Var))
             .map(Arc::new)
             .collect();
+        let custom_properties = (!custom_properties.is_empty())
+            .then(|| Arc::new(custom_properties))
+            .into_iter()
+            .collect();
         Self {
             steps,
             custom_properties,
@@ -54,7 +58,7 @@ impl DeclaredStyle {
     pub(crate) fn from_var(used: VarUse) -> Self {
         Self {
             steps: vec![Arc::new(Step::Var(used))],
-            custom_properties: HashMap::new(),
+            custom_properties: Vec::new(),
         }
     }
 
@@ -63,7 +67,7 @@ impl DeclaredStyle {
     pub(crate) fn merge_with(&mut self, other: &Self) {
         self.steps.extend(other.steps.iter().cloned());
         self.custom_properties
-            .extend(other.custom_properties.clone());
+            .extend(other.custom_properties.iter().cloned());
     }
 
     /// Resolves the element's custom properties, applies every declaration in order, each
@@ -75,7 +79,7 @@ impl DeclaredStyle {
         inherited: &InheritedStyle,
         reparser: &dyn PropertyReparser,
     ) -> (ComputedStyle, InheritedStyle) {
-        let own_custom = own_custom_properties(self.custom_properties, inherited);
+        let own_custom = own_custom_properties(&self.custom_properties, inherited);
         let mut declarations = Declarations::default();
         let substitution = Substitution {
             custom: &own_custom,
@@ -120,19 +124,30 @@ fn apply_step(declarations: &mut Declarations, step: &Step, substitution: Substi
 }
 
 /// The custom properties this element's children resolve `var()` against: the parent's,
-/// overridden by whatever this element declared (`declared`) — cheap when it declared none
-/// (an `Arc` clone, no copy).
+/// overridden by whatever this element declared (`declared`, a later map winning). An element
+/// that declares none, or only what it inherits already (the built-in palette, which every
+/// element matches), shares the parent's map instead of copying it.
 fn own_custom_properties(
-    declared: HashMap<String, String>,
+    declared: &[Arc<HashMap<String, String>>],
     inherited: &InheritedStyle,
 ) -> Arc<HashMap<String, String>> {
-    if declared.is_empty() {
-        Arc::clone(inherited.custom_properties())
-    } else {
-        let mut merged = (**inherited.custom_properties()).clone();
-        merged.extend(declared);
-        Arc::new(merged)
+    let parent = inherited.custom_properties();
+    let changes_nothing = declared
+        .iter()
+        .flat_map(|layer| layer.iter())
+        .all(|(name, value)| parent.get(name) == Some(value));
+    if changes_nothing {
+        return Arc::clone(parent);
     }
+    let mut merged = (**parent).clone();
+    for layer in declared {
+        merged.extend(
+            layer
+                .iter()
+                .map(|(name, value)| (name.clone(), value.clone())),
+        );
+    }
+    Arc::new(merged)
 }
 
 #[cfg(test)]
@@ -348,6 +363,65 @@ mod tests {
         assert_eq!(
             computed.background(),
             Some(&DrawingColor::parse("#7aa2f7").unwrap())
+        );
+    }
+
+    /// A style declaring the custom properties `pairs`.
+    fn with_custom(pairs: &[(&str, &str)]) -> DeclaredStyle {
+        let custom = pairs
+            .iter()
+            .map(|(name, value)| ((*name).to_string(), (*value).to_string()))
+            .collect();
+        DeclaredStyle::from_parts(
+            DeclaredValues::new(ComputedStyle::default(), InheritableKeywords::default()),
+            SubDeclarations::default(),
+            VarDeclarations::new(custom, Vec::new()),
+        )
+    }
+
+    fn inheriting(pairs: &[(&str, &str)]) -> InheritedStyle {
+        with_custom(pairs)
+            .collapse(&InheritedStyle::default(), &NoopReparser)
+            .1
+    }
+
+    #[test]
+    fn test_redeclaring_what_is_inherited_shares_the_parents_map() {
+        let parent = inheriting(&[("--bg", "#111111"), ("--fg", "#eeeeee")]);
+
+        let (_, child) = with_custom(&[("--bg", "#111111")]).collapse(&parent, &NoopReparser);
+
+        assert!(Arc::ptr_eq(
+            child.custom_properties(),
+            parent.custom_properties()
+        ));
+    }
+
+    #[test]
+    fn test_a_changed_property_overrides_and_keeps_the_rest() {
+        let parent = inheriting(&[("--bg", "#111111"), ("--fg", "#eeeeee")]);
+        let mut style = with_custom(&[("--bg", "#222222")]);
+        style.merge_with(&with_custom(&[("--bg", "#333333"), ("--new", "1px")]));
+
+        let (_, child) = style.collapse(&parent, &NoopReparser);
+
+        let custom = child.custom_properties();
+        assert_eq!(custom.get("--bg").map(String::as_str), Some("#333333"));
+        assert_eq!(custom.get("--fg").map(String::as_str), Some("#eeeeee"));
+        assert_eq!(custom.get("--new").map(String::as_str), Some("1px"));
+    }
+
+    #[test]
+    fn test_a_later_rule_restoring_the_inherited_value_still_wins() {
+        let parent = inheriting(&[("--bg", "#111111")]);
+        let mut style = with_custom(&[("--bg", "#222222")]);
+        style.merge_with(&with_custom(&[("--bg", "#111111")]));
+
+        let (_, child) = style.collapse(&parent, &NoopReparser);
+
+        assert_eq!(
+            child.custom_properties().get("--bg").map(String::as_str),
+            Some("#111111")
         );
     }
 }
