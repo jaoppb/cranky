@@ -1,23 +1,20 @@
 //! One parsed stylesheet: its rules plus a selector index used to find the rules that can
-//! match an element, and the re-parse of a single declaration once its `var()` references
-//! have been substituted.
+//! match an element.
 
-use super::properties::reparsed_declarations;
+use super::reparser::LightningPropertyReparser;
 use crate::styling::domain::{
-    CascadeOrigin, ComputedStyle, Declarations, ElementQuery, InheritedStyle, Layer, RuleEntry,
-    RuleIndex, RuleMatch, RuleRank, StyleSheetName, fold_matches, matches_selector,
-    selector_specificity,
+    CascadeOrigin, ComputedStyle, ElementQuery, InheritedStyle, Layer, RuleEntry, RuleIndex,
+    RuleMatch, RuleRank, StyleSheetName, fold_matches, matches_selector, selector_specificity,
 };
-use crate::styling::ports::{ParsedStyleSheetPort, PropertyReparser};
+use crate::styling::ports::ParsedStyleSheetPort;
 use cranky_config::domain::FontFamily;
-use lightningcss::rules::CssRule;
-use lightningcss::stylesheet::{ParserOptions, StyleSheet};
 
 pub(crate) struct LightningParsedStyleSheet {
     name: StyleSheetName,
     rules: Vec<RuleEntry>,
     index: RuleIndex,
     named_families: Vec<FontFamily>,
+    reparser: LightningPropertyReparser,
 }
 
 impl LightningParsedStyleSheet {
@@ -29,6 +26,7 @@ impl LightningParsedStyleSheet {
             rules,
             index,
             named_families: Vec::new(),
+            reparser: LightningPropertyReparser::default(),
         }
     }
 
@@ -62,8 +60,7 @@ impl ParsedStyleSheetPort for LightningParsedStyleSheet {
             .into_iter()
             .map(|rule_match| rule_match.into_matched(CascadeOrigin::new(Layer::BASE, 0)))
             .collect();
-        let (result, next_inherited) =
-            fold_matches(matched).collapse(inherited, &LightningPropertyReparser);
+        let (result, next_inherited) = fold_matches(matched).collapse(inherited, &self.reparser);
 
         tracing::trace!(
             stylesheet = %self.name.as_str(),
@@ -105,50 +102,5 @@ impl ParsedStyleSheetPort for LightningParsedStyleSheet {
                 ))
             })
             .collect()
-    }
-}
-
-/// Re-parses one declaration by wrapping it in a throwaway rule.
-///
-/// Runs it back through the ordinary property pipeline — the same one
-/// every other declaration in a sheet already goes through. The selector
-/// doesn't matter; nothing here ever matches it against an element.
-#[derive(Debug)]
-pub struct LightningPropertyReparser;
-
-impl PropertyReparser for LightningPropertyReparser {
-    fn reparse(&self, name: &str, value: &str) -> Option<Declarations> {
-        // An empty value parses for some properties (`flex` reads it as `1`).
-        if value.trim().is_empty() {
-            return None;
-        }
-        let css = format!("x{{{name}:{value};}}");
-        let sheet = StyleSheet::parse(&css, ParserOptions::default()).ok()?;
-        let Some(CssRule::Style(rule)) = sheet.rules.0.first() else {
-            return None;
-        };
-        reparsed_declarations(&rule.declarations.declarations)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_reparses_a_substituted_declaration() {
-        let reparser = LightningPropertyReparser;
-        let style = reparser.reparse("background-color", "#7aa2f7");
-        let style = style.map(|values| values.resolve(&InheritedStyle::default()));
-        assert!(style.is_some_and(|style| style.background().is_some()));
-    }
-
-    #[test]
-    fn test_invalid_or_empty_value_declares_nothing() {
-        let reparser = LightningPropertyReparser;
-        let style = reparser.reparse("not-a-real-property", "nonsense(((");
-        assert!(style.is_none());
-        assert!(reparser.reparse("padding", "zzz(1)").is_none());
-        assert!(reparser.reparse("flex", " ").is_none());
     }
 }

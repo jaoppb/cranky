@@ -428,6 +428,40 @@ fn bench_styling_rule_buckets(criterion: &mut Criterion) {
     group.finish();
 }
 
+/// Forty custom properties on `*`, as the built-in palette declares, and a rule of `var()`
+/// uses: the shape of an element of a built-in module.
+fn tokens_css() -> String {
+    let mut css = String::from("* {\n    --color: #7aa2f7;\n");
+    for index in 0..40 {
+        let _ = writeln!(css, "    --token-{index}: {index}px;");
+    }
+    css.push_str("}\n.hot-class {\n    color: var(--color);\n");
+    css.push_str("    padding: var(--token-4) var(--token-8);\n    gap: var(--token-4);\n}\n");
+    css
+}
+
+/// Times resolving an element that inherits the tokens it also matches, and uses some of them.
+fn bench_styling_tokens(criterion: &mut Criterion) {
+    let mut group = criterion.benchmark_group("styling");
+    let parser = LightningCssAdapter::new();
+    let (Ok(name), Ok(class)) = (StyleSheetName::new("tokens"), ClassName::new("hot-class")) else {
+        return;
+    };
+    let Ok(sheet) = parser.parse_stylesheet(name, &tokens_css()) else {
+        return;
+    };
+    let classes = [class];
+    let query = ElementQuery::new(ElementIdentity::new("text", None, &classes), &[], None);
+    let (_, inherited) = sheet.resolve_style(&query, &InheritedStyle::default());
+
+    group.bench_function("resolve_style_inherited_tokens", |bencher| {
+        bencher.iter(|| {
+            black_box(sheet.resolve_style(black_box(&query), black_box(&inherited)));
+        });
+    });
+    group.finish();
+}
+
 /// Eighty rules of one class each, then the `.hot-class` rule the query matches.
 fn many_rules_css() -> String {
     let mut many_rules_css = String::new();
@@ -1010,6 +1044,7 @@ criterion_group!(
     bench_vdom,
     bench_styling,
     bench_styling_rule_buckets,
+    bench_styling_tokens,
     bench_layout,
     bench_rendering,
     bench_scripting,
