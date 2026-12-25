@@ -6,6 +6,8 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-25
+
 ### Added
 
 - Cranky sets the pointer cursor over its bars, popups and panels: a hand over anything clickable, a resize arrow over a slider and a grabbing hand while it is dragged, the arrow elsewhere. A new `cursor` CSS property overrides it, inherited as in CSS. It needs a compositor with `cursor-shape-v1` (Hyprland and sway have it) (#544).
@@ -582,7 +584,8 @@ Release-process changes only; no user-visible changes (fixes AUR package publish
 
 - Initial release of the Cranky Wayland bar for Hyprland, with a workspace module that styles the focused monitor.
 
-[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/jaoppb/cranky/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/jaoppb/cranky/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/jaoppb/cranky/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/jaoppb/cranky/compare/v0.18.0...v0.19.0

@@ -113,7 +113,7 @@ items = [
     { title = "v0.19.0", description = "Bars follow-ups", state = "closed" },
     { title = "v0.20.0", description = "Local observability", state = "closed" },
     { title = "v0.21.0", description = "Quick-actions panel", state = "closed" },
-    { title = "v0.22.0", description = "Visual spec and validation harness", state = "open" },
+    { title = "v0.22.0", description = "Visual spec and validation harness", state = "closed" },
     { title = "v0.23.0", description = "Figma design surface and module redesign", state = "open" },
     { title = "v0.24.0", description = "Desktop notifications", state = "open" },
     { title = "v0.25.0", description = "Module and scripting polish", state = "open" },
