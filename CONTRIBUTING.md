@@ -48,6 +48,20 @@ Commit first, then run `just check`: a pass on a clean worktree is recorded, and
 - **Git LFS:** the references are in LFS (`.gitattributes`). `just setup` turns on its filters for your clone, and lefthook's hooks upload the objects when you push. A test that finds a pointer where an image should be tells you to run `git lfs install --local` and `git lfs pull`. A fork needs LFS storage of its own to push new references.
 - **The cases are fixed:** adding or dropping one needs the maintainer.
 
+## The Figma file
+
+[Cranky in Figma](https://www.figma.com/design/b0g7xJzMHDk0mgPkMXhjep) (view-only; the maintainer edits) is a **design surface** for exploring layouts, **not the source of truth**: `assets/styles/base.css` and the golden images are what `just check` enforces, and no sheet or script is generated from the file.
+
+It holds the tokens of `base.css` as variables, the shared components, and for each built-in module its gallery images beside an editable rebuild. Designing a change there first is optional: the pull request carries the `just golden-update` either way.
+
+Frames are approximations of what Cranky draws:
+
+- **Font:** Figma's server has Fira Code, not FiraCode Nerd Font Mono, so glyph widths can differ, and icons are vectors taken from the font.
+- **Layout:** taffy and Figma's auto layout do not treat flex and rounding alike.
+- **Weight:** Cranky draws every text in normal weight, whatever `font-weight` says, and the file follows.
+
+**Keeping it in step:** whoever wrote a pull request that changes `base.css` or a golden image runs the [`figma-sync`](.agents/skills/figma-sync/SKILL.md) skill after the merge. If you cannot (you need edit access), say so in the pull request and the maintainer runs it.
+
 ## Filing an issue
 
 Open a new issue and pick the form for its type: Feature, Fix, Chore, Docs, Refactor or Spike. Each form applies its `type:*` label and title prefix. Blank issues are disabled. Fill in:
