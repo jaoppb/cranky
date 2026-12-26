@@ -5,11 +5,13 @@ use super::reconciler::{LayoutState, apply_patch, build_layout_state};
 use super::render_tree::{TaffyNode, build_render_tree};
 use super::tree_builder::TaffyTreeBuilder;
 use super::tree_builder::size_to_dimension;
+use super::wrapped::{LeafMeasure, Settled, WrappedLeaves};
 use crate::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode, StyledNode};
 use cranky_canvas::ports::text::TextMeasurer;
 use cranky_primitives::SizeConstraint;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::numeric::f32_to_u32;
+use taffy::compute::compute_leaf_layout;
 use taffy::style::Style;
 use taffy::tree::NodeId;
 
@@ -57,25 +59,47 @@ impl TaffyLayoutAdapter {
             width: axis_available_space(constraint.width()),
             height: axis_available_space(constraint.height()),
         };
-        let unpinned_root = self.measure_and_pin(root_node_id, constraint)?;
-        self.compute(root_node_id, available_space)?;
-        // A node styled with `calc(<percent>% + <px>px)` — e.g.
-        // `width: calc(100% - 2rem)` — can't resolve its percent term
-        // until its parent's size from this first pass is known. Patch any
-        // such nodes with the now-concrete pixel value and lay out again;
-        // ordinary trees (no calc()) never pay this cost.
-        if resolve_pending_calcs(&mut self.taffy, &new_state) {
-            self.compute(root_node_id, available_space)?;
-        }
+        let leaves = WrappedLeaves::collect(&new_state);
+        let mut pass = LeafMeasure::new(&leaves, measurer);
+        let unpinned_root = self.measure_and_pin(&mut pass, constraint)?;
+        let settled = self.compute_settled(&mut pass, (&new_state, available_space))?;
+        self.report_wrapped_height(&leaves, constraint)?;
         let render_tree = build_render_tree(
             TaffyNode::new(&self.taffy, root_node_id),
             node,
             root.origin(),
         )?;
+        settled.restore(&mut self.taffy)?;
         self.restore_root(root_node_id, unpinned_root)?;
         log_render_tree(&render_tree);
         self.state = Some(new_state);
         Ok(render_tree)
+    }
+
+    /// The pinned layout of `state`: its `calc()` percentages resolved and its wrapping texts as
+    /// tall as the lines they are drawn with. Returns what `settle` changed.
+    fn compute_settled(
+        &mut self,
+        pass: &mut LeafMeasure<'_>,
+        (state, available_space): (
+            &LayoutState,
+            taffy::geometry::Size<taffy::style::AvailableSpace>,
+        ),
+    ) -> Result<Settled, LayoutError> {
+        self.compute(pass, available_space)?;
+        // A node styled with `calc(<percent>% + <px>px)` — e.g.
+        // `width: calc(100% - 2rem)` — can't resolve its percent term
+        // until its parent's size from this first pass is known. Patch any
+        // such nodes with the now-concrete pixel value and lay out again;
+        // ordinary trees (no calc()) never pay this cost.
+        if resolve_pending_calcs(&mut self.taffy, state) {
+            self.compute(pass, available_space)?;
+        }
+        let settled = pass.settle(&mut self.taffy)?;
+        if !settled.is_empty() {
+            self.compute(pass, available_space)?;
+        }
+        Ok(settled)
     }
 
     /// Brings the taffy tree in line with `node`: patches the last layout's tree with the
@@ -99,9 +123,10 @@ impl TaffyLayoutAdapter {
     /// root's own style to restore after the pinned pass, or `None` when no axis is pinned.
     fn measure_and_pin(
         &mut self,
-        root_node_id: NodeId,
+        pass: &mut LeafMeasure<'_>,
         constraint: SizeConstraint,
     ) -> Result<Option<Style>, LayoutError> {
+        let root_node_id = pass.root();
         self.intrinsic = None;
         if constraint.width().is_none() && constraint.height().is_none() {
             return Ok(None);
@@ -110,7 +135,7 @@ impl TaffyLayoutAdapter {
             width: axis_available_space(None),
             height: axis_available_space(None),
         };
-        self.compute(root_node_id, unconstrained)?;
+        self.compute(pass, unconstrained)?;
         let size = self
             .taffy
             .layout(root_node_id)
@@ -120,15 +145,48 @@ impl TaffyLayoutAdapter {
         Ok(Some(self.pin_root(root_node_id, constraint)?))
     }
 
-    /// Lays the tree under `root_node_id` out in `available_space`.
+    /// Lays the tree of `pass` out in `available_space`, its wrapping texts measured at the
+    /// width each is given.
     fn compute(
         &mut self,
-        root_node_id: NodeId,
+        pass: &mut LeafMeasure<'_>,
         available_space: taffy::geometry::Size<taffy::style::AvailableSpace>,
     ) -> Result<(), LayoutError> {
+        let available_space = pass.bounded(available_space);
         self.taffy
-            .compute_layout(root_node_id, available_space)
+            .compute_layout_with_measure(
+                pass.root(),
+                available_space,
+                |inputs, node_id, _, style| {
+                    compute_leaf_layout(
+                        inputs,
+                        style,
+                        |_, _| 0.0,
+                        |known, available| pass.size_of(node_id, (known, available)),
+                    )
+                },
+            )
             .map_err(|error| LayoutError::EngineError(error.to_string()))
+    }
+
+    /// Wrapped lines make a box taller at the width its parent gives than at its own, so the
+    /// height an embedder reads is the one at that width; the width stays the unpinned one.
+    fn report_wrapped_height(
+        &mut self,
+        leaves: &WrappedLeaves<'_>,
+        constraint: SizeConstraint,
+    ) -> Result<(), LayoutError> {
+        let unaffected = leaves.is_empty() || constraint.height().is_some();
+        let (false, Some(intrinsic)) = (unaffected, self.intrinsic) else {
+            return Ok(());
+        };
+        let pinned = self
+            .taffy
+            .layout(leaves.root())
+            .map_err(|error| LayoutError::EngineError(error.to_string()))?
+            .size;
+        self.intrinsic = Some(Size::new(intrinsic.width(), f32_to_u32(pinned.height)));
+        Ok(())
     }
 
     /// The diff only patches nodes whose style changed, so a pinned root goes back to its own

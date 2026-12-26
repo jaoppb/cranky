@@ -1,4 +1,5 @@
 //! Read accessors on [`ComputedStyle`], used by layout and paint.
+use super::super::values::WhiteSpace;
 use super::struct_def::ComputedStyle;
 use crate::layout_engine::domain::{
     AlignItems, BoxMargin, FlexDirection, Gap, JustifyContent, PositionType,
@@ -6,12 +7,14 @@ use crate::layout_engine::domain::{
 use crate::styling::domain::grid_types::{DisplayMode, GridAutoFlow, GridLinePlacement, GridTrack};
 use crate::styling::domain::values::StyleWeight;
 use crate::styling::domain::values::{CssLength, FlexGrow, FlexShrink, ObjectFit};
+use cranky_canvas::ports::text::LineLimit;
 use cranky_canvas::ports::text::TextFont;
 use cranky_config::domain::{
     AxisMargins, BorderRadius, BorderSize, FontFamily, FontSize, FontWeight,
 };
 use cranky_primitives::TextAlign;
 use cranky_primitives::color::DrawingColor;
+use cranky_primitives::numeric::f64_to_i64;
 
 impl ComputedStyle {
     /// The background paint, if the style sets one.
@@ -35,6 +38,28 @@ impl ComputedStyle {
     #[must_use]
     pub(crate) const fn text_align(&self) -> Option<TextAlign> {
         self.text_align
+    }
+
+    #[must_use]
+    pub(crate) const fn white_space(&self) -> Option<WhiteSpace> {
+        self.white_space
+    }
+
+    /// The lines a text in this style keeps when it wraps at its box's width, or `None` when it
+    /// does not wrap.
+    #[must_use]
+    pub(crate) fn wrapping(&self) -> Option<LineLimit> {
+        (self.white_space == Some(WhiteSpace::PreWrap))
+            .then(|| self.line_clamp.unwrap_or(LineLimit::Unlimited))
+    }
+
+    /// The width left for glyphs in a box `box_width` wide once the padding and border are
+    /// taken off it.
+    #[must_use]
+    pub(crate) fn content_width(&self, box_width: u32) -> u32 {
+        let insets = self.content_insets();
+        let whole = |edge: f64| u32::try_from(f64_to_i64(edge.max(0.0))).unwrap_or(0);
+        box_width.saturating_sub(whole(insets.left()).saturating_add(whole(insets.right())))
     }
     /// The size the element's text is set at, if any.
     #[must_use]

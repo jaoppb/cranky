@@ -2,7 +2,7 @@
 //! unsets, and the resolution of the result for one element.
 
 use super::super::computed_style::ComputedStyle;
-use super::super::values::StyleWeight;
+use super::super::values::{StyleWeight, WhiteSpace};
 use super::declared_length::DeclaredLength;
 use super::declared_lengths::DeclaredLengths;
 use super::declared_lengths_apply::FontSizeBases;
@@ -15,7 +15,7 @@ use cranky_primitives::color::DrawingColor;
 use cranky_primitives::cursor::CursorShape;
 use std::sync::Arc;
 
-/// The seven properties this renderer treats as naturally inherited, each
+/// The eight properties this renderer treats as naturally inherited, each
 /// possibly carrying an explicit CSS-wide keyword instead of a normal
 /// value.
 ///
@@ -31,6 +31,7 @@ pub(crate) struct InheritableKeywords {
     pub(crate) font_weight: Option<CssWideKeyword>,
     pub(crate) text_align: Option<CssWideKeyword>,
     pub(crate) cursor: Option<CssWideKeyword>,
+    pub(crate) white_space: Option<CssWideKeyword>,
 }
 
 impl InheritableKeywords {
@@ -43,12 +44,13 @@ impl InheritableKeywords {
             || self.font_weight.is_some()
             || self.text_align.is_some()
             || self.cursor.is_some()
+            || self.white_space.is_some()
     }
 }
 
 /// The values one or more declarations set, before inheritance and `em`/`rem` are resolved.
 ///
-/// The seven inheritable properties keep their CSS-wide keyword, and every length and grid line
+/// The eight inheritable properties keep their CSS-wide keyword, and every length and grid line
 /// end is kept on its own, so a later declaration overrides only what it names. Everything
 /// else is in `rest`; the lengths `rest` also carries are overwritten by `lengths`.
 #[derive(Debug, Clone, Default)]
@@ -61,6 +63,7 @@ pub(crate) struct Declarations {
     font_weight: Cascade<StyleWeight>,
     text_align: Cascade<TextAlign>,
     cursor: Cascade<CursorShape>,
+    white_space: Cascade<WhiteSpace>,
     lengths: DeclaredLengths,
     grid_ends: GridEnds,
 }
@@ -82,6 +85,7 @@ impl Declarations {
             font_weight: cascade_from(keywords.font_weight, computed.font_weight),
             text_align: cascade_from(keywords.text_align, computed.text_align()),
             cursor: cascade_from(keywords.cursor, computed.cursor()),
+            white_space: cascade_from(keywords.white_space, computed.white_space),
             rest: computed,
             lengths,
             grid_ends,
@@ -106,6 +110,7 @@ impl Declarations {
         self.font_weight.override_with(&later.font_weight);
         self.text_align.override_with(&later.text_align);
         self.cursor.override_with(&later.cursor);
+        self.white_space.override_with(&later.white_space);
         self.lengths.merge_with(&later.lengths);
         self.grid_ends.merge_with(&later.grid_ends);
     }
@@ -122,6 +127,7 @@ impl Declarations {
             "font-weight" => self.font_weight = Cascade::Inherit,
             "text-align" => self.text_align = Cascade::Inherit,
             "cursor" => self.cursor = Cascade::Inherit,
+            "white-space" => self.white_space = Cascade::Inherit,
             _ => self.unset_uninherited(property),
         }
     }
@@ -146,8 +152,8 @@ impl Declarations {
         computed
     }
 
-    /// Sets color, accent color, font family and weight, text alignment and cursor on `computed`, each from the
-    /// cascade or else the parent's value.
+    /// Sets color, accent color, font family and weight, text alignment, cursor and white space
+    /// on `computed`, each from the cascade or else the parent's value.
     fn resolve_inheritable(&mut self, computed: &mut ComputedStyle, inherited: &InheritedStyle) {
         computed.color = resolve(std::mem::take(&mut self.color), inherited.color());
         computed.accent_color = resolve(
@@ -162,6 +168,7 @@ impl Declarations {
         computed.font_weight = resolve_font_weight(self.font_weight, inherited);
         computed.text_align = resolve(self.text_align, inherited.text_align().as_ref());
         computed.cursor = resolve(self.cursor, inherited.cursor().as_ref());
+        computed.white_space = resolve(self.white_space, inherited.white_space().as_ref());
     }
 
     /// Resolves this element's own font-size onto `computed`, then every other length against

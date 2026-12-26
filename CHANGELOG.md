@@ -6,6 +6,10 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+### Added
+
+- Text can wrap: `white-space: pre-wrap` wraps a text at the width of its box, and `line-clamp: <n>` keeps at most `n` lines, ending the last one with `…`. Texts that ask for neither look as before (#676).
+
 ### Changed
 
 - The `systray` keeps the proportions of an icon that is not square instead of stretching it, and reads an icon file by its content, whatever its extension says. A file over 16 MiB is not loaded, and an icon name with a `/` or `..` that is not an absolute path to a file is ignored. In your own `systray.css`, add `object-fit: contain` to `.picture` to keep the proportions too (#666).

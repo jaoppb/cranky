@@ -1,9 +1,12 @@
 //! The [`ComputedStyle`] struct, its flex and grid defaults, and the merge used by the cascade.
 use super::super::grid_types::{DisplayMode, GridAutoFlow, GridLinePlacement, GridTrack};
-use super::super::values::{CssLength, FlexGrow, FlexShrink, ObjectFit, Opacity, StyleWeight};
+use super::super::values::{
+    CssLength, FlexGrow, FlexShrink, ObjectFit, Opacity, StyleWeight, WhiteSpace,
+};
 use crate::layout_engine::domain::{
     AlignItems, BoxMargin, FlexDirection, Gap, JustifyContent, PositionType,
 };
+use cranky_canvas::ports::text::LineLimit;
 use cranky_config::domain::{BorderRadius, BorderSize, FontFamily, FontSize};
 use cranky_primitives::TextAlign;
 use cranky_primitives::color::DrawingColor;
@@ -21,6 +24,8 @@ pub struct ComputedStyle {
     pub(crate) font_size: Option<FontSize>,
     pub(crate) font_weight: Option<StyleWeight>,
     pub(crate) text_align: Option<TextAlign>,
+    pub(crate) white_space: Option<WhiteSpace>,
+    pub(crate) line_clamp: Option<LineLimit>,
     pub(crate) border_size: Option<BorderSize>,
     pub(crate) border_color: Option<DrawingColor>,
     pub(crate) border_radius: Option<BorderRadius>,
@@ -97,6 +102,8 @@ impl ComputedStyle {
         override_if_set(&mut self.font_size, other.font_size.as_ref());
         override_if_set(&mut self.font_weight, other.font_weight.as_ref());
         override_if_set(&mut self.text_align, other.text_align.as_ref());
+        override_if_set(&mut self.white_space, other.white_space.as_ref());
+        override_if_set(&mut self.line_clamp, other.line_clamp.as_ref());
         override_if_set(&mut self.cursor, other.cursor.as_ref());
         override_if_set(&mut self.border_size, other.border_size.as_ref());
         override_if_set(&mut self.border_color, other.border_color.as_ref());
@@ -274,6 +281,13 @@ mod tests {
         style.font_size = Some(FontSize::new(seed.number(4.0)));
         style.font_weight = Some(seed.weight());
         style.text_align = Some([TextAlign::Left, TextAlign::Center][seed.flip()]);
+        style.white_space = Some([WhiteSpace::Pre, WhiteSpace::PreWrap][seed.flip()]);
+        style.line_clamp = Some(
+            [
+                LineLimit::Unlimited,
+                LineLimit::Lines(std::num::NonZeroUsize::MIN),
+            ][seed.flip()],
+        );
         style.border_size = Some(BorderSize::new(seed.number(5.0)));
         style.border_color = Some(seed.color(6));
         style.border_radius = Some(BorderRadius::new(seed.number(7.0)));

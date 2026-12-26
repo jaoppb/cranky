@@ -22,6 +22,7 @@ mod selectors;
 mod support;
 mod text_align;
 mod vdom_bridge;
+mod wrapping;
 
 use crate::styling::adapters::lightningcss::LightningCssAdapter;
 use crate::styling::domain::{

@@ -9,5 +9,6 @@ mod physical_box;
 #[cfg(test)]
 mod tests;
 mod weight;
+mod wrap;
 
 pub use canvas::{FontDirError, PINNED_FONT_FAMILY, TinySkiaCanvasFactory};

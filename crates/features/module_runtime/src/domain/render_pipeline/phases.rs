@@ -14,6 +14,7 @@ use cranky_canvas::ports::draw::PaintTarget;
 use cranky_canvas::ports::text::Font;
 use cranky_canvas::ports::text::TextFont;
 use cranky_canvas::ports::text::TextMeasurer;
+use cranky_canvas::ports::text::WrappedText;
 use cranky_primitives::geometry::{Position, Rect, Scale, Size};
 use cranky_primitives::numeric::{f32_to_u32, f64_to_f32};
 use cranky_primitives::render::RenderBuffer;
@@ -245,6 +246,10 @@ impl<M: TextMeasurer> TextMeasurer for ModuleSizeMeasurer<'_, M> {
         self.inner.measure(text, font)
     }
 
+    fn measure_wrapped(&mut self, text: WrappedText<'_>, width: Option<u32>) -> Size {
+        self.inner.measure_wrapped(text, width)
+    }
+
     fn measure_module(&self, key: &ModuleKey) -> Option<Size> {
         let size = self
             .child_sizes
@@ -262,6 +267,7 @@ impl<M: TextMeasurer> TextMeasurer for ModuleSizeMeasurer<'_, M> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cranky_canvas::ports::text::LineLimit;
     use cranky_config::domain::{FontFamily, FontSize};
 
     /// Reports the font it was asked for: the family name's length wide and the size tall.
@@ -275,6 +281,20 @@ mod tests {
                 cranky_primitives::numeric::f32_to_u32(font.size().map_or(0.0, FontSize::value)),
             )
         }
+
+        fn measure_wrapped(&mut self, text: WrappedText<'_>, width: Option<u32>) -> Size {
+            Size::new(
+                width.unwrap_or(0),
+                u32::try_from(text.text().len()).unwrap(),
+            )
+        }
+    }
+
+    #[test]
+    fn test_measure_wrapped_forwards_the_text_and_its_width() {
+        let mut measurer = ModuleSizeMeasurer::new(FontEcho, None);
+        let text = WrappedText::new("abc", TextFont::default(), LineLimit::Unlimited);
+        assert_eq!(measurer.measure_wrapped(text, Some(80)), Size::new(80, 3));
     }
 
     #[test]

@@ -104,6 +104,10 @@ pub(super) fn apply_node_dimensions(
         }
         return;
     }
+    // A wrapping text's size depends on the width layout gives it, so it is measured there.
+    if matches!(node, StyledNode::Text { .. }) && computed.wrapping().is_some() {
+        return;
+    }
     if let Some(intrinsic) = leaf_intrinsic_size(node, measurer) {
         apply_intrinsic(style, computed, intrinsic);
     }

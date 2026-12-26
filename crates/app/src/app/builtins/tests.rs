@@ -404,3 +404,93 @@ fn test_watching_reloads_a_script_in_a_user_directory_created_after_start() {
         crate::app::commands::SystemCommand::ReloadModule("mine".into())
     );
 }
+
+/// The module `note` of `engine`, a user script holding `script`, as it renders.
+fn scripted_tree((script, engine): (&str, &str)) -> VNode {
+    let home = get_test_env();
+    write_user_module(&home, &format!("note.{engine}"), script);
+    let selection = EngineSelection::Explicit(EngineId::new(engine));
+    let name = cranky_primitives::ModuleName::new("note");
+    let mut module = BuiltinModules::find_module(&name, &selection, &home).unwrap();
+    let config = ModuleConfig::new(name, ModuleOptions::default());
+    module
+        .init_in_main_bar(&config, &Config::default())
+        .unwrap();
+    render_on(module.as_ref(), "DP-1")
+}
+
+/// The height of `tree`, its texts styled by `css`, laid out with no axis pinned.
+fn laid_out_height(tree: &VNode, css: &str) -> u32 {
+    use cranky_render::layout_engine::ports::LayoutEnginePort;
+    use cranky_render::styling::ports::CssParserPort;
+    let sheet = cranky_render::styling::adapters::lightningcss::LightningCssAdapter::new()
+        .parse_stylesheet(
+            cranky_render::styling::domain::StyleSheetName::new("note").unwrap(),
+            css,
+        )
+        .unwrap();
+    let resolver =
+        cranky_render::styling::adapters::fs_loader::CompositeStyleResolver::new(vec![sheet]);
+    let main = cranky_primitives::BarVariant::of_bar(cranky_primitives::BarName::main());
+    let pass = cranky_render::vdom::domain::styling_bridge::StylePass::new(&resolver, &main);
+    let root = cranky_render::layout_engine::domain::LayoutRoot::new(
+        tree.resolve_styles(&pass),
+        cranky_primitives::geometry::Position::new(0, 0),
+        cranky_primitives::SizeConstraint::none(),
+    );
+    cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter::new()
+        .calculate_layout(root, &mut TenPerChar)
+        .unwrap()
+        .rect()
+        .size()
+        .height()
+}
+
+/// Ten pixels a character and twenty a line, broken at any character.
+struct TenPerChar;
+
+impl cranky_canvas::ports::text::TextMeasurer for TenPerChar {
+    fn measure(
+        &mut self,
+        text: &str,
+        _font: cranky_canvas::ports::text::TextFont<'_>,
+    ) -> cranky_primitives::geometry::Size {
+        let width = u32::try_from(text.len()).unwrap().saturating_mul(10);
+        cranky_primitives::geometry::Size::new(width, 20)
+    }
+
+    fn measure_wrapped(
+        &mut self,
+        text: cranky_canvas::ports::text::WrappedText<'_>,
+        width: Option<u32>,
+    ) -> cranky_primitives::geometry::Size {
+        let length = u32::try_from(text.text().len()).unwrap().saturating_mul(10);
+        let width = width.map_or(length, |width| width.min(length)).max(10);
+        let mut lines = length.div_ceil(width);
+        if let cranky_canvas::ports::text::LineLimit::Lines(most) = text.limit() {
+            lines = lines.min(u32::try_from(most.get()).unwrap());
+        }
+        cranky_primitives::geometry::Size::new(width, lines.saturating_mul(20))
+    }
+}
+
+#[test]
+fn a_wrapping_text_takes_the_same_room_from_lua_and_rhai() {
+    let lua = r#"function render(monitor)
+        local body = ui.text({ class = "body", text = "abcdefghijklmnopqrstuvwxyzabcd" })
+        return ui.flex({ class = "root", children = { body } })
+    end"#;
+    let rhai = r#"fn render(monitor) {
+        let body = ui.text(#{ class: "body", text: "abcdefghijklmnopqrstuvwxyzabcd" });
+        ui.flex(#{ class: "root", children: [body] })
+    }"#;
+    let wrapping = ".root { width: 100px; flex-direction: column; white-space: pre-wrap; }";
+
+    for module in [(lua, "lua"), (rhai, "rhai")] {
+        let tree = scripted_tree(module);
+        assert_eq!(laid_out_height(&tree, wrapping), 60, "{}", module.1);
+        let clamped = format!("{wrapping} .body {{ line-clamp: 2; }}");
+        assert_eq!(laid_out_height(&tree, &clamped), 40, "{}", module.1);
+        assert_eq!(laid_out_height(&tree, ".root { width: 100px; }"), 20);
+    }
+}
