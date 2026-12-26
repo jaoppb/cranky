@@ -15,10 +15,13 @@ use cranky_primitives::geometry::{Position, Size};
 use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
 use cranky_primitives::{BarName, ModuleId, MonitorId};
 use cranky_render::layout_engine::domain::{FloatingKind, PopupTarget};
+use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::Event;
 
 /// `wl_surface.{attach,commit}`.
 const ATTACH: u16 = 1;
 const COMMIT: u16 = 6;
+/// `zwlr_layer_surface_v1.ack_configure`.
+const ACK_CONFIGURE: u16 = 6;
 
 fn side() -> BarName {
     BarName::new("side").expect("a valid bar name")
@@ -329,4 +332,98 @@ fn a_new_bar_takes_the_published_state_over_its_config() {
     state.create_bars(&fake.queue_handle).expect("created");
 
     assert_eq!(state.bars[0].visibility, Visibility::Shown);
+}
+
+/// Delivers the compositor's configure to the first bar and returns what that sent. The size is
+/// left to the client, so no resize follows.
+fn configured(fake: &Fake, state: &mut WaylandState) -> Vec<Request> {
+    fake.requests();
+    fake.configure_bar(state, Size::new(0, 0));
+    fake.requests()
+}
+
+/// A bar that starts hidden gets one configure, for the commit that created it. It is answered and
+/// kept, and the show uses it: the compositor may send no other.
+#[test]
+fn a_bar_that_started_hidden_shows_on_the_configure_it_got_while_hidden() {
+    cranky_test_utils::block_on(async {
+        let fake = Fake::new();
+        let mut state = fake.state(Paint::Composite);
+        let mut bar = fake.bar_of((BarName::main(), "DP-1"), 1);
+        (bar.visibility, bar.configure) = (Visibility::Hidden, ConfigureGate::Pending);
+        let (surface, layer_surface) = (id(&bar.surface), id(&bar.layer_surface));
+        state.bars.push(bar);
+        handle_cmd(
+            &mut state,
+            &fake.queue_handle,
+            &frame_of(&BarName::main(), 2),
+        )
+        .expect("held");
+
+        let sent = configured(&fake, &mut state);
+        assert_eq!(sent_to(&sent, layer_surface, ACK_CONFIGURE), 1);
+        assert_eq!(sent_to(&sent, surface, ATTACH), 0);
+
+        let main = BarName::main();
+        state.apply_bar_states(&states(&[(&main, Visibility::Shown)]), &fake.queue_handle);
+
+        assert!(sent_to(&fake.requests(), surface, ATTACH) > 0);
+        assert!(state.bars[0].held.is_empty());
+        assert_eq!(state.bars[0].configure, ConfigureGate::Configured);
+    });
+}
+
+/// A hide that overtakes the configure of a show leaves nothing on the bar when the configure
+/// arrives, and the next show needs no other.
+#[test]
+fn a_hide_that_overtakes_a_show_attaches_nothing_to_the_hidden_bar() {
+    cranky_test_utils::block_on(async {
+        let fake = Fake::new();
+        let mut state = fake.state(Paint::Composite);
+        state.bars.push(fake.bar_of((BarName::main(), "DP-1"), 1));
+        let (surface, layer_surface) =
+            (id(&state.bars[0].surface), id(&state.bars[0].layer_surface));
+        let main = BarName::main();
+        for visibility in [Visibility::Hidden, Visibility::Shown, Visibility::Hidden] {
+            state.apply_bar_states(&states(&[(&main, visibility)]), &fake.queue_handle);
+        }
+
+        let sent = configured(&fake, &mut state);
+        assert_eq!(sent_to(&sent, layer_surface, ACK_CONFIGURE), 1);
+        assert_eq!(sent_to(&sent, surface, ATTACH), 0);
+
+        state.apply_bar_states(&states(&[(&main, Visibility::Shown)]), &fake.queue_handle);
+
+        assert_eq!(sent_to(&fake.requests(), surface, ATTACH), 1);
+    });
+}
+
+/// The same for the click-outside backdrop: a configure that arrives after it was unmapped again is
+/// kept, and the next map request attaches at once.
+#[test]
+fn a_backdrop_maps_on_the_configure_it_got_while_unmapped() {
+    let fake = Fake::new();
+    let mut state = fake.state(Paint::Composite);
+    state.bars.push(fake.bar_of((BarName::main(), "DP-1"), 1));
+    let mut backdrop = fake.backdrop();
+    backdrop.request_map();
+    let (surface, proxy) = (id(backdrop.surface()), backdrop.layer_surface().clone());
+    state.bars[0].backdrop = Some(backdrop);
+    state.unmap_backdrop(0);
+    fake.requests();
+
+    let event = Event::Configure {
+        serial: 4,
+        width: 1280,
+        height: 720,
+    };
+    fake.deliver(&mut state, (&proxy, event));
+    let sent = fake.requests();
+    assert_eq!(sent_to(&sent, id(&proxy), ACK_CONFIGURE), 1);
+    assert_eq!(sent_to(&sent, surface, ATTACH), 0);
+
+    let backdrop = state.bars[0].backdrop.as_mut().expect("a backdrop");
+    backdrop.request_map();
+
+    assert_eq!(sent_to(&fake.requests(), surface, ATTACH), 1);
 }

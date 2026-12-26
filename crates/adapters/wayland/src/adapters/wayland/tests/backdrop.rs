@@ -273,30 +273,3 @@ fn destroying_a_bar_destroys_its_backdrop_and_forgets_the_pointer_on_it() {
     assert_eq!(count(&requests, surface, DESTROY), 1);
     assert!(state.pointer_surface.is_none());
 }
-
-/// A configure that crosses the unmapping of a hidden bar on the wire is not acknowledged: the
-/// compositor discarded it, and acknowledging it is a protocol error. A shown bar still answers.
-#[test]
-fn a_configure_of_a_hidden_bar_is_not_acknowledged_but_a_shown_one_is() {
-    use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::Event;
-    const ACK_CONFIGURE: u16 = 6;
-    let fake = Fake::new();
-    let mut state = with_backdrop_bar(&fake, &listing(Vec::new()), Visibility::Hidden);
-    let layer_surface = id(&state.bars[0].layer_surface);
-    let proxy = state.bars[0].layer_surface.clone();
-    let event = || Event::Configure {
-        serial: 9,
-        width: 1280,
-        height: 30,
-    };
-    fake.requests();
-
-    cranky_test_utils::block_on(async {
-        fake.deliver(&mut state, (&proxy, event()));
-        assert_eq!(count(&fake.requests(), layer_surface, ACK_CONFIGURE), 0);
-
-        state.bars[0].visibility = Visibility::Shown;
-        fake.deliver(&mut state, (&proxy, event()));
-        assert_eq!(count(&fake.requests(), layer_surface, ACK_CONFIGURE), 1);
-    });
-}

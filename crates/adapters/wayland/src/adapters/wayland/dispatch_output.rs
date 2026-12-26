@@ -100,9 +100,7 @@ impl Dispatch<ZwlrLayerSurfaceV1, ()> for WaylandState {
         if !state.admits_configure(proxy, syncs) {
             return;
         }
-        if state.takes_ack(proxy) {
-            proxy.ack_configure(serial);
-        }
+        proxy.ack_configure(serial);
         let size = Size::new(width, height);
         if on_backdrop_configure(state, proxy, size) {
             return;
@@ -117,13 +115,15 @@ impl Dispatch<ZwlrLayerSurfaceV1, ()> for WaylandState {
 
 /// Opens the configure gate of the bar `configure` is for; a size the
 /// compositor chose then becomes the bar's, with a buffer of that size, and
-/// asks for a render. The frames the bar held meanwhile are attached.
+/// asks for a render. The frames the bar held meanwhile are attached, unless
+/// the bar is off the screen.
 fn on_layer_surface_configure(
     state: &mut WaylandState,
     configure: &LayerConfigure<'_>,
     queue_handle: &QueueHandle<WaylandState>,
 ) {
-    if let Some(index) = open_gate(state, configure, queue_handle) {
+    let opened = open_gate(state, configure, queue_handle);
+    if let Some(index) = opened.filter(|&index| state.is_on_screen(index)) {
         state.attach_held_frames(index, queue_handle);
     }
 }

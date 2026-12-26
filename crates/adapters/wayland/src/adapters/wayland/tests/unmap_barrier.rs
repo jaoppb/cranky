@@ -169,23 +169,25 @@ fn the_reply_of_an_earlier_unmap_leaves_the_barrier_of_the_last_one_up() {
 }
 
 /// A bar hidden before it ever had a buffer loses no configure to the unmapping, and may get no
-/// other: the one it is still owed is acknowledged.
+/// other: it keeps the one it has, and one that comes all the same is acknowledged.
 #[test]
 fn a_bar_that_never_had_a_buffer_raises_no_barrier() {
-    let fake = Fake::new();
-    let mut state = fake.state(Paint::Composite);
-    state.bars.push(fake.composite_bar("DP-1", 1));
-    let layer_surface = state.bars[0].layer_surface.clone();
-    configure(&fake, &mut state, (&layer_surface, 1));
-    fake.requests();
+    cranky_test_utils::block_on(async {
+        let fake = Fake::new();
+        let mut state = fake.state(Paint::Composite);
+        state.bars.push(fake.composite_bar("DP-1", 1));
+        let layer_surface = state.bars[0].layer_surface.clone();
+        configure(&fake, &mut state, (&layer_surface, 1));
+        fake.requests();
 
-    toggle(&fake, &mut state, Visibility::Hidden);
-    toggle(&fake, &mut state, Visibility::Shown);
-    configure(&fake, &mut state, (&layer_surface, 2));
+        toggle(&fake, &mut state, Visibility::Hidden);
+        toggle(&fake, &mut state, Visibility::Shown);
+        configure(&fake, &mut state, (&layer_surface, 2));
 
-    let requests = fake.requests();
-    assert_eq!(syncs(&requests), 0);
-    assert_eq!(acks(&requests, id(&layer_surface)), vec![2]);
+        let requests = fake.requests();
+        assert_eq!(syncs(&requests), 0);
+        assert_eq!(acks(&requests, id(&layer_surface)), vec![2]);
+    });
 }
 
 /// A sliding bar is unmapped when its slide out ends, not when it starts.
