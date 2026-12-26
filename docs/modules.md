@@ -8,7 +8,7 @@ Every script defines the four functions the runtime calls, `init()`, `metadata()
 | --- | --- | --- | --- |
 | `bar` | `left`, `center`, `right`: lists of module names (`[]`); they are the bar's `options`, not `[modules.bar]` | none | none |
 | `workspace` | none | `hyprland` | none |
-| `clock` | `format` (`"%H:%M:%S"`), `vertical_format` (`"%H\n%M"`), `on_click`: a shell command that replaces the popup toggle (unset) | `time` | `toggle_popup` |
+| `clock` | `format` (`"%H:%M"`), `vertical_format` (`"%H\n%M"`), `date_format` (`"%a %d %b"`) and `vertical_date_format` (`"%a\n%d"`): the date after the time, drawn in capitals, `""` hides it; `on_click`: a shell command that replaces the popup toggle (unset) | `time` | `toggle_popup` |
 | `calendar` | `first_day_of_week`: `"sunday"` or `"monday"` (`"sunday"`); `week_numbers` (`false`); `size`: `"compact"` or `"full"` (`"compact"`); checked at `init` (a bad one keeps its default and logs a warning) | `time` | `prev_month`, `next_month`, `reset_today` |
 | `systray` | `show_icons` (`true`), `show_titles` (`true`), `max_items` (`6`), `empty_label` (`"systray: none"`) | `systray` | none |
 | `metrics` | `cpu`, `memory`, `swap`, `disk`, `network`, `temperature`: `false` hides that metric even when `[metrics]` enables it (shown) | `metrics`, `processes` | `toggle_popup`, `on_popup_dismiss` |

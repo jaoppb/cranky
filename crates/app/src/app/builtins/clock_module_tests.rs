@@ -27,8 +27,8 @@ fn clock_text(engine: &str, format: &str, refresh: impl Fn(&mut dyn AnyModulePor
     let mut clock_mod = init_builtin(&env, ("clock", engine), option("format", format));
     refresh(clock_mod.as_mut());
     let node = render_on(clock_mod.as_ref(), "DP-1");
-    let VNodeKind::Text { text } = node.kind() else {
-        panic!("Expected a text node from the {engine} clock");
+    let VNodeKind::Text { text } = node.children()[0].kind() else {
+        panic!("Expected a text first in the {engine} clock");
     };
     text.as_str().to_string()
 }
@@ -193,19 +193,57 @@ fn clock_lines(
         VNodeKind::Text { text } => Some(text.as_str().to_string()),
         _ => None,
     };
-    let lines = if node.tag() == NodeTag::Text {
-        text_of(&node).into_iter().collect()
-    } else {
-        node.children().iter().filter_map(text_of).collect()
-    };
+    let lines = node.children().iter().filter_map(text_of).collect();
     (node.tag(), lines)
 }
 
 fn option(key: &str, value: &str) -> ModuleOptions {
-    ModuleOptions::new(std::collections::HashMap::from([(
-        key.to_string(),
-        cranky_primitives::DynamicValue::String(value.to_string()),
-    )]))
+    options(&[(key, value)])
+}
+
+fn options(pairs: &[(&str, &str)]) -> ModuleOptions {
+    ModuleOptions::new(
+        pairs
+            .iter()
+            .map(|(key, value)| {
+                let value = cranky_primitives::DynamicValue::String((*value).to_string());
+                ((*key).to_string(), value)
+            })
+            .collect(),
+    )
+}
+
+/// Options and the texts a horizontal clock configured with them shows at 2026-07-28T14:30:45Z.
+type DateCase = (
+    &'static [(&'static str, &'static str)],
+    &'static [&'static str],
+);
+
+const DATE_CASES: [DateCase; 5] = [
+    (&[], &["14:30", "TUE 28 JUL"]),
+    (&[("date_format", "")], &["14:30"]),
+    (
+        &[("date_format", "%A, %e %B")],
+        &["14:30", "TUESDAY, 28 JULY"],
+    ),
+    (&[("date_format", "día %d")], &["14:30", "DíA 28"]),
+    (
+        &[("format", "%H:%M:%S %d/%m/%Y")],
+        &["14:30:45 28/07/2026", "TUE 28 JUL"],
+    ),
+];
+
+#[test]
+fn test_the_date_follows_the_time_in_capitals_unless_date_format_is_empty() {
+    use cranky_module_runtime::ports::BarView;
+    use cranky_primitives::{BarName, Edge};
+    let top = BarView::new(BarName::new("top").unwrap(), Edge::Top, 30);
+    for engine in ["lua", "rhai"] {
+        for (pairs, expected) in DATE_CASES {
+            let (_, lines) = clock_lines(engine, options(pairs), &top);
+            assert_eq!(lines, expected, "{engine} {pairs:?}");
+        }
+    }
 }
 
 #[test]
@@ -217,8 +255,11 @@ fn test_a_vertical_bar_stacks_the_vertical_format_one_line_per_row() {
             let bar = vertical_bar(edge);
             let (tag, lines) = clock_lines(engine, ModuleOptions::default(), &bar);
             assert_eq!(tag, NodeTag::Flex, "{engine} {edge:?}");
-            assert_eq!(lines, ["14", "30"], "{engine} {edge:?}");
-            let custom = option("vertical_format", "%H\n%M\n%S");
+            assert_eq!(lines, ["14", "30", "TUE", "28"], "{engine} {edge:?}");
+            let custom = options(&[
+                ("vertical_format", "%H\n%M\n%S"),
+                ("vertical_date_format", ""),
+            ]);
             let (_, lines) = clock_lines(engine, custom, &bar);
             assert_eq!(lines, ["14", "30", "45"], "{engine} {edge:?}");
         }
@@ -232,12 +273,12 @@ fn test_a_vertical_bar_ignores_format_and_a_horizontal_one_ignores_vertical_form
     use cranky_primitives::{BarName, Edge};
     for engine in ["lua", "rhai"] {
         let (_, lines) = clock_lines(engine, option("format", "%H:%M"), &vertical_bar(Edge::Left));
-        assert_eq!(lines, ["14", "30"], "{engine}");
+        assert_eq!(lines, ["14", "30", "TUE", "28"], "{engine}");
         let top = BarView::new(BarName::new("top").unwrap(), Edge::Top, 30);
         let options = option("vertical_format", "%S");
         let (tag, lines) = clock_lines(engine, options, &top);
-        assert_eq!(tag, NodeTag::Text, "{engine}");
-        assert_eq!(lines, ["14:30:45"], "{engine}");
+        assert_eq!(tag, NodeTag::Flex, "{engine}");
+        assert_eq!(lines, ["14:30", "TUE 28 JUL"], "{engine}");
     }
 }
 

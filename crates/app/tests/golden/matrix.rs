@@ -63,15 +63,22 @@ fn clock_cases() -> Vec<Case> {
     let case = |name| Case::new(("clock", name), Host::Bar, nothing);
     vec![
         case("default"),
+        case("no-date").over(
+            "[modules.clock]\nformat = \"%H:%M:%S\"\ndate_format = \"\"\nvertical_date_format = \"\"",
+        ),
         case("long-text").over(
             r#"[modules.clock]
 format = "%A, %d %B %Y, week %V, %H:%M:%S %Z"
-vertical_format = "%H\n%M\n%S\n%d\n%b""#,
+vertical_format = "%H\n%M\n%S\n%d\n%b"
+date_format = ""
+vertical_date_format = """#,
         ),
         case("ligatures").over(
             r#"[modules.clock]
 format = "%H:%M -> %d != %m"
-vertical_format = "->\n!=""#,
+vertical_format = "->\n!="
+date_format = ""
+vertical_date_format = """#,
         ),
     ]
 }

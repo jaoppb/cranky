@@ -6,7 +6,7 @@ use cranky_config::domain::{Config, EngineId, EngineSelection, ModuleConfig};
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::{ModuleOptions, MonitorId};
-use cranky_render::vdom::domain::{NodeTag, VNode};
+use cranky_render::vdom::domain::VNode;
 use cranky_test_utils::TestHome;
 use std::fs;
 
@@ -250,7 +250,19 @@ fn test_find_module_falls_through_a_script_that_fails_to_load() {
 
     let found = find_builtin(&home, "clock", "rhai");
 
-    assert_eq!(render_on(found.as_ref(), "DP-1").tag(), NodeTag::Text);
+    let node = render_on(found.as_ref(), "DP-1");
+    assert_eq!(
+        node.class_names(),
+        render_of_the_embedded_clock().class_names()
+    );
+    assert_ne!(node.children(), []);
+}
+
+/// What the built-in Rhai clock renders.
+fn render_of_the_embedded_clock() -> VNode {
+    let home = get_test_env();
+    let clock = find_builtin(&home, "clock", "rhai");
+    render_on(clock.as_ref(), "DP-1")
 }
 
 /// Starts watching the module directories of `home`, returning the watcher and the commands

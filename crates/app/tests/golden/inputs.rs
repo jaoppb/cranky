@@ -26,6 +26,11 @@ pub(crate) const INPUTS: &[(&str, &str, &str)] = &[
     ("clock", "default", "the default format (time and date)"),
     (
         "clock",
+        "no-date",
+        "format = \"%H:%M:%S\", both date formats empty",
+    ),
+    (
+        "clock",
         "long-text",
         "format = \"%A, %d %B %Y, week %V, %H:%M:%S %Z\", vertical_format = \"%H\\n%M\\n%S\\n%d\\n%b\"",
     ),
