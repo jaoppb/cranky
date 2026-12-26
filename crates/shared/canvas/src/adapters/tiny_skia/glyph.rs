@@ -5,7 +5,9 @@
 use super::paint::get_family;
 use super::weight::face_weight;
 use crate::ports::text::{Font, TextFont};
-use cosmic_text::{Attrs, Buffer, FontSystem, Metrics, PhysicalGlyph, Shaping, SwashImage, Weight};
+use cosmic_text::{
+    Align, Attrs, Buffer, FontSystem, Metrics, PhysicalGlyph, Shaping, SwashImage, Weight,
+};
 use cranky_config::domain::FontWeight;
 use cranky_primitives::geometry::{LogicalPx, Scale};
 use tiny_skia::{Paint, Pixmap, PixmapMut, PixmapPaint, Rect, Transform};
@@ -99,6 +101,24 @@ fn apply_glyph_mask(glyph_pixmap: &mut Pixmap, mask: &[u8]) {
     }
 }
 
+/// A text and the width in physical pixels it wraps at, if any.
+pub(super) struct ShapingBox<'text> {
+    text: &'text str,
+    width: Option<f32>,
+}
+
+impl<'text> ShapingBox<'text> {
+    /// `text` wrapping at `width` physical pixels.
+    pub(super) const fn new(text: &'text str, width: Option<f32>) -> Self {
+        Self { text, width }
+    }
+
+    /// `text` broken only at its own newlines.
+    const fn unbounded(text: &'text str) -> Self {
+        Self::new(text, None)
+    }
+}
+
 /// A font family, its weight and its size in physical pixels.
 pub(super) struct ShapingFont<'font> {
     family: &'font str,
@@ -121,13 +141,26 @@ impl<'font> ShapingFont<'font> {
 
     /// `text` shaped and laid out in this font, with a line height equal to its size.
     pub(super) fn shape(&self, font_system: &mut FontSystem, text: &str) -> Buffer {
+        self.shape_within(font_system, &ShapingBox::unbounded(text))
+    }
+
+    /// The text of `bounded` shaped in this font, wrapped at its width when it has one: between
+    /// words, and between characters for a word wider than the line.
+    pub(super) fn shape_within(
+        &self,
+        font_system: &mut FontSystem,
+        bounded: &ShapingBox<'_>,
+    ) -> Buffer {
         let metrics = Metrics::new(self.physical_size, self.physical_size * 1.0);
         let mut buffer = Buffer::new(font_system, metrics);
         let family = get_family(self.family);
         let weight = face_weight(font_system.db(), family, self.weight);
         let attrs = Attrs::new().family(family).weight(weight);
 
-        buffer.set_text(text, &attrs, Shaping::Advanced, None);
+        buffer.set_size(bounded.width, None);
+        // Lines are aligned by the painter, so a right-to-left one must start at the left too.
+        let align = bounded.width.map(|_| Align::Left);
+        buffer.set_text(bounded.text, &attrs, Shaping::Advanced, align);
         buffer.shape_until_scroll(font_system, false);
         buffer
     }

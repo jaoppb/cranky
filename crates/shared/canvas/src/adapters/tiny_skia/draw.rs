@@ -4,6 +4,7 @@ use super::glyph::{PlacedGlyph, ShapingFont};
 use super::halve::halve_towards;
 use super::paint::get_paint;
 use super::physical_box::PhysicalBox;
+use super::wrap::Wrapper;
 use crate::ports::draw::{BorderStroke, ImagePlacement, RgbaImage, RoundedRect};
 use crate::ports::text::{TextPlacement, TextRun};
 use cosmic_text::{Buffer, PhysicalGlyph, SwashContent};
@@ -121,16 +122,23 @@ impl TinySkiaCosmicCanvas<'_> {
             return;
         };
         let font = ShapingFont::resolve(run.font(), &self.default_font, self.scale);
-        let buffer = font.shape(&mut self.fonts.font_system, run.text());
-        let physical_x = aligned_x(placement, &buffer, self.scale);
+        let width = placement.alignment().available_width();
+        let buffer = match run.wrap() {
+            Some(limit) => Wrapper::new(&font, &mut self.fonts.font_system)
+                .within(Some(width), self.scale)
+                .shape(run.text(), limit),
+            None => font.shape(&mut self.fonts.font_system, run.text()),
+        };
+        let lines = LinePlacement::new(run, placement, self.scale).over(&buffer);
         let physical_y = scaled_coordinate(placement.origin().y(), self.scale);
 
         let glyphs = buffer.layout_runs().flat_map(|line| {
+            let left = lines.left_of(line.line_w);
             line.glyphs
                 .iter()
-                .map(move |glyph| glyph.physical((physical_x, physical_y + line.line_y), 1.0))
+                .map(move |glyph| glyph.physical((left, physical_y + line.line_y), 1.0))
         });
-        let Some(run_box) = run_box(&buffer, physical_x, physical_y) else {
+        let Some(run_box) = run_box(&buffer, lines, physical_y) else {
             return;
         };
         let paint = get_paint(run.color(), run_box);
@@ -164,18 +172,21 @@ impl TinySkiaCosmicCanvas<'_> {
     }
 }
 
-/// The box the lines of `buffer` fill when its text starts at (`left`, `top`), which a text
+/// The box the lines of `buffer` fill, placed as `lines` says from `top` down, which a text
 /// gradient spans; `None` when the text has no lines or the box is not finite.
-fn run_box(buffer: &Buffer, left: f32, top: f32) -> Option<Rect> {
-    let (width, bottom) = buffer
-        .layout_runs()
-        .fold((0.0_f32, 0.0_f32), |(wide, low), line| {
+fn run_box(buffer: &Buffer, lines: LinePlacement, top: f32) -> Option<Rect> {
+    let (left, right, bottom) = buffer.layout_runs().fold(
+        (f32::INFINITY, f32::NEG_INFINITY, 0.0_f32),
+        |(left, right, low), line| {
+            let start = lines.left_of(line.line_w);
             (
-                wide.max(line.line_w),
+                left.min(start),
+                right.max(start + line.line_w),
                 low.max(line.line_top + line.line_height),
             )
-        });
-    Rect::from_xywh(left, top, width, bottom)
+        },
+    );
+    Rect::from_xywh(left, top, right - left, bottom)
 }
 
 /// Hands `draw` each of `glyphs` that `fonts` rasterizes to a coverage mask, placed for the
@@ -196,20 +207,63 @@ fn for_each_mask_glyph(
     }
 }
 
-/// Where the text in `buffer` starts, in physical pixels: the placement's origin, moved right
-/// as its alignment asks within the width it has.
-fn aligned_x(placement: TextPlacement, buffer: &Buffer, scale: Scale) -> f32 {
-    let alignment = placement.alignment();
-    let origin_x = scaled_coordinate(placement.origin().x(), scale);
-    let text_width = buffer
-        .layout_runs()
-        .fold(0.0_f32, |widest, run| widest.max(run.line_w));
-    let available = LogicalPx::new(f32::from(
-        u16::try_from(alignment.available_width()).unwrap_or(u16::MAX),
-    ))
-    .apply_scale(scale)
-    .value();
-    origin_x + alignment.align().offset(available, text_width)
+/// Where each line of a text starts, in physical pixels: the placement's origin, moved right as
+/// its alignment asks within the width it has. A wrapping text aligns every line on its own;
+/// any other moves as one block, by its widest line.
+#[derive(Clone, Copy)]
+struct LinePlacement {
+    placement: TextPlacement,
+    scale: Scale,
+    alignment: LineAlignment,
+}
+
+/// What a line is aligned by.
+#[derive(Clone, Copy)]
+enum LineAlignment {
+    /// Its own width.
+    Each,
+    /// The width of the widest line of its text.
+    Block(f32),
+}
+
+impl LinePlacement {
+    const fn new(run: &TextRun<'_>, placement: TextPlacement, scale: Scale) -> Self {
+        let alignment = match run.wrap() {
+            Some(_) => LineAlignment::Each,
+            None => LineAlignment::Block(0.0),
+        };
+        Self {
+            placement,
+            scale,
+            alignment,
+        }
+    }
+
+    /// This placement for the lines of `buffer`.
+    fn over(mut self, buffer: &Buffer) -> Self {
+        if matches!(self.alignment, LineAlignment::Block(_)) {
+            let widest = buffer
+                .layout_runs()
+                .fold(0.0_f32, |widest, run| widest.max(run.line_w));
+            self.alignment = LineAlignment::Block(widest);
+        }
+        self
+    }
+
+    /// The left edge of a line `line_width` physical pixels wide.
+    fn left_of(self, line_width: f32) -> f32 {
+        let alignment = self.placement.alignment();
+        let origin_x = scaled_coordinate(self.placement.origin().x(), self.scale);
+        let width = match self.alignment {
+            LineAlignment::Each => line_width,
+            LineAlignment::Block(widest) => widest,
+        };
+        origin_x
+            + alignment.align().offset(
+                scaled_length(alignment.available_width(), self.scale),
+                width,
+            )
+    }
 }
 
 /// A logical `coordinate` (0 when it does not fit an `i16`) in physical pixels at `scale`.
