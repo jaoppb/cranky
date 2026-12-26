@@ -16,9 +16,17 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+cranky-config = { path = "../../shared/config" }
 cranky-events = { path = "../../shared/events" }
+async-trait.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[features]
+# The test doubles of `test_support`, for the tests of the crates built on this one.
+test-doubles = []
 
 [dev-dependencies]
-cranky-config = { path = "../../shared/config" }
 cranky-test-utils = { path = "../../shared/test-utils" }
-tokio.workspace = true
+toml.workspace = true
