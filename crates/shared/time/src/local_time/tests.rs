@@ -173,3 +173,12 @@ fn a_clock_set_before_1970_reads_as_1970() {
     let time = LocalTime::at_instant(before, &located("Europe/Lisbon"), Source::Localtime);
     assert_eq!(time.to_string(), "1970-01-01T01:00:00+01:00");
 }
+
+#[test]
+fn the_epoch_seconds_are_the_instant_whatever_the_zone() {
+    assert_eq!(LocalTime::utc(1_795_000_000).unix_seconds(), 1_795_000_000);
+    for zone in ["Asia/Kolkata", "America/Sao_Paulo", "right/Europe/Lisbon"] {
+        let time = LocalTime::at_instant(instant(1_795_000_000), &located(zone), Source::Localtime);
+        assert_eq!(time.unix_seconds(), 1_795_000_000, "{zone}");
+    }
+}
