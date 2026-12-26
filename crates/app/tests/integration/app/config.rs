@@ -6,7 +6,7 @@ use crate::wayland::sway::Rgb;
 use std::path::{Path, PathBuf};
 
 /// Name of the root module, its script and its style sheet.
-const PROBE: &str = "probe";
+pub(crate) const PROBE: &str = "probe";
 
 /// The probe's script. `{marker}` is replaced by the file its click action creates.
 const SCRIPT: &str = r#"function init() end
