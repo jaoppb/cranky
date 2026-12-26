@@ -1,2 +1,4 @@
 # The golden references (crates/app/tests/golden) are binary and live in Git LFS.
 crates/app/tests/golden/references/**/*.png filter=lfs diff=lfs merge=lfs -text
+# The brand images (docs/brand) are binary and live in Git LFS; the SVG sources beside them are text.
+docs/brand/**/*.png filter=lfs diff=lfs merge=lfs -text
