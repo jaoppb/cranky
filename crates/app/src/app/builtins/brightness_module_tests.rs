@@ -2,8 +2,8 @@
 //! stay mirrored.
 
 use super::tests::{collect_texts, render_on};
-use super::vertical_bar_helper_tests::{init_in_bar, render_in_bar, vertical_bar};
-use cranky_config::domain::Config;
+use super::vertical_bar_helper_tests::{init_in_bar, init_worded, render_in_bar, vertical_bar};
+use cranky_config::domain::{Config, Remarks};
 use cranky_events::core::PointerButton;
 use cranky_events::signals::SignalHub;
 use cranky_events::state::brightness::{
@@ -116,7 +116,7 @@ fn queued(module: &mut dyn AnyModulePort) -> Vec<(String, BrightnessChange)> {
 }
 
 #[test]
-fn test_the_bar_shows_the_icon_for_the_third_the_level_is_in_and_the_percentage() {
+fn test_the_bar_shows_the_icon_for_the_third_the_level_is_in_and_the_level() {
     for engine in ENGINES {
         for (percent, icon) in [
             (0, "󰃞"),
@@ -129,12 +129,7 @@ fn test_the_bar_shows_the_icon_for_the_third_the_level_is_in_and_the_percentage(
             let tree = render(engine, &hub_with(&[("DP-1", percent)]), &top_bar());
             assert_eq!(
                 texts(&tree),
-                [
-                    "-".to_string(),
-                    icon.to_string(),
-                    format!("{percent}%"),
-                    "+".to_string()
-                ],
+                [icon.to_string(), percent.to_string()],
                 "{engine}"
             );
         }
@@ -168,22 +163,40 @@ fn test_show_percentage_off_leaves_only_the_icon() {
         let hub = hub_with(&[("DP-1", 70)]);
         let module = build_module_with((engine, off.clone()), &hub, &top_bar());
         let tree = render_in_bar(module.as_ref(), &top_bar());
-        assert_eq!(texts(&tree), ["-", "󰃠", "+"], "{engine}");
+        assert_eq!(texts(&tree), ["󰃠"], "{engine}");
     }
 }
 
 #[test]
-fn test_a_vertical_bar_shows_only_the_icon_with_the_percentage_as_tooltip() {
+fn test_a_vertical_bar_shows_the_level_under_the_plate_and_in_its_tooltip() {
     for engine in ENGINES {
         let hub = hub_with(&[("DP-1", 70)]);
         let tree = render(engine, &hub, &vertical_bar(Edge::Right));
-        assert_eq!(texts(&tree), ["󰃠"], "{engine}");
-        assert_eq!(tree.children().len(), 1, "{engine}");
+        assert_eq!(texts(&tree), ["󰃠", "70"], "{engine}");
         assert_eq!(
             texts(tree.tooltip().expect("a tooltip")),
-            ["70%"],
+            ["brightness 70%. squint less."],
             "{engine}"
         );
+    }
+}
+
+#[test]
+fn test_the_tooltip_leaves_the_remark_out_while_remarks_are_off() {
+    let bar = vertical_bar(Edge::Left);
+    for engine in ENGINES {
+        for (remarks, expected) in [
+            (Remarks::Shown, "brightness 70%. squint less."),
+            (Remarks::Hidden, "brightness 70%."),
+        ] {
+            let hub = hub_with(&[("DP-1", 70)]);
+            let mut module = init_worded(("brightness", engine), remarks);
+            let signals = module.subscriptions().to_vec();
+            module.refresh(&hub, &signals);
+            let tree = render_in_bar(module.as_ref(), &bar);
+            let tooltip = tree.tooltip().expect("a tooltip");
+            assert_eq!(texts(tooltip), [expected], "{engine}");
+        }
     }
 }
 
@@ -202,32 +215,22 @@ fn test_left_click_opens_the_popup_and_middle_and_right_do_nothing() {
     }
 }
 
-/// Asserts `area` is a `button` showing `label` whose left click alone calls `function`.
-fn assert_area(area: Option<&VNode>, (label, function): (&str, &str), engine: &str) {
-    let area = area.expect("an area");
-    assert_eq!(texts(area), [label], "{engine}");
-    assert!(
-        format!("{:?}", area.class_names()).contains("button"),
-        "{engine}"
-    );
-    let call = |button| click_call(area, button);
-    assert_eq!(
-        call(PointerButton::Left).as_deref(),
-        Some(function),
-        "{engine}"
-    );
-    assert_eq!(call(PointerButton::Middle), None, "{engine}");
-    assert_eq!(call(PointerButton::Right), None, "{engine}");
-}
-
 #[test]
-fn test_the_minus_and_plus_areas_surround_the_item_and_step_on_left_click() {
+fn test_the_item_has_no_step_areas_and_keeps_the_step_functions() {
     for engine in ENGINES {
-        let tree = render(engine, &hub_with(&[("DP-1", 70)]), &top_bar());
-        let kids = tree.children();
-        assert_eq!(kids.len(), 4, "{engine}");
-        assert_area(kids.first(), ("-", "step_down"), engine);
-        assert_area(kids.last(), ("+", "step_up"), engine);
+        let hub = hub_with(&[("DP-1", 70)]);
+        let mut module = build_module(engine, &hub, &top_bar());
+        let tree = render_in_bar(module.as_ref(), &top_bar());
+        for child in tree.children() {
+            assert!(child.on_click().is_none(), "{engine}");
+        }
+        for function in ["step_down", "step_up"] {
+            module
+                .call_function_with_args(&FunctionName::new(function), &click_on("DP-1"))
+                .unwrap();
+        }
+        let expected = [step_of("DP-1", -5), step_of("DP-1", 5)];
+        assert_eq!(queued(module.as_mut()), expected, "{engine}");
     }
 }
 
@@ -476,7 +479,7 @@ fn test_a_click_toggles_a_popup_listing_every_monitor_with_a_backlight() {
         let open = popup_after(module.as_mut(), "toggle_popup").expect("the popup opens");
         assert_eq!(
             texts(&open),
-            ["DP-1", "-", "+", "70%", "eDP-1", "-", "+", "30%"],
+            ["DP-1", "-", "+", "70", "eDP-1", "-", "+", "30"],
             "{engine}"
         );
 
@@ -533,15 +536,17 @@ fn test_the_popup_lists_every_monitor_with_no_limit_of_rows() {
     }
 }
 
-/// What each child of each popup row calls on a left click, as `describe` writes it.
+/// The cells of each row of the popup, which lays every row in one grid.
+fn rows(popup: &VNode) -> impl Iterator<Item = &[VNode]> {
+    popup.children().chunks(5)
+}
+
+/// What each cell of each popup row calls on a left click, as `describe` writes it.
 fn row_calls(popup: &VNode) -> Vec<Vec<Option<String>>> {
-    popup
-        .children()
-        .iter()
+    rows(popup)
         .map(|row| {
-            row.children()
-                .iter()
-                .map(|child| click_call(child, PointerButton::Left))
+            row.iter()
+                .map(|cell| click_call(cell, PointerButton::Left))
                 .collect()
         })
         .collect()
@@ -597,12 +602,8 @@ fn popup_sliders(module: &mut dyn AnyModulePort) -> Vec<VNode> {
     let open = popup_after(module, "toggle_popup").unwrap();
     open.children()
         .iter()
-        .filter_map(|row| {
-            row.children()
-                .iter()
-                .find(|child| child.tag() == NodeTag::Slider)
-                .cloned()
-        })
+        .filter(|cell| cell.tag() == NodeTag::Slider)
+        .cloned()
         .collect()
 }
 

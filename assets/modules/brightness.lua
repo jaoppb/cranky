@@ -1,5 +1,6 @@
 local option_text = require("options")
 local icons = require("icons")
+local parts = require("parts")
 local step = 5
 local show_percentage = true
 local brightness = {}
@@ -27,7 +28,7 @@ end
 function metadata()
 	return {
 		subscriptions = { "brightness" },
-		styles = { "brightness" },
+		styles = { "parts", "slider", "brightness" },
 	}
 end
 
@@ -61,11 +62,11 @@ function scrolled(ctx)
 	end
 	sum = sum + delta
 	while sum >= NOTCH do
-		sys.brightness.step(key, step)
+		step_up(ctx)
 		sum = sum - NOTCH
 	end
 	while sum <= -NOTCH do
-		sys.brightness.step(key, -step)
+		step_down(ctx)
 		sum = sum + NOTCH
 	end
 	scroll_sums[key] = sum
@@ -96,36 +97,36 @@ function popup_slider(ctx, name)
 	sys.brightness.set(name, ctx.value)
 end
 
-local function percent_text(value)
-	return value .. "%"
+-- The cells of one monitor's row: its name, `-`, its slider, `+` and its level.
+local function popup_cells(name)
+	local function button(glyph, action)
+		return ui.flex({ class = "button", on_click = ui.action.call(action, name), children = { ui.text(glyph) } })
+	end
+	return {
+		ui.text({ class = "label name", text = name }),
+		button("-", "popup_down"),
+		ui.slider(brightness[name].percent, {
+			class = "slider",
+			min = 1,
+			max = 100,
+			step = 1,
+			on_change = ui.action.call("popup_slider", name),
+		}),
+		button("+", "popup_up"),
+		ui.text({ class = "value", text = tostring(brightness[name].percent) }),
+	}
 end
 
-local function popup_row(name)
-	return ui.flex({
-		class = "row",
-		children = {
-			ui.text({ class = "name", text = name }),
-			ui.text({ class = "button", text = "-", on_click = ui.action.call("popup_down", name) }),
-			ui.slider(brightness[name].percent, {
-				class = "slider",
-				min = 1,
-				max = 100,
-				step = 1,
-				on_change = ui.action.call("popup_slider", name),
-			}),
-			ui.text({ class = "button", text = "+", on_click = ui.action.call("popup_up", name) }),
-			ui.text({ class = "value", text = percent_text(brightness[name].percent) }),
-		},
-	})
-end
-
+-- One grid of every row, so that the columns stay aligned however long a name is.
 local function build_popup()
-	local rows = {}
+	local cells = {}
 	for _, name in ipairs(monitor_names()) do
-		table.insert(rows, popup_row(name))
+		for _, cell in ipairs(popup_cells(name)) do
+			table.insert(cells, cell)
+		end
 	end
 	return ui.popup({
-		content = ui.flex({ class = "popup", children = rows }),
+		content = ui.grid({ class = "popup frame", children = cells }),
 		anchor = "bottom",
 	})
 end
@@ -133,18 +134,12 @@ end
 function render(monitor)
 	local info = brightness[monitor.id]
 	if info == nil then
-		return ui.flex({ class = "container" })
+		return ui.flex({ class = "container empty" })
 	end
 
-	local children = { ui.text({ class = "icon", text = icons.brightness(info.percent) }) }
-	if show_percentage and bar.orientation ~= "vertical" then
-		table.insert(children, ui.text({ class = "value", text = percent_text(info.percent) }))
-	end
-
-	-- A horizontal bar has `-` and `+` areas around the item; a vertical one is too narrow.
-	if bar.orientation ~= "vertical" then
-		table.insert(children, 1, ui.text({ class = "button", text = "-", on_click = { left = ui.action.call("step_down") } }))
-		table.insert(children, ui.text({ class = "button", text = "+", on_click = { left = ui.action.call("step_up") } }))
+	local children = { parts.icon_plate("", icons.brightness(info.percent)) }
+	if show_percentage then
+		table.insert(children, ui.text({ class = "value", text = tostring(info.percent) }))
 	end
 
 	local node = {
@@ -154,10 +149,8 @@ function render(monitor)
 		children = children,
 	}
 	if bar.orientation == "vertical" then
-		node.tooltip = ui.flex({
-			class = "tooltip",
-			children = { ui.text({ text = percent_text(info.percent) }) },
-		})
+		local line = sys.format.remark("brightness " .. info.percent .. "%.", "squint less.")
+		node.tooltip = ui.flex({ class = "tooltip", children = { ui.text({ text = line }) } })
 	end
 	if sys.popup.is_open(monitor) then
 		node.popup = build_popup()
