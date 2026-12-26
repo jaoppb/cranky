@@ -62,13 +62,22 @@ fn card(engine: &str, hub: &SignalHub) -> Box<dyn AnyModulePort> {
     module
 }
 
-/// The track, progress and transport rows of the card on `monitor`.
+/// The track and progress rows of the card on `monitor`, and the transport beside the cover.
 fn rows(module: &dyn AnyModulePort, monitor: &str) -> [VNode; 3] {
     let root = render_on(module, monitor);
-    let [track, progress, transport] = root.children() else {
-        panic!("three rows: {root:?}");
+    let [_, body] = root.children() else {
+        panic!("a band and a body: {root:?}");
     };
-    [track.clone(), progress.clone(), transport.clone()]
+    let [track, progress] = body.children() else {
+        panic!("two rows: {body:?}");
+    };
+    let transport = track.children()[1].children()[1].clone();
+    [track.clone(), progress.clone(), transport]
+}
+
+/// The title and artist lines of the track row `track`.
+fn lines(track: &VNode) -> Vec<String> {
+    texts(&track.children()[1].children()[0])
 }
 
 fn texts(node: &VNode) -> Vec<String> {
@@ -141,11 +150,9 @@ fn test_one_player_shows_its_cover_track_progress_and_transport() {
         let [track, progress, transport] = rows(module.as_ref(), "DP-1");
         let cover = &track.children()[0];
         assert!(matches!(cover.kind(), VNodeKind::Image { .. }), "{engine}");
-        assert_eq!(
-            texts(&track.children()[1]),
-            ["Song", "Band", "Test Player"],
-            "{engine}"
-        );
+        assert_eq!(lines(&track), ["Song", "Band"], "{engine}");
+        let band = texts(&render_on(module.as_ref(), "DP-1").children()[0]);
+        assert_eq!(band, ["NOW PLAYING", "Test Player"], "{engine}");
         assert_eq!(texts(&progress), ["1:15", "1:02:05"], "{engine}");
         let sent: Vec<_> = transport.children().iter().map(control_of).collect();
         let expected = [
@@ -214,8 +221,7 @@ fn test_a_long_title_and_artist_are_cut_at_thirty_characters() {
         player.set_artist(Some(TrackArtist::new(long)));
         let module = card(engine, &hub_of(vec![("vlc", player)]));
         let [track, _, _] = rows(module.as_ref(), "DP-1");
-        let shown = texts(&track.children()[1]);
-        for line in &shown[..2] {
+        for line in &lines(&track) {
             assert_eq!(line.chars().count(), 30, "{engine}: {line}");
             assert!(line.ends_with('…'), "{engine}: {line}");
         }
@@ -265,8 +271,8 @@ fn test_a_skip_the_player_refuses_is_disabled() {
 
 /// The name of the player the card shows on `monitor`.
 fn shown_player(module: &dyn AnyModulePort, monitor: &str) -> String {
-    let [track, _, _] = rows(module, monitor);
-    texts(&track).pop().expect("the player line")
+    let band = texts(&render_on(module, monitor).children()[0]);
+    band.last().cloned().expect("the player in the band")
 }
 
 #[test]

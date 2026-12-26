@@ -56,7 +56,7 @@ fn card_titles(root: &VNode) -> Vec<String> {
     root.children()
         .iter()
         .map(|card| {
-            assert_eq!(classes(card), "card");
+            assert_eq!(classes(card), "card banded");
             let mut texts = Vec::new();
             super::tests::collect_texts(card, &mut texts);
             texts.first().cloned().unwrap_or_default()
@@ -68,8 +68,8 @@ fn card_titles(root: &VNode) -> Vec<String> {
 fn test_the_dashboard_is_a_grid_of_four_cards_alike_in_lua_and_rhai() {
     let lua = tree("lua", busy_state("cpu"));
     assert_eq!(lua.tag(), NodeTag::Grid);
-    assert_eq!(classes(&lua), "root");
-    assert_eq!(card_titles(&lua), ["CPU", "Memory", "Processes", "Network"]);
+    assert_eq!(classes(&lua), "root frame");
+    assert_eq!(card_titles(&lua), ["CPU", "MEMORY", "PROCESSES", "NETWORK"]);
     assert_eq!(shape(&lua), shape(&tree("rhai", busy_state("cpu"))));
 }
 
@@ -98,7 +98,7 @@ fn test_cards_without_data_are_left_out_lua_and_rhai() {
     for engine in ENGINES {
         let state = state_with(&serde_json::json!({ "config": { "cpu": "disabled" } }));
         let root = tree(engine, state);
-        assert_eq!(card_titles(&root), ["Memory", "Processes"], "{engine}");
+        assert_eq!(card_titles(&root), ["MEMORY", "PROCESSES"], "{engine}");
     }
 }
 
@@ -116,7 +116,7 @@ fn shown_mounts(engine: &str, mounts: &[&str]) -> Vec<String> {
     super::tests::collect_texts(&root, &mut texts);
     texts
         .iter()
-        .skip_while(|text| *text != "Disks")
+        .skip_while(|text| *text != "DISKS")
         .skip(1)
         .step_by(2)
         .take(mounts.len())
@@ -157,10 +157,10 @@ fn shown_names(engine: &str, names: &[&str]) -> Vec<String> {
     let state =
         state_with(&serde_json::json!({ "processes": { "by_cpu": processes, "by_memory": [] } }));
     let root = tree(engine, state);
-    let rows = root
+    let body = find(&root, &|node| classes(node) == "body processes").expect("the processes");
+    let rows = body
         .children()
         .iter()
-        .flat_map(VNode::children)
         .filter(|row| classes(row) == "process");
     rows.map(|row| {
         let VNodeKind::Text { text } = row.children()[1].kind() else {
@@ -192,18 +192,16 @@ fn test_long_process_names_are_cut_by_characters_lua_and_rhai() {
     }
 }
 
-/// The classes of the value of a sensor at `degrees` in the unit `unit`.
+/// The classes of the key of a sensor at `degrees` in the unit `unit`.
 fn sensor_class(engine: &str, degrees: f64, unit: &str) -> String {
     let state = state_with(&serde_json::json!({
-        "sensors": [{ "label": "cpu", "temperature": degrees }],
+        "sensors": [{ "label": "k10temp", "temperature": degrees }],
         "config": { "temperature": unit },
     }));
-    let root = tree(engine, state);
-    let suffix = if unit == "fahrenheit" { "°F" } else { "°C" };
-    classes_of_text(&root, &format!("{degrees:.1}{suffix}"))
+    classes_of_text(&tree(engine, state), "k10temp")
 }
 
-/// The classes of the values of sensors at `levels` in `unit`, in the order of `levels`.
+/// The classes of the keys of sensors at `levels` in `unit`, in the order of `levels`.
 fn sensor_classes(engine: &str, levels: [f64; 3], unit: &str) -> Vec<String> {
     levels
         .iter()
@@ -213,11 +211,51 @@ fn sensor_classes(engine: &str, levels: [f64; 3], unit: &str) -> Vec<String> {
 
 #[test]
 fn test_hot_sensors_are_marked_warning_then_critical_lua_and_rhai() {
-    let expected = ["value", "value warning", "value critical"];
+    let expected = ["label key", "label key warning", "label key critical"];
     for engine in ENGINES {
         let celsius = sensor_classes(engine, [69.9, 75.0, 90.0], "celsius");
         assert_eq!(celsius, expected, "{engine}");
         let fahrenheit = sensor_classes(engine, [150.0, 160.0, 190.0], "fahrenheit");
         assert_eq!(fahrenheit, expected, "{engine}");
+    }
+}
+
+/// The classes of the label and the bar of the RAM row with `used` of 100 bytes used.
+fn ram_classes(engine: &str, used: u64) -> (String, String) {
+    let state = state_with(&serde_json::json!({ "memory_used": used, "memory_total": 100 }));
+    let root = tree(engine, state);
+    let body = find(&root, &|node| classes(node) == "body memory").expect("the memory");
+    let row = body.children().first().expect("the RAM row");
+    (classes(&row.children()[0]), classes(&row.children()[1]))
+}
+
+#[test]
+fn test_a_level_marks_the_label_as_it_does_the_bar_lua_and_rhai() {
+    for engine in ENGINES {
+        for (used, level) in [(49, ""), (50, " warning"), (80, " critical")] {
+            let expected = (format!("label{level}"), format!("progress{level}"));
+            assert_eq!(ram_classes(engine, used), expected, "{engine} {used}");
+        }
+    }
+}
+
+/// The classes of the body of the disks with one disk mounted on `mount`.
+fn disks_classes(engine: &str, mount: &str) -> String {
+    let disk = serde_json::json!({ "name": "sda", "mount_point": mount, "total_bytes": 100,
+                                   "available_bytes": 50, "used_bytes": 50 });
+    let root = tree(engine, state_with(&serde_json::json!({ "disks": [disk] })));
+    let body = find(&root, &|node| classes(node).starts_with("body disks")).expect("the disks");
+    classes(body)
+}
+
+#[test]
+fn test_a_mount_past_six_characters_widens_the_disk_labels_lua_and_rhai() {
+    for engine in ENGINES {
+        assert_eq!(disks_classes(engine, "/home1"), "body disks", "{engine}");
+        assert_eq!(
+            disks_classes(engine, "/home12"),
+            "body disks long",
+            "{engine}"
+        );
     }
 }

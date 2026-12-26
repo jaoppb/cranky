@@ -98,7 +98,7 @@ fn the_case_table_declares_every_tooltip_a_script_builds() {
         tooltips::undeclared(&scripts(), PLACES),
         Vec::<String>::new()
     );
-    assert_eq!(PLACES.len(), 9);
+    assert_eq!(PLACES.len(), 10);
 }
 
 #[test]

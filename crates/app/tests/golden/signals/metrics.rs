@@ -170,6 +170,12 @@ pub(crate) fn card(hub: &SignalHub) -> Vec<SignalKind> {
     publish(hub, &[celsius()])
 }
 
+/// The disk tile alone, in the card.
+pub(crate) fn card_disk(hub: &SignalHub) -> Vec<SignalKind> {
+    let disk = json!({"config": {"cpu": "disabled", "memory": "disabled", "swap": "disabled"}});
+    publish(hub, &[disk])
+}
+
 pub(crate) fn card_levels(hub: &SignalHub) -> Vec<SignalKind> {
     publish(hub, &[celsius(), level_readings()])
 }
@@ -213,6 +219,14 @@ pub(crate) fn popup_many_cores(hub: &SignalHub) -> Vec<SignalKind> {
             json!({"per_core": cores}),
         ],
     )
+}
+
+/// A process on every core of 32, past 100 % CPU.
+pub(crate) fn popup_busy_process(hub: &SignalHub) -> Vec<SignalKind> {
+    let [disks, _, rest] = details();
+    let busy = json!({"pid": 4_194_304, "name": "compiler", "cpu": 3200.0, "memory_bytes": GIB});
+    let processes = json!({"processes": {"by_cpu": [busy], "by_memory": []}});
+    publish(hub, &[celsius(), disks, processes, rest])
 }
 
 /// No process list yet.

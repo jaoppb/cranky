@@ -29,7 +29,7 @@ fn assert_shots_are_shown(folder: &Path, page: &str) {
         "bar/default-composed.png",
         "quick_actions/default-composed.png",
         "mpris/default-tooltip-track-info.png",
-        "calendar/default-hover-chip.png",
+        "calendar/default-hover-title.png",
         "parts/default.png",
     ] {
         assert!(folder.join("images").join(image).exists(), "{image}");

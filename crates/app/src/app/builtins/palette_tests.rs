@@ -105,25 +105,24 @@ fn test_every_variable_a_module_sheet_uses_is_declared() {
 #[test]
 fn test_a_module_sheet_resolves_its_colours_from_the_base_palette() {
     let themed = resolver(&[("base", BASE), ("calendar", sheet!("calendar.css"))]);
-    let literal = resolver(&[(
-        "calendar",
-        ".root { background-color: #0c0c0d; } .today { background-color: #ff5a1f; }",
-    )]);
-    for class in ["root", "today"] {
-        let resolved = style_of(&themed, class, &[]).background().cloned();
-        assert!(resolved.is_some(), ".{class} lost its background");
-        assert_eq!(
-            resolved,
-            style_of(&literal, class, &[]).background().cloned()
-        );
-    }
+    let literal = resolver(&[("calendar", ".title:hover { background-color: #36363c; }")]);
+    let hovered = &[PseudoClass::Hover];
+    let resolved = style_of(&themed, "title", hovered).background().cloned();
+    assert!(resolved.is_some(), ".title:hover lost its background");
+    assert_eq!(
+        resolved,
+        style_of(&literal, "title", hovered).background().cloned()
+    );
 }
 
 /// Without the palette the variables resolve to nothing, so the test above is not vacuous.
 #[test]
 fn test_without_base_the_variables_resolve_to_nothing() {
     let bare = resolver(&[("calendar", sheet!("calendar.css"))]);
-    assert_eq!(style_of(&bare, "root", &[]).background(), None);
+    assert_eq!(
+        style_of(&bare, "title", &[PseudoClass::Hover]).background(),
+        None
+    );
 }
 
 /// The bar root's focus ring is the palette's solid accent.

@@ -14,13 +14,14 @@ use std::collections::HashMap;
 const ENGINES: [&str; 2] = ["lua", "rhai"];
 const ALL: [&str; 5] = ["CPU", "RAM", "SWP", "DSK", "TMP"];
 
-/// What one row shows.
+/// What one tile shows.
 #[derive(Debug, PartialEq)]
-struct Row {
+struct Tile {
     label: String,
+    plate: String,
     class: String,
-    fill: f32,
     value: String,
+    value_class: String,
     tooltip: Vec<String>,
 }
 
@@ -87,48 +88,56 @@ fn text_of(node: &VNode) -> String {
     text.as_str().to_string()
 }
 
-fn row(node: &VNode) -> Row {
-    let [label, bar, value] = node.children() else {
-        panic!("a label, a bar and a value: {node:?}")
+fn classes(node: &VNode) -> String {
+    node.class_names().map_or_default(|list| {
+        list.iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join(" ")
+    })
+}
+
+fn tile(node: &VNode) -> Tile {
+    let [label, value] = node.children() else {
+        panic!("a label over a value: {node:?}")
     };
-    let VNodeKind::Progress { value: fill, .. } = bar.kind() else {
-        panic!("a progress bar: {bar:?}")
-    };
-    Row {
+    Tile {
         label: text_of(label),
-        class: format!("{:?}", bar.class_names()),
-        fill: fill.value(),
+        plate: classes(label),
+        class: classes(node),
         value: text_of(value),
+        value_class: classes(value),
         tooltip: node.tooltip().map_or_default(texts),
     }
 }
 
-fn rows(engine: &str, options: ModuleOptions, state: MetricsState) -> Vec<Row> {
-    render(engine, options, state)
-        .children()
-        .iter()
-        .map(row)
-        .collect()
+/// The tiles in the body of the card, under its `SYSTEM` band.
+fn tiles(card: &VNode) -> Vec<Tile> {
+    let Some([band, body]) = card.children().first_chunk::<2>() else {
+        return Vec::new();
+    };
+    assert_eq!(texts(band), ["SYSTEM"]);
+    body.children().iter().map(tile).collect()
 }
 
-fn labels(rows: &[Row]) -> Vec<&str> {
+fn rows(engine: &str, options: ModuleOptions, state: MetricsState) -> Vec<Tile> {
+    tiles(&render(engine, options, state))
+}
+
+fn labels(rows: &[Tile]) -> Vec<&str> {
     rows.iter().map(|row| row.label.as_str()).collect()
 }
 
 /// The row labelled `label` of the card of `engine` for `state`.
-fn row_of(engine: &str, state: MetricsState, label: &str) -> Row {
+fn row_of(engine: &str, state: MetricsState, label: &str) -> Tile {
     rows(engine, ModuleOptions::default(), state)
         .into_iter()
         .find(|row| row.label == label)
         .unwrap_or_else(|| panic!("no {label} row in {engine}"))
 }
 
-fn assert_fill(row: &Row, expected: f32) {
-    assert!((row.fill - expected).abs() < 1e-4, "{row:?} != {expected}");
-}
-
 #[test]
-fn test_a_full_state_shows_the_five_rows_with_fill_value_and_tooltip() {
+fn test_a_full_state_shows_five_tiles_with_value_and_tooltip() {
     for engine in ENGINES {
         let shown = rows(
             engine,
@@ -138,39 +147,57 @@ fn test_a_full_state_shows_the_five_rows_with_fill_value_and_tooltip() {
         assert_eq!(labels(&shown), ALL, "{engine}");
         let values: Vec<&str> = shown.iter().map(|row| row.value.as_str()).collect();
         assert_eq!(values, ["25%", "60%", "25%", "85%", "50°C"], "{engine}");
-        for (row, fill) in shown.iter().zip([0.25, 0.6, 0.25, 0.85, 0.5]) {
-            assert_fill(row, fill);
-        }
         let tooltips: Vec<Vec<String>> = shown.iter().map(|row| row.tooltip.clone()).collect();
         let expected: [&[&str]; 5] = [
             &[],
-            &["600.0 B / 1000.0 B"],
-            &["100.0 B / 400.0 B"],
-            &["/: 850.0 B / 1000.0 B"],
+            &["600.0 B of 1000.0 B."],
+            &["100.0 B of 400.0 B."],
+            &["/: 850.0 B of 1000.0 B."],
             &[],
         ];
         assert_eq!(tooltips, expected, "{engine}");
     }
 }
 
+/// The plate, tile and value classes of the CPU tile at `usage` percent.
+fn cpu_classes(engine: &str, usage: f32) -> (String, String) {
+    let state = full_state(all_on("celsius")).with_cpu_usage(CpuUsage::new(usage));
+    let cpu = row_of(engine, state, "CPU");
+    (cpu.plate, cpu.class)
+}
+
 #[test]
-fn test_the_bar_class_follows_the_fill_at_50_and_80_percent() {
+fn test_a_warning_marks_the_plate_and_a_critical_level_the_tile_too() {
     for engine in ENGINES {
-        for (usage, class) in [
-            (49.0, "progress"),
-            (50.0, "warning"),
-            (79.0, "warning"),
-            (80.0, "critical"),
+        for (usage, plate, tile) in [
+            (49.0, "label", "tile"),
+            (50.0, "label warning", "tile"),
+            (79.0, "label warning", "tile"),
+            (80.0, "label critical", "tile critical"),
         ] {
-            let state = full_state(all_on("celsius")).with_cpu_usage(CpuUsage::new(usage));
-            let cpu = row_of(engine, state, "CPU");
-            assert!(cpu.class.contains(class), "{engine} {usage} {cpu:?}");
-            assert_eq!(
-                cpu.class.contains("warning") || cpu.class.contains("critical"),
-                usage >= 50.0,
-                "{engine} {usage}"
-            );
+            let expected = (plate.to_string(), tile.to_string());
+            assert_eq!(cpu_classes(engine, usage), expected, "{engine} {usage}");
         }
+    }
+}
+
+/// The tooltip of the RAM tile with `used` of 1000 bytes used.
+fn ram_tooltip(engine: &str, used: u64) -> Vec<String> {
+    let state = full_state(all_on("celsius")).with_memory_used(MemoryBytes::new(used));
+    row_of(engine, state, "RAM").tooltip
+}
+
+#[test]
+fn test_only_the_memory_tooltip_takes_a_remark_from_80_percent() {
+    for engine in ENGINES {
+        assert_eq!(ram_tooltip(engine, 790), ["790.0 B of 1000.0 B."]);
+        assert_eq!(
+            ram_tooltip(engine, 800),
+            ["800.0 B of 1000.0 B. close something."],
+            "{engine}"
+        );
+        let disk = row_of(engine, full_state(all_on("celsius")), "DSK");
+        assert_eq!(disk.tooltip, ["/: 850.0 B of 1000.0 B."], "{engine}");
     }
 }
 
@@ -249,25 +276,32 @@ fn test_an_option_set_to_false_omits_its_row() {
     }
 }
 
+/// The plate of the TMP tile at `degrees` in `unit` with `options`.
+fn tmp_plate(engine: &str, (unit, degrees): (&str, f32), options: ModuleOptions) -> String {
+    let state = full_state(all_on(unit)).with_temperature(Some(Temperature::new(degrees)));
+    let shown = rows(engine, options, state);
+    shown.last().unwrap().plate.clone()
+}
+
 #[test]
-fn test_the_temperature_fills_the_bar_against_the_maximum_of_its_unit() {
+fn test_the_temperature_warns_at_70_and_is_critical_at_85_degrees_celsius() {
     for engine in ENGINES {
-        for (unit, degrees, fill, value) in [
-            ("celsius", 50.0, 0.5, "50°C"),
-            ("celsius", 120.0, 1.0, "120°C"),
-            ("celsius", -5.0, 0.0, "-5°C"),
-            ("fahrenheit", 106.0, 0.5, "106°F"),
+        for (unit, degrees, plate) in [
+            ("celsius", 69.9, "label"),
+            ("celsius", 70.0, "label warning"),
+            ("celsius", 85.0, "label critical"),
+            ("fahrenheit", 157.0, "label"),
+            ("fahrenheit", 158.0, "label warning"),
+            ("fahrenheit", 185.0, "label critical"),
         ] {
-            let state = full_state(all_on(unit)).with_temperature(Some(Temperature::new(degrees)));
-            let row = row_of(engine, state, "TMP");
-            assert_fill(&row, fill);
-            assert_eq!(row.value, value, "{engine} {unit}");
+            let shown = tmp_plate(engine, (unit, degrees), ModuleOptions::default());
+            assert_eq!(shown, plate, "{engine} {unit} {degrees}");
         }
     }
 }
 
 /// What the card of `engine` logs with `options`, and the rows it shows for a full state.
-fn logged_rows(engine: &str, options: ModuleOptions) -> (String, Vec<Row>) {
+fn logged_rows(engine: &str, options: ModuleOptions) -> (String, Vec<Tile>) {
     let mut shown = Vec::new();
     let logs = cranky_test_utils::capture_logs(|| {
         shown = rows(engine, options, full_state(all_on("celsius")));
@@ -276,19 +310,20 @@ fn logged_rows(engine: &str, options: ModuleOptions) -> (String, Vec<Row>) {
 }
 
 #[test]
-fn test_temperature_max_sets_the_full_bar_and_a_bad_one_keeps_the_default() {
+fn test_temperature_max_scales_the_levels_and_a_bad_one_keeps_the_default() {
     for engine in ENGINES {
-        for (value, fill) in [
-            (DynamicValue::Number(200.0), 0.25),
-            (DynamicValue::Number(62.5), 0.8),
-            (DynamicValue::Number(0.0), 0.5),
-            (DynamicValue::Number(-10.0), 0.5),
-            (DynamicValue::String("80".to_string()), 0.5),
+        for (value, plate) in [
+            (DynamicValue::Number(200.0), "label"),
+            (DynamicValue::Number(100.0), "label warning"),
+            (DynamicValue::Number(62.5), "label critical"),
+            (DynamicValue::Number(0.0), "label"),
+            (DynamicValue::Number(-10.0), "label"),
+            (DynamicValue::String("80".to_string()), "label"),
         ] {
             let custom = options(&[("temperature_max", value.clone())]);
             let (logs, shown) = logged_rows(engine, custom);
-            assert_fill(shown.last().unwrap(), fill);
-            let refused = (fill - 0.5_f32).abs() < f32::EPSILON;
+            assert_eq!(shown.last().unwrap().plate, plate, "{engine} {value:?}");
+            let refused = plate == "label" && value != DynamicValue::Number(200.0);
             assert_eq!(
                 logs.contains("temperature_max"),
                 refused,
@@ -299,17 +334,13 @@ fn test_temperature_max_sets_the_full_bar_and_a_bad_one_keeps_the_default() {
 }
 
 #[test]
-fn test_absolute_mode_writes_the_used_bytes_and_keeps_the_bar() {
+fn test_absolute_mode_writes_the_used_bytes_in_the_small_size() {
     let json = serde_json::json!({ "memory": "absolute", "swap": "absolute", "disk": "absolute" });
     for engine in ENGINES {
-        for (label, value, fill) in [
-            ("RAM", "600.0 B", 0.6),
-            ("SWP", "100.0 B", 0.25),
-            ("DSK", "850.0 B", 0.85),
-        ] {
+        for (label, value) in [("RAM", "600.0 B"), ("SWP", "100.0 B"), ("DSK", "850.0 B")] {
             let row = row_of(engine, full_state(json.clone()), label);
             assert_eq!(row.value, value, "{engine} {label}");
-            assert_fill(&row, fill);
+            assert_eq!(row.value_class, "value bytes", "{engine} {label}");
         }
     }
 }
@@ -320,8 +351,8 @@ fn test_the_configured_mount_is_the_disk_shown() {
         let mut json = all_on("celsius");
         json["disk_mount"] = serde_json::json!("/boot");
         let row = row_of(engine, full_state(json), "DSK");
-        assert_fill(&row, 0.9);
-        assert_eq!(row.tooltip, ["/boot: 900.0 B / 1000.0 B"], "{engine}");
+        assert_eq!(row.value, "90%", "{engine}");
+        assert_eq!(row.tooltip, ["/boot: 900.0 B of 1000.0 B."], "{engine}");
     }
 }
 
@@ -333,7 +364,7 @@ fn test_percentage_nproc_writes_the_raw_load_and_fills_against_every_core() {
             .with_per_core(vec![CpuUsage::new(0.0); 4]);
         let cpu = row_of(engine, state, "CPU");
         assert_eq!(cpu.value, "350%", "{engine}");
-        assert_fill(&cpu, 0.875);
+        assert_eq!(cpu.class, "tile critical", "{engine}");
     }
 }
 

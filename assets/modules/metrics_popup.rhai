@@ -1,3 +1,5 @@
+import "parts" as parts;
+
 let state = ();
 let sort = ();
 
@@ -7,7 +9,7 @@ fn init() {
 fn metadata() {
     #{
         subscriptions: ["metrics"],
-        styles: ["card", "metrics_popup"]
+        styles: ["card", "parts", "metrics_popup"]
     }
 }
 
@@ -38,13 +40,14 @@ fn percent_of(used, total) {
     percent
 }
 
-fn level_class(percent) {
+// The classes of `base` with the level of `percent`: `warning` from 50, `critical` from 80.
+fn levelled(base, percent) {
     if percent < 50.0 {
-        "progress"
+        base
     } else if percent < 80.0 {
-        "progress warning"
+        base + " warning"
     } else {
-        "progress critical"
+        base + " critical"
     }
 }
 
@@ -82,30 +85,31 @@ fn short_mount(path) {
     "…" + trim_cut(path.sub_string(path.len() - (mount_chars() - 1)))
 }
 
-fn title(ui, text) {
-    ui.text(#{ class: "title", text: text })
-}
-
 fn bar_row(ui, label, percent, value_text) {
     ui.flex(#{
         class: "row",
         children: [
-            ui.text(#{ class: "label", text: label }),
-            ui.progress(#{ class: level_class(percent), value: percent / 100.0 }),
+            ui.text(#{ class: levelled("label", percent), text: label }),
+            ui.progress(#{ class: levelled("progress", percent), value: percent / 100.0 }),
             ui.text(#{ class: "value", text: value_text })
         ]
     })
 }
 
-// A key and its value at both ends of the card.
-fn pair_row(ui, key, value_text, value_class) {
+// A key and its value at both ends of the card; `level` is one more class of the key, or `""`.
+fn pair_row(ui, key, value_text, level) {
     ui.flex(#{
         class: "pair",
         children: [
-            ui.text(#{ class: "key", text: key }),
-            ui.text(#{ class: value_class, text: value_text })
+            ui.text(#{ class: if level == "" { "label key" } else { "label key " + level }, text: key }),
+            ui.text(#{ class: "value", text: value_text })
         ]
     })
+}
+
+// A heading band over a body of `rows`, the two nodes a section adds to its card.
+fn section(ui, band, class_name, rows) {
+    [band, ui.flex(#{ class: "body " + class_name, children: rows })]
 }
 
 fn cpu_rows(ui, sys, s) {
@@ -121,11 +125,8 @@ fn cpu_rows(ui, sys, s) {
         index += 1;
     }
     let grid_class = if s.per_core.len() > 16 { "cores wide" } else { "cores" };
-    [
-        title(ui, "CPU"),
-        bar_row(ui, "All", percent_of(s.cpu_usage, scale), sys.format.number(s.cpu_usage, 0) + "%"),
-        ui.grid(#{ class: grid_class, children: cores })
-    ]
+    let overall = bar_row(ui, "ALL", percent_of(s.cpu_usage, scale), sys.format.number(s.cpu_usage, 0) + "%");
+    section(ui, parts::band(ui, "CPU"), "cpu", [overall, ui.grid(#{ class: grid_class, children: cores })])
 }
 
 fn usage_row(ui, sys, label, used, total) {
@@ -134,11 +135,11 @@ fn usage_row(ui, sys, label, used, total) {
 }
 
 fn memory_rows(ui, sys, s) {
-    let rows = [title(ui, "Memory"), usage_row(ui, sys, "RAM", s.memory_used, s.memory_total)];
+    let rows = [usage_row(ui, sys, "RAM", s.memory_used, s.memory_total)];
     if s.swap_total > 0 {
         rows.push(usage_row(ui, sys, "SWP", s.swap_used, s.swap_total));
     }
-    rows
+    section(ui, parts::band(ui, "MEMORY"), "memory", rows)
 }
 
 fn process_row(ui, cells, row_class) {
@@ -155,18 +156,12 @@ fn process_row(ui, cells, row_class) {
 
 fn process_rows(ui, sys, s, by) {
     let list = if by == "memory" { s.processes.by_memory } else { s.processes.by_cpu };
-    let header = ui.flex(#{
-        class: "header",
-        children: [
-            title(ui, "Processes"),
-            ui.text(#{
-                class: "chip",
-                text: if by == "memory" { "by MEM" } else { "by CPU" },
-                on_click: ui.action.script_call("toggle_sort")
-            })
-        ]
+    let chip = ui.text(#{
+        class: "chip",
+        text: if by == "memory" { "BY MEM" } else { "BY CPU" },
+        on_click: ui.action.script_call("toggle_sort")
     });
-    let rows = [header, process_row(ui, ["PID", "Name", "CPU", "MEM"], "process heading")];
+    let rows = [process_row(ui, ["PID", "NAME", "CPU", "MEM"], "process heading")];
     if list == () { list = []; }
     for process in list {
         let cells = [
@@ -177,41 +172,47 @@ fn process_rows(ui, sys, s, by) {
         ];
         rows.push(process_row(ui, cells, "process"));
     }
-    if rows.len() == 2 {
-        rows.push(ui.text(#{ class: "empty", text: "Sampling…" }));
+    if rows.len() == 1 {
+        rows.push(ui.text(#{ class: "empty", text: sys.format.remark("sampling.", "hold on.") }));
     }
-    rows
+    section(ui, parts::band(ui, "PROCESSES", [chip]), "processes", rows)
 }
+
+// The longest mount the usual label column holds; a longer one widens the column of every disk.
+fn short_label_chars() { 6 }
 
 fn disk_rows(ui, sys, s) {
     if s.disks.len() == 0 { return []; }
-    let rows = [title(ui, "Disks")];
+    let rows = [];
+    let long = false;
     for disk in s.disks {
-        rows.push(usage_row(ui, sys, short_mount(disk.mount_point), disk.used_bytes, disk.total_bytes));
+        let mount = short_mount(disk.mount_point);
+        long = long || mount.len() > short_label_chars();
+        rows.push(usage_row(ui, sys, mount, disk.used_bytes, disk.total_bytes));
     }
-    rows
+    section(ui, parts::band(ui, "DISKS"), if long { "disks long" } else { "disks" }, rows)
 }
 
 fn network_rows(ui, sys, s) {
     if s.interfaces.len() == 0 { return []; }
-    let rows = [title(ui, "Network")];
+    let rows = [];
     for interface in s.interfaces {
-        let text = "" + sys.format.bytes(interface.rx) + "/s " + sys.format.bytes(interface.tx) + "/s";
-        rows.push(pair_row(ui, interface.name, text, "value"));
+        let text = "󰜮" + sys.format.bytes(interface.rx) + "/s 󰜷" + sys.format.bytes(interface.tx) + "/s";
+        rows.push(pair_row(ui, interface.name, text, ""));
     }
-    rows
+    section(ui, parts::band(ui, "NETWORK"), "network", rows)
 }
 
-// The class of a temperature: `warning` from 70 °C, `critical` from 85 °C (158 and 185 °F).
-fn temperature_class(degrees, fahrenheit) {
+// The level of a temperature: `warning` from 70 °C, `critical` from 85 °C (158 and 185 °F).
+fn temperature_level(degrees, fahrenheit) {
     let warning = if fahrenheit { 158.0 } else { 70.0 };
     let critical = if fahrenheit { 185.0 } else { 85.0 };
     if degrees >= critical {
-        "value critical"
+        "critical"
     } else if degrees >= warning {
-        "value warning"
+        "warning"
     } else {
-        "value"
+        ""
     }
 }
 
@@ -219,30 +220,30 @@ fn sensor_rows(ui, sys, s) {
     if s.sensors.len() == 0 { return []; }
     let fahrenheit = s.config.temperature == "fahrenheit";
     let unit = if fahrenheit { "°F" } else { "°C" };
-    let rows = [title(ui, "Sensors")];
+    let rows = [];
     for sensor in s.sensors {
         let text = sys.format.number(sensor.temperature, 1) + unit;
-        rows.push(pair_row(ui, sensor.label, text, temperature_class(sensor.temperature, fahrenheit)));
+        rows.push(pair_row(ui, sensor.label, text, temperature_level(sensor.temperature, fahrenheit)));
     }
-    rows
+    section(ui, parts::band(ui, "SENSORS"), "sensors", rows)
 }
 
 // A card of `rows`, added to `cards` unless it has none.
 fn add_card(ui, cards, rows) {
     if rows.len() > 0 {
-        cards.push(ui.flex(#{ class: "card", children: rows }));
+        cards.push(ui.flex(#{ class: "card banded", children: rows }));
     }
     cards
 }
 
 fn render(monitor) {
     if state == () {
-        return ui.grid(#{ class: "root", children: [] });
+        return ui.grid(#{ class: "root frame", children: [] });
     }
     let cards = [];
     cards = add_card(ui, cards, cpu_rows(ui, sys, state));
     cards = add_card(ui, cards, memory_rows(ui, sys, state) + disk_rows(ui, sys, state));
     cards = add_card(ui, cards, process_rows(ui, sys, state, current_sort(sort, state)));
     cards = add_card(ui, cards, network_rows(ui, sys, state) + sensor_rows(ui, sys, state));
-    ui.grid(#{ class: "root", children: cards })
+    ui.grid(#{ class: "root frame", children: cards })
 }

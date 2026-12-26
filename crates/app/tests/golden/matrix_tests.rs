@@ -24,7 +24,7 @@ fn the_matrix_holds_the_approved_cases_rows_and_images() {
         .filter(|(case, _)| case.check() == Check::Image)
         .map(|(case, orientation)| case.reference(*orientation))
         .collect();
-    assert_eq!((cases().len(), rows().len(), images.len()), (91, 182, 115));
+    assert_eq!((cases().len(), rows().len(), images.len()), (93, 186, 117));
 }
 
 #[test]
@@ -41,7 +41,7 @@ fn the_shots_add_the_composed_the_state_and_the_tooltip_images() {
     };
 
     assert_eq!(count(shot::composed(&painter)), 7);
-    assert_eq!(count(shot::pointer(&painter)), 31);
+    assert_eq!(count(shot::pointer(&painter)), 26);
     assert_eq!(count(shot::shared(&painter)), 7);
 }
 

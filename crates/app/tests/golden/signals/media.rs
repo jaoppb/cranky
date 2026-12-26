@@ -92,13 +92,15 @@ pub(crate) fn no_cover(hub: &SignalHub) -> Vec<SignalKind> {
     one(hub, state)
 }
 
-/// Cannot seek or set the volume, and has no length.
+/// Cannot seek, set the volume or skip, and has no length.
 pub(crate) fn uncontrollable(hub: &SignalHub) -> Vec<SignalKind> {
     let mut state = player();
     state.set_can_seek(Ability::Unable);
     state.set_can_control(Ability::Unable);
     state.set_length(None);
     state.set_volume(None);
+    state.set_can_go_next(Ability::Unable);
+    state.set_can_go_previous(Ability::Unable);
     one(hub, state)
 }
 

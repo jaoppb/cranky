@@ -11,7 +11,7 @@ fn init() {
 fn metadata() {
     #{
         subscriptions: ["mpris"],
-        styles: ["mpris_popup"]
+        styles: ["parts", "slider", "mpris_popup"]
     }
 }
 
@@ -51,27 +51,48 @@ fn format_time(sys, seconds, missing) {
     minutes.to_string() + ":" + sys.format.pad(rest, 2)
 }
 
-fn button(ui, text, action) {
-    let node = #{ class: "button", text: text };
-    if action != () { node.on_click = action; }
-    ui.text(node)
+// A button around `glyph`, inert when `action` is `()`; `look` is one more class.
+fn button(ui, glyph, action, look) {
+    let class_name = if look == "" { "button" } else { "button " + look };
+    let node = #{
+        class: if action == () { class_name + " disabled" } else { class_name },
+        children: [ui.text(#{ class: "glyph", text: glyph })]
+    };
+    if action != () { node.on_click = #{ left: action }; }
+    ui.flex(node)
 }
 
-fn row_class(enabled) {
-    if enabled { "row" } else { "row disabled" }
+fn slider_class(enabled) {
+    if enabled { "slider" } else { "slider disabled" }
 }
 
 fn or_else(value, fallback) {
     if value == () { fallback } else { value }
 }
 
-fn info_row(ui, p, player) {
-    ui.flex(#{
-        class: "info",
+// The title with the player's name at its right end, and the artist under them.
+fn names(ui, p, player) {
+    let heading = ui.flex(#{
+        class: "heading",
         children: [
-            ui.text(#{ class: "title", text: or_else(field(p, "track_name"), "Unknown") }),
-            ui.text(#{ class: "artist", text: or_else(field(p, "artist"), "Unknown") }),
+            ui.text(#{ class: "title", text: or_else(field(p, "track_name"), "unknown track") }),
             ui.text(#{ class: "player", text: or_else(field(p, "name"), player) })
+        ]
+    });
+    let artist = ui.text(#{ class: "artist", text: or_else(field(p, "artist"), "unknown artist") });
+    ui.flex(#{ class: "names", children: [heading, artist] })
+}
+
+fn transport_row(ui, p, player) {
+    let glyph = if field(p, "status") == "playing" { "󰏤" } else { "󰐊" };
+    let back = if field(p, "can_go_previous") == true { ui.action.mpris.previous(player) } else { () };
+    let forward = if field(p, "can_go_next") == true { ui.action.mpris.next(player) } else { () };
+    ui.flex(#{
+        class: "transport",
+        children: [
+            button(ui, "󰒮", back, ""),
+            button(ui, glyph, ui.action.mpris.play_pause(player), "primary"),
+            button(ui, "󰒭", forward, "")
         ]
     })
 }
@@ -88,10 +109,10 @@ fn cover(ui, art) {
     ui.image(#{ class: "cover", src: art, fallback: placeholder })
 }
 
-// The cover left of the track's lines.
+// The cover left of the track's lines and its transport.
 fn track_row(ui, p, player) {
-    let children = [cover(ui, field(p, "art_url")), info_row(ui, p, player)];
-    ui.flex(#{ class: "track", children: children })
+    let info = ui.flex(#{ class: "info", children: [names(ui, p, player), transport_row(ui, p, player)] });
+    ui.flex(#{ class: "track", children: [cover(ui, field(p, "art_url")), info] })
 }
 
 fn seek_row(ui, sys, p, player) {
@@ -100,7 +121,7 @@ fn seek_row(ui, sys, p, player) {
     let enabled = field(p, "can_seek") == true && length != () && length > 0.0;
     let max = if enabled { length } else { 1.0 };
     if position > max { position = max; }
-    let slider = #{ class: "slider", min: 0, max: max, step: 1 };
+    let slider = #{ class: slider_class(enabled), min: 0, max: max, step: 1 };
     let back = ();
     let forward = ();
     if enabled {
@@ -109,24 +130,13 @@ fn seek_row(ui, sys, p, player) {
         forward = ui.action.mpris.seek(player, 10);
     }
     ui.flex(#{
-        class: row_class(enabled),
+        class: "row",
         children: [
-            button(ui, "-10s", back),
+            button(ui, "-10s", back, "text"),
             ui.text(#{ class: "time", text: format_time(sys, field(p, "position"), "0:00") }),
             ui.slider(position, slider),
             ui.text(#{ class: "time", text: format_time(sys, length, "--:--") }),
-            button(ui, "+10s", forward)
-        ]
-    })
-}
-
-fn transport_row(ui, player) {
-    ui.flex(#{
-        class: "row",
-        children: [
-            button(ui, "󰒮", ui.action.mpris.previous(player)),
-            button(ui, "󰐊/󰏤", ui.action.mpris.play_pause(player)),
-            button(ui, "󰒭", ui.action.mpris.next(player))
+            button(ui, "+10s", forward, "text")
         ]
     })
 }
@@ -135,7 +145,7 @@ fn volume_row(ui, p, player) {
     let volume = field(p, "volume");
     let enabled = field(p, "can_control") == true && volume != ();
     let percent = if enabled { (volume * 100.0 + 0.5).floor().to_int() } else { 0 };
-    let slider = #{ class: "slider", min: 0, max: 100, step: 1 };
+    let slider = #{ class: slider_class(enabled), min: 0, max: 100, step: 1 };
     let down = ();
     let up = ();
     if enabled {
@@ -144,26 +154,25 @@ fn volume_row(ui, p, player) {
         up = ui.action.mpris.step_volume(player, 0.05);
     }
     ui.flex(#{
-        class: row_class(enabled),
+        class: "row",
         children: [
-            button(ui, "-", down),
+            button(ui, "-", down, "step"),
             ui.slider(percent, slider),
-            button(ui, "+", up),
-            ui.text(#{ class: "value", text: percent.to_string() + "%" })
+            button(ui, "+", up, "step"),
+            ui.text(#{ class: if enabled { "value" } else { "value off" }, text: if enabled { percent.to_string() } else { "off" } })
         ]
     })
 }
 
 fn render(monitor) {
     if state == () {
-        return ui.flex(#{ class: "root", children: [] });
+        return ui.flex(#{ class: "root frame", children: [] });
     }
     ui.flex(#{
-        class: "root",
+        class: "root frame",
         children: [
             track_row(ui, state, player),
             seek_row(ui, sys, state, player),
-            transport_row(ui, player),
             volume_row(ui, state, player)
         ]
     })

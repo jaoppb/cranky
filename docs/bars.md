@@ -463,16 +463,16 @@ The panel is 360 px wide and lists its sections from top to bottom. `sections` p
 
 ```toml
 [modules.quick_actions]
-sections = ["media", "volume", "brightness", "system", "calendar"]
+sections = ["calendar", "media", "volume", "brightness", "system"]
 ```
 
 | Section | What it shows | Hidden when |
 | --- | --- | --- |
+| `calendar` | the `calendar` with `size = "full"` | never |
 | `media` | the `mpris_card` of the player | no MPRIS player is running |
 | `volume` | a slider for the default output; a click on its icon mutes | no audio server or no output |
 | `brightness` | a slider for the backlight of the monitor the panel is on | that monitor has none |
 | `system` | the `metrics_card`, with the rows `[metrics]` enables | never |
-| `calendar` | the `calendar` with `size = "full"` | never |
 
 A section left out of `sections` is not followed: its service is not started for the panel. An unknown name or a repeated one is skipped with a warning, and a value that is not a list shows the default sections. To add a section of your own, eject the script (`cranky module eject quick_actions`) and edit it.
 

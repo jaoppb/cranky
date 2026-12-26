@@ -1,90 +1,107 @@
-/* Four cards, two by two: CPU | Memory & Disks, then Processes | Network & Sensors. */
+/* Four cards, two by two: CPU | Memory & Disks, then Processes | Network & Sensors. The frame,
+   the plates, the chip and the bars come from `parts.css`, the box and the bands from
+   `card.css`. */
 * {
-    --metrics-popup-label-width: 120px;
-    --metrics-popup-value-width: 160px;
-    --metrics-popup-bar-length: 100px;
-    --metrics-popup-core-label-width: 20px;
-    --metrics-popup-core-value-width: 36px;
+    --metrics-popup-card-width: 392px;
+    --metrics-popup-plate-pad: 2px;
+    --metrics-popup-all-label-width: 36px;
+    --metrics-popup-memory-label-width: 44px;
+    --metrics-popup-disk-label-width: 60px;
+    --metrics-popup-long-label-width: 112px;
+    --metrics-popup-value-width: 196px;
+    --metrics-popup-all-value-width: 60px;
+    --metrics-popup-core-label-width: 28px;
+    --metrics-popup-core-value-width: 44px;
     --metrics-popup-core-bar-length: 64px;
-    --metrics-popup-pid-width: 56px;
+    --metrics-popup-cores-width: 328px;
+    --metrics-popup-wide-cores-width: 664px;
+    --metrics-popup-pid-width: 60px;
     --metrics-popup-name-width: 136px;
-    --metrics-popup-cpu-width: 48px;
-    --metrics-popup-mem-width: 80px;
+    --metrics-popup-cpu-width: 60px;
+    --metrics-popup-mem-width: 88px;
 }
 
 .root {
     display: grid;
     grid-template-columns: auto auto;
-    gap: var(--space-2);
-    padding: var(--space-3);
-    background-color: var(--bg);
-    border-radius: var(--radius-md);
-    border: var(--border-width) solid var(--muted);
+    align-items: start;
 }
 
-.root:focus {
-    border-image-source: var(--focus-ring);
-}
-
-/* The box comes from `card.css`; these cards are tighter. */
 .card {
-    flex-direction: column;
-    gap: var(--space-1);
-    padding: var(--space-2);
+    min-width: var(--metrics-popup-card-width);
 }
 
-.title {
-    color: var(--accent);
-    font-size: var(--text-md);
-    font-weight: bold;
+.body {
+    padding: var(--space-2) var(--space-1);
 }
 
-.row {
+.body.cpu {
+    padding-right: var(--space-2);
+}
+
+.row,
+.pair {
     display: flex;
     align-items: center;
     gap: var(--space-2);
+    padding: 0 var(--space-1);
 }
 
-/* Fixed label, bar and value columns, so the RAM, SWP and disk bars line up. */
+/* A label is a plate only when it warns: at rest its ground is the card's. A level of
+   `parts.css` beats this rule. */
 .label {
-    width: var(--metrics-popup-label-width);
-    color: var(--accent);
-    font-size: var(--text-sm);
+    padding: var(--metrics-popup-plate-pad) var(--space-1);
+    background-color: var(--surface-card);
+}
+
+/* Fixed label and value columns, so the bars of a section line up. */
+.cpu .label {
+    width: var(--metrics-popup-all-label-width);
+}
+
+.memory .label {
+    width: var(--metrics-popup-memory-label-width);
+}
+
+.disks .label {
+    width: var(--metrics-popup-disk-label-width);
+}
+
+.disks.long .label {
+    width: var(--metrics-popup-long-label-width);
 }
 
 .value {
-    width: var(--metrics-popup-value-width);
     color: var(--fg);
-    font-size: var(--text-sm);
+    font-size: var(--text-md);
+}
+
+.row .value {
+    width: var(--metrics-popup-value-width);
+    font-weight: 700;
     text-align: right;
 }
 
+.cpu .value {
+    width: var(--metrics-popup-all-value-width);
+}
+
 progress {
-    width: var(--metrics-popup-bar-length);
-    height: var(--progress-size);
-    background-color: var(--surface-raised);
-    border-radius: var(--radius-sm);
-    accent-color: var(--accent);
-}
-
-progress.warning {
-    accent-color: var(--warn);
-}
-
-progress.critical {
-    accent-color: var(--danger);
+    flex-grow: 1;
 }
 
 /* Per-core bars, two to a row (four above 16 cores), with narrower columns. */
 .cores {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    column-gap: var(--space-3);
+    width: var(--metrics-popup-cores-width);
+    column-gap: var(--space-2);
     row-gap: var(--space-1);
 }
 
 .cores.wide {
     grid-template-columns: repeat(4, 1fr);
+    width: var(--metrics-popup-wide-cores-width);
 }
 
 .cores .label {
@@ -99,31 +116,19 @@ progress.critical {
     width: var(--metrics-popup-core-bar-length);
 }
 
-.header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-.chip {
-    color: var(--accent);
-    font-size: var(--text-sm);
-}
-
-.chip:hover {
-    color: var(--fg);
-}
-
 .process {
     display: flex;
     align-items: center;
     gap: var(--space-2);
+    padding: 0 var(--space-2);
     color: var(--fg);
-    font-size: var(--text-sm);
+    font-size: var(--text-md);
 }
 
 .heading {
     color: var(--muted);
+    font-size: var(--text-sm);
+    font-weight: 700;
 }
 
 .pid {
@@ -135,7 +140,7 @@ progress.critical {
     width: var(--metrics-popup-name-width);
 }
 
-.cpu {
+.cpu:not(.body) {
     width: var(--metrics-popup-cpu-width);
     text-align: right;
 }
@@ -146,31 +151,13 @@ progress.critical {
 }
 
 .empty {
+    padding: 0 var(--space-2);
     color: var(--muted);
-    font-size: var(--text-sm);
+    font-size: var(--text-md);
 }
 
 /* Network and sensor rows: the key on the left, the value on the right. */
 .pair {
-    display: flex;
     justify-content: space-between;
-    align-items: center;
     gap: var(--space-3);
-}
-
-.key {
-    color: var(--accent);
-    font-size: var(--text-sm);
-}
-
-.pair .value {
-    width: auto;
-}
-
-.value.warning {
-    color: var(--warn);
-}
-
-.value.critical {
-    color: var(--danger);
 }

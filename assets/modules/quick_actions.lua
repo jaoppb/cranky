@@ -4,7 +4,7 @@
 local icons = require("icons")
 local sliders = require("sliders")
 local parts = require("parts")
-local DEFAULT_SECTIONS = { "media", "volume", "brightness", "system", "calendar" }
+local DEFAULT_SECTIONS = { "calendar", "media", "volume", "brightness", "system" }
 -- The signal each section that can hide needs; the others show always.
 local SECTION_SIGNALS = { media = "mpris", volume = "audio", brightness = "brightness" }
 -- Names the embeds, so their call options hold whatever the bar configures for these modules.
@@ -90,7 +90,7 @@ function brightness_changed(ctx, output)
 end
 
 local function embed(name, options)
-	return ui.module({ name = name, instance_id = INSTANCE, options = options })
+	return ui.module({ class = "embed", name = name, instance_id = INSTANCE, options = options })
 end
 
 local function card(class, children)
@@ -103,7 +103,7 @@ function builders.media()
 	if next(players) == nil then
 		return nil
 	end
-	return card("card", { embed("mpris_card") })
+	return card("section", { embed("mpris_card") })
 end
 
 function builders.volume()
@@ -150,5 +150,5 @@ function render(monitor)
 			children[#children + 1] = section
 		end
 	end
-	return ui.flex({ class = "root", children = children })
+	return ui.flex({ class = "root frame", children = children })
 end

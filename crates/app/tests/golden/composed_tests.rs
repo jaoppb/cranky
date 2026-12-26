@@ -67,7 +67,7 @@ fn a_scale_of_two_doubles_the_image_and_not_the_layout() {
 fn the_composed_panel_draws_every_section() {
     let found = composed::quick_actions(&painter()).expect("composed");
 
-    assert_eq!(names(&found), ["mpris_card", "metrics_card", "calendar"]);
+    assert_eq!(names(&found), ["calendar", "mpris_card", "metrics_card"]);
     assert_eq!(found.image().width(), 360);
     assert_placed(&found);
 }

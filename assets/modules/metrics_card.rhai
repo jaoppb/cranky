@@ -1,4 +1,5 @@
 import "options" as options;
+import "parts" as parts;
 
 let state = ();
 
@@ -20,7 +21,7 @@ fn init() {
 fn metadata() {
     #{
         subscriptions: ["metrics"],
-        styles: ["card", "metrics_card"]
+        styles: ["card", "parts", "metrics_card"]
     }
 }
 
@@ -47,13 +48,14 @@ fn percent_of(used, total) {
     percent
 }
 
-fn level_class(percent) {
+// The level of a reading at `percent` of its scale: `warning` from 50, `critical` from 80.
+fn level_of(percent) {
     if percent < 50.0 {
-        "progress"
+        ""
     } else if percent < 80.0 {
-        "progress warning"
+        "warning"
     } else {
-        "progress critical"
+        "critical"
     }
 }
 
@@ -61,33 +63,34 @@ fn percent_text(sys, percent) {
     sys.format.number(percent, 0) + "%"
 }
 
-fn metric_row(ui, label, percent, text) {
-    let row = #{
-        class: "row",
+// A tile: the plate of `label` over `value`. A warning colours the plate, a critical level the
+// whole tile. `extra` may name one more class of the value and the tooltip text.
+fn tile(ui, label, value, level, extra) {
+    let plate = if level == "" { "label" } else { "label " + level };
+    let node = #{
+        class: if level == "critical" { "tile critical" } else { "tile" },
         children: [
-            ui.text(#{ class: "label", text: label }),
-            ui.progress(#{ class: level_class(percent), value: percent / 100.0 }),
-            ui.text(#{ class: "value", text: text })
+            ui.text(#{ class: plate, text: label }),
+            ui.text(#{ class: if "class" in extra { extra.class } else { "value" }, text: value })
         ]
     };
-    ui.flex(row)
+    if "tooltip" in extra {
+        node.tooltip = ui.flex(#{ class: "tooltip", children: [ui.text(#{ text: extra.tooltip })] });
+    }
+    ui.flex(node)
 }
 
-// A row of `used` bytes out of `total`, its text following the metric's mode.
-fn usage_row(ctx, label, mode, usage) {
+// A tile of `used` bytes out of `total`, its text following the metric's mode.
+fn usage_tile(ctx, label, mode, usage) {
     let percent = percent_of(usage.used, usage.total);
-    let text = if mode == "absolute" { ctx.sys.format.bytes(usage.used) } else { percent_text(ctx.sys, percent) };
-    let tooltip = usage.prefix + ctx.sys.format.bytes(usage.used) + " / " + ctx.sys.format.bytes(usage.total);
-    let row = #{
-        class: "row",
-        children: [
-            ctx.ui.text(#{ class: "label", text: label }),
-            ctx.ui.progress(#{ class: level_class(percent), value: percent / 100.0 }),
-            ctx.ui.text(#{ class: "value", text: text })
-        ],
-        tooltip: ctx.ui.flex(#{ class: "tooltip", children: [ctx.ui.text(#{ text: tooltip })] })
-    };
-    ctx.ui.flex(row)
+    let absolute = mode == "absolute";
+    let value = if absolute { ctx.sys.format.bytes(usage.used) } else { percent_text(ctx.sys, percent) };
+    let fact = usage.prefix + ctx.sys.format.bytes(usage.used) + " of " + ctx.sys.format.bytes(usage.total) + ".";
+    if label == "RAM" && percent >= 80.0 {
+        fact = ctx.sys.format.remark(fact, "close something.");
+    }
+    let extra = #{ class: if absolute { "value bytes" } else { "value" }, tooltip: fact };
+    tile(ctx.ui, label, value, level_of(percent), extra)
 }
 
 fn cpu_row(ctx, s) {
@@ -95,19 +98,19 @@ fn cpu_row(ctx, s) {
     if !is_enabled(ctx.config, "cpu", mode) { return (); }
     let cores = if s.per_core.len() > 1 { s.per_core.len() } else { 1 };
     let max = if mode == "percentage_nproc" { 100 * cores } else { 100 };
-    metric_row(ctx.ui, "CPU", percent_of(s.cpu_usage, max), percent_text(ctx.sys, s.cpu_usage))
+    tile(ctx.ui, "CPU", percent_text(ctx.sys, s.cpu_usage), level_of(percent_of(s.cpu_usage, max)), #{})
 }
 
 fn memory_row(ctx, s) {
     let mode = field(s.config, "memory");
     if !is_enabled(ctx.config, "memory", mode) || s.memory_total <= 0 { return (); }
-    usage_row(ctx, "RAM", mode, #{ used: s.memory_used, total: s.memory_total, prefix: "" })
+    usage_tile(ctx, "RAM", mode, #{ used: s.memory_used, total: s.memory_total, prefix: "" })
 }
 
 fn swap_row(ctx, s) {
     let mode = field(s.config, "swap");
     if !is_enabled(ctx.config, "swap", mode) || s.swap_total <= 0 { return (); }
-    usage_row(ctx, "SWP", mode, #{ used: s.swap_used, total: s.swap_total, prefix: "" })
+    usage_tile(ctx, "SWP", mode, #{ used: s.swap_used, total: s.swap_total, prefix: "" })
 }
 
 fn disk_row(ctx, s) {
@@ -116,10 +119,27 @@ fn disk_row(ctx, s) {
     let mount = if "disk_mount" in s.config { s.config.disk_mount } else { "/" };
     for disk in s.disks {
         if disk.mount_point == mount && disk.total_bytes > 0 {
-            return usage_row(ctx, "DSK", mode, #{ used: disk.used_bytes, total: disk.total_bytes, prefix: mount + ": " });
+            return usage_tile(ctx, "DSK", mode, #{ used: disk.used_bytes, total: disk.total_bytes, prefix: mount + ": " });
         }
     }
     ()
+}
+
+// The level of `degrees`: against `temperature_max` when it is set, else `warning` from 70 °C
+// and `critical` from 85 °C (158 and 185 °F).
+fn temperature_level(degrees, fahrenheit, custom_max) {
+    if custom_max != () {
+        return level_of(percent_of(degrees, custom_max));
+    }
+    let warning = if fahrenheit { 158 } else { 70 };
+    let critical = if fahrenheit { 185 } else { 85 };
+    if degrees >= critical {
+        "critical"
+    } else if degrees >= warning {
+        "warning"
+    } else {
+        ""
+    }
 }
 
 fn temperature_row(ctx, s) {
@@ -127,9 +147,8 @@ fn temperature_row(ctx, s) {
     let degrees = field(s, "temperature");
     if !is_enabled(ctx.config, "temperature", mode) || degrees == () { return (); }
     let fahrenheit = mode == "fahrenheit";
-    let max = if ctx.custom_max != () { ctx.custom_max } else if fahrenheit { 212 } else { 100 };
     let text = ctx.sys.format.number(degrees, 0) + if fahrenheit { "°F" } else { "°C" };
-    metric_row(ctx.ui, "TMP", percent_of(degrees, max), text)
+    tile(ctx.ui, "TMP", text, temperature_level(degrees, fahrenheit, ctx.custom_max), #{})
 }
 
 fn render(monitor) {
@@ -149,5 +168,5 @@ fn render(monitor) {
     if rows.len() == 0 {
         return ui.flex(#{ class: "container", children: [] });
     }
-    ui.flex(#{ class: "card", children: rows })
+    parts::card(ui, parts::band(ui, "SYSTEM"), rows)
 }

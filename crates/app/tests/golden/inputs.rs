@@ -175,6 +175,7 @@ pub(crate) const INPUTS: &[(&str, &str, &str)] = &[
         "hot",
         "sensors at warning and critical, in °F; bars at both levels",
     ),
+    ("metrics_popup", "busy-process", "a process at 3200% CPU"),
     (
         "mpris_popup",
         "default",
@@ -198,7 +199,7 @@ pub(crate) const INPUTS: &[(&str, &str, &str)] = &[
     (
         "mpris_popup",
         "disabled",
-        "cannot seek or set the volume, no length",
+        "cannot seek, skip or set the volume, no length",
     ),
     (
         "mpris_card",
@@ -244,6 +245,7 @@ pub(crate) const INPUTS: &[(&str, &str, &str)] = &[
         "absolute with the widest values, °F",
     ),
     ("metrics_card", "all-disabled", "every metric disabled"),
+    ("metrics_card", "disk-only", "the disk tile alone"),
     (
         "battery",
         "popup",

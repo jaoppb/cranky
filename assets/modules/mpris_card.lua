@@ -1,5 +1,6 @@
--- The media card of one player, for a panel that embeds it with `ui.module`: cover, track,
--- progress and transport. It picks the player itself and polls the position while its bar shows.
+-- The media card of one player, for a panel that embeds it with `ui.module`: a `NOW PLAYING` band
+-- over the cover, the track with its transport, and the progress. It picks the player itself and polls the position while its bar shows.
+local parts = require("parts")
 local player_map = {}
 local player_list = {}
 local active_player = nil
@@ -13,7 +14,7 @@ function init() end
 function metadata()
 	return {
 		subscriptions = { "mpris", "bars" },
-		styles = { "mpris_card" },
+		styles = { "card", "parts", "slider", "mpris_card" },
 	}
 end
 
@@ -113,15 +114,39 @@ local function cover(art_url)
 	return ui.image({ class = "cover", src = art_url, fallback = placeholder })
 end
 
+-- A button around `icon` that does `action`, inert unless `enabled`; `look` is one more class.
+local function button(icon, action, enabled, look)
+	local class = look and "button " .. look or "button"
+	return ui.flex({
+		class = enabled and class or class .. " disabled",
+		on_click = enabled and { left = action } or nil,
+		children = { ui.text({ class = "glyph", text = icon }) },
+	})
+end
+
+local function transport_row(p, bus_name)
+	local glyph = p.status == "playing" and "󰏤" or "󰐊"
+	local children = {
+		button("󰒮", ui.action.mpris.previous(bus_name), p.can_go_previous == true),
+		button(glyph, ui.action.mpris.play_pause(bus_name), true, "primary"),
+		button("󰒭", ui.action.mpris.next(bus_name), p.can_go_next == true),
+	}
+	if #player_list > 1 then
+		table.insert(children, 1, button("󰅁", ui.action.call("cycle_prev"), true, "cycle"))
+		table.insert(children, button("󰅂", ui.action.call("cycle_next"), true, "cycle"))
+	end
+	return ui.flex({ class = "transport", children = children })
+end
+
 local function track_row(p, bus_name)
-	local info = ui.flex({
-		class = "info",
+	local names = ui.flex({
+		class = "names",
 		children = {
-			line("title", p.track_name or "Unknown"),
-			line("artist", p.artist or "Unknown"),
-			ui.text({ class = "player", text = p.name or bus_name }),
+			line("title", p.track_name or "unknown track"),
+			line("artist", p.artist or "unknown artist"),
 		},
 	})
+	local info = ui.flex({ class = "info", children = { names, transport_row(p, bus_name) } })
 	return ui.flex({ class = "track", children = { cover(p.art_url), info } })
 end
 
@@ -141,36 +166,13 @@ local function progress_row(p, bus_name)
 	return ui.flex({ class = "seek", children = children })
 end
 
--- A button that does `action`, dimmed and inert unless `enabled`.
-local function button(icon, action, enabled)
-	return ui.text({
-		class = enabled and "button" or "button disabled",
-		text = icon,
-		on_click = enabled and action or nil,
-	})
-end
-
-local function transport_row(p, bus_name)
-	local children = {
-		button("󰒮", ui.action.mpris.previous(bus_name), p.can_go_previous == true),
-		button(p.status == "playing" and "󰏤" or "󰐊", ui.action.mpris.play_pause(bus_name), true),
-		button("󰒭", ui.action.mpris.next(bus_name), p.can_go_next == true),
-	}
-	if #player_list > 1 then
-		table.insert(children, 1, button("󰅁", ui.action.call("cycle_prev"), true))
-		table.insert(children, button("󰅂", ui.action.call("cycle_next"), true))
-	end
-	return ui.flex({ class = "transport", children = children })
-end
-
 function render(monitor)
 	local bus_name = resolve_bus_name(monitor.id)
 	local p = bus_name and player_map[bus_name]
 	if not p then
 		return ui.flex({ class = "root" })
 	end
-	return ui.flex({
-		class = "root",
-		children = { track_row(p, bus_name), progress_row(p, bus_name), transport_row(p, bus_name) },
-	})
+	local band = parts.band("NOW PLAYING", { line("player", p.name or bus_name) })
+	local body = ui.flex({ class = "body", children = { track_row(p, bus_name), progress_row(p, bus_name) } })
+	return ui.flex({ class = "root card banded", children = { band, body } })
 end
