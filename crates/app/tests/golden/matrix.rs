@@ -219,6 +219,7 @@ fn metrics_popup_cases() -> Vec<Case> {
         case("by-memory", metrics::popup).calling(&["toggle_sort"]),
         case("minimal", metrics::popup_minimal),
         case("hot", metrics::popup_hot),
+        case("busy-process", metrics::popup_busy_process),
     ]
 }
 

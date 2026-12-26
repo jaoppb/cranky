@@ -175,6 +175,7 @@ pub(crate) const INPUTS: &[(&str, &str, &str)] = &[
         "hot",
         "sensors at warning and critical, in °F; bars at both levels",
     ),
+    ("metrics_popup", "busy-process", "a process at 3200% CPU"),
     (
         "mpris_popup",
         "default",

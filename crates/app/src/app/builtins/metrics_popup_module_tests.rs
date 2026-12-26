@@ -159,24 +159,24 @@ pub(super) fn busy_state(process_sort: &str) -> MetricsState {
 /// Memory and Disks card, the Processes card, then the Network and Sensors card.
 const BUSY_DASHBOARD: [&str; 35] = [
     "CPU",
-    "All",
+    "ALL",
     "25%",
     "0",
     "50%",
     "1",
     "100%",
-    "Memory",
+    "MEMORY",
     "RAM",
     "1.0 KB / 2.0 KB",
     "SWP",
     "512.0 B / 1.0 KB",
-    "Disks",
+    "DISKS",
     "/",
     "250.0 B / 1000.0 B",
-    "Processes",
-    "by CPU",
+    "PROCESSES",
+    "BY CPU",
     "PID",
-    "Name",
+    "NAME",
     "CPU",
     "MEM",
     "7",
@@ -187,10 +187,10 @@ const BUSY_DASHBOARD: [&str; 35] = [
     "big",
     "5.0%",
     "4.0 KB",
-    "Network",
+    "NETWORK",
     "wlan0",
-    "1.5 KB/s 200.0 B/s",
-    "Sensors",
+    "\u{f072e}1.5 KB/s \u{f0737}200.0 B/s",
+    "SENSORS",
     "k10temp Tctl",
     "61.5°C",
 ];
@@ -216,7 +216,7 @@ fn sort_and_first_pid(texts: &[String]) -> (String, String) {
             .unwrap()
             .clone()
     };
-    (after("Processes"), after("MEM"))
+    (after("PROCESSES"), after("MEM"))
 }
 
 #[test]
@@ -225,13 +225,13 @@ fn test_the_sort_toggle_switches_between_cpu_and_memory_lua_and_rhai() {
         let by_memory = dashboard(engine, busy_state("cpu"), &["toggle_sort"]);
         assert_eq!(
             sort_and_first_pid(&by_memory),
-            ("by MEM".to_string(), "9".to_string()),
+            ("BY MEM".to_string(), "9".to_string()),
             "{engine}"
         );
         let back = dashboard(engine, busy_state("cpu"), &["toggle_sort", "toggle_sort"]);
         assert_eq!(
             sort_and_first_pid(&back),
-            ("by CPU".to_string(), "7".to_string()),
+            ("BY CPU".to_string(), "7".to_string()),
             "{engine}"
         );
     }
@@ -241,9 +241,9 @@ fn test_the_sort_toggle_switches_between_cpu_and_memory_lua_and_rhai() {
 fn test_process_sort_in_the_config_picks_the_first_view_lua_and_rhai() {
     for engine in ENGINES {
         let texts = dashboard(engine, busy_state("memory"), &[]);
-        assert_eq!(sort_and_first_pid(&texts).0, "by MEM", "{engine}");
+        assert_eq!(sort_and_first_pid(&texts).0, "BY MEM", "{engine}");
         let toggled = dashboard(engine, busy_state("memory"), &["toggle_sort"]);
-        assert_eq!(sort_and_first_pid(&toggled).0, "by CPU", "{engine}");
+        assert_eq!(sort_and_first_pid(&toggled).0, "BY CPU", "{engine}");
     }
 }
 
@@ -252,13 +252,16 @@ fn test_sections_without_data_are_left_out_lua_and_rhai() {
     for engine in ENGINES {
         let state = state_with(&serde_json::json!({ "memory_used": 1024, "memory_total": 2048 }));
         let texts = dashboard(engine, state, &[]);
-        for absent in ["SWP", "Disks", "Network", "Sensors"] {
+        for absent in ["SWP", "DISKS", "NETWORK", "SENSORS"] {
             assert!(
                 !texts.iter().any(|text| text == absent),
                 "{engine} {absent}"
             );
         }
-        assert!(texts.contains(&"Sampling…".to_string()), "{engine}");
+        assert!(
+            texts.contains(&"sampling. hold on.".to_string()),
+            "{engine}"
+        );
     }
 }
 
