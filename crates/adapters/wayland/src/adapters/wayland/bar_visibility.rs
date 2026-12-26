@@ -12,7 +12,6 @@ use cranky_primitives::{BarName, MonitorId};
 use std::time::Instant;
 use tracing::debug;
 use wayland_client::QueueHandle;
-use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::ZwlrLayerSurfaceV1;
 
 impl WaylandState {
     /// What the bar `bar` should be doing on output `output`: what the published states say,
@@ -54,14 +53,12 @@ impl WaylandState {
         }
     }
 
-    /// Whether a configure of `layer_surface` is to be acknowledged. A surface the compositor has
-    /// taken off the screen has had the configures it had not heard back about discarded, so
-    /// acknowledging one that crossed the unmapping on the wire is a protocol error; the configure
-    /// that follows the next map is acknowledged instead, and covers it.
-    pub(super) fn takes_ack(&self, layer_surface: &ZwlrLayerSurfaceV1) -> bool {
+    /// Whether the bar at `index` has a surface to attach to: it is shown, or still in the
+    /// transition that hides it.
+    pub(super) fn is_on_screen(&self, index: usize) -> bool {
         self.bars
-            .iter()
-            .all(|bar| bar_takes_ack(bar, layer_surface))
+            .get(index)
+            .is_some_and(|bar| bar.visibility == Visibility::Shown || bar.slide.is_some())
     }
 
     /// Hides the bar at `index`: its popups and panels close, then it makes its transition when it is
@@ -88,8 +85,9 @@ impl WaylandState {
     }
 
     /// Shows the bar at `index` again. A bar still in its hide transition turns around where it is; an
-    /// unmapped one waits for the compositor's configure, which attaches the frames its modules
-    /// held meanwhile, and makes its transition in when it is configured to.
+    /// unmapped one attaches the frames its modules held meanwhile, at once on a configure it
+    /// already holds, else on the compositor's next, and makes its transition in when it is
+    /// configured to.
     fn show_bar(&mut self, index: usize, clock: &SlideClock<'_>) {
         self.map_backdrop(index);
         let animated = self.animates(index);
@@ -113,9 +111,22 @@ impl WaylandState {
         if animated {
             self.begin_slide(SlideRequest::new(index, Target::Shown), clock);
         }
-        if let Some(bar) = self.bars.get(index) {
+        self.map_again(index, clock.queue());
+    }
+
+    /// Maps the unmapped bar at `index`: on the configure its surface holds, with a render for what
+    /// changed while it was hidden, else by the commit that asks for one.
+    fn map_again(&mut self, index: usize, queue_handle: &QueueHandle<Self>) {
+        let Some(bar) = self.bars.get_mut(index) else {
+            return;
+        };
+        if !bar.canvas.content.holds_configure() {
             bar.surface.commit();
+            return;
         }
+        bar.configure.mark_configured();
+        self.attach_held_frames(index, queue_handle);
+        self.request_render();
     }
 
     /// Whether the bar at `index` makes a transition when it changes state: it is already in
@@ -142,17 +153,6 @@ impl WaylandState {
         }
         self.step_slide(index, &SlideClock::new(Instant::now(), queue_handle));
     }
-}
-
-/// Whether a configure of `layer_surface` is for `bar` or its backdrop and arrives while that
-/// surface is off the screen, which is the one case it is not acknowledged.
-fn bar_takes_ack(bar: &WaylandBar, layer_surface: &ZwlrLayerSurfaceV1) -> bool {
-    if &bar.layer_surface == layer_surface {
-        return bar.visibility == Visibility::Shown || bar.slide.is_some();
-    }
-    bar.backdrop
-        .as_ref()
-        .is_none_or(|backdrop| !backdrop.is_layer_surface(layer_surface) || backdrop.is_mapped())
 }
 
 /// What `states` say `bar` should be doing, else what its config says; `None` for a bar the

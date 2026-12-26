@@ -5,9 +5,13 @@
 //! asked to map again, so what the surface is meant to do by then cannot tell it apart. Order can:
 //! a `wl_display.sync` follows the unmap, and every configure read before its reply was sent
 //! before the compositor saw that sync, so it is from before the unmap.
+//!
+//! Every other configure is live: it is acknowledged, whether or not the surface is to be shown,
+//! and it holds until the surface is unmapped from a buffer. The compositor owes a surface that
+//! never had a buffer no second one, so the next show attaches on the one it holds.
 
 use super::state::WaylandState;
-use super::types::WaylandBar;
+use super::types::{ConfigureGate, WaylandBar};
 use wayland_client::protocol::wl_callback::{self, WlCallback};
 use wayland_client::protocol::wl_display::WlDisplay;
 use wayland_client::{Connection, Dispatch, QueueHandle};
@@ -44,10 +48,14 @@ enum Content {
     Buffer,
 }
 
-/// What a layer surface holds, and the barrier its last unmap raised.
+/// What a layer surface holds, the configure it may be attached on and the barrier its last
+/// unmap raised.
 #[derive(Debug, Default)]
 pub(super) struct LayerContent {
     content: Content,
+    /// Whether a live configure was acknowledged since the surface was last unmapped from a
+    /// buffer.
+    configure: ConfigureGate,
     /// Known from the first configure on, which every buffer comes after.
     syncs: Option<SyncSource>,
     /// The sync sent after the last unmap, until the compositor replies.
@@ -60,11 +68,17 @@ impl LayerContent {
         self.content = Content::Buffer;
     }
 
-    /// Records that the null buffer was just committed, and raises the barrier when there was a
-    /// buffer to take away: a surface that never had one stays configured, and the compositor
-    /// discards nothing.
+    /// Whether a buffer may be attached now, on a configure already acknowledged.
+    pub(super) const fn holds_configure(&self) -> bool {
+        self.configure.is_configured()
+    }
+
+    /// Records that the null buffer was just committed. When there was a buffer to take away, the
+    /// configure goes with it and the barrier is raised: a surface that never had one stays
+    /// configured, and the compositor discards nothing.
     pub(super) fn unmapped(&mut self) {
         if std::mem::take(&mut self.content) == Content::Buffer {
+            self.configure = ConfigureGate::Pending;
             self.barrier = self.syncs.as_ref().map(SyncSource::sync);
         }
     }
@@ -86,8 +100,8 @@ impl LayerContent {
 
 impl WaylandState {
     /// Whether a configure of `layer_surface`, a bar's or a backdrop's, is one the compositor
-    /// still knows; `false` for one sent before that surface was last unmapped. A live one leaves
-    /// the surface with `syncs` for its next unmap.
+    /// still knows; `false` for one sent before that surface was last unmapped. A live one is to
+    /// be acknowledged: the surface holds it, with `syncs` for its next unmap.
     pub(super) fn admits_configure(
         &mut self,
         layer_surface: &ZwlrLayerSurfaceV1,
@@ -104,6 +118,7 @@ impl WaylandState {
             return false;
         }
         content.syncs = Some(syncs);
+        content.configure.mark_configured();
         true
     }
 

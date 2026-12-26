@@ -56,6 +56,11 @@ impl Sway {
         &self.ipc_socket
     }
 
+    /// The process id, while sway runs and has not been waited for.
+    pub(crate) fn pid(&self) -> Option<u32> {
+        self.process.id()
+    }
+
     pub(crate) async fn stop(&mut self) {
         let _ = self.process.kill().await;
     }

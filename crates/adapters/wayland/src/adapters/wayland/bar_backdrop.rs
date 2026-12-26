@@ -136,28 +136,38 @@ impl Backdrop {
         })
     }
 
-    /// Asks the compositor to map the backdrop: its configure puts the buffer on it.
+    /// Maps the backdrop: at once on a configure its surface holds, else by the commit that asks
+    /// the compositor for one, which puts the buffer on it.
     pub(super) fn request_map(&mut self) {
         self.mapping = Mapping::Requested;
+        if self.content.holds_configure() {
+            self.attach_pixel();
+        }
         self.surface.commit();
     }
 
     /// Answers the configure to `size`: the first one after a map request attaches the transparent
-    /// pixel, a later one (the output resized) only stretches it again.
+    /// pixel, a later one (the output resized) only stretches it again. An unmapped backdrop
+    /// only keeps the size, for the map that uses this configure.
     pub(super) fn on_configure(&mut self, size: Size) {
+        self.stretch_to(size);
         if self.mapping == Mapping::Unmapped {
             return;
         }
-        self.stretch_to(size);
         if self.mapping == Mapping::Requested {
-            self.surface.set_buffer_scale(1);
-            self.surface
-                .attach(Some(self.buffer.current_buffer()), 0, 0);
-            self.surface.damage_buffer(0, 0, 1, 1);
-            self.mapping = Mapping::Mapped;
-            self.content.attached();
+            self.attach_pixel();
         }
         self.surface.commit();
+    }
+
+    /// Attaches the transparent pixel; the commit is the caller's.
+    fn attach_pixel(&mut self) {
+        self.surface.set_buffer_scale(1);
+        self.surface
+            .attach(Some(self.buffer.current_buffer()), 0, 0);
+        self.surface.damage_buffer(0, 0, 1, 1);
+        self.mapping = Mapping::Mapped;
+        self.content.attached();
     }
 
     /// Stretches the pixel over `size`, unless the compositor left an axis to the client.
@@ -200,7 +210,8 @@ impl Backdrop {
         &self.layer_surface
     }
 
-    /// Whether the backdrop is on the screen or has been asked to be.
+    /// Whether the backdrop is on the screen or has been asked to be, which tests read.
+    #[cfg(test)]
     pub(super) fn is_mapped(&self) -> bool {
         self.mapping != Mapping::Unmapped
     }
@@ -454,7 +465,7 @@ mod tests {
     }
 
     #[test]
-    fn a_configure_of_an_unmapped_backdrop_is_not_acknowledged_and_puts_nothing_on_it() {
+    fn a_configure_of_an_unmapped_backdrop_is_acknowledged_and_puts_nothing_on_it() {
         let fake = Fake::new();
         let mut state = state_with_backdrop(&fake);
         let (surface, layer_surface) = (
@@ -467,7 +478,10 @@ mod tests {
 
         let requests = fake.requests();
         assert_eq!(sent_to(&requests, surface), []);
-        assert_eq!(sent_to(&requests, layer_surface), []);
+        assert_eq!(
+            sent_to(&requests, layer_surface),
+            [(ACK_CONFIGURE, [7, 0, 0, 0])]
+        );
     }
 
     #[test]
