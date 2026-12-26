@@ -1,100 +1,86 @@
+/* A card from `card.css`: the header is its band, with the title on the left and the chips of
+   `parts.css` on the right. `size = "full"` differs in its `today` chip and in the width its
+   panel gives it. */
 * {
+    --calendar-cell-height: 24px;
+    --calendar-cell-pad: 6px;
+    --calendar-chip-gap: 2px;
     --calendar-week-column: 26px;
     --calendar-full-week-column: 28px;
 }
 
 .root {
-    display: flex;
-    flex-direction: column;
-    padding: var(--space-3);
-    background-color: var(--bg);
-    border-radius: var(--radius-md);
-    border: 1px solid var(--outline);
     min-width: var(--card-width);
-    gap: var(--space-2);
 }
 
 .header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: var(--space-1);
+    padding: 0 var(--space-1);
 }
 
 .title {
-    color: var(--fg);
-    font-size: var(--text-md);
-    font-weight: bold;
-    flex-grow: 1;
-    text-align: center;
+    padding: 1px var(--space-1);
 }
 
 .title:hover {
-    color: var(--accent);
+    background-color: var(--surface-active);
+    color: var(--fg-bright);
 }
 
-.chip {
-    color: var(--accent);
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-sm);
+.trailing {
+    gap: var(--calendar-chip-gap);
 }
 
-.chip:hover {
-    background-color: var(--surface-raised);
-}
-
-.nav {
-    font-size: var(--text-md);
-}
-
+/* The chips that page, and the one that goes back to today. */
+.nav,
 .reset {
     font-size: var(--text-sm);
 }
 
-.weekdays {
+.body {
+    gap: 0;
+}
+
+.weekdays,
+.grid {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    gap: var(--space-1);
-    margin-bottom: var(--space-1);
 }
 
 /* width: 100% makes the text leaf fill its grid column; a leaf is otherwise
    exactly as wide as its glyphs, leaving text-align: center nothing to do. */
+.weekday,
+.day,
+.week {
+    width: 100%;
+    height: var(--calendar-cell-height);
+    padding: var(--calendar-cell-pad) 0 0;
+    text-align: center;
+}
+
 .weekday {
     color: var(--muted);
     font-size: var(--text-sm);
-    width: 100%;
-    text-align: center;
-    font-weight: bold;
-}
-
-.grid {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: var(--space-1);
+    font-weight: 700;
 }
 
 .day {
     color: var(--fg);
-    font-size: var(--text-sm);
-    width: 100%;
-    text-align: center;
-    padding: var(--space-1);
-    border-radius: var(--radius-sm);
+    font-size: var(--text-md);
 }
 
 .day:hover {
-    background-color: var(--surface-raised);
+    background-color: var(--surface-hover);
 }
 
 .other-month {
-    color: var(--outline);
+    color: var(--muted);
 }
 
-.today {
+/* Two classes, so that the hover of a day does not reach it. */
+.day.today {
     background-color: var(--accent);
     color: var(--bg);
-    font-weight: bold;
+    font-weight: 700;
 }
 
 /* The ISO week column, when `week_numbers` is on. */
@@ -105,28 +91,7 @@
 .week {
     color: var(--muted);
     font-size: var(--text-sm);
-    width: 100%;
-    text-align: center;
-    padding: var(--space-1);
-}
-
-/* `size = "full"`: the larger look, for a panel. */
-.full .title {
-    font-size: var(--text-lg);
-}
-
-.full .weekday {
-    font-size: var(--text-sm);
-}
-
-.full .day {
-    font-size: var(--text-md);
-    padding: var(--space-2) var(--space-1);
-}
-
-.full .week {
-    font-size: var(--text-sm);
-    padding: var(--space-2) var(--space-1);
+    font-weight: 700;
 }
 
 .full .weeks {

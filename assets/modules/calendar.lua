@@ -11,18 +11,18 @@ local weekdays_node
 local cell_cache = {}
 
 local month_names = {
-	"January",
-	"February",
-	"March",
-	"April",
-	"May",
-	"June",
-	"July",
-	"August",
-	"September",
-	"October",
-	"November",
-	"December",
+	"JANUARY",
+	"FEBRUARY",
+	"MARCH",
+	"APRIL",
+	"MAY",
+	"JUNE",
+	"JULY",
+	"AUGUST",
+	"SEPTEMBER",
+	"OCTOBER",
+	"NOVEMBER",
+	"DECEMBER",
 }
 
 local month_days = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
@@ -77,7 +77,7 @@ end
 function metadata()
 	return {
 		subscriptions = { "time" },
-		styles = { "calendar" },
+		styles = { "card", "parts", "calendar" },
 	}
 end
 
@@ -144,8 +144,8 @@ local function weekdays()
 		return weekdays_node
 	end
 	local labels = (first_day_of_week == "monday")
-			and { "Mo", "Tu", "We", "Th", "Fr", "Sa", "Su" }
-		or { "Su", "Mo", "Tu", "We", "Th", "Fr", "Sa" }
+			and { "MO", "TU", "WE", "TH", "FR", "SA", "SU" }
+		or { "SU", "MO", "TU", "WE", "TH", "FR", "SA" }
 	local children = {}
 	if week_numbers then
 		table.insert(children, ui.text({ class = "weekday", text = "" }))
@@ -238,48 +238,32 @@ local function cells_of(key, view_year, view_month, today_year, today_month, tod
 	return cells
 end
 
+local function chip(class, text, action)
+	return ui.text({ class = "chip " .. class, text = text, on_click = ui.action.call(action) })
+end
+
+-- The heading band: `title`, which goes back to today, and the chips that page the months.
+local function header(title)
+	local chips = { chip("nav", "<", "prev_month"), chip("nav", ">", "next_month") }
+	if size == "full" then
+		table.insert(chips, 2, chip("reset", "today", "reset_today"))
+	end
+	local label = ui.text({ class = "title", text = title, on_click = ui.action.call("reset_today") })
+	return ui.flex({ class = "band", children = { label, ui.flex({ class = "trailing", children = chips }) } })
+end
+
 function render(monitor)
 	local today_year, today_month, today_day = today()
 	local view_year, view_month = view_of(monitor_key(monitor), today_year, today_month)
 
-	-- Header with navigation buttons and month/year title
-	local header_children = {
-		ui.text({
-			class = "chip nav",
-			text = "<",
-			on_click = ui.action.call("prev_month"),
-		}),
-		ui.text({
-			class = "title",
-			text = string.format("%s %d", month_names[view_month], view_year),
-			on_click = ui.action.call("reset_today"),
-		}),
-		ui.text({
-			class = "chip nav",
-			text = ">",
-			on_click = ui.action.call("next_month"),
-		}),
-	}
-	if size == "full" then
-		table.insert(
-			header_children,
-			ui.text({ class = "chip reset", text = "Today", on_click = ui.action.call("reset_today") })
-		)
-	end
-	local header_node = ui.flex({ class = "header", children = header_children })
+	local header_node = header(string.format("%s %d", month_names[view_month], view_year))
 
 	local key = monitor_key(monitor)
 	local cells = cells_of(key, view_year, view_month, today_year, today_month, today_day)
 
+	local grid = ui.grid({ class = week_numbers and "grid weeks" or "grid", children = cells })
 	return ui.flex({
-		class = size == "full" and "root full" or "root",
-		children = {
-			header_node,
-			weekdays(),
-			ui.grid({
-				class = week_numbers and "grid weeks" or "grid",
-				children = cells,
-			}),
-		},
+		class = size == "full" and "root full card banded" or "root card banded",
+		children = { header_node, ui.flex({ class = "body", children = { weekdays(), grid } }) },
 	})
 end

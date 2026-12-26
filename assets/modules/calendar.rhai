@@ -12,8 +12,8 @@ let weekdays_node = ();
 let cell_cache = #{};
 
 const MONTH_NAMES = [
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December"
+    "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
+    "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"
 ];
 const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 // Sakamoto's table.
@@ -76,7 +76,7 @@ fn init() {
 fn metadata() {
     #{
         subscriptions: ["time"],
-        styles: ["calendar"]
+        styles: ["card", "parts", "calendar"]
     }
 }
 
@@ -180,9 +180,9 @@ fn with_week_numbers(ui, days, view, first_day) {
 // because a script function cannot read the module's globals.
 fn build_weekdays(ui, first_day, week_numbers) {
     let labels = if first_day == "monday" {
-        ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
+        ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
     } else {
-        ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
+        ["SU", "MO", "TU", "WE", "TH", "FR", "SA"]
     };
     let children = [];
     if week_numbers {
@@ -224,6 +224,20 @@ fn build_cells(ui, view, now, first_day) {
     cells
 }
 
+fn chip(ui, class, text, action) {
+    ui.text(#{ class: "chip " + class, text: text, on_click: ui.action.script_call(action) })
+}
+
+// The heading band: `title`, which goes back to today, and the chips that page the months.
+fn header(ui, title, size) {
+    let chips = [chip(ui, "nav", "<", "prev_month"), chip(ui, "nav", ">", "next_month")];
+    if size == "full" {
+        chips.insert(1, chip(ui, "reset", "today", "reset_today"));
+    }
+    let label = ui.text(#{ class: "title", text: title, on_click: ui.action.script_call("reset_today") });
+    ui.flex(#{ class: "band", children: [label, ui.flex(#{ class: "trailing", children: chips })] })
+}
+
 fn render(monitor) {
     let now = today(sys);
     let key = monitor_key(monitor);
@@ -246,38 +260,11 @@ fn render(monitor) {
         cell_cache[key] = #{ stamp: stamp, cells: cells };
     }
 
-    let header_children = [
-        ui.text(#{
-            class: "chip nav",
-            text: "<",
-            on_click: ui.action.script_call("prev_month")
-        }),
-        ui.text(#{
-            class: "title",
-            text: `${MONTH_NAMES[view[1] - 1]} ${view[0]}`,
-            on_click: ui.action.script_call("reset_today")
-        }),
-        ui.text(#{
-            class: "chip nav",
-            text: ">",
-            on_click: ui.action.script_call("next_month")
-        })
-    ];
-    if size == "full" {
-        header_children.push(ui.text(#{
-            class: "chip reset",
-            text: "Today",
-            on_click: ui.action.script_call("reset_today")
-        }));
-    }
-    let header_node = ui.flex(#{ class: "header", children: header_children });
+    let header_node = header(ui, `${MONTH_NAMES[view[1] - 1]} ${view[0]}`, size);
+    let grid = ui.grid(#{ class: if week_numbers { "grid weeks" } else { "grid" }, children: cells });
 
     ui.flex(#{
-        class: if size == "full" { "root full" } else { "root" },
-        children: [
-            header_node,
-            weekdays_node,
-            ui.grid(#{ class: if week_numbers { "grid weeks" } else { "grid" }, children: cells })
-        ]
+        class: if size == "full" { "root full card banded" } else { "root card banded" },
+        children: [header_node, ui.flex(#{ class: "body", children: [weekdays_node, grid] })]
     })
 }

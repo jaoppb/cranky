@@ -36,7 +36,7 @@ On the command line the remark is a line of its own on stderr, written only when
 
 ## Notes
 
-- **`calendar`**: `week_numbers = true` adds a column of ISO 8601 week numbers, each the week of its row's Thursday, whatever `first_day_of_week` is. `size = "full"` gives larger cells and type and a `Today` button that goes back to the current month, as a click on the title does in both sizes. String values ignore case. `[modules.calendar]` applies to every embed of the calendar, the clock popup's included.
+- **`calendar`**: `week_numbers = true` adds a column of ISO 8601 week numbers, each the week of its row's Thursday, whatever `first_day_of_week` is. The calendar is a card whose heading band holds the month, which goes back to today on a click, and the chips that page it. `size = "full"` adds a `today` chip for a panel. String values ignore case. `[modules.calendar]` applies to every embed of the calendar, the clock popup's included.
 - **`quick_actions`**: the root of a drawer bar, not a bar entry. It draws its own volume and brightness rows (`VOLUME` and `BRIGHTNESS` cards, the value without `%` and `off` while muted) and embeds `mpris_card`, `metrics_card` and `calendar` (`size = "full"`, whatever `[modules.calendar]` says), each as the instance `quick_actions`. `brightness_changed` takes the monitor's name after `ctx`.
 - **`workspace`**: a horizontal bar shows each workspace's name; a vertical one its first character, or the whole number of a numbered one.
 - **`systray`**: a vertical bar hides the titles; with `show_icons = false` it shows each title's first character. With no item it shows `–`, or the first character of an `empty_label` of your own.
