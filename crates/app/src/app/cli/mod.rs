@@ -15,8 +15,8 @@ use cranky_env::domain::{AppEnvironment, AssetsDir, AssetsDirError, InstanceName
 pub(in crate::app) use eject::Eject;
 pub(in crate::app) use eject::EjectError;
 use eject::{
-    config_command, lib_command, module_command, parse_config, parse_lib, parse_module,
-    parse_style, style_command,
+    config_command, image_command, lib_command, module_command, parse_config, parse_image,
+    parse_lib, parse_module, parse_style, style_command,
 };
 use events::{events_command, parse_events};
 pub(in crate::app) use inspect::Format;
@@ -46,6 +46,7 @@ const RUN: &str = "run";
 const MODULE: &str = "module";
 const STYLE: &str = "style";
 const LIB: &str = "lib";
+const IMAGE: &str = "image";
 const RELOAD: &str = "reload";
 const EJECT: &str = "eject";
 const EVENTS: &str = "events";
@@ -127,6 +128,7 @@ fn parser() -> ClapCommand {
         .subcommand(events_command())
         .subcommand(style_group())
         .subcommand(lib_group())
+        .subcommand(image_group())
         .subcommand(config_group())
 }
 
@@ -172,6 +174,18 @@ fn lib_group() -> ClapCommand {
         [
             json_command(LIST, "Lists every library and where it loads from"),
             lib_command(),
+        ],
+    )
+}
+
+/// `image`: the list of the images `embedded:` names, and eject.
+fn image_group() -> ClapCommand {
+    group(
+        IMAGE,
+        "Commands for the images that ui.image names embedded:<name>",
+        [
+            json_command(LIST, "Lists every image and where it loads from"),
+            image_command(),
         ],
     )
 }
@@ -276,7 +290,7 @@ fn assets_dir_arg() -> Arg {
         .value_parser(OsStringValueParser::new().map(PathBuf::from))
         .help(
             "Read the builtin modules and styles from DIR, which must exist and is laid out \
-             like the repository's assets/ (modules/, lib/ and styles/), and watch it. A user override \
+             like the repository's assets/ (modules/, lib/, styles/ and images/), and watch it. A user override \
              still wins and a file missing from DIR comes from the binary. Default: unset, \
              everything comes from the binary",
         )
@@ -506,6 +520,7 @@ fn command_of(matches: &ArgMatches) -> Result<Command, clap::Error> {
         (MODULE, EJECT) => Ok(Command::Eject(parse_module(leaf)?)),
         (STYLE, EJECT) => Ok(Command::Eject(parse_style(leaf)?)),
         (LIB, EJECT) => Ok(Command::Eject(parse_lib(leaf)?)),
+        (IMAGE, EJECT) => Ok(Command::Eject(parse_image(leaf)?)),
         (CONFIG_GROUP, EJECT) => Ok(Command::Eject(parse_config(leaf))),
         (CONFIG_GROUP, CHECK) => Ok(Command::Check(format_of(leaf))),
         (CONFIG_GROUP, migrate::NAME) => Ok(Command::Migrate(parse_migrate(leaf))),
@@ -535,6 +550,7 @@ fn inspect_of(group: &str, verb: &str, leaf: &ArgMatches) -> Option<Command> {
         (MODULE, LIST) => Inspect::ModuleList(format),
         (STYLE, LIST) => Inspect::StyleList(format),
         (LIB, LIST) => Inspect::LibList(format),
+        (IMAGE, LIST) => Inspect::ImageList(format),
         (CONFIG_GROUP, PATHS) => Inspect::ConfigPaths(format),
         _ => return None,
     };

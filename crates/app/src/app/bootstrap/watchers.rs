@@ -1,8 +1,10 @@
 //! The file watchers that reload module scripts, style sheets and images while the bar runs.
 
 use super::BootError;
+use super::coalesce::coalesced;
 use super::log_style_watch_failed;
 use crate::app::commands::{ChannelSystemSender, SystemCommand};
+use cranky_assets::image_dirs;
 use cranky_env::domain::AppEnvironment;
 use cranky_images::adapters::LoadingImageStore;
 use cranky_images::domain::source::ImageSrc;
@@ -11,7 +13,7 @@ use cranky_render::styling::adapters::late_watcher::LateWatcher;
 use cranky_render::styling::domain::StyleSheetName;
 use cranky_render::styling::ports::{StyleLoaderPort, StyleReloadSender};
 use notify::Watcher;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
@@ -42,16 +44,6 @@ impl ReloadTargets {
     }
 }
 
-/// The directories `embedded:` images are looked for in, the user's before the assets
-/// directory's.
-pub(super) fn image_dirs(app_env: &AppEnvironment) -> Vec<PathBuf> {
-    let user = app_env.config_dir().images_dir();
-    let assets = app_env
-        .assets_dir()
-        .map(cranky_env::domain::AssetsDir::images_dir);
-    std::iter::once(user).chain(assets).collect()
-}
-
 /// Watches the style sheets, the module scripts and the images, every change asking for a
 /// reload.
 ///
@@ -64,6 +56,7 @@ pub(super) fn start_file_watchers(
     targets: ReloadTargets,
 ) -> Result<FileWatchers, BootError> {
     let ReloadTargets { system_tx, images } = targets;
+    let system_tx = coalesced(system_tx);
     let images = watch_images(app_env, ReloadTargets::new(system_tx.clone(), images))
         .inspect_err(log_image_watch_failed)
         .ok();
@@ -242,15 +235,5 @@ mod tests {
         let commands = received(&mut system_rx);
         let expected = SystemCommand::ReloadImage("cog.svg".to_owned());
         assert!(commands.contains(&expected), "{commands:?}");
-    }
-
-    #[test]
-    fn test_the_users_images_come_before_the_assets_directory() {
-        let home = cranky_test_utils::TestHome::new("bootstrap-image-dirs");
-        let expected = vec![
-            home.config_dir().images_dir(),
-            home.assets_path().join("images"),
-        ];
-        assert_eq!(image_dirs(&home.assets_env()), expected);
     }
 }

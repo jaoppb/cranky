@@ -13,6 +13,11 @@ pub fn source(name: &str) -> Option<&'static [u8]> {
         .map(|(_, content)| *content)
 }
 
+/// The file names of every builtin image, in a fixed order.
+pub fn file_names() -> impl Iterator<Item = &'static str> {
+    IMAGES.iter().map(|(name, _)| *name)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -20,6 +25,7 @@ mod tests {
     #[test]
     fn test_every_listed_image_has_bytes_and_an_unknown_one_is_not_there() {
         assert!(IMAGES.iter().all(|(_, content)| !content.is_empty()));
+        assert!(file_names().all(|name| source(name).is_some()));
         assert_eq!(source("nope.svg"), None);
     }
 }

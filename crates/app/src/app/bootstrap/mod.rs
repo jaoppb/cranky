@@ -2,6 +2,7 @@
 //! application, and drives it until it exits.
 
 mod channels;
+mod coalesce;
 mod control;
 mod error;
 mod secondary;
@@ -38,7 +39,7 @@ use tracing::{error, info, info_span};
 use tracing_appender::non_blocking::WorkerGuard;
 use tracing_setup::init_tracing;
 pub(in crate::app) use tracing_setup::prepare_state_dir;
-use watchers::{ReloadTargets, image_dirs, start_file_watchers};
+use watchers::{ReloadTargets, start_file_watchers};
 
 /// The application the bar runs: the module registry, the tiny-skia canvas factory and the
 /// senders of the boot channels.
@@ -448,7 +449,9 @@ fn build_core(
     let (wayland_adapter, surface_manager) =
         WaylandAdapter::new(hub.clone(), channels.display_tx().clone(), app_env.clone())?;
     let wayland_adapter = wayland_adapter.with_ui_commands(channels.ui_tx().clone());
-    let images = LoadingImageStore::new(Arc::new(SystemFetcher::new(image_dirs(app_env))));
+    let images = LoadingImageStore::new(Arc::new(SystemFetcher::new(cranky_assets::image_dirs(
+        app_env,
+    ))));
     let (deps, state_channels, system_tx) = channels.into_app_parts(hub, Arc::new(surface_manager));
     let stats = Arc::clone(deps.handles().stats());
     let registry = Box::new(

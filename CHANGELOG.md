@@ -12,6 +12,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 - `font-weight` works: `normal`, `bold`, `1` to `1000`, `bolder` and `lighter`, inherited and through `var()`; a family without the asked weight draws its nearest one (#603).
 - `ui.image` loads SVG, from a file, an `https://` URL or the new `embedded:<name>` source. An SVG loads nothing outside itself and its text uses the system fonts (#469).
 - `ui.image({ src = "embedded:<name>" })` names a built-in image or a file of that name in the `images/` folder of the config directory, which wins and is reloaded when it changes (#469).
+- `cranky image list` and `cranky image eject` show and copy the images `embedded:` names (#469).
 
 ### Changed
 
@@ -19,6 +20,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 - Text that a sheet already declares `font-weight` on changes its look, since the property was ignored before. In the built-in modules the calendar's title, weekdays and current day, the systray tooltip's title and the titles of the metrics popup and the media card and popup are now bold. If your own sheets declare it, check them (#603).
 - A picture drawn at less than half its size is averaged down instead of sampled, so it looks smoother (#469).
 - SVG tray icons now draw their text and no longer read files they name (#469).
+- One save of a module, library, style sheet or image reloads once, about 100 ms later, instead of once per file event (#469).
 
 ## [0.22.0] - 2026-12-25
 

@@ -14,7 +14,7 @@ pub enum EjectError {
     /// Some names are not builtins.
     #[error("Unknown {kind} {}; valid names: {}", .unknown.join(", "), .valid.join(", "))]
     Unknown {
-        /// What the names were asked for: `module`, `style sheet` or `library`.
+        /// What the names were asked for: `module`, `style sheet`, `library` or `image`.
         kind: &'static str,
         /// The names that are not builtins.
         unknown: Vec<String>,
