@@ -1,8 +1,10 @@
 //! The notifications of the session, as the notification service publishes them, and what can be
 //! asked of it.
 //!
-//! The text of a notification is never written to a log.
+//! The text of a notification is never written to a log, so the `Debug` of the types that hold
+//! some prints its length only.
 use serde::{Deserialize, Serialize};
+use std::fmt;
 
 /// Whether Cranky is receiving the notifications of the session; `bool` in scripts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -85,7 +87,7 @@ pub enum Urgency {
 }
 
 /// Something the app offers to do about a notification.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 pub struct NotificationAction {
     key: String,
     label: String,
@@ -111,8 +113,18 @@ impl NotificationAction {
     }
 }
 
+impl fmt::Debug for NotificationAction {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("NotificationAction")
+            .field("key_bytes", &self.key.len())
+            .field("label_bytes", &self.label.len())
+            .finish_non_exhaustive()
+    }
+}
+
 /// One entry of the list.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 pub struct NotificationItem {
     id: u32,
     app: String,
@@ -242,6 +254,24 @@ impl NotificationItem {
     }
 }
 
+impl fmt::Debug for NotificationItem {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("NotificationItem")
+            .field("id", &self.id)
+            .field("urgency", &self.urgency)
+            .field("time", &self.time)
+            .field("toast", &self.toast)
+            .field("value", &self.value)
+            .field("count", &self.count)
+            .field("actions", &self.actions.len())
+            .field("app_bytes", &self.app.len())
+            .field("summary_bytes", &self.summary.len())
+            .field("body_bytes", &self.body.len())
+            .finish_non_exhaustive()
+    }
+}
+
 /// What `signals.notifications` holds; the default is unavailable and empty.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
 pub struct NotificationsState {
@@ -333,6 +363,19 @@ mod tests {
 
     fn to_json(value: &impl Serialize) -> Value {
         serde_json::to_value(value).unwrap()
+    }
+
+    #[test]
+    fn test_no_debug_output_prints_notification_text() {
+        let text = ("zapp".into(), "zsummary".into(), "zbody".into());
+        let action = NotificationAction::new("zkey".into(), "zlabel".into());
+        let item = NotificationItem::new(7, text, 0).with_actions(vec![action.clone()]);
+        let state = NotificationsState::new(Service::Available, vec![item.clone()]);
+        let printed = format!("{action:?} {item:?} {state:?}");
+        for secret in ["zapp", "zsummary", "zbody", "zkey", "zlabel"] {
+            assert!(!printed.contains(secret), "{secret} in {printed}");
+        }
+        assert!(printed.contains("id: 7"), "{printed}");
     }
 
     #[test]
