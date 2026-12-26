@@ -1,6 +1,6 @@
 //! The environment the app runs in, bundled once at startup.
 use super::{
-    AssetsDir, ConfigFile, CrankyConfigDir, HyprlandInstanceSignature, InstanceName,
+    AssetsDir, ConfigFile, CrankyConfigDir, HyprlandInstanceSignature, InstanceName, LogQueue,
     PulseEnvironment, RustLog, XdgRuntimeDir, XdgStateHome,
 };
 use std::path::PathBuf;
@@ -52,6 +52,7 @@ pub struct AppEnvironment {
     assets_dir: Option<AssetsDir>,
     instance: Option<InstanceName>,
     pulse: PulseEnvironment,
+    log_queue: LogQueue,
 }
 
 impl AppEnvironment {
@@ -70,6 +71,7 @@ impl AppEnvironment {
             assets_dir: None,
             instance: None,
             pulse: PulseEnvironment::empty(),
+            log_queue: LogQueue::standard(),
         }
     }
 
@@ -100,6 +102,19 @@ impl AppEnvironment {
     pub fn with_pulse(mut self, pulse: PulseEnvironment) -> Self {
         self.pulse = pulse;
         self
+    }
+
+    /// Sets the size of the queue the log file is written through, instead of the standard one.
+    #[must_use]
+    pub fn with_log_queue(mut self, log_queue: LogQueue) -> Self {
+        self.log_queue = log_queue;
+        self
+    }
+
+    /// The size of the queue the log file is written through.
+    #[must_use]
+    pub const fn log_queue(&self) -> &LogQueue {
+        &self.log_queue
     }
 
     /// Where a Pulse server and its cookie are looked for.
@@ -258,6 +273,13 @@ mod tests {
     fn test_instance_is_the_explicit_name_when_given() {
         let env = plain_env().with_instance(InstanceName::parse("dev").unwrap());
         assert_eq!(env.instance().as_str(), "dev");
+    }
+
+    #[test]
+    fn test_the_log_queue_is_the_standard_one_until_one_is_given() {
+        assert_eq!(plain_env().log_queue(), &LogQueue::standard());
+        let env = plain_env().with_log_queue(LogQueue::resolve(Some("8")));
+        assert_eq!(env.log_queue().lines(), 8);
     }
 
     #[test]
