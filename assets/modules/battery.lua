@@ -72,7 +72,7 @@ local function level_class(info)
 	elseif info.percentage <= critical then
 		return "critical"
 	elseif info.percentage <= low then
-		return "low"
+		return "warning"
 	end
 	return "normal"
 end

@@ -167,7 +167,7 @@ function render(monitor)
 			class = "container",
 			children = {
 				ui.flex({
-					class = "btn-play",
+					class = "button primary",
 					on_click = {
 						left = ui.action.mpris.play_pause(bus_name),
 						right = ui.action.call("toggle_popup"),
@@ -184,13 +184,13 @@ function render(monitor)
 	-- Player cycling: left arrow
 	if #player_list > 1 then
 		local prev_name = neighbour_player_name(key, -1)
-		table.insert(children, create_button("󰅁", ui.action.call("cycle_prev"), prev_name, "btn-cycle"))
+		table.insert(children, create_button("󰅁", ui.action.call("cycle_prev"), prev_name, "button"))
 	end
 
 	-- Prev Track button
 	table.insert(
 		children,
-		create_button("󰒮", ui.action.mpris.previous(bus_name), "Previous Track", "btn-prev")
+		create_button("󰒮", ui.action.mpris.previous(bus_name), "Previous Track", "button")
 	)
 
 	-- Play/Pause button
@@ -201,20 +201,20 @@ function render(monitor)
 			status_icon,
 			ui.action.mpris.play_pause(bus_name),
 			is_playing and "Pause" or "Play",
-			"btn-play"
+			"button primary"
 		)
 	)
 
 	-- Next Track button
 	table.insert(
 		children,
-		create_button("󰒭", ui.action.mpris.next(bus_name), "Next Track", "btn-next")
+		create_button("󰒭", ui.action.mpris.next(bus_name), "Next Track", "button")
 	)
 
 	-- Player cycling: right arrow
 	if #player_list > 1 then
 		local nxt = neighbour_player_name(key, 1)
-		table.insert(children, create_button("󰅂", ui.action.call("cycle_next"), nxt, "btn-cycle"))
+		table.insert(children, create_button("󰅂", ui.action.call("cycle_next"), nxt, "button"))
 	end
 
 	local max_width = 30

@@ -245,7 +245,7 @@ function render(monitor)
 	-- Header with navigation buttons and month/year title
 	local header_children = {
 		ui.text({
-			class = "nav-btn",
+			class = "chip nav",
 			text = "<",
 			on_click = ui.action.call("prev_month"),
 		}),
@@ -255,7 +255,7 @@ function render(monitor)
 			on_click = ui.action.call("reset_today"),
 		}),
 		ui.text({
-			class = "nav-btn",
+			class = "chip nav",
 			text = ">",
 			on_click = ui.action.call("next_month"),
 		}),
@@ -263,7 +263,7 @@ function render(monitor)
 	if size == "full" then
 		table.insert(
 			header_children,
-			ui.text({ class = "today-btn", text = "Today", on_click = ui.action.call("reset_today") })
+			ui.text({ class = "chip reset", text = "Today", on_click = ui.action.call("reset_today") })
 		)
 	end
 	local header_node = ui.flex({ class = "header", children = header_children })

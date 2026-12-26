@@ -41,7 +41,8 @@ fn the_shots_add_the_composed_the_state_and_the_tooltip_images() {
     };
 
     assert_eq!(count(shot::composed(&painter)), 5);
-    assert_eq!(count(shot::pointer(&painter)), 31);
+    assert_eq!(count(shot::pointer(&painter)), 27);
+    assert_eq!(count(shot::shared(&painter)), 7);
 }
 
 #[test]

@@ -172,7 +172,7 @@ fn button_of<'tree>(tree: &'tree VNode, class: &str) -> &'tree VNode {
 fn player_on(module: &dyn AnyModulePort, bar: &BarView, monitor: &str) -> String {
     let monitor = MonitorId::new(monitor);
     let tree = module.render(&RenderContext::new(&monitor, bar));
-    let control = left_click_control(button_of(&tree, "btn-play"));
+    let control = left_click_control(button_of(&tree, "primary"));
     assert_eq!(control.command(), MprisCommand::PlayPause);
     control.player().as_str().to_string()
 }
@@ -366,17 +366,25 @@ fn left_action(node: &VNode) -> Option<&UiAction> {
     node.on_click()?.get(PointerButton::Left)
 }
 
-/// What the two cycle buttons of `tree` call, in order.
+/// What the two cycle buttons of `tree`, its buttons that call the script, call, in order.
 fn cycle_calls(tree: &VNode) -> Vec<String> {
-    let cycles = tree
-        .children()
+    tree.children()
         .iter()
-        .filter(|node| format!("{:?}", node.class_names()).contains("btn-cycle"));
-    cycles
-        .map(|node| match left_action(node) {
-            Some(UiAction::ScriptCall(call)) => format!("{call:?}"),
-            other => panic!("a script call: {other:?}"),
+        .filter_map(|node| match left_action(node) {
+            Some(UiAction::ScriptCall(call)) => Some(format!("{call:?}")),
+            _ => None,
         })
+        .filter(|call| call.contains("cycle_"))
+        .collect()
+}
+
+/// The commands the buttons of `tree` send to a player, in order.
+fn transport_controls(tree: &VNode) -> Vec<MprisControl> {
+    tree.children()
+        .iter()
+        .filter(|node| format!("{:?}", node.class_names()).contains("button"))
+        .filter(|node| !matches!(left_action(node), Some(UiAction::ScriptCall(_))))
+        .map(left_click_control)
         .collect()
 }
 
@@ -386,19 +394,18 @@ fn cycle_calls(tree: &VNode) -> Vec<String> {
 fn test_the_horizontal_mpris_buttons_send_typed_controls_and_cycle_by_script_call() {
     let top = top_bar();
     let hub = hub_with_players(&["a", "b"], Some("a"));
-    let buttons = [
-        ("btn-prev", MprisCommand::Previous),
-        ("btn-play", MprisCommand::PlayPause),
-        ("btn-next", MprisCommand::Next),
+    let commands = [
+        MprisCommand::Previous,
+        MprisCommand::PlayPause,
+        MprisCommand::Next,
     ];
     for engine in ["lua", "rhai"] {
         let module = mpris_over(engine, &top, &hub);
         let tree = render_in_bar(module.as_ref(), &top);
-        for (class, command) in buttons {
-            let control = left_click_control(button_of(&tree, class));
-            let expected = MprisControl::new(PlayerName::new("org.a"), command);
-            assert_eq!(control, expected, "{engine} {class}");
-        }
+        let expected = commands.map(|command| MprisControl::new(PlayerName::new("org.a"), command));
+        assert_eq!(transport_controls(&tree), expected, "{engine}");
+        let primary = left_click_control(button_of(&tree, "primary"));
+        assert_eq!(primary.command(), MprisCommand::PlayPause, "{engine}");
         let cycles = cycle_calls(&tree);
         assert_eq!(cycles.len(), 2, "{engine}");
         assert!(cycles[0].contains("cycle_prev"), "{engine}: {cycles:?}");

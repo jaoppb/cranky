@@ -74,7 +74,7 @@ fn render(monitor) {
             }
             if img != () && type_of(img) == "map" {
                 item_children.push(ui.image(#{
-                    class: "icon",
+                    class: "picture",
                     data: img.data,
                     pixel_size: img.size
                 }));

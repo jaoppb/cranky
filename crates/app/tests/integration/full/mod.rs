@@ -247,7 +247,7 @@ async fn delivers_a_key_to_the_focused_client() -> Outcome {
 }
 
 /// The colour of the calendar's background, from `assets/styles/calendar.css`.
-const CALENDAR: Rgb = [0x1a, 0x1b, 0x26];
+const CALENDAR: Rgb = [0x0c, 0x0c, 0x0d];
 
 /// The width of the left bar the calendar opens from.
 const LEFT_BAR_WIDTH: u32 = 100;

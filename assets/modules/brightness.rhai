@@ -142,7 +142,7 @@ fn render(monitor) {
     let vertical = bar.orientation == "vertical";
     let children = [ui.text(#{ class: "icon", text: icons::brightness(sys, info.percent) })];
     if show_percentage && !vertical {
-        children.push(ui.text(#{ class: "label", text: percent_text(info.percent) }));
+        children.push(ui.text(#{ class: "value", text: percent_text(info.percent) }));
     }
 
     // A horizontal bar has `-` and `+` areas around the item; a vertical one is too narrow.

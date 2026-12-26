@@ -14,7 +14,7 @@
     background-color: var(--surface-hover);
 }
 
-.icon {
+.picture {
     width: var(--icon-size);
     height: var(--icon-size);
 }

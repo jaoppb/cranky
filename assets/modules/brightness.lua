@@ -138,7 +138,7 @@ function render(monitor)
 
 	local children = { ui.text({ class = "icon", text = icons.brightness(info.percent) }) }
 	if show_percentage and bar.orientation ~= "vertical" then
-		table.insert(children, ui.text({ class = "label", text = percent_text(info.percent) }))
+		table.insert(children, ui.text({ class = "value", text = percent_text(info.percent) }))
 	end
 
 	-- A horizontal bar has `-` and `+` areas around the item; a vertical one is too narrow.

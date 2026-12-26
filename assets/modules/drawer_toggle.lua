@@ -67,6 +67,6 @@ function render(monitor)
 	return ui.flex({
 		class = pressed and "toggle pressed" or "toggle",
 		on_click = { left = ui.action.bar("toggle", target) },
-		children = { ui.text({ class = pressed and "icon pressed" or "icon", text = first_character(icon) }) },
+		children = { ui.text({ class = pressed and "glyph pressed" or "glyph", text = first_character(icon) }) },
 	})
 end

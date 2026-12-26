@@ -151,7 +151,7 @@ local function process_rows(s)
 		children = {
 			title("Processes"),
 			ui.text({
-				class = "sort",
+				class = "chip",
 				text = by == "memory" and "by MEM" or "by CPU",
 				on_click = ui.action.call("toggle_sort"),
 			}),

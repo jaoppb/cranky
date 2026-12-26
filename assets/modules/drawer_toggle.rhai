@@ -52,6 +52,6 @@ fn render(monitor) {
     ui.flex(#{
         class: if pressed { "toggle pressed" } else { "toggle" },
         on_click: #{ left: ui.action.bar("toggle", target) },
-        children: [ui.text(#{ class: if pressed { "icon pressed" } else { "icon" }, text: first_character(icon) })]
+        children: [ui.text(#{ class: if pressed { "glyph pressed" } else { "glyph" }, text: first_character(icon) })]
     })
 }

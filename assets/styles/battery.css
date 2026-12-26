@@ -16,7 +16,7 @@ text {
     color: var(--ok);
 }
 
-.low {
+.warning {
     color: var(--warn);
 }
 

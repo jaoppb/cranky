@@ -84,7 +84,10 @@ fn extras(painter: &Painter) -> Outcome<Extras> {
         composed: shot::composed(painter)
             .into_iter()
             .collect::<Outcome<_>>()?,
-        pointer: shot::pointer(painter).into_iter().collect::<Outcome<_>>()?,
+        pointer: shot::pointer(painter)
+            .into_iter()
+            .chain(shot::shared(painter))
+            .collect::<Outcome<_>>()?,
     })
 }
 

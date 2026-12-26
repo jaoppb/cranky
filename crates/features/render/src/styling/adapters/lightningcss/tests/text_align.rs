@@ -117,9 +117,9 @@ fn classed(names: &str) -> ElementSelectors {
 fn calendar_header() -> VNode {
     VNode::new_flex(
         vec![
-            text("<", Some("nav-btn")),
+            text("<", Some("chip nav")),
             text("May 2026", Some("title")),
-            text(">", Some("nav-btn")),
+            text(">", Some("chip nav")),
         ],
         classed("header"),
         Interactions::default(),

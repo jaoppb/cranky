@@ -248,7 +248,7 @@ fn render(monitor) {
 
     let header_children = [
         ui.text(#{
-            class: "nav-btn",
+            class: "chip nav",
             text: "<",
             on_click: ui.action.script_call("prev_month")
         }),
@@ -258,14 +258,14 @@ fn render(monitor) {
             on_click: ui.action.script_call("reset_today")
         }),
         ui.text(#{
-            class: "nav-btn",
+            class: "chip nav",
             text: ">",
             on_click: ui.action.script_call("next_month")
         })
     ];
     if size == "full" {
         header_children.push(ui.text(#{
-            class: "today-btn",
+            class: "chip reset",
             text: "Today",
             on_click: ui.action.script_call("reset_today")
         }));

@@ -105,12 +105,12 @@ progress.critical {
     align-items: center;
 }
 
-.sort {
+.chip {
     color: var(--accent);
     font-size: var(--text-sm);
 }
 
-.sort:hover {
+.chip:hover {
     color: var(--fg);
 }
 

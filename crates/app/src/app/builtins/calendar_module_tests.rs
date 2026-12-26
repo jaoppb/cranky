@@ -61,7 +61,7 @@ fn test_every_class_the_calendar_emits_is_targeted_by_a_built_in_sheet() {
         refresh_time(module.as_mut(), 1_788_264_000);
         let mut classes = std::collections::BTreeSet::new();
         collect_classes(&render_on(module.as_ref(), "DP-1"), &mut classes);
-        assert!(classes.contains("nav-btn"), "{engine_name}: {classes:?}");
+        assert!(classes.contains("nav"), "{engine_name}: {classes:?}");
         assert!(!classes.contains("btn"), "{engine_name}: {classes:?}");
         for class in &classes {
             let selector = format!(".{class}");

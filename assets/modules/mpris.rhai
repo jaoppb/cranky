@@ -185,7 +185,7 @@ fn render(monitor) {
             class: "container",
             children: [
                 ui.flex(#{
-                    class: "btn-play",
+                    class: "button primary",
                     on_click: #{
                         left: ui.action.mpris.play_pause(bus_name),
                         right: ui.action.script_call("toggle_popup")
@@ -202,26 +202,26 @@ fn render(monitor) {
     // Player cycling: left arrow
     if player_list.len() > 1 {
         let prev_name = neighbour_player_name(player_map, player_list, selected, active_player, key, -1);
-        children.push(create_button(ui, "󰅁", ui.action.script_call("cycle_prev"), prev_name, "btn-cycle"));
+        children.push(create_button(ui, "󰅁", ui.action.script_call("cycle_prev"), prev_name, "button"));
     }
 
     // Prev Track button
-    children.push(create_button(ui, "󰒮", ui.action.mpris.previous(bus_name), "Previous Track", "btn-prev"));
+    children.push(create_button(ui, "󰒮", ui.action.mpris.previous(bus_name), "Previous Track", "button"));
 
     // Play/Pause button
     let status_icon = "󰐊";
     if is_playing { status_icon = "󰏤"; }
     let play_pause_ttip = "Play";
     if is_playing { play_pause_ttip = "Pause"; }
-    children.push(create_button(ui, status_icon, ui.action.mpris.play_pause(bus_name), play_pause_ttip, "btn-play"));
+    children.push(create_button(ui, status_icon, ui.action.mpris.play_pause(bus_name), play_pause_ttip, "button primary"));
 
     // Next Track button
-    children.push(create_button(ui, "󰒭", ui.action.mpris.next(bus_name), "Next Track", "btn-next"));
+    children.push(create_button(ui, "󰒭", ui.action.mpris.next(bus_name), "Next Track", "button"));
 
     // Player cycling: right arrow
     if player_list.len() > 1 {
         let nxt = neighbour_player_name(player_map, player_list, selected, active_player, key, 1);
-        children.push(create_button(ui, "󰅂", ui.action.script_call("cycle_next"), nxt, "btn-cycle"));
+        children.push(create_button(ui, "󰅂", ui.action.script_call("cycle_next"), nxt, "button"));
     }
 
     let max_width = 30;

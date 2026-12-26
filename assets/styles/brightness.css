@@ -34,7 +34,7 @@ text {
     font-size: var(--text-sm);
 }
 
-.value {
+.row .value {
     color: var(--fg);
     font-size: var(--text-sm);
 }

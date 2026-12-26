@@ -202,7 +202,7 @@ fn test_the_sheet_dims_a_muted_icon_and_label_with_the_muted_colour() {
         env!("CARGO_MANIFEST_DIR"),
         "/../../assets/styles/volume.css"
     ));
-    for class in ["icon", "label"] {
+    for class in ["icon", "value"] {
         // Forcing the muted colour changes nothing about a muted element: the sheet already
         // resolves to it.
         let forced = format!("{sheet} .{class}.muted {{ color: var(--muted); }}");

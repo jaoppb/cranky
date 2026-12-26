@@ -121,7 +121,7 @@ function render(monitor)
 	-- A vertical bar is too narrow for the percentage and the `-` and `+` areas.
 	if bar.orientation ~= "vertical" then
 		if show_percentage then
-			table.insert(children, ui.text({ class = class_of("label", info), text = percent_text(info.volume) }))
+			table.insert(children, ui.text({ class = class_of("value", info), text = percent_text(info.volume) }))
 		end
 		table.insert(children, 1, step_button("-", "step_down"))
 		table.insert(children, step_button("+", "step_up"))
