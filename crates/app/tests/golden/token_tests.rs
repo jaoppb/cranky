@@ -32,7 +32,7 @@ const OVERRIDES: [(&str, &str, &str, &str); 18] = [
     ("--border-width", "6px", "mpris_popup", "default"),
     ("--slider-track", "12px", "mpris_popup", "default"),
     ("--slider-handle", "20px", "mpris_popup", "default"),
-    ("--progress-size", "16px", "metrics", "default"),
+    ("--progress-size", "16px", "metrics_popup", "default"),
     ("--cover-size", "96px", "mpris_popup", "default"),
 ];
 

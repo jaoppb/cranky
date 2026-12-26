@@ -112,6 +112,32 @@ local function neighbour_player_name(key, step)
 	return get_player_display_name(stepped_bus_name(key, step))
 end
 
+-- What the tooltip says of the player `player` in `status`; only a pause gets a remark.
+local function status_line(status, player)
+	local fact = status .. " on " .. player .. "."
+	if status == "paused" then
+		return sys.format.remark(fact, "good.")
+	end
+	return fact
+end
+
+-- The tooltip of the track: its title, its artist and where it plays.
+local function track_tooltip(p, player)
+	local title = p.track_name or sys.format.remark("unknown track", "it did not say.")
+	local artist = p.artist
+	if not artist or artist == "" then
+		artist = "unknown artist"
+	end
+	return ui.flex({
+		class = "tooltip",
+		children = {
+			ui.text({ class = "title", text = title }),
+			ui.text({ class = "artist", text = artist }),
+			ui.text({ class = "status", text = status_line(p.status, player) }),
+		},
+	})
+end
+
 local function create_button(icon, action, tooltip_text, class_name)
 	local ttip = nil
 	if tooltip_text then
@@ -141,7 +167,7 @@ function render(monitor)
 		return ui.flex({ class = "container" })
 	end
 
-	local title = p.track_name or "Unknown"
+	local title = p.track_name or "unknown track"
 	local artist = p.artist or ""
 	local is_playing = (p.status == "playing")
 
@@ -150,15 +176,7 @@ function render(monitor)
 		display_text = artist .. " — " .. title
 	end
 
-	local info_tooltip = ui.flex({
-		class = "tooltip",
-		children = {
-			ui.text({ class = "title", text = "Title: " .. title }),
-			ui.text({ class = "artist", text = "Artist: " .. (artist ~= "" and artist or "Unknown") }),
-			ui.text({ class = "status", text = "Status: " .. p.status }),
-			ui.text({ class = "player", text = "Player: " .. (p.name or bus_name) }),
-		},
-	})
+	local info_tooltip = track_tooltip(p, p.name or bus_name)
 
 	-- A vertical bar has no room for the track: one play/pause icon, the track in its tooltip; a
 	-- right click opens the popup
@@ -184,13 +202,13 @@ function render(monitor)
 	-- Player cycling: left arrow
 	if #player_list > 1 then
 		local prev_name = neighbour_player_name(key, -1)
-		table.insert(children, create_button("󰅁", ui.action.call("cycle_prev"), prev_name, "button"))
+		table.insert(children, create_button("󰅁", ui.action.call("cycle_prev"), prev_name, "button cycle"))
 	end
 
 	-- Prev Track button
 	table.insert(
 		children,
-		create_button("󰒮", ui.action.mpris.previous(bus_name), "Previous Track", "button")
+		create_button("󰒮", ui.action.mpris.previous(bus_name), sys.format.remark("previous track.", "again."), "button")
 	)
 
 	-- Play/Pause button
@@ -200,7 +218,7 @@ function render(monitor)
 		create_button(
 			status_icon,
 			ui.action.mpris.play_pause(bus_name),
-			is_playing and "Pause" or "Play",
+			is_playing and sys.format.remark("pause.", "good.") or sys.format.remark("play.", "go on."),
 			"button primary"
 		)
 	)
@@ -208,13 +226,13 @@ function render(monitor)
 	-- Next Track button
 	table.insert(
 		children,
-		create_button("󰒭", ui.action.mpris.next(bus_name), "Next Track", "button")
+		create_button("󰒭", ui.action.mpris.next(bus_name), sys.format.remark("next track.", "this one too?"), "button")
 	)
 
 	-- Player cycling: right arrow
 	if #player_list > 1 then
 		local nxt = neighbour_player_name(key, 1)
-		table.insert(children, create_button("󰅂", ui.action.call("cycle_next"), nxt, "button"))
+		table.insert(children, create_button("󰅂", ui.action.call("cycle_next"), nxt, "button cycle"))
 	end
 
 	local max_width = 30
@@ -224,7 +242,7 @@ function render(monitor)
 	table.insert(
 		children,
 		ui.flex({
-			class = "track-info",
+			class = is_playing and "track-info" or "track-info paused",
 			on_click = ui.action.call("toggle_popup"),
 			tooltip = info_tooltip,
 			children = {

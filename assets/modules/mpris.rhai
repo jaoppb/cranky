@@ -106,6 +106,30 @@ fn neighbour_player_name(player_map, player_list, selected, active_player, key, 
     return get_player_display_name(player_map, bus);
 }
 
+// What the tooltip says of the player `player` in `status`; only a pause gets a remark.
+fn status_line(sys, status, player) {
+    let fact = status + " on " + player + ".";
+    if status == "paused" {
+        return sys.format.remark(fact, "good.");
+    }
+    fact
+}
+
+// The tooltip of the track: its title, its artist and where it plays. An empty `title` is one the
+// player did not give.
+fn track_tooltip(ui, sys, title, artist, status_text) {
+    let shown = if title == "" { sys.format.remark("unknown track", "it did not say.") } else { title };
+    let by = if artist == "" { "unknown artist" } else { artist };
+    ui.flex(#{
+        class: "tooltip",
+        children: [
+            ui.text(#{ class: "title", text: shown }),
+            ui.text(#{ class: "artist", text: by }),
+            ui.text(#{ class: "status", text: status_text })
+        ]
+    })
+}
+
 fn create_button(ui, icon, click_action, tooltip_text, class_name) {
     let ttip = ();
     if tooltip_text != () {
@@ -137,7 +161,7 @@ fn render(monitor) {
 
     let p = player_map[bus_name];
 
-    let title = "Unknown";
+    let title = "";
     if "track_name" in p {
         if p.track_name != () {
             title = p.track_name;
@@ -153,28 +177,19 @@ fn render(monitor) {
 
     let is_playing = (p.status == "playing");
 
-    let display_text = title;
+    let shown_title = if title == "" { "unknown track" } else { title };
+    let display_text = shown_title;
     if artist != "" {
-        display_text = artist + " — " + title;
+        display_text = artist + " — " + shown_title;
     }
-
-    let artist_disp = "Unknown";
-    if artist != "" { artist_disp = artist; }
 
     let player_disp = bus_name;
     if "name" in p {
         if p.name != () { player_disp = p.name; }
     }
 
-    let info_tooltip = ui.flex(#{
-        class: "tooltip",
-        children: [
-            ui.text(#{ class: "title", text: "Title: " + title }),
-            ui.text(#{ class: "artist", text: "Artist: " + artist_disp }),
-            ui.text(#{ class: "status", text: "Status: " + p.status }),
-            ui.text(#{ class: "player", text: "Player: " + player_disp })
-        ]
-    });
+    let status_text = status_line(sys, p.status, player_disp);
+    let info_tooltip = track_tooltip(ui, sys, title, artist, status_text);
 
     // A vertical bar has no room for the track: one play/pause icon, the track in its tooltip; a
     // right click opens the popup
@@ -202,26 +217,29 @@ fn render(monitor) {
     // Player cycling: left arrow
     if player_list.len() > 1 {
         let prev_name = neighbour_player_name(player_map, player_list, selected, active_player, key, -1);
-        children.push(create_button(ui, "󰅁", ui.action.script_call("cycle_prev"), prev_name, "button"));
+        children.push(create_button(ui, "󰅁", ui.action.script_call("cycle_prev"), prev_name, "button cycle"));
     }
 
     // Prev Track button
-    children.push(create_button(ui, "󰒮", ui.action.mpris.previous(bus_name), "Previous Track", "button"));
+    children.push(create_button(ui, "󰒮", ui.action.mpris.previous(bus_name), sys.format.remark("previous track.", "again."), "button"));
 
     // Play/Pause button
     let status_icon = "󰐊";
     if is_playing { status_icon = "󰏤"; }
-    let play_pause_ttip = "Play";
-    if is_playing { play_pause_ttip = "Pause"; }
+    let play_pause_ttip = if is_playing {
+        sys.format.remark("pause.", "good.")
+    } else {
+        sys.format.remark("play.", "go on.")
+    };
     children.push(create_button(ui, status_icon, ui.action.mpris.play_pause(bus_name), play_pause_ttip, "button primary"));
 
     // Next Track button
-    children.push(create_button(ui, "󰒭", ui.action.mpris.next(bus_name), "Next Track", "button"));
+    children.push(create_button(ui, "󰒭", ui.action.mpris.next(bus_name), sys.format.remark("next track.", "this one too?"), "button"));
 
     // Player cycling: right arrow
     if player_list.len() > 1 {
         let nxt = neighbour_player_name(player_map, player_list, selected, active_player, key, 1);
-        children.push(create_button(ui, "󰅂", ui.action.script_call("cycle_next"), nxt, "button"));
+        children.push(create_button(ui, "󰅂", ui.action.script_call("cycle_next"), nxt, "button cycle"));
     }
 
     let max_width = 30;
@@ -229,7 +247,7 @@ fn render(monitor) {
 
     // Track info
     children.push(ui.flex(#{
-        class: "track-info",
+        class: if is_playing { "track-info" } else { "track-info paused" },
         on_click: ui.action.script_call("toggle_popup"),
         tooltip: info_tooltip,
         children: [
