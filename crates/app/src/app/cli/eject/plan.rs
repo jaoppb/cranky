@@ -11,7 +11,7 @@ use std::path::PathBuf;
 #[derive(Debug)]
 pub(super) struct File {
     path: PathBuf,
-    text: String,
+    contents: Vec<u8>,
 }
 
 impl File {
@@ -27,13 +27,13 @@ impl File {
         if let Some(parent) = self.path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        std::fs::write(&self.path, &self.text)
+        std::fs::write(&self.path, &self.contents)
     }
 
-    fn new(path: PathBuf, text: &str) -> Self {
+    fn new(path: PathBuf, contents: impl Into<Vec<u8>>) -> Self {
         Self {
             path,
-            text: text.to_owned(),
+            contents: contents.into(),
         }
     }
 
@@ -62,6 +62,10 @@ pub(super) fn build(env: &AppEnvironment, eject: &Eject) -> Result<Vec<File>, Ej
             engine,
             overwrite,
         } => (libraries(env, selection, *engine)?, *overwrite),
+        Eject::Image {
+            selection,
+            overwrite,
+        } => (images(env, selection)?, *overwrite),
         Eject::Config { overwrite } => (vec![default_config(env)], *overwrite),
     };
     refuse_existing(files, overwrite)
@@ -111,6 +115,19 @@ fn library(env: &AppEnvironment, name: &str, extension: &str) -> Result<File, Ej
         .ok_or_else(|| EjectError::Unreadable(file.clone()))?;
     let path = env.config_dir().lib_dir().join(file);
     Ok(File::new(path, asset.source()))
+}
+
+/// The images of `selection`.
+fn images(env: &AppEnvironment, selection: &Selection) -> Result<Vec<File>, EjectError> {
+    let valid = assets::builtin_image_names(env);
+    names(selection, valid, "image")?
+        .into_iter()
+        .map(|name| {
+            let bytes = assets::builtin_image(env, &name)
+                .ok_or_else(|| EjectError::Unreadable(name.clone()))?;
+            Ok(File::new(env.config_dir().images_dir().join(name), bytes))
+        })
+        .collect()
 }
 
 /// The style sheets of `selection`.

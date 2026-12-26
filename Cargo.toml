@@ -64,7 +64,7 @@ notify = "8.2"
 ddc = "0.2"
 ddc-i2c = { version = "0.2", features = ["with-linux"] }
 freedesktop-icons = "0.4"
-# The decoders systray icon files load (#81): the common web and icon formats.
+# The decoders systray icon files and ui.image load (#81): the common web and icon formats.
 # SVG goes through resvg. avif stays out: its encoder brings the
 # unmaintained paste (RUSTSEC-2024-0436).
 image = { version = "0.25", default-features = false, features = [

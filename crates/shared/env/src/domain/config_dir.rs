@@ -68,6 +68,12 @@ impl CrankyConfigDir {
         self.path.join("lib")
     }
 
+    /// Where the user's images are, `images/` in the config directory.
+    #[must_use]
+    pub fn images_dir(&self) -> PathBuf {
+        self.path.join("images")
+    }
+
     /// Where the user's style sheets are, `styles/` in the config directory.
     #[must_use]
     pub fn styles_dir(&self) -> PathBuf {

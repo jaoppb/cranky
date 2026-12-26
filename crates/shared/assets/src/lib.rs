@@ -6,9 +6,11 @@
 //! resolve through [`module_scripts`], [`library`] and [`stylesheet`], so they agree on which
 //! copy is in use.
 
+mod images;
 mod listing;
 mod resolve;
 
+pub use images::{builtin_image, builtin_image_names, image_dirs, image_names, image_origin};
 pub use listing::{
     builtin_library_names, builtin_module_names, builtin_style_names, library_names, module_names,
     style_names,

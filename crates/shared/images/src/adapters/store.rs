@@ -38,6 +38,13 @@ impl LoadingImageStore {
             }),
         }
     }
+
+    /// Drops what the store has for `src`, so the next lookup reads it again.
+    pub fn forget(&self, src: &ImageSrc) {
+        if let Some(mut cache) = self.inner.cache() {
+            cache.forget(src);
+        }
+    }
 }
 
 impl std::fmt::Debug for LoadingImageStore {
@@ -172,6 +179,24 @@ mod tests {
             assert!(matches!(store.lookup(&src()), Lookup::Ready(_)));
             assert_eq!(fetcher.calls(), 1);
             assert_eq!(store.status(&src()), Status::Ready);
+        });
+    }
+
+    #[test]
+    fn a_forgotten_source_is_read_again() {
+        block_on(async {
+            let fetcher = FakeFetcher::new(Some(png()));
+            let store = LoadingImageStore::new(fetcher.clone());
+            let mut settled = store.settled();
+            store.lookup(&src());
+            settled.changed().await.unwrap();
+
+            store.forget(&src());
+
+            assert_eq!(store.status(&src()), Status::Absent);
+            assert_eq!(store.lookup(&src()), Lookup::Pending);
+            settled.changed().await.unwrap();
+            assert_eq!(fetcher.calls(), 2);
         });
     }
 

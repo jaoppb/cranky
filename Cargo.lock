@@ -858,9 +858,11 @@ dependencies = [
 name = "cranky-images"
 version = "0.22.0"
 dependencies = [
+ "cranky-embedded",
  "cranky-primitives",
  "cranky-test-utils",
  "image",
+ "resvg",
  "rustls",
  "serde",
  "thiserror 2.0.21",
@@ -990,13 +992,12 @@ dependencies = [
  "async-trait",
  "cranky-config",
  "cranky-events",
+ "cranky-images",
  "cranky-primitives",
  "cranky-test-utils",
  "freedesktop-icons",
  "image",
- "resvg",
  "thiserror 2.0.21",
- "tiny-skia",
  "tokio",
  "tokio-stream",
  "tracing",

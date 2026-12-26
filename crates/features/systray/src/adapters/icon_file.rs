@@ -1,9 +1,8 @@
 //! Icon decoding into RGBA: SVG rasterised, other formats decoded and resized.
 
+use cranky_images::adapters::rasterize_square;
 use cranky_primitives::numeric::f32_to_u32;
-use resvg::usvg;
 use std::path::Path;
-use tiny_skia::Transform;
 
 #[must_use]
 pub(super) fn load_icon_rgba(
@@ -37,70 +36,12 @@ fn is_svg(path: &Path) -> bool {
         .is_some_and(|extension| extension.eq_ignore_ascii_case("svg"))
 }
 
-/// Rasterises the SVG at `path` into a `target`-pixel square as straight RGBA.
+/// Rasterises the SVG at `path` into a `target`-pixel square as straight RGBA, by the rules of
+/// the image store: nothing the document names is read, and text takes the system fonts.
 fn rasterize_svg(path: &Path, target: u32) -> Option<(u32, u32, Vec<u8>)> {
     let svg_data = std::fs::read(path).ok()?;
-    let tree = usvg::Tree::from_data(&svg_data, &usvg::Options::default()).ok()?;
-    let pixmap = render_fitted(&tree, target)?;
-    Some((target, target, unpremultiplied_rgba(pixmap.data())))
-}
-
-/// Renders `tree` scaled to fit a `target`-pixel square, centred in it.
-fn render_fitted(tree: &usvg::Tree, target: u32) -> Option<tiny_skia::Pixmap> {
-    let tree_size = tree.size();
-    let target_f32 = f32::from(u16::try_from(target).unwrap_or(u16::MAX));
-    let horizontal_scale = target_f32 / tree_size.width();
-    let vertical_scale = target_f32 / tree_size.height();
-    let fit_scale = horizontal_scale.min(vertical_scale).max(0.001);
-    let render_w = tree_size.width() * fit_scale;
-    let render_h = tree_size.height() * fit_scale;
-    let dx = (target_f32 - render_w) / 2.0;
-    let dy = (target_f32 - render_h) / 2.0;
-
-    let mut pixmap = tiny_skia::Pixmap::new(target, target)?;
-    let transform = Transform::from_scale(fit_scale, fit_scale).post_translate(dx, dy);
-    let mut pixmap_mut = pixmap.as_mut();
-    resvg::render(tree, transform, &mut pixmap_mut);
-    Some(pixmap)
-}
-
-/// The premultiplied RGBA `data` as straight RGBA.
-fn unpremultiplied_rgba(data: &[u8]) -> Vec<u8> {
-    let mut colors = Vec::with_capacity(data.len());
-    for &[
-        premultiplied_red,
-        premultiplied_green,
-        premultiplied_blue,
-        alpha,
-    ] in data.as_chunks::<4>().0
-    {
-        let (red, green, blue) = if alpha == 0 {
-            (0, 0, 0)
-        } else {
-            (
-                unpremultiply(premultiplied_red, alpha),
-                unpremultiply(premultiplied_green, alpha),
-                unpremultiply(premultiplied_blue, alpha),
-            )
-        };
-        colors.push(red);
-        colors.push(green);
-        colors.push(blue);
-        colors.push(alpha);
-    }
-    colors
-}
-
-/// The straight value of `channel`, premultiplied by a non-zero `alpha`, rounded to nearest.
-fn unpremultiply(channel: u8, alpha: u8) -> u8 {
-    let c_u16 = u16::from(channel);
-    let a_u16 = u16::from(alpha);
-    let val = c_u16
-        .saturating_mul(255)
-        .saturating_add(a_u16 / 2)
-        .checked_div(a_u16)
-        .unwrap_or(0);
-    u8::try_from(val.min(255)).unwrap_or(255)
+    let picture = rasterize_square(&svg_data, target).ok()?;
+    Some((target, target, picture.data().as_slice().to_vec()))
 }
 
 /// Decodes the bitmap at `path` and resizes it to a `target`-pixel square as RGBA.

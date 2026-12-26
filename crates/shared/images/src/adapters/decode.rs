@@ -1,3 +1,4 @@
+use super::svg;
 use crate::domain::cache::MAX_SIDE;
 use crate::domain::errors::ImageError;
 use crate::domain::picture::Picture;
@@ -10,8 +11,16 @@ use std::io::Cursor;
 /// decompression bomb.
 const MAX_ALLOC: u64 = 256 * 1024 * 1024;
 
-/// The picture `bytes` hold, as straight RGBA with its longer side at most [`MAX_SIDE`].
+/// The picture `bytes` hold, as straight RGBA with its longer side at most [`MAX_SIDE`]; an SVG
+/// document is drawn with its longer side exactly that long.
 pub(super) fn decode(bytes: &[u8]) -> Result<Picture, ImageError> {
+    if svg::is_markup(bytes) {
+        return svg::rasterize(bytes);
+    }
+    decode_bitmap(bytes)
+}
+
+fn decode_bitmap(bytes: &[u8]) -> Result<Picture, ImageError> {
     let mut reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
         .map_err(|error| ImageError::Decode(error.to_string()))?;
@@ -70,6 +79,12 @@ mod tests {
         let picture = decode(&encoded(1024, 256, ImageFormat::Png)).unwrap();
         assert_eq!(picture.size(), Size::new(512, 128));
         assert_eq!(picture.data().len(), 512 * 128 * 4);
+    }
+
+    #[test]
+    fn markup_is_drawn_as_svg_whatever_the_source_is_called() {
+        let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>"#;
+        assert_eq!(decode(svg).unwrap().size(), Size::new(512, 512));
     }
 
     #[test]

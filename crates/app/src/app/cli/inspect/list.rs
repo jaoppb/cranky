@@ -1,9 +1,9 @@
-//! `module list`, `style list` and `lib list`.
+//! `module list`, `style list`, `lib list` and `image list`.
 
 use super::Format;
 use crate::app::builtins::{BuiltinModules, script_order};
 use cranky_assets as assets;
-use cranky_assets::{Asset, AssetOrigin};
+use cranky_assets::AssetOrigin;
 use cranky_canvas::adapters::font::CosmicFontValidatorAdapter;
 use cranky_config::adapters::ConfigAdapter;
 use cranky_config::domain::{Config, EngineSelection, ResolutionConfig};
@@ -12,7 +12,7 @@ use cranky_primitives::ModuleName;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
-/// One module, library or style sheet and the copy that wins.
+/// One module, library, style sheet or image and the copy that wins.
 struct Entry {
     name: String,
     engine: Option<String>,
@@ -21,8 +21,8 @@ struct Entry {
 }
 
 impl Entry {
-    fn new(name: String, engine: Option<&str>, asset: &Asset) -> Self {
-        let origin = match asset.origin() {
+    fn new(name: String, engine: Option<&str>, place: &AssetOrigin) -> Self {
+        let origin = match place {
             AssetOrigin::User(_) => "user",
             AssetOrigin::AssetsDir(_) => "assets_dir",
             AssetOrigin::Embedded => "embedded",
@@ -31,7 +31,7 @@ impl Entry {
             name,
             engine: engine.map(str::to_owned),
             origin,
-            path: asset.origin().path().map(Path::to_path_buf),
+            path: place.path().map(Path::to_path_buf),
         }
     }
 
@@ -98,7 +98,7 @@ fn module_entry(env: &AppEnvironment, config: &Config, name: &str) -> Option<Ent
     Some(Entry::new(
         name.to_owned(),
         Some(script.extension()),
-        script.asset(),
+        script.asset().origin(),
     ))
 }
 
@@ -123,7 +123,7 @@ fn library_entries(env: &AppEnvironment, name: &str, extensions: &[&str]) -> Vec
         .iter()
         .filter_map(|extension| {
             let asset = assets::library(env, name, extension)?;
-            Some(Entry::new(name.to_owned(), Some(extension), &asset))
+            Some(Entry::new(name.to_owned(), Some(extension), asset.origin()))
         })
         .collect()
 }
@@ -132,10 +132,24 @@ fn library_entries(env: &AppEnvironment, name: &str, extensions: &[&str]) -> Vec
 pub(super) fn styles(env: &AppEnvironment, format: Format) -> String {
     let entries = assets::style_names(env).into_iter().filter_map(|name| {
         let asset = assets::stylesheet(env, &name)?;
-        Some(Entry::new(name, None, &asset))
+        Some(Entry::new(name, None, asset.origin()))
     });
     let layout = Layout {
         key: "styles",
+        header: &["NAME", "ORIGIN", "PATH"],
+        resolution: None,
+    };
+    render(&entries.collect::<Vec<_>>(), &layout, format)
+}
+
+/// Every image `embedded:<name>` can name and the copy the bar shows, as `format` says.
+pub(super) fn images(env: &AppEnvironment, format: Format) -> String {
+    let entries = assets::image_names(env).into_iter().filter_map(|name| {
+        let origin = assets::image_origin(env, &name)?;
+        Some(Entry::new(name, None, &origin))
+    });
+    let layout = Layout {
+        key: "images",
         header: &["NAME", "ORIGIN", "PATH"],
         resolution: None,
     };

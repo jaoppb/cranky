@@ -322,3 +322,21 @@ fn test_handle_config_changed_keeps_the_modules_when_the_registry_fails_to_load(
         "ERROR cranky::app::state: Failed to reload registry on config change: Module not found: panel\n"
     ));
 }
+
+/// A changed image reloads every module, since any of them may be showing it.
+#[test]
+fn test_a_changed_image_reloads_every_module() {
+    let outcome = cranky_test_utils::block_on(async {
+        let registry = bar_and_clock();
+        let calls = registry.calls.clone();
+        let mut app = harness(Config::default(), registry).app;
+        drain(&calls);
+        let deps = app.deps.clone();
+        let command = SystemCommand::ReloadImage("cog.svg".to_owned());
+        (app.apply_system_command(command, &deps), drain(&calls))
+    });
+    let (due, mut reloads) = outcome;
+    reloads.sort();
+    assert!(due);
+    assert_eq!(reloads, ["reload bar", "reload clock"]);
+}

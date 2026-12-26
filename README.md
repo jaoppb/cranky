@@ -236,6 +236,7 @@ To change a builtin, copy it into your config directory and edit the copy; the b
 | `cranky module eject <name>…` | The module script into `modules/`. `--with-style` also writes the style sheet of the same name into `styles/`, `--engine lua\|rhai` picks the flavour (default `lua`), and `--all` ejects every builtin module. |
 | `cranky style eject <name>…` | The style sheet into `styles/`; `--all` ejects every builtin one, `base` included. |
 | `cranky lib eject <name>…` | The script library into `lib/`; `--engine lua\|rhai` picks the flavour (default `lua`) and `--all` ejects every builtin one. |
+| `cranky image eject <name>…` | The image into `images/`, where it replaces the builtin that `ui.image` names `embedded:<name>`; `--all` ejects every builtin one (none yet). `cranky image list` shows which copy each name uses. |
 | `cranky config eject` | The default `config.toml`, to the file `--config` or the config directory names. |
 
 For example, `cranky module eject clock --with-style` writes `modules/clock.lua` and `styles/clock.css`. The copy is the builtin the bar would run without your override: from `--assets-dir` when given, else from the binary. An existing file is never overwritten unless you pass `--force`, and a refusal or an unknown name (the error lists the valid ones) exits 1 without writing anything.

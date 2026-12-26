@@ -1,8 +1,8 @@
 //! The read-only commands that show what the bar would load: `module list`, `style list`,
-//! `lib list` and `config paths`. They read the files and the environment, never start Wayland or D-Bus, and
+//! `lib list`, `image list` and `config paths`. They read the files and the environment, never start Wayland or D-Bus, and
 //! return their output as text, which the caller writes to stdout.
 //!
-//! Which copy of a module, library or style sheet is in use comes from [`cranky_assets`], the
+//! Which copy of a module, library, style sheet or image is in use comes from [`cranky_assets`], the
 //! code the loaders run, so the lists cannot disagree with the bar.
 
 mod list;
@@ -31,6 +31,8 @@ pub(in crate::app) enum Inspect {
     StyleList(Format),
     /// `cranky lib list`.
     LibList(Format),
+    /// `cranky image list`.
+    ImageList(Format),
     /// `cranky config paths`.
     ConfigPaths(Format),
 }
@@ -77,6 +79,7 @@ pub(super) fn render(cli: &Cli, env: AppEnvironment, inspect: Inspect) -> Result
         Inspect::ModuleList(format) => list::modules(&env, format),
         Inspect::StyleList(format) => list::styles(&env, format),
         Inspect::LibList(format) => list::libraries(&env, format),
+        Inspect::ImageList(format) => list::images(&env, format),
         Inspect::ConfigPaths(format) => paths::render(&env, &cli.path_origins()?, format),
     })
 }

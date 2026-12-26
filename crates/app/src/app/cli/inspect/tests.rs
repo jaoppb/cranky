@@ -451,3 +451,27 @@ fn test_lib_list_has_one_row_per_library_and_engine_with_the_copy_that_wins() {
     let header: Vec<&str> = table.lines().next().unwrap().split_whitespace().collect();
     assert_eq!(header, ["NAME", "ENGINE", "ORIGIN", "PATH"]);
 }
+
+#[test]
+fn test_the_image_list_reports_which_copy_each_name_comes_from() {
+    let home = TestHome::new("inspect-images");
+    let user = home.config_dir().images_dir();
+    let assets = home.assets_path().join("images");
+    write(&assets.join("cog.svg"), "<svg/>");
+    write(&assets.join("gear.svg"), "<svg/>");
+    write(&user.join("cog.svg"), "<svg/>");
+    let dir = home.assets_path().to_str().unwrap().to_owned();
+
+    let document = json(
+        &home,
+        &["--assets-dir", &dir, "image", "list", "--json"],
+        Inspect::ImageList(Format::Json),
+    );
+
+    assert_eq!(document["images"].as_array().unwrap().len(), 2);
+    assert_eq!(entry(&document, "images", "cog.svg")["origin"], "user");
+    assert_eq!(
+        entry(&document, "images", "gear.svg")["origin"],
+        "assets_dir"
+    );
+}

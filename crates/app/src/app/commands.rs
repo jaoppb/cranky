@@ -7,6 +7,7 @@ pub(super) enum SystemCommand {
     ReloadStyle(StyleSheetName),
     /// The library of this name changed, so the modules that import it reload.
     LibraryChanged(String),
+    ReloadImage(String),
 }
 
 pub(super) trait SystemCommandSender: Send + Sync {

@@ -17,14 +17,13 @@ workspace = true
 
 [dependencies]
 cranky-events = { path = "../../shared/events" }
+cranky-images = { path = "../../shared/images" }
 cranky-primitives = { path = "../../shared/primitives" }
 tokio.workspace = true
 thiserror.workspace = true
-tiny-skia.workspace = true
 zbus.workspace = true
 freedesktop-icons.workspace = true
 image.workspace = true
-resvg.workspace = true
 tracing.workspace = true
 async-trait.workspace = true
 tokio-stream.workspace = true

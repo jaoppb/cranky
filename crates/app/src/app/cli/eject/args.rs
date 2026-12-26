@@ -48,6 +48,11 @@ pub(in crate::app::cli) fn style_command() -> ClapCommand {
     )
 }
 
+/// `image eject <name>... | --all [--force]`.
+pub(in crate::app::cli) fn image_command() -> ClapCommand {
+    selecting("Copies builtin images into the config directory", "image")
+}
+
 /// `config eject [--force]`.
 pub(in crate::app::cli) fn config_command() -> ClapCommand {
     ClapCommand::new(EJECT)
@@ -129,6 +134,14 @@ pub(in crate::app::cli) fn parse_lib(leaf: &ArgMatches) -> Result<Eject, clap::E
     Ok(Eject::Lib {
         selection: selection(leaf)?,
         engine: engine(leaf)?,
+        overwrite: overwrite(leaf),
+    })
+}
+
+/// The `image eject` command `leaf` names.
+pub(in crate::app::cli) fn parse_image(leaf: &ArgMatches) -> Result<Eject, clap::Error> {
+    Ok(Eject::Image {
+        selection: selection(leaf)?,
         overwrite: overwrite(leaf),
     })
 }

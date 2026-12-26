@@ -80,6 +80,11 @@ impl Cache {
         self.insert(src, State::Failed { since: now });
     }
 
+    /// Drops `src`, whatever became of it.
+    pub(crate) fn forget(&mut self, src: &ImageSrc) {
+        self.entries.remove(src);
+    }
+
     /// How many sources the cache holds.
     pub(crate) fn len(&self) -> usize {
         self.entries.len()

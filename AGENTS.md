@@ -116,7 +116,7 @@ CSS files in `assets/styles/`, embedded like modules and resolved per module —
 
 ### Hot reload
 
-`notify` watchers on the config file, the config directory's `modules/`, `lib/` and `styles/` push `SystemCommand::ReloadModule` / `LibraryChanged` / `ReloadStyle` into `CrankyApp`'s system channel, which rebuilds the affected modules in place. Editing a module script or CSS file requires no restart.
+`notify` watchers on the config file, the config directory's `modules/`, `lib/`, `styles/` and `images/` push `SystemCommand::ReloadModule` / `LibraryChanged` / `ReloadStyle` / `ReloadImage` into `CrankyApp`'s system channel, which rebuilds the affected modules in place. Editing a module script, CSS file or image requires no restart.
 
 ## Testing
 

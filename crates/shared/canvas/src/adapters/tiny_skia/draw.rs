@@ -1,6 +1,7 @@
 //! Drawing on the tiny-skia canvas: rounded rectangles with their borders, text runs and images.
 use super::canvas::{FontCache, TinySkiaCosmicCanvas};
 use super::glyph::{PlacedGlyph, ShapingFont};
+use super::halve::halve_towards;
 use super::paint::get_paint;
 use super::physical_box::PhysicalBox;
 use crate::ports::draw::{BorderStroke, ImagePlacement, RgbaImage, RoundedRect};
@@ -141,16 +142,22 @@ impl TinySkiaCosmicCanvas<'_> {
         let Some(pixmap) = &mut self.pixmap else {
             return;
         };
-        let width = image.size().width();
-        let height = image.size().height();
-        let bgra_premul = premultiplied_bgra(image.data());
+        let area = placement.area();
+        let target = (
+            scaled_length(area.width(), scale),
+            scaled_length(area.height(), scale),
+        );
+        let (bgra_premul, size) =
+            halve_towards(premultiplied_bgra(image.data()), image.size(), target);
 
-        if let Some(image_pixmap) = tiny_skia::PixmapRef::from_bytes(&bgra_premul, width, height) {
+        if let Some(image_pixmap) =
+            tiny_skia::PixmapRef::from_bytes(&bgra_premul, size.width(), size.height())
+        {
             let paint = tiny_skia::PixmapPaint {
                 quality: tiny_skia::FilterQuality::Bilinear,
                 ..tiny_skia::PixmapPaint::default()
             };
-            let transform = image_transform(placement.area(), image.size(), scale);
+            let transform = image_transform(area, size, scale);
             let mask = clip_mask(&placement, scale, (pixmap.width(), pixmap.height()));
             pixmap.draw_pixmap(0, 0, image_pixmap, &paint, transform, mask.as_ref());
         }

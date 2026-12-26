@@ -3,25 +3,41 @@ use super::fetch_https::{build_agent, get};
 use crate::domain::errors::ImageError;
 use crate::domain::source::Location;
 use crate::ports::ImageFetchPort;
+use std::io::ErrorKind;
+use std::path::PathBuf;
 
-/// Reads files from disk and pictures over https.
+/// The bytes the binary carries for an `embedded:` name.
+type Builtin = fn(&str) -> Option<&'static [u8]>;
+
+/// Reads files from disk, pictures over https and `embedded:` images.
 pub struct SystemFetcher {
     agent: ureq::Agent,
+    directories: Vec<PathBuf>,
+    builtin: Builtin,
 }
 
 impl SystemFetcher {
-    /// A fetcher with its https agent built.
+    /// A fetcher that looks for an `embedded:` image in `directories`, the first that has the
+    /// file winning, and then in the binary.
     #[must_use]
-    pub fn new() -> Self {
+    pub fn new(directories: Vec<PathBuf>) -> Self {
         Self {
             agent: build_agent(),
+            directories,
+            builtin: cranky_embedded::images::source,
         }
     }
-}
 
-impl Default for SystemFetcher {
-    fn default() -> Self {
-        Self::new()
+    fn embedded(&self, name: &str) -> Result<Vec<u8>, ImageError> {
+        for directory in &self.directories {
+            match read_file(&directory.join(name)) {
+                Err(ImageError::Read { source, .. }) if source.kind() == ErrorKind::NotFound => (),
+                found => return found,
+            }
+        }
+        (self.builtin)(name)
+            .map(<[u8]>::to_vec)
+            .ok_or_else(|| ImageError::NoSuchImage(name.to_owned()))
     }
 }
 
@@ -38,6 +54,7 @@ impl ImageFetchPort for SystemFetcher {
         match location {
             Location::File(path) => read_file(path),
             Location::Https(url) => get(&self.agent, url),
+            Location::Embedded(name) => self.embedded(name),
         }
     }
 }
@@ -48,10 +65,52 @@ mod tests {
 
     #[test]
     fn building_the_fetcher_does_not_panic_and_it_fetches_files() {
-        let fetcher = SystemFetcher::new();
+        let fetcher = SystemFetcher::new(Vec::new());
         let missing = Location::File("/nonexistent/cranky/a.png".into());
         assert!(matches!(
             fetcher.fetch(&missing),
+            Err(ImageError::Read { .. })
+        ));
+    }
+
+    fn builtin_cog(name: &str) -> Option<&'static [u8]> {
+        (name == "cog.svg").then_some(b"builtin")
+    }
+
+    /// The user's file wins over the binary's copy, directory by directory, and a name nobody
+    /// has is an error of its own.
+    #[test]
+    fn an_embedded_image_comes_from_the_first_place_that_has_it() {
+        let home = cranky_test_utils::TestHome::new("images-embedded");
+        let first = home.path().join("first");
+        let second = home.path().join("second");
+        std::fs::create_dir_all(&first).unwrap();
+        std::fs::create_dir_all(&second).unwrap();
+        let mut fetcher = SystemFetcher::new(vec![first.clone(), second.clone()]);
+        fetcher.builtin = builtin_cog;
+        let cog = |fetcher: &SystemFetcher| fetcher.fetch(&Location::Embedded("cog.svg".into()));
+
+        assert_eq!(cog(&fetcher).unwrap(), b"builtin");
+        std::fs::write(second.join("cog.svg"), "second").unwrap();
+        assert_eq!(cog(&fetcher).unwrap(), b"second");
+        std::fs::write(first.join("cog.svg"), "first").unwrap();
+        assert_eq!(cog(&fetcher).unwrap(), b"first");
+        assert!(matches!(
+            fetcher.fetch(&Location::Embedded("nope.svg".into())),
+            Err(ImageError::NoSuchImage(name)) if name == "nope.svg"
+        ));
+    }
+
+    /// A user file that exists but cannot be read is reported, not silently replaced.
+    #[test]
+    fn an_unreadable_user_image_does_not_fall_back() {
+        let home = cranky_test_utils::TestHome::new("images-unreadable");
+        std::fs::create_dir_all(home.path().join("cog.svg")).unwrap();
+        let mut fetcher = SystemFetcher::new(vec![home.path().to_path_buf()]);
+        fetcher.builtin = builtin_cog;
+
+        assert!(matches!(
+            fetcher.fetch(&Location::Embedded("cog.svg".into())),
             Err(ImageError::Read { .. })
         ));
     }

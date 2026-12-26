@@ -468,3 +468,33 @@ fn test_lib_eject_keeps_an_existing_file_unless_forced() {
         libs::source("options", "lua").unwrap()
     );
 }
+
+#[test]
+fn test_image_eject_copies_the_assets_dirs_image_byte_for_byte() {
+    let home = TestHome::new("eject-image");
+    let assets = home.assets_path().join("images");
+    std::fs::create_dir_all(&assets).unwrap();
+    // Not UTF-8: images are copied as bytes.
+    std::fs::write(assets.join("cog.png"), [0x89, 0xFF, 0x00]).unwrap();
+    let dir = home.assets_path().to_str().unwrap().to_owned();
+    let copy = home.config_dir().images_dir().join("cog.png");
+    let args = ["--assets-dir", &dir, "image", "eject", "--all"];
+
+    let output = eject(&home, &args).unwrap();
+
+    assert_eq!(output, format!("{}\n", copy.display()));
+    assert_eq!(std::fs::read(&copy).unwrap(), [0x89, 0xFF, 0x00]);
+    assert!(matches!(eject(&home, &args), Err(EjectError::Exists(_))));
+}
+
+/// The binary carries no image yet, so there is nothing to copy and a name is unknown.
+#[test]
+fn test_image_eject_has_only_what_is_built_in() {
+    let home = TestHome::new("eject-image-none");
+
+    assert_eq!(eject(&home, &["image", "eject", "--all"]).unwrap(), "");
+    assert!(matches!(
+        eject(&home, &["image", "eject", "cog.svg"]),
+        Err(EjectError::Unknown { kind: "image", .. })
+    ));
+}
