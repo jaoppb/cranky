@@ -1,48 +1,48 @@
-/* The system usage card: one row per metric, a label, a bar and the value. */
+/* The system usage card: a band over one tile per metric, a label plate over its value. The box
+   comes from `card.css`, the plates from `parts.css`. */
 * {
-    --metrics-card-label-width: 32px;
-    --metrics-card-value-width: 80px;
-    --metrics-card-bar-length: 120px;
+    --metrics-card-tile-pad: 6px;
+    --metrics-card-tile-side: 2px;
 }
 
-/* The box comes from `card.css`. */
 .card {
-    flex-direction: column;
-    gap: var(--space-1);
+    min-width: var(--card-width);
 }
 
-.row {
+/* The body is the row of tiles, 1px apart over the ground behind them. */
+.body {
+    flex-direction: row;
+    gap: 1px;
+    padding: 0;
+    background-color: var(--bg);
+}
+
+/* A tile starts as wide as its content and takes its share of what is left. */
+.tile {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: var(--space-2);
+    flex-grow: 1;
+    gap: var(--space-1);
+    padding: var(--metrics-card-tile-pad) var(--metrics-card-tile-side);
+    background-color: var(--surface-card);
 }
 
-/* Fixed label and value columns, so the bars line up. */
-.label {
-    width: var(--metrics-card-label-width);
-    color: var(--accent);
-    font-size: var(--text-sm);
+.tile.critical {
+    background-color: var(--danger);
 }
 
 .value {
-    width: var(--metrics-card-value-width);
     color: var(--fg);
+    font-size: var(--text-md);
+    font-weight: 700;
+}
+
+/* The bytes of the `absolute` mode are long. */
+.value.bytes {
     font-size: var(--text-sm);
-    text-align: right;
 }
 
-progress {
-    width: var(--metrics-card-bar-length);
-    height: var(--progress-size);
-    background-color: var(--surface-raised);
-    border-radius: var(--radius-sm);
-    accent-color: var(--accent);
-}
-
-progress.warning {
-    accent-color: var(--warn);
-}
-
-progress.critical {
-    accent-color: var(--danger);
+.tile.critical .value {
+    color: var(--bg);
 }

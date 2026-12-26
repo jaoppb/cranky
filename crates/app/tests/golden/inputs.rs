@@ -244,6 +244,7 @@ pub(crate) const INPUTS: &[(&str, &str, &str)] = &[
         "absolute with the widest values, °F",
     ),
     ("metrics_card", "all-disabled", "every metric disabled"),
+    ("metrics_card", "disk-only", "the disk tile alone"),
     (
         "battery",
         "popup",

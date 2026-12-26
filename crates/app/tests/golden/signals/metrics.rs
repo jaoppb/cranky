@@ -170,6 +170,12 @@ pub(crate) fn card(hub: &SignalHub) -> Vec<SignalKind> {
     publish(hub, &[celsius()])
 }
 
+/// The disk tile alone, in the card.
+pub(crate) fn card_disk(hub: &SignalHub) -> Vec<SignalKind> {
+    let disk = json!({"config": {"cpu": "disabled", "memory": "disabled", "swap": "disabled"}});
+    publish(hub, &[disk])
+}
+
 pub(crate) fn card_levels(hub: &SignalHub) -> Vec<SignalKind> {
     publish(hub, &[celsius(), level_readings()])
 }

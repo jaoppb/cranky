@@ -11,7 +11,7 @@ use cranky_module_runtime::domain::paint_floating;
 use cranky_primitives::SizeConstraint;
 use cranky_primitives::geometry::Scale;
 use cranky_render::vdom::domain::{NodeRef, SurfaceSpace, VNode};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A place that builds a tooltip, and the row and element whose tooltip its image shows.
 #[derive(Debug, Clone, Copy)]
@@ -56,7 +56,8 @@ pub(crate) const PLACES: &[Place] = &[
     Place::new("workspace", ("default", ACROSS, "item")),
     Place::new("systray", ("no-data", ACROSS, "empty")),
     Place::new("systray", ("default", ACROSS, "item")),
-    Place::new("metrics_card", ("default", ACROSS, "row")),
+    Place::new("metrics_card", ("default", ACROSS, "tile")),
+    Place::new("metrics_card", ("disk-only", ACROSS, "tile")),
     Place::new("battery", ("default", DOWN, "container")),
     Place::new("brightness", ("default", DOWN, "container")),
     Place::new("volume", ("default", ACROSS, "container")),
@@ -67,16 +68,19 @@ pub(crate) const PLACES: &[Place] = &[
 /// The modules whose script, one of `scripts`, builds another number of tooltips than `places`
 /// declares for them.
 pub(crate) fn undeclared(scripts: &[(&str, &str)], places: &[Place]) -> Vec<String> {
-    let mut declared: BTreeMap<&str, usize> = BTreeMap::new();
+    // Two places of one class show the same tooltip under other inputs.
+    let mut declared: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for place in places {
-        let count = declared.entry(place.module).or_default();
-        *count = count.saturating_add(1);
+        declared
+            .entry(place.module)
+            .or_default()
+            .insert(place.class);
     }
     scripts
         .iter()
         .filter_map(|(module, script)| {
             let built = script.matches("class = \"tooltip\"").count();
-            let listed = declared.get(module).copied().unwrap_or_default();
+            let listed = declared.get(module).map_or(0, BTreeSet::len);
             (built != listed).then(|| {
                 format!("{module}: builds {built} tooltips and the case table declares {listed}")
             })

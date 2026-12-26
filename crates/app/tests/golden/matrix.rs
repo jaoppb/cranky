@@ -230,6 +230,7 @@ fn metrics_card_cases() -> Vec<Case> {
         case("levels", metrics::card_levels),
         case("long-text", metrics::card_widest),
         case("all-disabled", metrics::all_disabled).empty(),
+        case("disk-only", metrics::card_disk),
     ]
 }
 
