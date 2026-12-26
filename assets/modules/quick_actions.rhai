@@ -84,7 +84,7 @@ fn card(ui, class, children) {
 
 fn media_section(ui, players) {
     if players.len() == 0 { return (); }
-    card(ui, "card", [embed(ui, "mpris_card", #{})])
+    embed(ui, "mpris_card", #{})
 }
 
 // An icon plate, a slider and, in the band over them, the value.

@@ -96,8 +96,9 @@ fn test_quick_actions_with_only_media_and_no_player_renders_an_empty_root() {
 fn test_mpris_card_module_renders_without_a_track_name_or_artist() {
     for engine in ["lua", "rhai"] {
         let texts = rendered_texts_after(&hub_with_player(None, None), ("mpris_card", engine));
-        let unknown = texts.iter().filter(|text| *text == "Unknown").count();
-        assert_eq!(unknown, 2, "{engine}: {texts:?}");
+        for fact in ["unknown track", "unknown artist"] {
+            assert!(texts.iter().any(|text| text == fact), "{engine}: {texts:?}");
+        }
     }
 }
 

@@ -1,5 +1,7 @@
-// The media card of one player, for a panel that embeds it with `ui.module`: cover, track,
-// progress and transport. It picks the player itself and polls the position while its bar shows.
+// The media card of one player, for a panel that embeds it with `ui.module`: a `NOW PLAYING` band
+// over the cover, the track with its transport, and the progress. It picks the player itself and polls the position while its bar shows.
+import "parts" as parts;
+
 let player_map = #{};
 let player_list = [];
 let active_player = ();
@@ -12,7 +14,7 @@ fn init() {
 fn metadata() {
     #{
         subscriptions: ["mpris", "bars"],
-        styles: ["mpris_card"]
+        styles: ["card", "parts", "slider", "mpris_card"]
     }
 }
 
@@ -116,17 +118,43 @@ fn cover(ui, art) {
     ui.image(#{ class: "cover", src: art, fallback: placeholder })
 }
 
-fn track_row(ui, sys, p, bus_name) {
-    let children = [cover(ui, field(p, "art_url"))];
-    children.push(ui.flex(#{
-        class: "info",
+// A button around `icon` that does `action`, inert unless `enabled`; `look` is one more class.
+fn button(ui, icon, action, enabled, look) {
+    let class = if look == "" { "button" } else { "button " + look };
+    let node = #{
+        class: if enabled { class } else { class + " disabled" },
+        children: [ui.text(#{ class: "glyph", text: icon })]
+    };
+    if enabled {
+        node.on_click = #{ left: action };
+    }
+    ui.flex(node)
+}
+
+fn transport_row(ui, p, bus_name, players) {
+    let icon = if field(p, "status") == "playing" { "󰏤" } else { "󰐊" };
+    let children = [
+        button(ui, "󰒮", ui.action.mpris.previous(bus_name), field(p, "can_go_previous") == true, ""),
+        button(ui, icon, ui.action.mpris.play_pause(bus_name), true, "primary"),
+        button(ui, "󰒭", ui.action.mpris.next(bus_name), field(p, "can_go_next") == true, "")
+    ];
+    if players > 1 {
+        children.insert(0, button(ui, "󰅁", ui.action.script_call("cycle_prev"), true, ""));
+        children.push(button(ui, "󰅂", ui.action.script_call("cycle_next"), true, ""));
+    }
+    ui.flex(#{ class: "transport", children: children })
+}
+
+fn track_row(ui, sys, p, controls) {
+    let names = ui.flex(#{
+        class: "names",
         children: [
-            line(ui, sys, "title", or_else(field(p, "track_name"), "Unknown")),
-            line(ui, sys, "artist", or_else(field(p, "artist"), "Unknown")),
-            ui.text(#{ class: "player", text: or_else(field(p, "name"), bus_name) })
+            line(ui, sys, "title", or_else(field(p, "track_name"), "unknown track")),
+            line(ui, sys, "artist", or_else(field(p, "artist"), "unknown artist"))
         ]
-    }));
-    ui.flex(#{ class: "track", children: children })
+    });
+    let info = ui.flex(#{ class: "info", children: [names, controls] });
+    ui.flex(#{ class: "track", children: [cover(ui, field(p, "art_url")), info] })
 }
 
 // The elapsed time, then the slider and the length when the player can seek in the track.
@@ -149,42 +177,17 @@ fn progress_row(ui, sys, p, bus_name) {
     ui.flex(#{ class: "seek", children: children })
 }
 
-// A button that does `action`, dimmed and inert unless `enabled`.
-fn button(ui, icon, action, enabled) {
-    let node = #{ class: "button disabled", text: icon };
-    if enabled {
-        node.class = "button";
-        node.on_click = action;
-    }
-    ui.text(node)
-}
-
-fn transport_row(ui, p, bus_name, players) {
-    let icon = if field(p, "status") == "playing" { "󰏤" } else { "󰐊" };
-    let children = [
-        button(ui, "󰒮", ui.action.mpris.previous(bus_name), field(p, "can_go_previous") == true),
-        button(ui, icon, ui.action.mpris.play_pause(bus_name), true),
-        button(ui, "󰒭", ui.action.mpris.next(bus_name), field(p, "can_go_next") == true)
-    ];
-    if players > 1 {
-        children.insert(0, button(ui, "󰅁", ui.action.script_call("cycle_prev"), true));
-        children.push(button(ui, "󰅂", ui.action.script_call("cycle_next"), true));
-    }
-    ui.flex(#{ class: "transport", children: children })
-}
-
 fn render(monitor) {
     let bus_name = resolve_bus_name(player_map, player_list, selected, active_player, monitor.id);
     if bus_name == "" {
         return ui.flex(#{ class: "root", children: [] });
     }
     let p = player_map[bus_name];
-    ui.flex(#{
-        class: "root",
-        children: [
-            track_row(ui, sys, p, bus_name),
-            progress_row(ui, sys, p, bus_name),
-            transport_row(ui, p, bus_name, player_list.len())
-        ]
-    })
+    let controls = transport_row(ui, p, bus_name, player_list.len());
+    let name = line(ui, sys, "player", or_else(field(p, "name"), bus_name));
+    let body = ui.flex(#{
+        class: "body",
+        children: [track_row(ui, sys, p, controls), progress_row(ui, sys, p, bus_name)]
+    });
+    ui.flex(#{ class: "root card banded", children: [parts::band(ui, "NOW PLAYING", [name]), body] })
 }

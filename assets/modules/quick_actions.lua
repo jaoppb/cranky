@@ -103,7 +103,7 @@ function builders.media()
 	if next(players) == nil then
 		return nil
 	end
-	return card("card", { embed("mpris_card") })
+	return embed("mpris_card")
 end
 
 function builders.volume()
