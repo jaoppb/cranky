@@ -8,6 +8,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Added
 
+- Cranky has a logo and a brand guide, [`docs/brand.md`](docs/brand.md): what the built-in look is made of, and a 16-colour terminal palette that matches it (#605).
 - `font-weight` works: `normal`, `bold`, `1` to `1000`, `bolder` and `lighter`, inherited and through `var()`; a family without the asked weight draws its nearest one (#603).
 
 ### Changed

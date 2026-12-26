@@ -1,32 +1,43 @@
-# Cranky
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/lockup-dark.svg">
+    <img src="docs/brand/lockup-light.svg" alt="Cranky" width="437">
+  </picture>
+</p>
 
-[![CI](https://github.com/jaoppb/cranky/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jaoppb/cranky/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/jaoppb/cranky)](https://github.com/jaoppb/cranky/releases/latest)
-[![AUR](https://img.shields.io/aur/version/cranky)](https://aur.archlinux.org/packages/cranky)
-[![License: MIT](https://img.shields.io/github/license/jaoppb/cranky)](LICENSE)
+<p align="center"><strong>It's a bar. It shows the time.</strong></p>
 
-Cranky is a minimalist, performant, and modular bar for Hyprland, written in Rust. It is designed with a focus on low resource consumption, high performance, and ease of extensibility: every visual element, the bar included, is a small Lua or Rhai script you can override.
+<p align="center">
+  <a href="https://github.com/jaoppb/cranky/actions/workflows/ci.yml"><img src="https://github.com/jaoppb/cranky/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/jaoppb/cranky/releases/latest"><img src="https://img.shields.io/github/v/release/jaoppb/cranky" alt="Release"></a>
+  <a href="https://aur.archlinux.org/packages/cranky"><img src="https://img.shields.io/aur/version/cranky" alt="AUR"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/jaoppb/cranky" alt="License: MIT"></a>
+</p>
 
-## 🚀 Features
+Cranky is a modular Wayland bar for Hyprland, written in Rust. Every visual element, the bar included, is a small Lua or Rhai script, and yours win over the built-in ones.
 
-- **Low Footprint:** Efficient CPU and memory usage using software rendering (`tiny-skia`) to shared memory buffers.
-- **100% Modular:** Every visual element is a self-contained script module, and yours take precedence over the built-in ones.
-- **Flexible Positioning:** Named bars on any edge of any monitor, several per monitor, with rules by monitor and focus, and hidden drawer bars that slide in; modules sit in `left`, `center` and `right` slots.
-- **Styled with CSS:** Each module has its own stylesheet, scoped to it.
-- **Hot Reload:** Editing the configuration, a module or a stylesheet takes effect without a restart.
-- **Hyprland Integration:** Built-in workspace module with support for multi-monitor focus tracking.
-- **High-Quality Typography:** Advanced text shaping and layout using `cosmic-text`.
+## Features
 
-## 🛠 Tech Stack
+- **Small.** Software rendering (`tiny-skia`) into shared memory buffers. No GPU, no toolkit, nothing to notice in `top`.
+- **Scripted.** Every element is a Lua or Rhai module, the bar included. Yours take precedence over the built-in ones.
+- **Put where you want it.** Named bars on any edge of any monitor, several per monitor, with rules by monitor and focus, and drawer bars that stay hidden until called. Modules sit in `left`, `center` and `right`.
+- **Styled with CSS.** One sheet per module, scoped to it. `.label` is your label and nobody else's.
+- **Reloads on save.** Config, module or sheet: edit, save, look. No restart.
+- **Knows Hyprland.** A workspace module that follows focus across monitors.
+- **Shapes text properly.** `cosmic-text` does the shaping and the layout.
+
+The look is a default, not a rule: every colour, font and shape is yours to replace. [`docs/brand.md`](docs/brand.md) describes the identity, the logo and a terminal palette that matches it.
+
+## Tech stack
 
 - **Language:** Rust, with modules in Lua (`mlua`) or Rhai
-- **Runtime:** `tokio` (Asynchronous I/O)
+- **Runtime:** `tokio` (asynchronous I/O)
 - **Wayland:** `wayland-client` with `layer-shell` support
 - **Layout and styling:** `taffy` and `lightningcss`
-- **Rendering:** `tiny-skia` (2D graphics) and `cosmic-text` (Text)
-- **System Integration:** `zbus` (DBus), `sysinfo`
+- **Rendering:** `tiny-skia` (2D graphics) and `cosmic-text` (text)
+- **System integration:** `zbus` (D-Bus), `sysinfo`
 
-## 📦 Installation
+## Installation
 
 Cranky needs a Wayland compositor with layer-shell support; it is built for [Hyprland](https://hyprland.org/).
 
@@ -78,7 +89,7 @@ cargo build --release
 
 The binary will be available at `target/release/cranky`.
 
-## ⚙️ Configuration
+## Configuration
 
 Cranky looks for its configuration file at `config.toml` in its config directory, `$XDG_CONFIG_HOME/cranky`. When `XDG_CONFIG_HOME` is unset, empty or not an absolute path, that is `~/.config/cranky`. The `modules/`, `lib/` and `styles/` folders mentioned below live in the same directory.
 
@@ -237,7 +248,7 @@ For a bar with content rules, the check loads the bar without them, with each ru
 
 It reports every problem, one line each as `<kind> <subject>: <message> (<file>)`, and prints `ok` when there is none. A broken script is reported even when a lower-priority copy (the builtin, say) would load in its place, and a style sheet that is missing or does not parse is a problem. A module that only a content rule, or a combination of rules, places or configures this way is named with its variant (`main[1,3]/clock`, the rules numbered from 1), in the subject and in a style sheet's `declared by`; any other module keeps its bare name. A config that cannot be loaded ends the check there, since it names the modules. Modules a script embeds at run time with `ui.module()` are not checked, and neither is a script file the bar cannot read (it falls back to the next copy, as the bar does). `--json` prints `{"ok": false, "outputs": ["DP-1"] or null, "problems": [{"kind": "config|module|style", "subject": "...", "path": "..." or null, "message": "..."}]}` instead (`outputs` is `null` when they were not read, and `[]` when none is connected); the keys are stable and the messages are not. Both go to stdout; the exit code is `0` for a valid setup and `1` for problems.
 
-## 🧩 Writing a module
+## Writing a module
 
 The built-in modules (`bar`, `workspace`, `clock`, `calendar`, `metrics`, `metrics_card`, `mpris`, `mpris_card`, `battery`, `brightness`, `volume`, `systray`, `quick_actions`, `drawer_toggle`) and their stylesheets are built into the binary, so nothing is installed or copied on first run. Versions before 0.15 deployed them to `~/.local/share/cranky`; cranky no longer reads or writes that folder, and you can delete it. A file with the same name in `modules/` or `styles/` of the config directory (`~/.config/cranky` by default) takes precedence, and a new name adds a module you can place in a bar's `options` like any other. With `--assets-dir`, the order is your config directory, then that directory, then the binary.
 
@@ -267,6 +278,6 @@ end
 
 The modules in [`assets/modules/`](assets/modules) show the rest of the API: `ui` (`flex`, `grid`, `text`, `progress`, `rect`, `image`, `module`, `popup`, `panel` and the click actions), `signals`, `config` and `sys`. Classes are scoped to the module, so `.label` in `hello.css` styles only `hello`. To share code or a style sheet between modules, see "Sharing code between modules" in [`docs/modules.md`](docs/modules.md).
 
-## 🧪 Development
+## Development
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the setup, the gate a pull request must pass, and how issues and releases work, and [`AGENTS.md`](AGENTS.md) for the architecture and the rules.
