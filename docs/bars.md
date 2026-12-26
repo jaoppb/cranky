@@ -272,9 +272,9 @@ The Nerd Font package of the default font has Regular, Medium and Bold only, so 
 | Token | Value | What it sizes |
 | --- | --- | --- |
 | `--space-1` … `--space-4` | 4, 8, 12, 16px | `gap`, `padding` and `margin`. No built-in sheet uses `--space-4`; it is there for yours. |
-| `--radius-sm`, `--radius-md` | 4, 8px | corners: items and cards; bars, popups and panels |
-| `--text-sm`, `--text-md`, `--text-lg`, `--text-xl` | 12, 14, 16, 28px | `font-size` |
-| `--row-height` | 28px | the drawer button |
+| `--radius-sm`, `--radius-md` | 0, 0px | corners: items and cards; bars, popups and panels |
+| `--text-sm`, `--text-md`, `--text-lg`, `--text-xl` | 10, 12, 16, 28px | `font-size` |
+| `--row-height` | 30px | the drawer button |
 | `--icon-size` | 24px | tray icons |
 | `--card-width` | 240px | the calendar's minimum width |
 | `--popup-width` | 360px | the quick actions panel |

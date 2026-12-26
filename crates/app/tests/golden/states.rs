@@ -115,6 +115,8 @@ pub(crate) fn selectors(sheet: &str) -> Outcome<BTreeSet<Selector>> {
         .map(str::trim)
         // A part that colours the `text` inside it is the same state as the part.
         .map(|text| text.strip_suffix(" text").unwrap_or(text))
+        // Which elements a rule leaves out is not part of the state.
+        .map(|text| text.strip_suffix(":not(:root)").unwrap_or(text))
         .filter(|text| text.contains(":hover") || text.contains(":focus"))
         .map(Selector::parse)
         .collect()

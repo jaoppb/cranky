@@ -4,11 +4,12 @@
    A plate and a button colour the `text` inside them too, so that a module's own `text` rule does
    not reach it. */
 * {
-    --plate-pad: 2px;
+    --plate-pad: 3px;
     --chip-pad: 6px;
     --icon-plate-size: 16px;
     --button-width: 28px;
     --button-height: 22px;
+    --text-button-height: 20px;
 }
 
 /* A label plate: a few capitals that name a reading, on a `text`. */
@@ -27,6 +28,11 @@
 
 .label.critical {
     background-color: var(--danger);
+    color: var(--bg);
+}
+
+.label.bone {
+    background-color: var(--fg);
     color: var(--bg);
 }
 
@@ -110,6 +116,18 @@
 
 .button:focus {
     border: var(--border-width) solid var(--accent);
+}
+
+/* A button of a word, such as `-10s`: as wide as its text. */
+.button.text {
+    width: auto;
+    height: var(--text-button-height);
+    padding: 0 var(--space-2);
+}
+
+.button.text text {
+    font-size: var(--text-sm);
+    font-weight: 700;
 }
 
 /* A chip: a button that is a word, mostly inside a heading band, on a `text`. */

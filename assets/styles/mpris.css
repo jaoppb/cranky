@@ -29,16 +29,6 @@
     align-items: center;
 }
 
-.title {
-    font-size: var(--text-md);
-    color: var(--info);
-}
-
-.artist {
-    font-size: var(--text-sm);
-    color: var(--ok);
-}
-
 /* The tooltip names the track line by line. */
 .tooltip {
     flex-direction: column;

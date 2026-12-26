@@ -37,12 +37,12 @@ On the command line the remark is a line of its own on stderr, written only when
 ## Notes
 
 - **`calendar`**: `week_numbers = true` adds a column of ISO 8601 week numbers, each the week of its row's Thursday, whatever `first_day_of_week` is. `size = "full"` gives larger cells and type and a `Today` button that goes back to the current month, as a click on the title does in both sizes. String values ignore case. `[modules.calendar]` applies to every embed of the calendar, the clock popup's included.
-- **`quick_actions`**: the root of a drawer bar, not a bar entry. It draws its own volume and brightness rows and embeds `mpris_card`, `metrics_card` and `calendar` (`size = "full"`, whatever `[modules.calendar]` says), each as the instance `quick_actions`. `brightness_changed` takes the monitor's name after `ctx`.
+- **`quick_actions`**: the root of a drawer bar, not a bar entry. It draws its own volume and brightness rows (`VOLUME` and `BRIGHTNESS` cards, the value without `%` and `off` while muted) and embeds `mpris_card`, `metrics_card` and `calendar` (`size = "full"`, whatever `[modules.calendar]` says), each as the instance `quick_actions`. `brightness_changed` takes the monitor's name after `ctx`.
 - **`workspace`**: a horizontal bar shows each workspace's name; a vertical one its first character, or the whole number of a numbered one.
 - **`systray`**: a vertical bar hides the titles; with `show_icons = false` it shows each title's first character. With no item it shows `–`, or the first character of an `empty_label` of your own.
 - **`drawer_toggle`**: painted pressed while its bar shows on the output of the button.
 - **`brightness`**: scrolling over the item steps by `step` (one step per 15 units scrolled), `-` and `+` step on a left click, and a middle or right click does nothing. `popup_up`, `popup_down` and `popup_slider` take the monitor's name after `ctx`.
-- **`volume`**: a horizontal bar shows `-`, the icon, the percentage and `+`; a vertical one only the icon. A left click toggles mute, `-` and `+` step on a left click, a middle or right click does nothing, and scrolling steps by `step` (one step per 15 units scrolled). The icon follows the level by thirds of the range up to 100%, and the percentage is the one the server reports, so it can be over 100; a source has a microphone icon at any level. Muted, the icon and the percentage get the class `muted`. The tooltip is the device's description and the percentage. With no server, or no device of that kind, it draws an empty `.container`.
+- **`volume`**: a horizontal bar shows `-`, the icon, the percentage and `+`; a vertical one only the icon. A left click toggles mute, `-` and `+` step on a left click, a middle or right click does nothing, and scrolling steps by `step` (one step per 15 units scrolled). The icon follows the level by thirds of the range up to 100%, and the percentage is the one the server reports, so it can be over 100; a source has a microphone icon at any level. Muted, the icon and the percentage (`.value`) get the class `muted`. The tooltip is the device's description and the percentage. With no server, or no device of that kind, it draws an empty `.container`.
 - **`metrics`**: a vertical bar writes its text readings in at most four characters (`6G`, `1.0T`, `55°`), with each network arrow on a line above its rate, and the popup has the full ones. A metric shows only when `[metrics]` enables it (`disk`, `network` and `temperature` are off unless set there) and its key here is not `false`.
 - **`metrics_card`**: a card of labelled usage bars, for a drawer or a popup. A row shows only when `[metrics]` has its reading: temperature and disk are off unless set there, so a default config shows three rows (two without swap). The disk row is the mount of `[metrics] disk_mount`. In `absolute` mode a row keeps its bar and writes the used bytes; hover RAM, SWP or DSK for used / total. A bar turns to the warning colour from 50% and to the critical colour from 80%.
 - **`clock`**: with `on_click` set, a click runs the command and the calendar popup no longer opens from the clock.
@@ -88,17 +88,28 @@ The built-in libraries are below. In Rhai each function also takes `sys` or `ui`
 | `options` | `rejected(module_name, name, value, wanted, kept)` | the same | returns `<module>: option <name> = <value> is not <wanted>; keeping <kept>`; the module logs it itself |
 | `icons` | `volume(device, muted, level)` | `volume(sys, device, muted, level)` | the glyph of the `"sink"` or `"source"` device at a volume in percent: its muted one when `muted`, else by thirds of the range for a sink, one microphone glyph for a source |
 | `icons` | `brightness(percent)` | `brightness(sys, percent)` | the glyph of a backlight, by thirds of the range |
-| `sliders` | `slider_row(icon, slider, value)` | `slider_row(ui, icon, slider, value)` | a `.card.row` holding the three nodes you built |
-| `sliders` | `slider(value, min, on_change)` | `slider(ui, value, min, on_change)` | a `.slider` from `min` to 100 in steps of 1, calling the action `on_change` |
+| `parts` | `band(title, trailing)` | `band(ui, title)`, `band(ui, title, trailing)` | a `.band` with `title` (`.title`) and, when given, the nodes of `trailing` on its right (`.trailing`) |
+| `parts` | `card(band, children)` | `card(ui, band, children)` | a `.card.banded` holding `band` over a `.body` of `children` |
+| `parts` | `icon_plate(class, glyph, on_click)` | `icon_plate(ui, class, glyph, on_click)` | an `.icon` around `glyph`, with the classes of `class` (`""` for none) and the left click `on_click`, which may be left out in Lua and is `()` for none in Rhai |
+| `sliders` | `row(title, icon, slider, value)` | `row(ui, title, icon, slider, value)` | a card with `title` and `value` in its band over a `.row` of `icon` and `slider` |
+| `sliders` | `control(value, min, on_change, state)` | `control(ui, value, min, on_change)`, `control(ui, value, min, on_change, state)` | a `.slider` from `min` to 100 in steps of 1, calling the action `on_change`; `state`, such as `"muted"`, is one more class |
 
-`volume`, `brightness` and `quick_actions` draw their glyphs with `icons`, and `quick_actions` its rows with `sliders`. A library cannot bring a style sheet: a module that uses `sliders` lists `card` and `slider` in its styles (see below).
+`volume`, `brightness` and `quick_actions` draw their glyphs with `icons`, and `quick_actions` its rows with `sliders` and `parts`. A library cannot bring a style sheet: a module that uses `parts` or `sliders` lists the sheets that draw them in its styles (see below).
 
 ### Shared style sheets
 
-`card.css` holds the box of a `.card`: `display: flex`, its padding, background, border and corners. `slider.css` holds what is inside a slider row of `sliders`: `.row`, `.icon`, `.value` (and their `.muted` state), `.slider` and `.slider::handle`. A module opts in by listing it before its own sheet, and keeps in its own only what differs, since a later sheet wins:
+A module opts in by listing a shared sheet before its own, and keeps in its own only what differs, since a later sheet wins:
+
+| Sheet | What it draws |
+| --- | --- |
+| `card` | `.card`, a box on `--surface-card` that pads its content; `.card.banded`, with a `.band` (title left, `.trailing` right) over a padded `.body`; a 2 px accent border on `.card:focus` |
+| `parts` | `.label` (a label plate, on a text) with `.warning`, `.critical` and `.bone`; `.icon` (an icon plate, around a glyph) with `.muted`, `.ok`, `.warning` and `.critical`; `.button` (around a glyph) with `.primary`, `.disabled` and `.text` (around a word, as wide as it); `.chip` (on a text); `progress` with `.warning` and `.critical`; `.frame`, the frame of a popup or panel |
+| `slider` | the `.row` of `sliders.row` and its `.slider`, with `.muted` and `.disabled` |
+
+A card built by `parts` needs `card` and `parts`; a slider row needs `card`, `parts` and `slider`. An `.icon`, a `.button` and a `.band` colour the `text` inside them, so a `text { }` rule of your own sheet does not reach it. The tooltip (`.tooltip`, its naming line `.title`) and the module error are in `base.css`, so every module has them.
 
 ```lua
 function metadata()
-	return { styles = { "card", "mine" } }
+	return { styles = { "card", "parts", "mine" } }
 end
 ```

@@ -1,11 +1,18 @@
-/* The shared parts side by side. Its own `text` rule checks that a part keeps its colour. */
-text {
+/* The shared parts side by side. Its own rule on the texts inside them checks that a part keeps
+   its colour; the module error, which is `base.css`'s, sits above the rule's reach. */
+flex flex text {
     color: var(--fg);
     font-size: var(--text-md);
 }
 
 .frame {
     width: var(--popup-width);
+}
+
+.page {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
 }
 
 .line {

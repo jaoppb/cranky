@@ -53,14 +53,12 @@
     display: none;
 }
 
-/* A tooltip names the item in bold, then describes it in a smaller, muted line. */
+/* A tooltip names the item in bold, then describes it on a line of its own. */
 .tooltip-title {
     font-size: var(--text-sm);
     font-weight: bold;
-    color: var(--fg);
 }
 
 .tooltip-desc {
     font-size: var(--text-sm);
-    color: var(--muted);
 }

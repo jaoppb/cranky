@@ -19,7 +19,8 @@
     padding: 0;
 }
 
-.card:focus {
+/* Not the card at the top of a tree: that one is `:focus` whenever its monitor is. */
+.card:focus:not(:root) {
     border: var(--border-width) solid var(--accent);
 }
 

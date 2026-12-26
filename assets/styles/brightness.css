@@ -5,9 +5,6 @@
 .container {
     gap: var(--space-1);
     align-items: center;
-}
-
-text {
     color: var(--fg);
     font-size: var(--text-md);
 }

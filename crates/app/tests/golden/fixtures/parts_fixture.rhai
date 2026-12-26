@@ -21,6 +21,10 @@ fn button(ui, class) {
     ui.flex(#{ class: class, children: [ui.text("󰒭")] })
 }
 
+fn word(ui, value) {
+    ui.flex(#{ class: "button text", children: [ui.text(value)] })
+}
+
 fn progress(ui, class, value) {
     ui.progress(#{ class: class, value: value })
 }
@@ -32,14 +36,11 @@ fn row(ui, state, value) {
 }
 
 fn render(monitor) {
-    let tooltip = ui.flex(#{
-        class: "tooltip",
-        children: [text(ui, "title", "workspace 2."), ui.text("off you go.")]
-    });
     let labels = [
         text(ui, "label", "CPU"),
         text(ui, "label warning", "CPU"),
         text(ui, "label critical", "CPU"),
+        text(ui, "label bone", "DP-1"),
     ];
     let plates = [
         parts::icon_plate(ui, "", "󰕾", ()),
@@ -48,9 +49,9 @@ fn render(monitor) {
         parts::icon_plate(ui, "warning", "󰁻", ()),
         parts::icon_plate(ui, "critical", "󰁺", ()),
     ];
-    let buttons = [button(ui, "button"), button(ui, "button primary"), button(ui, "button disabled")];
+    let buttons = [button(ui, "button"), button(ui, "button primary"), button(ui, "button disabled"), word(ui, "today")];
     let band = parts::band(ui, "SYSTEM", [text(ui, "chip", "today")]);
-    ui.flex(#{
+    let frame = ui.flex(#{
         class: "frame",
         children: [
             line(ui, labels),
@@ -62,7 +63,8 @@ fn render(monitor) {
             progress(ui, "", 0.45),
             progress(ui, "warning", 0.65),
             progress(ui, "critical", 0.9),
-            line(ui, [tooltip, text(ui, "module-error", "clock.lua, line 12.")]),
         ]
-    })
+    });
+    // A root is `:focus` with its monitor, so the frame is not the root.
+    ui.flex(#{ class: "page", children: [frame, text(ui, "module-error", "clock.lua, line 12.")] })
 }

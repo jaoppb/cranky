@@ -59,17 +59,13 @@ bar {
     gap: var(--space-2);
 }
 
-/* Dark on bone. A module sheet colours its own `text` elements, so the tooltip's are named
-   here too; a first line that names something takes `.title`. */
+/* Dark on bone: the text inherits both. A module sheet beats this one, so a `text` rule there
+   that sets a colour or a size reaches the tooltip too. A first line that names something takes
+   `.title`. */
 .tooltip {
     background-color: var(--fg);
     border-radius: var(--radius-sm);
-    padding: var(--space-1) var(--space-2);
-    color: var(--bg);
-    font-size: var(--text-sm);
-}
-
-.tooltip text {
+    padding: calc(var(--space-1) + 1px) var(--space-2);
     color: var(--bg);
     font-size: var(--text-sm);
 }
