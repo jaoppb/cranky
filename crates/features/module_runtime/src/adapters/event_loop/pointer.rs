@@ -406,6 +406,35 @@ mod tests {
         assert!(watchers.borrow().is_empty());
     }
 
+    /// The notification requests a script queued while a function ran reach the hub's channel,
+    /// once.
+    #[test]
+    fn the_notification_requests_a_script_queued_reach_the_hub() {
+        use cranky_events::state::notifications::NotificationRequest;
+        let rect = VNode::new_rect(ElementSelectors::default(), Interactions::default());
+        let requests = vec![NotificationRequest::Dismiss(7), NotificationRequest::Clear];
+        let port = RecordingModulePort::new(rect, vec![]).queueing_notifications(requests);
+        let hub = hub_with_dp1(1.0);
+        let lender = hub.notification_requests();
+        let mut loan = cranky_test_utils::block_on(lender.borrow());
+        let (mut event_loop, _wiring) = wired_event_loop(port, hub.clone());
+        let call = PointerAction::CallFunction(FunctionName::new("pick").into(), None);
+
+        event_loop.execute_outcome(&PointerOutcome::new(vec![call], Change::Unchanged));
+        event_loop.refresh_port(&[]);
+        hub.request_notifications(NotificationRequest::MarkRead);
+
+        let received = cranky_test_utils::block_on(async {
+            [loan.recv().await, loan.recv().await, loan.recv().await]
+        });
+        let expected = [
+            NotificationRequest::Dismiss(7),
+            NotificationRequest::Clear,
+            NotificationRequest::MarkRead,
+        ];
+        assert_eq!(received, expected.map(Some));
+    }
+
     /// The media player controls a script queued while a function ran, or while it refreshed,
     /// reach the app, once.
     #[test]

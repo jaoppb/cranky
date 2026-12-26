@@ -197,6 +197,9 @@ impl<
         for request in self.port.take_audio_requests() {
             self.ctx.hub().request_audio(request);
         }
+        for request in self.port.take_notification_requests() {
+            self.ctx.hub().request_notifications(request);
+        }
         if let Some(watching) = self.port.take_process_watch() {
             self.ctx.hub().watch_processes(self.ctx.id(), watching);
         }

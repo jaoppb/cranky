@@ -304,7 +304,7 @@ impl NotificationsState {
 }
 
 /// What can be asked of the notification service.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum NotificationRequest {
     /// Remove the entry with this id.
     Dismiss(u32),

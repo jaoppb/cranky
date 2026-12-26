@@ -29,6 +29,8 @@ pub enum UiAction {
     /// Asks a media player to play, pause, change track, seek or set the volume, as
     /// `ui.action.mpris` builds it.
     Mpris(cranky_events::state::mpris::MprisControl),
+    /// Asks the notification service to act on its list, as `ui.action.notifications` builds it.
+    Notifications(cranky_events::state::notifications::NotificationRequest),
 }
 
 /// What a script does to a bar: show it, hide it, or flip it.
@@ -113,6 +115,8 @@ pub enum UiCommand {
     Hyprland(cranky_events::state::workspaces::HyprlandDispatch),
     /// Sends a control to a media player.
     Mpris(cranky_events::state::mpris::MprisControl),
+    /// Asks the notification service to act on its list.
+    Notifications(cranky_events::state::notifications::NotificationRequest),
     /// Performs an action on a tray item.
     SystrayAction {
         /// The item the action is for.

@@ -6,6 +6,7 @@ use super::dsl_brightness::register_rhai_brightness;
 use super::dsl_format::register_rhai_format;
 use super::dsl_metrics::register_rhai_metrics;
 use super::dsl_mpris::register_rhai_mpris;
+use super::dsl_notifications::register_rhai_notifications;
 use super::dsl_popup::register_rhai_popup;
 use super::helpers::create_initial_scope;
 use super::library::install_libraries;
@@ -14,6 +15,7 @@ use crate::adapters::shared::bar_command::BarOutbox;
 use crate::adapters::shared::brightness::BrightnessOutbox;
 use crate::adapters::shared::library::Libraries;
 use crate::adapters::shared::mpris::MprisOutbox;
+use crate::adapters::shared::notifications::NotificationOutbox;
 use crate::adapters::shared::popup::PopupState;
 use crate::adapters::shared::process_watch::ProcessWatchOutbox;
 use crate::adapters::shared::script_time::ScriptTime;
@@ -45,6 +47,8 @@ pub struct RhaiModule {
     pub(super) process_watch: ProcessWatchOutbox,
     /// The controls `sys.mpris` queued and its position watch, which the actor has not taken yet.
     pub(super) mpris: MprisOutbox,
+    /// The requests `sys.notifications` queued and the actor has not taken yet.
+    pub(super) notifications: NotificationOutbox,
     /// The time `sys.format.time` writes.
     pub(super) time: ScriptTime,
     /// The wording `sys.format.remark` follows.
@@ -67,13 +71,15 @@ struct Outboxes {
     brightness: BrightnessOutbox,
     process_watch: ProcessWatchOutbox,
     mpris: MprisOutbox,
+    notifications: NotificationOutbox,
     time: ScriptTime,
     wording: ScriptWording,
     popup: PopupState,
 }
 
-/// An engine with the module API registered, each `sys` call filling its outbox.
-fn engine_with_api(outboxes: &Outboxes) -> Engine {
+/// An engine with the module API registered, each `sys` call filling its outbox and `import`
+/// finding the libraries of `libraries`.
+fn engine_with_api(outboxes: &Outboxes, libraries: &Libraries) -> Engine {
     let mut engine = Engine::new();
     engine.set_max_expr_depths(0, 0);
     register_rhai_cranky_api(&mut engine);
@@ -84,6 +90,8 @@ fn engine_with_api(outboxes: &Outboxes) -> Engine {
     register_rhai_mpris(&mut engine, (&outboxes.mpris, &outboxes.audio));
     register_rhai_format(&mut engine, &outboxes.time, &outboxes.wording);
     register_rhai_popup(&mut engine, &outboxes.popup);
+    register_rhai_notifications(&mut engine, &outboxes.notifications);
+    install_libraries(&mut engine, libraries);
     engine
 }
 
@@ -129,8 +137,7 @@ impl RhaiModule {
         libraries: Libraries,
     ) -> Result<Self, ModuleError> {
         let outboxes = Outboxes::default();
-        let mut engine = engine_with_api(&outboxes);
-        install_libraries(&mut engine, &libraries);
+        let engine = engine_with_api(&outboxes, &libraries);
 
         let ast = compiled(&engine, &name, source)?;
         let scope = top_level_scope(&engine, &ast, &name)?;
@@ -146,6 +153,7 @@ impl RhaiModule {
             brightness_outbox: outboxes.brightness,
             process_watch: outboxes.process_watch,
             mpris: outboxes.mpris,
+            notifications: outboxes.notifications,
             time: outboxes.time,
             wording: outboxes.wording,
             popups: outboxes.popup,

@@ -161,6 +161,12 @@ impl AnyModulePort for LuaModule {
         self.audio_outbox.take()
     }
 
+    fn take_notification_requests(
+        &mut self,
+    ) -> Vec<cranky_events::state::notifications::NotificationRequest> {
+        self.notifications.take()
+    }
+
     fn take_brightness_requests(
         &mut self,
     ) -> Vec<cranky_events::state::brightness::BrightnessRequest> {

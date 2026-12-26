@@ -5,6 +5,7 @@ use super::api::{
 };
 use super::api_audio::register_sys_audio;
 use super::api_format::register_sys_format;
+use super::api_notifications::register_sys_notifications;
 use super::bar::set_bar;
 use super::library::register_libraries;
 use crate::adapters::shared::audio::AudioOutbox;
@@ -12,6 +13,7 @@ use crate::adapters::shared::bar_command::BarOutbox;
 use crate::adapters::shared::brightness::BrightnessOutbox;
 use crate::adapters::shared::library::Libraries;
 use crate::adapters::shared::mpris::MprisOutbox;
+use crate::adapters::shared::notifications::NotificationOutbox;
 use crate::adapters::shared::popup::PopupState;
 use crate::adapters::shared::process_watch::ProcessWatchOutbox;
 use crate::adapters::shared::script_time::ScriptTime;
@@ -43,6 +45,8 @@ pub struct LuaModule {
     pub(super) process_watch: ProcessWatchOutbox,
     /// The controls `sys.mpris` queued and its position watch, which the actor has not taken yet.
     pub(super) mpris: MprisOutbox,
+    /// The requests `sys.notifications` queued and the actor has not taken yet.
+    pub(super) notifications: NotificationOutbox,
     /// The time `sys.format.time` writes.
     pub(super) time: ScriptTime,
     /// The wording `sys.format.remark` follows.
@@ -56,26 +60,28 @@ pub struct LuaModule {
     pub(crate) cached_styles: Vec<cranky_render::styling::domain::StyleSheetName>,
 }
 
-/// Registers `sys.audio`, `sys.brightness`, `sys.metrics` and `sys.mpris` on `lua`, returning
-/// what they fill.
-fn register_sys_outboxes(
-    lua: &Lua,
-) -> (
-    AudioOutbox,
-    BrightnessOutbox,
-    ProcessWatchOutbox,
-    MprisOutbox,
-) {
-    let outboxes = (
-        AudioOutbox::default(),
-        BrightnessOutbox::default(),
-        ProcessWatchOutbox::default(),
-        MprisOutbox::default(),
-    );
-    let _ = register_sys_audio(lua, &outboxes.0);
-    let _ = register_sys_brightness(lua, &outboxes.1);
-    let _ = register_sys_metrics(lua, &outboxes.2);
-    let _ = register_sys_mpris(lua, &outboxes.3);
+/// What a script's `sys` calls leave for its module to hand on, apart from `sys.format` and
+/// `sys.popup`.
+#[derive(Default)]
+struct Outboxes {
+    bar: BarOutbox,
+    audio: AudioOutbox,
+    brightness: BrightnessOutbox,
+    process_watch: ProcessWatchOutbox,
+    mpris: MprisOutbox,
+    notifications: NotificationOutbox,
+}
+
+/// Registers `sys.bar`, `sys.audio`, `sys.brightness`, `sys.metrics`, `sys.mpris` and
+/// `sys.notifications` on `lua`, returning what they fill.
+fn register_sys_outboxes(lua: &Lua) -> Outboxes {
+    let outboxes = Outboxes::default();
+    let _ = register_sys_bar(lua, &outboxes.bar);
+    let _ = register_sys_audio(lua, &outboxes.audio);
+    let _ = register_sys_brightness(lua, &outboxes.brightness);
+    let _ = register_sys_metrics(lua, &outboxes.process_watch);
+    let _ = register_sys_mpris(lua, &outboxes.mpris);
+    let _ = register_sys_notifications(lua, &outboxes.notifications);
     outboxes
 }
 
@@ -115,9 +121,7 @@ impl LuaModule {
         libraries: Libraries,
     ) -> Self {
         let lua = state_with_api(&libraries);
-        let bar_outbox = BarOutbox::default();
-        let _ = register_sys_bar(&lua, &bar_outbox);
-        let (audio_outbox, brightness_outbox, process_watch, mpris) = register_sys_outboxes(&lua);
+        let outboxes = register_sys_outboxes(&lua);
         let (time, popups, wording) = register_sys_format_and_popup(&lua);
         let bar = BarView::default();
         let _ = set_bar(&lua, &bar);
@@ -126,11 +130,12 @@ impl LuaModule {
             source,
             name,
             bar,
-            bar_outbox,
-            audio_outbox,
-            brightness_outbox,
-            process_watch,
-            mpris,
+            bar_outbox: outboxes.bar,
+            audio_outbox: outboxes.audio,
+            brightness_outbox: outboxes.brightness,
+            process_watch: outboxes.process_watch,
+            mpris: outboxes.mpris,
+            notifications: outboxes.notifications,
             time,
             wording,
             popups,

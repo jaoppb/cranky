@@ -4,6 +4,7 @@ use super::fakes::RecordingSni;
 use super::fixtures::{drain, errors_in, harness, send_all, systray_action};
 use crate::app::test_fakes::FakeRegistry;
 use cranky_config::domain::Config;
+use cranky_events::state::notifications::NotificationRequest;
 use cranky_render::vdom::domain::UiCommand;
 use cranky_test_utils::capture_logs;
 use std::time::Duration;
@@ -69,6 +70,27 @@ fn test_handle_ui_commands_drains_the_queue_in_order() {
                 "vol SystrayActionCall { name: ContextMenu, position: None }",
             ]
         );
+    });
+}
+
+/// A click that asked something of the notifications reaches the channel their service borrows.
+#[test]
+fn test_handle_ui_commands_hands_a_notification_request_to_the_hub() {
+    cranky_test_utils::block_on(async {
+        let mut harness = harness(Config::default(), FakeRegistry::default());
+        let mut loan = harness.app.hub().notification_requests().borrow().await;
+
+        harness
+            .app
+            .handle_ui_commands(
+                UiCommand::Notifications(NotificationRequest::ToggleDnd),
+                &RecordingSni::new(),
+            )
+            .await;
+
+        let received = tokio::time::timeout(Duration::from_secs(5), loan.recv()).await;
+        drop(loan);
+        assert_eq!(received, Ok(Some(NotificationRequest::ToggleDnd)));
     });
 }
 
