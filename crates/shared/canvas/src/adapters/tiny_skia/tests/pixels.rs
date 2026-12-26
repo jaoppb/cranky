@@ -226,3 +226,22 @@ fn an_image_inside_a_square_clip_paints_as_if_unclipped() {
     });
     assert_eq!(unclipped.data(), red_picture(area, roomy, 0.0).data());
 }
+
+/// A picture drawn far smaller than itself averages every pixel: one-pixel stripes come out an
+/// even grey, where sampling alone would pick some columns and skip the rest.
+#[test]
+fn a_much_smaller_image_averages_the_pixels_it_covers() {
+    let rgba: Vec<u8> = (0..64 * 64)
+        .flat_map(|index| {
+            let level = if index % 2 == 0 { 0 } else { 255 };
+            [level, level, level, 255]
+        })
+        .collect();
+    let area = Rect::new(Position::new(0, 0), Size::new(8, 8));
+    let image = RgbaImage::new(&rgba, Size::new(64, 64));
+    let pixmap = painted(|canvas| canvas.draw_image(image, ImagePlacement::unclipped(area)));
+    for column in 1..11 {
+        let level = pixmap.pixel(column, 5).unwrap().red();
+        assert_eq!(level, 128, "column {column}");
+    }
+}

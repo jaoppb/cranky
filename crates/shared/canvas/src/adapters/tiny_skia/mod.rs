@@ -2,6 +2,7 @@
 pub mod canvas;
 mod draw;
 mod glyph;
+mod halve;
 pub mod measurer;
 mod paint;
 mod physical_box;
