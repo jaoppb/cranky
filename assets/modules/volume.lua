@@ -1,5 +1,6 @@
 local option_text = require("options")
 local icons = require("icons")
+local parts = require("parts")
 local device = "sink"
 local step = 5
 local show_percentage = true
@@ -45,7 +46,7 @@ end
 function metadata()
 	return {
 		subscriptions = { "audio" },
-		styles = { "volume" },
+		styles = { "parts", "volume" },
 	}
 end
 
@@ -89,42 +90,53 @@ function scrolled(ctx)
 	scroll_sums[key] = sum
 end
 
-local function percent_text(value)
-	return value .. "%"
-end
-
-local function class_of(class, info)
-	return info.muted and (class .. " muted") or class
-end
-
-local function step_button(text, action)
-	return ui.text({ class = "button", text = text, on_click = { left = ui.action.call(action) } })
+-- The second line of the tooltip: the level, or that the device is muted.
+local function level_line(info)
+	if info.muted then
+		return sys.format.remark("muted.", "finally.")
+	end
+	local fact = info.volume .. "%."
+	if info.volume > 100 then
+		return sys.format.remark(fact, "your ears, not mine.")
+	end
+	return sys.format.remark(fact, "loud enough.")
 end
 
 local function tooltip_for(info)
 	return ui.flex({
 		class = "tooltip",
 		children = {
-			ui.text({ text = info.description }),
-			ui.text({ text = percent_text(info.volume) }),
+			ui.text({ class = "title", text = info.description }),
+			ui.text({ text = level_line(info) }),
 		},
 	})
+end
+
+-- The class of the icon plate: muted wins over a level over 100%.
+local function plate_class(info)
+	if info.muted then
+		return "muted"
+	end
+	return info.volume > 100 and "warning" or ""
+end
+
+local function value_text(info)
+	if info.muted then
+		return ui.text({ class = "value muted", text = "off" })
+	end
+	return ui.text({ class = "value", text = tostring(info.volume) })
 end
 
 function render(monitor)
 	local info = audio.available and audio[device]
 	if not info then
-		return ui.flex({ class = "container" })
+		return ui.flex({ class = "container empty" })
 	end
 
-	local children = { ui.text({ class = class_of("icon", info), text = icons.volume(device, info.muted, info.volume) }) }
-	-- A vertical bar is too narrow for the percentage and the `-` and `+` areas.
-	if bar.orientation ~= "vertical" then
-		if show_percentage then
-			table.insert(children, ui.text({ class = class_of("value", info), text = percent_text(info.volume) }))
-		end
-		table.insert(children, 1, step_button("-", "step_down"))
-		table.insert(children, step_button("+", "step_up"))
+	local glyph = icons.volume(device, info.muted, info.volume)
+	local children = { parts.icon_plate(plate_class(info), glyph) }
+	if show_percentage then
+		table.insert(children, value_text(info))
 	end
 
 	return ui.flex({

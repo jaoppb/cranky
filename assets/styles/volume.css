@@ -1,30 +1,44 @@
+/* An icon plate and the level beside it, or under it in a vertical bar. */
+* {
+    --reading-pad: 6px;
+}
+
 .container {
     gap: var(--space-1);
     align-items: center;
+    justify-content: center;
+    padding: 0 var(--space-2);
+}
+
+.container:horizontal {
+    height: var(--row-height);
+}
+
+.container:vertical {
+    flex-direction: column;
+    padding: var(--reading-pad) 0;
+}
+
+.container:hover {
+    background-color: var(--surface-hover);
+}
+
+.value {
     color: var(--fg);
     font-size: var(--text-md);
+    font-weight: 700;
 }
 
-.icon {
-    color: var(--info);
-}
-
-.button {
-    color: var(--accent);
-    font-size: var(--text-lg);
-    padding: 0 var(--space-1);
-}
-
-.button:hover {
-    color: var(--accent-alt);
-}
-
-/* After `.icon`, so a muted device dims its icon as well as its percentage. */
-.muted {
+.value.muted {
     color: var(--muted);
 }
 
 .tooltip {
     flex-direction: column;
     gap: var(--space-1);
+}
+
+/* With nothing to show, the item takes no room in the bar. */
+.container.empty {
+    padding: 0;
 }
