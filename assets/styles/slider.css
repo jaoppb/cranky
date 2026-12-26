@@ -1,31 +1,9 @@
-/* A slider row, the `sliders` library's: an icon, a slider and a value in a `.card`. A module
-   opts in with `styles = { "card", "slider", "<own>" }`. */
-* {
-    --slider-icon-width: 20px;
-    --slider-value-width: 44px;
-}
-
+/* A slider row, the `sliders` library's: an icon plate and a slider in the body of a card. A
+   module opts in with `styles = { "card", "parts", "slider", "<own>" }`. */
 .row {
+    display: flex;
     align-items: center;
     gap: var(--space-2);
-}
-
-.icon {
-    width: var(--slider-icon-width);
-    color: var(--accent);
-    font-size: var(--text-lg);
-    text-align: center;
-}
-
-.value {
-    width: var(--slider-value-width);
-    font-size: var(--text-sm);
-    text-align: right;
-}
-
-.icon.muted,
-.value.muted {
-    color: var(--muted);
 }
 
 .slider {
@@ -33,12 +11,22 @@
     height: var(--slider-track);
     border-radius: var(--radius-sm);
     background-color: var(--outline);
-    accent-color: var(--accent);
+    accent-color: var(--fg);
 }
 
 .slider::handle {
     width: var(--slider-handle);
     height: var(--slider-handle);
     border-radius: var(--radius-md);
-    background-color: var(--fg);
+    background-color: var(--accent);
+}
+
+.slider.muted,
+.slider.disabled {
+    accent-color: var(--muted);
+}
+
+.slider.muted::handle,
+.slider.disabled::handle {
+    background-color: var(--muted);
 }

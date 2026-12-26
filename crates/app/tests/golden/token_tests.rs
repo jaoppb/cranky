@@ -19,7 +19,7 @@ const OVERRIDES: [(&str, &str, &str, &str); 18] = [
     ("--space-1", "20px", "workspace", "default"),
     ("--space-2", "20px", "metrics", "default"),
     ("--space-3", "30px", "mpris_popup", "default"),
-    ("--radius-sm", "0px", "workspace", "default"),
+    ("--radius-sm", "12px", "workspace", "default"),
     ("--radius-md", "24px", "mpris_popup", "default"),
     ("--text-sm", "18px", "metrics", "default"),
     ("--text-md", "18px", "battery", "default"),

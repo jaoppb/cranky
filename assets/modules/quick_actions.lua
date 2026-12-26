@@ -3,6 +3,7 @@
 -- this output) is left out of the tree.
 local icons = require("icons")
 local sliders = require("sliders")
+local parts = require("parts")
 local DEFAULT_SECTIONS = { "media", "volume", "brightness", "system", "calendar" }
 -- The signal each section that can hide needs; the others show always.
 local SECTION_SIGNALS = { media = "mpris", volume = "audio", brightness = "brightness" }
@@ -66,7 +67,7 @@ function metadata()
 	end
 	return {
 		subscriptions = subscriptions,
-		styles = { "card", "slider", "quick_actions" },
+		styles = { "card", "parts", "slider", "quick_actions" },
 	}
 end
 
@@ -110,11 +111,13 @@ function builders.volume()
 	if not sink then
 		return nil
 	end
-	local muted = sink.muted and " muted" or ""
-	return sliders.slider_row(
-		ui.text({ class = "icon" .. muted, text = icons.volume("sink", sink.muted, sink.volume), on_click = { left = ui.action.call("mute_clicked") } }),
-		sliders.slider(math.min(sink.volume, 100), 0, ui.action.call("volume_changed")),
-		ui.text({ class = "value" .. muted, text = sink.volume .. "%" })
+	local state = sink.muted and "muted" or ""
+	local glyph = icons.volume("sink", sink.muted, sink.volume)
+	return sliders.row(
+		"VOLUME",
+		parts.icon_plate(state, glyph, ui.action.call("mute_clicked")),
+		sliders.control(math.min(sink.volume, 100), 0, ui.action.call("volume_changed"), state),
+		ui.text({ class = "value", text = sink.muted and "off" or tostring(sink.volume) })
 	)
 end
 
@@ -123,19 +126,20 @@ function builders.brightness(monitor)
 	if not info then
 		return nil
 	end
-	return sliders.slider_row(
-		ui.text({ class = "icon", text = icons.brightness(info.percent) }),
-		sliders.slider(info.percent, 1, ui.action.call("brightness_changed", monitor.id)),
-		ui.text({ class = "value", text = info.percent .. "%" })
+	return sliders.row(
+		"BRIGHTNESS",
+		parts.icon_plate("", icons.brightness(info.percent)),
+		sliders.control(info.percent, 1, ui.action.call("brightness_changed", monitor.id)),
+		ui.text({ class = "value", text = tostring(info.percent) })
 	)
 end
 
 function builders.system()
-	return card("frame", { embed("metrics_card") })
+	return card("section", { embed("metrics_card") })
 end
 
 function builders.calendar()
-	return card("frame", { embed("calendar", { size = "full" }) })
+	return card("section", { embed("calendar", { size = "full" }) })
 end
 
 function render(monitor)

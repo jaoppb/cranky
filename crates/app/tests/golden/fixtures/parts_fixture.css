@@ -1,0 +1,19 @@
+/* The shared parts side by side. Its own `text` rule checks that a part keeps its colour. */
+text {
+    color: var(--fg);
+    font-size: var(--text-md);
+}
+
+.frame {
+    width: var(--popup-width);
+}
+
+.line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+progress {
+    width: var(--card-width);
+}

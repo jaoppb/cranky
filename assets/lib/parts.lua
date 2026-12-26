@@ -1,0 +1,30 @@
+-- The shared parts of the built-in modules that are more than a class: the heading band, the
+-- card under it and the icon plate. The `card` and `parts` style sheets draw them.
+local parts = {}
+
+-- A heading band: `title` on the left and, on the right, the nodes of the list `trailing`, when
+-- there is one.
+function parts.band(title, trailing)
+	local children = { ui.text({ class = "title", text = title }) }
+	if trailing then
+		children[2] = ui.flex({ class = "trailing", children = trailing })
+	end
+	return ui.flex({ class = "band", children = children })
+end
+
+-- A card: the band `band` over a body of the nodes of the list `children`.
+function parts.card(band, children)
+	return ui.flex({ class = "card banded", children = { band, ui.flex({ class = "body", children = children }) } })
+end
+
+-- An icon plate holding `glyph`, with the classes `class` adds (`""` for none), and the click
+-- action `on_click` when there is one.
+function parts.icon_plate(class, glyph, on_click)
+	return ui.flex({
+		class = class == "" and "icon" or "icon " .. class,
+		on_click = on_click and { left = on_click },
+		children = { ui.text(glyph) },
+	})
+end
+
+return parts

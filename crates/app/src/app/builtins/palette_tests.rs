@@ -21,7 +21,7 @@ macro_rules! sheet {
 
 const BASE: &str = sheet!("base.css");
 
-const MODULE_SHEETS: [(&str, &str); 18] = [
+const MODULE_SHEETS: [(&str, &str); 19] = [
     ("bar", sheet!("bar.css")),
     ("battery", sheet!("battery.css")),
     ("brightness", sheet!("brightness.css")),
@@ -35,6 +35,7 @@ const MODULE_SHEETS: [(&str, &str); 18] = [
     ("mpris", sheet!("mpris.css")),
     ("mpris_card", sheet!("mpris_card.css")),
     ("mpris_popup", sheet!("mpris_popup.css")),
+    ("parts", sheet!("parts.css")),
     ("quick_actions", sheet!("quick_actions.css")),
     ("slider", sheet!("slider.css")),
     ("systray", sheet!("systray.css")),
@@ -106,7 +107,7 @@ fn test_a_module_sheet_resolves_its_colours_from_the_base_palette() {
     let themed = resolver(&[("base", BASE), ("calendar", sheet!("calendar.css"))]);
     let literal = resolver(&[(
         "calendar",
-        ".root { background-color: #1a1b26; } .today { background-color: #7aa2f7; }",
+        ".root { background-color: #0c0c0d; } .today { background-color: #ff5a1f; }",
     )]);
     for class in ["root", "today"] {
         let resolved = style_of(&themed, class, &[]).background().cloned();
@@ -125,14 +126,14 @@ fn test_without_base_the_variables_resolve_to_nothing() {
     assert_eq!(style_of(&bare, "root", &[]).background(), None);
 }
 
-/// The bar root's focus ring is the palette's gradient, from `--accent` to `--accent-alt`.
+/// The bar root's focus ring is the palette's solid accent.
 #[test]
 fn test_the_bar_focus_ring_resolves_to_the_palette_gradient() {
     let themed = resolver(&[("base", BASE), ("bar", sheet!("bar.css"))]);
     let plain = format!("{:?}", style_of(&themed, "root", &[]));
     let focused = format!("{:?}", style_of(&themed, "root", &[PseudoClass::Focused]));
-    let ring = "Gradient([Color { red: 122, green: 162, blue: 247, alpha: 255 }, \
-                Color { red: 187, green: 154, blue: 247, alpha: 255 }], 45.0)";
+    let ring = "Gradient([Color { red: 255, green: 90, blue: 31, alpha: 255 }, \
+                Color { red: 255, green: 90, blue: 31, alpha: 255 }], 45.0)";
     assert!(!plain.contains("Gradient"), "{plain}");
     assert!(focused.contains(ring), "{focused}");
 }

@@ -3,6 +3,7 @@
 
 use crate::case::{Case, Check, Content, Orientation};
 use crate::matrix::cases;
+use crate::parts::SHEETS;
 use crate::render::{Look, Painter, Stage};
 use crate::scene::Scene;
 use crate::shot::Shot;
@@ -76,8 +77,22 @@ impl Selector {
             .ok_or_else(unread)
     }
 
-    fn name(&self) -> String {
+    pub(crate) fn name(&self) -> String {
         format!("{}-{}", self.state.name(), self.classes.join("-"))
+    }
+
+    pub(crate) fn classes(&self) -> &[String] {
+        &self.classes
+    }
+
+    /// The interaction that puts `node` in this state.
+    pub(crate) fn look(&self, node: NodeRef) -> Look {
+        self.state.active(node)
+    }
+
+    /// The interaction with this state off.
+    pub(crate) fn plain_look(&self) -> Look {
+        self.state.inactive()
     }
 }
 
@@ -98,6 +113,8 @@ pub(crate) fn selectors(sheet: &str) -> Outcome<BTreeSet<Selector>> {
         .filter_map(|rule| rule.split_once('{'))
         .flat_map(|(prelude, _)| prelude.split(','))
         .map(str::trim)
+        // A part that colours the `text` inside it is the same state as the part.
+        .map(|text| text.strip_suffix(" text").unwrap_or(text))
         .filter(|text| text.contains(":hover") || text.contains(":focus"))
         .map(Selector::parse)
         .collect()
@@ -107,7 +124,9 @@ pub(crate) fn selectors(sheet: &str) -> Outcome<BTreeSet<Selector>> {
 fn selectors_of(case: &Case) -> Outcome<BTreeSet<Selector>> {
     let scene = Scene::set_up(case, Orientation::Horizontal, "lua")?;
     let mut found = BTreeSet::new();
-    for style in scene.module().styles() {
+    // The shared sheets are drawn state by state by the parts fixture.
+    let own = scene.module().styles().iter();
+    for style in own.filter(|style| !SHEETS.contains(&style.as_str())) {
         let sheet = cranky_embedded::styles::source(style.as_str())
             .ok_or_else(|| format!("no sheet {}", style.as_str()))?;
         found.extend(selectors(sheet)?);

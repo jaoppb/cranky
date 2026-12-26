@@ -124,13 +124,24 @@ fn row_kind(row: &VNode) -> String {
     }
 }
 
+/// The child at `index` of `node`.
+fn child(node: &VNode, index: usize) -> &VNode {
+    node.children().get(index).expect("a child")
+}
+
+/// The icon plate and the slider in the body of a slider row's card.
+fn controls(card: &VNode) -> (&VNode, &VNode) {
+    let row = child(child(card, 1), 0);
+    (child(row, 0), child(row, 1))
+}
+
 /// The slider of a row: the thumb as a fraction of its range, the range, and its `on_change`.
 fn slider(row: &VNode) -> (f32, f32, f32, &UiAction) {
     let VNodeKind::Progress {
         value,
         slider: Some(spec),
         ..
-    } = row.children().get(1).expect("a slider").kind()
+    } = controls(row).1.kind()
     else {
         panic!("a slider: {row:?}")
     };
@@ -381,11 +392,11 @@ fn test_the_volume_glyph_follows_the_level_and_mute() {
                 ..NOTHING
             };
             let tree = render(engine, listed(&["volume"]), sources);
-            assert_eq!(
-                texts(row(&tree, 0)),
-                [glyph.to_string(), format!("{volume}%")],
-                "{engine}"
-            );
+            let value = match muted {
+                Mute::Muted => "off".to_string(),
+                Mute::Unmuted => volume.to_string(),
+            };
+            assert_eq!(texts(row(&tree, 0)), ["VOLUME", &value, glyph], "{engine}");
         }
     }
 }
@@ -400,11 +411,11 @@ fn test_a_muted_sink_has_the_class_and_130_puts_the_thumb_at_100() {
         let tree = render(engine, listed(&["volume"]), sources);
         let (value, min, max, _) = slider(row(&tree, 0));
         assert_eq!((value, min, max), (1.0, 0.0, 100.0), "{engine}");
-        let icon = row(&tree, 0).children().first().unwrap();
+        let icon = controls(row(&tree, 0)).0;
         assert!(classes(icon).contains("muted"), "{engine}");
 
         let unmuted = render(engine, listed(&["volume"]), EVERYTHING);
-        let icon = row(&unmuted, 0).children().first().unwrap();
+        let icon = controls(row(&unmuted, 0)).0;
         assert!(!classes(icon).contains("muted"), "{engine}");
     }
 }
@@ -415,7 +426,7 @@ fn test_the_volume_row_sends_the_volume_and_the_mute_toggle() {
         let mut module = panel(engine, listed(&["volume"]), &hub_with(EVERYTHING));
         let tree = render_on(module.as_ref(), "DP-1");
         drag(module.as_mut(), row(&tree, 0), 40.0);
-        let icon = row(&tree, 0).children().first().unwrap();
+        let icon = controls(row(&tree, 0)).0;
         let Some(UiAction::ScriptCall(toggle)) = icon
             .on_click()
             .and_then(|click| click.get(PointerButton::Left))
@@ -445,7 +456,7 @@ fn test_the_brightness_row_sets_the_monitor_it_is_on() {
         let (value, min, max, _) = slider(row(&tree, 0));
         assert_eq!((min, max), (1.0, 100.0), "{engine}");
         assert!((value - 39.0 / 99.0).abs() < 0.001, "{engine}: {value}");
-        assert_eq!(texts(row(&tree, 0)), ["󰃟", "40%"], "{engine}");
+        assert_eq!(texts(row(&tree, 0)), ["BRIGHTNESS", "40", "󰃟"], "{engine}");
         drag(module.as_mut(), row(&tree, 0), 70.0);
         let requests: Vec<_> = module
             .take_brightness_requests()

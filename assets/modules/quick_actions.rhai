@@ -3,6 +3,7 @@
 // this output) is left out of the tree.
 import "icons" as icons;
 import "sliders" as sliders;
+import "parts" as parts;
 
 let sections = ["media", "volume", "brightness", "system", "calendar"];
 let players = #{};
@@ -48,7 +49,7 @@ fn metadata() {
     }
     #{
         subscriptions: subscriptions,
-        styles: ["card", "slider", "quick_actions"]
+        styles: ["card", "parts", "slider", "quick_actions"]
     }
 }
 
@@ -86,28 +87,31 @@ fn media_section(ui, players) {
     card(ui, "card", [embed(ui, "mpris_card", #{})])
 }
 
-// An icon, a slider and the value as text.
+// An icon plate, a slider and, in the band over them, the value.
 fn volume_section(ui, sys, audio) {
     if audio == () || !audio.available || audio.sink == () { return (); }
     let sink = audio.sink;
-    let muted = if sink.muted { " muted" } else { "" };
+    let state = if sink.muted { "muted" } else { "" };
     let thumb = if sink.volume > 100 { 100 } else { sink.volume };
-    sliders::slider_row(
+    let glyph = icons::volume(sys, "sink", sink.muted, sink.volume);
+    sliders::row(
         ui,
-        ui.text(#{ class: "icon" + muted, text: icons::volume(sys, "sink", sink.muted, sink.volume), on_click: #{ left: ui.action.script_call("mute_clicked") } }),
-        sliders::slider(ui, thumb, 0, ui.action.script_call("volume_changed")),
-        ui.text(#{ class: "value" + muted, text: sink.volume.to_string() + "%" })
+        "VOLUME",
+        parts::icon_plate(ui, state, glyph, ui.action.script_call("mute_clicked")),
+        sliders::control(ui, thumb, 0, ui.action.script_call("volume_changed"), state),
+        ui.text(#{ class: "value", text: if sink.muted { "off" } else { sink.volume.to_string() } })
     )
 }
 
 fn brightness_section(ui, sys, brightness, output) {
     if !(output in brightness) { return (); }
     let percent = brightness[output].percent;
-    sliders::slider_row(
+    sliders::row(
         ui,
-        ui.text(#{ class: "icon", text: icons::brightness(sys, percent) }),
-        sliders::slider(ui, percent, 1, ui.action.script_call("brightness_changed", output)),
-        ui.text(#{ class: "value", text: percent.to_string() + "%" })
+        "BRIGHTNESS",
+        parts::icon_plate(ui, "", icons::brightness(sys, percent), ()),
+        sliders::control(ui, percent, 1, ui.action.script_call("brightness_changed", output)),
+        ui.text(#{ class: "value", text: percent.to_string() })
     )
 }
 
@@ -118,8 +122,8 @@ fn render(monitor) {
             "media" => media_section(ui, players),
             "volume" => volume_section(ui, sys, audio),
             "brightness" => brightness_section(ui, sys, brightness, monitor.id),
-            "system" => card(ui, "frame", [embed(ui, "metrics_card", #{})]),
-            "calendar" => card(ui, "frame", [embed(ui, "calendar", #{ size: "full" })]),
+            "system" => card(ui, "section", [embed(ui, "metrics_card", #{})]),
+            "calendar" => card(ui, "section", [embed(ui, "calendar", #{ size: "full" })]),
             _ => (),
         };
         if section != () { children.push(section); }

@@ -62,6 +62,7 @@ fn orphan_failures(folders: &Folders, (mode, shots): (Mode, &[Shot])) -> Outcome
 fn drawn_shots(painter: &Painter) -> (Vec<Shot>, Vec<String>) {
     let mut all = shot::composed(painter);
     all.extend(shot::pointer(painter));
+    all.extend(shot::shared(painter));
     let mut shots = Vec::new();
     let mut failures = Vec::new();
     for found in all {

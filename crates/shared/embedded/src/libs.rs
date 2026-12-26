@@ -31,6 +31,20 @@ const LIBS: &[(&str, &str)] = &[
         )),
     ),
     (
+        "parts.lua",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/lib/parts.lua"
+        )),
+    ),
+    (
+        "parts.rhai",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/lib/parts.rhai"
+        )),
+    ),
+    (
         "sliders.lua",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -67,7 +81,7 @@ mod tests {
     #[test]
     fn test_every_listed_library_has_a_source_in_both_engines() {
         for extension in ["lua", "rhai"] {
-            let empty: Vec<&str> = ["icons", "options", "sliders"]
+            let empty: Vec<&str> = ["icons", "options", "parts", "sliders"]
                 .into_iter()
                 .filter(|name| source(name, extension).unwrap_or_default().is_empty())
                 .collect();

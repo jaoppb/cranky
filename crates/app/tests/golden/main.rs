@@ -9,6 +9,7 @@ pub mod gallery;
 pub mod inputs;
 pub mod invariants;
 pub mod matrix;
+pub mod parts;
 pub mod render;
 pub mod scene;
 pub mod shot;
@@ -30,6 +31,8 @@ mod invariants_rows_tests;
 mod invariants_tests;
 #[cfg(test)]
 mod matrix_tests;
+#[cfg(test)]
+mod parts_tests;
 #[cfg(test)]
 mod pointer_tests;
 #[cfg(test)]

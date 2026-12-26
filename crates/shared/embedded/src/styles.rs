@@ -66,6 +66,13 @@ const STYLES: &[(&str, &str)] = &[
         )),
     ),
     (
+        "parts",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/styles/parts.css"
+        )),
+    ),
+    (
         "slider",
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
