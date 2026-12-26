@@ -190,11 +190,11 @@ fn test_the_default_sections_show_in_order_when_every_source_is_there() {
         assert_eq!(
             shown(&tree),
             [
+                "calendar",
                 "mpris_card",
                 "volume",
                 "brightness",
-                "metrics_card",
-                "calendar"
+                "metrics_card"
             ],
             "{engine}"
         );
@@ -262,7 +262,7 @@ fn test_a_section_is_absent_without_its_source_and_present_with_it() {
 fn test_system_and_calendar_show_with_no_source_at_all() {
     for engine in ENGINES {
         let tree = render(engine, ModuleOptions::default(), NOTHING);
-        assert_eq!(shown(&tree), ["metrics_card", "calendar"], "{engine}");
+        assert_eq!(shown(&tree), ["calendar", "metrics_card"], "{engine}");
     }
 }
 

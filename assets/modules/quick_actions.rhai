@@ -5,7 +5,7 @@ import "icons" as icons;
 import "sliders" as sliders;
 import "parts" as parts;
 
-let sections = ["media", "volume", "brightness", "system", "calendar"];
+let sections = ["calendar", "media", "volume", "brightness", "system"];
 let players = #{};
 let audio = ();
 let brightness = #{};
@@ -75,7 +75,7 @@ fn brightness_changed(ctx, output) {
 
 // The embeds are named, so their call options hold whatever the bar configures for these modules.
 fn embed(ui, name, options) {
-    ui.load_module(#{ name: name, instance_id: "quick_actions", options: options })
+    ui.load_module(#{ class: "embed", name: name, instance_id: "quick_actions", options: options })
 }
 
 fn card(ui, class, children) {
@@ -84,7 +84,7 @@ fn card(ui, class, children) {
 
 fn media_section(ui, players) {
     if players.len() == 0 { return (); }
-    embed(ui, "mpris_card", #{})
+    card(ui, "section", [embed(ui, "mpris_card", #{})])
 }
 
 // An icon plate, a slider and, in the band over them, the value.
@@ -128,5 +128,5 @@ fn render(monitor) {
         };
         if section != () { children.push(section); }
     }
-    ui.flex(#{ class: "root", children: children })
+    ui.flex(#{ class: "root frame", children: children })
 }
