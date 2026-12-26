@@ -113,12 +113,13 @@ fn test_calendar_lua_config_monday() {
     module.refresh(&hub, &subs);
 
     let node = module.render_on(&MonitorId::new("DP-1"));
-    let weekdays = &node.children()[1];
+    // The weekday header is the first grid of the body, under the heading band.
+    let weekdays = &node.children()[1].children()[0];
     if let VNodeKind::Text { text } = weekdays.children()[0].kind() {
         assert_eq!(
             text.as_str(),
-            "Mo",
-            "First weekday should be Mo for monday config"
+            "MO",
+            "First weekday should be MO for monday config"
         );
     } else {
         panic!("Expected text node for weekday");

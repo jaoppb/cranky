@@ -113,20 +113,7 @@ fn classed(names: &str) -> ElementSelectors {
     ElementSelectors::new(Some(ClassNameList::parse(names).unwrap()), None)
 }
 
-/// The calendar header: the title between its previous and next nav buttons.
-fn calendar_header() -> VNode {
-    VNode::new_flex(
-        vec![
-            text("<", Some("chip nav")),
-            text("May 2026", Some("title")),
-            text(">", Some("chip nav")),
-        ],
-        classed("header"),
-        Interactions::default(),
-    )
-}
-
-/// A calendar-shaped tree: the header, the weekday row and a week of day cells.
+/// A calendar-shaped tree: a card whose body holds the weekday row and a week of day cells.
 fn calendar_tree() -> VNode {
     let days = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
         .iter()
@@ -137,27 +124,39 @@ fn calendar_tree() -> VNode {
         .map(|day| text(&day.to_string(), Some("day")))
         .collect();
     let grid = VNode::new_grid(cells, classed("grid"), Interactions::default());
+    let body = VNode::new_flex(
+        vec![weekdays, grid],
+        classed("body"),
+        Interactions::default(),
+    );
     VNode::new_flex(
-        vec![calendar_header(), weekdays, grid],
-        classed("root"),
+        vec![body],
+        classed("root card banded"),
         Interactions::default(),
     )
 }
 
-/// Lays out a calendar-shaped tree under the shipped `calendar.css` and
+/// The sheets that lay the calendar out, in the order it lists them.
+const CALENDAR_SHEETS: &str = concat!(
+    include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../assets/styles/base.css"
+    )),
+    include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../assets/styles/card.css"
+    )),
+    include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../assets/styles/calendar.css"
+    ))
+);
+
+/// Lays out a calendar-shaped tree under the shipped `card.css` and `calendar.css` and
 /// returns every `draw_text` call as `(text, alignment)` in paint order.
 fn paint_calendar() -> Vec<(String, TextAlignment)> {
     // With `base.css`, whose tokens size the calendar.
-    let resolver = resolver(concat!(
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/styles/base.css"
-        )),
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../../assets/styles/calendar.css"
-        ))
-    ));
+    let resolver = resolver(CALENDAR_SHEETS);
     let styled = calendar_tree()
         .resolve_styles(&crate::vdom::domain::styling_bridge::StylePass::for_main_bar(&resolver));
     let laid_out = TaffyLayoutAdapter::new()
@@ -174,26 +173,13 @@ fn paint_calendar() -> Vec<(String, TextAlignment)> {
 }
 
 #[test]
-fn test_calendar_title_is_centered_across_the_space_between_nav_buttons() {
-    let calls = paint_calendar();
-    let (_, title) = calls
-        .iter()
-        .find(|(painted, _)| painted == "May 2026")
-        .unwrap();
-    // 280 host - 2*12 padding - 2*1 border = 254 header; each nav button is
-    // 8 (glyph) + 2*8 padding = 24 wide, so `flex-grow: 1` must hand the
-    // title the remaining 206, not just its own 64-wide glyph run.
-    assert_eq!(*title, TextAlignment::new(TextAlign::Center, 206));
-}
-
-#[test]
 fn test_calendar_day_and_weekday_cells_are_centered_in_their_column() {
     let calls = paint_calendar();
     for label in ["Su", "Sa", "1", "7"] {
         let (_, alignment) = calls.iter().find(|(painted, _)| painted == label).unwrap();
         assert_eq!(alignment.align(), TextAlign::Center, "{label}");
-        // 7 columns and 6 gaps of 4px across 254: ~32px wide (days lose 2*4px of padding),
-        // far more than the 16px glyph run a content-sized box would give.
+        // 7 columns across the 264px inside the body's padding: ~37px wide, far more than the
+        // 16px glyph run a content-sized box would give.
         assert!(alignment.available_width() >= 24, "{label}: {alignment:?}");
     }
 }
