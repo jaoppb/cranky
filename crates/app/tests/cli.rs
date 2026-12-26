@@ -488,25 +488,26 @@ fn test_a_boot_failure_reaches_stderr_and_cranky_log_with_its_causes() {
 #[cfg(test)]
 /// The "Quick-actions panel" recipe of `docs/bars.md`, built-ins only.
 const QUICK_ACTIONS_RECIPE: &str = r#"
-[bar.main]
-size = 40
+[surface.main]
+height = 40
+exclusive = true
 
-[bar.main.options]
+[surface.main.options]
 left = ["workspace"]
 center = ["clock"]
 right = ["drawer_toggle"]
 
-[bar.drawer]
+[surface.drawer]
 module = "quick_actions"
-edge = "right"
-size = "auto"
+anchor = "right"
+width = "auto"
+height = "fill"
 margin = { top = 48, right = 8, bottom = 8, left = 0 }
 layer = "overlay"
-exclusive = false
 visible = false
 dismiss = ["click_outside"]
 
-[bar.drawer.animation]
+[surface.drawer.animation]
 kind = "slide_fade"
 duration_ms = 180
 easing = "ease_out"

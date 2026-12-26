@@ -8,6 +8,8 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Added
 
+- `[surface.<name>]`, one kind of window for bars, drawers and boxes: `anchor` (an edge, a corner or `center`), `width` and `height` (pixels, `"fill"`, a share or `"auto"` on one axis), `exclusive` (off by default) and every other key, sub-table and rule a bar has. At a corner `edge` picks the edge when the shape does not. A surface at the centre has no edge: `bar.edge` is `nil` (Lua) or `()` (Rhai) there. `dismiss` also takes `click_other_surface` (#700).
+- `direction` in `[animation]`, a surface's or bar's `animation` and a rule's: the side a slide leaves through. Toward a side the surface does not touch, it goes until it is off the screen; a surface at the centre only slides when `direction` is set (#700).
 - `signals.notifications` for modules, in Lua and Rhai, and the `[notifications]` table of `config.toml` (`enabled`, off by default, and `timeout_ms`). Nothing fills the signal yet: the notification service comes later (#667).
 - `signals.time.unix`, the time in seconds since the Unix epoch (#667).
 - `ui.action.notifications(verb, id?)` for clicks, and `sys.notifications.dismiss`, `clear`, `set_dnd`, `toggle_dnd` and `mark_read` from code, in Lua and Rhai. Nothing carries them out until the notification service comes (#669).
@@ -16,6 +18,10 @@ Entries are written by hand and list only what a user or a script author sees; a
 ### Changed
 
 - The `systray` keeps the proportions of an icon that is not square instead of stretching it, and reads an icon file by its content, whatever its extension says. A file over 16 MiB is not loaded, and an icon name with a `/` or `..` that is not an absolute path to a file is ignored. In your own `systray.css`, add `object-fit: contain` to `.picture` to keep the proportions too (#666).
+
+### Deprecated
+
+- `[bar.<name>]` is deprecated in favour of `[surface.<name>]`. It still loads, with one warning in the log and a note in `cranky config check`, and **0.26.0 stops reading it**. [`docs/bars.md`](docs/bars.md) has the key by key translation (#700).
 
 ### Removed
 
