@@ -8,7 +8,7 @@ use tokio::sync::watch;
 
 /// The signals a refresh can publish, in the order it publishes them; each one changed is
 /// published once, however often `changed` repeats it.
-const PUBLISHED_SIGNALS: [SignalKind; 10] = [
+const PUBLISHED_SIGNALS: [SignalKind; 11] = [
     SignalKind::Time,
     SignalKind::Hyprland,
     SignalKind::Systray,
@@ -17,6 +17,7 @@ const PUBLISHED_SIGNALS: [SignalKind; 10] = [
     SignalKind::Battery,
     SignalKind::Brightness,
     SignalKind::Audio,
+    SignalKind::Notifications,
     SignalKind::DBus,
     SignalKind::Bars,
 ];
@@ -75,6 +76,7 @@ fn publish<S: SignalSink>(
         SignalKind::Battery => sink.set("battery", &snapshot(&hub.battery_rx())),
         SignalKind::Brightness => sink.set("brightness", &snapshot(&hub.brightness_rx())),
         SignalKind::Audio => sink.set("audio", &snapshot(&hub.audio_rx())),
+        SignalKind::Notifications => sink.set("notifications", &snapshot(&hub.notifications_rx())),
         SignalKind::Bars => sink.set("bars", &BarsTable::new(&snapshot(&hub.bars_rx()))),
     }
 }
@@ -108,8 +110,9 @@ mod tests {
     }
 
     /// Every kind, in no particular order.
-    const ALL_KINDS: [SignalKind; 10] = [
+    const ALL_KINDS: [SignalKind; 11] = [
         SignalKind::Bars,
+        SignalKind::Notifications,
         SignalKind::DBus,
         SignalKind::Mpris,
         SignalKind::Battery,
@@ -138,6 +141,7 @@ mod tests {
                 "battery",
                 "brightness",
                 "audio",
+                "notifications",
                 "dbus",
                 "bars"
             ]

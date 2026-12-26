@@ -15,4 +15,4 @@ pub use demand::{PositionWatch, ProcessWatch};
 pub use hub::*;
 pub use hyprland::*;
 pub use kind::*;
-pub use requests::{AudioRequestLender, AudioRequestLoan};
+pub use requests::{AudioRequestLender, AudioRequestLoan, RequestLender, RequestLoan};
