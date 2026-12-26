@@ -51,10 +51,11 @@ fn bar_item_cases() -> Vec<Case> {
 fn workspace_cases() -> Vec<Case> {
     let case = |name, feed| Case::new(("workspace", name), Host::Bar, feed);
     vec![
+        // First, so that the golden of `.item.active:hover` is a workspace without focus.
+        case("unfocused", desktop::unfocused),
         case("default", desktop::workspaces),
         case("no-data", nothing).empty(),
         case("long-text", desktop::long_names),
-        case("unfocused", desktop::unfocused),
         case("special-open", desktop::special_open),
     ]
 }

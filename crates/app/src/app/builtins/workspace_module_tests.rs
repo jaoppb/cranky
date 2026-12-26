@@ -1,10 +1,11 @@
 //! Tests of the built-in workspace module, each one run against both the Lua and the Rhai script
 //! so the two stay mirrored.
 
-use super::tests::{collect_texts, get_test_env, init_builtin, render_on};
-use cranky_config::domain::Config;
+use super::tests::{collect_texts, find_builtin, get_test_env, init_builtin, render_on};
+use cranky_config::domain::{Config, EngineId, EngineSelection, ModuleConfig};
 use cranky_events::signals::{SignalHub, SignalKind};
-use cranky_primitives::{ModuleOptions, MonitorId};
+use cranky_module_runtime::test_support::ModulePortExt;
+use cranky_primitives::{ModuleName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::VNode;
 
 /// Workspace 7 shown on `DP-1`, the special workspace `special:old` numbered -98, and the
@@ -385,5 +386,34 @@ fn test_each_monitor_lists_its_own_workspaces_and_only_the_focused_one_is_focuse
         let on_dp2 = items_on(engine, "DP-2", two_monitor_state("DP-2"));
         let expected = [item("3", false, false), item("4", true, true)];
         assert_eq!(on_dp2, expected, "{engine} DP-2, DP-2 focused");
+    }
+}
+
+#[test]
+fn test_the_tooltip_names_the_workspace_with_its_remark_only_when_remarks_are_on() {
+    use cranky_config::domain::{Remarks, Wording};
+    let shown = Wording::default();
+    for (wording, expected) in [
+        (shown, "workspace 7. off you go."),
+        (shown.with_remarks(Remarks::Hidden), "workspace 7."),
+    ] {
+        for engine in ["lua", "rhai"] {
+            let env = get_test_env();
+            let config = Config::default().with_wording(wording);
+            let mut module = find_builtin(&env, "workspace", engine);
+            let options = ModuleConfig::new(ModuleName::new("workspace"), ModuleOptions::default())
+                .with_engine(EngineSelection::Explicit(EngineId::new(engine)));
+            module.init_in_main_bar(&options, &config).unwrap();
+            let hub = SignalHub::new(config);
+            hub.hyprland_tx()
+                .send(state_with_special_workspaces(None))
+                .unwrap();
+            module.refresh(&hub, &[SignalKind::Hyprland]);
+            let tree = render_on(module.as_ref(), "DP-1");
+            let tooltip = tree.children()[0].tooltip().expect("a tooltip");
+            let mut texts = Vec::new();
+            collect_texts(tooltip, &mut texts);
+            assert_eq!(texts, [expected], "{engine}");
+        }
     }
 }

@@ -145,7 +145,7 @@ fn render(monitor) {
             let tooltip_node = ui.flex(#{
                 class: "tooltip",
                 children: [
-                    ui.text(#{ text: "Switch to workspace " + label })
+                    ui.text(#{ text: sys.format.remark("workspace " + label + ".", "off you go.") })
                 ]
             });
             

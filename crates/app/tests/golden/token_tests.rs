@@ -16,10 +16,10 @@ const UNUSED: &str = "--space-4";
 
 /// Each token, a value it does not have, and the row of the matrix that shows it.
 const OVERRIDES: [(&str, &str, &str, &str); 18] = [
-    ("--space-1", "20px", "workspace", "default"),
+    ("--space-1", "20px", "metrics_popup", "default"),
     ("--space-2", "20px", "metrics", "default"),
     ("--space-3", "30px", "mpris_popup", "default"),
-    ("--radius-sm", "12px", "workspace", "default"),
+    ("--radius-sm", "12px", "metrics_popup", "default"),
     ("--radius-md", "24px", "mpris_popup", "default"),
     ("--text-sm", "18px", "metrics", "default"),
     ("--text-md", "18px", "battery", "default"),
