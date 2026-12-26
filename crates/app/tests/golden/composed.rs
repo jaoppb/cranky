@@ -88,6 +88,34 @@ pub(crate) fn case_of(module: &str, name: &str) -> Outcome<Case> {
         .ok_or_else(|| format!("the matrix has no case {module} {name}"))
 }
 
+/// Where the default bar configured by `overlay` places the modules of its slots, each of which
+/// measures `measured`, under the user's own `bar.css` when `sheet` is one.
+pub(crate) fn slot_bounds(
+    painter: &Painter,
+    orientation: Orientation,
+    (overlay, measured, sheet): (&'static str, Size, Option<&str>),
+) -> Outcome<Vec<ChildModuleLayout>> {
+    let case = case_of("bar", "default")?.over(overlay);
+    let root = Scene::set_up(&case, orientation, "lua")?;
+    if let Some(sheet) = sheet {
+        root.restyle("bar.css", sheet)?;
+    }
+    let mut stage = Stage::new(&root, &Look::at_rest());
+    let first = painter.run(&mut stage, Pass::measure(SizeConstraint::none()))?;
+    let mut sizes = ChildSizesMap::new();
+    for layout in first.child_layouts() {
+        sizes.insert(layout.key().clone(), measured);
+    }
+    let plan = Plan {
+        orientation,
+        zoom: Zoom::One,
+        area: Some(bar_area(orientation.edge())),
+    };
+    Ok(painted_parent(painter, &mut stage, (&plan, &sizes))?
+        .child_layouts()
+        .to_vec())
+}
+
 /// The default bar in `orientation`, each module of its slots on its own default case.
 pub(crate) fn bar(painter: &Painter, orientation: Orientation, zoom: Zoom) -> Outcome<Composition> {
     let case = case_of("bar", "default")?;

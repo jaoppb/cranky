@@ -1,6 +1,7 @@
 //! Tests of the module lookup and watch with an assets directory: user dir, then assets dir,
 //! then the binary.
 
+use super::tests::collect_texts;
 use super::*;
 use cranky_config::domain::{EngineId, EngineSelection};
 use cranky_module_runtime::test_support::ModulePortExt;
@@ -122,10 +123,14 @@ fn test_a_broken_assets_script_falls_through_to_the_embedded_one() {
     let embedded =
         BuiltinModules::find_module(&ModuleName::new("clock"), &rhai, home.env().as_ref()).unwrap();
     let monitor = cranky_primitives::MonitorId::new("DP-1");
-    assert_eq!(
-        module.render_on(&monitor).kind(),
-        embedded.render_on(&monitor).kind()
-    );
+    let drawn = |module: &dyn AnyModulePort| {
+        let mut texts = Vec::new();
+        collect_texts(&module.render_on(&monitor), &mut texts);
+        texts
+    };
+    let shown = drawn(embedded.as_ref());
+    assert!(!shown.is_empty(), "the embedded clock draws its texts");
+    assert_eq!(drawn(module.as_ref()), shown);
 }
 
 #[test]

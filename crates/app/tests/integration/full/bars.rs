@@ -13,7 +13,7 @@ use std::time::Duration;
 /// The colours of the built-in style sheets: the bar's background, the clock's text and the
 /// label plate of a metrics reading.
 const BAR: Rgb = [0x0c, 0x0c, 0x0d];
-const CLOCK_TEXT: Rgb = [0xe6, 0xe3, 0xdc];
+const CLOCK_TEXT: Rgb = [0xff, 0xff, 0xff];
 const METRICS_PLATE: Rgb = [0x2a, 0x2a, 0x2f];
 
 /// The width of the left bar.

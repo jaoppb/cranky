@@ -1,7 +1,7 @@
 let show_titles = true;
 let show_icons = true;
 let max_items = 6;
-let empty_label = "systray: none";
+let empty_label = "no tray items";
 
 let items = [];
 
@@ -37,20 +37,20 @@ fn first_character(text) {
 // dash for the built-in label.
 fn empty_text(orientation, label) {
     if orientation != "vertical" { return label; }
-    if label == "systray: none" { "–" } else { first_character(label) }
+    if label == "no tray items" { "–" } else { first_character(label) }
 }
 
 fn render(monitor) {
     // A vertical bar hides titles, so an item with no icon shows the first character of its own.
     let initials = bar.orientation == "vertical" && !show_icons;
     if items.len() == 0 {
-        return ui.text(#{
+        return ui.flex(#{
             class: "empty",
-            text: empty_text(bar.orientation, empty_label),
+            children: [ui.text(empty_text(bar.orientation, empty_label))],
             tooltip: ui.flex(#{
                 class: "tooltip",
                 children: [
-                    ui.text(#{ text: "No systray items are currently active" })
+                    ui.text(#{ text: sys.format.remark("no tray items.", "nobody wants anything.") })
                 ]
             })
         });
@@ -126,7 +126,7 @@ fn render(monitor) {
         }
         
         let item_node = ui.flex(#{
-            class: "item",
+            class: if show_titles { "item titled" } else { "item" },
             key: item.id.to_string(),
             children: item_children,
             on_click: #{

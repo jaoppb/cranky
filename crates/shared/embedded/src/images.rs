@@ -2,7 +2,16 @@
 
 /// Every builtin image as `(file name, bytes)`, each one an `include_bytes!` of a file of
 /// `assets/images/`.
-const IMAGES: &[(&str, &[u8])] = &[];
+const IMAGES: &[(&str, &[u8])] = &[
+    (
+        "cog-pressed.svg",
+        include_bytes!("../../../../assets/images/cog-pressed.svg"),
+    ),
+    (
+        "cog.svg",
+        include_bytes!("../../../../assets/images/cog.svg"),
+    ),
+];
 
 /// The bytes of the builtin image `name`, if the binary embeds one.
 #[must_use]

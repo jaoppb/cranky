@@ -71,3 +71,51 @@ fn the_composed_panel_draws_every_section() {
     assert_eq!(found.image().width(), 360);
     assert_placed(&found);
 }
+
+/// The bar is 40px and the monitor focused, so its 2px ring leaves 36px for the content.
+#[test]
+fn a_built_in_module_is_as_thick_as_the_bar_and_a_user_one_keeps_its_size_centred() {
+    const SLOTS: &str = "[bar.main.options]\nleft = [\"clock\"]\ncenter = []\nright = [\"mine\"]";
+    let painter = painter();
+    for (orientation, filled, kept) in [
+        (Orientation::Horizontal, (2, 36), (13, 14)),
+        (Orientation::Vertical, (2, 36), (10, 20)),
+    ] {
+        let found = composed::slot_bounds(&painter, orientation, (SLOTS, Size::new(20, 14), None))
+            .expect("composed");
+        let across: Vec<(i32, u32)> = found
+            .iter()
+            .map(|layout| {
+                let rect = layout.bounds().rect();
+                match orientation {
+                    Orientation::Horizontal => (rect.y(), rect.height()),
+                    Orientation::Vertical => (rect.x(), rect.width()),
+                }
+            })
+            .collect();
+        assert_eq!(across, [filled, kept], "{orientation:?}");
+    }
+}
+
+/// The line `docs/bars.md` gives for a script of one's own under a built-in name.
+#[test]
+fn a_height_of_auto_in_ones_own_bar_sheet_gives_a_module_its_own_size_back() {
+    const SLOTS: &str = "[bar.main.options]\nleft = [\"clock\"]\ncenter = []\nright = []";
+    let sheet = format!(
+        "{}\nmodule.clock:horizontal {{ height: auto; }}\n",
+        include_str!("../../../../assets/styles/bar.css")
+    );
+    let found = composed::slot_bounds(
+        &painter(),
+        Orientation::Horizontal,
+        (SLOTS, Size::new(20, 14), Some(&sheet)),
+    )
+    .expect("composed");
+
+    let across: Vec<(i32, u32)> = found
+        .iter()
+        .map(|layout| layout.bounds().rect())
+        .map(|rect| (rect.y(), rect.height()))
+        .collect();
+    assert_eq!(across, [(13, 14)]);
+}

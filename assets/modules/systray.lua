@@ -1,7 +1,7 @@
 local show_titles = true
 local show_icons = true
 local max_items = 6
-local empty_label = "systray: none"
+local empty_label = "no tray items"
 
 local items = {}
 
@@ -43,7 +43,7 @@ local function empty_text()
 	if bar.orientation ~= "vertical" then
 		return empty_label
 	end
-	if empty_label == "systray: none" then
+	if empty_label == "no tray items" then
 		return "–"
 	end
 	return first_character(empty_label)
@@ -60,13 +60,13 @@ end
 
 function render(monitor)
 	if #items == 0 then
-		return ui.text({
+		return ui.flex({
 			class = "empty",
-			text = empty_text(),
+			children = { ui.text(empty_text()) },
 			tooltip = ui.flex({
 				class = "tooltip",
 				children = {
-					ui.text({ text = "No systray items are currently active" }),
+					ui.text({ text = sys.format.remark("no tray items.", "nobody wants anything.") }),
 				},
 			}),
 		})
@@ -131,7 +131,7 @@ function render(monitor)
 		end
 
 		local item_node = ui.flex({
-			class = "item",
+			class = show_titles and "item titled" or "item",
 			key = tostring(item.id),
 			children = item_children,
 			on_click = {

@@ -1,11 +1,11 @@
-/* The button of a drawer, filled with the accent colour while the drawer shows. */
+/* The button of a drawer: a block as tall as the bar, filled with the accent colour while the
+   drawer shows. It draws the cog, or the glyph of the `icon` option. */
 .toggle {
     display: flex;
     justify-content: center;
     align-items: center;
     width: var(--row-height);
     height: var(--row-height);
-    border-radius: var(--radius-sm);
 }
 
 .toggle:hover {
@@ -16,11 +16,22 @@
     background-color: var(--accent);
 }
 
+.cog {
+    width: var(--icon-size);
+    height: var(--icon-size);
+}
+
 .glyph {
     color: var(--fg);
     font-size: var(--text-lg);
+    font-weight: 700;
 }
 
 .glyph.pressed {
     color: var(--bg);
+}
+
+/* In a vertical bar the block is as wide as the bar. */
+.toggle:vertical {
+    width: auto;
 }

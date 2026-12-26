@@ -3,8 +3,12 @@
 use crate::case::Orientation;
 use crate::composed::{self, Zoom};
 use crate::render::Painter;
+use crate::render::{Look, Pass, Stage, pixmap};
+use crate::scene::Scene;
 use crate::support::{Outcome, because};
 use crate::{parts, states, tooltips};
+use cranky_primitives::SizeConstraint;
+use cranky_primitives::geometry::{Position, Rect};
 use tiny_skia::Pixmap;
 
 /// One image and the reference it is compared with, named under the references folder.
@@ -57,7 +61,23 @@ pub(crate) fn composed(painter: &Painter) -> Vec<Outcome<Shot>> {
             Shot::new(name, found.image().clone())
         })
         .map_err(because("quick_actions"));
-    bars.chain([panel]).collect()
+    let cogs = ["default", "pressed"].map(|name| sharp_cog(painter, name));
+    bars.chain([panel]).chain(cogs).collect()
+}
+
+/// The `drawer_toggle` case `name` at scale 2, which shows whether its cog stays sharp.
+fn sharp_cog(painter: &Painter, name: &str) -> Outcome<Shot> {
+    let case = composed::case_of("drawer_toggle", name)?;
+    let scene = Scene::set_up(&case, Orientation::Horizontal, "lua")?;
+    let mut stage = Stage::new(&scene, &Look::at_rest());
+    let measured = painter.run(&mut stage, Pass::measure(SizeConstraint::none()))?;
+    let size = *measured.render_tree().rect().size();
+    let bounds = Rect::new(Position::new(0, 0), size);
+    let pass = Pass::paint(bounds, SizeConstraint::new(Some(size.width()), None));
+    let outcome = painter.run(&mut stage, pass.zoomed(Zoom::Two.scale()))?;
+    let (buffer, _) = outcome.buffer().ok_or("nothing was painted")?;
+    let reference = format!("drawer_toggle/{name}@2x.png");
+    Ok(Shot::new(reference, pixmap(buffer)?))
 }
 
 /// The shared-parts fixture and its states.

@@ -51,10 +51,11 @@ fn bar_item_cases() -> Vec<Case> {
 fn workspace_cases() -> Vec<Case> {
     let case = |name, feed| Case::new(("workspace", name), Host::Bar, feed);
     vec![
+        // First, so that the golden of `.item.active:hover` is a workspace without focus.
+        case("unfocused", desktop::unfocused),
         case("default", desktop::workspaces),
         case("no-data", nothing).empty(),
         case("long-text", desktop::long_names),
-        case("unfocused", desktop::unfocused),
         case("special-open", desktop::special_open),
     ]
 }
@@ -63,15 +64,22 @@ fn clock_cases() -> Vec<Case> {
     let case = |name| Case::new(("clock", name), Host::Bar, nothing);
     vec![
         case("default"),
+        case("no-date").over(
+            "[modules.clock]\nformat = \"%H:%M:%S\"\ndate_format = \"\"\nvertical_date_format = \"\"",
+        ),
         case("long-text").over(
             r#"[modules.clock]
 format = "%A, %d %B %Y, week %V, %H:%M:%S %Z"
-vertical_format = "%H\n%M\n%S\n%d\n%b""#,
+vertical_format = "%H\n%M\n%S\n%d\n%b"
+date_format = ""
+vertical_date_format = """#,
         ),
         case("ligatures").over(
             r#"[modules.clock]
 format = "%H:%M -> %d != %m"
-vertical_format = "->\n!=""#,
+vertical_format = "->\n!="
+date_format = ""
+vertical_date_format = """#,
         ),
     ]
 }
@@ -163,11 +171,18 @@ fn volume_cases() -> Vec<Case> {
 }
 
 fn drawer_toggle_cases() -> Vec<Case> {
+    const GLYPH: &str = concat!(
+        "[bar.drawer]\nmodule = \"quick_actions\"\nedge = \"right\"\nsize = \"auto\"\n",
+        "exclusive = false\nvisible = false\n",
+        "[modules.drawer_toggle]\nicon = \"󰍜\"",
+    );
     let case = |name, feed| Case::new(("drawer_toggle", name), Host::Bar, feed).over(DRAWER);
     vec![
         case("default", desktop::drawer_hidden),
         Case::new(("drawer_toggle", "no-data"), Host::Bar, nothing).empty(),
         case("pressed", desktop::drawer_shown),
+        case("icon-option", desktop::drawer_hidden).over(GLYPH),
+        case("icon-option-pressed", desktop::drawer_shown).over(GLYPH),
         case("long-text", desktop::drawer_hidden).over(concat!(
             "[bar.drawer]\nmodule = \"quick_actions\"\nedge = \"right\"\nsize = \"auto\"\n",
             "exclusive = false\nvisible = false\n",

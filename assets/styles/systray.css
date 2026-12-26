@@ -1,13 +1,25 @@
+* {
+    --systray-icon-size: 16px;
+}
+
+/* Cells as tall as the bar, side by side with no gap. */
 .container {
-    gap: var(--space-1);
-    align-items: center;
+    display: flex;
+    align-items: stretch;
+    height: var(--row-height);
 }
 
 .item {
-    gap: var(--space-1);
+    display: flex;
+    justify-content: center;
     align-items: center;
-    padding: var(--space-1);
-    border-radius: var(--radius-sm);
+    gap: var(--space-1);
+    min-width: var(--row-height);
+}
+
+/* An item that shows its title, which needs room at its sides. */
+.titled {
+    padding: 0 var(--space-2);
 }
 
 .item:hover {
@@ -15,15 +27,14 @@
 }
 
 .picture {
-    width: var(--icon-size);
-    height: var(--icon-size);
+    width: var(--systray-icon-size);
+    height: var(--systray-icon-size);
 }
 
 .icon-placeholder {
-    width: var(--icon-size);
-    height: var(--icon-size);
+    width: var(--systray-icon-size);
+    height: var(--systray-icon-size);
     background-color: var(--fg);
-    border-radius: var(--radius-sm);
 }
 
 .title {
@@ -38,14 +49,27 @@
 }
 
 .empty {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: var(--row-height);
+    padding: 0 var(--space-2);
     font-size: var(--text-sm);
     color: var(--muted);
 }
 
-/* A vertical bar stacks the icons in a column, each one centred on the bar. */
+/* A vertical bar stacks the icons in a column, each one as wide as the bar. */
 .container:vertical {
     flex-direction: column;
-    align-items: center;
+    height: auto;
+}
+
+.item:vertical {
+    height: var(--row-height);
+}
+
+.titled:vertical {
+    padding: 0;
 }
 
 /* A title cannot fit the width of a vertical bar. */
@@ -54,11 +78,15 @@
 }
 
 /* A tooltip names the item in bold, then describes it on a line of its own. */
+.tooltip {
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
 .tooltip-title {
-    font-size: var(--text-sm);
     font-weight: bold;
 }
 
 .tooltip-desc {
-    font-size: var(--text-sm);
+    font-weight: normal;
 }

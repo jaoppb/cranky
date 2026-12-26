@@ -482,19 +482,26 @@ fn test_image_eject_copies_the_assets_dirs_image_byte_for_byte() {
 
     let output = eject(&home, &args).unwrap();
 
-    assert_eq!(output, format!("{}\n", copy.display()));
+    let copied = copy.display().to_string();
+    assert!(output.lines().any(|line| line == copied), "{output}");
     assert_eq!(std::fs::read(&copy).unwrap(), [0x89, 0xFF, 0x00]);
     assert!(matches!(eject(&home, &args), Err(EjectError::Exists(_))));
 }
 
-/// The binary carries no image yet, so there is nothing to copy and a name is unknown.
+/// The binary carries the two cogs of `drawer_toggle`, and nothing else is known.
 #[test]
 fn test_image_eject_has_only_what_is_built_in() {
     let home = TestHome::new("eject-image-none");
+    let images = home.config_dir().images_dir();
 
-    assert_eq!(eject(&home, &["image", "eject", "--all"]).unwrap(), "");
+    eject(&home, &["image", "eject", "--all"]).unwrap();
+
+    for name in ["cog.svg", "cog-pressed.svg"] {
+        let copy = std::fs::read(images.join(name)).unwrap();
+        assert_eq!(Some(copy.as_slice()), cranky_embedded::images::source(name));
+    }
     assert!(matches!(
-        eject(&home, &["image", "eject", "cog.svg"]),
+        eject(&home, &["image", "eject", "gear.svg"]),
         Err(EjectError::Unknown { kind: "image", .. })
     ));
 }

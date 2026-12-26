@@ -16,17 +16,17 @@ const UNUSED: &str = "--space-4";
 
 /// Each token, a value it does not have, and the row of the matrix that shows it.
 const OVERRIDES: [(&str, &str, &str, &str); 18] = [
-    ("--space-1", "20px", "workspace", "default"),
+    ("--space-1", "20px", "metrics_popup", "default"),
     ("--space-2", "20px", "metrics", "default"),
     ("--space-3", "30px", "mpris_popup", "default"),
-    ("--radius-sm", "12px", "workspace", "default"),
+    ("--radius-sm", "12px", "metrics_popup", "default"),
     ("--radius-md", "24px", "mpris_popup", "default"),
     ("--text-sm", "18px", "metrics", "default"),
     ("--text-md", "18px", "battery", "default"),
-    ("--text-lg", "22px", "drawer_toggle", "default"),
+    ("--text-lg", "22px", "drawer_toggle", "long-text"),
     ("--text-xl", "40px", "mpris_card", "no-cover"),
     ("--row-height", "36px", "drawer_toggle", "default"),
-    ("--icon-size", "32px", "systray", "default"),
+    ("--icon-size", "32px", "drawer_toggle", "default"),
     ("--card-width", "500px", "calendar", "default"),
     ("--popup-width", "500px", "quick_actions", "default"),
     ("--border-width", "6px", "mpris_popup", "default"),
@@ -100,7 +100,7 @@ fn a_token_of_a_users_base_css_changes_a_built_in_layout() {
     let painter = Painter::new().unwrap();
     let row = ("systray", "default");
     let before = drawn(&painter, row, None).size();
-    let themed = overridden("--icon-size", "32px");
+    let themed = overridden("--row-height", "36px");
     let after = drawn(&painter, row, Some(&themed)).size();
     assert!(after.width() > before.width(), "{before:?} {after:?}");
 }

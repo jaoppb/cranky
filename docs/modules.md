@@ -8,9 +8,9 @@ Every script defines the four functions the runtime calls, `init()`, `metadata()
 | --- | --- | --- | --- |
 | `bar` | `left`, `center`, `right`: lists of module names (`[]`); they are the bar's `options`, not `[modules.bar]` | none | none |
 | `workspace` | none | `hyprland` | none |
-| `clock` | `format` (`"%H:%M:%S"`), `vertical_format` (`"%H\n%M"`), `on_click`: a shell command that replaces the popup toggle (unset) | `time` | `toggle_popup` |
+| `clock` | `format` (`"%H:%M"`), `vertical_format` (`"%H\n%M"`), `date_format` (`"%a %d %b"`) and `vertical_date_format` (`"%a\n%d"`): the date after the time, drawn in capitals, `""` hides it; `on_click`: a shell command that replaces the popup toggle (unset) | `time` | `toggle_popup` |
 | `calendar` | `first_day_of_week`: `"sunday"` or `"monday"` (`"sunday"`); `week_numbers` (`false`); `size`: `"compact"` or `"full"` (`"compact"`); checked at `init` (a bad one keeps its default and logs a warning) | `time` | `prev_month`, `next_month`, `reset_today` |
-| `systray` | `show_icons` (`true`), `show_titles` (`true`), `max_items` (`6`), `empty_label` (`"systray: none"`) | `systray` | none |
+| `systray` | `show_icons` (`true`), `show_titles` (`true`), `max_items` (`6`), `empty_label` (`"no tray items"`) | `systray` | none |
 | `metrics` | `cpu`, `memory`, `swap`, `disk`, `network`, `temperature`: `false` hides that metric even when `[metrics]` enables it (shown) | `metrics`, `processes` | `toggle_popup`, `on_popup_dismiss` |
 | `metrics_card` | `cpu`, `memory`, `swap`, `disk`, `temperature`: `false` hides that row (shown); `temperature_max`: a number above 0, the temperature that fills the bar, in the unit of `[metrics] temperature` (`100` in celsius, `212` in fahrenheit), checked at `init` (a bad one keeps the default and logs a warning) | `metrics` | none |
 | `metrics_popup` | none (the process list size and order are `process_limit` and `process_sort` of `[metrics]`) | `metrics` | `toggle_sort` |
@@ -19,7 +19,7 @@ Every script defines the four functions the runtime calls, `init()`, `metadata()
 | `mpris_card` | none | `mpris`, `bars` | `seek_to`, `cycle_prev`, `cycle_next` |
 | `battery` | `low` (`20`) and `critical` (`10`): percentages from 0 to 100 with `critical <= low`, checked at `init` (a bad one keeps its default and logs a warning); `show_percentage` (`true`) | `battery` | `toggle_popup`, `on_popup_dismiss` |
 | `quick_actions` | `sections`: list of `"media"`, `"volume"`, `"brightness"`, `"system"`, `"calendar"` (all five, in this order), checked at `init` (see "Quick-actions panel" in [`bars.md`](bars.md)) | `mpris`, `audio`, `brightness`, for the sections listed | `mute_clicked`, `volume_changed`, `brightness_changed` |
-| `drawer_toggle` | `bar`: the bar it shows and hides (`"drawer"`); `icon` (`"󰒓"`), a glyph: only its first character is drawn; checked at `init` | `bars` | none |
+| `drawer_toggle` | `bar`: the bar it shows and hides (`"drawer"`); `icon` (unset: the cog, `embedded:cog.svg`, and `embedded:cog-pressed.svg` while pressed), a glyph drawn instead of the cog: only its first character is drawn; checked at `init` | `bars` | none |
 | `brightness` | `step`: percent per step, above 0 and at most 100 (`5`), checked at `init`; `show_percentage` (`true`) | `brightness` | `toggle_popup`, `on_popup_dismiss`, `step_up`, `step_down`, `scrolled`, `popup_up`, `popup_down`, `popup_slider` |
 | `volume` | `device`: `"sink"` (output) or `"source"` (input) (`"sink"`); `step`: percent per step, from 1 to 100 (`5`); `show_percentage` (`true`); all checked at `init` (a bad one keeps its default and logs a warning) | `audio` | `toggle_device_mute`, `step_up`, `step_down`, `scrolled` |
 

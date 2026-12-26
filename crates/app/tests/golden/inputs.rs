@@ -26,6 +26,11 @@ pub(crate) const INPUTS: &[(&str, &str, &str)] = &[
     ("clock", "default", "the default format (time and date)"),
     (
         "clock",
+        "no-date",
+        "format = \"%H:%M:%S\", both date formats empty",
+    ),
+    (
+        "clock",
         "long-text",
         "format = \"%A, %d %B %Y, week %V, %H:%M:%S %Z\", vertical_format = \"%H\\n%M\\n%S\\n%d\\n%b\"",
     ),
@@ -39,7 +44,7 @@ pub(crate) const INPUTS: &[(&str, &str, &str)] = &[
         "default",
         "three items, the third without a picture (icons only)",
     ),
-    ("systray", "no-data", "no items (systray: none)"),
+    ("systray", "no-data", "no items (no tray items)"),
     ("systray", "titles", "the same items, show_titles = true"),
     ("systray", "long-text", "show_titles = true, long titles"),
     (
@@ -111,6 +116,12 @@ pub(crate) const INPUTS: &[(&str, &str, &str)] = &[
     ),
     ("drawer_toggle", "no-data", "no drawer bar configured"),
     ("drawer_toggle", "pressed", "the drawer shows on DP-1"),
+    ("drawer_toggle", "icon-option", "icon = \"󰍜\""),
+    (
+        "drawer_toggle",
+        "icon-option-pressed",
+        "icon = \"󰍜\", the drawer shows on DP-1",
+    ),
     ("drawer_toggle", "long-text", "icon = \"Quick actions\""),
     (
         "calendar",

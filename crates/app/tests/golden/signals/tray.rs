@@ -3,7 +3,8 @@
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_events::state::systray::{
     CreateSystrayItemCommand, Destination, IconImage, ObjectPath, SystrayAddress, SystrayIcon,
-    SystrayItem, SystrayItemParams, SystrayState, Title,
+    SystrayItem, SystrayItemParams, SystrayState, SystrayTooltip, SystrayTooltipDescription,
+    SystrayTooltipTitle, Title,
 };
 use cranky_primitives::geometry::Size;
 
@@ -34,11 +35,17 @@ fn item((index, (title, color)): (usize, &Item<'_>)) -> SystrayItem {
     SystrayItem::new(CreateSystrayItemCommand::new(params)).with_icon(icon)
 }
 
+fn built(items: &[Item<'_>]) -> Vec<SystrayItem> {
+    items.iter().enumerate().map(item).collect()
+}
+
 fn publish(hub: &SignalHub, items: &[Item<'_>]) -> Vec<SignalKind> {
+    send(hub, built(items))
+}
+
+fn send(hub: &SignalHub, items: Vec<SystrayItem>) -> Vec<SignalKind> {
     let items = items
-        .iter()
-        .enumerate()
-        .map(item)
+        .into_iter()
         .map(|item| (item.id().clone(), item))
         .collect();
     hub.systray_tx().send_replace(SystrayState::new(items));
@@ -50,13 +57,23 @@ const GREEN: [u8; 4] = [158, 206, 106, 255];
 
 /// Three items, the third without a picture.
 pub(crate) fn three_items(hub: &SignalHub) -> Vec<SignalKind> {
-    publish(
-        hub,
-        &[
-            ("Chat", Some(BLUE)),
-            ("Music", Some(GREEN)),
-            ("Updates", None),
-        ],
+    let mut items = built(&[
+        ("Chat", Some(BLUE)),
+        ("Music", Some(GREEN)),
+        ("Updates", None),
+    ]);
+    // The first item describes itself, for the image of its tooltip.
+    if let Some(chat) = items.first_mut() {
+        *chat = chat.clone().with_tooltip(Some(unread()));
+    }
+    send(hub, items)
+}
+
+fn unread() -> SystrayTooltip {
+    SystrayTooltip::new(
+        None,
+        SystrayTooltipTitle::new("Chat"),
+        SystrayTooltipDescription::new("3 unread messages"),
     )
 }
 

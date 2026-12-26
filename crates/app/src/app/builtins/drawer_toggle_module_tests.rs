@@ -7,9 +7,10 @@ use cranky_config::domain::{
 };
 use cranky_events::core::PointerButton;
 use cranky_events::signals::{BarSite, BarState, BarStatesMap, SignalHub};
+use cranky_images::domain::source::ImageSrc;
 use cranky_module_runtime::ports::{AnyModulePort, BarView, InitContext};
 use cranky_primitives::{BarName, DynamicValue, ModuleName, ModuleOptions, MonitorId};
-use cranky_render::vdom::domain::{BarCommand, BarVerb, UiAction, VNode};
+use cranky_render::vdom::domain::{BarCommand, BarVerb, UiAction, VNode, VNodeKind};
 use std::collections::HashMap;
 
 const ENGINES: [&str; 2] = ["lua", "rhai"];
@@ -74,6 +75,14 @@ fn classes(tree: &VNode) -> String {
     format!("{:?}", tree.class_names())
 }
 
+/// The source of the picture the button draws, when it draws one.
+fn picture(tree: &VNode) -> Option<&str> {
+    match tree.children().first()?.kind() {
+        VNodeKind::Image { src, .. } => src.as_ref().map(ImageSrc::as_str),
+        _ => None,
+    }
+}
+
 fn toggled(tree: &VNode) -> Option<UiAction> {
     tree.on_click()?.get(PointerButton::Left).cloned()
 }
@@ -88,7 +97,7 @@ fn test_the_button_toggles_the_drawer_bar_by_default() {
         let (mut module, logs) = build_module(engine, &[]);
         let tree = rendered(module.as_mut(), ("drawer", Visibility::Hidden));
         assert_eq!(toggled(&tree), Some(toggle_of("drawer")), "{engine}");
-        assert_eq!(texts(&tree), ["󰒓"], "{engine}");
+        assert_eq!(picture(&tree), Some("embedded:cog.svg"), "{engine}");
         assert!(!classes(&tree).contains("pressed"), "{engine}");
         assert!(!logs.contains("drawer_toggle"), "{engine}: {logs}");
     }
@@ -143,5 +152,24 @@ fn test_a_bar_that_is_not_configured_warns_once_and_renders_nothing() {
             1,
             "{engine}: {logs}"
         );
+    }
+}
+
+#[test]
+fn test_the_cog_is_dark_while_the_drawer_shows() {
+    for engine in ENGINES {
+        let (mut module, _) = build_module(engine, &[]);
+        let tree = rendered(module.as_mut(), ("drawer", Visibility::Shown));
+        assert_eq!(picture(&tree), Some("embedded:cog-pressed.svg"), "{engine}");
+    }
+}
+
+#[test]
+fn test_an_icon_option_keeps_its_glyph_even_when_it_is_the_old_gear() {
+    for engine in ENGINES {
+        let (mut module, _) = build_module(engine, &[("icon", "\u{f0493}")]);
+        let tree = rendered(module.as_mut(), ("drawer", Visibility::Hidden));
+        assert_eq!(picture(&tree), None, "{engine}");
+        assert_eq!(texts(&tree), ["\u{f0493}"], "{engine}");
     }
 }

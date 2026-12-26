@@ -144,8 +144,10 @@ fps_limit = 30
 behavior = "global"
 
 [modules.clock]
-format = "%H:%M:%S %d/%m/%Y"
+# format = "%H:%M"
+# date_format = "%a %d %b"       # the date after the time, drawn in capitals; "" hides it
 # vertical_format = "%H\n%M"
+# vertical_date_format = "%a\n%d"
 
 # [modules.calendar]
 # first_day_of_week = "sunday"   # or "monday"
@@ -158,7 +160,7 @@ temperature = false
 show_icons = true
 show_titles = false
 # max_items = 6
-# empty_label = "systray: none"
+# empty_label = "no tray items"
 
 [modules.battery]
 low = 20

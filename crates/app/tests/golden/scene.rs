@@ -163,9 +163,14 @@ impl Scene {
 
     /// Gives the home the user's own `base.css`, which replaces the built-in one.
     pub(crate) fn theme(&self, base: &str) -> Outcome {
+        self.restyle("base.css", base)
+    }
+
+    /// Gives the home the user's own sheet `file`, which replaces the built-in one.
+    pub(crate) fn restyle(&self, file: &str, sheet: &str) -> Outcome {
         let folder = self.home.config_dir().as_path().join("styles");
         std::fs::create_dir_all(&folder).map_err(because("the styles folder"))?;
-        std::fs::write(folder.join("base.css"), base).map_err(because("the user's base.css"))
+        std::fs::write(folder.join(file), sheet).map_err(because("the user's sheet"))
     }
 
     /// The environment of the empty home the module was loaded from.

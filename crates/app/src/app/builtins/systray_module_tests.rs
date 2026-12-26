@@ -2,15 +2,16 @@
 //! script so the two stay mirrored.
 
 use super::calendar_module_tests::{collect_classes, has_rule};
-use super::tests::collect_texts;
+use super::tests::{collect_texts, find_builtin, get_test_env, render_on};
 use super::vertical_bar_helper_tests::{init_in_bar, render_in_bar, vertical_bar};
-use cranky_config::domain::Config;
+use cranky_config::domain::{Config, EngineId, EngineSelection, ModuleConfig};
 use cranky_events::signals::SignalHub;
 use cranky_events::state::systray::{
     SystrayTooltip, SystrayTooltipDescription, SystrayTooltipTitle,
 };
 use cranky_module_runtime::ports::BarView;
-use cranky_primitives::{BarName, DynamicValue, Edge, ModuleOptions};
+use cranky_module_runtime::test_support::ModulePortExt;
+use cranky_primitives::{BarName, DynamicValue, Edge, ModuleName, ModuleOptions};
 use cranky_render::vdom::domain::{KeyedTree, VNode};
 
 /// A hub with one tray item titled `Chat`.
@@ -333,7 +334,7 @@ fn test_the_systray_empty_label_option_replaces_the_empty_text_lua_and_rhai() {
     let hub = SignalHub::new(Config::default());
     for engine in ["lua", "rhai"] {
         let default = render_with_option(engine, &hub, ("unrelated", DynamicValue::Null));
-        assert_eq!(texts(&default)[0], "systray: none", "{engine}");
+        assert_eq!(texts(&default)[0], "no tray items", "{engine}");
         let label = DynamicValue::String("nothing here".to_string());
         let custom = render_with_option(engine, &hub, ("empty_label", label));
         assert_eq!(texts(&custom)[0], "nothing here", "{engine}");
@@ -369,4 +370,34 @@ fn test_the_systray_clicks_ask_the_item_for_primary_and_context_menu_lua_and_rha
             assert_eq!(handlers.get(PointerButton::Middle), None, "{engine}");
         }
     }
+}
+
+#[test]
+fn test_the_empty_tray_tooltip_has_its_remark_only_when_remarks_are_on() {
+    use cranky_config::domain::{Remarks, Wording};
+    let shown = Wording::default();
+    for (wording, expected) in [
+        (shown, "no tray items. nobody wants anything."),
+        (shown.with_remarks(Remarks::Hidden), "no tray items."),
+    ] {
+        for engine in ["lua", "rhai"] {
+            let tree = render_empty_tray(engine, wording);
+            let tooltip = tree.tooltip().expect("a tooltip");
+            assert_eq!(texts(tooltip), [expected], "{engine}");
+            assert_eq!(texts(&tree), ["no tray items"], "{engine}");
+        }
+    }
+}
+
+/// What the systray of `engine` renders with no item, under `wording`.
+fn render_empty_tray(engine: &str, wording: cranky_config::domain::Wording) -> VNode {
+    let env = get_test_env();
+    let config = Config::default().with_wording(wording);
+    let mut module = find_builtin(&env, "systray", engine);
+    let options = ModuleConfig::new(ModuleName::new("systray"), ModuleOptions::default())
+        .with_engine(EngineSelection::Explicit(EngineId::new(engine)));
+    module.init_in_main_bar(&options, &config).unwrap();
+    let signals = module.subscriptions().to_vec();
+    module.refresh(&SignalHub::new(config), &signals);
+    render_on(module.as_ref(), "DP-1")
 }

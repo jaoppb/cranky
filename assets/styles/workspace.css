@@ -1,41 +1,53 @@
+/* Blocks as tall as the bar, side by side with no gap. */
 .container {
-    gap: var(--space-1);
-    align-items: center;
+    display: flex;
+    align-items: stretch;
+    height: var(--row-height);
 }
 
 .item {
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-sm);
-    background-color: transparent;
-    color: var(--accent);
+    display: flex;
     justify-content: center;
     align-items: center;
-}
-
-.item.active {
-    background-color: var(--surface-active);
-    color: var(--fg-bright);
-}
-
-.item.active.focused {
-    background-color: var(--muted);
-    color: var(--fg-bright);
+    min-width: var(--row-height);
+    padding: 0 var(--space-2);
+    color: var(--fg-dim);
+    font-size: var(--text-md);
+    font-weight: 700;
 }
 
 .item:hover {
-    background-color: var(--outline);
+    background-color: var(--surface-hover);
+    color: var(--fg-bright);
+}
+
+/* The workspace of a monitor without focus. */
+.item.active {
+    background-color: var(--surface-active);
+    color: var(--fg-bright);
 }
 
 .item.active:hover {
     background-color: var(--outline);
 }
 
-.item.active.focused:hover {
-    background-color: var(--outline);
+/* The workspace of the focused monitor. */
+.item.active.focused {
+    background-color: var(--accent);
+    color: var(--bg);
 }
 
-/* A vertical bar stacks the workspace items in a column, each one centred on the bar. */
+.item.active.focused:hover {
+    background-color: var(--accent-alt);
+    color: var(--bg);
+}
+
+/* A vertical bar stacks the items in a column, each one as wide as the bar. */
 .container:vertical {
     flex-direction: column;
-    align-items: center;
+    height: auto;
+}
+
+.item:vertical {
+    height: var(--row-height);
 }

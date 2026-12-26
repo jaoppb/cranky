@@ -2,9 +2,30 @@
     --clock-calendar-width: 280px;
 }
 
-text {
-    color: var(--fg);
+/* The time, then the date, centred in the block the bar gives them. */
+.root {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: var(--space-2);
+    height: var(--row-height);
+    padding: 0 var(--space-2);
+}
+
+.root:hover {
+    background-color: var(--surface-hover);
+}
+
+.time {
+    color: var(--fg-bright);
     font-size: var(--text-md);
+    font-weight: 700;
+}
+
+.date {
+    color: var(--fg-dim);
+    font-size: var(--text-sm);
+    font-weight: 700;
 }
 
 /* The embedder's rule on the embed node wins over the calendar's own
@@ -14,8 +35,14 @@ text {
     min-width: var(--clock-calendar-width);
 }
 
-/* A vertical bar stacks the clock's lines, each one centred on the bar. */
-.time:vertical {
+/* A vertical bar stacks the lines, each one centred on the bar. */
+.root:vertical {
     flex-direction: column;
-    align-items: center;
+    gap: var(--space-1);
+    height: auto;
+    padding: var(--space-2) 0;
+}
+
+.time:vertical {
+    font-size: var(--text-lg);
 }

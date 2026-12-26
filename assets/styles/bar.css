@@ -6,13 +6,11 @@
 	height: 100%;
 	background-color: var(--bg);
 	color: var(--fg);
-	border-radius: var(--radius-md);
-	border: var(--border-width) solid var(--muted);
-	padding-left: var(--space-2);
-	padding-right: var(--space-2);
 }
 
+/* The bar of the focused monitor: the ring takes its room, so the content moves in. */
 .root:focus {
+	border: var(--border-width) solid var(--accent);
 	border-image-source: var(--focus-ring);
 }
 
@@ -22,6 +20,7 @@
 	flex-direction: row;
 	justify-content: flex-start;
 	align-items: center;
+	height: 100%;
 	gap: var(--space-2);
 }
 
@@ -31,6 +30,7 @@
 	flex-direction: row;
 	justify-content: center;
 	align-items: center;
+	height: 100%;
 	gap: var(--space-2);
 }
 
@@ -40,32 +40,46 @@
 	flex-direction: row;
 	justify-content: flex-end;
 	align-items: center;
+	height: 100%;
 	gap: var(--space-2);
+}
+
+/* A built-in module is a block as thick as the bar, so that its hover and state fills reach both
+   edges. A module of yours keeps its own size, centred: give it a rule here to fill the bar too. */
+module.workspace, module.clock, module.systray, module.drawer_toggle, module.metrics,
+module.volume, module.brightness, module.battery, module.mpris {
+	height: 100%;
+}
+
+module.workspace:vertical, module.clock:vertical, module.systray:vertical,
+module.drawer_toggle:vertical, module.metrics:vertical, module.volume:vertical,
+module.brightness:vertical, module.battery:vertical, module.mpris:vertical {
+	width: 100%;
+	height: auto;
 }
 
 .root:vertical {
 	flex-direction: column;
 	align-items: stretch;
-	padding-left: 0;
-	padding-right: 0;
-	padding-top: var(--space-2);
-	padding-bottom: var(--space-2);
 }
 
 .left:vertical {
 	flex-direction: column;
 	justify-content: flex-start;
 	align-items: center;
+	height: auto;
 }
 
 .center:vertical {
 	flex-direction: column;
 	justify-content: center;
 	align-items: center;
+	height: auto;
 }
 
 .right:vertical {
 	flex-direction: column;
 	justify-content: flex-end;
 	align-items: center;
+	height: auto;
 }
