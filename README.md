@@ -160,7 +160,7 @@ temperature = false
 show_icons = true
 show_titles = false
 # max_items = 6
-# empty_label = "systray: none"
+# empty_label = "no tray items"
 
 [modules.battery]
 low = 20

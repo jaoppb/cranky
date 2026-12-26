@@ -10,7 +10,7 @@ Every script defines the four functions the runtime calls, `init()`, `metadata()
 | `workspace` | none | `hyprland` | none |
 | `clock` | `format` (`"%H:%M"`), `vertical_format` (`"%H\n%M"`), `date_format` (`"%a %d %b"`) and `vertical_date_format` (`"%a\n%d"`): the date after the time, drawn in capitals, `""` hides it; `on_click`: a shell command that replaces the popup toggle (unset) | `time` | `toggle_popup` |
 | `calendar` | `first_day_of_week`: `"sunday"` or `"monday"` (`"sunday"`); `week_numbers` (`false`); `size`: `"compact"` or `"full"` (`"compact"`); checked at `init` (a bad one keeps its default and logs a warning) | `time` | `prev_month`, `next_month`, `reset_today` |
-| `systray` | `show_icons` (`true`), `show_titles` (`true`), `max_items` (`6`), `empty_label` (`"systray: none"`) | `systray` | none |
+| `systray` | `show_icons` (`true`), `show_titles` (`true`), `max_items` (`6`), `empty_label` (`"no tray items"`) | `systray` | none |
 | `metrics` | `cpu`, `memory`, `swap`, `disk`, `network`, `temperature`: `false` hides that metric even when `[metrics]` enables it (shown) | `metrics`, `processes` | `toggle_popup`, `on_popup_dismiss` |
 | `metrics_card` | `cpu`, `memory`, `swap`, `disk`, `temperature`: `false` hides that row (shown); `temperature_max`: a number above 0, the temperature that fills the bar, in the unit of `[metrics] temperature` (`100` in celsius, `212` in fahrenheit), checked at `init` (a bad one keeps the default and logs a warning) | `metrics` | none |
 | `metrics_popup` | none (the process list size and order are `process_limit` and `process_sort` of `[metrics]`) | `metrics` | `toggle_sort` |

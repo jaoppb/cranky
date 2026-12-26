@@ -44,7 +44,7 @@ pub(crate) const INPUTS: &[(&str, &str, &str)] = &[
         "default",
         "three items, the third without a picture (icons only)",
     ),
-    ("systray", "no-data", "no items (systray: none)"),
+    ("systray", "no-data", "no items (no tray items)"),
     ("systray", "titles", "the same items, show_titles = true"),
     ("systray", "long-text", "show_titles = true, long titles"),
     (

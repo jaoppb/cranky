@@ -174,7 +174,7 @@ temperature = false
 show_icons = true
 show_titles = false
 # max_items = 6
-# empty_label = "systray: none"
+# empty_label = "no tray items"
 
 # The battery shows nothing on a machine without one; it follows UPower on the system bus
 [modules.battery]
