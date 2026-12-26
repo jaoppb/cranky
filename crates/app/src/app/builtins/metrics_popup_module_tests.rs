@@ -189,7 +189,7 @@ const BUSY_DASHBOARD: [&str; 35] = [
     "4.0 KB",
     "Network",
     "wlan0",
-    "▼1.5 KB/s ▲200.0 B/s",
+    "1.5 KB/s 200.0 B/s",
     "Sensors",
     "k10temp Tctl",
     "61.5°C",

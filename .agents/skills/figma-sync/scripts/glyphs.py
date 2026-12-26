@@ -4,7 +4,7 @@
 Usage: nix-shell -p 'python3.withPackages (p: [ p.fonttools ])' \
            --run 'python3 -I glyphs.py <font.ttf> <output folder> <code point in hex>...'
 
-Figma has no FiraCode Nerd Font Mono, so its icons are these vectors.
+Figma has no MartianMono Nerd Font Mono, so its icons are these vectors.
 """
 
 import pathlib

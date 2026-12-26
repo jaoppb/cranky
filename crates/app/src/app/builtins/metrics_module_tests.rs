@@ -78,7 +78,7 @@ fn test_network_shows_rates_per_second_lua_and_rhai() {
                 serde_json::json!({ "cpu": "disabled", "network": "tx_rx" }),
             ));
         let items = items_for(engine, state);
-        let expected = text("▼1.5 KB/s ▲200.0 B/s");
+        let expected = text("1.5 KB/s 200.0 B/s");
         assert_eq!(shown(&items, "NET"), Some(&expected), "{engine}");
     }
 }
@@ -245,7 +245,7 @@ fn test_a_vertical_bar_writes_compact_readings_lua_and_rhai() {
         let mut texts = Vec::new();
         collect_texts(&render_in_bar(module.as_ref(), &bar), &mut texts);
         let expected = [
-            "RAM", "1.0T", "SWP", "1.0G", "NET", "▼", "1.0G", "▲", "200B", "TMP", "45°",
+            "RAM", "1.0T", "SWP", "1.0G", "NET", "", "1.0G", "", "200B", "TMP", "45°",
         ];
         assert_eq!(texts, expected, "{engine}");
     }

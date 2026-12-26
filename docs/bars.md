@@ -257,11 +257,11 @@ A fractional `percent` or `delta` is rounded to a whole number. Another target, 
 **`:root` and the font**: `:root` matches the top element of each tree, that is of a module and of each of its popup, panel and tooltip contents, and nothing below it. The built-in `base.css` uses it to give every tree its font:
 
 ```css
-* { --font-family: "FiraCode Nerd Font Mono"; }
+* { --font-family: "MartianMono Nerd Font Mono"; }
 :root { font-family: var(--font-family); }
 ```
 
-Everything below the top element inherits that font. To change it for every module, copy `base.css` into your `styles/` folder (`cranky style eject base`) and change the value of `--font-family`. To change it for one module, set `font-family` on one of its containers, or `--font-family` on its top element (`.root { --font-family: "Hack"; }`), in the module's sheet; declaring the token on a nested element changes nothing by itself, as for any custom property. `:root` is as specific as a class, and a rule of a module's sheet wins over `base.css`, so `.root { font-family: "Hack"; }` does it too.
+The Nerd Font package of the default font has Regular, Medium and Bold only, so `font-weight: 800` draws as Bold. Everything below the top element inherits that font. To change it for every module, copy `base.css` into your `styles/` folder (`cranky style eject base`) and change the value of `--font-family`. To change it for one module, set `font-family` on one of its containers, or `--font-family` on its top element (`.root { --font-family: "Hack"; }`), in the module's sheet; declaring the token on a nested element changes nothing by itself, as for any custom property. `:root` is as specific as a class, and a rule of a module's sheet wins over `base.css`, so `.root { font-family: "Hack"; }` does it too.
 
 **Font weight**: `font-weight` takes `normal`, `bold`, a number from 1 to 1000, `bolder` and `lighter` (one step from the parent's weight, as in CSS), also through `var()`, and is inherited like `font-family`. When the family has no face of that weight, its nearest one is drawn, as CSS font matching picks it (a variable font takes the exact weight): cranky does not embolden a face itself, and a weight never changes the family. A text is measured in the weight it is drawn in, so bold text in a proportional font takes more room. A sheet of yours that already declares `font-weight` changes its look, since it was ignored before. `font-style`, `font-stretch` and the `font` shorthand are not read.
 

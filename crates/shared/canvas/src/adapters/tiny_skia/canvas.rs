@@ -14,7 +14,7 @@ use tiny_skia::PixmapMut;
 
 /// The family of the built-in default font, which a factory made from a font directory draws
 /// generic monospace text with.
-pub const PINNED_FONT_FAMILY: &str = "FiraCode Nerd Font Mono";
+pub const PINNED_FONT_FAMILY: &str = "MartianMono Nerd Font Mono";
 
 /// The locale a factory made from a font directory shapes text for, whatever the machine's is.
 const PINNED_LOCALE: &str = "en-US";

@@ -4,8 +4,10 @@ use super::super::canvas::{FontCache, FontDirError};
 use super::super::paint::get_family;
 use super::super::{PINNED_FONT_FAMILY, TinySkiaCanvasFactory};
 use crate::ports::text::Font;
-use cosmic_text::fontdb::{Family, Source};
+use cosmic_text::fontdb::{Family, Query, Source};
+use cosmic_text::skrifa::{FontRef, MetadataProvider};
 use cranky_test_utils::TestHome;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 /// The directory of the pinned font, which the devShell and the Arch packages' `check()` set.
@@ -67,4 +69,42 @@ fn test_refuses_a_directory_without_the_pinned_font() {
 fn test_text_without_a_family_is_generic_monospace() {
     let font = Font::fallback();
     assert_eq!(get_family(font.family().as_str()), Family::Monospace);
+}
+
+/// A character the font lacks would be drawn in whatever else the machine has, or as a box.
+#[test]
+fn test_the_pinned_font_has_every_character_the_built_in_scripts_print() {
+    let factory = TinySkiaCanvasFactory::from_font_dir(&pinned_dir()).unwrap();
+    let database = factory.fonts().font_system.db();
+    let query = Query {
+        families: &[Family::Name(PINNED_FONT_FAMILY)],
+        ..Query::default()
+    };
+    let id = database.query(&query).unwrap();
+    let missing = database.with_face_data(id, |data, index| {
+        let charmap = FontRef::from_index(data, index).unwrap().charmap();
+        script_characters()
+            .into_iter()
+            .filter(|&character| charmap.map(character).is_none())
+            .collect::<String>()
+    });
+    assert_eq!(missing.as_deref(), Some(""));
+}
+
+/// The characters beyond ASCII in the built-in modules and their libraries.
+fn script_characters() -> BTreeSet<char> {
+    let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../assets");
+    let characters: BTreeSet<char> = ["modules", "lib"]
+        .iter()
+        .flat_map(|folder| std::fs::read_dir(assets.join(folder)).unwrap())
+        .flat_map(|entry| {
+            let script = std::fs::read_to_string(entry.unwrap().path()).unwrap();
+            script
+                .chars()
+                .filter(|character| !character.is_ascii())
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert!(!characters.is_empty());
+    characters
 }

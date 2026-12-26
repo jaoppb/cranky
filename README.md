@@ -43,9 +43,9 @@ Cranky needs a Wayland compositor with layer-shell support; it is built for [Hyp
 
 ### The default font
 
-The built-in style uses [FiraCode Nerd Font Mono](https://www.nerdfonts.com/font-downloads), with ligatures. The three AUR packages depend on it (`ttf-firacode-nerd`); the Nix package and the release tarball do not carry it, so install it yourself (on NixOS, `nerd-fonts.fira-code`). Without it, text is drawn in another font and cranky logs a warning at startup.
+The built-in style uses [MartianMono Nerd Font Mono](https://www.nerdfonts.com/font-downloads), with ligatures. The three AUR packages depend on it (`ttf-martian-mono-nerd`); the Nix package and the release tarball do not carry it, so install it yourself (on NixOS, `nerd-fonts.martian-mono`). Without it, text is drawn in another font and cranky logs a warning at startup. The package has no ExtraBold face, so `font-weight: 800` draws as Bold.
 
-To use another font, set it in one of two ways (`docs/bars.md` has the rules):
+To use another font, set it in one of two ways (`docs/bars.md` has the rules). To keep FiraCode, the default up to 0.22, set `"FiraCode Nerd Font Mono"` and keep that font installed (`ttf-firacode-nerd`, `nerd-fonts.fira-code`), since the packages no longer depend on it:
 
 ```css
 /* every module: your own copy of base.css (`cranky style eject base`), in the `*` block */

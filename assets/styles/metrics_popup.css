@@ -1,15 +1,15 @@
 /* Four cards, two by two: CPU | Memory & Disks, then Processes | Network & Sensors. */
 * {
-    --metrics-popup-label-width: 104px;
-    --metrics-popup-value-width: 152px;
+    --metrics-popup-label-width: 120px;
+    --metrics-popup-value-width: 160px;
     --metrics-popup-bar-length: 100px;
     --metrics-popup-core-label-width: 20px;
     --metrics-popup-core-value-width: 36px;
     --metrics-popup-core-bar-length: 64px;
     --metrics-popup-pid-width: 56px;
-    --metrics-popup-name-width: 120px;
+    --metrics-popup-name-width: 136px;
     --metrics-popup-cpu-width: 48px;
-    --metrics-popup-mem-width: 72px;
+    --metrics-popup-mem-width: 80px;
 }
 
 .root {

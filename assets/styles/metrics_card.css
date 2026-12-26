@@ -1,7 +1,7 @@
 /* The system usage card: one row per metric, a label, a bar and the value. */
 * {
     --metrics-card-label-width: 32px;
-    --metrics-card-value-width: 72px;
+    --metrics-card-value-width: 80px;
     --metrics-card-bar-length: 120px;
 }
 

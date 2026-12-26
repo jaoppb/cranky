@@ -66,6 +66,6 @@ fn the_built_in_default_is_checked() {
     assert!(
         warned
             .iter()
-            .all(|line| line.contains("FiraCode Nerd Font Mono"))
+            .all(|line| line.contains("MartianMono Nerd Font Mono"))
     );
 }
