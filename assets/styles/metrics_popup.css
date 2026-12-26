@@ -15,9 +15,9 @@
     --metrics-popup-core-bar-length: 64px;
     --metrics-popup-cores-width: 328px;
     --metrics-popup-wide-cores-width: 664px;
-    --metrics-popup-pid-width: 56px;
+    --metrics-popup-pid-width: 60px;
     --metrics-popup-name-width: 136px;
-    --metrics-popup-cpu-width: 64px;
+    --metrics-popup-cpu-width: 60px;
     --metrics-popup-mem-width: 88px;
 }
 
