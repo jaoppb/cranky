@@ -2,6 +2,7 @@
 //! `cranky bar`, with a failure shown as an error of the module that asked.
 
 use super::CrankyApp;
+use super::bars::BarWorld;
 use cranky_control::domain::{BarSelector, BarVerb, ErrorReply};
 use cranky_events::signals::BarStatesMap;
 use cranky_primitives::{ModuleId, ModuleSite};
@@ -49,42 +50,59 @@ impl<
         display: &mut impl DisplayServerPort,
     ) {
         match self.plan_module_bar_command(command) {
-            Ok(Some(states)) => self.apply_bar_states(states, display),
-            Ok(None) => {}
+            Ok(states) => self.apply_bar_states(states, display),
             Err(error) => self.record_origin_error(origin, error.message().to_string()),
         }
     }
 
-    /// What `command` does to the bars; nothing when it targets the focused output and none is.
-    fn plan_module_bar_command(
-        &self,
-        command: &BarCommand,
-    ) -> Result<Option<BarStatesMap>, ErrorReply> {
-        let Some(outputs) = self.command_outputs(command.monitors()) else {
-            return Ok(None);
-        };
+    /// What `command` does to the bars.
+    fn plan_module_bar_command(&self, command: &BarCommand) -> Result<BarStatesMap, ErrorReply> {
+        let outputs = self.command_outputs(command);
         let selector = BarSelector::new(vec![command.name().to_string()], outputs);
         let verb = match command.verb() {
             ScriptVerb::Show => BarVerb::Show,
             ScriptVerb::Hide => BarVerb::Hide,
             ScriptVerb::Toggle => BarVerb::Toggle,
         };
-        self.plan_bars(verb, &selector).map(Some)
+        self.plan_bars(verb, &selector)
     }
 
-    /// The output names a command acts on, none meaning every output; `None` when it acts on the
-    /// focused output and there is no focused output.
-    fn command_outputs(&self, monitors: Option<&BarMonitors>) -> Option<Vec<String>> {
-        match monitors {
-            Some(BarMonitors::All) => Some(Vec::new()),
-            Some(BarMonitors::Named(names)) => Some(names.clone()),
-            Some(BarMonitors::Focused) | None => self
-                .hub()
-                .get_monitor_infos()
-                .iter()
-                .find(|monitor| monitor.is_focused())
-                .map(|monitor| vec![monitor.name().to_string()]),
+    /// The output names `command` acts on, none meaning every output.
+    fn command_outputs(&self, command: &BarCommand) -> Vec<String> {
+        match command.monitors() {
+            Some(BarMonitors::All) => Vec::new(),
+            Some(BarMonitors::Named(names)) => names.clone(),
+            Some(BarMonitors::Focused) | None => self.focused_outputs(command.name()),
         }
+    }
+
+    /// The focused output when the bar `name` is on it; otherwise none, meaning every output,
+    /// because a command aimed at a focused output that cannot take it must still act.
+    fn focused_outputs(&self, name: &str) -> Vec<String> {
+        let placed = self.bar_outputs(name);
+        let focused = self.focused_output();
+        if let Some(output) = focused.as_ref().filter(|output| placed.contains(output)) {
+            return vec![output.clone()];
+        }
+        // A bar the config lacks, or one on no output, has nothing to fall back to.
+        if !placed.is_empty() {
+            log_focus_fallback(name, focused.as_deref());
+        }
+        Vec::new()
+    }
+
+    /// The names of the existing outputs the bar `name` is placed on.
+    fn bar_outputs(&self, name: &str) -> Vec<String> {
+        let outputs = self.known_outputs();
+        let current = self.hub().bars_rx().borrow().clone();
+        BarWorld::new(self.read_model.config(), &outputs, &current).outputs_of(name)
+    }
+
+    /// The name of the focused output, when one is known.
+    fn focused_output(&self) -> Option<String> {
+        let monitors = self.hub().get_monitor_infos();
+        let focused = monitors.iter().find(|monitor| monitor.is_focused());
+        focused.map(|monitor| monitor.name().to_string())
     }
 
     /// Shows `reason` as the error of the module `origin`, the way a module that fails to run
@@ -96,4 +114,18 @@ impl<
         };
         self.record_module_error(ModuleSite::new(registry.parent_of(origin), key), reason);
     }
+}
+
+/// Logs that a command on the bar `bar`, aimed at the focused output, acts on every output of
+/// the bar instead, and why. Out of line to keep its caller under `cognitive_complexity`.
+fn log_focus_fallback(bar: &str, focused: Option<&str>) {
+    let reason = focused.map_or(
+        "no output is known to be focused",
+        |_| "the bar is not on the focused output",
+    );
+    tracing::debug!(
+        bar,
+        reason,
+        "bar command aimed at the focused output acts on every output of the bar"
+    );
 }

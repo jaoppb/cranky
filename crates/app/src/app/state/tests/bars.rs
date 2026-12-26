@@ -17,6 +17,7 @@ use cranky_primitives::geometry::Scale;
 use cranky_primitives::{BarName, ModuleId, ModuleSite, MonitorId};
 use cranky_render::vdom::domain::BarVerb as BarVerbForScript;
 use cranky_render::vdom::domain::{BarCommand, BarMonitors, UiCommand};
+use cranky_test_utils::capture_logs;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::oneshot;
@@ -443,17 +444,6 @@ fn test_a_module_command_without_outputs_acts_on_the_focused_one() {
 }
 
 #[test]
-fn test_a_focused_command_with_no_focused_output_changes_nothing() {
-    let (states, errors) = run_module_command(
-        bar_command(BarVerbForScript::Show, "drawer", Some(BarMonitors::Focused)),
-        None,
-    );
-
-    assert!(errors.is_empty());
-    assert_eq!(states, seeded());
-}
-
-#[test]
 fn test_a_bar_the_config_lacks_is_an_error_of_the_module_that_asked() {
     let (states, errors) = run_module_command(
         bar_command(BarVerbForScript::Show, "gone", Some(BarMonitors::All)),
@@ -551,4 +541,153 @@ fn test_a_command_that_changes_nothing_announces_nothing() {
     let rejected = announced_by(ControlCommand::Bar(BarVerb::Hide, selector(&["nope"], &[])));
 
     assert!(shown.is_empty() && rejected.is_empty());
+}
+
+/// `drawer` hidden at start and placed only on DP-2 and DP-3, so DP-1 is a focused output it is
+/// not on.
+fn fallback_config() -> Config {
+    let toml = r#"
+        [bar.drawer]
+        module = "bar"
+        visible = false
+        monitors = ["DP-2", "DP-3"]
+        [bar.nowhere]
+        module = "bar"
+        monitors = ["HDMI-*"]
+    "#;
+    toml::from_str::<ConfigDto>(toml)
+        .unwrap()
+        .into_domain(&AnyFont)
+        .unwrap()
+}
+
+/// The sites `fallback_config` places `drawer` on.
+fn drawer_sites() -> [BarSite; 2] {
+    [site("drawer", "DP-2"), site("drawer", "DP-3")]
+}
+
+/// An app over `fallback_config` that knows DP-1 to DP-3, with `focused` the focused output when
+/// given, and a drawer doing `before` on its sites.
+fn app_aiming_at(before: [Visibility; 2], focused: Option<&str>) -> (TestApp, Arc<SignalHub>) {
+    let (app, hub) = app_over(fallback_config(), bar_and_clock());
+    let known = ["DP-1", "DP-2", "DP-3"].map(MonitorId::new);
+    let scaled = known.into_iter().map(|output| (output, Scale::new(1.0)));
+    hub.monitor_scales_tx().send(scaled.collect()).unwrap();
+    if let Some(name) = focused {
+        focus(&hub, name);
+    }
+    let current = drawer_sites().into_iter().zip(before.map(state));
+    hub.bars_tx().send(current.collect()).unwrap();
+    (app, hub)
+}
+
+/// The visibility of `drawer` on DP-2 and DP-3 after a module's `verb`, aimed at the focused
+/// output `focused`, on a drawer that is doing `before` there, with the logs of the command.
+fn aimed_at_focus(
+    verb: BarVerbForScript,
+    before: [Visibility; 2],
+    focused: Option<&str>,
+) -> ([Visibility; 2], String) {
+    let mut after = before;
+    let logs = capture_logs(|| {
+        after = cranky_test_utils::block_on(async {
+            let (app, hub) = app_aiming_at(before, focused);
+            let request = UiCommand::Bar {
+                command: bar_command(verb, "drawer", None),
+                origin: ModuleId::new(7),
+            };
+            app.run_bar_commands(vec![request], &mut RecordingDisplay::new());
+            let states = hub.bars_rx().borrow().clone();
+            assert!(!states.contains_key(&site("drawer", "DP-1")));
+            drawer_sites().map(|placed| states[&placed].visibility())
+        });
+    });
+    (after, logs)
+}
+
+/// The lines of `logs` that report a fallback.
+fn fallbacks(logs: &str) -> Vec<&str> {
+    let reported = |line: &&str| line.contains("acts on every output of the bar");
+    logs.lines().filter(reported).collect()
+}
+
+/// Every verb over mixed and uniform states, with the states it must leave on the whole bar.
+fn assert_falls_back(focused: Option<&str>, reason: &str) {
+    use BarVerbForScript::{Hide, Show, Toggle};
+    use Visibility::{Hidden, Shown};
+    let cases = [
+        (Show, [Shown, Hidden], [Shown, Shown]),
+        (Hide, [Shown, Hidden], [Hidden, Hidden]),
+        (Toggle, [Shown, Hidden], [Shown, Shown]),
+        (Toggle, [Shown, Shown], [Hidden, Hidden]),
+    ];
+
+    for (verb, before, expected) in cases {
+        let (after, logs) = aimed_at_focus(verb, before, focused);
+
+        assert_eq!(after, expected, "{verb:?} from {before:?}");
+        let lines = fallbacks(&logs);
+        assert_eq!(lines.len(), 1, "one line per command: {logs}");
+        let line = lines.concat();
+        assert!(line.contains("DEBUG"), "{line}");
+        assert!(line.contains("drawer") && line.contains(reason), "{line}");
+    }
+}
+
+#[test]
+fn test_a_focused_command_with_no_focused_output_acts_on_every_output_of_the_bar() {
+    assert_falls_back(None, "no output is known to be focused");
+}
+
+#[test]
+fn test_a_focused_command_on_a_bar_not_on_the_focused_output_acts_on_every_output_of_it() {
+    assert_falls_back(Some("DP-1"), "the bar is not on the focused output");
+}
+
+#[test]
+fn test_a_focused_output_the_bar_is_on_takes_the_command_alone_and_logs_nothing() {
+    use Visibility::{Hidden, Shown};
+
+    let (after, logs) = aimed_at_focus(BarVerbForScript::Toggle, [Hidden, Hidden], Some("DP-3"));
+
+    assert_eq!(after, [Hidden, Shown]);
+    assert!(fallbacks(&logs).is_empty(), "{logs}");
+}
+
+#[test]
+fn test_a_focused_command_on_an_unknown_bar_is_an_error_even_with_no_focused_output() {
+    let mut errors = HashMap::new();
+    let logs = capture_logs(|| {
+        errors = run_module_command(bar_command(BarVerbForScript::Show, "gone", None), None).1;
+    });
+
+    let origin = ModuleSite::new(None, super::fixtures::key("clock"));
+    assert_eq!(
+        errors.get(&origin).map(String::as_str),
+        Some("no bar called \"gone\" is configured")
+    );
+    assert!(fallbacks(&logs).is_empty(), "{logs}");
+}
+
+#[test]
+fn test_a_focused_command_on_a_bar_placed_on_no_output_is_silent() {
+    let logs = capture_logs(|| {
+        cranky_test_utils::block_on(async {
+            let (app, hub) = app_over(fallback_config(), bar_and_clock());
+            hub.monitor_scales_tx().send(scales()).unwrap();
+            app.reconcile_bar_states();
+            let before = hub.bars_rx().borrow().clone();
+            let request = UiCommand::Bar {
+                command: bar_command(BarVerbForScript::Toggle, "nowhere", None),
+                origin: ModuleId::new(7),
+            };
+
+            app.run_bar_commands(vec![request], &mut RecordingDisplay::new());
+
+            assert_eq!(*hub.bars_rx().borrow(), before);
+            assert!(hub.module_errors_rx().borrow().is_empty());
+        });
+    });
+
+    assert!(fallbacks(&logs).is_empty(), "{logs}");
 }

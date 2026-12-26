@@ -173,7 +173,7 @@ The command acts on a running bar, at once. A hidden bar unmaps and gives its sp
 - With no name, it acts on the bars configured `visible = true`. A bar with `visible = false` is reached only by name.
 - `--monitor` may be repeated; without it, every output.
 - It is all or nothing: an unknown bar or output is refused (`unknown_bar` or `unknown_monitor`) before anything changes.
-- `toggle` treats its targets as a group: if any of them is shown, all are hidden; otherwise all are shown.
+- `toggle` treats its targets as a group: if any of them is hidden, all are shown; otherwise all are hidden.
 - What each bar shows on each output survives a config reload. A reload otherwise rebuilds every bar and module, and a config that fails to load keeps the previous bars.
 
 `cranky module instances [--json]` lists the module instances of each bar and the outputs they render on.
@@ -186,7 +186,7 @@ The command acts on a running bar, at once. A hidden bar unmaps and gives its sp
 
 **`config.remarks`** is `true` while `[wording] remarks` is on. Write the fact and its remark with `sys.format.remark` rather than testing it, and never put in the remark anything the reader needs: with remarks off, the fact alone must say what happened and what to do.
 
-**`ui.action.bar(verb, name [, opts])`** is a click action; **`sys.bar(verb, name [, opts])`** does the same from code (a handler, a `refresh`). `verb` is `"show"`, `"hide"` or `"toggle"`. `opts.monitor` is an output name, a list of names or `"all"`; without it a click acts on the monitor clicked and `sys.bar` on the focused one. A name the config lacks shows up as an error of the module that sent it.
+**`ui.action.bar(verb, name [, opts])`** is a click action; **`sys.bar(verb, name [, opts])`** does the same from code (a handler, a `refresh`). `verb` is `"show"`, `"hide"` or `"toggle"`. `opts.monitor` is an output name, a list of names or `"all"`; without it a click acts on the monitor clicked and `sys.bar` on the focused one. When no output is known to be focused (always so on sway, and on Hyprland before the first focus event), or the bar's `monitors` leave the focused output out, `sys.bar` acts on every output the bar is on instead, shown or not, so a `toggle` shows it on all of them if it is hidden on any; a `sys.bar` that names its outputs, or says `"all"`, and a click are not affected. A name the config lacks shows up as an error of the module that sent it.
 
 ```lua
 on_click = ui.action.bar("toggle", "drawer")

@@ -64,6 +64,16 @@ impl<'a> BarWorld<'a> {
             .collect()
     }
 
+    /// The names of the outputs the bar `name` is placed on; none when the config lacks it.
+    pub(super) fn outputs_of(&self, name: &str) -> Vec<String> {
+        let Ok(bar) = self.named_bar(name) else {
+            return Vec::new();
+        };
+        let sites = placed_on(bar, self.outputs);
+        let output = |site: &BarSite| site.output().as_str().to_owned();
+        sites.iter().map(output).collect()
+    }
+
     /// The bars `names` name; with no name, the bars configured to be shown.
     fn selected_bars(&self, names: &[String]) -> Result<Vec<&'a BarConfig>, ErrorReply> {
         if names.is_empty() {
