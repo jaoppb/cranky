@@ -7,12 +7,6 @@ pub enum AssetsDirError {
     /// The path does not exist or is not a directory; carries it.
     #[error("The assets directory {0:?} does not exist or is not a directory")]
     NotADirectory(PathBuf),
-    /// The directory still has the `widgets/` folder that `modules/` replaced; carries it.
-    #[error(
-        "The assets directory {0:?} has a widgets/ folder and no modules/: widgets/ is now called \
-         modules/, so rename the folder"
-    )]
-    LeftoverWidgets(PathBuf),
 }
 
 /// A directory laid out like the repository's `assets/`, with `modules/`, `lib/` and `styles/`
@@ -33,17 +27,12 @@ impl AssetsDir {
     ///
     /// # Errors
     ///
-    /// Returns [`AssetsDirError::NotADirectory`] when `path` is not an existing directory, and
-    /// [`AssetsDirError::LeftoverWidgets`] when it has `widgets/` and no `modules/`.
+    /// Returns [`AssetsDirError::NotADirectory`] when `path` is not an existing directory.
     pub fn open(path: PathBuf) -> Result<Self, AssetsDirError> {
         if !path.is_dir() {
             return Err(AssetsDirError::NotADirectory(path));
         }
-        let dir = Self(path);
-        if dir.0.join("widgets").is_dir() && !dir.modules_dir().is_dir() {
-            return Err(AssetsDirError::LeftoverWidgets(dir.0));
-        }
-        Ok(dir)
+        Ok(Self(path))
     }
 
     /// The directory itself.
@@ -108,17 +97,15 @@ mod tests {
     }
 
     #[test]
-    fn test_open_rejects_a_leftover_widgets_folder_only_without_modules() {
+    fn test_open_accepts_a_directory_with_widgets_and_no_modules() {
         let home =
-            std::env::temp_dir().join(format!("cranky-assets-leftover-{}", std::process::id()));
+            std::env::temp_dir().join(format!("cranky-assets-widgets-{}", std::process::id()));
         std::fs::create_dir_all(home.join("widgets")).unwrap();
 
         assert_eq!(
             AssetsDir::open(home.clone()),
-            Err(AssetsDirError::LeftoverWidgets(home.clone()))
+            Ok(AssetsDir::new(home.clone()))
         );
-        std::fs::create_dir_all(home.join("modules")).unwrap();
-        assert!(AssetsDir::open(home.clone()).is_ok());
         std::fs::remove_dir_all(&home).unwrap();
     }
 }

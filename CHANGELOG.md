@@ -6,6 +6,10 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+### Removed
+
+- The check for a leftover `widgets/` folder in `--assets-dir` / `CRANKY_ASSETS_DIR`, with its error and its warning. A directory with `widgets/` and no `modules/` is now treated like any other: `widgets/` is not read, and no message says so (#569).
+
 ### Fixed
 
 - `sys.bar` without `monitor` no longer does nothing when no output is known to be focused, or when the bar's `monitors` leave the focused output out: it acts on every output the bar is on. **On sway, where scripts that called it this way did nothing, they now act on every output; pass `monitor` for a single one** (#663).
