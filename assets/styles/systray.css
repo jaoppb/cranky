@@ -29,6 +29,7 @@
 .picture {
     width: var(--systray-icon-size);
     height: var(--systray-icon-size);
+    object-fit: contain;
 }
 
 .icon-placeholder {

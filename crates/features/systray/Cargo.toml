@@ -22,8 +22,6 @@ cranky-primitives = { path = "../../shared/primitives" }
 tokio.workspace = true
 thiserror.workspace = true
 zbus.workspace = true
-freedesktop-icons.workspace = true
-image.workspace = true
 tracing.workspace = true
 async-trait.workspace = true
 tokio-stream.workspace = true
@@ -31,3 +29,4 @@ tokio-stream.workspace = true
 [dev-dependencies]
 cranky-config = { path = "../../shared/config" }
 cranky-test-utils = { path = "../../shared/test-utils" }
+image.workspace = true

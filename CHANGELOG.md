@@ -6,6 +6,10 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+### Changed
+
+- The `systray` keeps the proportions of an icon that is not square instead of stretching it, and reads an icon file by its content, whatever its extension says. A file over 16 MiB is not loaded, and an icon name with a `/` or `..` that is not an absolute path to a file is ignored. In your own `systray.css`, add `object-fit: contain` to `.picture` to keep the proportions too (#666).
+
 ### Removed
 
 - The check for a leftover `widgets/` folder in `--assets-dir` / `CRANKY_ASSETS_DIR`, with its error and its warning. A directory with `widgets/` and no `modules/` is now treated like any other: `widgets/` is not read, and no message says so (#569).

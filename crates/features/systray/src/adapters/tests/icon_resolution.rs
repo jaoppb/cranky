@@ -1,29 +1,6 @@
 use super::fixtures::{TempIconDir, first_pixel};
-use crate::adapters::icon_resolver::{
-    ICON_CACHE, InMemorySystrayIconCache, resolve_icon, resolve_pixmap_data,
-};
-use crate::ports::{CachedIcon, SystrayIconCachePort};
-use cranky_events::state::systray::{IconCacheKey, IconImage, IconName, IconThemePath};
+use crate::adapters::icon_resolver::{resolve_icon, resolve_pixmap_data};
 use cranky_primitives::geometry::Size;
-
-#[test]
-fn test_in_memory_systray_icon_cache() {
-    let cache = InMemorySystrayIconCache::new();
-    let key = IconCacheKey::new(
-        IconName::new("test-app"),
-        Some(IconThemePath::new("/custom/path")),
-    );
-
-    assert_eq!(cache.get(&key), None);
-
-    let icon_img = IconImage::new(
-        vec![1, 2, 3, 4],
-        cranky_primitives::geometry::Size::new(1, 1),
-    );
-    cache.insert(key.clone(), CachedIcon::Image(icon_img.clone()));
-
-    assert_eq!(cache.get(&key), Some(CachedIcon::Image(icon_img)));
-}
 
 #[test]
 fn test_resolve_icon_dynamic_pixmap_updates_not_stale() {
@@ -52,9 +29,6 @@ fn test_resolve_icon_negative_cache_allows_pixmap_fallback() {
         let icon_none = resolve_icon(icon_name.clone(), None, None).await;
         assert!(icon_none.is_none());
 
-        let key = IconCacheKey::new(IconName::new("nonexistent-theme-icon-67890"), None);
-        assert_eq!(ICON_CACHE.get(&key), Some(CachedIcon::Unresolved));
-
         let pixmap = vec![(1, 1, vec![255, 5, 15, 25])];
         let icon_with_pixmap = resolve_icon(icon_name, None, Some(pixmap)).await;
         assert!(icon_with_pixmap.is_some());
@@ -69,9 +43,6 @@ fn test_resolve_icon_empty_string_name_handled() {
         let icon = resolve_icon(Some("   ".to_string()), Some(String::new()), Some(pixmap)).await;
         assert!(icon.is_some());
         assert_eq!(icon.unwrap().data(), &[1, 2, 3, 255]);
-
-        let empty_key = IconCacheKey::new(IconName::new(""), None);
-        assert_eq!(ICON_CACHE.get(&empty_key), None);
     });
 }
 
@@ -145,11 +116,14 @@ fn test_resolve_icon_prefers_the_theme_png_over_the_svg() {
         assert_eq!(first_pixel(&image), &[0, 255, 0, 255]);
         assert_eq!(image.size(), &Size::new(72, 72));
         // Cached under the trimmed name and theme path.
-        let key = IconCacheKey::new(
-            IconName::new("cranky-png-over-svg"),
-            Some(IconThemePath::new(dir.theme_path())),
-        );
-        assert_eq!(ICON_CACHE.get(&key), Some(CachedIcon::Image(image)));
+        std::fs::remove_file(format!("{}/cranky-png-over-svg.png", dir.theme_path())).unwrap();
+        let again = resolve_icon(
+            Some("cranky-png-over-svg".to_string()),
+            Some(dir.theme_path()),
+            None,
+        )
+        .await;
+        assert_eq!(again, Some(image));
     });
 }
 

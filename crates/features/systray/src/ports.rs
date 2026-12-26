@@ -1,4 +1,4 @@
-//! The tray's ports: the SNI host that modules drive, and the cache for resolved icons.
+//! The tray's port: the SNI host that modules drive.
 use async_trait::async_trait;
 use thiserror::Error;
 
@@ -31,33 +31,4 @@ pub trait SniPort: Send + Sync {
         id: &cranky_events::state::systray::SystrayId,
         call: &cranky_events::state::systray::SystrayActionCall,
     ) -> Result<(), SniPortError>;
-}
-
-/// A cached icon lookup: the image found, or a lookup that found none and is
-/// not retried.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum CachedIcon {
-    Unresolved,
-    Image(cranky_events::state::systray::IconImage),
-}
-
-impl CachedIcon {
-    #[must_use]
-    pub(crate) fn into_image(self) -> Option<cranky_events::state::systray::IconImage> {
-        match self {
-            Self::Unresolved => None,
-            Self::Image(image) => Some(image),
-        }
-    }
-}
-
-impl From<Option<cranky_events::state::systray::IconImage>> for CachedIcon {
-    fn from(image: Option<cranky_events::state::systray::IconImage>) -> Self {
-        image.map_or(Self::Unresolved, Self::Image)
-    }
-}
-
-pub(crate) trait SystrayIconCachePort: Send + Sync {
-    fn get(&self, key: &cranky_events::state::systray::IconCacheKey) -> Option<CachedIcon>;
-    fn insert(&self, key: cranky_events::state::systray::IconCacheKey, icon: CachedIcon);
 }

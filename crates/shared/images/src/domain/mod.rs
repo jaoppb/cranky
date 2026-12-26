@@ -2,5 +2,7 @@
 
 pub mod cache;
 pub mod errors;
+pub mod icon_cache;
 pub mod picture;
 pub mod source;
+pub mod theme_icon;
