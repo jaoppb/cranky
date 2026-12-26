@@ -5,6 +5,7 @@ use super::resolution::ResolutionConfig;
 use super::stats::StatsConfig;
 use super::style::{PopupConfig, TooltipConfig};
 use super::types::RenderingMode;
+use super::wording::Wording;
 
 /// Everything `config.toml` configures, published on the signal hub's config channel and re-sent
 /// on every edit that parses.
@@ -18,6 +19,7 @@ pub struct Config {
     tooltip: TooltipConfig,
     popup: PopupConfig,
     stats: StatsConfig,
+    wording: Wording,
 }
 
 impl Config {
@@ -75,6 +77,19 @@ impl Config {
     pub const fn with_stats(mut self, stats: StatsConfig) -> Self {
         self.stats = stats;
         self
+    }
+
+    /// This configuration with its `[wording]` table replaced.
+    #[must_use]
+    pub const fn with_wording(mut self, wording: Wording) -> Self {
+        self.wording = wording;
+        self
+    }
+
+    /// How built-in texts are worded, from the `[wording]` table.
+    #[must_use]
+    pub const fn wording(&self) -> Wording {
+        self.wording
     }
 
     /// The bars, from the `[bar.<name>]` tables.
