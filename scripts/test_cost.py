@@ -142,6 +142,17 @@ class Defaults(unittest.TestCase):
         )
 
 
+class Arguments(unittest.TestCase):
+    def test_the_options_of_shell_are_not_taken_for_its_command(self):
+        options = cost.parse_arguments(
+            ["shell", "bin", "config", "--no-debug", "--log", "info", "--", "ls", "--keep"]
+        )
+        self.assertEqual(
+            (options.no_debug, options.log, options.keep), (True, "info", False)
+        )
+        self.assertEqual(options.command, ["ls", "--keep"])
+
+
 class Runs(unittest.TestCase):
     """Whole runs of the script against the fakes."""
 

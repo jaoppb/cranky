@@ -509,8 +509,7 @@ def run_hold(options):
 
 
 def run_shell(options):
-    command = options.command[1:] if options.command[:1] == ["--"] else options.command
-    if not command:
+    if not options.command:
         raise CostError("shell needs a command after --")
     with Sandbox(options) as box:
         cranky = box.start_cranky(debug=not options.no_debug)
@@ -520,7 +519,7 @@ def run_shell(options):
             cranky.wait_first_frame()
         environment = dict(box.env, CRANKY_PID=str(cranky.process.pid), SANDBOX=box.dir)
         # Not in a session of its own: an interactive command needs the terminal.
-        code = subprocess.run(command, env=environment).returncode
+        code = subprocess.run(options.command, env=environment).returncode
         if options.keep:
             print("kept", box.dir)
     return code
@@ -566,8 +565,15 @@ def parse_arguments(arguments):
             mode.add_argument("--keep", action="store_true")
         if name == "shell":
             mode.add_argument("--no-debug", action="store_true")
-            mode.add_argument("command", nargs=argparse.REMAINDER)
-    return parser.parse_args(arguments)
+    # Split at "--" by hand: argparse would take the options after the config for the command.
+    arguments = list(sys.argv[1:] if arguments is None else arguments)
+    command = []
+    if arguments[:1] == ["shell"] and "--" in arguments:
+        split = arguments.index("--")
+        arguments, command = arguments[:split], arguments[split + 1 :]
+    options = parser.parse_args(arguments)
+    options.command = command
+    return options
 
 
 def main(arguments=None):
