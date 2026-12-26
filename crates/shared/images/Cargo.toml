@@ -16,8 +16,10 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+cranky-embedded = { path = "../embedded" }
 cranky-primitives = { path = "../primitives" }
 image.workspace = true
+resvg.workspace = true
 tokio.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

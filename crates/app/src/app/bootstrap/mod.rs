@@ -12,7 +12,6 @@ mod watchers;
 use crate::app::cli::{
     Cli, Command, Eject, Format, Inspect, Migrate, Report, render_instances, render_stats,
 };
-use crate::app::commands::SystemCommand;
 use crate::app::state::CrankyApp;
 use crate::app::stats_recorder::{self, RecorderHandle};
 use channels::BootChannels;
@@ -39,7 +38,7 @@ use tracing::{error, info, info_span};
 use tracing_appender::non_blocking::WorkerGuard;
 use tracing_setup::init_tracing;
 pub(in crate::app) use tracing_setup::prepare_state_dir;
-use watchers::start_file_watchers;
+use watchers::{ReloadTargets, image_dirs, start_file_watchers};
 
 /// The application the bar runs: the module registry, the tiny-skia canvas factory and the
 /// senders of the boot channels.
@@ -238,7 +237,7 @@ fn boot<'a>(
         crate::app::crash::prune_crash_reports(&app_env.state_dir());
 
         // 2. Initialize Wayland and Core App
-        let (wayland_adapter, mut app, system_tx) = build_core(&hub, app_env, recorder)?;
+        let (wayland_adapter, mut app, reload) = build_core(&hub, app_env, recorder)?;
 
         // The socket is served before anything yields to the runtime, so a module whose first
         // render never returns still leaves the stats answered, by the thread that serves it.
@@ -249,7 +248,7 @@ fn boot<'a>(
         let bus = wire_secondary(&mut app, &hub, app_env).await;
 
         let _config_watcher = config_adapter.watch(hub.config_tx())?;
-        let _file_watchers = start_file_watchers(app_env, system_tx)?;
+        let _file_watchers = start_file_watchers(app_env, reload)?;
 
         // 5. Start the Core App Orchestrator
         log_started();
@@ -434,7 +433,7 @@ fn load_config(
 
 /// Opens the boot channels and builds over `hub` the Wayland adapter, then the module
 /// registry and the application, which loads and spawns the modules, and starts the stats
-/// recorder into `recorder`; the system channel's sender comes back for the file watchers.
+/// recorder into `recorder`; what the file watchers tell of a change comes back.
 ///
 /// # Errors
 ///
@@ -444,17 +443,17 @@ fn build_core(
     hub: &Arc<SignalHub>,
     app_env: &Arc<AppEnvironment>,
     recorder: &mut Option<RecorderHandle>,
-) -> Result<(WaylandAdapter, BarApp, mpsc::Sender<SystemCommand>), BootError> {
+) -> Result<(WaylandAdapter, BarApp, ReloadTargets), BootError> {
     let channels = BootChannels::new();
     let (wayland_adapter, surface_manager) =
         WaylandAdapter::new(hub.clone(), channels.display_tx().clone(), app_env.clone())?;
     let wayland_adapter = wayland_adapter.with_ui_commands(channels.ui_tx().clone());
-    let images = Arc::new(LoadingImageStore::new(Arc::new(SystemFetcher::new())));
+    let images = LoadingImageStore::new(Arc::new(SystemFetcher::new(image_dirs(app_env))));
     let (deps, state_channels, system_tx) = channels.into_app_parts(hub, Arc::new(surface_manager));
     let stats = Arc::clone(deps.handles().stats());
     let registry = Box::new(
         crate::app::registry::ModuleRegistry::new(app_env.clone())
-            .with_images(images)
+            .with_images(Arc::new(images.clone()))
             .with_font_validator(CosmicFontValidatorAdapter::new())
             .with_stats(Arc::clone(&stats)),
     );
@@ -466,7 +465,7 @@ fn build_core(
         Arc::clone(app_env),
         hub.config_rx(),
     ));
-    Ok((wayland_adapter, app, system_tx))
+    Ok((wayland_adapter, app, ReloadTargets::new(system_tx, images)))
 }
 
 /// Logs that the style directories could not be watched, under the `cranky::app::bootstrap`

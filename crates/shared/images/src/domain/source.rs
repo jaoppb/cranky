@@ -2,7 +2,7 @@
 
 use super::errors::ImageError;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// What a script gave `ui.image` as `src`, untouched.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -16,6 +16,8 @@ pub enum Location {
     File(PathBuf),
     /// An `https://` URL, whole.
     Https(String),
+    /// An image cranky carries, or the user's file of the same name: a bare file name.
+    Embedded(String),
 }
 
 impl ImageSrc {
@@ -34,8 +36,8 @@ impl ImageSrc {
     /// Where the source is read from.
     ///
     /// # Errors
-    /// [`ImageError::Unsupported`] for anything but a `file://` URL, an absolute path or an
-    /// `https://` URL.
+    /// [`ImageError::Unsupported`] for anything but a `file://` URL, an absolute path, an
+    /// `https://` URL or `embedded:` followed by a file name.
     pub fn location(&self) -> Result<Location, ImageError> {
         let src = self.0.as_str();
         if src.starts_with('/') {
@@ -47,12 +49,25 @@ impl ImageSrc {
         if src.starts_with("https://") {
             return Ok(Location::Https(src.to_owned()));
         }
+        if let Some(name) = src
+            .strip_prefix("embedded:")
+            .filter(|name| is_file_name(name))
+        {
+            return Ok(Location::Embedded(name.to_owned()));
+        }
         Err(self.unsupported())
     }
 
     fn unsupported(&self) -> ImageError {
         ImageError::Unsupported(self.0.clone())
     }
+}
+
+/// Whether `name` is one plain file name, which cannot leave the directory it is joined to.
+fn is_file_name(name: &str) -> bool {
+    Path::new(name)
+        .file_name()
+        .is_some_and(|file_name| file_name == name)
 }
 
 /// The file a `file://` URL names, given what follows the scheme: an absolute path, possibly
@@ -150,6 +165,14 @@ mod tests {
     }
 
     #[test]
+    fn an_embedded_source_names_one_file() {
+        assert_eq!(
+            location("embedded:cog.svg").unwrap(),
+            Location::Embedded("cog.svg".to_owned())
+        );
+    }
+
+    #[test]
     fn everything_else_is_unsupported() {
         for src in [
             "http://x",
@@ -157,6 +180,12 @@ mod tests {
             "data:image/png;base64,AA",
             "file://host/a.png",
             "file://localhost",
+            "embedded:",
+            "embedded:..",
+            "embedded:../cog.svg",
+            "embedded:a/cog.svg",
+            "embedded:/etc/passwd",
+            "embedded:cog.svg/",
             "",
         ] {
             assert!(

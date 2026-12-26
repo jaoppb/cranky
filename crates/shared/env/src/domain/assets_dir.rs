@@ -64,6 +64,12 @@ impl AssetsDir {
         self.0.join("lib")
     }
 
+    /// Where the images are, `images/` under the assets directory.
+    #[must_use]
+    pub fn images_dir(&self) -> PathBuf {
+        self.0.join("images")
+    }
+
     /// Where the style sheets are, `styles/` under the assets directory.
     #[must_use]
     pub fn styles_dir(&self) -> PathBuf {

@@ -680,6 +680,7 @@ impl<
     ) -> bool {
         log_reloading_style(sheet_name);
         if sheet_name.as_str() == "base" {
+            log_base_sheet_changed();
             self.reload_every_module(deps);
             true
         } else {
@@ -690,7 +691,6 @@ impl<
     /// Reloads every loaded module, keeping the senders of those that reloaded; failures are not
     /// logged.
     fn reload_every_module(&mut self, deps: &ModuleRuntimeDependencies<F, LS, DS, US>) {
-        log_base_sheet_changed();
         let all_modules: Vec<_> = self.read_model.module_names().values().cloned().collect();
         for mod_name in all_modules {
             let _ = self.reload_module(&mod_name, deps);
@@ -791,6 +791,11 @@ impl<
             }
             SystemCommand::ReloadStyle(sheet_name) => self.handle_reload_style(&sheet_name, deps),
             SystemCommand::LibraryChanged(name) => self.reload_modules_importing(&name, deps),
+            SystemCommand::ReloadImage(name) => {
+                log_image_changed(&name);
+                self.reload_every_module(deps);
+                true
+            }
         }
     }
 
@@ -1125,6 +1130,13 @@ fn log_systray_failed(
 /// Kept out of line to keep its caller under `cognitive_complexity`.
 fn log_reloading_style(sheet_name: &cranky_render::styling::domain::StyleSheetName) {
     tracing::info!("Reloading style: {sheet_name}");
+}
+
+/// Logs that the image `name` changed, so every module is drawn again.
+///
+/// Out of line to keep its caller under `cognitive_complexity`.
+fn log_image_changed(name: &str) {
+    tracing::info!("Image {name} changed, reloading every module");
 }
 
 /// Logs that the base stylesheet changed, so every module is about to reload.

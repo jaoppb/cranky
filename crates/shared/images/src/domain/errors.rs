@@ -5,7 +5,8 @@ use std::path::PathBuf;
 /// Why a picture could not be loaded.
 #[derive(Debug, thiserror::Error)]
 pub enum ImageError {
-    /// The source is not a `file://` URL, an absolute path or an `https://` URL.
+    /// The source is not a `file://` URL, an absolute path, an `https://` URL or `embedded:`
+    /// followed by a file name.
     #[error("unsupported image source {0:?}")]
     Unsupported(String),
     /// The file could not be read.
@@ -22,6 +23,9 @@ pub enum ImageError {
         /// The accepted size in bytes.
         limit: u64,
     },
+    /// Neither the user's directories nor the binary hold this `embedded:` image.
+    #[error("there is no embedded image {0:?}")]
+    NoSuchImage(String),
     /// The https request failed.
     #[error("cannot fetch {url}: {reason}")]
     Fetch {

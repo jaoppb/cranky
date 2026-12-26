@@ -10,11 +10,15 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 - Cranky has a logo and a brand guide, [`docs/brand.md`](docs/brand.md): what the built-in look is made of, and a 16-colour terminal palette that matches it (#605).
 - `font-weight` works: `normal`, `bold`, `1` to `1000`, `bolder` and `lighter`, inherited and through `var()`; a family without the asked weight draws its nearest one (#603).
+- `ui.image` loads SVG, from a file, an `https://` URL or the new `embedded:<name>` source. An SVG loads nothing outside itself and its text uses the system fonts (#469).
+- `ui.image({ src = "embedded:<name>" })` names a built-in image or a file of that name in the `images/` folder of the config directory, which wins and is reloaded when it changes (#469).
 
 ### Changed
 
 - **Breaking:** the built-in font is MartianMono Nerd Font Mono instead of FiraCode Nerd Font Mono. The AUR packages depend on `ttf-martian-mono-nerd`; elsewhere install it yourself (`nerd-fonts.martian-mono`). It is wider, so fixed widths in your own sheets may need room, and it has no ExtraBold face (800 draws as Bold). Some columns of the metrics popup, the system usage card and the calendar's week numbers are wider, and the network arrows are now Nerd Font triangles. To keep FiraCode, run `cranky style eject base`, set `--font-family: "FiraCode Nerd Font Mono";` and keep the font installed (AUR users install `ttf-firacode-nerd` themselves). If you already have your own `base.css`, its `--font-family` still wins: change it to get the new font (#613).
 - Text that a sheet already declares `font-weight` on changes its look, since the property was ignored before. In the built-in modules the calendar's title, weekdays and current day, the systray tooltip's title and the titles of the metrics popup and the media card and popup are now bold. If your own sheets declare it, check them (#603).
+- A picture drawn at less than half its size is averaged down instead of sampled, so it looks smoother (#469).
+- SVG tray icons now draw their text and no longer read files they name (#469).
 
 ## [0.22.0] - 2026-12-25
 
