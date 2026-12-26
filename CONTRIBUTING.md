@@ -48,6 +48,35 @@ Commit first, then run `just check`: a pass on a clean worktree is recorded, and
 - **Git LFS:** the references are in LFS (`.gitattributes`). `just setup` turns on its filters for your clone, and lefthook's hooks upload the objects when you push. A test that finds a pointer where an image should be tells you to run `git lfs install --local` and `git lfs pull`. A fork needs LFS storage of its own to push new references.
 - **The cases are fixed:** adding or dropping one needs the maintainer.
 
+## Cost
+
+What a change costs in start-up time and memory is measured with `just cost`, on a quiet machine. It is not a CI check.
+
+```bash
+just cost                                    # a locked release build of the checkout, with config.toml
+just cost path/to/cranky path/to/config.toml # a binary as it is, with another configuration
+```
+
+Each run has a private `dbus-daemon`, a headless sway and a `HOME` of its own, and only the two font directories the devShell pins, so your bar, buses and compositor are not touched. It prints one JSON line per metric, with the median, `min`, `max` and `spread`:
+
+- **Start-up** (`exec_to_first_commit`, median of 10): from starting the process to the first surface commit that follows an attached buffer.
+- **Memory** (`Pss`, `Rss`, `Pss_Anon`, median of 5): from `/proc/<pid>/smaps_rollup`, 10 s after that first frame.
+
+**The budget** (decided in #623):
+
+- **A part that is off** in the configuration keeps the median start-up within 1 ms, and the median PSS within 0.7 MB, of a baseline measured in the same session on the same machine. `just cost` compares nothing: build the baseline binary (the commit the change starts from), measure it and yours one after the other, and compare the medians.
+- **A part that is on** has a ceiling of its own, stated in its issue and measured the same way. Notifications: idle, at most 3 ms and 1 MB over the baseline; with 10 toasts open, at most 6 MB over; ten seconds after the last toast closed, within 1 MB of idle.
+
+State the numbers, the commits and what else the machine was doing in the pull request.
+
+`scripts/cost.py` has more modes, run from the devShell as `python3 scripts/cost.py <mode> <binary> <config>`:
+
+- `startup` and `memory` are the two halves of `just cost` (`--runs`; `memory` also `--settle` and `--after "<command>"`, run after the first frame).
+- `hold` keeps the bar up for `--seconds`, under a `--wrap` such as `"heaptrack --record-only -o heap"` for a heap profile of the profiling build (`cargo build --profile profiling --locked`, then `target/profiling/cranky`). Without `--record-only`, heaptrack opens its GUI on the sandbox's invisible sway and the run times out.
+- `shell ... -- <command>` runs a command in the sandbox of a running bar, with `CRANKY_PID` and `SANDBOX` set.
+
+All of them take `--assets <dir>`, copied over the configuration directory, for the user scripts and styles a part needs.
+
 ## The Figma file
 
 [Cranky in Figma](https://www.figma.com/design/b0g7xJzMHDk0mgPkMXhjep) (view-only; the maintainer edits) is a **design surface** for exploring layouts, **not the source of truth**: `assets/styles/base.css` and the golden images are what `just check` enforces, and no sheet or script is generated from the file.

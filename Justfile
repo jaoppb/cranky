@@ -131,10 +131,16 @@ coverage:
 coverage-check:
     cargo llvm-cov --workspace --fail-under-lines 80
 
-# Run performance benchmarks with criterion
+# Run performance benchmarks with criterion, on the devShell's two pinned font directories alone
 [group('profile')]
 bench *args:
-    cargo bench -p cranky {{args}}
+    FONTCONFIG_FILE="$CRANKY_FONTCONFIG_FILE" cargo bench -p cranky {{args}}
+
+# Measure start-up (median of 10) and memory 10 s after it (median of 5) of a binary with a config, in a private bus and headless sway; without them, a locked release build and config.toml (see "Cost" in CONTRIBUTING.md)
+[group('profile')]
+[no-cd]
+cost binary='' config='':
+    python3 {{quote(justfile_directory() / 'scripts/cost.py')}} measure {{quote(binary)}} {{quote(config)}}
 
 # Check that the benchmarks compile, without running them
 [group('profile')]

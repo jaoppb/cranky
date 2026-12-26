@@ -87,55 +87,76 @@
         }
       );
 
-      devShells = forEachSystem (pkgs: {
-        default = pkgs.mkShell {
-          packages = [
-            (toolchainFor pkgs)
-            tools.packages.${pkgs.stdenv.hostPlatform.system}.default
-            # `tools` reads and writes GitHub through the gh CLI.
-            pkgs.gh
-            pkgs.pkg-config
-            pkgs.just
-            pkgs.lefthook
-            # The golden references are in Git LFS.
-            pkgs.git-lfs
-            pkgs.cargo-deny
-            pkgs.cargo-llvm-cov
-            pkgs.actionlint
-            pkgs.shellcheck
-            # The rustc wrapper below: one compile cache shared by every
-            # worktree, which each has a target/ of its own.
-            pkgs.sccache
-            # genhtml, for `just coverage`.
-            pkgs.lcov
-            # The integration tests start their own D-Bus daemon and a
-            # headless sway, and take screenshots with grim.
-            pkgs.dbus
-            pkgs.sway
-            pkgs.grim
-            # `just record-profile`.
-            pkgs.samply
-            # `just analyze-profile` and scripts/lint-loc.sh.
-            pkgs.python3
-          ];
-          # The only system library the build links against.
-          buildInputs = [ pkgs.libxkbcommon ];
-          # Checked by the Justfile's `_devshell` guard: recipes run only here.
-          CRANKY_DEVSHELL = "1";
+      devShells = forEachSystem (
+        pkgs:
+        let
           # The one font the tests that draw text may use, pinned by flake.lock
           # like every tool here, so their output is the same on every machine.
-          CRANKY_GOLDEN_FONT_DIR = "${pkgs.nerd-fonts.martian-mono}/share/fonts/truetype/NerdFonts/MartianMono";
+          goldenFonts = "${pkgs.nerd-fonts.martian-mono}/share/fonts/truetype/NerdFonts/MartianMono";
           # A proportional font, whose bold is wider than its normal weight,
           # for the tests of `font-weight`.
-          CRANKY_PROPORTIONAL_FONT_DIR = "${pkgs.dejavu_fonts}/share/fonts/truetype";
-          # Every cargo build, test and clippy run goes through sccache, whose
-          # cache directory is its default, ~/.cache/sccache. A caller that
-          # sets RUSTC_WRAPPER first, even to nothing, keeps its own value: CI
-          # uses that to choose its cache.
-          shellHook = ''
-            export RUSTC_WRAPPER="''${RUSTC_WRAPPER-sccache}"
+          proportionalFonts = "${pkgs.dejavu_fonts}/share/fonts/truetype";
+          # A fontconfig that knows those two directories alone, for `just cost`
+          # and `just bench`: their numbers do not depend on the machine's fonts.
+          fontsConf = pkgs.writeText "cranky-fonts.conf" ''
+            <?xml version="1.0"?>
+            <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+            <fontconfig>
+              <dir>${goldenFonts}</dir>
+              <dir>${proportionalFonts}</dir>
+              <cachedir prefix="xdg">fontconfig</cachedir>
+            </fontconfig>
           '';
-        };
-      });
+        in
+        {
+          default = pkgs.mkShell {
+            packages = [
+              (toolchainFor pkgs)
+              tools.packages.${pkgs.stdenv.hostPlatform.system}.default
+              # `tools` reads and writes GitHub through the gh CLI.
+              pkgs.gh
+              pkgs.pkg-config
+              pkgs.just
+              pkgs.lefthook
+              # The golden references are in Git LFS.
+              pkgs.git-lfs
+              pkgs.cargo-deny
+              pkgs.cargo-llvm-cov
+              pkgs.actionlint
+              pkgs.shellcheck
+              # The rustc wrapper below: one compile cache shared by every
+              # worktree, which each has a target/ of its own.
+              pkgs.sccache
+              # genhtml, for `just coverage`.
+              pkgs.lcov
+              # The integration tests start their own D-Bus daemon and a
+              # headless sway, and take screenshots with grim.
+              pkgs.dbus
+              pkgs.sway
+              pkgs.grim
+              # `just record-profile`.
+              pkgs.samply
+              # The heap profile of `cost.py hold --wrap "heaptrack --record-only -o heap"`.
+              pkgs.heaptrack
+              # `just analyze-profile`, `just cost` and scripts/lint-loc.sh.
+              pkgs.python3
+            ];
+            # The only system library the build links against.
+            buildInputs = [ pkgs.libxkbcommon ];
+            # Checked by the Justfile's `_devshell` guard: recipes run only here.
+            CRANKY_DEVSHELL = "1";
+            CRANKY_GOLDEN_FONT_DIR = goldenFonts;
+            CRANKY_PROPORTIONAL_FONT_DIR = proportionalFonts;
+            CRANKY_FONTCONFIG_FILE = "${fontsConf}";
+            # Every cargo build, test and clippy run goes through sccache, whose
+            # cache directory is its default, ~/.cache/sccache. A caller that
+            # sets RUSTC_WRAPPER first, even to nothing, keeps its own value: CI
+            # uses that to choose its cache.
+            shellHook = ''
+              export RUSTC_WRAPPER="''${RUSTC_WRAPPER-sccache}"
+            '';
+          };
+        }
+      );
     };
 }
