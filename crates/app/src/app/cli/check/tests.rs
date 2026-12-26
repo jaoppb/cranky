@@ -439,9 +439,9 @@ fn test_a_root_table_is_a_config_problem_naming_the_migration() {
 /// and 3 match without rule 2: rule 1 (`DP-*`) sets `a`, rule 2 (`eDP-1`) clears it and rule 3
 /// (`DP-1`) sets `b` and places it. A slot list comes from one rule, so a combination can only
 /// differ in how a module is configured.
-const ONLY_COMBINED: &str = "[[bar.main.rule]]\nmonitors = [\"DP-*\"]\nmodules = { ghost = { a = true } }\n\
-     [[bar.main.rule]]\nmonitors = [\"eDP-1\"]\nmodules = { ghost = { a = false } }\n\
-     [[bar.main.rule]]\nmonitors = [\"DP-1\"]\nmodules = { ghost = { b = true } }\noptions = { right = [\"ghost\"] }\n";
+const ONLY_COMBINED: &str = "[[surface.main.rule]]\nmonitors = [\"DP-*\"]\nmodules = { ghost = { a = true } }\n\
+     [[surface.main.rule]]\nmonitors = [\"eDP-1\"]\nmodules = { ghost = { a = false } }\n\
+     [[surface.main.rule]]\nmonitors = [\"DP-1\"]\nmodules = { ghost = { b = true } }\noptions = { right = [\"ghost\"] }\n";
 const GHOST_LUA: &str = "function init() local set = config.module or config.options or {}\n\
      if set.a and set.b then error(\"both\") end end\n\
      function refresh() end\n\
@@ -542,7 +542,7 @@ fn test_no_connected_output_is_an_empty_list_and_no_note() {
 
 #[test]
 fn test_an_output_the_bar_refuses_adds_nothing() {
-    let config = format!("[bar.main]\nmonitors = [\"!DP-1\"]\n{ONLY_COMBINED}");
+    let config = format!("[surface.main]\nmonitors = [\"!DP-1\"]\n{ONLY_COMBINED}");
     let home = config_home("check-refused", &config);
 
     let report = report_with(&home, &[], connected(&["DP-1"]));
@@ -624,4 +624,26 @@ fn test_a_reader_that_never_answers_ends_as_timed_out() {
 
     assert_eq!(outputs, Outputs::NotRead("timed out".to_owned()));
     drop(release);
+}
+
+/// Each `[bar.<name>]` gets one note, which leaves a valid setup valid; a surface gets none.
+#[test]
+fn test_each_deprecated_bar_table_is_noted_once_without_failing_the_check() {
+    let home = config_home(
+        "check-deprecated",
+        "[bar.main]\n[bar.side]\n[surface.other]\n",
+    );
+
+    let report = report(&home, &[]);
+    let text = report.render(Format::Text);
+
+    assert!(report.is_valid(), "{text}");
+    for name in ["main", "side"] {
+        let note = format!(
+            "note: [bar.{name}] is deprecated and stops loading in v0.26.0: \
+             run `cranky config migrate`\n"
+        );
+        assert_eq!(text.matches(&note).count(), 1, "{text}");
+    }
+    assert!(!text.contains("[bar.other]"), "{text}");
 }

@@ -15,7 +15,7 @@ mod styles;
 
 use super::{Cli, CliError};
 use cranky_canvas::adapters::font::CosmicFontValidatorAdapter;
-use cranky_config::adapters::{ConfigAdapter, ConfigAdapterError};
+use cranky_config::adapters::{ConfigAdapter, ConfigAdapterError, deprecation};
 use cranky_config::domain::{BarConfig, Config};
 use cranky_env::domain::AppEnvironment;
 use cranky_wayland::outputs::connected_output_names;
@@ -46,12 +46,21 @@ fn run_reading(
     Ok(match load_config(&env) {
         Ok((config, mut problems)) => {
             problems.extend(check_setup(&config, &env, outputs.names()));
-            let note = note_of(&config, &outputs);
-            Report::new(problems).with_note(note)
+            Report::new(problems).with_notes(notes_of(&config, &outputs))
         }
         Err(problems) => Report::new(problems),
     }
     .with_outputs(outputs.names().map(<[String]>::to_vec)))
+}
+
+/// What the report says besides its problems: each deprecated `[bar.<name>]`, then the
+/// outputs that were not read.
+fn notes_of(config: &Config, outputs: &Outputs) -> Vec<String> {
+    let deprecated = config.bars().deprecated().iter();
+    deprecated
+        .map(|name| deprecation(std::slice::from_ref(name)))
+        .chain(note_of(config, outputs))
+        .collect()
 }
 
 /// The line saying the outputs were not read, when that leaves a content of a bar unchecked.

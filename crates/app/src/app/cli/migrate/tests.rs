@@ -213,6 +213,19 @@ fn test_root_together_with_bars_is_refused_and_not_modified() {
     assert!(!backup_of(&path).exists());
 }
 
+/// `[root]` became `main`, which a `[surface.*]` file must not gain behind the user's back.
+#[test]
+fn test_root_together_with_surfaces_is_refused_and_not_modified() {
+    let home = TestHome::new("migrate-mixed-surfaces");
+    let text = "[root]\nheight = 30\n[surface.side]\nanchor = \"left\"\n";
+    let path = written(&home, "config.toml", text);
+
+    let error = migrate(&path, &["--write"]).unwrap_err();
+
+    assert!(matches!(error, MigrateError::RootWithBars), "{error}");
+    assert_eq!(read(&path), text);
+}
+
 #[test]
 fn test_a_config_that_does_not_load_is_refused() {
     let home = TestHome::new("migrate-invalid");

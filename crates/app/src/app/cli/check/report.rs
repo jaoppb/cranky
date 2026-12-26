@@ -80,7 +80,7 @@ impl Problem {
 pub(in crate::app) struct Report {
     problems: Vec<Problem>,
     outputs: Option<Vec<String>>,
-    note: Option<String>,
+    notes: Vec<String>,
 }
 
 impl Report {
@@ -89,7 +89,7 @@ impl Report {
         Self {
             problems,
             outputs: None,
-            note: None,
+            notes: Vec::new(),
         }
     }
 
@@ -99,9 +99,9 @@ impl Report {
         self
     }
 
-    /// This report with `note`, a line about what was checked that is not a problem.
-    pub(super) fn with_note(mut self, note: Option<String>) -> Self {
-        self.note = note;
+    /// This report with `notes`, lines about what was checked that are not problems.
+    pub(super) fn with_notes(mut self, notes: Vec<String>) -> Self {
+        self.notes = notes;
         self
     }
 
@@ -115,8 +115,7 @@ impl Report {
         self.problems.is_empty()
     }
 
-    /// The report as `format` says: one line per problem, or `ok`, then the note if there is
-    /// one; or the JSON document
+    /// The report as `format` says: one line per problem, or `ok`, then a line per note; or the JSON document
     /// `{"ok": bool, "outputs": [name] | null, "problems": [{kind, subject, path, message}]}`.
     pub(in crate::app) fn render(&self, format: Format) -> String {
         match format {
@@ -138,7 +137,7 @@ impl Report {
         } else {
             self.problems.iter().map(Problem::line).collect()
         };
-        if let Some(note) = &self.note {
+        for note in &self.notes {
             text.extend(["note: ", note.as_str(), "\n"]);
         }
         text
