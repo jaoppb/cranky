@@ -129,6 +129,12 @@ record = false
 # Seconds between two snapshots, from 10 to 3600. Anything else fails the load.
 interval_secs = 60
 
+# Desktop notifications, off by default. `enabled = true` is what makes Cranky receive them;
+# `timeout_ms`, from 1000 to 60000, is how long one shows when its app sets no time.
+# [notifications]
+# enabled = false
+# timeout_ms = 5000
+
 [metrics]
 # How often the sampler reads the system, in milliseconds.
 update_interval_ms = 1000

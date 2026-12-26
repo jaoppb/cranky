@@ -1,0 +1,399 @@
+//! The notifications of the session, as the notification service publishes them, and what can be
+//! asked of it.
+//!
+//! The text of a notification is never written to a log.
+use serde::{Deserialize, Serialize};
+
+/// Whether Cranky is receiving the notifications of the session; `bool` in scripts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(into = "bool", from = "bool")]
+pub enum Service {
+    /// The service holds the name and receives notifications.
+    Available,
+    /// Nothing is received.
+    #[default]
+    Unavailable,
+}
+impl From<bool> for Service {
+    fn from(available: bool) -> Self {
+        if available {
+            Self::Available
+        } else {
+            Self::Unavailable
+        }
+    }
+}
+impl From<Service> for bool {
+    fn from(service: Service) -> Self {
+        service == Service::Available
+    }
+}
+
+/// Whether toasts are held back; `bool` in scripts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(into = "bool", from = "bool")]
+pub enum DoNotDisturb {
+    /// Toasts are held back.
+    Active,
+    /// Toasts show.
+    #[default]
+    Inactive,
+}
+impl From<bool> for DoNotDisturb {
+    fn from(active: bool) -> Self {
+        if active { Self::Active } else { Self::Inactive }
+    }
+}
+impl From<DoNotDisturb> for bool {
+    fn from(dnd: DoNotDisturb) -> Self {
+        dnd == DoNotDisturb::Active
+    }
+}
+
+/// Whether a notification is showing as a toast now; `bool` in scripts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(into = "bool", from = "bool")]
+pub enum Toast {
+    /// It is on screen as a toast.
+    Shown,
+    /// It is only in the list.
+    #[default]
+    Hidden,
+}
+impl From<bool> for Toast {
+    fn from(shown: bool) -> Self {
+        if shown { Self::Shown } else { Self::Hidden }
+    }
+}
+impl From<Toast> for bool {
+    fn from(toast: Toast) -> Self {
+        toast == Toast::Shown
+    }
+}
+
+/// How urgent the app says a notification is; a lower-case string in scripts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Urgency {
+    /// Can wait.
+    Low,
+    /// What an app that says nothing gets.
+    #[default]
+    Normal,
+    /// Must be seen.
+    Critical,
+}
+
+/// Something the app offers to do about a notification.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct NotificationAction {
+    key: String,
+    label: String,
+}
+
+impl NotificationAction {
+    /// The action the app knows as `key`, written `label` for a person.
+    #[must_use]
+    pub const fn new(key: String, label: String) -> Self {
+        Self { key, label }
+    }
+
+    /// The app's name for the action; `default` is the one a click runs.
+    #[must_use]
+    pub fn key(&self) -> &str {
+        &self.key
+    }
+
+    /// The label a person reads.
+    #[must_use]
+    pub fn label(&self) -> &str {
+        &self.label
+    }
+}
+
+/// One entry of the list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct NotificationItem {
+    id: u32,
+    app: String,
+    summary: String,
+    body: String,
+    urgency: Urgency,
+    time: i64,
+    toast: Toast,
+    actions: Vec<NotificationAction>,
+    value: Option<u8>,
+    count: u32,
+}
+
+impl NotificationItem {
+    /// The notification `id` from the app named `app`, saying `summary` and `body`, that arrived
+    /// at `time` (seconds since the Unix epoch): of normal urgency, not a toast, with no action
+    /// or progress, seen once.
+    #[must_use]
+    pub fn new(id: u32, (app, summary, body): (String, String, String), time: i64) -> Self {
+        Self {
+            id,
+            app,
+            summary,
+            body,
+            urgency: Urgency::Normal,
+            time,
+            toast: Toast::Hidden,
+            actions: Vec::new(),
+            value: None,
+            count: 1,
+        }
+    }
+
+    /// This entry with the urgency `urgency`.
+    #[must_use]
+    pub const fn with_urgency(mut self, urgency: Urgency) -> Self {
+        self.urgency = urgency;
+        self
+    }
+
+    /// This entry shown or not as a toast.
+    #[must_use]
+    pub const fn with_toast(mut self, toast: Toast) -> Self {
+        self.toast = toast;
+        self
+    }
+
+    /// This entry offering `actions`, in the app's order.
+    #[must_use]
+    pub fn with_actions(mut self, actions: Vec<NotificationAction>) -> Self {
+        self.actions = actions;
+        self
+    }
+
+    /// This entry with a progress of `value`, from 0 to 100.
+    #[must_use]
+    pub const fn with_value(mut self, value: u8) -> Self {
+        self.value = Some(value);
+        self
+    }
+
+    /// This entry standing for `count` equal notifications.
+    #[must_use]
+    pub const fn with_count(mut self, count: u32) -> Self {
+        self.count = count;
+        self
+    }
+
+    /// The number the service gave the notification.
+    #[must_use]
+    pub const fn id(&self) -> u32 {
+        self.id
+    }
+
+    /// The name of the app that sent it.
+    #[must_use]
+    pub fn app(&self) -> &str {
+        &self.app
+    }
+
+    /// The title.
+    #[must_use]
+    pub fn summary(&self) -> &str {
+        &self.summary
+    }
+
+    /// The text under the title.
+    #[must_use]
+    pub fn body(&self) -> &str {
+        &self.body
+    }
+
+    /// How urgent the app says it is.
+    #[must_use]
+    pub const fn urgency(&self) -> Urgency {
+        self.urgency
+    }
+
+    /// When it arrived, or was last replaced or repeated, in seconds since the Unix epoch.
+    #[must_use]
+    pub const fn time(&self) -> i64 {
+        self.time
+    }
+
+    /// Whether it is showing as a toast.
+    #[must_use]
+    pub const fn toast(&self) -> Toast {
+        self.toast
+    }
+
+    /// What the app offers to do, in its order.
+    #[must_use]
+    pub fn actions(&self) -> &[NotificationAction] {
+        &self.actions
+    }
+
+    /// The progress the app sent, from 0 to 100.
+    #[must_use]
+    pub const fn value(&self) -> Option<u8> {
+        self.value
+    }
+
+    /// How many equal notifications this entry stands for.
+    #[must_use]
+    pub const fn count(&self) -> u32 {
+        self.count
+    }
+}
+
+/// What `signals.notifications` holds; the default is unavailable and empty.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
+pub struct NotificationsState {
+    available: Service,
+    dnd: DoNotDisturb,
+    unread: u32,
+    items: Vec<NotificationItem>,
+}
+
+impl NotificationsState {
+    /// The state of a service that is `available` and lists `items`, newest first, all read, with
+    /// do not disturb off.
+    #[must_use]
+    pub const fn new(available: Service, items: Vec<NotificationItem>) -> Self {
+        Self {
+            available,
+            dnd: DoNotDisturb::Inactive,
+            unread: 0,
+            items,
+        }
+    }
+
+    /// This state with do not disturb as `dnd`.
+    #[must_use]
+    pub const fn with_dnd(mut self, dnd: DoNotDisturb) -> Self {
+        self.dnd = dnd;
+        self
+    }
+
+    /// This state with `unread` entries not seen yet.
+    #[must_use]
+    pub const fn with_unread(mut self, unread: u32) -> Self {
+        self.unread = unread;
+        self
+    }
+
+    /// Whether notifications are being received.
+    #[must_use]
+    pub const fn available(&self) -> Service {
+        self.available
+    }
+
+    /// Whether toasts are held back.
+    #[must_use]
+    pub const fn dnd(&self) -> DoNotDisturb {
+        self.dnd
+    }
+
+    /// How many entries were not seen yet.
+    #[must_use]
+    pub const fn unread(&self) -> u32 {
+        self.unread
+    }
+
+    /// The entries, newest first.
+    #[must_use]
+    pub fn items(&self) -> &[NotificationItem] {
+        &self.items
+    }
+}
+
+/// What can be asked of the notification service.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotificationRequest {
+    /// Remove the entry with this id.
+    Dismiss(u32),
+    /// Remove every entry.
+    Clear,
+    /// Turn do not disturb on or off.
+    SetDnd(DoNotDisturb),
+    /// Turn do not disturb on when it is off, and off when it is on.
+    ToggleDnd,
+    /// Count every entry as seen.
+    MarkRead,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    fn item() -> NotificationItem {
+        NotificationItem::new(
+            7,
+            ("mail".into(), "Hi".into(), "There".into()),
+            1_795_000_000,
+        )
+    }
+
+    fn to_json(value: &impl Serialize) -> Value {
+        serde_json::to_value(value).unwrap()
+    }
+
+    #[test]
+    fn test_the_default_state_is_unavailable_and_empty() {
+        assert_eq!(
+            to_json(&NotificationsState::default()),
+            json!({"available": false, "dnd": false, "unread": 0, "items": []})
+        );
+    }
+
+    #[test]
+    fn test_a_state_serialises_what_the_service_set() {
+        let state = NotificationsState::new(Service::Available, Vec::new())
+            .with_dnd(DoNotDisturb::Active)
+            .with_unread(3);
+        assert_eq!(
+            to_json(&state),
+            json!({"available": true, "dnd": true, "unread": 3, "items": []})
+        );
+    }
+
+    #[test]
+    fn test_an_item_serialises_with_exactly_its_ten_keys() {
+        assert_eq!(
+            to_json(&item()),
+            json!({
+                "id": 7, "app": "mail", "summary": "Hi", "body": "There", "urgency": "normal",
+                "time": 1_795_000_000, "toast": false, "actions": [], "value": null, "count": 1
+            })
+        );
+    }
+
+    #[test]
+    fn test_a_full_item_serialises_its_toast_actions_value_and_count() {
+        let actions = vec![
+            NotificationAction::new("default".into(), "Open".into()),
+            NotificationAction::new("reply".into(), "Reply".into()),
+        ];
+        let full = item()
+            .with_toast(Toast::Shown)
+            .with_actions(actions)
+            .with_value(40)
+            .with_count(2);
+        let value = to_json(&full);
+        assert_eq!(value["toast"], true);
+        assert_eq!(value["value"], 40);
+        assert_eq!(value["count"], 2);
+        assert_eq!(
+            value["actions"],
+            json!([{"key": "default", "label": "Open"}, {"key": "reply", "label": "Reply"}])
+        );
+    }
+
+    #[test]
+    fn test_each_urgency_is_its_lower_case_name() {
+        for (urgency, name) in [
+            (Urgency::Low, "low"),
+            (Urgency::Normal, "normal"),
+            (Urgency::Critical, "critical"),
+        ] {
+            assert_eq!(to_json(&item().with_urgency(urgency))["urgency"], name);
+        }
+    }
+}

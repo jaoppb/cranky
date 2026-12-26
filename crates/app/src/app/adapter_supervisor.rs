@@ -93,7 +93,10 @@ impl AdapterSupervisor {
             SignalKind::Metrics => self.start_metrics(),
             SignalKind::Hyprland => self.spawn_hyprland(),
             SignalKind::Time => self.spawn_time(),
-            SignalKind::Systray | SignalKind::DBus | SignalKind::Bars => {}
+            SignalKind::Systray
+            | SignalKind::DBus
+            | SignalKind::Bars
+            | SignalKind::Notifications => {}
         }
     }
 
@@ -351,6 +354,19 @@ mod tests {
             supervisor.ensure(SignalKind::Audio).await;
             supervisor.ensure(SignalKind::Audio).await;
             assert_eq!(alive_tasks().checked_sub(before), Some(1));
+        });
+    }
+
+    #[test]
+    fn test_ensure_notifications_starts_nothing_and_leaves_its_requests() {
+        cranky_test_utils::block_on(async {
+            let hub = Arc::new(SignalHub::new(Config::default()));
+            let mut supervisor = disconnected_supervisor(&hub);
+            let before = alive_tasks();
+            supervisor.ensure(SignalKind::Notifications).await;
+            assert_eq!(alive_tasks(), before);
+            let lender = hub.notification_requests();
+            assert!(futures_util::FutureExt::now_or_never(lender.borrow()).is_some());
         });
     }
 

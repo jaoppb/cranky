@@ -20,6 +20,7 @@ pub(in crate::adapters) fn signal_kind_named(name: &str) -> Option<SignalKind> {
         "battery" => Some(SignalKind::Battery),
         "brightness" => Some(SignalKind::Brightness),
         "audio" => Some(SignalKind::Audio),
+        "notifications" => Some(SignalKind::Notifications),
         "bars" => Some(SignalKind::Bars),
         _ => None,
     }
@@ -156,6 +157,7 @@ pub(in crate::adapters) struct TimeTable<'time> {
     hour: i64,
     minute: i64,
     second: i64,
+    unix: i64,
 }
 
 impl<'time> TimeTable<'time> {
@@ -172,6 +174,7 @@ impl<'time> TimeTable<'time> {
             hour: time.hour(),
             minute: time.minute(),
             second: time.second(),
+            unix: time.unix_seconds(),
         }
     }
 }
@@ -207,6 +210,14 @@ mod tests {
         assert_eq!(
             signal_kind_named("brightness"),
             Some(SignalKind::Brightness)
+        );
+    }
+
+    #[test]
+    fn test_notifications_is_a_signal_a_script_can_subscribe_to_by_name() {
+        assert_eq!(
+            signal_kind_named("notifications"),
+            Some(SignalKind::Notifications)
         );
     }
 

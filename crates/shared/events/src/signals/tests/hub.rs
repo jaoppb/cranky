@@ -244,4 +244,90 @@ mod tests {
             );
         });
     }
+
+    #[test]
+    fn test_notifications_signal_wakes_once_for_the_current_state_and_once_per_change() {
+        use crate::state::notifications::{NotificationsState, Service};
+        let hub = SignalHub::new(Config::default());
+        let mut stream = hub.subscribe_streams(&[SignalKind::Notifications]);
+        let woken = Some(Some(SignalKind::Notifications));
+        assert_eq!(stream.next().now_or_never(), woken);
+        assert!(stream.next().now_or_never().is_none());
+        assert_eq!(
+            *hub.notifications_rx().borrow(),
+            NotificationsState::default()
+        );
+        let state = NotificationsState::new(Service::Available, Vec::new());
+        hub.notifications_tx().send(state).unwrap();
+        assert_eq!(stream.next().now_or_never(), woken);
+        assert!(stream.next().now_or_never().is_none());
+    }
+
+    #[test]
+    fn test_a_notification_request_arrives_only_when_made_during_a_loan() {
+        use crate::state::notifications::NotificationRequest;
+        let hub = SignalHub::new(Config::default());
+        hub.request_notifications(NotificationRequest::Clear);
+        let mut loan = hub.notification_requests().borrow().now_or_never().unwrap();
+        hub.request_notifications(NotificationRequest::MarkRead);
+        assert_eq!(
+            loan.recv().now_or_never(),
+            Some(Some(NotificationRequest::MarkRead))
+        );
+        assert!(loan.recv().now_or_never().is_none());
+        drop(loan);
+    }
+
+    /// What a notification service does with one `ToggleDnd`, on a runtime of its own; `ready`
+    /// hears that the requests are borrowed.
+    fn answer_one_request(hub: &SignalHub, ready: &std::sync::mpsc::Sender<()>) {
+        use crate::state::notifications::{DoNotDisturb, NotificationRequest, NotificationsState};
+        cranky_test_utils::block_on(async {
+            let mut requests = hub.notification_requests().borrow().await;
+            ready.send(()).unwrap();
+            let request = requests.recv().await.unwrap();
+            assert_eq!(request, NotificationRequest::ToggleDnd);
+            let answer = NotificationsState::default().with_dnd(DoNotDisturb::Active);
+            hub.notifications_tx().send(answer).unwrap();
+            drop(requests);
+        });
+    }
+
+    #[test]
+    fn test_notification_requests_and_state_cross_threads_through_the_hub_alone() {
+        use crate::state::notifications::{DoNotDisturb, NotificationRequest};
+        let hub = std::sync::Arc::new(SignalHub::new(Config::default()));
+        let mut state = hub.notifications_rx();
+        let (ready_tx, ready_rx) = std::sync::mpsc::channel();
+        let theirs = std::sync::Arc::clone(&hub);
+        let service = std::thread::spawn(move || answer_one_request(&theirs, &ready_tx));
+        ready_rx.recv().unwrap();
+        hub.request_notifications(NotificationRequest::ToggleDnd);
+        cranky_test_utils::block_on(async {
+            let answered = state.wait_for(|state| state.dnd() == DoNotDisturb::Active);
+            tokio::time::timeout(std::time::Duration::from_secs(5), answered)
+                .await
+                .expect("an answer in time")
+                .expect("the hub is alive");
+        });
+        service.join().unwrap();
+    }
+
+    #[test]
+    fn test_a_changed_notifications_table_reaches_a_config_subscriber() {
+        use cranky_config::domain::{NotificationsConfig, Reception};
+        let hub = SignalHub::new(Config::default());
+        let mut config = hub.config_rx();
+        assert!(!config.has_changed().unwrap());
+        let table: NotificationsConfig =
+            serde_json::from_value(serde_json::json!({"enabled": true})).unwrap();
+        hub.config_tx()
+            .send(Config::default().with_notifications(table))
+            .unwrap();
+        assert!(config.has_changed().unwrap());
+        assert_eq!(
+            config.borrow_and_update().notifications().enabled(),
+            Reception::Enabled
+        );
+    }
 }

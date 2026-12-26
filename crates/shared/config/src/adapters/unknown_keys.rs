@@ -90,6 +90,14 @@ mod tests {
     }
 
     #[test]
+    fn an_unknown_key_of_the_notifications_table_is_reported_and_leaves_them_off() {
+        let (dto, keys) = parse("[notifications]\nenabld = true\n").unwrap();
+        assert_eq!(keys.into_unknown(), ["notifications.enabld"]);
+        let (off, _) = parse("").unwrap();
+        assert_eq!(format!("{dto:?}"), format!("{off:?}"));
+    }
+
+    #[test]
     fn known_keys_report_nothing() {
         let known = "[metrics]\ntemperature_sensor = \"k10temp Tctl\"\n[bar.main]\nsize = 30\n";
         assert_eq!(unknown(known), Vec::<String>::new());

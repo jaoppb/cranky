@@ -12,6 +12,7 @@ use crate::state::battery::BatteryState;
 use crate::state::brightness::{BrightnessRequest, BrightnessState};
 use crate::state::metrics::MetricsState;
 use crate::state::mpris::MprisState;
+use crate::state::notifications::{NotificationRequest, NotificationsState};
 use crate::state::systray::SystrayState;
 use cranky_config::domain::Config;
 use cranky_dbus::domain::DBusState;
@@ -21,7 +22,7 @@ use cranky_primitives::{ChildSizesMap, ModuleId, ModuleSite, MonitorId};
 use super::bar_state::BarStatesMap;
 use super::demand::{Demand, PositionWatch, ProcessWatch};
 use super::hyprland::HyprlandState;
-use super::requests::{AudioRequestLender, AudioRequests};
+use super::requests::{AudioRequestLender, RequestLender, Requests};
 
 pub(crate) type ModuleSizesMap = HashMap<MonitorId, ChildSizesMap>;
 pub(crate) type MonitorScalesMap = HashMap<MonitorId, Scale>;
@@ -53,7 +54,12 @@ pub struct SignalHub {
     ),
     brightness_requests: BrightnessRequests,
     audio: (watch::Sender<AudioState>, watch::Receiver<AudioState>),
-    audio_requests: AudioRequests,
+    audio_requests: Requests<AudioRequest>,
+    notifications: (
+        watch::Sender<NotificationsState>,
+        watch::Receiver<NotificationsState>,
+    ),
+    notification_requests: Requests<NotificationRequest>,
     module_sizes: (
         watch::Sender<ModuleSizesMap>,
         watch::Receiver<ModuleSizesMap>,
@@ -76,11 +82,7 @@ impl SignalHub {
         Self {
             // The state sources adapters publish and module scripts subscribe to.
             config: watch::channel(initial_config),
-            hyprland: watch::channel(HyprlandState::new(
-                std::collections::BTreeMap::new(),
-                std::collections::BTreeMap::new(),
-                None,
-            )),
+            hyprland: watch::channel(empty_hyprland()),
             time: watch::channel(Clock::new().now()),
             dbus: watch::channel(DBusState::default()),
             systray: watch::channel(SystrayState::default()),
@@ -92,7 +94,9 @@ impl SignalHub {
             brightness: watch::channel(BrightnessState::default()),
             brightness_requests: BrightnessRequests::new(),
             audio: watch::channel(AudioState::default()),
-            audio_requests: AudioRequests::new(),
+            audio_requests: Requests::new("audio"),
+            notifications: watch::channel(NotificationsState::default()),
+            notification_requests: Requests::new("notification"),
             // Pointer interactions, each routed to the module it is for.
             pointer: PointerRouter::default(),
             // What module actors and the Wayland side report to each other, per monitor and site.
@@ -210,6 +214,30 @@ impl SignalHub {
     #[must_use]
     pub fn audio_requests(&self) -> AudioRequestLender {
         self.audio_requests.lender()
+    }
+
+    /// A sender that replaces the state of the notifications.
+    #[must_use]
+    pub fn notifications_tx(&self) -> watch::Sender<NotificationsState> {
+        self.notifications.0.clone()
+    }
+
+    /// A receiver that follows the state of the notifications.
+    #[must_use]
+    pub fn notifications_rx(&self) -> watch::Receiver<NotificationsState> {
+        self.notifications.1.clone()
+    }
+
+    /// Asks the notification service to act on its list; the request is dropped, with a debug
+    /// log, unless a service holds the requests.
+    pub fn request_notifications(&self, request: NotificationRequest) {
+        self.notification_requests.send(request);
+    }
+
+    /// The way to borrow the notification requests, for the service that carries them out.
+    #[must_use]
+    pub fn notification_requests(&self) -> RequestLender<NotificationRequest> {
+        self.notification_requests.lender()
     }
 
     /// Asks the brightness adapter to change the brightness of a monitor; the request is dropped
@@ -336,6 +364,15 @@ impl SignalHub {
     pub const fn pointer_router(&self) -> &PointerRouter {
         &self.pointer
     }
+}
+
+/// Hyprland before it has been read: no workspace, no monitor and no focus.
+const fn empty_hyprland() -> HyprlandState {
+    HyprlandState::new(
+        std::collections::BTreeMap::new(),
+        std::collections::BTreeMap::new(),
+        None,
+    )
 }
 
 /// The channel that carries the brightness requests from modules to the adapter, whose receiver

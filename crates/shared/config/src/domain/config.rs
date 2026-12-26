@@ -1,6 +1,7 @@
 //! The whole parsed configuration, as published on the hub's config channel.
 use super::bars::BarsConfig;
 use super::module::ModulesConfig;
+use super::notifications::NotificationsConfig;
 use super::resolution::ResolutionConfig;
 use super::stats::StatsConfig;
 use super::style::{PopupConfig, TooltipConfig};
@@ -20,6 +21,7 @@ pub struct Config {
     popup: PopupConfig,
     stats: StatsConfig,
     wording: Wording,
+    notifications: NotificationsConfig,
 }
 
 impl Config {
@@ -84,6 +86,20 @@ impl Config {
     pub const fn with_wording(mut self, wording: Wording) -> Self {
         self.wording = wording;
         self
+    }
+
+    /// This configuration with its `[notifications]` table replaced.
+    #[must_use]
+    pub const fn with_notifications(mut self, notifications: NotificationsConfig) -> Self {
+        self.notifications = notifications;
+        self
+    }
+
+    /// Whether notifications are received and for how long they show, from the
+    /// `[notifications]` table.
+    #[must_use]
+    pub const fn notifications(&self) -> &NotificationsConfig {
+        &self.notifications
     }
 
     /// How built-in texts are worded, from the `[wording]` table.

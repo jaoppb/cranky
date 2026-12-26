@@ -43,6 +43,7 @@ pub struct LocalTime {
     second: i64,
     subsec_millis: u32,
     offset_seconds: i64,
+    unix_seconds: i64,
     abbreviation: String,
     zone_name: Option<String>,
     source: Source,
@@ -87,6 +88,7 @@ impl LocalTime {
                 .saturating_add(moment.leap_second.extra_seconds()),
             subsec_millis: 0,
             offset_seconds: moment.kind.offset,
+            unix_seconds: instant.clamp(FIRST_SECOND, LAST_SECOND),
             abbreviation: moment.kind.abbreviation,
             zone_name: located.name.clone(),
             source,
@@ -139,6 +141,12 @@ impl LocalTime {
     #[must_use]
     pub const fn offset_seconds(&self) -> i64 {
         self.offset_seconds
+    }
+
+    /// The instant, in whole seconds since the Unix epoch, whatever the zone.
+    #[must_use]
+    pub const fn unix_seconds(&self) -> i64 {
+        self.unix_seconds
     }
 
     /// The short name of the local time in force, such as `WEST` or `-03`.

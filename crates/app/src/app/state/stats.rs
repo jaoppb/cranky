@@ -32,6 +32,7 @@ pub(in crate::app) const fn signal_name(signal: SignalKind) -> &'static str {
         SignalKind::Battery => "battery",
         SignalKind::Brightness => "brightness",
         SignalKind::Audio => "audio",
+        SignalKind::Notifications => "notifications",
         SignalKind::Bars => "bars",
     }
 }

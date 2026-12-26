@@ -247,6 +247,14 @@ A slider only reacts to the pointer when its `on_change` is `ui.action.call(name
 
 A fractional `percent` or `delta` is rounded to a whole number. Another target, or a value of the wrong type, is a script error. Changing the volume never touches mute. The calls return nothing and the result shows up in `signals.audio`; quick calls (a dragged slider, repeated steps) add up and only the latest value is sent to a slow server. A module that calls `sys.audio` must list `"audio"` in its subscriptions, since a call never starts the audio service. A call is dropped, with a debug log, while there is no server or no device of that kind, and nothing is replayed after a reconnect.
 
+**`signals.notifications`**: a module that lists `"notifications"` in `metadata().subscriptions` reads `{ available, dnd, unread, items }`, the same in Lua and Rhai. `available` says whether Cranky is receiving notifications, `dnd` whether do not disturb is on, `unread` how many entries were not seen, and `items` lists them newest first. Each item is `{ id, app, summary, body, urgency, time, toast, actions, value, count }`: `urgency` is `"low"`, `"normal"` or `"critical"`; `time` is when it arrived, or was last replaced or repeated, in seconds since the Unix epoch, so `signals.time.unix - item.time` is its age (subscribe to `"time"` too: `signals.time.unix` is the time now, as seconds since the Unix epoch); `toast` is `true` while it shows as a toast; `actions` is a list of `{ key, label }` in the app's order, the `default` one included; `value` is a progress from 0 to 100, or `nil` (Lua) or `()` (Rhai) when the app sent none; `count` is how many equal notifications the entry stands for, from 1. It starts as `{ available = false, dnd = false, unread = 0, items = {} }`. Subscribing never turns notifications on; only the config does, and nothing fills the signal until the notification service lands:
+
+```toml
+[notifications]
+enabled = false      # true makes Cranky receive notifications
+timeout_ms = 5000    # how long one shows when its app sets no time, from 1000 to 60000
+```
+
 **`signals.bars`**: a module that lists `"bars"` in `metadata().subscriptions` is woken on every change, whoever made it (the CLI, a script, Escape), and reads `signals.bars[<bar>][<output>].visible`. `visible` changes when a transition starts.
 
 **CSS pseudo-classes**: any module's stylesheet can match the bar it sits in with `:horizontal`, `:vertical` and `:edge(<edge>)`, next to `:hover` and `:focus`:
