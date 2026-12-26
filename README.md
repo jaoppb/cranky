@@ -8,10 +8,10 @@
 <p align="center"><strong>It's a bar. It shows the time.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/jaoppb/cranky/actions/workflows/ci.yml"><img src="https://github.com/jaoppb/cranky/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="https://github.com/jaoppb/cranky/releases/latest"><img src="https://img.shields.io/github/v/release/jaoppb/cranky" alt="Release"></a>
-  <a href="https://aur.archlinux.org/packages/cranky"><img src="https://img.shields.io/aur/version/cranky" alt="AUR"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/jaoppb/cranky" alt="License: MIT"></a>
+  <a href="https://github.com/jaoppb/cranky/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/jaoppb/cranky/ci.yml?branch=main&label=CI&style=for-the-badge&labelColor=0c0c0d" alt="CI"></a>
+  <a href="https://github.com/jaoppb/cranky/releases/latest"><img src="https://img.shields.io/github/v/release/jaoppb/cranky?style=for-the-badge&labelColor=0c0c0d&color=c63d0a" alt="Release"></a>
+  <a href="https://aur.archlinux.org/packages/cranky"><img src="https://img.shields.io/aur/version/cranky?label=AUR&style=for-the-badge&labelColor=0c0c0d&color=e6e3dc" alt="AUR"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/jaoppb/cranky?style=for-the-badge&labelColor=0c0c0d&color=e6e3dc" alt="License: MIT"></a>
 </p>
 
 Cranky is a modular Wayland bar for Hyprland, written in Rust. Every visual element, the bar included, is a small Lua or Rhai script, and yours win over the built-in ones.

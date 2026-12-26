@@ -94,6 +94,12 @@ State the fact. Then, at most, one dry remark.
 
 The tagline is "It's a bar. It shows the time."
 
+## Badges
+
+A badge in the README is a shields.io image, styled by its URL: `style=for-the-badge` with `labelColor=0c0c0d`. Its value is bone, `color=e6e3dc`. The release alone is rust, in the darker `color=c63d0a`: shields.io draws white text on it, which reaches 5.16:1 there and only 3.12:1 on `#ff5a1f`.
+
+The CI badge is the exception. It sets no `color`, so it keeps the green and red of shields.io and a failure shows, even though its white text falls short of 4.5:1.
+
 ## Terminal palette
 
 For a terminal, an editor or a desktop theme that should sit beside the bar. The contrast is measured against the background, `#0c0c0d`.
