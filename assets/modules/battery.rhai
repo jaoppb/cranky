@@ -1,4 +1,5 @@
 import "options" as options;
+import "parts" as parts;
 
 let low = 20;
 let critical = 10;
@@ -36,7 +37,7 @@ fn init() {
 fn metadata() {
     #{
         subscriptions: ["battery"],
-        styles: ["battery"]
+        styles: ["parts", "battery"]
     }
 }
 
@@ -80,70 +81,90 @@ fn duration_text(sys, seconds) {
 fn remaining_text(sys, info) {
     let seconds = info.time_to_empty;
     if info.state == "charging" { seconds = info.time_to_full; }
-    if seconds == () { return "Unknown"; }
+    if seconds == () { return sys.format.remark("unknown", "guess."); }
     duration_text(sys, seconds)
 }
 
 fn state_name(state) {
     switch state {
-        "charging" => "Charging",
-        "discharging" => "Discharging",
-        "empty" => "Empty",
-        "full" => "Fully charged",
-        "pending_charge" => "Pending charge",
-        "pending_discharge" => "Pending discharge",
-        _ => "Unknown"
+        "charging" => "charging",
+        "discharging" => "discharging",
+        "empty" => "empty",
+        "full" => "full",
+        "pending_charge" => "pending charge",
+        "pending_discharge" => "pending discharge",
+        _ => "unknown"
     }
 }
 
-fn row(ui, text) {
-    ui.text(#{ class: "row", text: text })
+// The class of the icon plate at each level; a normal charge has none.
+fn plate_class(level) {
+    switch level {
+        "charging" => "ok",
+        "warning" => "warning",
+        "critical" => "critical",
+        _ => ""
+    }
 }
 
-fn popup_rows(ui, sys, info) {
-    let rows = [
-        row(ui, "State: " + state_name(info.state)),
-        row(ui, "Time remaining: " + remaining_text(sys, info)),
-        row(ui, "Power: " + sys.format.number(info.power_draw_w, 1) + " W")
-    ];
+// The cells of one popup row: a label and what it reads.
+fn row(ui, label, value) {
+    [ui.text(#{ class: "key", text: label }), ui.text(#{ class: "value", text: value })]
+}
+
+// The cells of every row, in one array, so that the grid keeps the values aligned.
+fn popup_cells(ui, sys, info) {
+    let cells = row(ui, "STATE", state_name(info.state));
+    cells += row(ui, "LEFT", remaining_text(sys, info));
+    cells += row(ui, "POWER", sys.format.number(info.power_draw_w, 1) + " W");
     if info.health_pct != () {
-        rows.push(row(ui, "Health: " + percent_text(sys, info.health_pct)));
+        cells += row(ui, "HEALTH", percent_text(sys, info.health_pct));
     }
     if info.devices.len() > 1 {
         for device in info.devices {
-            rows.push(row(ui, device.name + ": " + percent_text(sys, device.percentage) + " (" + state_name(device.state) + ")"));
+            cells += row(ui, device.name, percent_text(sys, device.percentage) + ", " + state_name(device.state));
         }
     }
-    rows
+    cells
+}
+
+// The tooltip's line: the charge, and what to do about it when it runs out. A charging battery
+// reads as a normal one.
+fn tooltip_line(sys, info, level) {
+    let fact = "battery " + percent_text(sys, info.percentage) + ".";
+    if level == "critical" {
+        return sys.format.remark(fact + " plug it in.", "now would be good.");
+    }
+    if level == "warning" {
+        return sys.format.remark(fact, "you knew.");
+    }
+    sys.format.remark(fact, "fine.")
 }
 
 fn render(monitor) {
     let info = battery;
     if info == () || !info.present {
-        return ui.flex(#{ class: "container", children: [] });
+        return ui.flex(#{ class: "container empty", children: [] });
     }
 
     let class = level_class(info, low, critical);
-    let vertical = bar.orientation == "vertical";
-    let children = [ui.text(#{ class: class, text: icon_for(info) })];
-    if show_percentage && !vertical {
-        children.push(ui.text(#{ class: class, text: percent_text(sys, info.percentage) }));
+    let children = [parts::icon_plate(ui, plate_class(class), icon_for(info), ())];
+    if show_percentage {
+        children.push(ui.text(#{ class: "value", text: sys.format.number(info.percentage, 0) }));
     }
 
     let node = #{
-        class: "container",
+        class: "container " + class,
         on_click: ui.action.script_call("toggle_popup"),
         children: children
     };
-    if vertical {
-        node.tooltip = ui.flex(#{
-            class: "tooltip",
-            children: [ui.text(#{ text: percent_text(sys, info.percentage) })]
-        });
+    if bar.orientation == "vertical" {
+        let line = tooltip_line(sys, info, class);
+        node.tooltip = ui.flex(#{ class: "tooltip", children: [ui.text(#{ text: line })] });
     }
     if sys.popup.is_open(monitor) {
         node.popup = ui.popup(#{
-            content: ui.flex(#{ class: "popup", children: popup_rows(ui, sys, info) }),
+            content: ui.grid(#{ class: "popup frame", children: popup_cells(ui, sys, info) }),
             anchor: "bottom"
         });
     }
