@@ -267,6 +267,19 @@ The Nerd Font package of the default font has Regular, Medium and Bold only, so 
 
 **Font weight**: `font-weight` takes `normal`, `bold`, a number from 1 to 1000, `bolder` and `lighter` (one step from the parent's weight, as in CSS), also through `var()`, and is inherited like `font-family`. When the family has no face of that weight, its nearest one is drawn, as CSS font matching picks it (a variable font takes the exact weight): cranky does not embolden a face itself, and a weight never changes the family. A text is measured in the weight it is drawn in, so bold text in a proportional font takes more room. A sheet of yours that already declares `font-weight` changes its look, since it was ignored before. `font-style`, `font-stretch` and the `font` shorthand are not read.
 
+**Wrapping text**: a text breaks only at its own newlines, and is as wide as its longest line, unless a style asks it to wrap:
+
+```css
+.body {
+  white-space: pre-wrap; /* or `pre`, the default */
+  line-clamp: 3;         /* or `none`, the default */
+}
+```
+
+`white-space: pre-wrap` wraps the text at the width of its box and keeps its newlines and spaces, and the box grows as tall as the lines. A word wider than the box, a URL say, breaks between characters. It is inherited, so it can go on a container; the CSS values `normal`, `nowrap`, `pre-line` and `break-spaces` are ignored with a warning. `line-clamp` keeps at most that many lines, the text's own newlines counted, and ends the last one with `…`. It goes on the text itself (it is not inherited) and does nothing to a text that does not wrap. `text-align` aligns each line.
+
+A text wraps only where something limits its width: a `width` or `max-width` on it or on a container, or a bar or output with a fixed width. Where nothing does (a popup or a `size = "auto"` side bar that grows with its content), give one a `max-width`. A fixed `height` does not cut lines. A module embedded with `ui.module` keeps its own width unless the embedding sheet gives it one (`module.name { width: 100%; }`); with a given width it wraps in it and is as tall as its lines.
+
 **Theme tokens.** `base.css` declares the colours and the sizes of the built-in sheets once, as custom properties in its `*` block. To change one for every module, copy the sheet with `cranky style eject base` and edit the value. To change one for a single module, declare it again in the `*` block of your copy of that module's sheet.
 
 | Token | Value | What it sizes |
