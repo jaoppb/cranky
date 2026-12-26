@@ -6,6 +6,7 @@
 
 mod bars;
 mod check;
+mod click_trace;
 mod composite;
 mod cursor;
 mod drawer;
@@ -23,7 +24,7 @@ use crate::cases::{Case, case};
 use crate::client::state::State;
 use crate::client::{APP_ID, SecondClient, focus};
 use crate::input::{Devices, KEY_ESCAPE};
-use crate::support::{Outcome, ensure, ensure_eq, within};
+use crate::support::{Context, Outcome, ensure, ensure_eq, within};
 use crate::wayland::sway::{self, Rgb, Screenshot};
 use std::path::Path;
 use std::time::Duration;
@@ -43,6 +44,7 @@ pub(crate) fn cases() -> Vec<Case> {
     let mut cases = vec![
         case!(full::shows_a_script_module),
         case!(full::runs_the_click_action_of_a_module),
+        case!(full::leaves_no_process_of_a_dropped_app),
         case!(full::hides_and_shows_a_bar_by_command),
         case!(full::hides_a_bar_on_escape),
         case!(full::hides_a_bar_on_a_click_outside),
@@ -68,16 +70,32 @@ pub(crate) fn cases() -> Vec<Case> {
 
 /// Starts the app on a probe configuration and waits for its first frame.
 async fn started() -> Outcome<(Devices, ConfigDir, RunningApp)> {
+    started_with(&[]).await
+}
+
+/// [`started`], with `envs` added to the app's environment.
+async fn started_with(envs: &[(&str, &str)]) -> Outcome<(Devices, ConfigDir, RunningApp)> {
     // The sway is shared, and an earlier case may have left it at another scale.
     sway::set_scale(crate::wayland::bar::OUTPUT, 1).await?;
     // The seat needs its devices before the app binds it.
     let devices = Devices::connect(OUTPUT_WIDTH, OUTPUT_HEIGHT)?;
     let config = ConfigDir::create(PROBE, PROBE_HEIGHT)?;
-    let mut app = RunningApp::start(&config)?;
-    let height =
-        usize::try_from(PROBE_HEIGHT).map_err(|_| crate::support::Failure::new("height"))?;
-    app.until_bar_shows(PROBE, height).await?;
+    ensure_no_probe_bar().await?;
+    let mut app = RunningApp::start_with(&config, envs)?;
+    app.until_bar_shows(PROBE, probe_height()?).await?;
     Ok((devices, config, app))
+}
+
+/// Fails if a probe bar is already on screen, which would pass for the first frame of the app
+/// about to start and take the clicks meant for it.
+async fn ensure_no_probe_bar() -> Outcome {
+    let stale = Screenshot::take()
+        .await?
+        .shows_bar(PROBE, probe_height()?)?;
+    ensure(
+        || !stale,
+        || "an earlier app's bar is still on screen".to_string(),
+    )
 }
 
 /// `started` returns only once a screenshot shows the module's colour, so reaching its end is
@@ -86,8 +104,11 @@ async fn shows_a_script_module() -> Outcome {
     started().await.map(|_| ())
 }
 
+/// A click on the bar runs the module's action. A failure says how far the click got, which the
+/// app's debug log tells; a pass holds that log to the last stage, so that a reworded log line
+/// cannot make a later failure name the wrong one.
 async fn runs_the_click_action_of_a_module() -> Outcome {
-    let (mut devices, config, app) = started().await?;
+    let (mut devices, config, mut app) = started_with(&[("RUST_LOG", "debug")]).await?;
     let marker = config.marker();
     ensure(
         || !marker.exists(),
@@ -95,8 +116,23 @@ async fn runs_the_click_action_of_a_module() -> Outcome {
     )?;
     devices.move_pointer(OUTPUT_WIDTH / 2, PROBE_HEIGHT / 2)?;
     devices.click()?;
-    within("the click action to run", file_exists(&marker)).await?;
-    app.stop_cleanly().await
+    within("the click action to run", file_exists(&marker))
+        .await
+        .map_err(|failure| click_trace::explain(&failure, &app.logged()))?;
+    let status = app.stop().await?;
+    click_trace::ensure_complete(status, &app.logged())
+}
+
+/// Dropping an app returns once its process is gone, so that the next case finds nothing of it.
+async fn leaves_no_process_of_a_dropped_app() -> Outcome {
+    let (_devices, _config, app) = started().await?;
+    let pid = app.pid().context("the app has no process id")?;
+    drop(app);
+    let process = std::path::PathBuf::from(format!("/proc/{pid}"));
+    ensure(
+        || !process.exists(),
+        || format!("process {pid} outlived the drop of its app"),
+    )
 }
 
 /// `cranky bar hide` takes the bar off the screen and `cranky bar show` brings back its frame, and

@@ -3,15 +3,18 @@
 
 pub mod config;
 
-use crate::support::{Context, Failure, Outcome, WAIT, ensure, within, within_for};
+use crate::support::{Context, Failure, Outcome, WAIT, complain, ensure, within, within_for};
 use crate::wayland::sway::{Rgb, Screenshot};
 use config::ConfigDir;
 use std::path::PathBuf;
 use std::process::{ExitStatus, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::process::{Child, Command};
 
-/// A running `cranky`, killed when dropped. It reads its sockets from the environment of the case,
+/// How long dropping an app sleeps between two looks at whether it has exited.
+const REAP: Duration = Duration::from_millis(1);
+
+/// A running `cranky`, killed when dropped, which returns once it has exited. It reads its sockets from the environment of the case,
 /// which is the sandbox's, so it cannot reach the developer's session.
 #[derive(Debug)]
 pub(crate) struct RunningApp {
@@ -39,7 +42,6 @@ impl RunningApp {
             .stdin(Stdio::null())
             .stdout(file.try_clone().context("share the app log")?)
             .stderr(file)
-            .kill_on_drop(true)
             .spawn()
             .context("start cranky")?;
         Ok(Self {
@@ -47,6 +49,11 @@ impl RunningApp {
             log,
             state,
         })
+    }
+
+    /// The process id, while the app has not been waited for.
+    pub(crate) fn pid(&self) -> Option<u32> {
+        self.process.id()
     }
 
     /// Runs `cranky <args>` against this app, as a user's keybind would, and returns its exit
@@ -211,5 +218,22 @@ impl RunningApp {
             || status.success(),
             || format!("cranky did not stop cleanly ({status}):\n{}", self.logged()),
         )
+    }
+}
+
+/// Kills the app and waits for it to exit: a bar it still had on screen would pass for the bar of
+/// the next case, which paints the same colour.
+impl Drop for RunningApp {
+    fn drop(&mut self) {
+        let started = Instant::now();
+        let _ = self.process.start_kill();
+        while matches!(self.process.try_wait(), Ok(None)) && started.elapsed() < WAIT {
+            std::thread::sleep(REAP);
+        }
+        if matches!(self.process.try_wait(), Ok(None)) {
+            complain(format_args!(
+                "integration: cranky outlived its kill by {WAIT:?}"
+            ));
+        }
     }
 }
