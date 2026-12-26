@@ -1,7 +1,7 @@
 use super::applied;
 use crate::styling::adapters::lightningcss::properties::color_font::apply_color_and_font;
 use crate::styling::domain::Opacity;
-use cranky_config::domain::{FontFamily, FontSize};
+use cranky_config::domain::{FontFamily, FontSize, FontWeight};
 use cranky_primitives::TextAlign;
 use cranky_primitives::color::{Color, DrawingColor};
 
@@ -46,6 +46,26 @@ fn font_family_strips_either_kind_of_quote_from_the_first_family() {
         style.font_family(),
         Some(&FontFamily::new("monospace".to_string()))
     );
+}
+
+#[test]
+fn font_weight_keywords_and_numbers_from_1_to_1000() {
+    let weight = |value: &str| {
+        let (style, handled) = applied(apply_color_and_font, &format!("font-weight: {value};"));
+        assert_eq!(handled, [true], "{value}");
+        style.font_weight().map(FontWeight::value)
+    };
+    for (value, expected) in [
+        ("normal", 400),
+        ("bold", 700),
+        ("1", 1),
+        ("550", 550),
+        ("1000", 1000),
+    ] {
+        assert_eq!(weight(value), Some(expected), "{value}");
+    }
+    assert_eq!(weight("1001"), None);
+    assert_eq!(weight("0.5"), None);
 }
 
 #[test]
@@ -118,7 +138,7 @@ fn opacity_out_of_range_is_handled_but_not_set() {
 fn colour_and_font_applier_declines_other_properties() {
     let (_, handled) = applied(
         apply_color_and_font,
-        "border-color: #010203; width: 1px; font-weight: bold;",
+        "border-color: #010203; width: 1px; font-style: italic;",
     );
     assert_eq!(handled, [false, false, false]);
 }

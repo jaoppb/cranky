@@ -1,6 +1,6 @@
 //! The [`ComputedStyle`] struct, its flex and grid defaults, and the merge used by the cascade.
 use super::super::grid_types::{DisplayMode, GridAutoFlow, GridLinePlacement, GridTrack};
-use super::super::values::{CssLength, FlexGrow, FlexShrink, ObjectFit, Opacity};
+use super::super::values::{CssLength, FlexGrow, FlexShrink, ObjectFit, Opacity, StyleWeight};
 use crate::layout_engine::domain::{
     AlignItems, BoxMargin, FlexDirection, Gap, JustifyContent, PositionType,
 };
@@ -19,6 +19,7 @@ pub struct ComputedStyle {
     pub(crate) accent_color: Option<DrawingColor>,
     pub(crate) font_family: Option<FontFamily>,
     pub(crate) font_size: Option<FontSize>,
+    pub(crate) font_weight: Option<StyleWeight>,
     pub(crate) text_align: Option<TextAlign>,
     pub(crate) border_size: Option<BorderSize>,
     pub(crate) border_color: Option<DrawingColor>,
@@ -94,6 +95,7 @@ impl ComputedStyle {
         override_if_set(&mut self.accent_color, other.accent_color.as_ref());
         override_if_set(&mut self.font_family, other.font_family.as_ref());
         override_if_set(&mut self.font_size, other.font_size.as_ref());
+        override_if_set(&mut self.font_weight, other.font_weight.as_ref());
         override_if_set(&mut self.text_align, other.text_align.as_ref());
         override_if_set(&mut self.cursor, other.cursor.as_ref());
         override_if_set(&mut self.border_size, other.border_size.as_ref());
@@ -192,7 +194,8 @@ mod tests {
     }
 
     use super::super::super::grid_types::GridPlacement;
-    use cranky_config::domain::AxisMargins;
+    use crate::styling::domain::values::StyleWeight;
+    use cranky_config::domain::{AxisMargins, FontWeight};
 
     /// The numbers, colors and enum variants one fixture is built from: a different seed changes
     /// every number and picks a different variant of every enum.
@@ -221,6 +224,10 @@ mod tests {
             BoxMargin::new(vertical, AxisMargins::new(0.0, 0.0))
         }
 
+        fn weight(self) -> StyleWeight {
+            StyleWeight::Absolute([FontWeight::NORMAL, FontWeight::BOLD][self.flip()])
+        }
+
         fn gap(self, index: f32) -> Gap {
             Gap::new(f64::from(self.number(index)))
         }
@@ -246,7 +253,7 @@ mod tests {
         }
     }
 
-    /// A style with all forty-one properties set, each to a value no other property of the same
+    /// A style with all forty-two properties set, each to a value no other property of the same
     /// type shares, so a dropped or crossed field in the merge shows up as a difference.
     fn every_property(seed: u8) -> ComputedStyle {
         let seed = Seed(seed);
@@ -265,6 +272,7 @@ mod tests {
         style.accent_color = Some(seed.color(3));
         style.font_family = Some(FontFamily::new(format!("family {}", seed.0)));
         style.font_size = Some(FontSize::new(seed.number(4.0)));
+        style.font_weight = Some(seed.weight());
         style.text_align = Some([TextAlign::Left, TextAlign::Center][seed.flip()]);
         style.border_size = Some(BorderSize::new(seed.number(5.0)));
         style.border_color = Some(seed.color(6));

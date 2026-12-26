@@ -2,7 +2,7 @@
 //! buffer.
 use super::draw::{BorderStroke, ImagePlacement, PaintTarget, RgbaImage, RoundedRect};
 use super::text::{Font, TextPlacement, TextRun};
-use cranky_config::domain::{FontFamily, FontSize};
+use cranky_config::domain::{FontFamily, FontSize, FontWeight};
 use cranky_primitives::TextAlignment;
 use cranky_primitives::color::DrawingColor;
 use cranky_primitives::geometry::Scale;
@@ -74,6 +74,8 @@ pub enum CanvasCall {
         font_family: Option<FontFamily>,
         /// The size the text asked for, if any.
         font_size: Option<FontSize>,
+        /// The weight the text asked for, if any.
+        font_weight: Option<FontWeight>,
         /// The text color.
         color: DrawingColor,
         /// The origin of the text's box.
@@ -152,6 +154,7 @@ impl Canvas for RecordingCanvas {
             text: run.text().to_string(),
             font_family: run.font().family().cloned(),
             font_size: run.font().size(),
+            font_weight: run.font().weight(),
             color: run.color().clone(),
             position: placement.origin(),
             alignment: placement.alignment(),

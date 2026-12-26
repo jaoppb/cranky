@@ -94,5 +94,5 @@ module with its references above and its editable rebuild below. Rebuilds are co
 the atoms, molecules, variables and each other.
 
 A rebuild approximates what Cranky draws: Fira Code stands in for the Nerd Font, icons are vectors,
-taffy and Figma's auto layout round differently, and Cranky draws every text in normal weight
-whatever `font-weight` says, so the file uses Regular.
+and taffy and Figma's auto layout round differently. A text takes the Fira Code style of the
+weight its sheet declares with `font-weight`, Regular where it declares none.

@@ -40,6 +40,32 @@ impl FontSize {
     }
 }
 
+/// A font weight from 1 to 1000, where 400 is normal and 700 is bold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FontWeight(u16);
+
+impl FontWeight {
+    /// The weight of text whose style names none.
+    pub const NORMAL: Self = Self(400);
+    /// The weight `bold` stands for.
+    pub const BOLD: Self = Self(700);
+
+    /// Wraps a weight, or `None` outside 1 to 1000.
+    #[must_use]
+    pub const fn new(weight: u16) -> Option<Self> {
+        match weight {
+            1..=1000 => Some(Self(weight)),
+            _ => None,
+        }
+    }
+
+    /// The weight as a number.
+    #[must_use]
+    pub const fn value(self) -> u16 {
+        self.0
+    }
+}
+
 /// The width of a border in logical pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BorderSize(f32);

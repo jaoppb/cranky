@@ -4,8 +4,12 @@ use crate::layout_engine::domain::{
     AlignItems, BoxMargin, FlexDirection, Gap, JustifyContent, PositionType,
 };
 use crate::styling::domain::grid_types::{DisplayMode, GridAutoFlow, GridLinePlacement, GridTrack};
+use crate::styling::domain::values::StyleWeight;
 use crate::styling::domain::values::{CssLength, FlexGrow, FlexShrink, ObjectFit};
-use cranky_config::domain::{AxisMargins, BorderRadius, BorderSize, FontFamily, FontSize};
+use cranky_canvas::ports::text::TextFont;
+use cranky_config::domain::{
+    AxisMargins, BorderRadius, BorderSize, FontFamily, FontSize, FontWeight,
+};
 use cranky_primitives::TextAlign;
 use cranky_primitives::color::DrawingColor;
 
@@ -36,6 +40,20 @@ impl ComputedStyle {
     #[must_use]
     pub const fn font_size(&self) -> Option<FontSize> {
         self.font_size
+    }
+    /// The weight the element's text is set in, if any: always set when a rule or an ancestor
+    /// declares one and the style is resolved.
+    #[must_use]
+    pub const fn font_weight(&self) -> Option<FontWeight> {
+        match self.font_weight {
+            Some(StyleWeight::Absolute(weight)) => Some(weight),
+            Some(StyleWeight::Bolder | StyleWeight::Lighter) | None => None,
+        }
+    }
+    /// The font the element's text is both measured and drawn in.
+    #[must_use]
+    pub const fn text_font(&self) -> TextFont<'_> {
+        TextFont::new(self.font_family(), self.font_size()).with_weight(self.font_weight())
     }
     #[must_use]
     pub(crate) const fn border_size(&self) -> Option<BorderSize> {

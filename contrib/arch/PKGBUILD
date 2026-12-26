@@ -50,6 +50,8 @@ check() {
 	# and grim, and crates/app/tests/architecture.rs is a gate for the repository.
 	# Where ttf-firacode-nerd installs, for the tests that draw with it alone.
 	export CRANKY_GOLDEN_FONT_DIR=/usr/share/fonts/TTF
+	# Where ttf-dejavu installs, for the tests of font weights.
+	export CRANKY_PROPORTIONAL_FONT_DIR=/usr/share/fonts/TTF
 	cargo test --frozen --workspace --lib --bins
 }
 

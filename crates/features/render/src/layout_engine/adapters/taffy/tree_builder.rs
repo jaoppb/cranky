@@ -3,7 +3,6 @@
 
 use crate::layout_engine::domain::{LayoutError, StyledNode};
 use crate::styling::domain::{ComputedStyle, Orientation};
-use cranky_canvas::ports::text::TextFont;
 use cranky_canvas::ports::text::TextMeasurer;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::numeric::f64_to_f32;
@@ -121,10 +120,7 @@ fn leaf_intrinsic_size(node: &StyledNode, measurer: &mut dyn TextMeasurer) -> Op
             text,
             style: text_style,
             ..
-        } => Some(measurer.measure(
-            text.as_str(),
-            TextFont::new(text_style.font_family(), text_style.font_size()),
-        )),
+        } => Some(measurer.measure(text.as_str(), text_style.text_font())),
         StyledNode::Progress { orientation, .. } => Some(match orientation {
             Orientation::Horizontal => Size::new(40, 8),
             Orientation::Vertical => Size::new(8, 40),

@@ -4,9 +4,10 @@ use crate::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use crate::layout_engine::domain::{BoxMargin, LayoutRoot};
 use crate::layout_engine::ports::LayoutEnginePort;
 use crate::styling::domain::ComputedStyle;
+use crate::styling::domain::StyleWeight;
 use cranky_canvas::ports::text::TextFont;
 use cranky_canvas::ports::text::TextMeasurer;
-use cranky_config::domain::{AxisMargins, BorderSize, FontFamily, FontSize};
+use cranky_config::domain::{AxisMargins, BorderSize, FontFamily, FontSize, FontWeight};
 use cranky_primitives::SizeConstraint;
 use cranky_primitives::geometry::{Position, Size};
 
@@ -64,12 +65,18 @@ fn a_border_is_reserved_around_the_padding_and_the_content() {
 }
 
 /// Sizes text from its font: ten pixels per character of the family name plus one per
-/// character of text wide, and the font size tall.
+/// character of text and the font weight wide, and the font size tall.
 struct FontMeasurer;
 impl TextMeasurer for FontMeasurer {
     fn measure(&mut self, text: &str, font: TextFont<'_>) -> Size {
         let family = font.family().map_or(0, |family| family.as_str().len());
-        let width = family.saturating_mul(10).saturating_add(text.len());
+        let weight = font
+            .weight()
+            .map_or(0, |weight| usize::from(weight.value()));
+        let width = family
+            .saturating_mul(10)
+            .saturating_add(text.len())
+            .saturating_add(weight);
         let height = font.size().map_or(0.0, FontSize::value);
         Size::new(
             u32::try_from(width).unwrap(),
@@ -79,10 +86,11 @@ impl TextMeasurer for FontMeasurer {
 }
 
 #[test]
-fn test_text_leaf_is_measured_in_its_own_font_family_and_size() {
+fn test_text_leaf_is_measured_in_its_own_font_family_size_and_weight() {
     let mut style = ComputedStyle::default();
     style.set_font_family(FontFamily::new("mono".to_string()));
     style.set_font_size(FontSize::new(17.0));
+    style.set_font_weight(StyleWeight::Absolute(FontWeight::BOLD));
     let root = flex_node(
         root_path(),
         vec![text_leaf("abc", style)],
@@ -99,6 +107,6 @@ fn test_text_leaf_is_measured_in_its_own_font_family_and_size() {
 
     let children = flex_children(tree);
     let leaf = children[0].rect();
-    assert_eq!((leaf.width(), leaf.height()), (43, 17));
+    assert_eq!((leaf.width(), leaf.height()), (743, 17));
     assert_eq!((leaf.x(), leaf.y()), (7, 3));
 }

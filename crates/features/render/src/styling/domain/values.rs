@@ -1,7 +1,35 @@
 //! Range-checked style values: flex factors, lengths, opacity and progress.
 
 use super::errors::StylingError;
+use cranky_config::domain::FontWeight;
 use serde::{Deserialize, Serialize};
+
+/// A declared `font-weight`: a number, or one taken relative to the parent's when the style is
+/// resolved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StyleWeight {
+    Absolute(FontWeight),
+    Bolder,
+    Lighter,
+}
+
+impl StyleWeight {
+    /// This weight as a number for an element whose parent has `parent`, `bolder` and `lighter`
+    /// stepping as the table of CSS Fonts 4 does.
+    #[must_use]
+    pub(crate) fn against(self, parent: Option<FontWeight>) -> Self {
+        let parent = parent.unwrap_or(FontWeight::NORMAL);
+        let number = match (self, parent.value()) {
+            (Self::Absolute(weight), _) => return Self::Absolute(weight),
+            (Self::Bolder, ..350) | (Self::Lighter, 550..750) => 400,
+            (Self::Bolder, 350..550) | (Self::Lighter, 750..) => 700,
+            (Self::Bolder, 550..900) => 900,
+            (Self::Lighter, 100..550) => 100,
+            (Self::Bolder | Self::Lighter, unchanged) => unchanged,
+        };
+        Self::Absolute(FontWeight::new(number).unwrap_or(parent))
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub(crate) struct FlexGrow(f32);

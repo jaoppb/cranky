@@ -2,7 +2,7 @@
 //!
 //! A run of text in a font and color and where it goes, the default font text is shaped with,
 //! and the port that measures text.
-use cranky_config::domain::{FontFamily, FontSize};
+use cranky_config::domain::{FontFamily, FontSize, FontWeight};
 use cranky_primitives::ModuleKey;
 use cranky_primitives::TextAlignment;
 use cranky_primitives::color::DrawingColor;
@@ -13,19 +13,37 @@ use cranky_primitives::geometry::{Position, Size};
 pub struct TextFont<'a> {
     family: Option<&'a FontFamily>,
     size: Option<FontSize>,
+    weight: Option<FontWeight>,
 }
 
 impl<'a> TextFont<'a> {
     /// Asks for `family` and `size`, each when given.
     #[must_use]
     pub const fn new(family: Option<&'a FontFamily>, size: Option<FontSize>) -> Self {
-        Self { family, size }
+        Self {
+            family,
+            size,
+            weight: None,
+        }
+    }
+
+    /// Asks for `weight` too, when given.
+    #[must_use]
+    pub const fn with_weight(mut self, weight: Option<FontWeight>) -> Self {
+        self.weight = weight;
+        self
     }
 
     /// The family the text asks for, or `None` for the canvas default.
     #[must_use]
     pub const fn family(&self) -> Option<&'a FontFamily> {
         self.family
+    }
+
+    /// The weight the text asks for, or `None` for [`FontWeight::NORMAL`].
+    #[must_use]
+    pub const fn weight(&self) -> Option<FontWeight> {
+        self.weight
     }
 
     /// The size the text asks for, or `None` for the canvas default.

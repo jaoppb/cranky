@@ -6,7 +6,7 @@ use crate::composed::Zoom;
 use crate::render::Painter;
 use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use cranky_canvas::ports::canvas::CanvasFactory;
-use cranky_canvas::ports::text::{Font, TextFont, TextMeasurer};
+use cranky_canvas::ports::text::{Font, TextMeasurer};
 use cranky_primitives::geometry::{Rect, Scale, Size};
 use cranky_render::layout_engine::domain::{AlignItems, FlexDirection, RenderNode};
 use cranky_render::styling::domain::DisplayMode;
@@ -181,7 +181,7 @@ impl Inspector {
         let RenderNode::Text { text, style, .. } = node else {
             return;
         };
-        let font = TextFont::new(style.font_family(), style.font_size());
+        let font = style.text_font();
         let measured = self
             .canvases
             .create_text_measurer(self.scale, Font::fallback())
