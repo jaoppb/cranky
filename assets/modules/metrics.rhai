@@ -23,7 +23,7 @@ fn init() {
 fn metadata() {
     #{
         subscriptions: ["metrics", "processes"],
-        styles: ["metrics"]
+        styles: ["parts", "metrics"]
     }
 }
 
@@ -70,14 +70,36 @@ fn find_disk(disks, mount) {
     ()
 }
 
-fn get_progress_class(percent) {
-    if percent < 50.0 {
-        return "progress";
-    } else if percent < 80.0 {
-        return "progress warning";
+// The class a reading takes at `value`: `warning` from `warning` up, `critical` from `critical`,
+// and "" below.
+fn level_of(value, warning, critical) {
+    if value >= critical {
+        "critical"
+    } else if value >= warning {
+        "warning"
     } else {
-        return "progress critical";
+        ""
     }
+}
+
+// A usage reading: the text `amount` under the class its share of `percent` gives it.
+fn percent_reading(sys, label, percent, amount) {
+    #{ label: label, level: level_of(percent, 50.0, 80.0), lines: [sys.format.number(amount, 0)] }
+}
+
+// The temperature of `s` in its scale, with the levels of the dashboard: 70 and 85 °C, 158 and
+// 185 °F.
+fn temperature_reading(sys, s) {
+    let celsius = s.config.temperature == "celsius";
+    let unit = if s.vertical { "°" } else if celsius { "°C" } else { "°F" };
+    let decimals = if s.vertical { 0 } else { 1 };
+    let value = "--";
+    let level = "";
+    if s.temp != () {
+        value = sys.format.number(s.temp, decimals);
+        level = if celsius { level_of(s.temp, 70.0, 85.0) } else { level_of(s.temp, 158.0, 185.0) };
+    }
+    #{ label: "TMP", level: level, lines: [value + unit] }
 }
 
 fn is_enabled(metric_name, global_mode, cfg) {
@@ -117,13 +139,13 @@ fn usage_reading(sys, reading, used, total) {
         } else {
             sys.format.bytes(used)
         };
-        return #{ type: "text", label: label, lines: [text] };
+        return #{ label: label, level: "", lines: [text] };
     }
     let percent = 0.0;
     if total > 0 {
         percent = (used.to_float() / total.to_float()) * 100.0;
     }
-    #{ type: "bar", label: label, value: percent, max: 100.0 }
+    percent_reading(sys, label, percent, percent)
 }
 
 fn get_readings(sys, s, cfg) {
@@ -135,7 +157,8 @@ fn get_readings(sys, s, cfg) {
         if s.config.cpu == "percentage_nproc" {
             max = 100.0 * (if s.cores > 1 { s.cores } else { 1 }).to_float();
         }
-        readings.push(#{ type: "bar", label: "CPU", value: s.cpu, max: max });
+        // `percentage_nproc` writes the sum over the cores, and its level follows the share of all.
+        readings.push(percent_reading(sys, "CPU", s.cpu / max * 100.0, s.cpu));
     }
 
     if "memory" in s.config && is_enabled("memory", s.config.memory, cfg) {
@@ -155,18 +178,15 @@ fn get_readings(sys, s, cfg) {
     if "network" in s.config && is_enabled("network", s.config.network, cfg) {
         // In a vertical bar an arrow beside a reading would not fit, so each takes a line.
         let lines = if s.vertical {
-            ["", compact_bytes(sys, s.net_rx), "", compact_bytes(sys, s.net_tx)]
+            ["󰜮", compact_bytes(sys, s.net_rx), "󰜷", compact_bytes(sys, s.net_tx)]
         } else {
-            ["" + sys.format.bytes(s.net_rx) + "/s " + sys.format.bytes(s.net_tx) + "/s"]
+            ["󰜮 " + sys.format.bytes(s.net_rx) + "/s 󰜷 " + sys.format.bytes(s.net_tx) + "/s"]
         };
-        readings.push(#{ type: "text", label: "NET", lines: lines });
+        readings.push(#{ label: "NET", level: "", lines: lines });
     }
 
     if "temperature" in s.config && is_enabled("temperature", s.config.temperature, cfg) {
-        let unit = if s.vertical { "°" } else if s.config.temperature == "celsius" { "°C" } else { "°F" };
-        let decimals = if s.vertical { 0 } else { 1 };
-        let value = if s.temp == () { "--" } else { sys.format.number(s.temp, decimals) };
-        readings.push(#{ type: "text", label: "TMP", lines: [value + unit] });
+        readings.push(temperature_reading(sys, s));
     }
 
     readings
@@ -185,37 +205,13 @@ fn render(monitor) {
     }
 
     let children = [];
-    let orientation = if bar.orientation == "vertical" { "vertical" } else { "horizontal" };
-
     for w in readings {
-        let reading_children = [];
-        reading_children.push(ui.text(#{
-            class: "label",
-            text: w.label,
-        }));
-
-        if w.type == "bar" {
-            let percent = w.value / w.max * 100.0;
-            if percent > 100.0 { percent = 100.0; }
-            if percent < 0.0 { percent = 0.0; }
-            reading_children.push(ui.progress(#{
-                class: get_progress_class(percent),
-                value: percent / 100.0,
-                orientation: orientation
-            }));
-        } else if w.type == "text" {
-            for line in w.lines {
-                reading_children.push(ui.text(#{
-                    class: "value",
-                    text: line,
-                }));
-            }
+        let reading_children = [ui.text(#{ class: "label", text: w.label })];
+        for line in w.lines {
+            reading_children.push(ui.text(#{ class: "value", text: line }));
         }
-
-        children.push(ui.flex(#{
-            class: "item",
-            children: reading_children
-        }));
+        let class = if w.level == "" { "item" } else { "item " + w.level };
+        children.push(ui.flex(#{ class: class, children: reading_children }));
     }
 
     let node = #{
