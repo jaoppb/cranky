@@ -235,7 +235,7 @@ fn header(ui, title, size) {
         chips.insert(1, chip(ui, "reset", "today", "reset_today"));
     }
     let label = ui.text(#{ class: "title", text: title, on_click: ui.action.script_call("reset_today") });
-    ui.flex(#{ class: "band", children: [label, ui.flex(#{ class: "trailing", children: chips })] })
+    ui.flex(#{ class: "band header", children: [label, ui.flex(#{ class: "trailing", children: chips })] })
 }
 
 fn render(monitor) {

@@ -249,7 +249,7 @@ local function header(title)
 		table.insert(chips, 2, chip("reset", "today", "reset_today"))
 	end
 	local label = ui.text({ class = "title", text = title, on_click = ui.action.call("reset_today") })
-	return ui.flex({ class = "band", children = { label, ui.flex({ class = "trailing", children = chips }) } })
+	return ui.flex({ class = "band header", children = { label, ui.flex({ class = "trailing", children = chips }) } })
 end
 
 function render(monitor)

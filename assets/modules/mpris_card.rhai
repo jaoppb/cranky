@@ -139,8 +139,8 @@ fn transport_row(ui, p, bus_name, players) {
         button(ui, "󰒭", ui.action.mpris.next(bus_name), field(p, "can_go_next") == true, "")
     ];
     if players > 1 {
-        children.insert(0, button(ui, "󰅁", ui.action.script_call("cycle_prev"), true, ""));
-        children.push(button(ui, "󰅂", ui.action.script_call("cycle_next"), true, ""));
+        children.insert(0, button(ui, "󰅁", ui.action.script_call("cycle_prev"), true, "cycle"));
+        children.push(button(ui, "󰅂", ui.action.script_call("cycle_next"), true, "cycle"));
     }
     ui.flex(#{ class: "transport", children: children })
 }

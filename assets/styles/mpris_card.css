@@ -69,6 +69,11 @@
     flex-grow: 1;
 }
 
+/* The chevrons that switch players are drawn larger than the transport's glyphs. */
+.cycle .glyph {
+    font-size: var(--text-lg);
+}
+
 .seek {
     display: flex;
     align-items: center;

@@ -132,8 +132,8 @@ local function transport_row(p, bus_name)
 		button("󰒭", ui.action.mpris.next(bus_name), p.can_go_next == true),
 	}
 	if #player_list > 1 then
-		table.insert(children, 1, button("󰅁", ui.action.call("cycle_prev"), true))
-		table.insert(children, button("󰅂", ui.action.call("cycle_next"), true))
+		table.insert(children, 1, button("󰅁", ui.action.call("cycle_prev"), true, "cycle"))
+		table.insert(children, button("󰅂", ui.action.call("cycle_next"), true, "cycle"))
 	end
 	return ui.flex({ class = "transport", children = children })
 end

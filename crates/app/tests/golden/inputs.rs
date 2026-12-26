@@ -199,7 +199,7 @@ pub(crate) const INPUTS: &[(&str, &str, &str)] = &[
     (
         "mpris_popup",
         "disabled",
-        "cannot seek or set the volume, no length",
+        "cannot seek, skip or set the volume, no length",
     ),
     (
         "mpris_card",
