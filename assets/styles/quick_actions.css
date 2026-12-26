@@ -17,12 +17,7 @@
     justify-content: center;
 }
 
-.frame {
+.section {
     display: flex;
     justify-content: center;
-}
-
-text {
-    color: var(--fg);
-    font-size: var(--text-md);
 }

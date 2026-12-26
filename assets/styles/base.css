@@ -2,25 +2,25 @@
    module and popup (each its own tree, all loaded with this sheet) resolves `var(--name)` from here.
    Re-theme by editing this block. */
 * {
-    --bg: #1a1b26;
-    --fg: #c0caf5;
-    --fg-dim: #a9b1d6;
+    --bg: #0c0c0d;
+    --fg: #e6e3dc;
+    --fg-dim: #b5b3ad;
     --fg-bright: #ffffff;
-    --muted: #565f89;
-    --outline: #414868;
-    --accent: #7aa2f7;
-    --accent-alt: #bb9af7;
-    --info: #7dcfff;
-    --ok: #9ece6a;
-    --warn: #e0af68;
-    --danger: #f7768e;
-    --surface: #1e1e2e;
-    --surface-card: #1f2335;
-    --surface-raised: #24283b;
-    --surface-hover: #292e42;
-    --surface-button: #313244;
-    --surface-active: #3b4261;
-    --focus-ring: linear-gradient(45deg, var(--accent), var(--accent-alt));
+    --muted: #8f8f97;
+    --outline: #3d3d44;
+    --accent: #ff5a1f;
+    --accent-alt: #ff9466;
+    --info: #b8c4cc;
+    --ok: #9fc08a;
+    --warn: #e8c15a;
+    --danger: #ff4d6a;
+    --surface: #111113;
+    --surface-card: #151517;
+    --surface-raised: #1b1b1e;
+    --surface-hover: #222226;
+    --surface-button: #2a2a2f;
+    --surface-active: #36363c;
+    --focus-ring: linear-gradient(45deg, var(--accent), var(--accent));
     --font-family: "MartianMono Nerd Font Mono";
 
     /* Spacing: `gap`, `padding` and `margin`. */
@@ -28,15 +28,15 @@
     --space-2: 8px;
     --space-3: 12px;
     --space-4: 16px;
-    --radius-sm: 4px;
-    --radius-md: 8px;
-    --text-sm: 12px;
-    --text-md: 14px;
+    --radius-sm: 0px;
+    --radius-md: 0px;
+    --text-sm: 10px;
+    --text-md: 12px;
     --text-lg: 16px;
     --text-xl: 28px;
 
     /* Sizes the built-in sheets share. */
-    --row-height: 28px;
+    --row-height: 30px;
     --icon-size: 24px;
     --card-width: 240px;
     --popup-width: 360px;
@@ -59,11 +59,19 @@ bar {
     gap: var(--space-2);
 }
 
+/* Dark on bone: the text inherits both. A module sheet beats this one, so a `text` rule there
+   that sets a colour or a size reaches the tooltip too. A first line that names something takes
+   `.title`. */
 .tooltip {
-    background-color: var(--surface);
+    background-color: var(--fg);
     border-radius: var(--radius-sm);
-    padding: var(--space-1) var(--space-2);
-    color: var(--fg-bright);
+    padding: calc(var(--space-1) + 1px) var(--space-2);
+    color: var(--bg);
+    font-size: var(--text-sm);
+}
+
+.tooltip .title {
+    font-weight: 700;
 }
 
 .module-error {

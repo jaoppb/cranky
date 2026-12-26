@@ -187,9 +187,9 @@ fn test_workspace_hover_wins_over_active_focused() {
     );
     let (style, _) = resolver.resolve_style(&query, &InheritedStyle::default());
 
-    // #414868 (the hover color), not #565f89 (active+focused) — hovering an
+    // #3d3d44 (the hover color), not #8f8f97 (active+focused) — hovering an
     // active, focused workspace item must still show the hover highlight.
-    assert_eq!(solid(&style), Color::rgb(65, 72, 104));
+    assert_eq!(solid(&style), Color::rgb(61, 61, 68));
 }
 
 /// The background `selector` gives an element of the class `root` with `pseudo_classes`, over a

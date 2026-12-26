@@ -89,7 +89,7 @@ function render(monitor)
 				table.insert(
 					item_children,
 					ui.image({
-						class = "icon",
+						class = "picture",
 						data = img.data,
 						pixel_size = img.size,
 					})

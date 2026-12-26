@@ -1,9 +1,56 @@
 /* The box of a card, shared by the modules that draw cards: a module opts in with
-   `styles = { "card", "<own>" }` and keeps in its own sheet only what differs. */
+   `styles = { "card", "<own>" }` and keeps in its own sheet only what differs.
+
+   A card built by the `parts` library is `.card.banded`: a heading `.band` over a `.body`. A
+   `.card` with no band pads its own content. */
+* {
+    --card-band-height: 22px;
+}
+
 .card {
     display: flex;
     padding: var(--space-2) var(--space-3);
     background-color: var(--surface-card);
-    border: 1px solid var(--surface-hover);
     border-radius: var(--radius-sm);
+}
+
+.card.banded {
+    flex-direction: column;
+    padding: 0;
+}
+
+/* Not the card at the top of a tree: that one is `:focus` whenever its monitor is. */
+.card:focus:not(:root) {
+    border: var(--border-width) solid var(--accent);
+}
+
+/* The heading: the title on the left, a value or chips on the right. */
+.band {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+    height: var(--card-band-height);
+    padding: 0 var(--space-2);
+    background-color: var(--fg);
+    color: var(--bg);
+}
+
+.band text {
+    color: var(--bg);
+    font-size: var(--text-sm);
+    font-weight: 700;
+}
+
+.trailing {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-2);
 }

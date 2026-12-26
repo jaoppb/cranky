@@ -52,7 +52,7 @@ fn refresh() {
 fn level_class(info, low, critical) {
     if info.state == "charging" { return "charging"; }
     if info.percentage <= critical { return "critical"; }
-    if info.percentage <= low { return "low"; }
+    if info.percentage <= low { return "warning"; }
     "normal"
 }
 

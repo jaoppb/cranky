@@ -142,7 +142,7 @@ fn test_a_charging_battery_shows_the_bolt_icon() {
 #[test]
 fn test_the_charge_picks_the_normal_low_or_critical_class() {
     for engine in ENGINES {
-        for (percentage, class) in [(55.0, "normal"), (20.0, "low"), (10.0, "critical")] {
+        for (percentage, class) in [(55.0, "normal"), (20.0, "warning"), (10.0, "critical")] {
             let hub = hub_with(percentage, ChargeState::Discharging);
             let tree = render(engine, &hub, &top_bar());
             assert!(label_class(&tree).contains(class), "{engine} {percentage}");
@@ -176,7 +176,7 @@ fn test_the_thresholds_are_module_options() {
             build_module_with((engine, custom), &hub, &top_bar()).as_ref(),
             &top_bar(),
         );
-        assert!(label_class(&tree).contains("low"), "{engine}");
+        assert!(label_class(&tree).contains("warning"), "{engine}");
     }
 }
 
@@ -226,7 +226,7 @@ fn test_a_threshold_that_is_not_a_number_from_0_to_100_keeps_the_default_and_war
                 logs.contains("option critical"),
                 "{engine} {value:?}: {logs}"
             );
-            assert!(class.contains("low"), "{engine} {value:?}");
+            assert!(class.contains("warning"), "{engine} {value:?}");
         }
     }
 }
@@ -237,7 +237,7 @@ fn test_thresholds_at_the_edges_of_the_range_are_accepted_without_a_warning() {
         let both = options(&[("low", 100.0), ("critical", 0.0)]);
         let (logs, class) = class_with(engine, both, 99.0);
         assert!(!logs.contains("WARN"), "{engine}: {logs}");
-        assert!(class.contains("low"), "{engine}");
+        assert!(class.contains("warning"), "{engine}");
         let equal = options(&[("low", 30.0), ("critical", 30.0)]);
         let (logs, class) = class_with(engine, equal, 30.0);
         assert!(!logs.contains("WARN"), "{engine}: {logs}");
@@ -251,7 +251,7 @@ fn test_a_threshold_that_would_put_critical_above_low_is_refused_and_warns() {
         // low 5 against the default critical 10, and critical 30 against the default low 20.
         let (logs, class) = class_with(engine, options(&[("low", 5.0)]), 15.0);
         assert!(logs.contains("option low"), "{engine}: {logs}");
-        assert!(class.contains("low"), "{engine}");
+        assert!(class.contains("warning"), "{engine}");
         let (logs, class) = class_with(engine, options(&[("critical", 30.0)]), 25.0);
         assert!(logs.contains("option critical"), "{engine}: {logs}");
         assert!(class.contains("normal"), "{engine}");
@@ -276,7 +276,7 @@ fn test_a_valid_threshold_is_kept_beside_a_refused_one() {
         let (logs, class) = class_with(engine, mixed, 40.0);
         assert!(logs.contains("option critical"), "{engine}: {logs}");
         assert!(!logs.contains("option low"), "{engine}: {logs}");
-        assert!(class.contains("low"), "{engine}");
+        assert!(class.contains("warning"), "{engine}");
     }
 }
 

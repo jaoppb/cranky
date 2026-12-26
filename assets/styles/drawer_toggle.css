@@ -16,11 +16,11 @@
     background-color: var(--accent);
 }
 
-.icon {
+.glyph {
     color: var(--fg);
     font-size: var(--text-lg);
 }
 
-.icon.pressed {
+.glyph.pressed {
     color: var(--bg);
 }

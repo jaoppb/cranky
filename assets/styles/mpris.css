@@ -3,7 +3,7 @@
     align-items: center;
 }
 
-.btn-play, .btn-prev, .btn-next, .btn-cycle {
+.button {
     padding: var(--space-1) var(--space-2);
     border-radius: var(--radius-sm);
     background-color: var(--surface-button);
@@ -12,11 +12,11 @@
     align-items: center;
 }
 
-.btn-play:hover, .btn-prev:hover, .btn-next:hover, .btn-cycle:hover {
+.button:hover {
     background-color: var(--outline);
 }
 
-.btn-play {
+.button.primary {
     color: var(--accent);
 }
 
@@ -27,16 +27,6 @@
     color: var(--fg);
     justify-content: center;
     align-items: center;
-}
-
-.title {
-    font-size: var(--text-md);
-    color: var(--info);
-}
-
-.artist {
-    font-size: var(--text-sm);
-    color: var(--ok);
 }
 
 /* The tooltip names the track line by line. */

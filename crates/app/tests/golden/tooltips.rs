@@ -60,7 +60,7 @@ pub(crate) const PLACES: &[Place] = &[
     Place::new("battery", ("default", DOWN, "container")),
     Place::new("brightness", ("default", DOWN, "container")),
     Place::new("volume", ("default", ACROSS, "container")),
-    Place::new("mpris", ("default", ACROSS, "btn-prev")),
+    Place::new("mpris", ("default", ACROSS, "button")),
     Place::new("mpris", ("default", ACROSS, "track-info")),
 ];
 

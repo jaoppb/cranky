@@ -11,9 +11,9 @@ use crate::wayland::sway::{self, Rgb, Screenshot};
 use std::time::Duration;
 
 /// `--accent`, `--fg` and `--surface-card` of the built-in palette.
-const ACCENT: Rgb = [0x7a, 0xa2, 0xf7];
-const TEXT: Rgb = [0xc0, 0xca, 0xf5];
-const CARD: Rgb = [0x1f, 0x23, 0x35];
+const ACCENT: Rgb = [0xff, 0x5a, 0x1f];
+const TEXT: Rgb = [0xe6, 0xe3, 0xdc];
+const CARD: Rgb = [0x15, 0x15, 0x17];
 
 const OUTPUT_WIDTH: u32 = 1280;
 const OUTPUT_HEIGHT: u32 = 720;

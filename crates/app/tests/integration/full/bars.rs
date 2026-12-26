@@ -12,9 +12,9 @@ use std::time::Duration;
 
 /// The colours of the built-in style sheets: the bar's background, the clock's text and the
 /// track of a metrics progress bar.
-const BAR: Rgb = [0x1a, 0x1b, 0x26];
-const CLOCK_TEXT: Rgb = [0xc0, 0xca, 0xf5];
-const METRICS_TRACK: Rgb = [0x24, 0x28, 0x3b];
+const BAR: Rgb = [0x0c, 0x0c, 0x0d];
+const CLOCK_TEXT: Rgb = [0xe6, 0xe3, 0xdc];
+const METRICS_TRACK: Rgb = [0x1b, 0x1b, 0x1e];
 
 /// The width of the left bar.
 const THICKNESS: u32 = 100;

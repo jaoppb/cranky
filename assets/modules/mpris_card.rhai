@@ -146,7 +146,7 @@ fn progress_row(ui, sys, p, bus_name) {
         }));
         children.push(ui.text(#{ class: "time", text: format_time(sys, length) }));
     }
-    ui.flex(#{ class: "progress", children: children })
+    ui.flex(#{ class: "seek", children: children })
 }
 
 // A button that does `action`, dimmed and inert unless `enabled`.

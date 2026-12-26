@@ -1,0 +1,177 @@
+/* The shared parts of the built-in modules: label and icon plates, buttons, chips, progress and
+   the popup frame. A module opts in with `styles = { "parts", "<own>" }`.
+
+   A plate and a button colour the `text` inside them too, so that a module's own `text` rule does
+   not reach it. */
+* {
+    --plate-pad: 3px;
+    --chip-pad: 6px;
+    --icon-plate-size: 16px;
+    --button-width: 28px;
+    --button-height: 22px;
+    --text-button-height: 20px;
+}
+
+/* A label plate: a few capitals that name a reading, on a `text`. */
+.label {
+    padding: var(--plate-pad) var(--space-1);
+    background-color: var(--surface-button);
+    color: var(--fg-dim);
+    font-size: var(--text-sm);
+    font-weight: 700;
+}
+
+.label.warning {
+    background-color: var(--warn);
+    color: var(--bg);
+}
+
+.label.critical {
+    background-color: var(--danger);
+    color: var(--bg);
+}
+
+.label.bone {
+    background-color: var(--fg);
+    color: var(--bg);
+}
+
+/* An icon plate: a box around the `text` of a glyph. */
+.icon {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: var(--icon-plate-size);
+    height: var(--icon-plate-size);
+    background-color: var(--fg);
+}
+
+.icon text {
+    color: var(--bg);
+    font-size: var(--text-md);
+}
+
+.icon.muted {
+    background-color: var(--muted);
+}
+
+.icon.ok {
+    background-color: var(--ok);
+}
+
+.icon.warning {
+    background-color: var(--warn);
+}
+
+.icon.critical {
+    background-color: var(--danger);
+}
+
+/* A button: a box around the `text` of a glyph. `.primary` is the one that stands out. */
+.button {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: var(--button-width);
+    height: var(--button-height);
+    background-color: var(--surface-button);
+    color: var(--fg);
+}
+
+.button text {
+    color: var(--fg);
+}
+
+.button:hover {
+    background-color: var(--surface-active);
+}
+
+.button:hover text {
+    color: var(--fg-bright);
+}
+
+.button.primary {
+    background-color: var(--fg);
+}
+
+.button.primary text {
+    color: var(--bg);
+}
+
+.button.primary:hover {
+    background-color: var(--fg-bright);
+}
+
+.button.primary:hover text {
+    color: var(--bg);
+}
+
+.button.disabled {
+    background-color: var(--surface-raised);
+}
+
+.button.disabled text {
+    color: var(--muted);
+}
+
+.button:focus {
+    border: var(--border-width) solid var(--accent);
+}
+
+/* A button of a word, such as `-10s`: as wide as its text. */
+.button.text {
+    width: auto;
+    height: var(--text-button-height);
+    padding: 0 var(--space-2);
+}
+
+.button.text text {
+    font-size: var(--text-sm);
+    font-weight: 700;
+}
+
+/* A chip: a button that is a word, mostly inside a heading band, on a `text`. */
+.chip,
+.band .chip {
+    padding: 1px var(--chip-pad);
+    background-color: var(--bg);
+    color: var(--fg);
+    font-size: var(--text-sm);
+    font-weight: 700;
+}
+
+.chip:hover {
+    background-color: var(--surface-active);
+    color: var(--fg-bright);
+}
+
+/* A progress bar; the script gives it `warning` or `critical`. */
+progress {
+    height: var(--progress-size);
+    background-color: var(--surface-raised);
+    border-radius: var(--radius-sm);
+    accent-color: var(--fg);
+}
+
+progress.warning {
+    accent-color: var(--warn);
+}
+
+progress.critical {
+    accent-color: var(--danger);
+}
+
+/* The frame of a popup or a panel. */
+.frame {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    background-color: var(--bg);
+    border: var(--border-width) solid var(--outline);
+    border-radius: var(--radius-md);
+}
+
+.frame:focus {
+    border: var(--border-width) solid var(--accent);
+}

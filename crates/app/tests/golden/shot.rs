@@ -4,7 +4,7 @@ use crate::case::Orientation;
 use crate::composed::{self, Zoom};
 use crate::render::Painter;
 use crate::support::{Outcome, because};
-use crate::{states, tooltips};
+use crate::{parts, states, tooltips};
 use tiny_skia::Pixmap;
 
 /// One image and the reference it is compared with, named under the references folder.
@@ -58,6 +58,11 @@ pub(crate) fn composed(painter: &Painter) -> Vec<Outcome<Shot>> {
         })
         .map_err(because("quick_actions"));
     bars.chain([panel]).collect()
+}
+
+/// The shared-parts fixture and its states.
+pub(crate) fn shared(painter: &Painter) -> Vec<Outcome<Shot>> {
+    parts::shots(painter)
 }
 
 /// The hover and focus images, then the tooltips.

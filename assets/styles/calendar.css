@@ -33,15 +33,22 @@
     color: var(--accent);
 }
 
-.nav-btn {
+.chip {
     color: var(--accent);
-    font-size: var(--text-md);
     padding: var(--space-1) var(--space-2);
     border-radius: var(--radius-sm);
 }
 
-.nav-btn:hover {
+.chip:hover {
     background-color: var(--surface-raised);
+}
+
+.nav {
+    font-size: var(--text-md);
+}
+
+.reset {
+    font-size: var(--text-sm);
 }
 
 .weekdays {
@@ -101,17 +108,6 @@
     width: 100%;
     text-align: center;
     padding: var(--space-1);
-}
-
-.today-btn {
-    color: var(--accent);
-    font-size: var(--text-sm);
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-sm);
-}
-
-.today-btn:hover {
-    background-color: var(--surface-raised);
 }
 
 /* `size = "full"`: the larger look, for a panel. */

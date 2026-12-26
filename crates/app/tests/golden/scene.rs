@@ -64,10 +64,19 @@ impl Scene {
         orientation: Orientation,
         (name, script, sheet): (&str, &str, &str),
     ) -> Outcome<Self> {
+        Self::written_in((name, "lua"), orientation, (script, sheet))
+    }
+
+    /// The same, with the script written in `engine`.
+    pub(crate) fn written_in(
+        (name, engine): (&str, &str),
+        orientation: Orientation,
+        (script, sheet): (&str, &str),
+    ) -> Outcome<Self> {
         let home = TestHome::new("golden");
         let config = configuration(&home, "")?;
         for (path, text) in [
-            (format!("modules/{name}.lua"), script),
+            (format!("modules/{name}.{engine}"), script),
             (format!("styles/{name}.css"), sheet),
         ] {
             let file = home.config_dir().as_path().join(path);
@@ -77,7 +86,7 @@ impl Scene {
         }
         let bar = BarView::new(BarName::main(), orientation.edge(), BAR_SIZE);
         let embed = Embed::named(name);
-        let module = initialised((&embed, "lua"), &home, (&config, &bar))?;
+        let module = initialised((&embed, engine), &home, (&config, &bar))?;
         Ok(Self {
             home,
             bar,

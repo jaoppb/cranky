@@ -93,41 +93,65 @@ const ROWS: [(&str, &str); 2] = [
         "lua",
         r#"local sliders = require("sliders")
 function render(monitor)
-    local slider = sliders.slider(25, 5, ui.action.call("moved"))
-    return sliders.slider_row(ui.text("icon"), slider, ui.text("value"))
+    local control = sliders.control(25, 5, ui.action.call("moved"))
+    return sliders.row("TITLE", ui.text("icon"), control, ui.text("value"))
 end"#,
     ),
     (
         "rhai",
         r#"import "sliders" as sliders;
 fn render(monitor) {
-    let slider = sliders::slider(ui, 25, 5, ui.action.script_call("moved"));
-    sliders::slider_row(ui, ui.text("icon"), slider, ui.text("value"))
+    let control = sliders::control(ui, 25, 5, ui.action.script_call("moved"));
+    sliders::row(ui, "TITLE", ui.text("icon"), control, ui.text("value"))
 }"#,
     ),
 ];
 
-#[test]
-fn test_a_slider_row_is_a_card_of_the_icon_the_slider_and_the_value_in_order() {
-    for (engine, script) in ROWS {
-        let row = probe(engine, script);
+/// The band and the body of the card `card`.
+fn band_and_body(card: &VNode) -> (&VNode, &VNode) {
+    let [band, body] = card.children() else {
+        panic!("a band and a body: {card:?}");
+    };
+    (band, body)
+}
 
-        assert_eq!(classes(&row), ["card", "row"], "{engine}");
-        let [icon, slider, value] = row.children() else {
-            panic!("three nodes: {row:?}");
+/// The icon and the control in the body of the slider row `card`.
+fn icon_and_control(card: &VNode) -> (&VNode, &VNode) {
+    let [row] = band_and_body(card).1.children() else {
+        panic!("one row: {card:?}");
+    };
+    let [icon, control] = row.children() else {
+        panic!("an icon and a control: {row:?}");
+    };
+    (icon, control)
+}
+
+#[test]
+fn test_a_slider_row_is_a_card_with_the_title_and_the_value_in_its_band() {
+    for (engine, script) in ROWS {
+        let card = probe(engine, script);
+        let (band, body) = band_and_body(&card);
+        let (icon, control) = icon_and_control(&card);
+        let [title, trailing] = band.children() else {
+            panic!("a title and a value: {band:?}");
         };
-        assert_eq!(classes(slider), ["slider"], "{engine}");
-        let texts = [text_of(icon), text_of(value)];
-        assert_eq!(texts, ["icon", "value"], "{engine}");
+
+        assert_eq!(classes(&card), ["card", "banded"], "{engine}");
+        assert_eq!(classes(band), ["band"], "{engine}");
+        assert_eq!(classes(body), ["body"], "{engine}");
+        assert_eq!(classes(control), ["slider"], "{engine}");
+        let value = trailing.children().first().expect("a value");
+        let texts = [text_of(title), text_of(value), text_of(icon)];
+        assert_eq!(texts, ["TITLE", "value", "icon"], "{engine}");
     }
 }
 
 #[test]
 fn test_a_shared_slider_runs_from_its_minimum_to_100_and_calls_its_action() {
     for (engine, script) in ROWS {
-        let row = probe(engine, script);
+        let card = probe(engine, script);
 
-        let slider = row.children().get(1).expect("a slider");
+        let slider = icon_and_control(&card).1;
         let VNodeKind::Progress {
             value,
             slider: Some(spec),
@@ -169,10 +193,63 @@ fn test_the_panel_loads_the_shared_sheets_before_its_own() {
 
         let sheets: Vec<&str> = module.styles().iter().map(StyleSheetName::as_str).collect();
 
-        assert_eq!(sheets, ["card", "slider", "quick_actions"], "{engine}");
+        assert_eq!(
+            sheets,
+            ["card", "parts", "slider", "quick_actions"],
+            "{engine}"
+        );
         assert!(
             !render_on(module.as_ref(), "DP-1").children().is_empty(),
             "{engine}"
         );
+    }
+}
+
+/// A band with and without trailing nodes, an icon plate with and without a class and a click,
+/// and a muted control, in each engine.
+const PARTS: [(&str, &str); 2] = [
+    (
+        "lua",
+        r#"local parts = require("parts")
+local sliders = require("sliders")
+function render(monitor)
+    return ui.flex({ children = {
+        parts.band("ALONE"),
+        parts.icon_plate("", "a"),
+        parts.icon_plate("muted", "b", ui.action.call("pressed")),
+        sliders.control(1, 0, ui.action.call("moved"), "muted"),
+    } })
+end"#,
+    ),
+    (
+        "rhai",
+        r#"import "parts" as parts;
+import "sliders" as sliders;
+fn render(monitor) {
+    ui.flex(#{ children: [
+        parts::band(ui, "ALONE"),
+        parts::icon_plate(ui, "", "a", ()),
+        parts::icon_plate(ui, "muted", "b", ui.action.script_call("pressed")),
+        sliders::control(ui, 1, 0, ui.action.script_call("moved"), "muted"),
+    ] })
+}"#,
+    ),
+];
+
+#[test]
+fn test_the_parts_take_their_optional_arguments() {
+    for (engine, script) in PARTS {
+        let tree = probe(engine, script);
+        let [band, plain, muted, control] = tree.children() else {
+            panic!("four parts: {tree:?}");
+        };
+
+        assert_eq!(band.children().len(), 1, "{engine}: no trailing box");
+        assert_eq!(classes(plain), ["icon"], "{engine}");
+        assert_eq!(classes(muted), ["icon", "muted"], "{engine}");
+        assert_eq!(classes(control), ["slider", "muted"], "{engine}");
+        assert!(plain.on_click().is_none(), "{engine}");
+        let click = format!("{:?}", muted.on_click());
+        assert!(click.contains("pressed"), "{engine}: {click}");
     }
 }

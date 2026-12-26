@@ -138,7 +138,7 @@ local function progress_row(p, bus_name)
 		})
 		children[3] = ui.text({ class = "time", text = format_time(p.length) })
 	end
-	return ui.flex({ class = "progress", children = children })
+	return ui.flex({ class = "seek", children = children })
 end
 
 -- A button that does `action`, dimmed and inert unless `enabled`.

@@ -128,7 +128,7 @@ fn render(monitor) {
     // A vertical bar is too narrow for the percentage and the `-` and `+` areas.
     if bar.orientation != "vertical" {
         if show_percentage {
-            children.push(ui.text(#{ class: class_of("label", info), text: percent_text(info.volume) }));
+            children.push(ui.text(#{ class: class_of("value", info), text: percent_text(info.volume) }));
         }
         children.insert(0, step_button(ui, "-", "step_down"));
         children.push(step_button(ui, "+", "step_up"));

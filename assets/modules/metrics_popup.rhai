@@ -160,7 +160,7 @@ fn process_rows(ui, sys, s, by) {
         children: [
             title(ui, "Processes"),
             ui.text(#{
-                class: "sort",
+                class: "chip",
                 text: if by == "memory" { "by MEM" } else { "by CPU" },
                 on_click: ui.action.script_call("toggle_sort")
             })
