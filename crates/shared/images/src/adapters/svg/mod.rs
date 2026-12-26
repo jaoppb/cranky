@@ -1,6 +1,5 @@
 //! SVG documents, rasterised into straight RGBA without reading anything outside themselves.
 
-use crate::domain::cache::MAX_SIDE;
 use crate::domain::errors::ImageError;
 use crate::domain::picture::Picture;
 use cranky_primitives::numeric::f32_to_u32;
@@ -17,32 +16,19 @@ pub(super) fn is_markup(bytes: &[u8]) -> bool {
     bytes.trim_ascii_start().starts_with(b"<")
 }
 
-/// The document `bytes` hold, drawn with its longer side [`MAX_SIDE`] pixels long, keeping its
+/// The document `bytes` hold, drawn with its longer side `side` pixels long, keeping its
 /// proportions.
-pub(super) fn rasterize(bytes: &[u8]) -> Result<Picture, ImageError> {
+pub(super) fn rasterize(bytes: &[u8], side: u32) -> Result<Picture, ImageError> {
     let tree = parse(bytes)?;
     let (width, height) = (tree.size().width(), tree.size().height());
-    let scale = side_as_f32(MAX_SIDE) / width.max(height);
-    let fitted = |length: f32| f32_to_u32((length * scale).round()).clamp(1, MAX_SIDE);
-    let size = Size::new(fitted(width), fitted(height));
-    render(&tree, size, tiny_skia::Transform::from_scale(scale, scale))
-}
-
-/// The document `bytes` hold, drawn as large as fits a square of `side` pixels and centred in
-/// it.
-///
-/// # Errors
-/// [`ImageError::Decode`] when they are not an SVG document or `side` cannot be drawn.
-pub fn rasterize_square(bytes: &[u8], side: u32) -> Result<Picture, ImageError> {
-    let tree = parse(bytes)?;
-    let (width, height) = (tree.size().width(), tree.size().height());
-    let target = side_as_f32(side);
-    let scale = (target / width).min(target / height).max(0.001);
-    let transform = tiny_skia::Transform::from_scale(scale, scale).post_translate(
-        width.mul_add(-scale, target) / 2.0,
-        height.mul_add(-scale, target) / 2.0,
-    );
-    render(&tree, Size::new(side, side), transform)
+    let scale = side_as_f32(side) / width.max(height);
+    let fitted = |length: f32| f32_to_u32((length * scale).round()).clamp(1, side.max(1));
+    let fitted_size = Size::new(fitted(width), fitted(height));
+    render(
+        &tree,
+        fitted_size,
+        tiny_skia::Transform::from_scale(scale, scale),
+    )
 }
 
 fn side_as_f32(side: u32) -> f32 {

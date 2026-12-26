@@ -4,7 +4,7 @@ use crate::domain::errors::ImageError;
 use crate::domain::picture::Picture;
 use cranky_primitives::{BinaryData, Size};
 use image::imageops::FilterType;
-use image::{ImageReader, Limits};
+use image::{DynamicImage, ImageReader, Limits};
 use std::io::Cursor;
 
 /// The most memory, in bytes, a decoder may allocate: far above any real cover, far below a
@@ -15,29 +15,47 @@ const MAX_ALLOC: u64 = 256 * 1024 * 1024;
 /// document is drawn with its longer side exactly that long.
 pub(super) fn decode(bytes: &[u8]) -> Result<Picture, ImageError> {
     if svg::is_markup(bytes) {
-        return svg::rasterize(bytes);
+        return svg::rasterize(bytes, MAX_SIDE);
     }
-    decode_bitmap(bytes)
+    let decoded = read_bitmap(bytes)?;
+    Ok(picture_of(
+        &if decoded.width().max(decoded.height()) > MAX_SIDE {
+            decoded.resize(MAX_SIDE, MAX_SIDE, FilterType::Triangle)
+        } else {
+            decoded
+        },
+    ))
 }
 
-fn decode_bitmap(bytes: &[u8]) -> Result<Picture, ImageError> {
+/// The picture `bytes` hold with its longer side exactly `side` long, enlarged if need be.
+pub(super) fn decode_to_side(bytes: &[u8], side: u32) -> Result<Picture, ImageError> {
+    if svg::is_markup(bytes) {
+        return svg::rasterize(bytes, side);
+    }
+    Ok(picture_of(&read_bitmap(bytes)?.resize(
+        side,
+        side,
+        FilterType::Lanczos3,
+    )))
+}
+
+/// The bitmap `bytes` hold, decoded within [`MAX_ALLOC`].
+fn read_bitmap(bytes: &[u8]) -> Result<DynamicImage, ImageError> {
     let mut reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
         .map_err(|error| ImageError::Decode(error.to_string()))?;
     let mut limits = Limits::default();
     limits.max_alloc = Some(MAX_ALLOC);
     reader.limits(limits);
-    let decoded = reader
+    reader
         .decode()
-        .map_err(|error| ImageError::Decode(error.to_string()))?;
-    let fitted = if decoded.width().max(decoded.height()) > MAX_SIDE {
-        decoded.resize(MAX_SIDE, MAX_SIDE, FilterType::Triangle)
-    } else {
-        decoded
-    };
-    let buffer = fitted.to_rgba8();
+        .map_err(|error| ImageError::Decode(error.to_string()))
+}
+
+fn picture_of(image: &DynamicImage) -> Picture {
+    let buffer = image.to_rgba8();
     let size = Size::new(buffer.width(), buffer.height());
-    Ok(Picture::new(BinaryData::new(buffer.into_raw()), size))
+    Picture::new(BinaryData::new(buffer.into_raw()), size)
 }
 
 #[cfg(test)]
@@ -48,7 +66,7 @@ mod tests {
     fn encoded(width: u32, height: u32, format: ImageFormat) -> Vec<u8> {
         let image = RgbaImage::from_pixel(width, height, Rgba([200, 100, 50, 255]));
         let mut bytes = Cursor::new(Vec::new());
-        image::DynamicImage::ImageRgba8(image)
+        DynamicImage::ImageRgba8(image)
             .write_to(&mut bytes, format)
             .unwrap();
         bytes.into_inner()

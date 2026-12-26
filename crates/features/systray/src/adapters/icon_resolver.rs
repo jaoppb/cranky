@@ -1,11 +1,10 @@
-//! Turns an item's icon name, theme path or pixmaps into RGBA image data, caching name lookups
-//! for the life of the process, including the ones that found nothing.
-use crate::ports::{CachedIcon, SystrayIconCachePort};
-use cranky_events::state::systray::{IconCacheKey, IconImage, IconName, IconThemePath};
-use freedesktop_icons::lookup;
-use std::collections::HashMap;
-use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, Mutex};
+//! Turns an item's icon name, theme path or pixmaps into RGBA image data; name lookups go through
+//! the shared theme icon loader and its bounded cache.
+use cranky_events::state::systray::IconImage;
+use cranky_images::adapters::ThemeIconLoader;
+use cranky_images::domain::theme_icon::{IconRequest, IconSize};
+use std::path::PathBuf;
+use std::sync::LazyLock;
 
 /// Edge of the tray icons in logical pixels, before the scale.
 const ICON_SIZE: u16 = 24;
@@ -59,30 +58,7 @@ pub(super) fn resolve_pixmap_data(
     closest_pixmap(pixmaps, target_size).and_then(argb_to_rgba)
 }
 
-#[derive(Debug, Default)]
-pub(crate) struct InMemorySystrayIconCache(Mutex<HashMap<IconCacheKey, CachedIcon>>);
-
-impl InMemorySystrayIconCache {
-    #[must_use]
-    pub(crate) fn new() -> Self {
-        Self(Mutex::new(HashMap::new()))
-    }
-}
-
-impl SystrayIconCachePort for InMemorySystrayIconCache {
-    fn get(&self, key: &IconCacheKey) -> Option<CachedIcon> {
-        self.0.lock().ok().and_then(|cache| cache.get(key).cloned())
-    }
-
-    fn insert(&self, key: IconCacheKey, icon: CachedIcon) {
-        if let Ok(mut cache) = self.0.lock() {
-            cache.insert(key, icon);
-        }
-    }
-}
-
-pub(super) static ICON_CACHE: LazyLock<InMemorySystrayIconCache> =
-    LazyLock::new(InMemorySystrayIconCache::new);
+static ICONS: LazyLock<ThemeIconLoader> = LazyLock::new(ThemeIconLoader::new);
 
 /// `value` trimmed, or `None` when nothing is left.
 fn non_blank(value: Option<String>) -> Option<String> {
@@ -96,58 +72,12 @@ fn non_blank(value: Option<String>) -> Option<String> {
     })
 }
 
-/// `name.png` in `theme_path`, else `name.svg` there, when either exists.
-fn find_in_theme(name: &str, theme_path: &str) -> Option<PathBuf> {
-    let base = Path::new(theme_path);
-    let png = base.join(format!("{name}.png"));
-    if png.exists() {
-        return Some(png);
-    }
-    let svg = base.join(format!("{name}.svg"));
-    svg.exists().then_some(svg)
-}
-
-/// The file of icon `name`: in the item's theme path first, then `name` itself when it is an
-/// existing absolute path, then the freedesktop icon themes.
-fn find_icon_path(name: &str, theme_path: Option<&str>) -> Option<PathBuf> {
-    if let Some(found) = theme_path.and_then(|theme_path| find_in_theme(name, theme_path)) {
-        return Some(found);
-    }
-    let name_path = Path::new(name);
-    if name_path.is_absolute() && name_path.exists() {
-        Some(name_path.to_path_buf())
-    } else {
-        lookup(name).find()
-    }
-}
-
-/// Finds and decodes icon `name`; blocking, as it reads the disk.
-fn load_disk_icon(name: &str, theme_path: Option<&str>) -> Option<IconImage> {
-    let icon_path = find_icon_path(name, theme_path)?;
-    let (width, height, bytes) =
-        super::icon_file::load_icon_rgba(&icon_path, ICON_SIZE, MAX_SCALE)?;
-    Some(IconImage::new(
-        bytes,
-        cranky_primitives::geometry::Size::new(width, height),
-    ))
-}
-
-/// Icon `name` from the cache, or loaded from disk on a blocking thread and cached, a miss
-/// included: a lookup that found nothing is not retried.
-async fn cached_disk_icon(name: String, theme_path: Option<String>) -> Option<IconImage> {
-    let key = IconCacheKey::new(
-        IconName::new(name.clone()),
-        theme_path.clone().map(IconThemePath::new),
-    );
-    if let Some(cached) = ICON_CACHE.get(&key) {
-        return cached.into_image();
-    }
-    let loaded_disk_icon =
-        tokio::task::spawn_blocking(move || load_disk_icon(&name, theme_path.as_deref()))
-            .await
-            .unwrap_or(None);
-    ICON_CACHE.insert(key, CachedIcon::from(loaded_disk_icon.clone()));
-    loaded_disk_icon
+/// Icon `name` from `theme_path` or the icon themes, at the tray's largest size.
+async fn disk_icon(name: String, theme_path: Option<String>) -> Option<IconImage> {
+    let size = IconSize::new(ICON_SIZE, MAX_SCALE);
+    let request = IconRequest::new(name, theme_path.map(PathBuf::from), size);
+    let picture = ICONS.load(request).await?;
+    Some(IconImage::new(picture.data().clone(), picture.size()))
 }
 
 /// The image of an item's icon: its name looked up on disk (cached), else its pixmaps (never
@@ -159,7 +89,7 @@ pub(super) async fn resolve_icon(
     icon_pixmap: Option<Vec<(i32, i32, Vec<u8>)>>,
 ) -> Option<IconImage> {
     let disk_icon = match non_blank(icon_name) {
-        Some(name) => cached_disk_icon(name, non_blank(icon_theme_path)).await,
+        Some(name) => disk_icon(name, non_blank(icon_theme_path)).await,
         None => None,
     };
     disk_icon.or_else(|| {

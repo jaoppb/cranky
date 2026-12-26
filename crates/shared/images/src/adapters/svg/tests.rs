@@ -1,4 +1,5 @@
 use super::*;
+use crate::domain::cache::MAX_SIDE;
 
 const RED: [u8; 4] = [255, 0, 0, 255];
 const CLEAR: [u8; 4] = [0, 0, 0, 0];
@@ -8,7 +9,7 @@ fn document(body: &str) -> String {
 }
 
 fn drawn(body: &str) -> Picture {
-    rasterize(document(body).as_bytes()).unwrap()
+    rasterize(document(body).as_bytes(), MAX_SIDE).unwrap()
 }
 
 fn pixel(picture: &Picture, x: u32, y: u32) -> [u8; 4] {
@@ -29,14 +30,11 @@ fn a_small_document_is_scaled_up_to_the_longest_side_keeping_its_ratio() {
 }
 
 #[test]
-fn a_square_fits_and_centres_the_document() {
+fn a_document_is_drawn_at_the_side_it_is_asked_for() {
     let svg = document(r#"<rect width="20" height="10" fill="red"/>"#);
-    let picture = rasterize_square(svg.as_bytes(), 16).unwrap();
-    assert_eq!(picture.size(), Size::new(16, 16));
-    assert_eq!(pixel(&picture, 8, 3), CLEAR);
+    let picture = rasterize(svg.as_bytes(), 16).unwrap();
+    assert_eq!(picture.size(), Size::new(16, 8));
     assert_eq!(pixel(&picture, 8, 4), RED);
-    assert_eq!(pixel(&picture, 8, 11), RED);
-    assert_eq!(pixel(&picture, 8, 12), CLEAR);
 }
 
 #[test]
@@ -126,7 +124,7 @@ fn markup_is_told_from_a_bitmap_by_its_first_byte() {
 fn a_broken_or_foreign_document_is_a_decode_error() {
     for bytes in [&b"<svg><invalid></svg>"[..], b"<html></html>", b"<\xff"] {
         assert!(
-            matches!(rasterize(bytes), Err(ImageError::Decode(_))),
+            matches!(rasterize(bytes, 16), Err(ImageError::Decode(_))),
             "{bytes:?}"
         );
     }

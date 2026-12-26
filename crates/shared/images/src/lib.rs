@@ -3,6 +3,8 @@
 //! A script gives `ui.image` a `src`; the render pipeline asks an [`ports::ImageStorePort`] for
 //! the pixels. The store never blocks the frame: a source it does not know starts loading on the
 //! blocking pool and is reported pending until the load ends.
+//!
+//! Icons named as icon themes name them are loaded by [`adapters::ThemeIconLoader`].
 
 pub mod adapters;
 pub mod domain;

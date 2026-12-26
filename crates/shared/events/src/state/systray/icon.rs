@@ -33,21 +33,6 @@ impl IconThemePath {
     }
 }
 
-/// What identifies an icon in the cache: its name and the theme path it was looked up in.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct IconCacheKey {
-    name: IconName,
-    theme_path: Option<IconThemePath>,
-}
-
-impl IconCacheKey {
-    /// The key of the icon called `name` in `theme_path`.
-    #[must_use]
-    pub const fn new(name: IconName, theme_path: Option<IconThemePath>) -> Self {
-        Self { name, theme_path }
-    }
-}
-
 /// Pixels an item supplied for its icon.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct IconImage {
