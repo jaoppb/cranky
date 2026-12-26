@@ -117,6 +117,7 @@ items = [
     { title = "v0.23.0", description = "Figma design surface and module redesign", state = "open" },
     { title = "v0.24.0", description = "Desktop notifications", state = "open" },
     { title = "v0.25.0", description = "Module and scripting polish", state = "open" },
+    { title = "v0.26.0", description = "Theme switch, Rusted machine and islands bars", state = "open" },
     { title = "Backlog", description = "Unscheduled work, not yet assigned to a release", state = "open" },
 ]
 
