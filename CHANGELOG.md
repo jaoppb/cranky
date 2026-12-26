@@ -23,6 +23,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Fixed
 
+- The bar answers the pointer again after the only one is unplugged and plugged back; before, hover and clicks did nothing until a restart (#705).
 - A bar with `visible = false` and no animation now shows on `cranky bar show` and `cranky bar toggle`; before, nothing appeared (#657).
 - Hiding a bar right after showing it no longer ends cranky with `layer_surface has never been configured` (#657).
 - `sys.bar` without `monitor` no longer does nothing when no output is known to be focused, or when the bar's `monitors` leave the focused output out: it acts on every output the bar is on. **On sway, where scripts that called it this way did nothing, they now act on every output; pass `monitor` for a single one** (#663).

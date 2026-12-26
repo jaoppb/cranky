@@ -16,6 +16,7 @@ mod floating_anchor_popup;
 mod floating_anchor_tooltip;
 mod input_region;
 mod manager;
+mod pointer_loss;
 mod popup_edges;
 mod show_floating;
 mod stacking;
