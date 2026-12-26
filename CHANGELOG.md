@@ -6,6 +6,14 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+### Added
+
+- `font-weight` works: `normal`, `bold`, `1` to `1000`, `bolder` and `lighter`, inherited and through `var()`; a family without the asked weight draws its nearest one (#603).
+
+### Changed
+
+- Text that a sheet already declares `font-weight` on changes its look, since the property was ignored before. In the built-in modules the calendar's title, weekdays and current day, the systray tooltip's title and the titles of the metrics popup and the media card and popup are now bold. If your own sheets declare it, check them (#603).
+
 ## [0.22.0] - 2026-12-25
 
 ### Added

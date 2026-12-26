@@ -58,7 +58,7 @@ Frames are approximations of what Cranky draws:
 
 - **Font:** Figma's server has Fira Code, not FiraCode Nerd Font Mono, so glyph widths can differ, and icons are vectors taken from the font.
 - **Layout:** taffy and Figma's auto layout do not treat flex and rounding alike.
-- **Weight:** Cranky draws every text in normal weight, whatever `font-weight` says, and the file follows.
+- **Weight:** a rebuild sets each text in the Fira Code style of the weight its sheet declares with `font-weight`, Regular where it declares none.
 
 **Keeping it in step:** whoever wrote a pull request that changes `base.css` or a golden image runs the [`figma-sync`](.agents/skills/figma-sync/SKILL.md) skill after the merge. If you cannot (you need edit access), say so in the pull request and the maintainer runs it.
 

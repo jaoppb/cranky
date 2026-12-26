@@ -5,6 +5,7 @@ mod cascade;
 mod cascade_order;
 mod cursor;
 mod embed_sizing;
+mod font_weight;
 mod grid_selectors;
 mod inheritance;
 mod layout_integration;

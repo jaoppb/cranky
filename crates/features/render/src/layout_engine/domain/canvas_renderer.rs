@@ -6,7 +6,7 @@ use super::slider_painter::{SliderTrack, render_slider};
 use crate::styling::domain::{ComputedStyle, DisplayMode, Orientation};
 use cranky_canvas::ports::canvas::Canvas;
 use cranky_canvas::ports::draw::{BorderStroke, ImagePlacement, RgbaImage, RoundedRect};
-use cranky_canvas::ports::text::{TextFont, TextPlacement, TextRun};
+use cranky_canvas::ports::text::{TextPlacement, TextRun};
 use cranky_config::domain::BorderRadius;
 use cranky_primitives::TextAlignment;
 use cranky_primitives::color::DrawingColor;
@@ -124,11 +124,7 @@ fn render_text(
         DrawingColor::Solid(cranky_primitives::color::Color::rgb(255, 255, 255))
     });
     canvas.draw_text(
-        TextRun::new(
-            text.as_str(),
-            TextFont::new(style.font_family(), style.font_size()),
-            text_color,
-        ),
+        TextRun::new(text.as_str(), style.text_font(), text_color),
         TextPlacement::new(text_origin(rect, style), text_alignment(rect, style)),
     );
 }
@@ -264,12 +260,15 @@ fn text_alignment(rect: &Rect, style: &ComputedStyle) -> TextAlignment {
 mod tests {
     use super::super::render_node::RenderNode;
     use super::super::style::BoxMargin;
+    use crate::styling::domain::StyleWeight;
     use crate::styling::domain::{
         ComputedStyle, DisplayMode, ObjectFit, Orientation, ProgressValue,
     };
     use crate::vdom::domain::{NodePath, SurfaceSpace, TextContent};
     use cranky_canvas::ports::canvas::{CanvasCall, RecordingCanvas};
-    use cranky_config::domain::{AxisMargins, BorderRadius, BorderSize, FontFamily, FontSize};
+    use cranky_config::domain::{
+        AxisMargins, BorderRadius, BorderSize, FontFamily, FontSize, FontWeight,
+    };
     use cranky_primitives::BinaryData;
     use cranky_primitives::color::{Color, DrawingColor};
     use cranky_primitives::geometry::{Position, Rect, Size};
@@ -627,6 +626,7 @@ mod tests {
         style.set_color(solid(10, 20, 30));
         style.set_font_family(FontFamily::new("Inter".to_string()));
         style.set_font_size(FontSize::new(13.0));
+        style.set_font_weight(StyleWeight::Absolute(FontWeight::BOLD));
         let mut canvas = RecordingCanvas::default();
         text_node(style).render_to_canvas(&mut canvas);
         assert_eq!(
@@ -635,6 +635,7 @@ mod tests {
                 text: "7".to_string(),
                 font_family: Some(FontFamily::new("Inter".to_string())),
                 font_size: Some(FontSize::new(13.0)),
+                font_weight: Some(FontWeight::BOLD),
                 color: solid(10, 20, 30),
                 position: Position::new(20, 30),
                 alignment: TextAlignment::new(TextAlign::Left, 30),

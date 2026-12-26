@@ -3,8 +3,10 @@
 //! The font a run of text is shaped in, as both the canvas and the measurer shape it, and a
 //! rasterized glyph placed on the canvas, tinted with the text's paint.
 use super::paint::get_family;
+use super::weight::face_weight;
 use crate::ports::text::{Font, TextFont};
-use cosmic_text::{Attrs, Buffer, FontSystem, Metrics, PhysicalGlyph, Shaping, SwashImage};
+use cosmic_text::{Attrs, Buffer, FontSystem, Metrics, PhysicalGlyph, Shaping, SwashImage, Weight};
+use cranky_config::domain::FontWeight;
 use cranky_primitives::geometry::{LogicalPx, Scale};
 use tiny_skia::{Paint, Pixmap, PixmapMut, PixmapPaint, Rect, Transform};
 
@@ -97,10 +99,11 @@ fn apply_glyph_mask(glyph_pixmap: &mut Pixmap, mask: &[u8]) {
     }
 }
 
-/// A font family and its size in physical pixels.
+/// A font family, its weight and its size in physical pixels.
 pub(super) struct ShapingFont<'font> {
     family: &'font str,
     physical_size: f32,
+    weight: Weight,
 }
 
 impl<'font> ShapingFont<'font> {
@@ -108,8 +111,10 @@ impl<'font> ShapingFont<'font> {
     pub(super) fn resolve(font: TextFont<'font>, default: &'font Font, scale: Scale) -> Self {
         let size = font.size().unwrap_or_else(|| default.size()).value();
         let family = font.family().unwrap_or_else(|| default.family()).as_str();
+        let weight = font.weight().unwrap_or(FontWeight::NORMAL);
         Self {
             family,
+            weight: Weight(weight.value()),
             physical_size: LogicalPx::new(size).apply_scale(scale).value(),
         }
     }
@@ -118,7 +123,9 @@ impl<'font> ShapingFont<'font> {
     pub(super) fn shape(&self, font_system: &mut FontSystem, text: &str) -> Buffer {
         let metrics = Metrics::new(self.physical_size, self.physical_size * 1.0);
         let mut buffer = Buffer::new(font_system, metrics);
-        let attrs = Attrs::new().family(get_family(self.family));
+        let family = get_family(self.family);
+        let weight = face_weight(font_system.db(), family, self.weight);
+        let attrs = Attrs::new().family(family).weight(weight);
 
         buffer.set_text(text, &attrs, Shaping::Advanced, None);
         buffer.shape_until_scroll(font_system, false);

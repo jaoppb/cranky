@@ -2,6 +2,7 @@
 //! unsets, and the resolution of the result for one element.
 
 use super::super::computed_style::ComputedStyle;
+use super::super::values::StyleWeight;
 use super::declared_length::DeclaredLength;
 use super::declared_lengths::DeclaredLengths;
 use super::declared_lengths_apply::FontSizeBases;
@@ -14,7 +15,7 @@ use cranky_primitives::color::DrawingColor;
 use cranky_primitives::cursor::CursorShape;
 use std::sync::Arc;
 
-/// The six properties this renderer treats as naturally inherited, each
+/// The seven properties this renderer treats as naturally inherited, each
 /// possibly carrying an explicit CSS-wide keyword instead of a normal
 /// value.
 ///
@@ -27,6 +28,7 @@ pub(crate) struct InheritableKeywords {
     pub(crate) accent_color: Option<CssWideKeyword>,
     pub(crate) font_family: Option<CssWideKeyword>,
     pub(crate) font_size: Option<CssWideKeyword>,
+    pub(crate) font_weight: Option<CssWideKeyword>,
     pub(crate) text_align: Option<CssWideKeyword>,
     pub(crate) cursor: Option<CssWideKeyword>,
 }
@@ -38,6 +40,7 @@ impl InheritableKeywords {
             || self.accent_color.is_some()
             || self.font_family.is_some()
             || self.font_size.is_some()
+            || self.font_weight.is_some()
             || self.text_align.is_some()
             || self.cursor.is_some()
     }
@@ -45,7 +48,7 @@ impl InheritableKeywords {
 
 /// The values one or more declarations set, before inheritance and `em`/`rem` are resolved.
 ///
-/// The six inheritable properties keep their CSS-wide keyword, and every length and grid line
+/// The seven inheritable properties keep their CSS-wide keyword, and every length and grid line
 /// end is kept on its own, so a later declaration overrides only what it names. Everything
 /// else is in `rest`; the lengths `rest` also carries are overwritten by `lengths`.
 #[derive(Debug, Clone, Default)]
@@ -55,6 +58,7 @@ pub(crate) struct Declarations {
     accent_color: Cascade<DrawingColor>,
     font_family: Cascade<Arc<str>>,
     font_size: Cascade<DeclaredLength>,
+    font_weight: Cascade<StyleWeight>,
     text_align: Cascade<TextAlign>,
     cursor: Cascade<CursorShape>,
     lengths: DeclaredLengths,
@@ -75,6 +79,7 @@ impl Declarations {
             accent_color: cascade_from(keywords.accent_color, computed.accent_color().cloned()),
             font_family: cascade_from(keywords.font_family, font_family),
             font_size: font_size_cascade(keywords.font_size, font_size_declared, &computed),
+            font_weight: cascade_from(keywords.font_weight, computed.font_weight),
             text_align: cascade_from(keywords.text_align, computed.text_align()),
             cursor: cascade_from(keywords.cursor, computed.cursor()),
             rest: computed,
@@ -98,6 +103,7 @@ impl Declarations {
         self.accent_color.override_with(&later.accent_color);
         self.font_family.override_with(&later.font_family);
         self.font_size.override_with(&later.font_size);
+        self.font_weight.override_with(&later.font_weight);
         self.text_align.override_with(&later.text_align);
         self.cursor.override_with(&later.cursor);
         self.lengths.merge_with(&later.lengths);
@@ -113,6 +119,7 @@ impl Declarations {
             "accent-color" => self.accent_color = Cascade::Inherit,
             "font-family" => self.font_family = Cascade::Inherit,
             "font-size" => self.font_size = Cascade::Inherit,
+            "font-weight" => self.font_weight = Cascade::Inherit,
             "text-align" => self.text_align = Cascade::Inherit,
             "cursor" => self.cursor = Cascade::Inherit,
             _ => self.unset_uninherited(property),
@@ -139,7 +146,7 @@ impl Declarations {
         computed
     }
 
-    /// Sets color, accent color, font family, text alignment and cursor on `computed`, each from the
+    /// Sets color, accent color, font family and weight, text alignment and cursor on `computed`, each from the
     /// cascade or else the parent's value.
     fn resolve_inheritable(&mut self, computed: &mut ComputedStyle, inherited: &InheritedStyle) {
         computed.color = resolve(std::mem::take(&mut self.color), inherited.color());
@@ -152,6 +159,7 @@ impl Declarations {
             inherited.font_family(),
         )
         .map(|family| FontFamily::new(family.to_string()));
+        computed.font_weight = resolve_font_weight(self.font_weight, inherited);
         computed.text_align = resolve(self.text_align, inherited.text_align().as_ref());
         computed.cursor = resolve(self.cursor, inherited.cursor().as_ref());
     }
@@ -183,6 +191,20 @@ fn resolve<T: Clone>(cascade: Cascade<T>, inherited: Option<&T>) -> Option<T> {
     match cascade {
         Cascade::Value(value) => Some(value),
         Cascade::NotDeclared | Cascade::Inherit => inherited.cloned(),
+        Cascade::Initial => None,
+    }
+}
+
+/// `font-weight` as a number: `bolder` and `lighter` are taken from the parent's weight (normal
+/// when no ancestor declares one), and `initial` leaves it undeclared, which is normal.
+fn resolve_font_weight(
+    cascade: Cascade<StyleWeight>,
+    inherited: &InheritedStyle,
+) -> Option<StyleWeight> {
+    let parent = inherited.font_weight();
+    match cascade {
+        Cascade::Value(declared) => Some(declared.against(parent)),
+        Cascade::NotDeclared | Cascade::Inherit => parent.map(StyleWeight::Absolute),
         Cascade::Initial => None,
     }
 }

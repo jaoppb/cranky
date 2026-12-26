@@ -6,6 +6,7 @@ mod measure;
 mod pixels;
 mod placement;
 mod text;
+mod weight;
 
 use crate::ports::draw::PaintTarget;
 use cranky_primitives::geometry::{Scale, Size};

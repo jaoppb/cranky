@@ -1,14 +1,18 @@
 //! Applies colours, backgrounds, opacity, fonts and `text-align`, and detects CSS-wide keywords
 //! on the inherited properties.
-use crate::styling::domain::{ComputedStyle, CssWideKeyword, InheritableKeywords, Opacity};
+use crate::styling::domain::{
+    ComputedStyle, CssWideKeyword, InheritableKeywords, Opacity, StyleWeight,
+};
 use core::ops::Deref;
-use cranky_config::domain::{FontFamily, FontSize};
+use cranky_config::domain::{FontFamily, FontSize, FontWeight};
 use cranky_primitives::TextAlign;
 use cranky_primitives::color::{Color, DrawingColor};
+use cranky_primitives::numeric::f32_to_u32;
 use lightningcss::properties::Property;
 use lightningcss::properties::background::Background;
 use lightningcss::properties::font::{
-    AbsoluteFontSize, FontFamily as LightningFontFamily, FontSize as LightningFontSize,
+    AbsoluteFontSize, AbsoluteFontWeight, FontFamily as LightningFontFamily,
+    FontSize as LightningFontSize, FontWeight as LightningFontWeight,
 };
 use lightningcss::properties::text::TextAlign as LightningTextAlign;
 use lightningcss::stylesheet::PrinterOptions;
@@ -23,6 +27,7 @@ pub(crate) fn apply_color_and_font(style: &mut ComputedStyle, prop: &Property<'_
         Property::FontFamily(families) => apply_font_family(style, families),
         Property::TextAlign(align) => apply_text_align(style, *align),
         Property::FontSize(size) => apply_font_size(style, size),
+        Property::FontWeight(weight) => apply_font_weight(style, weight),
         Property::Background(backgrounds) => apply_background(style, backgrounds),
         Property::Opacity(opacity) => apply_opacity(style, opacity),
         _ => return false,
@@ -70,6 +75,33 @@ pub(super) fn first_family_name(families: &[LightningFontFamily<'_>]) -> Option<
     keyword_of(&written)
         .is_none()
         .then(|| written.trim_matches('"').trim_matches('\'').to_string())
+}
+
+/// Sets `font-weight`; a number outside 1 to 1000 leaves it undeclared.
+fn apply_font_weight(style: &mut ComputedStyle, weight: &LightningFontWeight) {
+    let declared = match weight {
+        LightningFontWeight::Absolute(absolute) => {
+            absolute_weight(absolute).map(StyleWeight::Absolute)
+        }
+        LightningFontWeight::Bolder => Some(StyleWeight::Bolder),
+        LightningFontWeight::Lighter => Some(StyleWeight::Lighter),
+    };
+    if let Some(declared) = declared {
+        style.set_font_weight(declared);
+    }
+}
+
+fn absolute_weight(weight: &AbsoluteFontWeight) -> Option<FontWeight> {
+    match weight {
+        AbsoluteFontWeight::Normal => Some(FontWeight::NORMAL),
+        AbsoluteFontWeight::Bold => Some(FontWeight::BOLD),
+        AbsoluteFontWeight::Weight(number) if (1.0..=1000.0).contains(number) => {
+            u16::try_from(f32_to_u32(number.round()))
+                .ok()
+                .and_then(FontWeight::new)
+        }
+        AbsoluteFontWeight::Weight(_) => None,
+    }
 }
 
 /// Sets `text-align` when it is one of the keywords the painter honours.
@@ -149,7 +181,7 @@ pub(crate) fn apply_font_size(style: &mut ComputedStyle, size: &LightningFontSiz
 
 /// Scans a rule's raw declarations for a CSS-wide keyword.
 ///
-/// Looks for `inherit`, `initial`, or `unset` on any of the six properties
+/// Looks for `inherit`, `initial`, or `unset` on any of the seven properties
 /// this renderer inherits, and for `cursor: auto`, its initial value. A property that failed its normal value grammar
 /// falls back to `Property::Unparsed` (lightningcss's catch-all for exactly
 /// this case), which is where these keywords actually live.
@@ -172,6 +204,7 @@ pub(crate) fn detect_inheritable_keywords(props: &[Property<'_>]) -> Inheritable
             "accent-color" => found.accent_color = Some(keyword),
             "font-family" => found.font_family = Some(keyword),
             "font-size" => found.font_size = Some(keyword),
+            "font-weight" => found.font_weight = Some(keyword),
             "text-align" => found.text_align = Some(keyword),
             "cursor" => found.cursor = Some(keyword),
             _ => {}
