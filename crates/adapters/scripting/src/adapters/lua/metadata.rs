@@ -2,7 +2,7 @@ use super::convert::to_lua;
 use crate::adapters::shared::subscriptions::{
     SubscriptionSet, dbus_subscription_from, with_default_style,
 };
-use cranky_config::domain::{BarConfig, ModuleConfig};
+use cranky_config::domain::{BarConfig, ModuleConfig, Remarks};
 use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::SignalKind;
 use cranky_module_runtime::ports::ModuleInitError;
@@ -25,6 +25,11 @@ pub(super) fn setup_config_tables(
     let bar_names = bar_names_table(lua, full_config).map_err(|error| script_error(&error))?;
     config_table
         .set("bars", bar_names)
+        .map_err(|error| script_error(&error))?;
+
+    let shown = full_config.wording().remarks() == Remarks::Shown;
+    config_table
+        .set("remarks", shown)
         .map_err(|error| script_error(&error))?;
 
     let options_lua = to_lua(lua, config.options()).map_err(|error| {

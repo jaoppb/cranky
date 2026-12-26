@@ -9,8 +9,8 @@ mod list;
 mod prune;
 mod report;
 
-pub(in crate::app) use hook::process_crash_list;
 pub use hook::{crash_entries, install_crash_hook};
+pub(in crate::app) use hook::{follow_wording, process_crash_list};
 pub(in crate::app) use list::CrashList;
 pub use list::{CrashEntry, CrashOutcome};
 pub(in crate::app) use prune::prune_crash_reports;

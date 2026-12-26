@@ -4,6 +4,7 @@ use super::fixture::{ChannelEventLoop, hub_with_dp1, wired_event_loop};
 use super::lifecycle::make_test_rect_node;
 use crate::ports::LayoutEvent;
 use crate::test_support::RecordingModulePort;
+use cranky_config::domain::{Config, Remarks, Wording};
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::{
     ChildBounds, ModuleId, ModuleKey, ModuleName, ModuleOptions, ModuleSite, MonitorId,
@@ -118,6 +119,27 @@ fn only_this_modules_failed_children_become_placeholders() {
     event_loop.render_all_monitors(&mut Engines::new());
 
     assert_eq!(reported_children(&wiring.sent.layout_events), ["clock"]);
+}
+
+/// A failed child's reason is followed by a remark while the configuration shows them, and is the
+/// bare reason once it hides them.
+#[test]
+fn a_failed_childs_reason_carries_a_remark_only_while_remarks_are_shown() {
+    let (event_loop, wiring) =
+        wired_event_loop(RecordingModulePort::new(text(), vec![]), hub_with_dp1(1.0));
+    let errors = HashMap::from([failed_child(42, "calendar")]);
+    wiring.hub.module_errors_tx().send_replace(errors);
+    let reasons = || event_loop.child_errors().into_values().collect::<Vec<_>>();
+
+    assert_eq!(reasons(), ["failed. it was like that when I got here."]);
+
+    let hidden = Wording::default().with_remarks(Remarks::Hidden);
+    wiring
+        .hub
+        .config_tx()
+        .send_replace(Config::default().with_wording(hidden));
+
+    assert_eq!(reasons(), ["failed"]);
 }
 
 /// The monitor's scale sizes the buffer, the parent's bounds place it, and the width its

@@ -64,6 +64,11 @@ left = ["workspace"]
 center = ["clock"]
 right = ["metrics", "systray"]
 
+# Built-in texts say the fact and then a dry remark, as in "clock: not found. it was like that
+# when I got here." false leaves the fact alone. Applied without a restart.
+# [wording]
+# remarks = true
+
 # Which copy of a module script wins when it exists in several places (your modules/ folder, the
 # assets directory, the binary) and engines. "layer-first" (default) tries each place with both
 # engines before the next place; "engine-first" tries every place for prefer_engine ("lua" by

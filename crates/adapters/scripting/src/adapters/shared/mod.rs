@@ -15,3 +15,4 @@ pub(in crate::adapters) mod script_time;
 pub(in crate::adapters) mod signals;
 pub(in crate::adapters) mod subscriptions;
 pub(in crate::adapters) mod sys;
+pub(in crate::adapters) mod wording;

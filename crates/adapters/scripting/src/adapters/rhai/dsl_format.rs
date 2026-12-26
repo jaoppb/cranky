@@ -2,6 +2,7 @@
 use crate::adapters::shared::format::{self, FormatError, FormatValue};
 use crate::adapters::shared::level::level;
 use crate::adapters::shared::script_time::ScriptTime;
+use crate::adapters::shared::wording::{NOT_A_FACT, NOT_A_REMARK, ScriptWording};
 use rhai::{Dynamic, Engine, EvalAltResult};
 
 /// The `_ns` of the `sys.format` map, which tells its calls from those of any other map.
@@ -18,14 +19,20 @@ type TwoRules = fn(&FormatValue, &FormatValue) -> Result<String, FormatError>;
 
 /// Registers `bytes`, `number`, `pad`, `truncate`, `slug` and `time` for the `sys.format` map,
 /// which write a value as text by the rules both engines share (`time` writes the time `time`
-/// holds), and `level`, which picks the item of a list for a value.
-pub(super) fn register_rhai_format(engine: &mut Engine, time: &ScriptTime) {
+/// holds), `level`, which picks the item of a list for a value, and `remark`, which follows a fact
+/// with its remark when `wording` shows them.
+pub(super) fn register_rhai_format(
+    engine: &mut Engine,
+    time: &ScriptTime,
+    wording: &ScriptWording,
+) {
     register_one(engine, ("bytes", format::bytes));
     register_one(engine, ("slug", format::slug));
     register_two(engine, ("number", format::number));
     register_two(engine, ("pad", format::pad));
     register_truncate(engine);
     register_level(engine);
+    register_remark(engine, wording);
     let source = time.clone();
     engine.register_fn(
         "time",
@@ -103,6 +110,32 @@ fn item_at_level(value: &FormatValue, items: Dynamic) -> Result<Dynamic, Box<Eva
         .zip(index)
         .and_then(|(mut list, index)| (index < list.len()).then(|| list.swap_remove(index)));
     Ok(item.unwrap_or(Dynamic::UNIT))
+}
+
+/// Registers `remark`, following `wording`.
+fn register_remark(engine: &mut Engine, wording: &ScriptWording) {
+    let wording = wording.clone();
+    engine.register_fn(
+        "remark",
+        move |target: rhai::Map, fact: Dynamic, remarks: Dynamic| -> FormatResult {
+            check_namespace("remark", &target)?;
+            let fact = fact.into_string().map_err(|_| NOT_A_FACT)?;
+            let remarks = remark_list(remarks).ok_or(NOT_A_REMARK)?;
+            Ok(wording.say(&fact, &remarks))
+        },
+    );
+}
+
+/// The remarks `value` holds: one string, or an array of them.
+fn remark_list(value: Dynamic) -> Option<Vec<String>> {
+    if value.is_array() {
+        let list = value.into_array().ok()?;
+        return list
+            .into_iter()
+            .map(|item| item.into_string().ok())
+            .collect();
+    }
+    value.into_string().ok().map(|one| vec![one])
 }
 
 /// Fails unless `target` is the `sys.format` map rather than any other map.

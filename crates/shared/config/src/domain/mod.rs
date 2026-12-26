@@ -23,6 +23,7 @@ pub mod tests;
 #[cfg(test)]
 mod tests_resolve;
 pub mod types;
+pub mod wording;
 
 pub use animation::*;
 pub use bar::*;
@@ -41,3 +42,4 @@ pub use resolution::*;
 pub use stats::*;
 pub use style::*;
 pub use types::*;
+pub use wording::*;

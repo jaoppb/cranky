@@ -2,7 +2,7 @@ use super::api::RhaiScript;
 use crate::adapters::shared::subscriptions::{
     SubscriptionSet, dbus_subscription_from, with_default_style,
 };
-use cranky_config::domain::{BarConfig, ModuleConfig};
+use cranky_config::domain::{BarConfig, ModuleConfig, Remarks};
 use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::SignalKind;
 use cranky_module_runtime::ports::ModuleInitError;
@@ -17,6 +17,7 @@ pub(super) fn setup_config_maps(
     let root_map = root_config_map(full_config.bars().running());
     let bar_names = bar_names_array(full_config);
     let options_rhai = options_map(script, config)?;
+    let shown = full_config.wording().remarks() == Remarks::Shown;
 
     let scope = script.scope_mut();
     let mut config_map = scope.get_value::<rhai::Map>("config").unwrap_or_default();
@@ -24,6 +25,7 @@ pub(super) fn setup_config_maps(
     config_map.insert("options".into(), Dynamic::from(options_rhai));
     config_map.insert("root".into(), Dynamic::from(root_map));
     config_map.insert("bars".into(), Dynamic::from(bar_names));
+    config_map.insert("remarks".into(), Dynamic::from(shown));
 
     scope.set_value("config", config_map.clone());
 

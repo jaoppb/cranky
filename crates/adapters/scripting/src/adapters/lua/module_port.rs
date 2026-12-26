@@ -54,6 +54,7 @@ impl AnyModulePort for LuaModule {
         ctx: &InitContext<'_>,
     ) -> Result<(), ModuleInitError> {
         self.bar = ctx.bar().clone();
+        self.wording.set(ctx.config().wording());
         let (subs, dbus_subs, styles) = {
             let lua = self.locked_state();
             publish_bar(&lua, &self.name, ctx.bar());

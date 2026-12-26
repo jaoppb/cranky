@@ -46,6 +46,7 @@ pub enum ConfigAdapterError {
     },
 }
 
+use crate::domain::RemarkSeed;
 use crate::ports::FontValidatorPort;
 use notify::{Event, RecursiveMode, Watcher};
 use std::path::{Path, PathBuf};
@@ -245,13 +246,19 @@ fn resolve<V: FontValidatorPort>(
     content: &str,
     validator: &V,
 ) -> Result<Config, Vec<BarConfigError>> {
-    let loaded = dto.into_domain(validator);
+    let loaded = dto.into_domain(validator).map(roll_remarks);
     let mut errors = removed_keys::find(content);
     if errors.is_empty() {
         return loaded;
     }
     errors.extend(loaded.err().into_iter().flatten());
     Err(errors)
+}
+
+/// `config` picking its remarks with a new seed, one for each load.
+fn roll_remarks(config: Config) -> Config {
+    let wording = config.wording().with_seed(RemarkSeed::roll());
+    config.with_wording(wording)
 }
 
 /// Reads and parses the edited config file at `path`, logging why when it cannot; `None` when
@@ -275,6 +282,7 @@ fn read_updated_config<V: FontValidatorPort>(path: &Path, validator: &V) -> Opti
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::Remarks;
 
     struct MockValidator;
     impl FontValidatorPort for MockValidator {
@@ -293,6 +301,24 @@ mod tests {
         // Should fallback to include_str!
         let config = adapter.load_initial().unwrap();
         assert_eq!(config.bars().running().height().value(), 40); // config.toml height is 40
+    }
+
+    #[test]
+    fn the_wording_table_hides_remarks_and_each_load_rolls_a_seed() {
+        let adapter = ConfigAdapter::with_path(PathBuf::from("unused"), MockValidator);
+        let load = |content| adapter.load_from_str(content).unwrap().0.wording();
+
+        assert_eq!(load("").remarks(), Remarks::Shown);
+        assert_eq!(load("[wording]\n").remarks(), Remarks::Shown);
+        assert_eq!(
+            load("[wording]\nremarks = false\n").remarks(),
+            Remarks::Hidden
+        );
+        assert_ne!(load(""), load(""));
+        let (_, keys) = adapter
+            .load_from_str("[wording]\nremark = false\n")
+            .unwrap();
+        assert_eq!(keys.into_unknown(), ["wording.remark"]);
     }
 
     #[test]

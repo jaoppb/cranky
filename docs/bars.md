@@ -184,6 +184,8 @@ The command acts on a running bar, at once. A hidden bar unmaps and gives its sp
 
 **`config.bars`** is a read-only list (Lua) or array (Rhai) of the names of the configured `[bar.*]` tables, sorted, hidden bars and bars no output shows included; it is `["main"]` when none is configured. A module can check a bar name against it in `init`, before `signals.bars` has arrived.
 
+**`config.remarks`** is `true` while `[wording] remarks` is on. Write the fact and its remark with `sys.format.remark` rather than testing it, and never put in the remark anything the reader needs: with remarks off, the fact alone must say what happened and what to do.
+
 **`ui.action.bar(verb, name [, opts])`** is a click action; **`sys.bar(verb, name [, opts])`** does the same from code (a handler, a `refresh`). `verb` is `"show"`, `"hide"` or `"toggle"`. `opts.monitor` is an output name, a list of names or `"all"`; without it a click acts on the monitor clicked and `sys.bar` on the focused one. A name the config lacks shows up as an error of the module that sent it.
 
 ```lua
@@ -315,12 +317,13 @@ The `cursor` property overrides this. It takes every CSS keyword: `none` hides t
 | `sys.format.slug(text)` | `text` with every character outside `[A-Za-z0-9_-]` replaced by one `-`: `slug("special:magic")` is `"special-magic"`. |
 | `sys.format.time(pattern)` | The time of the latest `signals.time` (the system's time before the first one) as the C `strftime` conversions `pattern` names, in the C locale; see below. |
 | `sys.format.level(value, items)` | The item of the list `items` that stands for `value` on a 0 to 100 scale, whatever the item's type: with `n` items, the one at position `floor(value * n / 100)` counted from 0, the last one at 100. `value` is clamped to `0..=100` and `NaN` reads as 0; an empty list gives `nil` / `()`. `level(34, {"low", "mid", "high"})` is `"mid"`. |
+| `sys.format.remark(fact, remark)` | `fact` followed by a dry remark while `[wording] remarks` is on, else `fact` unchanged; `remark` is a string or a list of strings, of which one is picked at each start and config reload, the same on every monitor. A `.` is added to a `fact` that ends in none of `.`, `!` and `?`: `remark("battery 12%.", "you knew.")` is `"battery 12%. you knew."`. |
 
 `number` rounds as C's `printf("%.Nf")` does: the exact binary value is rounded and an exact tie goes to the even digit, so `number(0.25, 1)` is `"0.2"`, `number(2.5, 0)` is `"2"` and `number(62.5, 0)` is `"62"`. `NaN` and the infinities print as `NaN`, `inf` and `-inf`.
 
 `sys.format.time(pattern)` writes the conversions of C's `strftime` that `pattern` names, with the same result in Lua and Rhai: `%a %A %b %B %c %C %d %D %e %F %g %G %h %H %I %j %k %l %m %M %n %p %P %r %R %s %S %t %T %u %U %V %w %W %x %X %y %Y %z %Z %%`, and the flags `-` (no padding), `_` (spaces), `0` (zeros) and `^` (upper case) after the `%`. Text that is not a conversion is kept as written. The built-in `clock` module's `format` and `vertical_format` options go through it.
 
-In Rhai a script function named `bytes`, `number`, `pad`, `truncate`, `slug`, `time` or `level` with the same number of parameters is called instead of the one on `sys.format`: do not give a helper one of those names. A helper function cannot see `sys`, so pass it in from the callback (`fn price(sys, value) { sys.format.number(value, 2) }`).
+In Rhai a script function named `bytes`, `number`, `pad`, `truncate`, `slug`, `time`, `level` or `remark` with the same number of parameters is called instead of the one on `sys.format`: do not give a helper one of those names. A helper function cannot see `sys`, so pass it in from the callback (`fn price(sys, value) { sys.format.number(value, 2) }`).
 
 **`sys.popup.toggle(monitor)`, `close(monitor)`, `is_open(monitor)` and `any_open()`** keep which monitors a module shows its popup on, the same in Lua and Rhai. `monitor` is `ctx.monitor` of a callback or the monitor `render` receives; `nil` / `()` does nothing and reads as closed, and any other value is an error. The state is per module and keyed by monitor, and Cranky closes it when the popup is dismissed, before it calls `on_popup_dismiss`, so that callback is only needed for something else the script does on a dismissal. In Rhai, do not name a script function `toggle`, `close`, `is_open` or `any_open`: a call on `sys.popup` would reach it instead.
 

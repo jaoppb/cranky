@@ -23,6 +23,17 @@ Every script defines the four functions the runtime calls, `init()`, `metadata()
 | `brightness` | `step`: percent per step, above 0 and at most 100 (`5`), checked at `init`; `show_percentage` (`true`) | `brightness` | `toggle_popup`, `on_popup_dismiss`, `step_up`, `step_down`, `scrolled`, `popup_up`, `popup_down`, `popup_slider` |
 | `volume` | `device`: `"sink"` (output) or `"source"` (input) (`"sink"`); `step`: percent per step, from 1 to 100 (`5`); `show_percentage` (`true`); all checked at `init` (a bad one keeps its default and logs a warning) | `audio` | `toggle_device_mute`, `step_up`, `step_down`, `scrolled` |
 
+## Wording
+
+Built-in texts say the fact and, at most, one dry remark. `[wording] remarks = false` in `config.toml` leaves the fact alone; it is on by default, applies to every bar and needs no restart. A script writes such a text with `sys.format.remark` (see [`bars.md`](bars.md)).
+
+Outside the module scripts the switch covers:
+
+- the error drawn in place of a module that failed;
+- on the command line, a failed command, a `config check` with no problem, a `config migrate` with nothing to do, and the line naming a crash report.
+
+On the command line the remark is a line of its own on stderr, written only when stderr is a terminal and never with `--json`, so output a program reads does not change. The logs have no remarks.
+
 ## Notes
 
 - **`calendar`**: `week_numbers = true` adds a column of ISO 8601 week numbers, each the week of its row's Thursday, whatever `first_day_of_week` is. `size = "full"` gives larger cells and type and a `Today` button that goes back to the current month, as a click on the title does in both sizes. String values ignore case. `[modules.calendar]` applies to every embed of the calendar, the clock popup's included.

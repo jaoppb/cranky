@@ -13,6 +13,7 @@ mod verify;
 mod write;
 
 use super::Cli;
+use super::aside::NOTHING_TO_MIGRATE;
 use super::eject::Overwrite;
 use cranky_env::domain::AppEnvironment;
 pub(in crate::app) use error::MigrateError;
@@ -35,9 +36,15 @@ pub(in crate::app) enum Migrate {
 pub(in crate::app) struct Outcome {
     stdout: String,
     stderr: Vec<String>,
+    remarks: &'static [&'static str],
 }
 
 impl Outcome {
+    /// The remarks that may follow the notes; none unless there was nothing to migrate.
+    pub(in crate::app) const fn remarks(&self) -> &'static [&'static str] {
+        self.remarks
+    }
+
     /// What goes to stdout.
     pub(in crate::app) fn stdout(&self) -> &str {
         &self.stdout
@@ -78,6 +85,7 @@ pub(super) fn run(
         Migrate::Print => Ok(Outcome {
             stdout: migration.text().to_owned(),
             stderr: migration.notes().to_vec(),
+            remarks: &[],
         }),
         Migrate::Write(overwrite) => {
             let replacement = write::Replacement::new(config.path(), &original, migration.text());
@@ -86,6 +94,7 @@ pub(super) fn run(
             Ok(Outcome {
                 stdout: String::new(),
                 stderr,
+                remarks: &[],
             })
         }
     }
@@ -101,6 +110,7 @@ fn unchanged(migrate: Migrate, original: String, note: String) -> Outcome {
     Outcome {
         stdout,
         stderr: vec![note],
+        remarks: &NOTHING_TO_MIGRATE,
     }
 }
 

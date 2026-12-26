@@ -28,6 +28,7 @@ impl AnyModulePort for RhaiModule {
         ctx: &InitContext<'_>,
     ) -> Result<(), ModuleInitError> {
         self.bar = ctx.bar().clone();
+        self.wording.set(ctx.config().wording());
         let (subs, dbus_subs, styles) = {
             let (mut scope, engine) = self.locked_state();
             set_bar(&mut scope, ctx.bar());
