@@ -7,7 +7,7 @@ arch=('x86_64')
 url="https://github.com/jaoppb/cranky"
 license=('MIT')
 depends=('glibc' 'libgcc' 'libxkbcommon' 'fontconfig' 'dbus'
-         'ttf-firacode-nerd')
+         'ttf-martian-mono-nerd')
 optdepends=('uwsm: for systemd session management'
             'pulse-native-provider: volume state for the audio signal')
 provides=("cranky=${pkgver}")

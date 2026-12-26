@@ -1,5 +1,6 @@
 //! Which face of a family a weight picks, and that text is measured in the weight it is drawn
 //! in.
+use super::super::PINNED_FONT_FAMILY;
 use super::super::canvas::FontCache;
 use super::super::measurer::CosmicTextMeasurer;
 use super::super::weight::face_weight;
@@ -95,10 +96,11 @@ fn test_bold_is_measured_and_drawn_wider_alike() {
 
 #[test]
 fn test_a_weight_picks_the_nearest_face_of_the_family() {
-    let fira = database("CRANKY_GOLDEN_FONT_DIR");
-    let family = Family::Name("FiraCode Nerd Font Mono");
-    for (asked, face) in [(100, 300), (400, 400), (500, 500), (600, 600), (900, 700)] {
-        assert_eq!(picked(&fira, family, asked), face, "{asked}");
+    let pinned = database("CRANKY_GOLDEN_FONT_DIR");
+    let family = Family::Name(PINNED_FONT_FAMILY);
+    // The Nerd Font package has no ExtraBold: 800 draws as Bold.
+    for (asked, face) in [(100, 400), (400, 400), (500, 500), (600, 700), (800, 700)] {
+        assert_eq!(picked(&pinned, family, asked), face, "{asked}");
     }
 }
 

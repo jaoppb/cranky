@@ -15,7 +15,7 @@ const BASE: &str = include_str!(concat!(
     "/../../../assets/styles/base.css"
 ));
 
-const DEFAULT: &str = "FiraCode Nerd Font Mono";
+const DEFAULT: &str = "MartianMono Nerd Font Mono";
 
 fn selectors(class: &str) -> ElementSelectors {
     ElementSelectors::new(

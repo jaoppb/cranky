@@ -84,8 +84,8 @@ Run from the repository root, on the merged `main`, inside the devShell for `jus
 - **New frames** land to the right of their section's content; move them where they read best.
 - **A new kind of token value** makes `tokens.py` fail on purpose: teach it, and `sync_tokens.js`,
   the new type.
-- **A new icon** in a rebuild: `scripts/glyphs.py` writes it as a vector (the MCP has Fira Code, not
-  FiraCode Nerd Font Mono).
+- **A new icon** in a rebuild: `scripts/glyphs.py` writes it as a vector (the MCP has Martian Mono, not
+  MartianMono Nerd Font Mono).
 
 ## How the file is laid out
 
@@ -93,6 +93,7 @@ Run from the repository root, on the merged `main`, inside the devShell for `jus
 module with its references above and its editable rebuild below. Rebuilds are components made of
 the atoms, molecules, variables and each other.
 
-A rebuild approximates what Cranky draws: Fira Code stands in for the Nerd Font, icons are vectors,
-and taffy and Figma's auto layout round differently. A text takes the Fira Code style of the
-weight its sheet declares with `font-weight`, Regular where it declares none.
+A rebuild approximates what Cranky draws: Martian Mono stands in for the Nerd Font, icons are vectors,
+and taffy and Figma's auto layout round differently. A text takes the Martian Mono style of the
+weight its sheet declares with `font-weight`, Regular where it declares none. Rebuilds made while
+FiraCode was the default are still in Fira Code.

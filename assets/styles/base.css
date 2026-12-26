@@ -21,7 +21,7 @@
     --surface-button: #313244;
     --surface-active: #3b4261;
     --focus-ring: linear-gradient(45deg, var(--accent), var(--accent-alt));
-    --font-family: "FiraCode Nerd Font Mono";
+    --font-family: "MartianMono Nerd Font Mono";
 
     /* Spacing: `gap`, `padding` and `margin`. */
     --space-1: 4px;

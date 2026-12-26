@@ -185,7 +185,7 @@ local function network_rows(s)
 	end
 	local rows = { title("Network") }
 	for _, interface in ipairs(s.interfaces) do
-		local text = "▼" .. sys.format.bytes(interface.rx) .. "/s ▲" .. sys.format.bytes(interface.tx) .. "/s"
+		local text = "" .. sys.format.bytes(interface.rx) .. "/s " .. sys.format.bytes(interface.tx) .. "/s"
 		table.insert(rows, pair_row(interface.name, text))
 	end
 	return rows

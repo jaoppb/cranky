@@ -124,7 +124,7 @@
           CRANKY_DEVSHELL = "1";
           # The one font the tests that draw text may use, pinned by flake.lock
           # like every tool here, so their output is the same on every machine.
-          CRANKY_GOLDEN_FONT_DIR = "${pkgs.nerd-fonts.fira-code}/share/fonts/truetype/NerdFonts/FiraCode";
+          CRANKY_GOLDEN_FONT_DIR = "${pkgs.nerd-fonts.martian-mono}/share/fonts/truetype/NerdFonts/MartianMono";
           # A proportional font, whose bold is wider than its normal weight,
           # for the tests of `font-weight`.
           CRANKY_PROPORTIONAL_FONT_DIR = "${pkgs.dejavu_fonts}/share/fonts/truetype";

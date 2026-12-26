@@ -155,9 +155,9 @@ fn get_readings(sys, s, cfg) {
     if "network" in s.config && is_enabled("network", s.config.network, cfg) {
         // In a vertical bar an arrow beside a reading would not fit, so each takes a line.
         let lines = if s.vertical {
-            ["▼", compact_bytes(sys, s.net_rx), "▲", compact_bytes(sys, s.net_tx)]
+            ["", compact_bytes(sys, s.net_rx), "", compact_bytes(sys, s.net_tx)]
         } else {
-            ["▼" + sys.format.bytes(s.net_rx) + "/s ▲" + sys.format.bytes(s.net_tx) + "/s"]
+            ["" + sys.format.bytes(s.net_rx) + "/s " + sys.format.bytes(s.net_tx) + "/s"]
         };
         readings.push(#{ type: "text", label: "NET", lines: lines });
     }

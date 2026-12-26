@@ -149,10 +149,10 @@ local function get_readings()
 	end
 
 	if state.config.network and is_enabled("network", state.config.network) then
-		local lines = { "▼" .. sys.format.bytes(state.net_rx) .. "/s ▲" .. sys.format.bytes(state.net_tx) .. "/s" }
+		local lines = { "" .. sys.format.bytes(state.net_rx) .. "/s " .. sys.format.bytes(state.net_tx) .. "/s" }
 		if bar.orientation == "vertical" then
 			-- An arrow beside a reading would not fit, so each takes a line of its own.
-			lines = { "▼", compact_bytes(state.net_rx), "▲", compact_bytes(state.net_tx) }
+			lines = { "", compact_bytes(state.net_rx), "", compact_bytes(state.net_tx) }
 		end
 		table.insert(readings, { type = "text", label = "NET", lines = lines })
 	end

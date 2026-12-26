@@ -196,7 +196,7 @@ fn network_rows(ui, sys, s) {
     if s.interfaces.len() == 0 { return []; }
     let rows = [title(ui, "Network")];
     for interface in s.interfaces {
-        let text = "▼" + sys.format.bytes(interface.rx) + "/s ▲" + sys.format.bytes(interface.tx) + "/s";
+        let text = "" + sys.format.bytes(interface.rx) + "/s " + sys.format.bytes(interface.tx) + "/s";
         rows.push(pair_row(ui, interface.name, text, "value"));
     }
     rows
