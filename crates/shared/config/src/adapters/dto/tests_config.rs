@@ -147,6 +147,22 @@ fn config_dto_refuses_a_stats_interval_out_of_bounds() {
 }
 
 #[test]
+fn config_dto_carries_the_notifications_table_into_the_domain() {
+    let config = parse_config("[notifications]\nenabled = true\ntimeout_ms = 8000").unwrap();
+    let notifications = config.notifications();
+    assert_eq!(notifications.enabled(), crate::domain::Reception::Enabled);
+    assert_eq!(notifications.timeout_ms().millis(), 8000);
+}
+
+#[test]
+fn an_absent_or_off_notifications_table_gives_the_same_configuration() {
+    let absent = parse_config("").unwrap();
+    for off in ["[notifications]", "[notifications]\nenabled = false"] {
+        assert_eq!(parse_config(off).unwrap(), absent, "{off}");
+    }
+}
+
+#[test]
 fn config_dto_carries_the_rendering_table_into_the_domain() {
     let timebased = FULL_CONFIG.replace(
         "mode = \"immediate\"\n    fps_limit = 30",
