@@ -2,6 +2,7 @@
 //! the re-execution of this binary inside them.
 
 pub mod bus;
+pub mod pause;
 pub mod sway;
 
 use crate::CHILD_CASE;
@@ -15,6 +16,9 @@ use tokio::process::Command;
 
 /// Start of the name of every sandbox runtime directory.
 const DIR_PREFIX: &str = "cranky-integration-";
+
+/// Set on each case to the process id of the sandbox's sway.
+const SWAY_PID: &str = "CRANKY_INTEGRATION_SWAY_PID";
 
 /// Variables that would lead a process to the developer's own session.
 const SESSION_VARIABLES: [&str; 7] = [
@@ -82,22 +86,35 @@ impl Sandbox {
             .as_ref()
             .map_or_else(|| self.bus.address(), Bus::address);
         let outcome = self.run_child(name, session).await;
+        // A case stops sway to order events; one that was killed could not resume it.
+        if let Some(pid) = self.sway.pid() {
+            pause::signal("CONT", pid)?;
+        }
         if let Some(bus) = denying.as_mut() {
             bus.stop().await;
         }
         outcome
     }
 
+    /// What leads a case to the sandbox's sway, which runs as process `pid`.
+    fn compositor(&self, pid: u32) -> [(&'static str, String); 3] {
+        [
+            ("WAYLAND_DISPLAY", self.sway.wayland_display().to_string()),
+            ("SWAYSOCK", self.sway.ipc_socket().to_string()),
+            (SWAY_PID, pid.to_string()),
+        ]
+    }
+
     /// Runs the child process of case `name` on the session bus at `session`.
     async fn run_child(&self, name: &str, session: &str) -> Outcome {
         let binary = std::env::current_exe().context("locate this test binary")?;
+        let sway = self.sway.pid().context("sway has exited")?;
         let output = without_session(Command::new(binary))
             .env(CHILD_CASE, name)
             .env("XDG_RUNTIME_DIR", self.dir.path())
             .env("DBUS_SESSION_BUS_ADDRESS", session)
             .env("DBUS_SYSTEM_BUS_ADDRESS", self.system_bus_address(name))
-            .env("WAYLAND_DISPLAY", self.sway.wayland_display())
-            .env("SWAYSOCK", self.sway.ipc_socket())
+            .envs(self.compositor(sway))
             .stdin(Stdio::null())
             .kill_on_drop(true)
             .output()

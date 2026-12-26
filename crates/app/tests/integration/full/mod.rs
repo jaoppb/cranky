@@ -12,6 +12,7 @@ mod drawer;
 mod instance;
 mod other_bars;
 mod quick_actions;
+mod show_hide;
 mod shutdown;
 mod stats;
 
@@ -56,6 +57,7 @@ pub(crate) fn cases() -> Vec<Case> {
     cases.extend(cursor::cases());
     cases.extend(other_bars::cases());
     cases.extend(quick_actions::cases());
+    cases.extend(show_hide::cases());
     cases.extend(instance::cases());
     cases.extend(shutdown::cases());
     cases.extend(stats::cases());
