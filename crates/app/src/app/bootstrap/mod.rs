@@ -11,7 +11,8 @@ mod tracing_setup;
 mod watchers;
 
 use crate::app::cli::{
-    Cli, Command, Eject, Format, Inspect, Migrate, Report, render_instances, render_stats,
+    Cli, Command, Eject, FAILED, Format, Inspect, Migrate, Report, VALID, render_instances,
+    render_stats,
 };
 use crate::app::state::CrankyApp;
 use crate::app::stats_recorder::{self, RecorderHandle};
@@ -310,6 +311,13 @@ fn log_failure_report(report: &str) {
     error!("Cranky failed: {report}");
 }
 
+/// The line, if any, that follows the report of a failed [`run`] on stderr: a dry remark for a
+/// person at a terminal, unless the configuration turns remarks off.
+#[must_use]
+pub fn failure_aside() -> String {
+    Cli::from_process().aside(&FAILED)
+}
+
 /// Prints what `inspect` reports to stdout; no runtime, no tracing, no Wayland.
 ///
 /// # Errors
@@ -349,7 +357,8 @@ fn run_migrate(cli: &Cli, migrate: Migrate) -> Result<(), BootError> {
     let env_adapter = cranky_env::adapters::OsEnvironmentAdapter;
     let outcome = cli.migrate(env_adapter.read_environment()?, migrate)?;
     print_output(outcome.stdout())?;
-    print_notes(&outcome.stderr())
+    print_notes(&outcome.stderr())?;
+    print_notes(&cli.aside(outcome.remarks()))
 }
 
 /// Checks the setup and prints what is wrong, or `ok`; no runtime, no tracing, no Wayland.
@@ -362,7 +371,8 @@ fn run_check(cli: &Cli, format: Format) -> Result<(), BootError> {
     let env_adapter = cranky_env::adapters::OsEnvironmentAdapter;
     let report = cli.check(env_adapter.read_environment()?)?;
     print_output(&report.render(format))?;
-    check_result(&report)
+    check_result(&report)?;
+    print_notes(&cli.aside(&VALID))
 }
 
 /// `Ok` for a valid setup, [`BootError::Check`] for one with problems, which is what makes the
@@ -427,6 +437,7 @@ fn load_config(
     let font_validator = CosmicFontValidatorAdapter::new();
     let config_adapter = ConfigAdapter::new(font_validator, app_env);
     let initial_config = config_adapter.load_initial()?;
+    crate::app::crash::follow_wording(initial_config.wording().remarks());
 
     let hub = Arc::new(SignalHub::new(initial_config));
     Ok((config_adapter, hub))

@@ -801,6 +801,7 @@ impl<
 
     fn handle_config_changed(&mut self, new_config: Config) {
         log_config_reloading();
+        crate::app::crash::follow_wording(new_config.wording().remarks());
         self.read_model.set_config(new_config);
         self.reconcile_bar_states();
         self.read_model.module_sizes_mut().clear();

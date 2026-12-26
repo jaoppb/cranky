@@ -24,6 +24,10 @@ struct RenderPass<'a, E> {
     layout_engines: &'a mut HashMap<MonitorId, E>,
 }
 
+/// The remarks that may follow the reason a child module failed.
+const FAILED_MODULE_REMARKS: [&str; 2] =
+    ["it was like that when I got here.", "do not look at me."];
+
 /// The engines that lay out popup, panel and tooltip content, new for each render.
 fn floating_engines<E: LayoutEnginePort + Default>() -> [E; 3] {
     [E::default(), E::default(), E::default()]
@@ -83,15 +87,19 @@ impl<
     }
 
     /// The reasons this module's own children failed to spawn, by child.
-    fn child_errors(&self) -> HashMap<ModuleKey, String> {
+    pub(super) fn child_errors(&self) -> HashMap<ModuleKey, String> {
         let self_id = self.ctx.id();
+        let wording = self.ctx.hub().config_rx().borrow().wording();
         self.ctx
             .hub()
             .module_errors_rx()
             .borrow()
             .iter()
             .filter(|(site, _)| site.parent() == Some(self_id))
-            .map(|(site, reason)| (site.key().clone(), reason.clone()))
+            .map(|(site, reason)| {
+                let reason = wording.say(reason, &FAILED_MODULE_REMARKS);
+                (site.key().clone(), reason)
+            })
             .collect()
     }
 

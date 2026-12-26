@@ -5,14 +5,25 @@
 
 use super::list::{CrashEntry, CrashList, CrashOutcome, LIMIT_REACHED};
 use super::report::{CrashReport, ReportName, write_crash_report};
+use crate::app::cli::{Reader, line};
+use cranky_config::domain::{Remarks, Wording};
 use cranky_module_runtime::domain::{CurrentModule, current_module};
 use std::io::Write as _;
 use std::panic::PanicHookInfo;
 use std::path::PathBuf;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The state directory the hook writes into, set once; `None` inside when it could not be made.
 static DIRECTORY: OnceLock<Option<PathBuf>> = OnceLock::new();
+
+/// Whether the configuration turned remarks off, which the hook reads without a lock.
+static HIDDEN: AtomicBool = AtomicBool::new(false);
+
+/// The remark that may follow the path of a written report.
+const WRITTEN: [&str; 1] = ["I kept notes."];
+/// The remark that may follow why no report was written.
+const NOT_WRITTEN: [&str; 1] = ["not even notes."];
 
 /// What the hook did, for the run of this process.
 static LIST: CrashList = CrashList::new();
@@ -33,6 +44,11 @@ pub fn install_crash_hook(directory: Option<PathBuf>) {
         previous(info);
         report_panic(info);
     }));
+}
+
+/// Has the hook's lines carry their remarks or not, as the configuration says now.
+pub(in crate::app) fn follow_wording(remarks: Remarks) {
+    HIDDEN.store(remarks == Remarks::Hidden, Ordering::Relaxed);
 }
 
 /// The panics the hook handled, oldest first, that nobody has taken yet.
@@ -106,15 +122,53 @@ fn message_of(info: &PanicHookInfo<'_>) -> String {
         .to_owned()
 }
 
-/// Prints the one line this hook adds to stderr, ignoring a failed write.
+/// Prints what this hook adds to stderr, ignoring a failed write.
 fn say(outcome: &CrashOutcome) {
-    let mut stderr = std::io::stderr();
-    let _ = match outcome {
-        CrashOutcome::Written(path) => {
-            writeln!(stderr, "cranky: crash report written to {}", path.display())
-        }
-        CrashOutcome::NotWritten(reason) => {
-            writeln!(stderr, "cranky: no crash report written: {reason}")
-        }
+    let remarks = if HIDDEN.load(Ordering::Relaxed) {
+        Remarks::Hidden
+    } else {
+        Remarks::Shown
     };
+    let wording = Wording::default().with_remarks(remarks);
+    let text = said(outcome, wording, Reader::of_stderr(None));
+    let _ = std::io::stderr().write_all(text.as_bytes());
+}
+
+/// What became of the report, as `reader` gets it under `wording`.
+fn said(outcome: &CrashOutcome, wording: Wording, reader: Reader) -> String {
+    let (fact, remarks) = match outcome {
+        CrashOutcome::Written(path) => (
+            format!("cranky: crash report written to {}\n", path.display()),
+            WRITTEN,
+        ),
+        CrashOutcome::NotWritten(reason) => (
+            format!("cranky: no crash report written: {reason}\n"),
+            NOT_WRITTEN,
+        ),
+    };
+    fact + line(wording, reader, &remarks).as_str()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_person_gets_the_remark_of_the_outcome_and_a_program_only_the_fact() {
+        let written = CrashOutcome::Written(PathBuf::from("/tmp/crash-1.txt"));
+        let failed = CrashOutcome::NotWritten("limit of 5 reached".to_owned());
+        let wording = Wording::default();
+        assert_eq!(
+            said(&written, wording, Reader::Person),
+            "cranky: crash report written to /tmp/crash-1.txt\nI kept notes.\n"
+        );
+        assert_eq!(
+            said(&failed, wording, Reader::Person),
+            "cranky: no crash report written: limit of 5 reached\nnot even notes.\n"
+        );
+        assert_eq!(
+            said(&failed, wording, Reader::Program),
+            "cranky: no crash report written: limit of 5 reached\n"
+        );
+    }
 }

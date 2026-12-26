@@ -4,6 +4,7 @@
 //! errors, so the parser is built with clap's builder API. Clap types stay in this module; the
 //! rest of the app sees plain paths and names through [`AppEnvironment`].
 
+pub(in crate::app) use aside::{FAILED, Reader, VALID, line};
 use bar::{BAR, bar_command, bar_group};
 pub(in crate::app) use check::Report;
 use clap::builder::{OsStringValueParser, TypedValueParser};
@@ -30,6 +31,7 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use thiserror::Error;
 
+mod aside;
 mod bar;
 mod check;
 mod eject;

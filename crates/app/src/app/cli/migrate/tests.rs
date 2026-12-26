@@ -115,6 +115,7 @@ fn test_a_removed_vertical_alignment_is_noted_on_stderr() {
     let outcome = migrate(&path, &[]).unwrap();
 
     assert!(outcome.stderr().contains("`vertical_alignment` of [root]"));
+    assert_eq!(outcome.remarks(), <&[&str]>::default());
 }
 
 #[test]
@@ -179,6 +180,10 @@ fn test_a_config_without_root_is_left_alone_and_says_so() {
     assert!(printed.stderr().contains("nothing to migrate"));
     assert_eq!(kept.stdout(), "");
     assert!(kept.stderr().contains("nothing to migrate"));
+    assert_eq!(
+        (printed.remarks(), kept.remarks()),
+        (&["a rare day off."][..], &["a rare day off."][..])
+    );
     assert_eq!(read(&path), text);
     assert!(!backup_of(&path).exists(), "no backup for nothing to do");
 }

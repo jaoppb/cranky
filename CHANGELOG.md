@@ -13,6 +13,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 - `ui.image` loads SVG, from a file, an `https://` URL or the new `embedded:<name>` source. An SVG loads nothing outside itself and its text uses the system fonts (#469).
 - `ui.image({ src = "embedded:<name>" })` names a built-in image or a file of that name in the `images/` folder of the config directory, which wins and is reloaded when it changes (#469).
 - `cranky image list` and `cranky image eject` show and copy the images `embedded:` names (#469).
+- A switch for dry remarks: `[wording] remarks` (on by default) has built-in texts say the fact and then a remark, or the fact alone. It covers the error drawn for a failed module and, at a terminal, the command line's errors, `config check`, `config migrate` and the crash report line. Scripts follow it with `sys.format.remark(fact, remark)` and `config.remarks`, in Lua and Rhai; in Rhai, a script function called `remark` with two parameters now hides the built-in one (#626).
 
 ### Changed
 
