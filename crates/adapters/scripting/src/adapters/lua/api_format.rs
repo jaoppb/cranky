@@ -2,6 +2,7 @@
 use crate::adapters::shared::format::{self, FormatError, FormatValue};
 use crate::adapters::shared::level::level;
 use crate::adapters::shared::script_time::ScriptTime;
+use crate::adapters::shared::wording::{NOT_A_FACT, NOT_A_REMARK, ScriptWording};
 use mlua::Lua;
 
 /// A rule that writes one value as text.
@@ -12,12 +13,17 @@ type TwoRules = fn(&FormatValue, &FormatValue) -> Result<String, FormatError>;
 
 /// Adds `sys.format.bytes`, `number`, `pad`, `truncate`, `slug` and `time`, which write a value
 /// as text by the rules both engines share (`time` writes the time `time` holds), and `level`,
-/// which picks the item of a list for a value.
+/// which picks the item of a list for a value, and `remark`, which follows a fact with its remark
+/// when `wording` shows them.
 ///
 /// # Errors
 ///
 /// Returns `mlua::Error` if the `sys` table is missing or a function cannot be set.
-pub(super) fn register_sys_format(lua: &Lua, time: &ScriptTime) -> mlua::Result<()> {
+pub(super) fn register_sys_format(
+    lua: &Lua,
+    time: &ScriptTime,
+    wording: &ScriptWording,
+) -> mlua::Result<()> {
     let table = lua.create_table()?;
     set_one(&table, lua, ("bytes", format::bytes))?;
     set_one(&table, lua, ("slug", format::slug))?;
@@ -26,6 +32,7 @@ pub(super) fn register_sys_format(lua: &Lua, time: &ScriptTime) -> mlua::Result<
     set_truncate(&table, lua)?;
     set_level(&table, lua)?;
     set_time(&table, lua, time)?;
+    set_remark(&table, lua, wording)?;
     lua.globals()
         .get::<mlua::Table>("sys")?
         .set("format", table)
@@ -94,6 +101,36 @@ fn set_time(table: &mlua::Table, lua: &Lua, time: &ScriptTime) -> mlua::Result<(
             format::time(&source, &format_value(&pattern)).map_err(|error| raised(&error))
         })?,
     )
+}
+
+/// Sets `remark` on `table`, following `wording`.
+fn set_remark(table: &mlua::Table, lua: &Lua, wording: &ScriptWording) -> mlua::Result<()> {
+    let wording = wording.clone();
+    table.set(
+        "remark",
+        lua.create_function(move |_, (fact, remarks): (mlua::Value, mlua::Value)| {
+            let fact = text(&fact).ok_or_else(|| mlua::Error::runtime(NOT_A_FACT))?;
+            let remarks =
+                remark_list(&remarks).ok_or_else(|| mlua::Error::runtime(NOT_A_REMARK))?;
+            Ok(wording.say(&fact, &remarks))
+        })?,
+    )
+}
+
+/// `value` when it is a string.
+fn text(value: &mlua::Value) -> Option<String> {
+    value.as_string().map(mlua::LuaString::to_string_lossy)
+}
+
+/// The remarks `value` holds: one string, or a list of them.
+fn remark_list(value: &mlua::Value) -> Option<Vec<String>> {
+    match value {
+        mlua::Value::Table(list) => list
+            .sequence_values::<mlua::Value>()
+            .map(|item| item.ok().as_ref().and_then(text))
+            .collect(),
+        one => text(one).map(|one| vec![one]),
+    }
 }
 
 /// `value` as `sys.format` reads it.

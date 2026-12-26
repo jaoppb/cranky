@@ -310,6 +310,8 @@ mod vertical_bar_helper_tests;
 #[cfg(test)]
 mod volume_module_tests;
 #[cfg(test)]
+mod wording_tests;
+#[cfg(test)]
 mod workspace_module_tests;
 
 #[cfg(test)]

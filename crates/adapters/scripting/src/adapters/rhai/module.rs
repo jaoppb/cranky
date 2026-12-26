@@ -17,6 +17,7 @@ use crate::adapters::shared::mpris::MprisOutbox;
 use crate::adapters::shared::popup::PopupState;
 use crate::adapters::shared::process_watch::ProcessWatchOutbox;
 use crate::adapters::shared::script_time::ScriptTime;
+use crate::adapters::shared::wording::ScriptWording;
 use crate::ports::ModuleError;
 use cranky_events::signals::SignalKind;
 use cranky_module_runtime::ports::BarView;
@@ -46,6 +47,8 @@ pub struct RhaiModule {
     pub(super) mpris: MprisOutbox,
     /// The time `sys.format.time` writes.
     pub(super) time: ScriptTime,
+    /// The wording `sys.format.remark` follows.
+    pub(super) wording: ScriptWording,
     /// The monitors `sys.popup` has the module's popup open on.
     pub(super) popups: PopupState,
     /// The libraries `import` finds, and the names it was asked for.
@@ -65,6 +68,7 @@ struct Outboxes {
     process_watch: ProcessWatchOutbox,
     mpris: MprisOutbox,
     time: ScriptTime,
+    wording: ScriptWording,
     popup: PopupState,
 }
 
@@ -78,7 +82,7 @@ fn engine_with_api(outboxes: &Outboxes) -> Engine {
     register_rhai_brightness(&mut engine, &outboxes.brightness);
     register_rhai_metrics(&mut engine, &outboxes.process_watch);
     register_rhai_mpris(&mut engine, (&outboxes.mpris, &outboxes.audio));
-    register_rhai_format(&mut engine, &outboxes.time);
+    register_rhai_format(&mut engine, &outboxes.time, &outboxes.wording);
     register_rhai_popup(&mut engine, &outboxes.popup);
     engine
 }
@@ -143,6 +147,7 @@ impl RhaiModule {
             process_watch: outboxes.process_watch,
             mpris: outboxes.mpris,
             time: outboxes.time,
+            wording: outboxes.wording,
             popups: outboxes.popup,
             libraries,
             cached_subs: Vec::new(),
