@@ -41,7 +41,7 @@ fn test_mpris_module_renders_without_a_track_name_or_artist() {
     for engine in ["lua", "rhai"] {
         let texts = rendered_texts_after(&hub_with_player(None, None), ("mpris", engine));
         assert!(
-            texts.contains(&"Unknown".to_string()),
+            texts.contains(&"unknown track".to_string()),
             "{engine}: {texts:?}"
         );
 
@@ -50,7 +50,7 @@ fn test_mpris_module_renders_without_a_track_name_or_artist() {
 
         let texts = rendered_texts_after(&hub_with_player(None, Some("Band")), ("mpris", engine));
         assert!(
-            texts.contains(&"Band — Unknown".to_string()),
+            texts.contains(&"Band — unknown track".to_string()),
             "{engine}: {texts:?}"
         );
     }

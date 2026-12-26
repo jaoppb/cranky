@@ -22,7 +22,7 @@ function init() end
 function metadata()
 	return {
 		subscriptions = { "metrics", "processes" },
-		styles = { "metrics" },
+		styles = { "parts", "metrics" },
 	}
 end
 
@@ -68,14 +68,19 @@ local function find_disk(disks, mount)
 	return nil
 end
 
-local function get_progress_class(percent)
-	if percent < 50 then
-		return "progress"
-	elseif percent < 80 then
-		return "progress warning"
-	else
-		return "progress critical"
+-- The class a reading takes at `value`: `warning` from `warning` up, `critical` from `critical`.
+local function level_of(value, warning, critical)
+	if value >= critical then
+		return "critical"
+	elseif value >= warning then
+		return "warning"
 	end
+	return nil
+end
+
+-- A usage reading: the text `amount` under the class its share of `percent` gives it.
+local function percent_reading(label, percent, amount)
+	return { label = label, level = level_of(percent, 50, 80), lines = { sys.format.number(amount, 0) } }
 end
 
 local function is_enabled(metric_name, global_mode)
@@ -112,13 +117,28 @@ local function usage_reading(label, mode, used, total)
 		if bar.orientation == "vertical" then
 			text = compact_bytes(used)
 		end
-		return { type = "text", label = label, lines = { text } }
+		return { label = label, lines = { text } }
 	end
 	local percent = 0
 	if total > 0 then
 		percent = (used / total) * 100
 	end
-	return { type = "bar", label = label, value = percent, max = 100 }
+	return percent_reading(label, percent, percent)
+end
+
+-- The temperature in `scale`, with the levels of the dashboard: 70 and 85 °C, 158 and 185 °F.
+local function temperature_reading(scale)
+	local unit, warning, critical = "°C", 70, 85
+	if scale ~= "celsius" then
+		unit, warning, critical = "°F", 158, 185
+	end
+	local decimals = 1
+	if bar.orientation == "vertical" then
+		unit, decimals = "°", 0
+	end
+	local value = state.temp and sys.format.number(state.temp, decimals) or "--"
+	local level = state.temp and level_of(state.temp, warning, critical)
+	return { label = "TMP", level = level, lines = { value .. unit } }
 end
 
 local function get_readings()
@@ -132,7 +152,8 @@ local function get_readings()
 		if state.config.cpu == "percentage_nproc" then
 			max = 100 * math.max(1, state.cores)
 		end
-		table.insert(readings, { type = "bar", label = "CPU", value = state.cpu, max = max })
+		-- `percentage_nproc` writes the sum over the cores, and its level follows the share of all.
+		table.insert(readings, percent_reading("CPU", state.cpu / max * 100, state.cpu))
 	end
 
 	if is_enabled("memory", state.config.memory) then
@@ -149,22 +170,16 @@ local function get_readings()
 	end
 
 	if state.config.network and is_enabled("network", state.config.network) then
-		local lines = { "" .. sys.format.bytes(state.net_rx) .. "/s " .. sys.format.bytes(state.net_tx) .. "/s" }
+		local lines = { "󰜮 " .. sys.format.bytes(state.net_rx) .. "/s 󰜷 " .. sys.format.bytes(state.net_tx) .. "/s" }
 		if bar.orientation == "vertical" then
 			-- An arrow beside a reading would not fit, so each takes a line of its own.
-			lines = { "", compact_bytes(state.net_rx), "", compact_bytes(state.net_tx) }
+			lines = { "󰜮", compact_bytes(state.net_rx), "󰜷", compact_bytes(state.net_tx) }
 		end
-		table.insert(readings, { type = "text", label = "NET", lines = lines })
+		table.insert(readings, { label = "NET", lines = lines })
 	end
 
 	if state.config.temperature and is_enabled("temperature", state.config.temperature) then
-		local unit = state.config.temperature == "celsius" and "°C" or "°F"
-		local decimals = 1
-		if bar.orientation == "vertical" then
-			unit, decimals = "°", 0
-		end
-		local value = state.temp and sys.format.number(state.temp, decimals) or "--"
-		table.insert(readings, { type = "text", label = "TMP", lines = { value .. unit } })
+		table.insert(readings, temperature_reading(state.config.temperature))
 	end
 
 	return readings
@@ -181,48 +196,13 @@ function render(monitor)
 	end
 
 	local children = {}
-	local orientation = bar.orientation == "vertical" and "vertical" or "horizontal"
-
-	for i, w in ipairs(readings) do
-		local reading_children = {}
-
-		table.insert(
-			reading_children,
-			ui.text({
-				class = "label",
-				text = w.label,
-			})
-		)
-
-		if w.type == "bar" then
-			local percent = math.min(100, math.max(0, w.value / w.max * 100))
-			table.insert(
-				reading_children,
-				ui.progress({
-					class = get_progress_class(percent),
-					value = percent / 100.0,
-					orientation = orientation,
-				})
-			)
-		elseif w.type == "text" then
-			for _, line in ipairs(w.lines) do
-				table.insert(
-					reading_children,
-					ui.text({
-						class = "value",
-						text = line,
-					})
-				)
-			end
+	for _, w in ipairs(readings) do
+		local reading_children = { ui.text({ class = "label", text = w.label }) }
+		for _, line in ipairs(w.lines) do
+			table.insert(reading_children, ui.text({ class = "value", text = line }))
 		end
-
-		table.insert(
-			children,
-			ui.flex({
-				class = "item",
-				children = reading_children,
-			})
-		)
+		local class = w.level and "item " .. w.level or "item"
+		table.insert(children, ui.flex({ class = class, children = reading_children }))
 	end
 
 	local node = {

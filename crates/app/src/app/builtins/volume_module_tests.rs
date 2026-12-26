@@ -2,8 +2,8 @@
 //! mirrored.
 
 use super::tests::collect_texts;
-use super::vertical_bar_helper_tests::{init_in_bar, render_in_bar, vertical_bar};
-use cranky_config::domain::Config;
+use super::vertical_bar_helper_tests::{init_in_bar, init_worded, render_in_bar, vertical_bar};
+use cranky_config::domain::{Config, Remarks};
 use cranky_events::core::PointerButton;
 use cranky_events::signals::SignalHub;
 use cranky_events::state::audio::{
@@ -148,7 +148,7 @@ fn test_the_icon_follows_the_third_of_the_level_and_the_text_is_the_reported_per
             let tree = render(engine, &hub_with(volume, Mute::Unmuted));
             assert_eq!(
                 texts(&tree),
-                ["-", icon, &format!("{volume}%"), "+"],
+                [icon, &volume.to_string()],
                 "{engine} {volume}"
             );
         }
@@ -156,21 +156,33 @@ fn test_the_icon_follows_the_third_of_the_level_and_the_text_is_the_reported_per
 }
 
 #[test]
-fn test_muted_keeps_the_percent_and_classes_the_icon_and_text() {
+fn test_muted_reads_off_and_dims_the_plate_and_the_value() {
     for engine in ENGINES {
-        let tree = render(engine, &hub_with(50, Mute::Muted));
-        assert_eq!(texts(&tree), ["-", "󰖁", "50%", "+"], "{engine}");
-        let dimmed: Vec<bool> = child_classes(&tree)
-            .iter()
-            .map(|classes| classes.contains("muted"))
-            .collect();
-        assert_eq!(dimmed, [false, true, true, false], "{engine}");
+        for volume in [50, 120] {
+            let tree = render(engine, &hub_with(volume, Mute::Muted));
+            assert_eq!(texts(&tree), ["󰖁", "off"], "{engine} {volume}");
+            let classes = child_classes(&tree);
+            assert!(
+                classes.iter().all(|class| class.contains("muted")),
+                "{engine}: {classes:?}"
+            );
+            assert!(!classes.concat().contains("warning"), "{engine}");
+        }
         let audible = render(engine, &hub_with(50, Mute::Unmuted));
-        let classes = child_classes(&audible);
-        assert!(
-            classes.iter().all(|class| !class.contains("muted")),
-            "{engine}: {classes:?}"
-        );
+        let classes = child_classes(&audible).concat();
+        assert!(!classes.contains("muted"), "{engine}: {classes}");
+    }
+}
+
+#[test]
+fn test_the_plate_warns_only_over_100_percent() {
+    for engine in ENGINES {
+        for (volume, warns) in [(100, false), (101, true)] {
+            let tree = render(engine, &hub_with(volume, Mute::Unmuted));
+            let classes = child_classes(&tree);
+            let plate = classes.first().expect("a plate");
+            assert_eq!(plate.contains("warning"), warns, "{engine} {volume}");
+        }
     }
 }
 
@@ -197,19 +209,26 @@ fn style_of(css: &str, classes: &[&str]) -> ComputedStyle {
 }
 
 #[test]
-fn test_the_sheet_dims_a_muted_icon_and_label_with_the_muted_colour() {
+fn test_the_sheet_dims_a_muted_value_with_the_muted_colour() {
     let sheet = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../assets/styles/volume.css"
     ));
-    for class in ["icon", "value"] {
-        // Forcing the muted colour changes nothing about a muted element: the sheet already
-        // resolves to it.
-        let forced = format!("{sheet} .{class}.muted {{ color: var(--muted); }}");
-        let shown = |css: &str, classes: &[&str]| format!("{:?}", style_of(css, classes));
-        let dimmed = shown(sheet, &[class, "muted"]);
-        assert_eq!(dimmed, shown(&forced, &[class, "muted"]), "{class}");
-        assert_ne!(dimmed, shown(sheet, &[class]), "{class}");
+    // Forcing the muted colour changes nothing about a muted value: the sheet already resolves
+    // to it.
+    let forced = format!("{sheet} .value.muted {{ color: var(--muted); }}");
+    let shown = |css: &str, classes: &[&str]| format!("{:?}", style_of(css, classes));
+    let dimmed = shown(sheet, &["value", "muted"]);
+    assert_eq!(dimmed, shown(&forced, &["value", "muted"]));
+    assert_ne!(dimmed, shown(sheet, &["value"]));
+}
+
+/// What the value reads at `volume`.
+fn volume_shown(volume: u32, muted: Mute) -> String {
+    if matches!(muted, Mute::Muted) {
+        "off".to_string()
+    } else {
+        volume.to_string()
     }
 }
 
@@ -229,7 +248,7 @@ fn test_a_source_shows_the_input_with_a_microphone_at_any_level() {
             let tree = render_in_bar(module.as_ref(), &top_bar());
             assert_eq!(
                 texts(&tree),
-                ["-", icon, &format!("{volume}%"), "+"],
+                [icon, &volume_shown(volume, muted)],
                 "{engine} {volume}"
             );
         }
@@ -255,7 +274,7 @@ fn test_no_server_or_no_device_of_the_kind_renders_an_empty_container() {
 }
 
 #[test]
-fn test_a_vertical_bar_shows_only_the_icon() {
+fn test_a_vertical_bar_shows_the_number_under_the_plate_as_a_horizontal_one_does() {
     let bar = vertical_bar(Edge::Right);
     for engine in ENGINES {
         let module = build_module_with(
@@ -264,8 +283,7 @@ fn test_a_vertical_bar_shows_only_the_icon() {
             &bar,
         );
         let tree = render_in_bar(module.as_ref(), &bar);
-        assert_eq!(texts(&tree), ["󰕾"], "{engine}");
-        assert_eq!(tree.children().len(), 1, "{engine}");
+        assert_eq!(texts(&tree), ["󰕾", "70"], "{engine}");
     }
 }
 
@@ -280,13 +298,50 @@ fn test_both_orientations_have_a_tooltip_of_the_description_and_percent() {
             );
             let tree = render_in_bar(module.as_ref(), &bar);
             let tooltip = tree.tooltip().expect("a tooltip");
-            assert_eq!(texts(tooltip), ["Speakers", "70%"], "{engine}");
+            assert_eq!(
+                texts(tooltip),
+                ["Speakers", "70%. loud enough."],
+                "{engine}"
+            );
+        }
+    }
+}
+
+/// The second line of the tooltip of an output at `level`, with `remarks`.
+fn tooltip_line(engine: &str, (volume, muted): (u32, Mute), remarks: Remarks) -> String {
+    let hub = hub_with(volume, muted);
+    let mut module = init_worded(("volume", engine), remarks);
+    let signals = module.subscriptions().to_vec();
+    module.refresh(&hub, &signals);
+    let tree = render_in_bar(module.as_ref(), &top_bar());
+    texts(tree.tooltip().expect("a tooltip")).swap_remove(1)
+}
+
+#[test]
+fn test_the_tooltip_says_the_fact_and_the_remark_only_while_remarks_are_on() {
+    for engine in ENGINES {
+        for (level, with, without) in [
+            ((45, Mute::Unmuted), "45%. loud enough.", "45%."),
+            ((45, Mute::Muted), "muted. finally.", "muted."),
+            ((120, Mute::Unmuted), "120%. your ears, not mine.", "120%."),
+            ((120, Mute::Muted), "muted. finally.", "muted."),
+        ] {
+            assert_eq!(
+                tooltip_line(engine, level, Remarks::Shown),
+                with,
+                "{engine}"
+            );
+            assert_eq!(
+                tooltip_line(engine, level, Remarks::Hidden),
+                without,
+                "{engine}"
+            );
         }
     }
 }
 
 #[test]
-fn test_show_percentage_off_leaves_the_icon_and_the_step_areas() {
+fn test_show_percentage_off_leaves_the_plate_alone() {
     let off = options(&[("show_percentage", DynamicValue::Bool(false))]);
     for engine in ENGINES {
         let module = build_module_with(
@@ -295,7 +350,7 @@ fn test_show_percentage_off_leaves_the_icon_and_the_step_areas() {
             &top_bar(),
         );
         let tree = render_in_bar(module.as_ref(), &top_bar());
-        assert_eq!(texts(&tree), ["-", "󰕾", "+"], "{engine}");
+        assert_eq!(texts(&tree), ["󰕾"], "{engine}");
     }
 }
 
@@ -322,25 +377,15 @@ fn test_a_left_click_toggles_mute_and_middle_and_right_do_nothing() {
 }
 
 #[test]
-fn test_the_minus_and_plus_areas_step_the_volume_on_a_left_click() {
+fn test_the_item_has_no_step_areas_and_keeps_the_step_functions() {
     for engine in ENGINES {
         let mut module = build_module(engine, &hub_with(70, Mute::Unmuted));
         let tree = render_in_bar(module.as_ref(), &top_bar());
-        let areas = [tree.children().first(), tree.children().last()];
-        for (area, (label, function)) in areas
-            .into_iter()
-            .zip([("-", "step_down"), ("+", "step_up")])
-        {
-            let area = area.expect("an area");
-            assert_eq!(texts(area), [label], "{engine}");
-            assert_eq!(
-                click_call(area, PointerButton::Left).as_deref(),
-                Some(function),
-                "{engine}"
-            );
-            assert_eq!(click_call(area, PointerButton::Right), None, "{engine}");
-            call(module.as_mut(), function);
+        for child in tree.children() {
+            assert!(child.on_click().is_none(), "{engine}");
         }
+        call(module.as_mut(), "step_down");
+        call(module.as_mut(), "step_up");
         assert_eq!(queued(module.as_mut()), [step(-5), step(5)], "{engine}");
     }
 }
@@ -454,7 +499,7 @@ fn test_a_bad_option_warns_and_keeps_the_default() {
             let (logs, shown, requests) = run_with(engine, options(&[(key, value.clone())]));
             let context = format!("{engine} {key} = {value:?}: {logs}");
             assert!(logs.contains(&format!("volume: option {key}")), "{context}");
-            assert_eq!(shown, ["-", "󰕾", "70%", "+"], "{context}");
+            assert_eq!(shown, ["󰕾", "70"], "{context}");
             assert_eq!(requests, [step(-5)], "{context}");
         }
     }

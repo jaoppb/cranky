@@ -2,8 +2,8 @@
 //! mirrored.
 
 use super::tests::{collect_texts, render_on};
-use super::vertical_bar_helper_tests::{init_in_bar, render_in_bar, vertical_bar};
-use cranky_config::domain::Config;
+use super::vertical_bar_helper_tests::{init_in_bar, init_worded, render_in_bar, vertical_bar};
+use cranky_config::domain::{Config, Remarks};
 use cranky_events::signals::SignalHub;
 use cranky_events::state::battery::{BatteryDevice, BatteryReading, BatteryState, ChargeState};
 use cranky_module_runtime::ports::{AnyModulePort, BarView, ScriptArgs, ScriptCtx};
@@ -93,25 +93,24 @@ fn shape(tree: &VNode) -> String {
     )
 }
 
-/// The class names of the percentage text of a horizontal `tree`.
-fn label_class(tree: &VNode) -> String {
-    let label = tree.children().get(1).expect("a percentage text");
-    format!("{:?}", label.class_names())
+/// The class names of the item, which carries the level.
+fn item_class(tree: &VNode) -> String {
+    format!("{:?}", tree.class_names())
 }
 
 #[test]
-fn test_a_horizontal_bar_shows_the_icon_for_the_charge_and_the_percentage() {
+fn test_a_horizontal_bar_shows_the_icon_for_the_charge_and_the_level() {
     for engine in ENGINES {
         let discharging = render(
             engine,
             &hub_with(73.0, ChargeState::Discharging),
             &top_bar(),
         );
-        assert_eq!(texts(&discharging), ["󰂁", "73%"], "{engine}");
+        assert_eq!(texts(&discharging), ["󰂁", "73"], "{engine}");
         let empty = render(engine, &hub_with(0.0, ChargeState::Discharging), &top_bar());
-        assert_eq!(texts(&empty), ["󰁺", "0%"], "{engine}");
+        assert_eq!(texts(&empty), ["󰁺", "0"], "{engine}");
         let full = render(engine, &hub_with(100.0, ChargeState::Full), &top_bar());
-        assert_eq!(texts(&full), ["󰁹", "100%"], "{engine}");
+        assert_eq!(texts(&full), ["󰁹", "100"], "{engine}");
     }
 }
 
@@ -119,7 +118,7 @@ fn test_a_horizontal_bar_shows_the_icon_for_the_charge_and_the_percentage() {
 #[test]
 fn test_a_percentage_on_a_tie_rounds_to_even_in_lua_and_rhai() {
     for engine in ENGINES {
-        for (percentage, shown) in [(62.5, "62%"), (63.5, "64%")] {
+        for (percentage, shown) in [(62.5, "62"), (63.5, "64")] {
             let hub = hub_with(percentage, ChargeState::Discharging);
             let tree = render(engine, &hub, &top_bar());
             assert_eq!(
@@ -135,7 +134,7 @@ fn test_a_percentage_on_a_tie_rounds_to_even_in_lua_and_rhai() {
 fn test_a_charging_battery_shows_the_bolt_icon() {
     for engine in ENGINES {
         let tree = render(engine, &hub_with(40.0, ChargeState::Charging), &top_bar());
-        assert_eq!(texts(&tree), ["󰂄", "40%"], "{engine}");
+        assert_eq!(texts(&tree), ["󰂄", "40"], "{engine}");
     }
 }
 
@@ -145,10 +144,10 @@ fn test_the_charge_picks_the_normal_low_or_critical_class() {
         for (percentage, class) in [(55.0, "normal"), (20.0, "warning"), (10.0, "critical")] {
             let hub = hub_with(percentage, ChargeState::Discharging);
             let tree = render(engine, &hub, &top_bar());
-            assert!(label_class(&tree).contains(class), "{engine} {percentage}");
+            assert!(item_class(&tree).contains(class), "{engine} {percentage}");
         }
         let above = hub_with(21.0, ChargeState::Discharging);
-        assert!(label_class(&render(engine, &above, &top_bar())).contains("normal"));
+        assert!(item_class(&render(engine, &above, &top_bar())).contains("normal"));
     }
 }
 
@@ -157,7 +156,7 @@ fn test_charging_overrides_low_and_critical() {
     for engine in ENGINES {
         let hub = hub_with(5.0, ChargeState::Charging);
         let tree = render(engine, &hub, &top_bar());
-        assert!(label_class(&tree).contains("charging"), "{engine}");
+        assert!(item_class(&tree).contains("charging"), "{engine}");
     }
 }
 
@@ -170,13 +169,13 @@ fn test_the_thresholds_are_module_options() {
             build_module_with((engine, custom), &hub, &top_bar()).as_ref(),
             &top_bar(),
         );
-        assert!(label_class(&tree).contains("critical"), "{engine}");
+        assert!(item_class(&tree).contains("critical"), "{engine}");
         let custom = options(&[("low", 50.0)]);
         let tree = render_in_bar(
             build_module_with((engine, custom), &hub, &top_bar()).as_ref(),
             &top_bar(),
         );
-        assert!(label_class(&tree).contains("warning"), "{engine}");
+        assert!(item_class(&tree).contains("warning"), "{engine}");
     }
 }
 
@@ -199,7 +198,7 @@ fn class_with(engine: &str, custom: ModuleOptions, percentage: f64) -> (String, 
         module = Some(build_module_with((engine, custom), &hub, &top_bar()));
     });
     let tree = render_in_bar(module.unwrap().as_ref(), &top_bar());
-    (logs, label_class(&tree))
+    (logs, item_class(&tree))
 }
 
 #[test]
@@ -311,17 +310,63 @@ fn test_a_machine_without_a_battery_renders_an_empty_container() {
 }
 
 #[test]
-fn test_a_vertical_bar_shows_only_the_icon_with_the_percentage_as_tooltip() {
+fn test_a_vertical_bar_shows_the_level_under_the_plate_and_in_its_tooltip() {
     for engine in ENGINES {
         let hub = hub_with(73.0, ChargeState::Discharging);
         let bar = vertical_bar(Edge::Right);
         let tree = render(engine, &hub, &bar);
-        assert_eq!(texts(&tree), ["󰂁"], "{engine}");
+        assert_eq!(texts(&tree), ["󰂁", "73"], "{engine}");
         assert_eq!(
             texts(tree.tooltip().expect("a tooltip")),
-            ["73%"],
+            ["battery 73%. fine."],
             "{engine}"
         );
+    }
+}
+
+/// The tooltip of a vertical bar at `percentage` in `state`, with `remarks`.
+fn tooltip_text(engine: &str, (percentage, state): (f64, ChargeState), remarks: Remarks) -> String {
+    let hub = hub_with(percentage, state);
+    let mut module = init_worded(("battery", engine), remarks);
+    let signals = module.subscriptions().to_vec();
+    module.refresh(&hub, &signals);
+    let tree = render_in_bar(module.as_ref(), &vertical_bar(Edge::Left));
+    texts(tree.tooltip().expect("a tooltip")).swap_remove(0)
+}
+
+/// A charge, its tooltip with remarks on and its tooltip with them off.
+const TOOLTIPS: [((f64, ChargeState), &str, &str); 4] = [
+    (
+        (87.0, ChargeState::Discharging),
+        "battery 87%. fine.",
+        "battery 87%.",
+    ),
+    (
+        (18.0, ChargeState::Discharging),
+        "battery 18%. you knew.",
+        "battery 18%.",
+    ),
+    (
+        (7.0, ChargeState::Discharging),
+        "battery 7%. plug it in. now would be good.",
+        "battery 7%. plug it in.",
+    ),
+    (
+        (7.0, ChargeState::Charging),
+        "battery 7%. fine.",
+        "battery 7%.",
+    ),
+];
+
+#[test]
+fn test_the_tooltip_says_what_the_level_asks_and_the_remark_only_while_remarks_are_on() {
+    for engine in ENGINES {
+        for (charge, with, without) in TOOLTIPS {
+            let shown = tooltip_text(engine, charge, Remarks::Shown);
+            assert_eq!(shown, with, "{engine}");
+            let hidden = tooltip_text(engine, charge, Remarks::Hidden);
+            assert_eq!(hidden, without, "{engine}");
+        }
     }
 }
 
@@ -344,6 +389,18 @@ fn popup_after(
     tree.popup().map(|popup| texts(popup.content()))
 }
 
+/// The texts of the popup of a battery at 73 % discharging: each row's label and value.
+const POPUP_TEXTS: [&str; 8] = [
+    "STATE",
+    "discharging",
+    "LEFT",
+    "1h 30m",
+    "POWER",
+    "7.5 W",
+    "HEALTH",
+    "88%",
+];
+
 #[test]
 fn test_a_click_toggles_a_popup_with_time_power_and_health() {
     for engine in ENGINES {
@@ -352,17 +409,8 @@ fn test_a_click_toggles_a_popup_with_time_power_and_health() {
         assert!(render_in_bar(module.as_ref(), &top_bar()).popup().is_none());
 
         let open = popup_after(module.as_mut(), "toggle_popup", &top_bar());
-        let expected = [
-            "State: Discharging",
-            "Time remaining: 1h 30m",
-            "Power: 7.5 W",
-            "Health: 88%",
-        ];
-        assert_eq!(
-            open.as_deref(),
-            Some(&expected.map(String::from)[..]),
-            "{engine}"
-        );
+        let expected = POPUP_TEXTS.map(String::from);
+        assert_eq!(open.as_deref(), Some(&expected[..]), "{engine}");
 
         assert_eq!(
             popup_after(module.as_mut(), "on_popup_dismiss", &top_bar()),
@@ -379,11 +427,7 @@ fn test_a_charging_battery_counts_down_to_full() {
         let hub = hub_with(40.0, ChargeState::Charging);
         let mut module = build_module(engine, &hub, &top_bar());
         let rows = popup_after(module.as_mut(), "toggle_popup", &top_bar()).unwrap();
-        assert_eq!(
-            rows.get(1).map(String::as_str),
-            Some("Time remaining: 30m"),
-            "{engine}"
-        );
+        assert_eq!(rows.get(3).map(String::as_str), Some("30m"), "{engine}");
     }
 }
 
@@ -398,11 +442,11 @@ fn test_an_unknown_time_is_said_so() {
         let mut module = build_module(engine, &hub, &top_bar());
         let rows = popup_after(module.as_mut(), "toggle_popup", &top_bar()).unwrap();
         assert_eq!(
-            rows.get(1).map(String::as_str),
-            Some("Time remaining: Unknown"),
+            rows.get(3).map(String::as_str),
+            Some("unknown. guess."),
             "{engine}"
         );
-        assert_eq!(rows.len(), 3, "no health row without a health: {engine}");
+        assert_eq!(rows.len(), 6, "no health row without a health: {engine}");
     }
 }
 
@@ -411,12 +455,14 @@ fn test_the_popup_lists_each_battery_when_there_are_several() {
     for engine in ENGINES {
         let mut module = build_module(engine, &hub_with_two_batteries(), &top_bar());
         let rows = popup_after(module.as_mut(), "toggle_popup", &top_bar()).unwrap();
-        let tail: Vec<&str> = rows.iter().skip(4).map(String::as_str).collect();
+        let tail: Vec<&str> = rows.iter().skip(8).map(String::as_str).collect();
         assert_eq!(
             tail,
             [
-                "battery_BAT0: 90% (Discharging)",
-                "battery_BAT1: 30% (Charging)"
+                "battery_BAT0",
+                "90%, discharging",
+                "battery_BAT1",
+                "30%, charging"
             ],
             "{engine}"
         );

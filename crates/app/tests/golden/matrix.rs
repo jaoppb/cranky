@@ -97,6 +97,10 @@ fn metrics_cases() -> Vec<Case> {
         case("default", metrics::usual_readings),
         case("no-data", nothing).empty(),
         case("levels", metrics::levels),
+        case("temperature-warning", metrics::temperature_warning)
+            .over("[modules.metrics]\ntemperature = true"),
+        case("temperature-critical", metrics::temperature_critical)
+            .over("[modules.metrics]\ntemperature = true"),
         case("text-readings", metrics::text_readings).over(EVERY),
         case("long-text", metrics::widest_without_sensor).over(EVERY),
         case("all-disabled", metrics::all_disabled).empty(),

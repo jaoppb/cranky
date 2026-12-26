@@ -57,6 +57,16 @@ pub(crate) const INPUTS: &[(&str, &str, &str)] = &[
     ),
     (
         "metrics",
+        "temperature-warning",
+        "CPU 42% and 74 °C (warning), nothing else",
+    ),
+    (
+        "metrics",
+        "temperature-critical",
+        "CPU 42% and 88 °C (critical), nothing else",
+    ),
+    (
+        "metrics",
         "text-readings",
         "memory, swap and disk absolute, network and temperature on",
     ),

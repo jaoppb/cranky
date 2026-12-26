@@ -2,8 +2,8 @@
 //! so the two stay mirrored.
 
 use super::tests::collect_texts;
-use super::vertical_bar_helper_tests::{init_in_bar, render_in_bar, vertical_bar};
-use cranky_config::domain::Config;
+use super::vertical_bar_helper_tests::{init_in_bar, init_worded, render_in_bar, vertical_bar};
+use cranky_config::domain::{Config, Remarks};
 use cranky_events::core::PointerButton;
 use cranky_events::signals::SignalHub;
 use cranky_events::state::mpris::{
@@ -81,12 +81,7 @@ fn assert_one_button_with_the_track(engine: &str, edge: Edge, hub: &SignalHub) {
     let expected = MprisControl::new(PlayerName::new(BUS_NAME), MprisCommand::PlayPause);
     assert_eq!(control, expected, "{engine} {edge:?}");
     let tooltip = button.tooltip().expect("the track tooltip");
-    let track = [
-        "Title: Song",
-        "Artist: Band",
-        "Status: playing",
-        "Player: Test Player",
-    ];
+    let track = ["Song", "Band", "playing on Test Player."];
     assert_eq!(texts(tooltip), track, "{engine} {edge:?}");
 }
 
@@ -312,6 +307,105 @@ fn test_cycling_on_one_monitor_leaves_the_other_monitor_unchanged_lua_and_rhai()
         assert_eq!(
             player_on(module.as_ref(), &top, "DP-3"),
             "org.a",
+            "{engine}"
+        );
+    }
+}
+
+/// A hub with one player named `Test Player` in `status`, saying nothing of its track.
+fn hub_with_untitled(status: PlaybackStatus) -> SignalHub {
+    let mut player = PlayerState::new(PlayerName::new("Test Player"));
+    player.set_status(status);
+    let players = HashMap::from([(BUS_NAME.to_string(), player)]);
+    let hub = SignalHub::new(Config::default());
+    hub.mpris_tx()
+        .send(MprisState::new(Some(PlayerName::new(BUS_NAME)), players))
+        .unwrap();
+    hub
+}
+
+/// The track text and its class and tooltip lines, under `remarks`.
+fn track_shown(engine: &str, hub: &SignalHub, remarks: Remarks) -> (String, bool, Vec<String>) {
+    let mut module = init_worded(("mpris", engine), remarks);
+    let signals = module.subscriptions().to_vec();
+    module.refresh(hub, &signals);
+    let tree = render_in_bar(module.as_ref(), &top_bar());
+    let track = tree.children().last().expect("the track text");
+    let dimmed = format!("{:?}", track.class_names()).contains("paused");
+    let tooltip = track.tooltip().expect("the track tooltip");
+    (texts(track).swap_remove(0), dimmed, texts(tooltip))
+}
+
+#[test]
+fn test_a_track_that_is_not_playing_is_dimmed_and_says_where_lua_and_rhai() {
+    use PlaybackStatus::{Paused, Playing, Stopped};
+    for engine in ["lua", "rhai"] {
+        for (status, dimmed, line) in [
+            (Playing, false, "playing on Test Player."),
+            (Paused, true, "paused on Test Player. good."),
+            (Stopped, true, "stopped on Test Player."),
+        ] {
+            let hub = hub_with_player(status);
+            let (_, class, tooltip) = track_shown(engine, &hub, Remarks::Shown);
+            assert_eq!(class, dimmed, "{engine}");
+            assert_eq!(tooltip.last().map(String::as_str), Some(line), "{engine}");
+        }
+        let hub = hub_with_player(Paused);
+        let (_, _, tooltip) = track_shown(engine, &hub, Remarks::Hidden);
+        assert_eq!(
+            tooltip.last().map(String::as_str),
+            Some("paused on Test Player.")
+        );
+    }
+}
+
+#[test]
+fn test_a_track_with_no_title_or_artist_is_unknown_lua_and_rhai() {
+    let hub = hub_with_untitled(PlaybackStatus::Playing);
+    for engine in ["lua", "rhai"] {
+        for (remarks, title) in [
+            (Remarks::Shown, "unknown track. it did not say."),
+            (Remarks::Hidden, "unknown track"),
+        ] {
+            let (text, _, tooltip) = track_shown(engine, &hub, remarks);
+            assert_eq!(text, "unknown track", "{engine}");
+            let expected = [title, "unknown artist", "playing on Test Player."];
+            assert_eq!(tooltip, expected, "{engine}");
+        }
+    }
+}
+
+/// The tooltips of the buttons of the horizontal module, under `remarks`.
+fn button_tooltips(engine: &str, hub: &SignalHub, remarks: Remarks) -> Vec<String> {
+    let mut module = init_worded(("mpris", engine), remarks);
+    let signals = module.subscriptions().to_vec();
+    module.refresh(hub, &signals);
+    let tree = render_in_bar(module.as_ref(), &top_bar());
+    tree.children()
+        .iter()
+        .filter(|node| format!("{:?}", node.class_names()).contains("button"))
+        .filter_map(|node| node.tooltip())
+        .flat_map(texts)
+        .collect()
+}
+
+#[test]
+fn test_the_button_tooltips_say_their_remark_only_while_remarks_are_on_lua_and_rhai() {
+    let playing = hub_with_player(PlaybackStatus::Playing);
+    let paused = hub_with_player(PlaybackStatus::Paused);
+    for engine in ["lua", "rhai"] {
+        assert_eq!(
+            button_tooltips(engine, &playing, Remarks::Shown),
+            [
+                "previous track. again.",
+                "pause. good.",
+                "next track. this one too?"
+            ],
+            "{engine}"
+        );
+        assert_eq!(
+            button_tooltips(engine, &paused, Remarks::Hidden),
+            ["previous track.", "play.", "next track."],
             "{engine}"
         );
     }

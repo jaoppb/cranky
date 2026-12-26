@@ -300,6 +300,8 @@ mod shared_library_tests;
 #[cfg(test)]
 mod stats_tests;
 #[cfg(test)]
+mod status_pinned_width_tests;
+#[cfg(test)]
 mod systray_module_tests;
 #[cfg(test)]
 mod tests;

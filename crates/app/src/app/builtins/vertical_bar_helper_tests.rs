@@ -2,8 +2,9 @@
 //! tree tests of every module share one way of placing it in a vertical bar.
 
 use super::tests::{find_builtin, get_test_env};
-use cranky_config::domain::{Config, EngineId, EngineSelection, ModuleConfig};
+use cranky_config::domain::{Config, EngineId, EngineSelection, ModuleConfig, Remarks, Wording};
 use cranky_module_runtime::ports::{AnyModulePort, BarView, InitContext, RenderContext};
+use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::geometry::Position;
 use cranky_primitives::{
     BarName, Edge, ModuleName, ModuleOptions, MonitorFocus, MonitorId, Orientation, SizeConstraint,
@@ -37,6 +38,22 @@ pub(super) fn init_in_bar(
         .with_engine(EngineSelection::Explicit(EngineId::new(engine)));
     module
         .init(&config, &InitContext::new(&Config::default(), bar))
+        .unwrap();
+    module
+}
+
+/// The built-in `name` of `engine` in the main bar, under a configuration with `remarks`.
+pub(super) fn init_worded(
+    (name, engine): (&str, &str),
+    remarks: Remarks,
+) -> Box<dyn AnyModulePort> {
+    let env = get_test_env();
+    let mut module = find_builtin(&env, name, engine);
+    let config = ModuleConfig::new(ModuleName::new(name), ModuleOptions::default())
+        .with_engine(EngineSelection::Explicit(EngineId::new(engine)));
+    let wording = Wording::default().with_remarks(remarks);
+    module
+        .init_in_main_bar(&config, &Config::default().with_wording(wording))
         .unwrap();
     module
 }

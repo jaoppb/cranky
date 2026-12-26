@@ -1,5 +1,6 @@
 import "options" as options;
 import "icons" as icons;
+import "parts" as parts;
 
 let device = "sink";
 let step = 5;
@@ -53,7 +54,7 @@ fn init() {
 fn metadata() {
     #{
         subscriptions: ["audio"],
-        styles: ["volume"]
+        styles: ["parts", "volume"]
     }
 }
 
@@ -96,49 +97,57 @@ fn scrolled(ctx) {
     scroll_sums[key] = sum;
 }
 
-fn percent_text(value) {
-    value.to_string() + "%"
+// The second line of the tooltip: the level, or that the device is muted.
+fn level_line(sys, info) {
+    if info.muted {
+        return sys.format.remark("muted.", "finally.");
+    }
+    let fact = info.volume.to_string() + "%.";
+    if info.volume > 100 {
+        return sys.format.remark(fact, "your ears, not mine.");
+    }
+    sys.format.remark(fact, "loud enough.")
 }
 
-fn class_of(class, info) {
-    if info.muted { class + " muted" } else { class }
-}
-
-fn step_button(ui, text, action) {
-    ui.text(#{ class: "button", text: text, on_click: #{ left: ui.action.script_call(action) } })
-}
-
-fn tooltip_for(ui, info) {
+fn tooltip_for(ui, sys, info) {
     ui.flex(#{
         class: "tooltip",
         children: [
-            ui.text(#{ text: info.description }),
-            ui.text(#{ text: percent_text(info.volume) })
+            ui.text(#{ class: "title", text: info.description }),
+            ui.text(#{ text: level_line(sys, info) })
         ]
     })
+}
+
+// The class of the icon plate: muted wins over a level over 100%.
+fn plate_class(info) {
+    if info.muted { "muted" } else if info.volume > 100 { "warning" } else { "" }
+}
+
+fn value_text(ui, info) {
+    if info.muted {
+        return ui.text(#{ class: "value muted", text: "off" });
+    }
+    ui.text(#{ class: "value", text: info.volume.to_string() })
 }
 
 fn render(monitor) {
     let info = if "available" in audio && audio.available && device in audio { audio[device] } else { () };
     if info == () {
-        return ui.flex(#{ class: "container", children: [] });
+        return ui.flex(#{ class: "container empty", children: [] });
     }
 
-    let children = [ui.text(#{ class: class_of("icon", info), text: icons::volume(sys, device, info.muted, info.volume) })];
-    // A vertical bar is too narrow for the percentage and the `-` and `+` areas.
-    if bar.orientation != "vertical" {
-        if show_percentage {
-            children.push(ui.text(#{ class: class_of("value", info), text: percent_text(info.volume) }));
-        }
-        children.insert(0, step_button(ui, "-", "step_down"));
-        children.push(step_button(ui, "+", "step_up"));
+    let glyph = icons::volume(sys, device, info.muted, info.volume);
+    let children = [parts::icon_plate(ui, plate_class(info), glyph, ())];
+    if show_percentage {
+        children.push(value_text(ui, info));
     }
 
     ui.flex(#{
         class: "container",
         on_click: #{ left: ui.action.script_call("toggle_device_mute") },
         on_scroll: ui.action.script_call("scrolled"),
-        tooltip: tooltip_for(ui, info),
+        tooltip: tooltip_for(ui, sys, info),
         children: children
     })
 }

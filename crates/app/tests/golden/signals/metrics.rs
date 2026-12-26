@@ -138,6 +138,25 @@ pub(crate) fn widest_without_sensor(hub: &SignalHub) -> Vec<SignalKind> {
     publish(hub, &[absolute_readings(), widest(), no_sensor])
 }
 
+/// CPU 42 % and a temperature of `degrees` Celsius alone.
+fn cpu_and_temperature(degrees: f64) -> Value {
+    json!({
+        "config": {"memory": "disabled", "swap": "disabled", "disk": "disabled",
+                   "temperature": "celsius"},
+        "temperature": degrees,
+    })
+}
+
+/// A temperature at the `warning` level.
+pub(crate) fn temperature_warning(hub: &SignalHub) -> Vec<SignalKind> {
+    publish(hub, &[cpu_and_temperature(74.0)])
+}
+
+/// A temperature at the `critical` level.
+pub(crate) fn temperature_critical(hub: &SignalHub) -> Vec<SignalKind> {
+    publish(hub, &[cpu_and_temperature(88.0)])
+}
+
 /// Every metric disabled.
 pub(crate) fn all_disabled(hub: &SignalHub) -> Vec<SignalKind> {
     let off = json!({"config": {"cpu": "disabled", "memory": "disabled", "swap": "disabled",

@@ -1,35 +1,64 @@
+/* An icon plate and the charge beside it, or under it in a vertical bar, with a critical charge as
+   a whole block, and the popup: a label and a value per row. */
+* {
+    --battery-label-width: 64px;
+    --reading-pad: 6px;
+}
+
 .container {
     gap: var(--space-1);
     align-items: center;
+    justify-content: center;
+    padding: 0 var(--space-2);
+}
+
+.container:horizontal {
+    height: var(--row-height);
+}
+
+.container:vertical {
+    flex-direction: column;
+    padding: var(--reading-pad) 0;
+}
+
+.container:hover {
+    background-color: var(--surface-hover);
+}
+
+.value {
     color: var(--fg);
     font-size: var(--text-md);
+    font-weight: 700;
 }
 
-.normal {
-    color: var(--fg);
+.container.critical {
+    background-color: var(--danger);
 }
 
-.charging {
-    color: var(--ok);
+.container.critical .value {
+    color: var(--bg);
 }
 
-.warning {
-    color: var(--warn);
-}
-
-.critical {
-    color: var(--danger);
-}
-
+/* The label column is at least as wide as designed, and as wide as the longest device name. */
 .popup {
-    flex-direction: column;
-    gap: var(--space-1);
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-md);
-    background-color: var(--surface);
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: var(--space-2);
+    align-items: center;
 }
 
-.row {
-    color: var(--fg);
+.key {
+    min-width: var(--battery-label-width);
+    color: var(--fg-dim);
     font-size: var(--text-sm);
+    font-weight: 700;
+}
+
+.popup .value {
+    font-weight: 400;
+}
+
+/* With nothing to show, the item takes no room in the bar. */
+.container.empty {
+    padding: 0;
 }

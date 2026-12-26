@@ -11,10 +11,10 @@ use crate::wayland::sway::{self, Rgb, Screenshot};
 use std::time::Duration;
 
 /// The colours of the built-in style sheets: the bar's background, the clock's text and the
-/// track of a metrics progress bar.
+/// label plate of a metrics reading.
 const BAR: Rgb = [0x0c, 0x0c, 0x0d];
 const CLOCK_TEXT: Rgb = [0xe6, 0xe3, 0xdc];
-const METRICS_TRACK: Rgb = [0x1b, 0x1b, 0x1e];
+const METRICS_PLATE: Rgb = [0x2a, 0x2a, 0x2f];
 
 /// The width of the left bar.
 const THICKNESS: u32 = 100;
@@ -39,14 +39,14 @@ async fn paints_every_module_inside_a_left_bar() -> Outcome {
     app.stop_cleanly().await
 }
 
-/// Waits until the bar, the clock's text and a metrics track are on screen, and returns their boxes.
+/// Waits until the bar, the clock's text and a metrics plate are on screen, and returns their boxes.
 async fn modules_painted() -> Outcome<[(usize, usize, usize, usize); 3]> {
     loop {
         let screenshot = Screenshot::take().await?;
         if let (Some(bar), Some(clock), Some(metrics)) = (
             screenshot.bounds_of(BAR),
             screenshot.bounds_of(CLOCK_TEXT),
-            screenshot.bounds_of(METRICS_TRACK),
+            screenshot.bounds_of(METRICS_PLATE),
         ) {
             return Ok([bar, clock, metrics]);
         }

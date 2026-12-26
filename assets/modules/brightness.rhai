@@ -1,5 +1,6 @@
 import "options" as options;
 import "icons" as icons;
+import "parts" as parts;
 
 let step = 5;
 let show_percentage = true;
@@ -32,7 +33,7 @@ fn init() {
 fn metadata() {
     #{
         subscriptions: ["brightness"],
-        styles: ["brightness"]
+        styles: ["parts", "slider", "brightness"]
     }
 }
 
@@ -64,11 +65,11 @@ fn scrolled(ctx) {
     if sum * delta < 0.0 { sum = 0.0; }
     sum += delta;
     while sum >= notch {
-        sys.brightness.step(key, step);
+        step_up!(ctx);
         sum -= notch;
     }
     while sum <= -notch {
-        sys.brightness.step(key, -step);
+        step_down!(ctx);
         sum += notch;
     }
     scroll_sums[key] = sum;
@@ -97,37 +98,40 @@ fn popup_slider(ctx, name) {
     sys.brightness.set(name, ctx.value);
 }
 
-fn percent_text(value) {
-    value.to_string() + "%"
-}
-
-fn popup_row(ui, name, percent) {
+// A button of a popup row, calling `action` for the monitor `name`.
+fn popup_button(ui, glyph, action, name) {
     ui.flex(#{
-        class: "row",
-        children: [
-            ui.text(#{ class: "name", text: name }),
-            ui.text(#{ class: "button", text: "-", on_click: ui.action.script_call("popup_down", name) }),
-            ui.slider(percent, #{
-                class: "slider",
-                min: 1,
-                max: 100,
-                step: 1,
-                on_change: ui.action.script_call("popup_slider", name)
-            }),
-            ui.text(#{ class: "button", text: "+", on_click: ui.action.script_call("popup_up", name) }),
-            ui.text(#{ class: "value", text: percent_text(percent) })
-        ]
+        class: "button",
+        on_click: ui.action.script_call(action, name),
+        children: [ui.text(glyph)]
     })
 }
 
+// The cells of one monitor's row: its name, `-`, its slider, `+` and its level.
+fn popup_cells(ui, name, percent) {
+    [
+        ui.text(#{ class: "label name", text: name }),
+        popup_button(ui, "-", "popup_down", name),
+        ui.slider(percent, #{
+            class: "slider",
+            min: 1,
+            max: 100,
+            step: 1,
+            on_change: ui.action.script_call("popup_slider", name)
+        }),
+        popup_button(ui, "+", "popup_up", name),
+        ui.text(#{ class: "value", text: percent.to_string() })
+    ]
+}
+
+// One grid of every row, so that the columns stay aligned however long a name is.
 fn build_popup(ui, brightness) {
-    let rows = [];
-    let names = monitor_names(brightness);
-    for name in names {
-        rows.push(popup_row(ui, name, brightness[name].percent));
+    let cells = [];
+    for name in monitor_names(brightness) {
+        cells += popup_cells(ui, name, brightness[name].percent);
     }
     ui.popup(#{
-        content: ui.flex(#{ class: "popup", children: rows }),
+        content: ui.grid(#{ class: "popup frame", children: cells }),
         anchor: "bottom"
     })
 }
@@ -135,20 +139,13 @@ fn build_popup(ui, brightness) {
 fn render(monitor) {
     let key = monitor.id;
     if !(key in brightness) {
-        return ui.flex(#{ class: "container", children: [] });
+        return ui.flex(#{ class: "container empty", children: [] });
     }
     let info = brightness[key];
 
-    let vertical = bar.orientation == "vertical";
-    let children = [ui.text(#{ class: "icon", text: icons::brightness(sys, info.percent) })];
-    if show_percentage && !vertical {
-        children.push(ui.text(#{ class: "value", text: percent_text(info.percent) }));
-    }
-
-    // A horizontal bar has `-` and `+` areas around the item; a vertical one is too narrow.
-    if !vertical {
-        children.insert(0, ui.text(#{ class: "button", text: "-", on_click: #{ left: ui.action.script_call("step_down") } }));
-        children.push(ui.text(#{ class: "button", text: "+", on_click: #{ left: ui.action.script_call("step_up") } }));
+    let children = [parts::icon_plate(ui, "", icons::brightness(sys, info.percent), ())];
+    if show_percentage {
+        children.push(ui.text(#{ class: "value", text: info.percent.to_string() }));
     }
 
     let node = #{
@@ -157,11 +154,9 @@ fn render(monitor) {
         on_scroll: ui.action.script_call("scrolled"),
         children: children
     };
-    if vertical {
-        node.tooltip = ui.flex(#{
-            class: "tooltip",
-            children: [ui.text(#{ text: percent_text(info.percent) })]
-        });
+    if bar.orientation == "vertical" {
+        let line = sys.format.remark("brightness " + info.percent.to_string() + "%.", "squint less.");
+        node.tooltip = ui.flex(#{ class: "tooltip", children: [ui.text(#{ text: line })] });
     }
     if sys.popup.is_open(monitor) {
         node.popup = build_popup(ui, brightness);
