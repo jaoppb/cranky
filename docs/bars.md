@@ -236,6 +236,18 @@ A slider only reacts to the pointer when its `on_change` is `ui.action.call(name
 
 **`signals.audio`**: a module that lists `"audio"` in `metadata().subscriptions` follows the default audio output and input of a `PulseAudio` or `PipeWire` (`pipewire-pulse`) server. It reads `{ available, sink, source }`: `available` is `false` until a server is connected and has been read, and `sink` and `source` are `{ name, description, volume, muted }`, or `nil` (Lua) or `()` (Rhai) when there is no such device (a source that only monitors an output is not one). `volume` is a percentage of the device's normal level and can be over 100. Only a local Unix socket is used: `$XDG_RUNTIME_DIR/pulse/native`, or `PULSE_SERVER` when it is `unix:<path>` or a bare absolute path. Any other value, such as a `tcp:` host, a list or a `{machine-id}` prefix, turns audio off with one warning. The authentication cookie is read from `PULSE_COOKIE` when set, else from `~/.config/pulse/cookie` (under `$XDG_CONFIG_HOME`) or `~/.pulse-cookie`. `PULSE_RUNTIME_PATH`, `client.conf` and the X11 root window property are not read. While the server is away the bar retries, and it follows the server only while some module subscribes to `audio`.
 
+**Notifications.** **`ui.action.notifications(verb [, id])`** is a click action, and **`sys.notifications`** asks the same from code, the same in Lua and Rhai:
+
+| Click action | From code | Effect |
+| --- | --- | --- |
+| `ui.action.notifications("dismiss", id)` | `sys.notifications.dismiss(id)` | Removes the entry with this `id` from the list. |
+| `ui.action.notifications("clear")` | `sys.notifications.clear()` | Removes every entry. |
+| `ui.action.notifications("toggle_dnd")` | `sys.notifications.toggle_dnd()` | Flips do not disturb. |
+| | `sys.notifications.set_dnd(on)` | Turns do not disturb on (`true`) or off (`false`). |
+| `ui.action.notifications("mark_read")` | `sys.notifications.mark_read()` | Counts every entry as read. |
+
+`id` is the `id` of an entry of `signals.notifications.items`, a whole number from 0 to 4294967295; one that is not in the list is ignored. An unknown verb, a `dismiss` without an id, anything else passed as one (a string included), a `set_dnd` without a boolean and an argument a verb does not take are script errors. The calls return nothing and the result shows up in `signals.notifications`. They need no subscription, and are dropped, with a debug log, while no notification service is running; nothing is replayed. Nothing carries them out yet: the notification service comes later.
+
 **`sys.audio`** changes the default devices, the same in Lua and Rhai. `target` is `"sink"` (output) or `"source"` (input):
 
 | Call | Effect |

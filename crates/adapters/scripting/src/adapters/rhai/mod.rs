@@ -12,6 +12,7 @@ mod dsl_hyprland;
 mod dsl_leaf;
 mod dsl_metrics;
 mod dsl_mpris;
+mod dsl_notifications;
 mod dsl_popup;
 mod dsl_sys;
 mod helpers;

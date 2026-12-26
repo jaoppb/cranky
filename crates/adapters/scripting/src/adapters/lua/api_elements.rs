@@ -1,3 +1,4 @@
+use super::api_notifications::notifications_action;
 use super::bound_value::to_script_value;
 use super::convert::{LuaPanel, LuaPopup, LuaVNode, to_lua};
 use super::dsl::{
@@ -38,6 +39,7 @@ pub(super) fn create_ui_action_table(lua: &Lua) -> mlua::Result<mlua::Table> {
     action_table.set("bar", lua.create_function(bar_action)?)?;
     action_table.set("hyprland", create_hyprland_action_table(lua)?)?;
     action_table.set("mpris", create_mpris_action_table(lua)?)?;
+    action_table.set("notifications", lua.create_function(notifications_action)?)?;
     Ok(action_table)
 }
 

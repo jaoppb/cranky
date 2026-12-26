@@ -10,6 +10,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 - `signals.notifications` for modules, in Lua and Rhai, and the `[notifications]` table of `config.toml` (`enabled`, off by default, and `timeout_ms`). Nothing fills the signal yet: the notification service comes later (#667).
 - `signals.time.unix`, the time in seconds since the Unix epoch (#667).
+- `ui.action.notifications(verb, id?)` for clicks, and `sys.notifications.dismiss`, `clear`, `set_dnd`, `toggle_dnd` and `mark_read` from code, in Lua and Rhai. Nothing carries them out until the notification service comes (#669).
 - Text can wrap: `white-space: pre-wrap` wraps a text at the width of its box, and `line-clamp: <n>` keeps at most `n` lines, ending the last one with `…`. Texts that ask for neither look as before (#676).
 
 ### Changed

@@ -138,6 +138,7 @@ impl PointerAction {
             UiAction::Exec(cmd_str) => Self::SendUi(UiCommand::Exec(cmd_str.clone())),
             UiAction::Hyprland(dispatch) => Self::SendUi(UiCommand::Hyprland(dispatch.clone())),
             UiAction::Mpris(control) => Self::SendUi(UiCommand::Mpris(control.clone())),
+            UiAction::Notifications(request) => Self::SendUi(UiCommand::Notifications(*request)),
             UiAction::Bar(command) => Self::SendBar(
                 command
                     .clone()
@@ -463,6 +464,21 @@ mod tests_actions {
             Position::new(1, 2),
         );
         assert_eq!(action, PointerAction::SendUi(UiCommand::Mpris(control)));
+    }
+
+    #[test]
+    fn a_notifications_action_is_sent_to_the_app_with_its_request() {
+        use cranky_events::state::notifications::NotificationRequest;
+        let request = NotificationRequest::Dismiss(7);
+        let action = PointerAction::for_ui_action(
+            &UiAction::Notifications(request),
+            &MonitorId::new("DP-1"),
+            Position::new(1, 2),
+        );
+        assert_eq!(
+            action,
+            PointerAction::SendUi(UiCommand::Notifications(request))
+        );
     }
 
     #[test]

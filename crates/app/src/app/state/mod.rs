@@ -596,6 +596,7 @@ impl<
                 bar @ (UiCommand::HideBar(_) | UiCommand::Bar { .. }) => bar_commands.push(bar),
                 UiCommand::Hyprland(dispatch) => self.dispatch_to_hyprland(dispatch),
                 UiCommand::Mpris(control) => self.control_mpris(control),
+                UiCommand::Notifications(request) => self.hub().request_notifications(request),
                 other => Self::apply_ui_command(other, sni).await,
             }
             next = self.ui_rx.try_recv().ok();
@@ -611,7 +612,8 @@ impl<
             UiCommand::HideBar(_)
             | UiCommand::Bar { .. }
             | UiCommand::Hyprland(_)
-            | UiCommand::Mpris(_) => {}
+            | UiCommand::Mpris(_)
+            | UiCommand::Notifications(_) => {}
             UiCommand::SystrayAction { id, action, pos } => {
                 log_systray_requested(&id, &action, pos);
                 let call = cranky_events::state::systray::SystrayActionCall::new(action, pos);

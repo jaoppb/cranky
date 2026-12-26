@@ -5,6 +5,7 @@ use super::dsl_format::FORMAT_NAMESPACE;
 use super::dsl_hyprland::HYPRLAND_NAMESPACE;
 use super::dsl_metrics::METRICS_NAMESPACE;
 use super::dsl_mpris::{MPRIS_NAMESPACE, SYS_MPRIS_NAMESPACE};
+use super::dsl_notifications::NOTIFICATIONS_NAMESPACE;
 use super::dsl_popup::POPUP_NAMESPACE;
 use cranky_module_runtime::ports::BarView;
 use cranky_primitives::{ScriptMonitorInfo, ScriptWorkspaceId};
@@ -108,6 +109,24 @@ fn initial_ui_map() -> rhai::Map {
     ui_map
 }
 
+/// The maps of `sys` whose functions share their names with other maps, each under its key.
+const SYS_NAMESPACES: [(&str, &str); 7] = [
+    ("audio", AUDIO_NAMESPACE),
+    ("brightness", BRIGHTNESS_NAMESPACE),
+    ("metrics", METRICS_NAMESPACE),
+    ("mpris", SYS_MPRIS_NAMESPACE),
+    ("format", FORMAT_NAMESPACE),
+    ("popup", POPUP_NAMESPACE),
+    ("notifications", NOTIFICATIONS_NAMESPACE),
+];
+
+/// An empty map whose `_ns` is `namespace`.
+fn namespaced(namespace: &str) -> rhai::Map {
+    let mut map = rhai::Map::new();
+    map.insert("_ns".into(), Dynamic::from(namespace.to_string()));
+    map
+}
+
 /// The `sys` map a script starts with: its `_ns` and empty `log` and `monitors` maps.
 fn initial_sys_map() -> rhai::Map {
     let mut sys_map = rhai::Map::new();
@@ -116,23 +135,8 @@ fn initial_sys_map() -> rhai::Map {
     let sys_monitors_map = rhai::Map::new();
     sys_map.insert("log".into(), Dynamic::from(sys_log_map));
     sys_map.insert("monitors".into(), Dynamic::from(sys_monitors_map));
-    let mut sys_audio_map = rhai::Map::new();
-    sys_audio_map.insert("_ns".into(), Dynamic::from(AUDIO_NAMESPACE));
-    sys_map.insert("audio".into(), Dynamic::from(sys_audio_map));
-    let mut sys_brightness_map = rhai::Map::new();
-    sys_brightness_map.insert("_ns".into(), Dynamic::from(BRIGHTNESS_NAMESPACE));
-    sys_map.insert("brightness".into(), Dynamic::from(sys_brightness_map));
-    let mut sys_metrics_map = rhai::Map::new();
-    sys_metrics_map.insert("_ns".into(), Dynamic::from(METRICS_NAMESPACE));
-    sys_map.insert("metrics".into(), Dynamic::from(sys_metrics_map));
-    let mut sys_mpris_map = rhai::Map::new();
-    sys_mpris_map.insert("_ns".into(), Dynamic::from(SYS_MPRIS_NAMESPACE));
-    sys_map.insert("mpris".into(), Dynamic::from(sys_mpris_map));
-    let mut sys_format_map = rhai::Map::new();
-    sys_format_map.insert("_ns".into(), Dynamic::from(FORMAT_NAMESPACE));
-    sys_map.insert("format".into(), Dynamic::from(sys_format_map));
-    let mut sys_popup_map = rhai::Map::new();
-    sys_popup_map.insert("_ns".into(), Dynamic::from(POPUP_NAMESPACE));
-    sys_map.insert("popup".into(), Dynamic::from(sys_popup_map));
+    for (key, namespace) in SYS_NAMESPACES {
+        sys_map.insert(key.into(), Dynamic::from(namespaced(namespace)));
+    }
     sys_map
 }
