@@ -4,10 +4,12 @@
 use super::bar_fade::{AlphaSource, fade, restore_opacity};
 use super::bar_transition::{BarSlide, Effect, Pacing, Target, Transition};
 use super::input_region::set_empty_input_region;
+use super::slide_path::{SlidePath, SlideRoute};
 use super::state::WaylandState;
 use super::types::WaylandBar;
 use cranky_config::domain::AnimationConfig;
-use cranky_primitives::{BarName, MonitorId};
+use cranky_primitives::geometry::Size;
+use cranky_primitives::{BarName, Edge};
 use std::time::{Duration, Instant};
 use wayland_client::protocol::wl_callback::{self, WlCallback};
 use wayland_client::{Connection, Dispatch, QueueHandle};
@@ -81,6 +83,38 @@ impl WaylandState {
             .unwrap_or_default()
     }
 
+    /// The edge the bar at `index` slides through: its animation's `direction`, else the edge
+    /// it touches; `None` at the centre with no `direction`.
+    pub(super) fn slide_side(&self, index: usize) -> Option<Edge> {
+        let direction = self.animation_of(index).direction();
+        direction.or_else(|| self.touching_edge_of(index))
+    }
+
+    /// The edge the bar at `index` touches on its output, as its rules resolve it.
+    fn touching_edge_of(&self, index: usize) -> Option<Edge> {
+        let bar = self.bars.get(index)?;
+        let focus = self.hub.hyprland_rx().borrow().focus_of(&bar.output_name);
+        let rx = self.hub.config_rx();
+        let resolved = rx
+            .borrow()
+            .bars()
+            .get(&bar.bar_name)
+            .map(|found| found.resolve(&bar.output_name, focus))?;
+        resolved.bar().placement().touching_edge()
+    }
+
+    /// The edge and the output the bar at `index` slides on.
+    fn slide_route_of(&self, index: usize) -> Option<SlideRoute> {
+        let side = self.slide_side(index).unwrap_or(Edge::Top);
+        let bar = self.bars.get(index)?;
+        let output = self
+            .outputs
+            .iter()
+            .find(|info| info.name == bar.output_name)
+            .and_then(|info| info.extent.size(info.scale));
+        Some(SlideRoute::new(side, output))
+    }
+
     /// Slides the bar at `index` to `target`: a slide already under way turns around from where it
     /// is, else a new one starts. The exclusive zone and the pointer input change here, once.
     pub(super) fn begin_slide(&mut self, request: SlideRequest, clock: &SlideClock<'_>) {
@@ -88,15 +122,14 @@ impl WaylandState {
         let now = clock.now();
         let animation = self.animation_of(index);
         let effect = self.effect_of(index).unwrap_or(Effect::Slide);
-        let Some(bar) = self.bars.get(index) else {
+        let Some(route) = self.slide_route_of(index) else {
             return;
         };
-        let edge = self.bar_edge(&bar.bar_name, &MonitorId::new(&bar.output_name));
         let Some(bar) = self.bars.get_mut(index) else {
             return;
         };
         bar.slide = Some(bar.slide.map_or_else(
-            || BarSlide::new(Transition::start(target, now, &animation), edge, effect),
+            || BarSlide::new(Transition::start(target, now, &animation), route, effect),
             |slide| slide.turned(now),
         ));
         self.step_slide(index, clock);
@@ -150,6 +183,7 @@ impl WaylandState {
         };
         let [top, right, bottom, left] = bar.geometry.rest_margin();
         bar.layer_surface.set_margin(top, right, bottom, left);
+        restore_anchors(bar, &slide);
         match slide.transition.target() {
             Target::Hidden => {
                 bar.surface.attach(None, 0, 0);
@@ -244,8 +278,26 @@ fn place(bar: &mut WaylandBar, now: Instant) {
         return;
     }
     let position = slide.transition.position_at(now);
-    let [top, right, bottom, left] = bar.geometry.slid_margin(slide.edge, position);
-    bar.layer_surface.set_margin(top, right, bottom, left);
+    let slide = *slide;
+    path_of(bar, &slide).place(&bar.layer_surface, position);
+}
+
+/// Puts back the anchors of `bar` when `slide`, now over, had anchored it anew, and its zone
+/// when it ends shown.
+fn restore_anchors(bar: &WaylandBar, slide: &BarSlide) {
+    if !path_of(bar, slide).reanchors() {
+        return;
+    }
+    bar.geometry.reanchor(&bar.layer_surface);
+    if slide.transition.target() == Target::Shown {
+        bar.geometry.restore_zone(&bar.layer_surface);
+    }
+}
+
+/// The path `slide` takes `bar` along, as the bar is sized now.
+fn path_of(bar: &WaylandBar, slide: &BarSlide) -> SlidePath {
+    let configured = Size::new(bar.width, bar.height);
+    bar.geometry.slide_path(slide.route, configured)
 }
 
 /// Asks for the frame callback of the next step of `bar`'s slide, unless one is outstanding.

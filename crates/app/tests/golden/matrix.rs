@@ -286,7 +286,7 @@ fn popup_cases() -> Vec<Case> {
 }
 
 fn composed_cases() -> Vec<Case> {
-    const EMPTY_SLOTS: &str = "[bar.main.options]\nleft = []\ncenter = []\nright = []";
+    const EMPTY_SLOTS: &str = "[surface.main.options]\nleft = []\ncenter = []\nright = []";
     let bar = |name| Case::new(("bar", name), Host::Bar, nothing).tree_only();
     let panel = |name, feed| Case::new(("quick_actions", name), Host::Panel, feed).tree_only();
     vec![

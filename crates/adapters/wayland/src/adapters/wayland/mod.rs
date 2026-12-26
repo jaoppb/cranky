@@ -33,6 +33,7 @@ pub mod keyboard;
 pub mod pointer_grab;
 mod popup_placement;
 pub(super) mod render;
+mod slide_path;
 pub mod state;
 mod surface_handler;
 mod tooltip_anchor;

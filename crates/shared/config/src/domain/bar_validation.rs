@@ -2,14 +2,20 @@
 use super::animation::{AnimationConfig, AnimationError};
 use super::bar::BarConfig;
 use super::bar_error::BarConfigError;
-use super::bar_types::{DismissTrigger, KeyboardMode};
+use super::bar_types::{DismissTrigger, Exclusivity, KeyboardMode};
+use super::placement::Extent;
 
 impl BarConfig {
     /// Every rule between `keyboard` and `dismiss` this bar breaks: `escape` needs a keyboard mode
     /// (`click_outside` and `click_other_bar` need none), and `exclusive` needs `escape` as a way out.
     #[must_use]
     pub fn validate(&self) -> Vec<BarConfigError> {
-        let bar = || self.name().as_str().to_string();
+        self.validate_as(self.name().as_str())
+    }
+
+    /// [`BarConfig::validate`] with the errors naming the table `label` stands for.
+    pub(crate) fn validate_as(&self, label: &str) -> Vec<BarConfigError> {
+        let bar = || label.to_string();
         let dismiss = self.dismiss();
         let keyboard = self.keyboard();
         let mut errors = Vec::new();
@@ -21,6 +27,29 @@ impl BarConfig {
         }
         if let Err(error) = self.resolved_animation() {
             errors.push(BarConfigError::InvalidAnimation { bar: bar(), error });
+        }
+        errors.extend(self.validate_placement(label));
+        errors
+    }
+
+    /// Every rule between `anchor`, `width`, `height`, `edge` and `exclusive` this surface
+    /// breaks.
+    fn validate_placement(&self, label: &str) -> Vec<BarConfigError> {
+        let bar = || label.to_string();
+        let placement = self.placement();
+        let extents = placement.extents();
+        let reserved = self.exclusive() == Exclusivity::Reserved;
+        let mut errors = Vec::new();
+        if extents.width() == Extent::Auto && extents.height() == Extent::Auto {
+            errors.push(BarConfigError::BothAuto { bar: bar() });
+        }
+        if !placement.corner_edge_fits() {
+            errors.push(BarConfigError::EdgeNotOnCorner { bar: bar() });
+        }
+        if reserved && placement.touching_edge().is_none() {
+            errors.push(BarConfigError::ExclusiveAtCentre { bar: bar() });
+        } else if reserved && placement.across() == Extent::Fill {
+            errors.push(BarConfigError::ExclusiveAcrossFill { bar: bar() });
         }
         errors
     }

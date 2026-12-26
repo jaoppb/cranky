@@ -1,7 +1,8 @@
 //! The transition of a bar (its slide through its edge, its fade, or both) as a clock-free state
 //! machine: where the bar is, from the time it started, so the adapter only has to ask and move
 //! the surface there.
-use cranky_config::domain::{AnimationConfig, AnimationKind, Easing, Edge};
+use super::slide_path::SlideRoute;
+use cranky_config::domain::{AnimationConfig, AnimationKind, Easing};
 use std::time::{Duration, Instant};
 
 /// How long past its duration a slide waits for a frame callback before it is forced to its end,
@@ -173,11 +174,12 @@ pub(super) fn multiplier(hidden: f64) -> u32 {
         .unwrap_or(OPAQUE)
 }
 
-/// A transition of one bar: what it changes, the edge it goes through and its frame pacing.
+/// A transition of one bar: what it changes, the route it slides along and its frame pacing.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct BarSlide {
     pub(super) transition: Transition,
-    pub(super) edge: Edge,
+    /// The way the margin moves.
+    pub(super) route: SlideRoute,
     /// What each step changes: the margin, the opacity, or both.
     pub(super) effect: Effect,
     pub(super) pacing: Pacing,
@@ -186,18 +188,18 @@ pub(super) struct BarSlide {
 }
 
 impl BarSlide {
-    /// A transition of `effect` through `edge`, not yet stepped.
-    pub(super) const fn new(transition: Transition, edge: Edge, effect: Effect) -> Self {
+    /// A transition of `effect` along `route`, not yet stepped.
+    pub(super) const fn new(transition: Transition, route: SlideRoute, effect: Effect) -> Self {
         Self {
             transition,
-            edge,
+            route,
             effect,
             pacing: Pacing::Idle,
             last_step: None,
         }
     }
 
-    /// This transition turned around at `now`, keeping its effect and edge.
+    /// This transition turned around at `now`, keeping its effect and route.
     #[must_use]
     pub(super) fn turned(self, now: Instant) -> Self {
         Self {
@@ -323,7 +325,7 @@ mod tests {
 
     fn fading(effect: Effect, target: Target, origin: Instant) -> BarSlide {
         let transition = Transition::start(target, origin, &linear(200.0));
-        BarSlide::new(transition, Edge::Top, effect)
+        BarSlide::new(transition, SlideRoute::default(), effect)
     }
 
     fn stepped(slide: &BarSlide, moment: Instant) -> u32 {
@@ -451,7 +453,7 @@ mod tests {
         let turned = slide.turned(after(origin, 10));
 
         assert_eq!(turned.effect, Effect::SlideFade);
-        assert_eq!(turned.edge, Edge::Top);
+        assert_eq!(turned.route, SlideRoute::default());
         assert_eq!(turned.transition.target(), Target::Shown);
     }
 

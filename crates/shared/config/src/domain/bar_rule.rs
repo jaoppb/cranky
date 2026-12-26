@@ -10,6 +10,7 @@ use super::bar_types::{
     MonitorPatterns, accepts_output,
 };
 use super::margin::PartialMarginConfig;
+use super::placement::{Anchor, Extent, Extents, Placement};
 use super::style::{Paint, PopupOverride};
 
 /// The keys of a bar a rule may override, each `None` when the rule leaves it alone.
@@ -24,6 +25,10 @@ pub struct BarOverrides {
     size: Option<BarSize>,
     length: Option<BarLength>,
     align: Option<BarAlign>,
+    anchor: Option<Anchor>,
+    width: Option<Extent>,
+    height: Option<Extent>,
+    corner_edge: Option<Edge>,
     margin: Option<PartialMarginConfig>,
     layer: Option<BarLayer>,
     order: Option<i32>,
@@ -61,6 +66,30 @@ impl BarOverrides {
     #[must_use]
     pub const fn with_align(mut self, align: BarAlign) -> Self {
         self.align = Some(align);
+        self
+    }
+    /// These overrides anchoring the surface at `anchor`.
+    #[must_use]
+    pub const fn with_anchor(mut self, anchor: Anchor) -> Self {
+        self.anchor = Some(anchor);
+        self
+    }
+    /// These overrides making the surface `width` wide.
+    #[must_use]
+    pub const fn with_width(mut self, width: Extent) -> Self {
+        self.width = Some(width);
+        self
+    }
+    /// These overrides making the surface `height` high.
+    #[must_use]
+    pub const fn with_height(mut self, height: Extent) -> Self {
+        self.height = Some(height);
+        self
+    }
+    /// These overrides giving a corner surface the edge `edge`.
+    #[must_use]
+    pub const fn with_corner_edge(mut self, edge: Edge) -> Self {
+        self.corner_edge = Some(edge);
         self
     }
     /// These overrides changing only the margin sides `margin` sets.
@@ -183,18 +212,12 @@ impl BarOverrides {
 
     /// `bar` with the keys that say where it sits and how it is stacked.
     fn apply_surface(&self, bar: BarConfig) -> BarConfig {
-        let edge = self.edge.unwrap_or_else(|| bar.edge());
-        let size = self.size.unwrap_or_else(|| bar.size());
-        let length = self.length.unwrap_or_else(|| bar.length());
-        let align = self.align.unwrap_or_else(|| bar.align());
+        let placement = self.placement(bar.placement());
         let layer = self.layer.unwrap_or_else(|| bar.layer());
         let order = self.order.unwrap_or_else(|| bar.order());
         let exclusive = self.exclusive.unwrap_or_else(|| bar.exclusive());
         let paint = self.paint.unwrap_or_else(|| bar.paint());
-        bar.with_edge(edge)
-            .with_size(size)
-            .with_length(length)
-            .with_align(align)
+        bar.with_placement(placement)
             .with_layer(layer)
             .with_order(order)
             .with_exclusive(exclusive)
@@ -202,6 +225,40 @@ impl BarOverrides {
     }
 
     /// `bar` with the keys that say how it takes the keyboard and what closes it.
+    /// `placement` moved and sized by the keys of these overrides: a bar rule's, read on the
+    /// bar `placement` stands for, or a surface rule's.
+    fn placement(&self, placement: &Placement) -> Placement {
+        let is_bar = self.edge.is_some()
+            || self.size.is_some()
+            || self.length.is_some()
+            || self.align.is_some();
+        if is_bar {
+            return Placement::of_bar(
+                self.edge.unwrap_or_else(|| placement.edge()),
+                (
+                    self.size.unwrap_or_else(|| placement.bar_size()),
+                    self.length.unwrap_or_else(|| placement.bar_length()),
+                ),
+                self.align.unwrap_or_else(|| placement.bar_align()),
+            );
+        }
+        self.surface_placement(placement)
+    }
+
+    /// `placement` with the `anchor`, `width`, `height` and `edge` of a surface rule.
+    fn surface_placement(&self, placement: &Placement) -> Placement {
+        let unmoved = self.anchor.is_none() && self.width.is_none() && self.height.is_none();
+        if unmoved && self.corner_edge.is_none() {
+            return *placement;
+        }
+        let extents = Extents::new(
+            self.width.unwrap_or_else(|| placement.extents().width()),
+            self.height.unwrap_or_else(|| placement.extents().height()),
+        );
+        Placement::new(self.anchor.unwrap_or_else(|| placement.anchor()), extents)
+            .with_corner_edge(self.corner_edge.or_else(|| placement.corner_edge()))
+    }
+
     fn apply_input(&self, bar: BarConfig) -> BarConfig {
         let keyboard = self.keyboard.unwrap_or_else(|| bar.keyboard());
         let dismiss = self

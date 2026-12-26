@@ -9,7 +9,7 @@ use crate::ports::FontValidatorPort;
 use cranky_primitives::{DynamicValue, ModuleOptions};
 
 use super::bar::BarConfigDto;
-use super::bars::{into_bars, root_animation_error};
+use super::bars::{Tables, into_bars, root_animation_error};
 use super::module::ModulesConfigDto;
 use super::style::{PopupConfigDto, RenderingModeDto, TooltipConfigDto};
 
@@ -18,6 +18,8 @@ use super::style::{PopupConfigDto, RenderingModeDto, TooltipConfigDto};
 pub struct ConfigDto {
     /// The removed `[root]` table: only its presence is read, to fail the load naming the migration.
     root: Option<serde::de::IgnoredAny>,
+    #[serde(default)]
+    surface: BTreeMap<String, BarConfigDto>,
     #[serde(default)]
     bar: BTreeMap<String, BarConfigDto>,
     #[serde(default)]
@@ -55,7 +57,8 @@ impl ConfigDto {
         let animation = json_map_to_options(self.animation);
         let popup = self.popup.into_domain();
         let late: Vec<_> = root_animation_error(&animation).into_iter().collect();
-        let bars = into_bars(self.root, self.bar, &animation).map_err(|mut errors| {
+        let tables = Tables::new(self.surface, self.bar);
+        let bars = into_bars(self.root, tables, &animation).map_err(|mut errors| {
             errors.extend(late.clone());
             errors
         })?;

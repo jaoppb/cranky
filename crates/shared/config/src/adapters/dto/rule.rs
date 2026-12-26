@@ -6,14 +6,15 @@ use serde::Deserialize;
 use serde::de::IgnoredAny;
 
 use crate::domain::{
-    BarAlign, BarConfigError, BarLayer, BarOverrides, BarRule, DismissTrigger, Edge, Exclusivity,
-    KeyboardMode,
+    Anchor, BarAlign, BarConfigError, BarLayer, BarOverrides, BarRule, DismissTrigger, Edge,
+    Exclusivity, KeyboardMode,
 };
 use cranky_primitives::{ModuleOptions, MonitorFocus};
 
-use super::bar::{SizeDto, Table, length_of, monitors_of, popup_of, size_of};
+use super::bar::{SizeDto, Table, extent_of, length_of, monitors_of, popup_of, size_of};
 use super::margin::PartialMarginConfigDto;
 use super::root::json_map_to_options;
+use super::spelling::Spelling;
 use super::style::PaintDto;
 
 /// The `[[bar.<name>.rule]]` entry. A key that is not per monitor is read only to be refused with
@@ -27,6 +28,9 @@ pub(super) struct RuleDto {
     size: Option<SizeDto>,
     length: Option<SizeDto>,
     align: Option<BarAlign>,
+    anchor: Option<Anchor>,
+    width: Option<SizeDto>,
+    height: Option<SizeDto>,
     margin: Option<PartialMarginConfigDto>,
     layer: Option<BarLayer>,
     order: Option<i32>,
@@ -62,13 +66,14 @@ const FOCUS_PAINT_REASON: &str =
 /// Where a rule is: the bar it belongs to and its place in the file, from 1.
 struct Place<'a> {
     bar: &'a str,
+    spelling: Spelling,
     index: usize,
 }
 
 /// The rules of a bar, each converted, every error of every rule collected.
 pub(super) fn rules_of(
     rules: Vec<RuleDto>,
-    bar: &str,
+    (spelling, bar): (Spelling, &str),
     errors: &mut Vec<BarConfigError>,
 ) -> Vec<BarRule> {
     rules
@@ -77,6 +82,7 @@ pub(super) fn rules_of(
         .filter_map(|(index, rule)| {
             let place = Place {
                 bar,
+                spelling,
                 index: index.saturating_add(1),
             };
             rule.into_domain(&place, errors)
@@ -89,6 +95,7 @@ impl RuleDto {
     fn into_domain(self, place: &Place<'_>, errors: &mut Vec<BarConfigError>) -> Option<BarRule> {
         let before = errors.len();
         self.refused_keys(place, errors);
+        self.foreign_keys(place, errors);
         let monitors = monitors_of(self.monitors.clone(), place.bar, errors);
         let focused = self.focused.map(MonitorFocus::from);
         if self.monitors.is_none() && focused.is_none() {
@@ -97,7 +104,7 @@ impl RuleDto {
                 index: place.index,
             });
         }
-        let overrides = self.overrides(place.bar, errors);
+        let overrides = self.overrides((place.spelling, place.bar), errors);
         if errors.len() > before {
             return None;
         }
@@ -130,8 +137,43 @@ impl RuleDto {
         }));
     }
 
+    /// Records each placement key of the other spelling.
+    fn foreign_keys(&self, place: &Place<'_>, errors: &mut Vec<BarConfigError>) {
+        let keys = [
+            ("size", Spelling::Bar, self.size.is_some()),
+            ("length", Spelling::Bar, self.length.is_some()),
+            ("align", Spelling::Bar, self.align.is_some()),
+            ("anchor", Spelling::Surface, self.anchor.is_some()),
+            ("width", Spelling::Surface, self.width.is_some()),
+            ("height", Spelling::Surface, self.height.is_some()),
+        ];
+        place.spelling.refuse_foreign((place.bar, keys), errors);
+    }
+
     /// The keys this entry overrides.
-    fn overrides(mut self, bar: &str, errors: &mut Vec<BarConfigError>) -> BarOverrides {
+    fn overrides(
+        mut self,
+        (spelling, bar): (Spelling, &str),
+        errors: &mut Vec<BarConfigError>,
+    ) -> BarOverrides {
+        let overrides = BarOverrides::default()
+            .with_popup(popup_of(std::mem::take(&mut self.popup), bar, errors))
+            .with_animation(json_map_to_options(std::mem::take(&mut self.animation)))
+            .with_options(json_map_to_options(self.options.take().unwrap_or_default()))
+            .with_modules(modules_of(self.modules.take().unwrap_or_default()));
+        let overrides = match spelling {
+            Spelling::Bar => self.bar_placement(overrides, (bar, errors)),
+            Spelling::Surface => self.surface_placement(overrides, (bar, errors)),
+        };
+        self.surface_overrides(overrides)
+    }
+
+    /// `overrides` with the `edge`, `size`, `length` and `align` of a bar's rule.
+    fn bar_placement(
+        &self,
+        overrides: BarOverrides,
+        (bar, errors): (&str, &mut Vec<BarConfigError>),
+    ) -> BarOverrides {
         let size = self
             .size
             .as_ref()
@@ -140,20 +182,28 @@ impl RuleDto {
             .length
             .as_ref()
             .map(|length| length_of(Some(length), bar, errors));
-        let overrides = BarOverrides::default()
-            .with_popup(popup_of(std::mem::take(&mut self.popup), bar, errors))
-            .with_animation(json_map_to_options(std::mem::take(&mut self.animation)))
-            .with_options(json_map_to_options(self.options.take().unwrap_or_default()))
-            .with_modules(modules_of(self.modules.take().unwrap_or_default()));
+        let overrides = set(overrides, self.edge, BarOverrides::with_edge);
         let overrides = set(overrides, size, BarOverrides::with_size);
         let overrides = set(overrides, length, BarOverrides::with_length);
-        self.surface_overrides(overrides)
+        set(overrides, self.align, BarOverrides::with_align)
+    }
+
+    /// `overrides` with the `anchor`, `width`, `height` and `edge` of a surface's rule.
+    fn surface_placement(
+        &self,
+        overrides: BarOverrides,
+        (bar, errors): (&str, &mut Vec<BarConfigError>),
+    ) -> BarOverrides {
+        let width = extent_of(self.width.as_ref(), ("width", bar), errors);
+        let height = extent_of(self.height.as_ref(), ("height", bar), errors);
+        let overrides = set(overrides, self.anchor, BarOverrides::with_anchor);
+        let overrides = set(overrides, width, BarOverrides::with_width);
+        let overrides = set(overrides, height, BarOverrides::with_height);
+        set(overrides, self.edge, BarOverrides::with_corner_edge)
     }
 
     /// `overrides` with the scalar keys of the surface and of the input this entry sets.
     fn surface_overrides(&mut self, overrides: BarOverrides) -> BarOverrides {
-        let overrides = set(overrides, self.edge, BarOverrides::with_edge);
-        let overrides = set(overrides, self.align, BarOverrides::with_align);
         let overrides = set(overrides, self.layer, BarOverrides::with_layer);
         let overrides = set(overrides, self.order, BarOverrides::with_order);
         let exclusive = self.exclusive.map(Exclusivity::from);
