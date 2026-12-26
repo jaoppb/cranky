@@ -1,4 +1,5 @@
-use cranky_env::domain::AppEnvironment;
+use super::log_queue::counted;
+use cranky_env::domain::{AppEnvironment, LogQueue};
 use cranky_fs::{PrivateDirError, ensure_private};
 use std::path::PathBuf;
 use tracing_appender::non_blocking::{NonBlocking, WorkerGuard};
@@ -67,7 +68,10 @@ fn open_log_file(env: &AppEnvironment) -> Option<(NonBlocking, WorkerGuard)> {
         .max_log_files(MAX_LOG_FILES)
         .build(&directory);
     match appender {
-        Ok(appender) => Some(tracing_appender::non_blocking(appender)),
+        Ok(appender) => {
+            warn_log_queue_rejected(env.log_queue());
+            Some(counted(appender, env.log_queue().lines()))
+        }
         Err(error) => {
             warn_log_unavailable(&error);
             None
@@ -86,6 +90,18 @@ fn warn_log_unavailable(error: &dyn std::fmt::Display) {
         std::io::stderr(),
         "Warning: cannot write the log file: {error}; logging to stdout only"
     );
+}
+
+/// Tells on stderr that the value of `CRANKY_LOG_QUEUE` was not taken, if it was not.
+fn warn_log_queue_rejected(queue: &LogQueue) {
+    use std::io::Write;
+    if let Some(value) = queue.rejected() {
+        let _ = writeln!(
+            std::io::stderr(),
+            "Warning: CRANKY_LOG_QUEUE={value:?} is not a number from 1 to 128000; using {} lines",
+            queue.lines()
+        );
+    }
 }
 
 #[cfg(test)]

@@ -5,6 +5,7 @@ mod channels;
 mod coalesce;
 mod control;
 mod error;
+mod log_queue;
 mod secondary;
 mod shutdown;
 mod tracing_setup;

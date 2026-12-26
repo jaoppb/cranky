@@ -1,10 +1,10 @@
 //! Implementations of the environment port.
 //!
 //! Reads `HOME`, `XDG_STATE_HOME`, `XDG_CONFIG_HOME`, `XDG_RUNTIME_DIR`, `RUST_LOG`,
-//! `HYPRLAND_INSTANCE_SIGNATURE`, `PULSE_SERVER` and `PULSE_COOKIE` from the process environment, with
-//! fallbacks for the optional ones.
+//! `CRANKY_LOG_QUEUE`, `HYPRLAND_INSTANCE_SIGNATURE`, `PULSE_SERVER` and `PULSE_COOKIE` from the
+//! process environment, with fallbacks for the optional ones.
 use crate::domain::{
-    AppEnvironment, BaseDirectories, CrankyConfigDir, HomeDir, HyprlandInstanceSignature,
+    AppEnvironment, BaseDirectories, CrankyConfigDir, HomeDir, HyprlandInstanceSignature, LogQueue,
     PulseEnvironment, RustLog, XdgDirs, XdgRuntimeDir, XdgStateHome,
 };
 use crate::ports::{EnvironmentError, EnvironmentPort};
@@ -29,6 +29,20 @@ impl Default for OsEnvironmentAdapter {
     }
 }
 
+/// What the audio adapter needs to find a Pulse server, from `PULSE_SERVER`, `PULSE_COOKIE` and
+/// the config base.
+fn read_pulse(xdg_config_home: Option<&str>, home: &HomeDir) -> PulseEnvironment {
+    PulseEnvironment::resolve(xdg_config_home, home)
+        .with_server(env::var_os("PULSE_SERVER").map(|value| value.to_string_lossy().into()))
+        .with_cookie(env::var_os("PULSE_COOKIE").map(PathBuf::from))
+}
+
+/// The size of the log file's queue, from `CRANKY_LOG_QUEUE`.
+fn read_log_queue() -> LogQueue {
+    let value = env::var_os("CRANKY_LOG_QUEUE").map(|value| value.to_string_lossy().into_owned());
+    LogQueue::resolve(value.as_deref())
+}
+
 impl EnvironmentPort for OsEnvironmentAdapter {
     fn read_environment(&self) -> Result<AppEnvironment, EnvironmentError> {
         let home =
@@ -40,9 +54,7 @@ impl EnvironmentPort for OsEnvironmentAdapter {
             XdgStateHome::resolve(env::var("XDG_STATE_HOME").ok().as_deref(), &home_dir);
         let xdg_config_home = env::var("XDG_CONFIG_HOME").ok();
         let config_dir = CrankyConfigDir::resolve(xdg_config_home.as_deref(), &home_dir);
-        let pulse = PulseEnvironment::resolve(xdg_config_home.as_deref(), &home_dir)
-            .with_server(env::var_os("PULSE_SERVER").map(|value| value.to_string_lossy().into()))
-            .with_cookie(env::var_os("PULSE_COOKIE").map(PathBuf::from));
+        let pulse = read_pulse(xdg_config_home.as_deref(), &home_dir);
 
         let xdg_runtime_dir = env::var("XDG_RUNTIME_DIR")
             .map_err(|_| EnvironmentError::MissingVariable("XDG_RUNTIME_DIR".to_string()))?;
@@ -60,6 +72,7 @@ impl EnvironmentPort for OsEnvironmentAdapter {
             RustLog::new(rust_log),
             hyprland_instance_signature.map(HyprlandInstanceSignature::new),
         )
-        .with_pulse(pulse))
+        .with_pulse(pulse)
+        .with_log_queue(read_log_queue()))
     }
 }
