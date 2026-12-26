@@ -1,27 +1,19 @@
-/* Four rows: the track (its cover or a placeholder, and its lines), the position, the transport
-   buttons and the volume. */
+/* Three rows: the track (its cover or a placeholder, its lines and its transport), the position
+   and the volume. The frame and the buttons come from `parts.css`, the sliders from
+   `slider.css`. */
 * {
-    --mpris-popup-slider-width: 140px;
+    --mpris-popup-step-width: 20px;
+    --mpris-popup-seek-height: 22px;
+    --mpris-popup-value-width: 26px;
 }
 
 .root {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    padding: var(--space-3);
-    background-color: var(--bg);
-    border-radius: var(--radius-md);
-    border: var(--border-width) solid var(--muted);
-}
-
-.root:focus {
-    border-image-source: var(--focus-ring);
+    min-width: var(--popup-width);
 }
 
 .track {
     display: flex;
-    align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-3);
 }
 
 .cover {
@@ -35,28 +27,44 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: var(--surface-hover);
+    background-color: var(--surface-raised);
 }
 
-.glyph {
+.cover .glyph {
     color: var(--muted);
     font-size: var(--text-xl);
 }
 
+/* The lines at the top of the cover's height, the transport at its foot. */
 .info {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    justify-content: space-between;
+    flex-grow: 1;
+    height: var(--cover-size);
+}
+
+.names {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
 }
 
 .title {
     color: var(--fg);
     font-size: var(--text-md);
-    font-weight: bold;
+    font-weight: 700;
 }
 
 .artist {
-    color: var(--accent);
+    color: var(--fg-dim);
     font-size: var(--text-sm);
 }
 
@@ -65,45 +73,36 @@
     font-size: var(--text-sm);
 }
 
-.row {
+.transport {
     display: flex;
-    align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-1);
 }
 
-.row.disabled {
-    opacity: 0.4;
+/* The transport's buttons share the column. */
+.transport .button {
+    flex-grow: 1;
 }
 
-.time,
-.value {
-    color: var(--fg-dim);
+.button.step {
+    width: var(--mpris-popup-step-width);
+}
+
+.button.text {
+    height: var(--mpris-popup-seek-height);
+}
+
+.time {
+    color: var(--muted);
     font-size: var(--text-sm);
 }
 
-.button {
+.value {
+    width: var(--mpris-popup-value-width);
     color: var(--fg);
     font-size: var(--text-md);
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-sm);
-    background-color: var(--surface-hover);
+    font-weight: 700;
 }
 
-.button:hover {
-    background-color: var(--outline);
-}
-
-.slider {
-    width: var(--mpris-popup-slider-width);
-    height: var(--slider-track);
-    border-radius: var(--radius-sm);
-    background-color: var(--outline);
-    accent-color: var(--accent);
-}
-
-.slider::handle {
-    width: var(--slider-handle);
-    height: var(--slider-handle);
-    border-radius: var(--radius-md);
-    background-color: var(--fg);
+.value.off {
+    color: var(--muted);
 }

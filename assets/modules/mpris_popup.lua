@@ -15,7 +15,7 @@ end
 function metadata()
 	return {
 		subscriptions = { "mpris" },
-		styles = { "mpris_popup" },
+		styles = { "parts", "slider", "mpris_popup" },
 	}
 end
 
@@ -49,22 +49,46 @@ local function format_time(seconds, missing)
 	return minutes .. ":" .. sys.format.pad(rest, 2)
 end
 
-local function button(text, action)
-	return ui.text({ class = "button", text = text, on_click = action })
-end
-
-local function row_class(enabled)
-	return enabled and "row" or "row disabled"
-end
-
-local function info_row(p)
+-- A button around `glyph`, inert without an `action`; `look` is one more class.
+local function button(glyph, action, look)
+	local class = look and "button " .. look or "button"
 	return ui.flex({
-		class = "info",
+		class = action and class or class .. " disabled",
+		on_click = action and { left = action },
+		children = { ui.text({ class = "glyph", text = glyph }) },
+	})
+end
+
+local function slider_class(enabled)
+	return enabled and "slider" or "slider disabled"
+end
+
+local function transport_row(p)
+	local glyph = p.status == "playing" and "󰏤" or "󰐊"
+	local back = p.can_go_previous == true and ui.action.mpris.previous(player) or nil
+	local forward = p.can_go_next == true and ui.action.mpris.next(player) or nil
+	return ui.flex({
+		class = "transport",
 		children = {
-			ui.text({ class = "title", text = p.track_name or "Unknown" }),
-			ui.text({ class = "artist", text = p.artist or "Unknown" }),
+			button("󰒮", back),
+			button(glyph, ui.action.mpris.play_pause(player), "primary"),
+			button("󰒭", forward),
+		},
+	})
+end
+
+-- The title with the player's name at its right end, and the artist under them.
+local function names(p)
+	local title_row = ui.flex({
+		class = "heading",
+		children = {
+			ui.text({ class = "title", text = p.track_name or "unknown track" }),
 			ui.text({ class = "player", text = p.name or player }),
 		},
+	})
+	return ui.flex({
+		class = "names",
+		children = { title_row, ui.text({ class = "artist", text = p.artist or "unknown artist" }) },
 	})
 end
 
@@ -80,16 +104,17 @@ local function cover(art_url)
 	return ui.image({ class = "cover", src = art_url, fallback = placeholder })
 end
 
--- The cover left of the track's lines.
+-- The cover left of the track's lines and its transport.
 local function track_row(p)
-	return ui.flex({ class = "track", children = { cover(p.art_url), info_row(p) } })
+	local info = ui.flex({ class = "info", children = { names(p), transport_row(p) } })
+	return ui.flex({ class = "track", children = { cover(p.art_url), info } })
 end
 
 local function seek_row(p)
 	local enabled = p.can_seek == true and p.length ~= nil and p.length > 0
 	local max = enabled and p.length or 1
 	local slider = {
-		class = "slider",
+		class = slider_class(enabled),
 		min = 0,
 		max = max,
 		step = 1,
@@ -98,24 +123,13 @@ local function seek_row(p)
 	local back = enabled and ui.action.mpris.seek(player, -SEEK_STEP) or nil
 	local forward = enabled and ui.action.mpris.seek(player, SEEK_STEP) or nil
 	return ui.flex({
-		class = row_class(enabled),
+		class = "row",
 		children = {
-			button("-" .. SEEK_STEP .. "s", back),
+			button("-" .. SEEK_STEP .. "s", back, "text"),
 			ui.text({ class = "time", text = format_time(p.position, "0:00") }),
 			ui.slider(math.min(p.position or 0, max), slider),
 			ui.text({ class = "time", text = format_time(p.length, "--:--") }),
-			button("+" .. SEEK_STEP .. "s", forward),
-		},
-	})
-end
-
-local function transport_row()
-	return ui.flex({
-		class = "row",
-		children = {
-			button("󰒮", ui.action.mpris.previous(player)),
-			button("󰐊/󰏤", ui.action.mpris.play_pause(player)),
-			button("󰒭", ui.action.mpris.next(player)),
+			button("+" .. SEEK_STEP .. "s", forward, "text"),
 		},
 	})
 end
@@ -124,7 +138,7 @@ local function volume_row(p)
 	local enabled = p.can_control == true and p.volume ~= nil
 	local percent = enabled and math.floor(p.volume * 100 + 0.5) or 0
 	local slider = {
-		class = "slider",
+		class = slider_class(enabled),
 		min = 0,
 		max = 100,
 		step = 1,
@@ -133,22 +147,22 @@ local function volume_row(p)
 	local down = enabled and ui.action.mpris.step_volume(player, -VOLUME_STEP) or nil
 	local up = enabled and ui.action.mpris.step_volume(player, VOLUME_STEP) or nil
 	return ui.flex({
-		class = row_class(enabled),
+		class = "row",
 		children = {
-			button("-", down),
+			button("-", down, "step"),
 			ui.slider(percent, slider),
-			button("+", up),
-			ui.text({ class = "value", text = percent .. "%" }),
+			button("+", up, "step"),
+			ui.text({ class = enabled and "value" or "value off", text = enabled and tostring(percent) or "off" }),
 		},
 	})
 end
 
 function render(_)
 	if not state then
-		return ui.flex({ class = "root" })
+		return ui.flex({ class = "root frame" })
 	end
 	return ui.flex({
-		class = "root",
-		children = { track_row(state), seek_row(state), transport_row(), volume_row(state) },
+		class = "root frame",
+		children = { track_row(state), seek_row(state), volume_row(state) },
 	})
 end

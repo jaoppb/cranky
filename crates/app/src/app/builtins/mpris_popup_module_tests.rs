@@ -1,4 +1,4 @@
-//! Tests of the `mpris_popup` module: its four rows, the controls they send and how a row the
+//! Tests of the `mpris_popup` module: its three rows, the controls they send and how a row the
 //! player cannot do is drawn, each run against both the Lua and the Rhai script so the two stay
 //! mirrored.
 
@@ -29,6 +29,8 @@ fn able_player() -> PlayerState {
     player.set_artist(Some(TrackArtist::new("Band")));
     player.set_can_seek(Ability::Able);
     player.set_can_control(Ability::Able);
+    player.set_can_go_next(Ability::Able);
+    player.set_can_go_previous(Ability::Able);
     player.set_volume(Some(MprisNumber::new(0.4)));
     player.set_position(Some(MprisNumber::new(75.0)));
     player.set_length(Some(MprisNumber::new(3725.0)));
@@ -58,8 +60,13 @@ fn popup_with(engine: &str, player: Option<PlayerState>) -> Box<dyn AnyModulePor
 /// The four rows of the popup of `module`: the track, the seek, the transport and the volume.
 fn rows(module: &dyn AnyModulePort) -> Vec<VNode> {
     let root = render_on(module, "DP-1");
-    assert_eq!(root.children().len(), 4, "{root:?}");
+    assert_eq!(root.children().len(), 3, "{root:?}");
     root.children().to_vec()
+}
+
+/// The transport buttons beside the cover.
+fn transport(rows: &[VNode]) -> &[VNode] {
+    rows[0].children()[1].children()[1].children()
 }
 
 fn texts(node: &VNode) -> Vec<String> {
@@ -133,8 +140,7 @@ fn the_seek_buttons_move_the_position_by_ten_seconds() {
 fn the_transport_buttons_send_previous_play_pause_and_next() {
     for engine in ENGINES {
         let module = popup_with(engine, Some(able_player()));
-        let transport: Vec<_> = rows(module.as_ref())[2]
-            .children()
+        let sent: Vec<_> = transport(&rows(module.as_ref()))
             .iter()
             .map(control_of)
             .collect();
@@ -143,7 +149,7 @@ fn the_transport_buttons_send_previous_play_pause_and_next() {
             control(MprisCommand::PlayPause),
             control(MprisCommand::Next),
         ];
-        assert_eq!(transport, expected, "{engine}");
+        assert_eq!(sent, expected, "{engine}");
     }
 }
 
@@ -152,7 +158,7 @@ fn the_volume_buttons_step_by_five_percent() {
     for engine in ENGINES {
         let module = popup_with(engine, Some(able_player()));
         let rows = rows(module.as_ref());
-        let [lower, _, raise, _] = rows[3].children() else {
+        let [lower, _, raise, _] = rows[2].children() else {
             panic!("{engine}: four volume children");
         };
         let step = |delta| control(MprisCommand::StepVolume(number(delta)));
@@ -165,11 +171,11 @@ fn the_volume_buttons_step_by_five_percent() {
 fn the_first_row_shows_the_whole_track_artist_and_player() {
     for engine in ENGINES {
         let module = popup_with(engine, Some(able_player()));
-        let shown = texts(&rows(module.as_ref())[0].children()[1]);
+        let shown = texts(&rows(module.as_ref())[0].children()[1].children()[0]);
         let expected = [
             "A very long song title that is not cut",
-            "Band",
             "Test Player",
+            "Band",
         ];
         assert_eq!(shown, expected, "{engine}");
     }
@@ -217,7 +223,7 @@ fn both_sliders_send_while_dragged_through_sys_mpris() {
             Some(true)
         );
         assert_eq!(
-            slider_call(&rows[3])
+            slider_call(&rows[2])
                 .as_deref()
                 .map(|call| call.contains("volume_to")),
             Some(true)
@@ -248,7 +254,13 @@ fn a_row_the_player_cannot_do_is_disabled_without_handlers() {
 fn assert_inert(engine: &str, player: PlayerState, index: usize) {
     let module = popup_with(engine, Some(player));
     let row = &rows(module.as_ref())[index];
-    assert!(classes(row).contains("disabled"), "{engine}: {row:?}");
+    let inert = row
+        .children()
+        .iter()
+        .filter(|child| !classes(child).contains("time") && !classes(child).contains("value"));
+    for child in inert {
+        assert!(classes(child).contains("disabled"), "{engine}: {child:?}");
+    }
     assert_eq!(slider_call(row), None, "{engine}");
     assert!(
         row.children()
@@ -265,15 +277,15 @@ fn the_volume_row_is_disabled_without_control_or_volume() {
     let mut mute = able_player();
     mute.set_volume(None);
     for engine in ENGINES {
-        assert_inert(engine, uncontrolled.clone(), 3);
-        assert_inert(engine, mute.clone(), 3);
+        assert_inert(engine, uncontrolled.clone(), 2);
+        assert_inert(engine, mute.clone(), 2);
         let module = popup_with(engine, Some(able_player()));
         assert!(
-            !classes(&rows(module.as_ref())[3]).contains("disabled"),
+            !classes(slider_of(&rows(module.as_ref())[2])).contains("disabled"),
             "{engine}"
         );
         assert!(
-            !classes(&rows(module.as_ref())[1]).contains("disabled"),
+            !classes(slider_of(&rows(module.as_ref())[1])).contains("disabled"),
             "{engine}"
         );
     }
@@ -284,8 +296,8 @@ fn the_volume_row_shows_the_percent() {
     for engine in ENGINES {
         let module = popup_with(engine, Some(able_player()));
         assert_eq!(
-            texts(&rows(module.as_ref())[3]),
-            ["-", "+", "40%"],
+            texts(&rows(module.as_ref())[2]),
+            ["-", "+", "40"],
             "{engine}"
         );
     }
@@ -353,11 +365,11 @@ fn a_player_with_art_shows_the_cover_left_of_the_track_lines() {
         assert!(classes(cover).contains("cover"), "{engine}");
         assert!(classes(info).contains("info"), "{engine}");
         assert_eq!(
-            texts(info),
+            texts(&info.children()[0]),
             [
                 "A very long song title that is not cut",
-                "Band",
-                "Test Player"
+                "Test Player",
+                "Band"
             ],
             "{engine}"
         );
@@ -412,5 +424,35 @@ fn an_address_that_cannot_load_leaves_the_other_rows_as_without_art() {
             controls_shape(&rows(plain.as_ref())),
             "{engine}"
         );
+    }
+}
+
+#[test]
+fn a_skip_the_player_refuses_is_disabled_and_play_pause_stays_live() {
+    let mut player = able_player();
+    player.set_can_go_next(Ability::Unable);
+    player.set_can_go_previous(Ability::Unable);
+    for engine in ENGINES {
+        let module = popup_with(engine, Some(player.clone()));
+        let rows = rows(module.as_ref());
+        let [previous, play, next] = transport(&rows) else {
+            panic!("{engine}: three transport buttons");
+        };
+        for refused in [previous, next] {
+            assert!(classes(refused).contains("disabled"), "{engine}");
+            assert_eq!(left_action(refused), None, "{engine}");
+        }
+        assert_eq!(control_of(play), control(MprisCommand::PlayPause));
+    }
+}
+
+#[test]
+fn a_volume_the_player_cannot_set_reads_off() {
+    let mut player = able_player();
+    player.set_volume(None);
+    for engine in ENGINES {
+        let module = popup_with(engine, Some(player.clone()));
+        let shown = texts(&rows(module.as_ref())[2]);
+        assert_eq!(shown, ["-", "+", "off"], "{engine}");
     }
 }
