@@ -78,6 +78,10 @@
 }
 
 /* A tooltip names the item in bold, then describes it on a line of its own. */
+.tooltip {
+    flex-direction: column;
+}
+
 .tooltip-title {
     font-weight: bold;
 }
