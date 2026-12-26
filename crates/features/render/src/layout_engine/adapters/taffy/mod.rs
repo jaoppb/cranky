@@ -7,6 +7,7 @@ mod reconciler;
 mod render_tree;
 mod style;
 mod tree_builder;
+mod wrapped;
 
 use crate::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode};
 use crate::layout_engine::ports::LayoutEnginePort;

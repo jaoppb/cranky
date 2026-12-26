@@ -1,5 +1,6 @@
 //! Write accessors on [`ComputedStyle`], used by the CSS adapter and the cascade to declare
 //! property values.
+use super::super::values::WhiteSpace;
 use super::struct_def::ComputedStyle;
 use crate::layout_engine::domain::{
     AlignItems, BoxMargin, FlexDirection, Gap, JustifyContent, PositionType,
@@ -8,6 +9,7 @@ use crate::styling::domain::grid_types::{DisplayMode, GridAutoFlow, GridLinePlac
 use crate::styling::domain::values::{
     CssLength, FlexGrow, FlexShrink, ObjectFit, Opacity, StyleWeight,
 };
+use cranky_canvas::ports::text::LineLimit;
 use cranky_config::domain::{BorderRadius, BorderSize, FontFamily, FontSize};
 use cranky_primitives::TextAlign;
 use cranky_primitives::color::DrawingColor;
@@ -18,6 +20,14 @@ impl ComputedStyle {
     }
     pub(crate) const fn set_text_align(&mut self, align: TextAlign) {
         self.text_align = Some(align);
+    }
+
+    pub(crate) const fn set_white_space(&mut self, white_space: WhiteSpace) {
+        self.white_space = Some(white_space);
+    }
+
+    pub(crate) const fn set_line_clamp(&mut self, limit: LineLimit) {
+        self.line_clamp = Some(limit);
     }
     pub(crate) fn set_color(&mut self, color: DrawingColor) {
         self.color = Some(color);

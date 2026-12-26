@@ -283,6 +283,16 @@ fn log_orientation_unknown(name: &str) {
     tracing::warn!("Unknown orientation {name:?} treated as horizontal");
 }
 
+/// Whether a text wraps at the width of its box: the `white-space` values this renderer knows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum WhiteSpace {
+    /// Lines break only at the text's own newlines.
+    #[default]
+    Pre,
+    /// Lines also break where the box is full; newlines are kept.
+    PreWrap,
+}
+
 #[cfg(test)]
 mod flex_tests {
     use super::*;

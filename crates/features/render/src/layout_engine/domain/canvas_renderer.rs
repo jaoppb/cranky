@@ -123,8 +123,13 @@ fn render_text(
     let text_color = style.color().cloned().unwrap_or_else(|| {
         DrawingColor::Solid(cranky_primitives::color::Color::rgb(255, 255, 255))
     });
+    let run = TextRun::new(text.as_str(), style.text_font(), text_color);
+    let run = match style.wrapping() {
+        Some(limit) => run.wrapped(limit),
+        None => run,
+    };
     canvas.draw_text(
-        TextRun::new(text.as_str(), style.text_font(), text_color),
+        run,
         TextPlacement::new(text_origin(rect, style), text_alignment(rect, style)),
     );
 }
@@ -248,11 +253,9 @@ fn text_origin(rect: &Rect, style: &ComputedStyle) -> Position {
 /// The width left for glyphs once layout's padding and border are taken off the box;
 /// what `text-align` aligns within.
 fn text_alignment(rect: &Rect, style: &ComputedStyle) -> TextAlignment {
-    let insets = style.content_insets();
-    let taken = inset(insets.left()).saturating_add(inset(insets.right()));
     TextAlignment::new(
         style.text_align().unwrap_or_default(),
-        rect.width().saturating_sub(taken),
+        style.content_width(rect.width()),
     )
 }
 

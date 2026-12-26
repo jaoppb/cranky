@@ -1,6 +1,7 @@
 //! The style values a parent passes to its children: the inherited properties, custom
 //! properties and the `rem` base.
 use super::super::computed_style::ComputedStyle;
+use super::super::values::WhiteSpace;
 use cranky_config::domain::{FontSize, FontWeight};
 use cranky_primitives::TextAlign;
 use cranky_primitives::color::DrawingColor;
@@ -17,7 +18,7 @@ pub(crate) const DEFAULT_FONT_SIZE: f32 = 14.0;
 
 /// The subset of computed style that CSS actually inherits down the element
 /// tree: `color`, `accent-color`, `font-family`, `font-size`,
-/// `font-weight`, `text-align`, `cursor`.
+/// `font-weight`, `text-align`, `cursor`, `white-space`.
 ///
 /// Plus custom properties (`--name`, inherited by default, same as real
 /// CSS) and the fixed `rem` base — the latter isn't inherited in the CSS
@@ -39,6 +40,7 @@ pub struct InheritedStyle {
     font_weight: Option<FontWeight>,
     text_align: Option<TextAlign>,
     cursor: Option<CursorShape>,
+    white_space: Option<WhiteSpace>,
     root_font_size: FontSize,
     custom_properties: Arc<HashMap<String, String>>,
 }
@@ -53,6 +55,7 @@ impl Default for InheritedStyle {
             font_weight: None,
             text_align: None,
             cursor: None,
+            white_space: None,
             root_font_size: FontSize::new(DEFAULT_FONT_SIZE),
             custom_properties: Arc::new(HashMap::new()),
         }
@@ -95,6 +98,11 @@ impl InheritedStyle {
         self.cursor
     }
 
+    #[must_use]
+    pub(crate) const fn white_space(&self) -> Option<WhiteSpace> {
+        self.white_space
+    }
+
     /// The size `1rem` resolves against — fixed for the whole tree
     /// (`DEFAULT_FONT_SIZE`, since discovering it from the root element's
     /// own declared font-size would need a two-pass resolution this
@@ -129,6 +137,7 @@ impl InheritedStyle {
             font_weight: style.font_weight(),
             text_align: style.text_align(),
             cursor: style.cursor(),
+            white_space: style.white_space(),
             root_font_size: self.root_font_size,
             custom_properties,
         }
