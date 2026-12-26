@@ -61,8 +61,12 @@ fn parse(bytes: &[u8]) -> Result<usvg::Tree, ImageError> {
     if may_have_text(bytes) {
         options.fontdb = system_fonts();
     }
+    parse_with(bytes, &options)
+}
+
+fn parse_with(bytes: &[u8], options: &usvg::Options<'_>) -> Result<usvg::Tree, ImageError> {
     let text = std::str::from_utf8(bytes).map_err(|error| ImageError::Decode(error.to_string()))?;
-    usvg::Tree::from_str(text, &options).map_err(|error| ImageError::Decode(error.to_string()))
+    usvg::Tree::from_str(text, options).map_err(|error| ImageError::Decode(error.to_string()))
 }
 
 fn may_have_text(bytes: &[u8]) -> bool {

@@ -78,10 +78,40 @@ fn a_file_the_document_names_is_not_read() {
     let _ = std::fs::remove_file(&outside);
 }
 
+/// The pinned test font, so that the test does not depend on what the machine has installed.
+fn pinned_fonts() -> Arc<usvg::fontdb::Database> {
+    let directory = std::env::var_os("CRANKY_GOLDEN_FONT_DIR")
+        .expect("CRANKY_GOLDEN_FONT_DIR is not set: run the tests in `nix develop`");
+    let mut database = usvg::fontdb::Database::new();
+    database.load_fonts_dir(directory);
+    Arc::new(database)
+}
+
 #[test]
-fn text_is_drawn_with_the_system_fonts() {
-    let picture = drawn(r#"<text x="0" y="9" font-size="10" fill="red">MW</text>"#);
-    assert!(!is_blank(&picture));
+fn text_is_drawn_with_the_fonts_the_document_is_given() {
+    let svg = document(
+        r#"<text x="0" y="9" font-family="MartianMono Nerd Font Mono" font-size="10" fill="red">MW</text>"#,
+    );
+    let drawn_with = |fontdb| {
+        let options = usvg::Options {
+            fontdb,
+            ..usvg::Options::default()
+        };
+        let tree = parse_with(svg.as_bytes(), &options).unwrap();
+        render(&tree, Size::new(20, 10), tiny_skia::Transform::identity()).unwrap()
+    };
+    assert!(!is_blank(&drawn_with(pinned_fonts())));
+    assert!(is_blank(&drawn_with(Arc::default())));
+}
+
+#[test]
+fn only_a_document_with_text_is_given_the_system_fonts() {
+    let given_system_fonts = |body: &str| {
+        let tree = parse(document(body).as_bytes()).unwrap();
+        Arc::ptr_eq(tree.fontdb(), &system_fonts())
+    };
+    assert!(given_system_fonts("<text>a</text>"));
+    assert!(!given_system_fonts("<rect/>"));
 }
 
 #[test]
