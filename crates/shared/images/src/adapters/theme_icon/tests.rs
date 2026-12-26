@@ -132,3 +132,18 @@ fn an_answer_is_cached_whether_or_not_it_found_something() {
         assert!(format!("{loader:?}").contains("cached: Some(2)"));
     });
 }
+
+/// Only the decoders `Cargo.toml` keeps load (#81): a valid image in a dropped format, here a
+/// 1x1 QOI, is refused.
+#[test]
+fn a_dropped_format_is_not_loaded() {
+    let home = TestHome::new("icon-qoi");
+    let mut qoi = b"qoif".to_vec();
+    qoi.extend_from_slice(&1_u32.to_be_bytes());
+    qoi.extend_from_slice(&1_u32.to_be_bytes());
+    qoi.extend_from_slice(&[4, 0, 0xFF, 10, 20, 30, 255]);
+    qoi.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 1]);
+    std::fs::write(home.path().join("dropped.png"), qoi).unwrap();
+
+    assert_eq!(load(request("dropped", home.path())), None);
+}
