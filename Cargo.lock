@@ -927,6 +927,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "cranky-notifications"
+version = "0.23.0"
+dependencies = [
+ "cranky-config",
+ "cranky-events",
+ "cranky-test-utils",
+ "tokio",
+]
+
+[[package]]
 name = "cranky-primitives"
 version = "0.23.0"
 dependencies = [
