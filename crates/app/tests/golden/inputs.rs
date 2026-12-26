@@ -116,6 +116,12 @@ pub(crate) const INPUTS: &[(&str, &str, &str)] = &[
     ),
     ("drawer_toggle", "no-data", "no drawer bar configured"),
     ("drawer_toggle", "pressed", "the drawer shows on DP-1"),
+    ("drawer_toggle", "icon-option", "icon = \"󰍜\""),
+    (
+        "drawer_toggle",
+        "icon-option-pressed",
+        "icon = \"󰍜\", the drawer shows on DP-1",
+    ),
     ("drawer_toggle", "long-text", "icon = \"Quick actions\""),
     (
         "calendar",

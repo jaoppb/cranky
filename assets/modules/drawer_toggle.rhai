@@ -3,7 +3,8 @@
 import "options" as options;
 
 let target = "drawer";
-let icon = "󰒓";
+// No `icon` draws the cog.
+let icon = ();
 // Whether `target` names a configured bar.
 let known = false;
 let bars = #{};
@@ -18,7 +19,8 @@ fn text_option(sys, options, name, kept) {
     if !(name in options) { return kept; }
     let value = options[name];
     if type_of(value) == "string" { return value; }
-    sys.log.warn(options::rejected("drawer_toggle", name, value, "a string", kept));
+    let kept_as = if kept == () { "the cog" } else { kept };
+    sys.log.warn(options::rejected("drawer_toggle", name, value, "a string", kept_as));
     kept
 }
 
@@ -49,9 +51,15 @@ fn render(monitor) {
     }
     let output = monitor.name;
     let pressed = target in bars && output in bars[target] && bars[target][output].visible;
+    // The cog, dark on the accent colour while pressed, or the glyph of the `icon` option.
+    let face = if icon == () {
+        ui.image(#{ class: "cog", src: if pressed { "embedded:cog-pressed.svg" } else { "embedded:cog.svg" } })
+    } else {
+        ui.text(#{ class: if pressed { "glyph pressed" } else { "glyph" }, text: first_character(icon) })
+    };
     ui.flex(#{
         class: if pressed { "toggle pressed" } else { "toggle" },
         on_click: #{ left: ui.action.bar("toggle", target) },
-        children: [ui.text(#{ class: if pressed { "glyph pressed" } else { "glyph" }, text: first_character(icon) })]
+        children: [face]
     })
 }

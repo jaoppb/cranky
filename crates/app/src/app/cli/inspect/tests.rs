@@ -468,8 +468,12 @@ fn test_the_image_list_reports_which_copy_each_name_comes_from() {
         Inspect::ImageList(Format::Json),
     );
 
-    assert_eq!(document["images"].as_array().unwrap().len(), 2);
+    assert_eq!(document["images"].as_array().unwrap().len(), 3);
     assert_eq!(entry(&document, "images", "cog.svg")["origin"], "user");
+    assert_eq!(
+        entry(&document, "images", "cog-pressed.svg")["origin"],
+        "embedded"
+    );
     assert_eq!(
         entry(&document, "images", "gear.svg")["origin"],
         "assets_dir"

@@ -6,8 +6,10 @@ use crate::signals::media::COVER;
 use crate::support::{Outcome, because};
 use cranky::app::style_resolver;
 use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
+use cranky_images::adapters::{LoadingImageStore, SystemFetcher};
 use cranky_images::domain::picture::{Lookup, Picture};
 use cranky_images::domain::source::ImageSrc;
+use cranky_images::ports::ImageStorePort;
 use cranky_module_runtime::domain::{LayoutContext, RenderOutcome, RenderPipeline, paint_floating};
 use cranky_module_runtime::test_support::{FakeImageStore, process_monitor};
 use cranky_primitives::geometry::{Position, Rect, Scale, Size};
@@ -16,6 +18,7 @@ use cranky_primitives::{BinaryData, ChildSizesMap, Edge, MonitorFocus, MonitorId
 use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use cranky_render::styling::ports::StyleResolverPort;
 use cranky_render::vdom::domain::{InteractedNodes, InteractionContext, NodeRef};
+use cranky_test_utils::block_on;
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -117,6 +120,7 @@ impl Painter {
             TinySkiaCanvasFactory::from_font_dir(&folder).map_err(because(FONT_VARIABLE))?;
         let images = FakeImageStore::default();
         images.set(&ImageSrc::new(COVER), Lookup::Ready(Arc::new(cover())));
+        embedded_images(&images)?;
         Ok(Self { canvases, images })
     }
 
@@ -301,6 +305,33 @@ pub(crate) fn pixmap(buffer: &RenderBuffer) -> Outcome<Pixmap> {
         .collect();
     let extent = IntSize::from_wh(size.width(), size.height()).ok_or("an empty buffer")?;
     Pixmap::from_vec(data, extent).ok_or_else(|| "a buffer of the wrong length".to_owned())
+}
+
+/// Gives `images` every built-in picture, read and decoded as the bar's own store does it.
+fn embedded_images(images: &FakeImageStore) -> Outcome {
+    block_on(async {
+        let store = LoadingImageStore::new(Arc::new(SystemFetcher::new(Vec::new())));
+        for name in cranky_embedded::images::file_names() {
+            let src = ImageSrc::new(format!("embedded:{name}"));
+            let found = loaded(&store, &src).await?;
+            images.set(&src, found);
+        }
+        Ok(())
+    })
+}
+
+/// What `store` has for `src` once it has ended loading it.
+async fn loaded(store: &LoadingImageStore, src: &ImageSrc) -> Outcome<Lookup> {
+    let mut settled = store.settled();
+    let mut found = store.lookup(src);
+    while found == Lookup::Pending {
+        settled
+            .changed()
+            .await
+            .map_err(because("the image store"))?;
+        found = store.lookup(src);
+    }
+    Ok(found)
 }
 
 /// The cover every player points at: a gradient of 64 by 64 pixels.

@@ -96,11 +96,11 @@ mod tests {
 
         assert_eq!(
             image_names(&env).into_iter().collect::<Vec<_>>(),
-            ["cog.svg", "mine.svg"]
+            ["cog-pressed.svg", "cog.svg", "mine.svg"]
         );
         assert_eq!(
             builtin_image_names(&env).into_iter().collect::<Vec<_>>(),
-            ["cog.svg"]
+            ["cog-pressed.svg", "cog.svg"]
         );
         assert_eq!(
             image_origin(&env, "cog.svg"),

@@ -11,11 +11,11 @@ const BASE: &str = include_str!(concat!(
     "/../../assets/styles/base.css"
 ));
 
-/// Kept for the scale and for users' sheets, although no built-in sheet uses them.
-const UNUSED: [&str; 2] = ["--space-4", "--icon-size"];
+/// Kept as part of the spacing scale, although no built-in sheet uses it.
+const UNUSED: &str = "--space-4";
 
 /// Each token, a value it does not have, and the row of the matrix that shows it.
-const OVERRIDES: [(&str, &str, &str, &str); 17] = [
+const OVERRIDES: [(&str, &str, &str, &str); 18] = [
     ("--space-1", "20px", "metrics_popup", "default"),
     ("--space-2", "20px", "metrics", "default"),
     ("--space-3", "30px", "mpris_popup", "default"),
@@ -23,9 +23,10 @@ const OVERRIDES: [(&str, &str, &str, &str); 17] = [
     ("--radius-md", "24px", "mpris_popup", "default"),
     ("--text-sm", "18px", "metrics", "default"),
     ("--text-md", "18px", "battery", "default"),
-    ("--text-lg", "22px", "drawer_toggle", "default"),
+    ("--text-lg", "22px", "drawer_toggle", "long-text"),
     ("--text-xl", "40px", "mpris_card", "no-cover"),
     ("--row-height", "36px", "drawer_toggle", "default"),
+    ("--icon-size", "32px", "drawer_toggle", "default"),
     ("--card-width", "500px", "calendar", "default"),
     ("--popup-width", "500px", "quick_actions", "default"),
     ("--border-width", "6px", "mpris_popup", "default"),
@@ -74,7 +75,7 @@ fn the_table_overrides_every_size_token_of_base_css() {
     let listed: Vec<&str> = OVERRIDES.iter().map(|(token, ..)| *token).collect();
     let used: Vec<&str> = declared()
         .into_iter()
-        .filter(|token| !UNUSED.contains(token))
+        .filter(|token| *token != UNUSED)
         .collect();
     assert_eq!(listed, used);
 }

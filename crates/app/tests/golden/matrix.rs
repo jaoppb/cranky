@@ -171,11 +171,18 @@ fn volume_cases() -> Vec<Case> {
 }
 
 fn drawer_toggle_cases() -> Vec<Case> {
+    const GLYPH: &str = concat!(
+        "[bar.drawer]\nmodule = \"quick_actions\"\nedge = \"right\"\nsize = \"auto\"\n",
+        "exclusive = false\nvisible = false\n",
+        "[modules.drawer_toggle]\nicon = \"󰍜\"",
+    );
     let case = |name, feed| Case::new(("drawer_toggle", name), Host::Bar, feed).over(DRAWER);
     vec![
         case("default", desktop::drawer_hidden),
         Case::new(("drawer_toggle", "no-data"), Host::Bar, nothing).empty(),
         case("pressed", desktop::drawer_shown),
+        case("icon-option", desktop::drawer_hidden).over(GLYPH),
+        case("icon-option-pressed", desktop::drawer_shown).over(GLYPH),
         case("long-text", desktop::drawer_hidden).over(concat!(
             "[bar.drawer]\nmodule = \"quick_actions\"\nedge = \"right\"\nsize = \"auto\"\n",
             "exclusive = false\nvisible = false\n",
