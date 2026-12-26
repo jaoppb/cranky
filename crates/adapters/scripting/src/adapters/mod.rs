@@ -24,6 +24,8 @@ mod mpris_parity_tests;
 #[cfg(test)]
 mod mpris_sys_parity_tests;
 #[cfg(test)]
+mod notifications_parity_tests;
+#[cfg(test)]
 mod parity_tests;
 #[cfg(test)]
 mod popup_parity_tests;
