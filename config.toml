@@ -20,6 +20,8 @@
 # exclusive = false              # reserve the surface's space; not at "center"
 # paint = "composite"            # "composite" paints the modules into the surface's one buffer,
 #                                # "subsurface" gives each a surface of its own
+# input = "surface"              # where it takes the pointer: "surface" (all of it), "drawn" (only
+#                                # what is painted; clicks on the rest reach what is below) or "none"
 # visible = true                 # shown at start; false makes one `cranky bar show <name>` opens
 # keyboard = "none"              # "none" (keys stay with the focused window), "on_demand" or "exclusive"
 # dismiss = []                   # "escape" (needs keyboard), "click_outside", "click_other_surface"
@@ -38,7 +40,7 @@
 # `margin` merge key by key, anything else replaces). A rule needs `monitors` (the same globs as
 # the surface's own), `focused` (whether Hyprland reports the monitor as focused; every monitor
 # counts as focused until it reports one), or both. It may set anchor, width, height, edge,
-# margin, layer, order, exclusive, paint, keyboard, dismiss, popup and animation, never visible
+# margin, layer, order, exclusive, paint, keyboard, input, dismiss, popup and animation, never visible
 # or module (`paint` only when it states no `focused`). A rule with `monitors` and no `focused`
 # may also set `options` and `modules`, the content of the surface on those outputs (each variant
 # runs its own scripts, see docs/bars.md).
