@@ -850,6 +850,19 @@ mod tests {
         assert!(logs.contains("metrics.cpu_mode"), "{logs}");
     }
 
+    #[test]
+    fn a_reload_of_bar_tables_warns_once_that_they_are_deprecated() {
+        let home = cranky_test_utils::TestHome::new("deprecated-bars-reload");
+        let path = home.path().join("config.toml");
+        std::fs::write(&path, "[bar.a]\n[bar.b]\n").unwrap();
+
+        let logs = cranky_test_utils::capture_logs(|| {
+            read_updated_config(&path, &MockValidator).unwrap();
+        });
+
+        assert_eq!(logs.matches("deprecated").count(), 1, "{logs}");
+    }
+
     /// The load warns once, naming every `[bar.<name>]` table, and says nothing of surfaces.
     #[test]
     fn loading_bar_tables_warns_once_that_they_are_deprecated() {

@@ -258,7 +258,8 @@ fn exclusive_edge(
 mod tests {
     use super::*;
     use cranky_config::domain::{
-        AxisMargins, BarAlign, BarLength, BarName, BarSize, MarginConfig, MarginOffset,
+        Anchor as SurfaceAnchor, AxisMargins, BarAlign, BarLength, BarName, BarSize, Extent,
+        Extents, MarginConfig, MarginOffset, Placement,
     };
 
     const THICKNESS: u32 = 30;
@@ -453,6 +454,74 @@ mod tests {
         );
         let vertical = sized(&auto.with_edge(Edge::Left), Some(70));
         assert_eq!((vertical.width, vertical.height), (70, 0));
+    }
+
+    /// Each anchor asks layer shell for the sides it names, and `center` for none.
+    #[test]
+    fn each_anchor_gives_its_layer_shell_anchors() {
+        let expected = [
+            (SurfaceAnchor::TopLeft, Anchor::Top | Anchor::Left),
+            (SurfaceAnchor::Top, Anchor::Top),
+            (SurfaceAnchor::TopRight, Anchor::Top | Anchor::Right),
+            (SurfaceAnchor::Left, Anchor::Left),
+            (SurfaceAnchor::Center, Anchor::empty()),
+            (SurfaceAnchor::Right, Anchor::Right),
+            (SurfaceAnchor::BottomLeft, Anchor::Bottom | Anchor::Left),
+            (SurfaceAnchor::Bottom, Anchor::Bottom),
+            (SurfaceAnchor::BottomRight, Anchor::Bottom | Anchor::Right),
+        ];
+        for (anchor, sides) in expected {
+            let geometry = surface(anchor, Extent::Pixels(60), Extent::Pixels(20));
+            assert_eq!(geometry.anchor, sides, "{anchor:?}");
+            assert_eq!(geometry.requested_size(), Size::new(60, 20), "{anchor:?}");
+        }
+    }
+
+    /// `fill` anchors both ends of its axis and asks for 0 there, on either axis or both.
+    #[test]
+    fn a_filled_axis_anchors_both_of_its_ends() {
+        let wide = surface(SurfaceAnchor::Center, Extent::Fill, Extent::Pixels(20));
+        assert_eq!(wide.anchor, Anchor::Left | Anchor::Right);
+        assert_eq!(wide.requested_size(), Size::new(0, 20));
+
+        let tall = surface(SurfaceAnchor::TopRight, Extent::Pixels(20), Extent::Fill);
+        assert_eq!(tall.anchor, Anchor::Top | Anchor::Bottom | Anchor::Right);
+        assert_eq!(tall.requested_size(), Size::new(20, 0));
+
+        let all = surface(SurfaceAnchor::Center, Extent::Fill, Extent::Fill);
+        assert_eq!(all.anchor, Anchor::all());
+        assert_eq!(all.requested_size(), Size::new(0, 0));
+    }
+
+    /// A share and `auto` are pixels on either axis: the share of the output, and what the
+    /// content measured.
+    #[test]
+    fn a_share_and_auto_size_either_axis() {
+        let sizing = BarSizing::new(Some(70), Some(Size::new(1000, 800)));
+        let geometry = |width, height| {
+            let placement = Placement::new(SurfaceAnchor::Center, Extents::new(width, height));
+            let config = BarConfig::default()
+                .with_placement(placement)
+                .with_exclusive(Exclusivity::Free);
+            BarGeometry::from_bar_sized(&config, 5, &sizing).requested_size()
+        };
+
+        assert_eq!(
+            geometry(Extent::Percent(50.0), Extent::Auto),
+            Size::new(500, 70)
+        );
+        assert_eq!(
+            geometry(Extent::Auto, Extent::Percent(25.0)),
+            Size::new(70, 200)
+        );
+    }
+
+    fn surface(anchor: SurfaceAnchor, width: Extent, height: Extent) -> BarGeometry {
+        let placement = Placement::new(anchor, Extents::new(width, height));
+        let config = BarConfig::default()
+            .with_placement(placement)
+            .with_exclusive(Exclusivity::Free);
+        BarGeometry::from_bar(&config, 5)
     }
 
     /// A buffer is the logical size times the scale, and a scale below 1 leaves it alone.
