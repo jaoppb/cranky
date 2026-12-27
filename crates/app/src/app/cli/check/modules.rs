@@ -7,6 +7,7 @@ use cranky_assets::AssetOrigin;
 use cranky_config::domain::accepts_output;
 use cranky_config::domain::{BarConfig, Config, ModuleConfig};
 use cranky_env::domain::AppEnvironment;
+use cranky_events::signals::SignalKind;
 use cranky_module_runtime::ports::{AnyModulePort, BarView, InitContext};
 use cranky_primitives::{ContentVariant, ModuleKey};
 use cranky_render::styling::domain::StyleSheetName;
@@ -15,18 +16,25 @@ use std::path::Path;
 /// The script the bar would use for a module, with the place it was read from.
 type Chosen = (AssetOrigin, Box<dyn AnyModulePort>);
 
-/// What loading one module gave: its problems, and the sheets its `metadata()` declares.
+/// What loading one module gave: its problems, and what its `metadata()` declares.
 #[derive(Default)]
 pub(super) struct Outcome {
     pub(super) problems: Vec<Problem>,
+    pub(super) declared: Declared,
+}
+
+/// The sheets and the signals a module's `metadata()` declares.
+#[derive(Default)]
+pub(super) struct Declared {
     pub(super) styles: Vec<StyleSheetName>,
+    pub(super) signals: Vec<SignalKind>,
 }
 
 impl Outcome {
     fn failed(problem: Problem) -> Self {
         Self {
             problems: vec![problem],
-            styles: Vec::new(),
+            declared: Declared::default(),
         }
     }
 }
@@ -150,14 +158,14 @@ pub(super) fn check(placed: &Placed, config: &Config, env: &AppEnvironment) -> O
         Err(problem) => return Outcome::failed(problem),
     };
     let (chosen, mut problems) = sort_trials(placed.subject(), trials);
-    let mut styles = Vec::new();
+    let mut declared = Declared::default();
     if let Some((origin, loaded)) = chosen {
         match init(loaded, (placed, config), &origin) {
-            Ok(declared) => styles = declared,
+            Ok(said) => declared = said,
             Err(problem) => problems.push(problem),
         }
     }
-    Outcome { problems, styles }
+    Outcome { problems, declared }
 }
 
 /// Every script of `placed` the bar would try, or the problem that there is none to try.
@@ -195,12 +203,12 @@ fn sort_trials(subject: &str, trials: Vec<Trial>) -> (Option<Chosen>, Vec<Proble
     (chosen, problems)
 }
 
-/// Runs `init()` of `loaded`, read from `origin`, and returns the sheets it declares.
+/// Runs `init()` of `loaded`, read from `origin`, and returns what it declares.
 fn init(
     mut loaded: Box<dyn AnyModulePort>,
     configs: (&Placed, &Config),
     origin: &AssetOrigin,
-) -> Result<Vec<StyleSheetName>, Problem> {
+) -> Result<Declared, Problem> {
     let (placed, config) = configs;
     let bar = BarView::in_config(config, config.bars().running().name());
     loaded
@@ -209,5 +217,8 @@ fn init(
             Problem::new(Kind::Module, placed.subject(), error.to_string())
                 .in_file(origin.path().map(Path::to_path_buf))
         })?;
-    Ok(loaded.styles().to_vec())
+    Ok(Declared {
+        styles: loaded.styles().to_vec(),
+        signals: loaded.subscriptions().to_vec(),
+    })
 }

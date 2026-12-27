@@ -669,6 +669,7 @@ dependencies = [
  "cranky-metrics",
  "cranky-module-runtime",
  "cranky-mpris",
+ "cranky-notifications",
  "cranky-primitives",
  "cranky-render",
  "cranky-scripting",

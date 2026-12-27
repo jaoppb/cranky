@@ -16,8 +16,9 @@ mod styles;
 use super::{Cli, CliError};
 use cranky_canvas::adapters::font::CosmicFontValidatorAdapter;
 use cranky_config::adapters::{ConfigAdapter, ConfigAdapterError, deprecation};
-use cranky_config::domain::{BarConfig, Config};
+use cranky_config::domain::{BarConfig, Config, Reception};
 use cranky_env::domain::AppEnvironment;
+use cranky_events::signals::SignalKind;
 use cranky_wayland::outputs::connected_output_names;
 use outputs::Outputs;
 pub(in crate::app) use report::Report;
@@ -45,8 +46,11 @@ fn run_reading(
     let outputs = read();
     Ok(match load_config(&env) {
         Ok((config, mut problems)) => {
-            problems.extend(check_setup(&config, &env, outputs.names()));
-            Report::new(problems).with_notes(notes_of(&config, &outputs))
+            let setup = check_setup(&config, &env, outputs.names());
+            problems.extend(setup.problems);
+            let mut notes = notes_of(&config, &outputs);
+            notes.extend(unheard_note(&config, &setup.signals));
+            Report::new(problems).with_notes(notes)
         }
         Err(problems) => Report::new(problems),
     }
@@ -74,6 +78,24 @@ fn note_of(config: &Config, outputs: &Outputs) -> Option<String> {
     })
 }
 
+/// The line saying notifications are received and shown by nothing that was loaded.
+fn unheard_note(config: &Config, signals: &[SignalKind]) -> Option<String> {
+    let unheard = config.notifications().enabled() == Reception::Enabled
+        && !signals.contains(&SignalKind::Notifications);
+    unheard.then(|| {
+        "notifications are enabled, but no module the check loaded subscribes to \
+         \"notifications\", so nothing shows them (modules embedded at run time are not seen)"
+            .to_owned()
+    })
+}
+
+/// What the modules of a configuration gave: their problems and those of their sheets, and the
+/// signals they subscribe to.
+struct Setup {
+    problems: Vec<Problem>,
+    signals: Vec<SignalKind>,
+}
+
 /// The configuration with one problem for each key it holds that the schema does not know (the
 /// bar ignores those, but a typo is worth reporting), or the problems that stop it from
 /// loading: one for each rule the bars break, one for anything else.
@@ -99,17 +121,19 @@ fn load_config(env: &AppEnvironment) -> Result<(Config, Vec<Problem>), Vec<Probl
     Ok((config, unknown))
 }
 
-/// The problems of the modules `config` names and of the sheets they declare.
-fn check_setup(config: &Config, env: &AppEnvironment, outputs: Option<&[String]>) -> Vec<Problem> {
+/// Loads the modules `config` names and checks the sheets they declare.
+fn check_setup(config: &Config, env: &AppEnvironment, outputs: Option<&[String]>) -> Setup {
     let mut problems = Vec::new();
     let mut declared = Vec::new();
+    let mut signals = Vec::new();
     for placed in modules::configured(config, outputs) {
         let outcome = modules::check(&placed, config, env);
         problems.extend(outcome.problems);
-        declared.push((placed.subject().to_owned(), outcome.styles));
+        declared.push((placed.subject().to_owned(), outcome.declared.styles));
+        signals.extend(outcome.declared.signals);
     }
     problems.extend(styles::check(env, &styles::wanted(&declared)));
-    problems
+    Setup { problems, signals }
 }
 
 #[cfg(test)]
