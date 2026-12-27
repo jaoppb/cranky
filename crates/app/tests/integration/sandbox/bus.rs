@@ -25,6 +25,9 @@ impl Policy {
     }
 }
 
+/// What starts the address of a bus that listens at a path, so it can be started there again.
+pub(crate) const REUSABLE_PATH_VARIABLE_PREFIX: &str = "unix:path=";
+
 pub(crate) struct Bus {
     process: Child,
     address: String,
@@ -32,8 +35,20 @@ pub(crate) struct Bus {
 
 impl Bus {
     pub(crate) async fn start(dir: &Path, policy: Policy) -> Outcome<Self> {
-        let config = dir.join("bus.conf");
-        std::fs::write(&config, config_for(dir, policy)).context("write the dbus-daemon config")?;
+        let listen = format!("unix:dir={}", dir.display());
+        Self::listening(&dir.join("bus.conf"), &listen, policy).await
+    }
+
+    /// Starts a bus listening at the socket `path`, in a directory that exists.
+    pub(crate) async fn start_at(path: &Path, policy: Policy) -> Outcome<Self> {
+        let _ = std::fs::remove_file(path);
+        let listen = format!("{REUSABLE_PATH_VARIABLE_PREFIX}{}", path.display());
+        Self::listening(&path.with_extension("conf"), &listen, policy).await
+    }
+
+    async fn listening(config: &Path, listen: &str, policy: Policy) -> Outcome<Self> {
+        std::fs::write(config, config_for(listen, policy))
+            .context("write the dbus-daemon config")?;
         let mut process = Command::new("dbus-daemon")
             .arg("--nofork")
             .arg("--print-address")
@@ -65,15 +80,15 @@ impl Bus {
     }
 }
 
-/// A session bus that listens only inside `dir`, lets every peer talk to any other and own any
+/// A session bus that listens only at `listen`, lets every peer talk to any other and own any
 /// name `policy` does not refuse, and knows no service to activate.
-fn config_for(dir: &Path, policy: Policy) -> String {
+fn config_for(listen: &str, policy: Policy) -> String {
     format!(
         r#"<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
 <busconfig>
   <type>session</type>
-  <listen>unix:dir={}</listen>
+  <listen>{listen}</listen>
   <policy context="default">
     <allow send_destination="*"/>
     <allow receive_sender="*"/>
@@ -81,7 +96,6 @@ fn config_for(dir: &Path, policy: Policy) -> String {
   </policy>
 </busconfig>
 "#,
-        dir.display(),
         policy.rules()
     )
 }

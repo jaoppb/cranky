@@ -647,3 +647,58 @@ fn test_each_deprecated_bar_table_is_noted_once_without_failing_the_check() {
     }
     assert!(!text.contains("[bar.other]"), "{text}");
 }
+
+/// A configuration whose only module is `probe`, subscribing to `subscriptions`.
+fn notified_home(name: &str, table: &str, subscriptions: &str) -> TestHome {
+    let home = config_home(
+        name,
+        &format!("{table}[surface.main]\nmodule = \"probe\"\n"),
+    );
+    let script = format!(
+        "function init() end\nfunction refresh() end\n\
+         function metadata() return {{ styles = {{ \"base\" }}, subscriptions = {{ {subscriptions} }} }} end\n\
+         function render() return ui.text(\"x\") end\n"
+    );
+    write(&user_file(&home, "modules/probe.lua"), &script);
+    home
+}
+
+const UNHEARD: &str = "note: notifications are enabled, but no module the check loaded \
+     subscribes to \"notifications\", so nothing shows them (modules embedded at run time are \
+     not seen)\n";
+
+#[test]
+fn test_enabled_notifications_nothing_subscribes_to_are_noted_and_are_no_problem() {
+    let home = notified_home("check-unheard", "[notifications]\nenabled = true\n", "");
+    let report = report(&home, &[]);
+    assert_eq!(report.render(Format::Text), format!("ok\n{UNHEARD}"));
+    assert_eq!(report.problem_count(), 0);
+    assert_eq!(
+        document(&report),
+        serde_json::json!({ "ok": true, "outputs": null, "problems": [] })
+    );
+}
+
+#[test]
+fn test_a_subscriber_or_notifications_off_leave_no_note() {
+    let enabled = "[notifications]\nenabled = true\n";
+    let heard = notified_home("check-heard", enabled, "\"notifications\"");
+    assert_eq!(report(&heard, &[]).render(Format::Text), "ok\n");
+    let disabled = "[notifications]\nenabled = false\n";
+    let silent = notified_home("check-off", disabled, "");
+    assert_eq!(report(&silent, &[]).render(Format::Text), "ok\n");
+}
+
+#[test]
+fn test_both_notes_are_printed_the_outputs_one_first() {
+    let config = format!("[notifications]\nenabled = true\n{ONLY_COMBINED}");
+    let home = config_home("check-two-notes", &config);
+    let text = report(&home, &[]).render(Format::Text);
+    let notes: Vec<&str> = text
+        .lines()
+        .filter(|line| line.starts_with("note:"))
+        .collect();
+    assert_eq!(notes.len(), 2, "{text}");
+    assert!(notes[0].starts_with("note: outputs not read"), "{text}");
+    assert!(text.ends_with(UNHEARD), "{text}");
+}

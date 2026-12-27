@@ -25,6 +25,7 @@ cranky-battery = { path = "../features/battery" }
 cranky-brightness = { path = "../features/brightness" }
 cranky-mpris = { path = "../features/mpris" }
 cranky-audio = { path = "../features/audio" }
+cranky-notifications = { path = "../features/notifications" }
 cranky-metrics = { path = "../features/metrics" }
 cranky-control = { path = "../features/control" }
 cranky-render = { path = "../features/render" }

@@ -87,7 +87,7 @@ Each feature and shared unit repeats the same shape: `domain/` (pure logic and v
 
 ### Startup (`crates/app/src/app/bootstrap/`)
 
-`crates/app/src/main.rs` only calls `cranky::app::run()`, which builds the Tokio runtime and then: reads env → loads config → builds `SignalHub` → creates four mpsc channels (`DisplayCommand`, `LayoutEvent`, `UiCommand`, `SystemCommand`) → builds `WaylandAdapter` + `ModuleRegistry` → `CrankyApp::new` loads and spawns modules → conditionally starts secondary adapters (DBus/MPRIS/SNI/metrics/Hyprland/time) based on `app.active_signals()` → `app.run(...)`. Adapters only start if some loaded module actually subscribes to their signal.
+`crates/app/src/main.rs` only calls `cranky::app::run()`, which builds the Tokio runtime and then: reads env → loads config → builds `SignalHub` → creates four mpsc channels (`DisplayCommand`, `LayoutEvent`, `UiCommand`, `SystemCommand`) → builds `WaylandAdapter` + `ModuleRegistry` → `CrankyApp::new` loads and spawns modules → conditionally starts secondary adapters (DBus/MPRIS/SNI/metrics/Hyprland/time) based on `app.active_signals()` → `app.run(...)`. Adapters only start if some loaded module actually subscribes to their signal. The notification service is the exception: it starts and stops with `[notifications] enabled`, at boot and on a reload (`bootstrap/notifications.rs`), on a thread of its own with its own runtime, whatever the modules subscribe to.
 
 ### Signals (`crates/shared/events/src/signals/`)
 

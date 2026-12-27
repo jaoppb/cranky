@@ -6,6 +6,7 @@ mod coalesce;
 mod control;
 mod error;
 mod log_queue;
+mod notifications;
 mod secondary;
 mod shutdown;
 mod tracing_setup;
@@ -250,12 +251,18 @@ fn boot<'a>(
         // 3. Secondary adapters and the supervisor.
         let bus = wire_secondary(&mut app, &hub, app_env).await;
 
+        // Started by the configuration alone, on a thread of its own, and stopped with `boot`.
+        let notifications = notifications::of_session(&hub);
+
         let _config_watcher = config_adapter.watch(hub.config_tx())?;
         let _file_watchers = start_file_watchers(app_env, reload)?;
 
         // 5. Start the Core App Orchestrator
         log_started();
-        app.run(wayland_adapter, bus).await?;
+        tokio::select! {
+            outcome = app.run(wayland_adapter, bus) => outcome?,
+            never = notifications.follow() => match never {},
+        }
 
         Ok(())
     })

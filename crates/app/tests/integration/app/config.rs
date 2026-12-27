@@ -180,6 +180,11 @@ impl ConfigDir {
         Ok(config)
     }
 
+    /// Writes a configuration of `toml` whose probe is `script`, painted `colour`.
+    pub(crate) fn create_probed(colour: Rgb, toml: &str, script: &str) -> Outcome<Self> {
+        Self::write(colour, toml, script)
+    }
+
     /// Replaces the `config.toml` of this directory, which the running app reloads.
     pub(crate) fn rewrite(&self, toml: &str) -> Outcome {
         std::fs::write(self.cranky_dir().join("config.toml"), toml).context("rewrite config.toml")

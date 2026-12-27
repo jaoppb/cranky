@@ -66,6 +66,16 @@ impl Sandbox {
         self.bus.address().to_string()
     }
 
+    /// The address of the session bus of case `name`: the shared one's, except for the case that
+    /// loses its bus, which starts one of its own at a path it can start one at again.
+    fn address_for(&self, name: &str) -> String {
+        if name == crate::notifications::notify_names::LOST_BUS_CASE {
+            let path = self.dir.path().join("lost-bus");
+            return format!("{}{}", bus::REUSABLE_PATH_VARIABLE_PREFIX, path.display());
+        }
+        self.bus.address().to_owned()
+    }
+
     /// The session bus of case `name`: the shared one, except for the case that needs a bus that
     /// refuses the watcher name, which gets a private bus of its own beside it.
     async fn session_bus_for(&self, name: &str) -> Outcome<Option<Bus>> {
@@ -84,8 +94,8 @@ impl Sandbox {
         let mut denying = self.session_bus_for(name).await?;
         let session = denying
             .as_ref()
-            .map_or_else(|| self.bus.address(), Bus::address);
-        let outcome = self.run_child(name, session).await;
+            .map_or_else(|| self.address_for(name), |bus| bus.address().to_owned());
+        let outcome = self.run_child(name, &session).await;
         // A case stops sway to order events; one that was killed could not resume it.
         if let Some(pid) = self.sway.pid() {
             pause::signal("CONT", pid)?;
