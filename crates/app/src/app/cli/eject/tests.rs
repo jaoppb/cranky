@@ -88,7 +88,7 @@ fn test_engine_picks_the_script_flavour_and_lua_is_the_default() {
 }
 
 /// Every builtin module, sorted.
-const EMBEDDED: [&str; 16] = [
+const EMBEDDED: [&str; 17] = [
     "bar",
     "battery",
     "brightness",
@@ -101,6 +101,7 @@ const EMBEDDED: [&str; 16] = [
     "mpris",
     "mpris_card",
     "mpris_popup",
+    "notification_toasts",
     "quick_actions",
     "systray",
     "volume",

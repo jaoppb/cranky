@@ -48,7 +48,7 @@ impl ComputedStyle {
     /// The lines a text in this style keeps when it wraps at its box's width, or `None` when it
     /// does not wrap.
     #[must_use]
-    pub(crate) fn wrapping(&self) -> Option<LineLimit> {
+    pub fn wrapping(&self) -> Option<LineLimit> {
         (self.white_space == Some(WhiteSpace::PreWrap))
             .then(|| self.line_clamp.unwrap_or(LineLimit::Unlimited))
     }

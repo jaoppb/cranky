@@ -109,7 +109,7 @@ mod tests {
     const EXT: [&str; 2] = ["lua", "rhai"];
 
     /// Every builtin module, sorted.
-    const EMBEDDED: [&str; 16] = [
+    const EMBEDDED: [&str; 17] = [
         "bar",
         "battery",
         "brightness",
@@ -122,6 +122,7 @@ mod tests {
         "mpris",
         "mpris_card",
         "mpris_popup",
+        "notification_toasts",
         "quick_actions",
         "systray",
         "volume",

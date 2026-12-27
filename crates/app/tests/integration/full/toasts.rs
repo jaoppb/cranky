@@ -1,0 +1,211 @@
+//! The built-in `notification_toasts` on the sandbox's sway: a `Notify` of an app maps the toast
+//! surface over another one, a click reaches a toast or what is under the gap, and a burst grows
+//! and shrinks the stack.
+
+use super::{OUTPUT_HEIGHT, OUTPUT_WIDTH, file_exists};
+use crate::app::RunningApp;
+use crate::app::config::ConfigDir;
+use crate::cases::{Case, case};
+use crate::input::Devices;
+use crate::notifications::client::{Client, Note};
+use crate::support::{Context, Failure, Outcome, ensure_eq, within};
+use crate::wayland::sway::{self, Rgb, Screenshot};
+use std::time::Duration;
+
+/// The band of a toast of normal urgency, `--fg` of `base.css`.
+const BAND: Rgb = [0xe6, 0xe3, 0xdc];
+const UNDER: Rgb = [0, 0, 255];
+const LOOK: Duration = Duration::from_millis(50);
+
+/// The column of the output that crosses the right end of each band, where no text is.
+const COLUMN: usize = 1274;
+
+/// How far down the stack can reach on the output of the sandbox.
+const ROWS: usize = 720;
+
+/// Longer than any case runs.
+const LASTING: i32 = 60_000;
+
+const CONFIG: &str = r#"[notifications]
+enabled = true
+
+[surface.under]
+module = "under"
+anchor = "top_right"
+width = 400
+height = 700
+
+[surface.toasts]
+module = "notification_toasts"
+anchor = "top_right"
+width = 360
+height = "auto"
+margin = { top = 10, right = 0, bottom = 0, left = 0 }
+layer = "overlay"
+input = "drawn"
+visible = false
+"#;
+
+pub(super) fn cases() -> Vec<Case> {
+    vec![
+        case!(toasts::a_notification_maps_the_surface_and_running_out_unmaps_it),
+        case!(toasts::a_click_dismisses_a_toast_and_passes_through_the_gap),
+        case!(toasts::a_burst_grows_and_shrinks_the_stack),
+    ]
+}
+
+/// The app on [`CONFIG`] with `client`, once it has the name and painted what is under.
+async fn started() -> Outcome<(ConfigDir, RunningApp, Client)> {
+    sway::set_scale(crate::wayland::bar::OUTPUT, 1).await?;
+    let client = Client::connect().await?;
+    client.until_free().await?;
+    let config = ConfigDir::create_stacked(CONFIG, UNDER, UNDER)?;
+    let app = RunningApp::start(&config)?;
+    client.until_owned().await?;
+    until("what is under to be painted", |shot| {
+        shot.pixel(COLUMN, 100) == Some(UNDER)
+    })
+    .await
+    .map_err(|failure| Failure::new(format!("{failure}\n{}", app.logged())))?;
+    Ok((config, app, client))
+}
+
+/// Waits for a screenshot that is as `wanted`.
+async fn until(
+    what: &str,
+    wanted: impl Fn(&Screenshot) -> bool + Send + Sync,
+) -> Outcome<Screenshot> {
+    within(what, screenshot_that(wanted)).await?
+}
+
+async fn screenshot_that(
+    wanted: impl Fn(&Screenshot) -> bool + Send + Sync,
+) -> Outcome<Screenshot> {
+    let mut shot = Screenshot::take().await?;
+    while !wanted(&shot) {
+        tokio::time::sleep(LOOK).await;
+        shot = Screenshot::take().await?;
+    }
+    Ok(shot)
+}
+
+/// The first and last row of each band of the stack, top to bottom.
+fn bands(shot: &Screenshot) -> Vec<(usize, usize)> {
+    let mut bands: Vec<(usize, usize)> = Vec::new();
+    for row in (0..ROWS).filter(|&row| shot.pixel(COLUMN, row) == Some(BAND)) {
+        match bands.last_mut() {
+            Some((_, last)) if last.saturating_add(1) == row => *last = row,
+            _ => bands.push((row, row)),
+        }
+    }
+    bands
+}
+
+/// Waits for `count` toasts to be on screen.
+async fn until_bands(app: &RunningApp, count: usize) -> Outcome<Screenshot> {
+    until("the toasts", |shot| bands(shot).len() == count)
+        .await
+        .map_err(|failure| {
+            Failure::new(format!(
+                "{failure}: wanted {count} toasts\n{}",
+                app.logged()
+            ))
+        })
+}
+
+async fn a_notification_maps_the_surface_and_running_out_unmaps_it() -> Outcome {
+    let (_config, app, client) = started().await?;
+    client.notify(Note::new("short").lasting(1500)).await?;
+    until_bands(&app, 1).await?;
+    until_bands(&app, 0).await?;
+    until("what is under to show again", |shot| {
+        shot.pixel(COLUMN, 30) == Some(UNDER)
+    })
+    .await?;
+    app.stop_cleanly().await
+}
+
+/// The rows of the clear gap under the first toast: what is under, between the two bands.
+fn gap(shot: &Screenshot) -> Option<usize> {
+    let [(_, first), (second, _)] = bands(shot)[..] else {
+        return None;
+    };
+    let clear: Vec<usize> = (first..second)
+        .filter(|&row| shot.pixel(COLUMN, row) == Some(UNDER))
+        .collect();
+    clear.get(clear.len().checked_div(2)?).copied()
+}
+
+/// Clicks the column left of the middle of the stack at `row`.
+fn click(devices: &mut Devices, row: usize) -> Outcome {
+    devices.move_pointer(1100, u32::try_from(row).context("row")?)?;
+    devices.click()
+}
+
+async fn a_click_dismisses_a_toast_and_passes_through_the_gap() -> Outcome {
+    let mut devices = Devices::connect(OUTPUT_WIDTH, OUTPUT_HEIGHT)?;
+    let (config, app, mut client) = started().await?;
+    let older = two_toasts(&client).await?;
+    let shot = until_bands(&app, 2).await?;
+    click_the_gap(&mut devices, &config, &shot).await?;
+    let (second, _) = *bands(&shot).get(1).context("the second toast")?;
+    click(&mut devices, second.saturating_add(4))?;
+    // The newer is on top, so the second is the older; a dismissal closes with reason 2.
+    ensure_eq("the close", &client.closed().await?, &(older, 2))?;
+    until_bands(&app, 1).await?;
+    app.stop_cleanly().await
+}
+
+/// Sends two notifications that stay and returns the number of the older one.
+async fn two_toasts(client: &Client) -> Outcome<u32> {
+    let older = client.notify(Note::new("older").lasting(LASTING)).await?;
+    client.notify(Note::new("newer").lasting(LASTING)).await?;
+    Ok(older)
+}
+
+async fn click_the_gap(devices: &mut Devices, config: &ConfigDir, shot: &Screenshot) -> Outcome {
+    click(devices, gap(shot).context("a gap between two toasts")?)?;
+    within(
+        "the click to reach what is under",
+        file_exists(&config.under_marker()),
+    )
+    .await
+}
+
+/// Sends ten notifications that stay.
+async fn burst(client: &Client) -> Outcome<Vec<u32>> {
+    let mut ids = Vec::new();
+    for index in 0..10 {
+        let summary = format!("burst {index}");
+        ids.push(client.notify(Note::new(&summary).lasting(LASTING)).await?);
+    }
+    Ok(ids)
+}
+
+/// Closes `ids` one at a time, newest first, and follows the stack down to nothing.
+async fn drain(app: &RunningApp, client: &Client, ids: &[u32]) -> Outcome {
+    for (left, id) in ids.iter().enumerate().rev() {
+        client.close(*id).await.context("close")?;
+        until_bands(app, left.min(5)).await?;
+    }
+    Ok(())
+}
+
+async fn a_burst_grows_and_shrinks_the_stack() -> Outcome {
+    let (_config, app, client) = started().await?;
+    let ids = burst(&client).await?;
+    until_bands(&app, 5).await?;
+    drain(&app, &client, &ids).await?;
+    closed_at_once(&client).await?;
+    until_bands(&app, 1).await?;
+    app.stop_cleanly().await
+}
+
+/// Sends one that is closed as soon as it has arrived, then one that stays: the app must still be
+/// there to show it.
+async fn closed_at_once(client: &Client) -> Outcome {
+    let id = client.notify(Note::new("gone").lasting(LASTING)).await?;
+    client.close(id).await.context("close")?;
+    client.notify(Note::new("after").lasting(LASTING)).await?;
+    Ok(())
+}

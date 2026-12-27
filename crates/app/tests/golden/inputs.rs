@@ -3,6 +3,27 @@
 /// Each case: its module, its name and its inputs.
 pub(crate) const INPUTS: &[(&str, &str, &str)] = &[
     (
+        "notification_toasts",
+        "default",
+        "a progress of 40 seen 3 times, a low one, a title alone",
+    ),
+    ("notification_toasts", "no-data", "no notifications signal"),
+    (
+        "notification_toasts",
+        "critical",
+        "a normal one and a critical one, which goes first",
+    ),
+    (
+        "notification_toasts",
+        "over-limit",
+        "eight toasts, three waiting",
+    ),
+    (
+        "notification_toasts",
+        "long-text",
+        "a long app name, title and body, and a long link",
+    ),
+    (
         "workspace",
         "default",
         "workspaces 1, 2, 3 on DP-1 (2 active), 4 on DP-2",

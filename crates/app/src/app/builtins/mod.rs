@@ -290,6 +290,8 @@ mod mpris_module_tests;
 #[cfg(test)]
 mod mpris_popup_module_tests;
 #[cfg(test)]
+mod notification_toasts_module_tests;
+#[cfg(test)]
 mod palette_tests;
 #[cfg(test)]
 mod quick_actions_module_tests;
