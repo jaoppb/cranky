@@ -14,7 +14,7 @@ left = ["workspace"]
 center = ["clock"]
 right = ["drawer_toggle"]
 
-# The drawer: hidden until a module or `cranky bar show drawer` shows it. It floats over the
+# The drawer: hidden until a module or `cranky surface show drawer` shows it. It floats over the
 # windows (overlay, not exclusive), as thick as its content, below the top bar.
 [bar.drawer]
 module = "quick_settings"

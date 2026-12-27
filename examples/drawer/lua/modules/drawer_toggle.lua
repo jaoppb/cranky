@@ -4,17 +4,17 @@
 function init() end
 
 function metadata()
-	return { subscriptions = { "bars" }, styles = { "drawer" } }
+	return { subscriptions = { "surfaces" }, styles = { "drawer" } }
 end
 
 function refresh() end
 
 function render(monitor)
-	local drawer = signals.bars and signals.bars.drawer and signals.bars.drawer[monitor.name]
+	local drawer = signals.surfaces and signals.surfaces.drawer and signals.surfaces.drawer[monitor.name]
 	local pressed = drawer and drawer.visible
 	return ui.flex({
 		class = pressed and "toggle pressed" or "toggle",
-		on_click = ui.action.bar("toggle", "drawer"),
+		on_click = ui.action.surface("toggle", "drawer"),
 		children = { ui.text({ text = "󰒓" }) },
 	})
 end
