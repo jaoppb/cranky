@@ -162,6 +162,10 @@ impl Entry {
         self.seen
     }
 
+    pub(super) const fn toast(&self) -> Toast {
+        self.toast
+    }
+
     pub(super) const fn deadline(&self) -> Option<Instant> {
         self.deadline
     }

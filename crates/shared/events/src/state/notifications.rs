@@ -74,7 +74,7 @@ impl From<Toast> for bool {
 }
 
 /// How urgent the app says a notification is; a lower-case string in scripts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Urgency {
     /// Can wait.
@@ -87,7 +87,7 @@ pub enum Urgency {
 }
 
 /// Something the app offers to do about a notification.
-#[derive(Clone, PartialEq, Eq, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NotificationAction {
     key: String,
     label: String,
@@ -124,7 +124,7 @@ impl fmt::Debug for NotificationAction {
 }
 
 /// One entry of the list.
-#[derive(Clone, PartialEq, Eq, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NotificationItem {
     id: u32,
     app: String,
@@ -273,7 +273,7 @@ impl fmt::Debug for NotificationItem {
 }
 
 /// What `signals.notifications` holds; the default is unavailable and empty.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct NotificationsState {
     available: Service,
     dnd: DoNotDisturb,

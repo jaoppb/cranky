@@ -7,6 +7,7 @@ pub mod battery;
 pub mod brightness;
 pub mod metrics;
 pub mod mpris;
+pub mod notification_command;
 pub mod notifications;
 pub mod systray;
 pub mod workspaces;
