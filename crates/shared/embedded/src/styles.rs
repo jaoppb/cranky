@@ -142,6 +142,13 @@ const STYLES: &[(&str, &str)] = &[
             "/../../../assets/styles/volume.css"
         )),
     ),
+    (
+        "notification_toasts",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/styles/notification_toasts.css"
+        )),
+    ),
 ];
 
 /// The source of the builtin style sheet `name`, if the binary embeds one.
