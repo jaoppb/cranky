@@ -63,7 +63,7 @@ fn card(ui, sys, item, time) {
     let dismiss = ui.action.notifications("dismiss", item.id);
     let close = ui.text(#{ class: "chip close", text: "󰅖", on_click: #{ left: dismiss } });
     ui.flex(#{
-        class: "entry card banded " + item.urgency,
+        class: "entry " + item.urgency,
         key: item.id.to_string(),
         on_click: #{ right: dismiss },
         children: [entry::band(ui, sys, item, time, [close]), entry::content(ui, item)]
@@ -78,17 +78,17 @@ fn render(monitor) {
     if !state.available {
         return ui.flex(#{ class: "root empty", children: [] });
     }
-    let children = [header(ui, state)];
+    let rows = [];
     let count = state.items.len();
     let shown = if count < settings.limit { count } else { settings.limit };
     for index in 0..shown {
         let item = state.items[index];
-        children.push(card(ui, sys, item, when::label(sys, settings.rules, item.time, now)));
+        rows.push(card(ui, sys, item, when::label(sys, settings.rules, item.time, now)));
     }
     if count == 0 {
-        children.push(line(ui, "nothing", sys.format.remark("no notifications.", "good.")));
+        rows.push(line(ui, "nothing", sys.format.remark("no notifications.", "good.")));
     } else if count > settings.limit {
-        children.push(line(ui, "more", "+" + (count - settings.limit) + " more"));
+        rows.push(line(ui, "more", "+" + (count - settings.limit) + " more"));
     }
-    ui.flex(#{ class: "root", children: children })
+    ui.flex(#{ class: "root", children: [header(ui, state), ui.flex(#{ class: "rows", children: rows })] })
 }

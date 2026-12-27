@@ -66,7 +66,7 @@ local function card(item)
 	local dismiss = ui.action.notifications("dismiss", item.id)
 	local close = ui.text({ class = "chip close", text = CLOSE, on_click = { left = dismiss } })
 	return ui.flex({
-		class = "entry card banded " .. item.urgency,
+		class = "entry " .. item.urgency,
 		key = tostring(item.id),
 		on_click = { right = dismiss },
 		children = { entry.band(item, when.label(settings.rules, item.time, now), { close }), entry.content(item) },
@@ -81,14 +81,14 @@ function render(monitor)
 	if not state.available then
 		return ui.flex({ class = "root empty" })
 	end
-	local children = { header() }
+	local rows = {}
 	for index = 1, math.min(#state.items, settings.limit) do
-		children[#children + 1] = card(state.items[index])
+		rows[#rows + 1] = card(state.items[index])
 	end
 	if #state.items == 0 then
-		children[#children + 1] = line("nothing", sys.format.remark("no notifications.", "good."))
+		rows[#rows + 1] = line("nothing", sys.format.remark("no notifications.", "good."))
 	elseif #state.items > settings.limit then
-		children[#children + 1] = line("more", "+" .. (#state.items - settings.limit) .. " more")
+		rows[#rows + 1] = line("more", "+" .. (#state.items - settings.limit) .. " more")
 	end
-	return ui.flex({ class = "root", children = children })
+	return ui.flex({ class = "root", children = { header(), ui.flex({ class = "rows", children = rows }) } })
 end

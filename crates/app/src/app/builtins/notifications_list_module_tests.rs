@@ -108,6 +108,29 @@ fn test_an_empty_list_keeps_its_header_and_says_so() {
     }
 }
 
+/// The rows of the list, under its header.
+fn rows(tree: &VNode) -> &[VNode] {
+    tree.children().get(1).expect("the rows").children()
+}
+
+fn first_entry(tree: &VNode) -> &VNode {
+    rows(tree).first().expect("an entry")
+}
+
+#[test]
+fn test_the_entries_and_the_count_of_the_rest_are_rows_of_one_card() {
+    for engine in ENGINES {
+        let mut list = module(engine, &[("limit", DynamicValue::Number(2.0))]);
+        let drawn = show(list.as_mut(), available((1..=3).map(item).collect()));
+        assert_eq!(drawn.children().len(), 2, "{engine}");
+        assert_eq!(rows(&drawn).len(), 3, "{engine}");
+        for row in rows(&drawn) {
+            let classes = format!("{:?}", row.class_names());
+            assert!(!classes.contains("card"), "{engine}: {classes}");
+        }
+    }
+}
+
 /// The texts of the card of the entry `n<id>`, arrived two minutes before the time read.
 fn card_texts(id: u32, count: Option<&str>) -> Vec<String> {
     let mut texts = vec!["MAIL".to_string()];
@@ -165,7 +188,7 @@ fn test_a_critical_entry_says_so_and_has_its_class() {
             texts(&drawn).contains(&"! URGENT · MAIL".to_string()),
             "{engine}"
         );
-        let card = drawn.children().get(1).unwrap();
+        let card = first_entry(&drawn);
         assert!(
             format!("{:?}", card.class_names()).contains("critical"),
             "{engine}"
@@ -205,7 +228,7 @@ fn test_the_close_chip_and_a_right_click_dismiss_and_clear_removes_all() {
             Some(clear),
             "{engine}"
         );
-        let click = drawn.children().get(1).unwrap().on_click().unwrap();
+        let click = first_entry(&drawn).on_click().unwrap();
         assert_eq!(click.get(PointerButton::Right), Some(&dismiss), "{engine}");
         assert_eq!(click.get(PointerButton::Left), None, "{engine}");
     }

@@ -30,7 +30,7 @@ Every script defines the four functions the runtime calls, `init()`, `metadata()
 
 `notifications` is the bar item: a bell, the unread count beside it (under it in a vertical bar), with `!` before it when an unread one is critical, and a crossed bell while do not disturb is on. A left click opens the list in a popup, a right click toggles do not disturb. While the popup is open everything counts as read.
 
-`notifications_list` is that list, a module of its own that any surface can place: `NOTIFICATIONS` with `DND` and `CLEAR`, then the newest `limit` entries and `+N more` for the rest. The `✕` of an entry, or a right click on it, dismisses it. A list on a surface marks entries read while that surface shows.
+`notifications_list` is that list, a module of its own that any surface can place: one card, `NOTIFICATIONS` with `DND` and `CLEAR` over one row for each of the newest `limit` entries and `+N more` for the rest. The `✕` of an entry, or a right click on it, dismisses it. A list on a surface marks entries read while that surface shows.
 
 Both, and `notification_toasts`, draw nothing while Cranky is not receiving notifications: when `[notifications] enabled` is not `true`, or while another daemon has the name. To hand it over to Cranky, set `enabled = true` and stop the other daemon (`systemctl --user disable --now dunst`, `mako` or `swaync`, or remove it from your compositor's startup); Cranky takes the name over as soon as it is free.
 

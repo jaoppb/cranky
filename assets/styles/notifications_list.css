@@ -1,25 +1,55 @@
-/* The header band over the cards, from `card.css`. A critical entry differs by its band and its
-   text; no card has an outline, since they sit inside the popup's. */
+/* One card: the header band of `card.css` over rows 1px apart on the ground. An entry is a row
+   headed by a small line, not a card with a band of its own; critical has a red block on its app
+   and low a dimmed, lighter title, so neither is told apart by colour alone. */
 .root {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
 }
 
-.root.empty {
-    gap: 0;
+.rows {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    background-color: var(--bg);
 }
 
-.entry.critical .band {
-    background-color: var(--danger);
+.entry {
+    display: flex;
+    flex-direction: column;
+    background-color: var(--surface-card);
 }
 
-.entry.low .band {
+.entry .band {
+    background-color: var(--surface-card);
+}
+
+.entry .band text {
+    color: var(--fg-dim);
+}
+
+.entry .body {
+    padding-top: 0;
+}
+
+.entry .band .chip {
     background-color: var(--surface-button);
+    color: var(--fg);
 }
 
-.entry.low .band text {
-    color: var(--fg);
+.chip.close:hover {
+    background-color: var(--surface-active);
+    color: var(--fg-bright);
+}
+
+.entry.critical .band .title {
+    padding: 1px var(--space-1);
+    background-color: var(--danger);
+    color: var(--bg);
+}
+
+.entry.low .summary {
+    color: var(--fg-dim);
+    font-weight: 400;
 }
 
 .summary {
@@ -59,6 +89,7 @@
     display: flex;
     justify-content: center;
     padding: var(--space-3) 0;
+    background-color: var(--surface-card);
     color: var(--fg-dim);
     font-size: var(--text-md);
 }
