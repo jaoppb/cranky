@@ -123,6 +123,9 @@ fn on_layer_surface_configure(
     queue_handle: &QueueHandle<WaylandState>,
 ) {
     let opened = open_gate(state, configure, queue_handle);
+    if let Some(index) = opened {
+        state.publish_surface_size(index);
+    }
     if let Some(index) = opened.filter(|&index| state.is_on_screen(index)) {
         state.attach_held_frames(index, queue_handle);
     }
@@ -247,6 +250,29 @@ mod tests {
         );
         assert!(state.hub.monitor_scales_rx().borrow().is_empty());
         assert_eq!(state.outputs[0].scale, 1);
+    }
+
+    /// The surface sizes the hub holds.
+    fn published_sizes(state: &WaylandState) -> Vec<Size> {
+        let sizes = state.hub.surface_sizes_rx();
+        sizes.borrow().values().copied().collect()
+    }
+
+    /// A configure publishes the size of the surface it is for, keeping the bar's own where the
+    /// compositor leaves it the choice, and the output's removal withdraws it.
+    #[test]
+    fn layer_surface_configure_publishes_the_surface_size_until_its_output_goes() {
+        cranky_test_utils::block_on(async {
+            let fake = Fake::new();
+            let mut state = fake.state(Paint::Composite);
+            state.bars.push(fake.bar("DP-1", 1));
+            fake.configure_bar(&mut state, Size::new(3, 2));
+            assert_eq!(published_sizes(&state), [Size::new(3, 2)]);
+            fake.configure_bar(&mut state, Size::new(0, 0));
+            assert_eq!(published_sizes(&state), [Size::new(3, 2)]);
+            state.forget_scale("DP-1");
+            assert_eq!(published_sizes(&state), []);
+        });
     }
 
     /// A configure to a new size resizes the bar, gives it a buffer of that

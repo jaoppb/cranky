@@ -5,10 +5,10 @@ use super::process_watch::WatchRelease;
 use crate::application::ModuleContext;
 use crate::domain::stats::{ScriptErrorKind, Stage, StatsKey};
 use crate::domain::{PointerHandler, RenderPipeline, RenderServices};
-use crate::ports::{AnyModulePort, LayoutEventSender};
+use crate::ports::{AnyModulePort, LayoutEventSender, OnScreenSize};
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_events::core::InboxMessage;
-use cranky_events::signals::SignalKind;
+use cranky_events::signals::{BarSite, SignalKind, SurfaceSizesMap};
 use cranky_primitives::geometry::Rect;
 use cranky_primitives::{ModuleId, MonitorId};
 use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
@@ -25,6 +25,7 @@ use tokio::sync::watch::error::RecvError;
 pub(crate) enum EventLoopEvent {
     Signals(Vec<SignalKind>),
     ModuleSizesChanged,
+    SurfaceSizesChanged,
     ImagesSettled,
     LayoutChanged,
     Interaction(MonitorId, cranky_events::core::InteractionEvent),
@@ -38,6 +39,21 @@ pub(crate) struct Watches {
         tokio::sync::watch::Receiver<HashMap<MonitorId, cranky_primitives::ChildSizesMap>>,
     /// The counter of the image store, which changes each time a load ends.
     pub(crate) images: tokio::sync::watch::Receiver<u64>,
+    /// The size the compositor configured each surface to.
+    pub(crate) surface_sizes: tokio::sync::watch::Receiver<SurfaceSizesMap>,
+}
+
+impl Watches {
+    /// The event of the first of these channels to change.
+    async fn next(&mut self) -> EventLoopEvent {
+        tokio::select! {
+            res = self.module_sizes.changed() => watch_event(res, EventLoopEvent::ModuleSizesChanged),
+            res = self.images.changed() => watch_event(res, EventLoopEvent::ImagesSettled),
+            res = self.surface_sizes.changed() => {
+                watch_event(res, EventLoopEvent::SurfaceSizesChanged)
+            }
+        }
+    }
 }
 
 pub(crate) struct EventLoop<
@@ -66,6 +82,8 @@ pub(crate) struct EventLoop<
     /// disappears, without spamming one on every render of a module that
     /// never has children.
     pub(crate) child_layouts_present: HashMap<MonitorId, bool>,
+    /// The size the script's `surface` had at the last render on each monitor.
+    pub(super) surface_sizes_used: HashMap<MonitorId, OnScreenSize>,
 }
 
 impl<
@@ -95,6 +113,7 @@ impl<
             panel_render_trees: HashMap::new(),
             tooltip_render_trees: HashMap::new(),
             child_layouts_present: HashMap::new(),
+            surface_sizes_used: HashMap::new(),
         }
     }
 
@@ -130,6 +149,7 @@ impl<
         let mut watches = Watches {
             module_sizes: self.ctx.hub().module_sizes_rx(),
             images: self.services.images.settled(),
+            surface_sizes: self.ctx.hub().surface_sizes_rx(),
         };
 
         loop {
@@ -149,6 +169,7 @@ impl<
             EventLoopEvent::Shutdown => return ControlFlow::Break(()),
             EventLoopEvent::Signals(sigs) => self.refresh_for(&sigs),
             EventLoopEvent::ModuleSizesChanged => self.child_sizes_changed(),
+            EventLoopEvent::SurfaceSizesChanged => self.surface_size_changed(),
             EventLoopEvent::ImagesSettled => self.render_pipeline.waits_for_images(),
             EventLoopEvent::LayoutChanged => {
                 self.refresh_port(subs);
@@ -219,6 +240,22 @@ impl<
         }
     }
 
+    /// Whether this module's surface has another size, on any monitor, than its last render
+    /// used.
+    pub(super) fn surface_size_changed(&self) -> bool {
+        self.surface_sizes_used
+            .iter()
+            .any(|(monitor_id, used)| self.on_screen_size(monitor_id) != *used)
+    }
+
+    /// The size of this module's surface on `monitor_id`, as the hub has it.
+    pub(super) fn on_screen_size(&self, monitor_id: &MonitorId) -> OnScreenSize {
+        let hub = self.ctx.hub();
+        let site = BarSite::new(self.ctx.bar().clone(), monitor_id.clone());
+        let configured = hub.surface_sizes_rx().borrow().get(&site).copied();
+        configured.map_or(OnScreenSize::Unknown, OnScreenSize::Pixels)
+    }
+
     /// Whether the child sizes on the hub differ, on any monitor, from those its last render used.
     fn child_sizes_changed(&self) -> bool {
         let current_sizes = self.ctx.hub().module_sizes_rx().borrow().clone();
@@ -248,8 +285,7 @@ impl<
             Some(sig) = events_stream.next(), if !events_stream.is_empty() => {
                 drain_signals(sig, events_stream)
             }
-            res = watches.module_sizes.changed() => watch_event(res, EventLoopEvent::ModuleSizesChanged),
-            res = watches.images.changed() => watch_event(res, EventLoopEvent::ImagesSettled),
+            event = watches.next() => event,
             res = layout_rx.changed() => watch_event(res, EventLoopEvent::LayoutChanged),
             res = input_rx.recv() => input_event(ctx_id, res),
         }

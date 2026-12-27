@@ -172,10 +172,32 @@ impl WaylandState {
 
     /// Withdraws the published scale of monitor `output_name`, if it had one.
     pub(super) fn forget_scale(&self, output_name: &str) {
+        self.forget_surface_sizes(output_name);
         let mut scales = self.hub.monitor_scales_rx().borrow().clone();
         if scales.remove(&MonitorId::new(output_name)).is_some() {
             let _ = self.hub.monitor_scales_tx().send(scales);
         }
+    }
+
+    /// Publishes the size the bar at `index` has now, waking the modules only when it changed.
+    pub(super) fn publish_surface_size(&self, index: usize) {
+        let Some(bar) = self.bars.get(index) else {
+            return;
+        };
+        let placed = BarSite::new(bar.bar_name.clone(), MonitorId::new(&bar.output_name));
+        let configured = Size::new(bar.width, bar.height);
+        self.hub
+            .surface_sizes_tx()
+            .send_if_modified(|sizes| sizes.insert(placed, configured) != Some(configured));
+    }
+
+    /// Withdraws the published sizes of the surfaces on monitor `output_name`.
+    fn forget_surface_sizes(&self, output_name: &str) {
+        self.hub.surface_sizes_tx().send_if_modified(|sizes| {
+            let published = sizes.len();
+            sizes.retain(|site, _| site.output().as_str() != output_name);
+            sizes.len() != published
+        });
     }
 
     /// Publishes `scale` as the scale of monitor `output_name`.
