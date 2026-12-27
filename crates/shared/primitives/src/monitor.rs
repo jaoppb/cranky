@@ -18,7 +18,7 @@ pub enum ScriptWorkspaceId {
 pub struct ScriptMonitorInfo {
     id: MonitorId,
     name: String,
-    size: Size,
+    size: Option<Size>,
     scale: geometry::Scale,
     #[serde(rename = "is_focused")]
     focus: MonitorFocus,
@@ -37,7 +37,7 @@ impl ScriptMonitorInfo {
     /// This info with its size replaced.
     #[must_use]
     pub const fn with_size(mut self, size: Size) -> Self {
-        self.size = size;
+        self.size = Some(size);
         self
     }
 
@@ -74,7 +74,7 @@ impl ScriptMonitorInfo {
         Self {
             id: id.clone(),
             name,
-            size: Size::new(0, 0),
+            size: None,
             scale: geometry::Scale::new(1.0),
             focus: MonitorFocus::Unfocused,
             active_workspace_id: None,
@@ -105,9 +105,9 @@ impl ScriptMonitorInfo {
         }
     }
 
-    /// The monitor's size in logical pixels.
+    /// The monitor's size in logical pixels, or `None` until the compositor has told it.
     #[must_use]
-    pub const fn size(&self) -> Size {
+    pub const fn size(&self) -> Option<Size> {
         self.size
     }
 

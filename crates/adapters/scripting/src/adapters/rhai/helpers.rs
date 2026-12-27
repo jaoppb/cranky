@@ -8,6 +8,7 @@ use super::dsl_mpris::{MPRIS_NAMESPACE, SYS_MPRIS_NAMESPACE};
 use super::dsl_notifications::NOTIFICATIONS_NAMESPACE;
 use super::dsl_popup::POPUP_NAMESPACE;
 use cranky_module_runtime::ports::BarView;
+use cranky_primitives::geometry::Size;
 use cranky_primitives::{ScriptMonitorInfo, ScriptWorkspaceId};
 use rhai::{Dynamic, EvalAltResult, Scope};
 
@@ -26,8 +27,11 @@ pub(super) fn monitor_info_to_rhai_map(info: &ScriptMonitorInfo) -> rhai::Map {
     let size = info.size();
     map.insert("id".into(), Dynamic::from(info.id().as_str().to_string()));
     map.insert("name".into(), Dynamic::from(info.display_name()));
-    map.insert("width".into(), Dynamic::from(i64::from(size.width())));
-    map.insert("height".into(), Dynamic::from(i64::from(size.height())));
+    map.insert("width".into(), length_value(size.as_ref().map(Size::width)));
+    map.insert(
+        "height".into(),
+        length_value(size.as_ref().map(Size::height)),
+    );
     map.insert(
         "scale".into(),
         Dynamic::from(f64::from(info.scale().value())),
@@ -42,6 +46,11 @@ pub(super) fn monitor_info_to_rhai_map(info: &ScriptMonitorInfo) -> rhai::Map {
         special_workspace_value(info.special_workspace_id()),
     );
     map
+}
+
+/// A monitor's width or height as a script sees it: an integer, or unit while it is unknown.
+fn length_value(length: Option<u32>) -> Dynamic {
+    length.map_or(Dynamic::UNIT, |length| Dynamic::from(i64::from(length)))
 }
 
 /// A workspace id as a script sees it: an integer, or unit when there is none.

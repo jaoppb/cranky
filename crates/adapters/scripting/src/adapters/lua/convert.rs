@@ -2,6 +2,7 @@
 //!
 //! The userdata wrappers carry `VNode`s, popups, panels and monitor info, and Rust values become the
 //! Lua values scripts expect, where an absent value is `nil`.
+use cranky_primitives::geometry::Size;
 use cranky_primitives::{ScriptMonitorInfo, ScriptWorkspaceId};
 use cranky_render::vdom::domain::{PanelSpec, PopupSpec, VNode};
 use mlua::serde::SerializeOptions;
@@ -29,8 +30,12 @@ impl UserData for LuaMonitor {
     fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
         fields.add_field_method_get("id", |_, this| Ok(this.0.id().as_str().to_string()));
         fields.add_field_method_get("name", |_, this| Ok(this.0.display_name()));
-        fields.add_field_method_get("width", |_, this| Ok(this.0.size().width()));
-        fields.add_field_method_get("height", |_, this| Ok(this.0.size().height()));
+        fields.add_field_method_get("width", |_, this| {
+            Ok(this.0.size().as_ref().map(Size::width))
+        });
+        fields.add_field_method_get("height", |_, this| {
+            Ok(this.0.size().as_ref().map(Size::height))
+        });
         fields.add_field_method_get("scale", |_, this| Ok(this.0.scale().value()));
         fields.add_field_method_get("is_focused", |_, this| Ok(this.0.is_focused()));
         fields.add_field_method_get("active_workspace_id", |_, this| {

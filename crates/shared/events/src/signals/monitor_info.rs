@@ -1,12 +1,38 @@
-//! The monitor list handed to scripts, built from Wayland's monitors and Hyprland's workspace data.
+//! The monitor scale and size signals, and the monitor list handed to scripts, built from
+//! Wayland's monitors and Hyprland's workspace data.
 
 use crate::state::workspaces::{Monitor, MonitorName, WorkspaceId};
-use cranky_primitives::geometry::Size;
 use cranky_primitives::{MonitorFocus, ScriptMonitorInfo, ScriptWorkspaceId};
 
-use super::hub::SignalHub;
+use super::HyprlandState;
+use super::hub::{MonitorScalesMap, MonitorSizesMap, SignalHub};
+use tokio::sync::watch;
 
 impl SignalHub {
+    /// A sender that replaces the scale of each monitor.
+    #[must_use]
+    pub fn monitor_scales_tx(&self) -> watch::Sender<MonitorScalesMap> {
+        self.monitor_scales.0.clone()
+    }
+
+    /// A receiver for the scale of every monitor Wayland has announced; its keys are the monitors surfaces can be created on.
+    #[must_use]
+    pub fn monitor_scales_rx(&self) -> watch::Receiver<MonitorScalesMap> {
+        self.monitor_scales.1.clone()
+    }
+
+    /// A sender that replaces the logical size of each monitor.
+    #[must_use]
+    pub fn monitor_sizes_tx(&self) -> watch::Sender<MonitorSizesMap> {
+        self.monitor_sizes.0.clone()
+    }
+
+    /// A receiver for the logical size of every monitor whose size the compositor has told.
+    #[must_use]
+    pub fn monitor_sizes_rx(&self) -> watch::Receiver<MonitorSizesMap> {
+        self.monitor_sizes.1.clone()
+    }
+
     /// The script-facing monitor list. Iterates Wayland's monitor set (the
     /// only subsystem that knows whether a surface can exist at all) and
     /// enriches each entry with Hyprland's workspace data when available -
@@ -20,30 +46,39 @@ impl SignalHub {
         let hypr_guard = hypr.borrow();
         let scales = self.monitor_scales_rx();
         let scales_guard = scales.borrow();
-        let focused_opt = hypr_guard.effective_focused_monitor();
+        let sizes = self.monitor_sizes_rx();
+        let sizes_guard = sizes.borrow();
 
         let infos = scales_guard
             .iter()
             .map(|(mon_id, scale)| {
-                let hypr_monitor = hypr_guard
-                    .monitors()
-                    .get(&MonitorName::new(mon_id.as_str()));
-                let is_focused = hypr_monitor.is_some()
-                    && focused_opt.as_ref().map(MonitorName::as_str) == Some(mon_id.as_str());
-                let (active_ws, special_ws) = hypr_monitor.map_or((None, None), workspace_ids);
-                ScriptMonitorInfo::from_id(mon_id)
-                    .with_name(mon_id.as_str().to_string())
-                    .with_size(Size::new(0, 0))
-                    .with_scale(*scale)
-                    .with_focused(MonitorFocus::from(is_focused))
-                    .with_workspaces(active_ws, special_ws)
+                let size = sizes_guard.get(mon_id).copied().into_iter();
+                let info = size.fold(
+                    ScriptMonitorInfo::from_id(mon_id),
+                    ScriptMonitorInfo::with_size,
+                );
+                with_workspaces_of(info.with_scale(*scale), &hypr_guard)
             })
             .collect();
+        drop(sizes_guard);
         drop(scales_guard);
         drop(hypr_guard);
 
         infos
     }
+}
+
+/// `info` with the focus and the workspaces Hyprland reports for its monitor, if it knows it.
+fn with_workspaces_of(info: ScriptMonitorInfo, hypr: &HyprlandState) -> ScriptMonitorInfo {
+    let name = info.id().as_str().to_string();
+    let monitor = hypr.monitors().get(&MonitorName::new(&name));
+    let focused = hypr.effective_focused_monitor();
+    let is_focused =
+        monitor.is_some() && focused.as_ref().map(MonitorName::as_str) == Some(name.as_str());
+    let (active, special) = monitor.map_or((None, None), workspace_ids);
+    info.with_name(name)
+        .with_focused(MonitorFocus::from(is_focused))
+        .with_workspaces(active, special)
 }
 
 /// The ids of the regular and the special workspace `monitor` shows, as scripts see them.
@@ -62,9 +97,8 @@ fn workspace_ids(monitor: &Monitor) -> (Option<i32>, Option<ScriptWorkspaceId>) 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::signals::HyprlandState;
     use cranky_config::domain::Config;
-    use cranky_primitives::geometry::Scale;
+    use cranky_primitives::geometry::{Scale, Size};
     use std::collections::BTreeMap;
 
     #[test]
@@ -107,10 +141,26 @@ mod tests {
         let infos = hub.get_monitor_infos();
         assert_eq!(infos.len(), 1);
         assert_eq!(infos[0].name(), "HDMI-A-1");
-        assert_eq!(infos[0].size(), Size::new(0, 0));
+        assert_eq!(infos[0].size(), None);
         assert!(!infos[0].is_focused());
         assert_eq!(infos[0].active_workspace_id(), None);
         assert_eq!(infos[0].special_workspace_id(), None);
+    }
+
+    #[test]
+    fn test_get_monitor_infos_gives_each_monitor_its_own_size_once_told() {
+        let hub = SignalHub::new(Config::default());
+        let [left, right] = ["DP-1", "DP-2"].map(cranky_primitives::MonitorId::new);
+        let scales = [left.clone(), right].map(|id| (id, Scale::new(1.0)));
+        hub.monitor_scales_tx().send(scales.into()).unwrap();
+        hub.monitor_sizes_tx()
+            .send([(left.clone(), Size::new(1080, 1920))].into())
+            .unwrap();
+
+        for info in hub.get_monitor_infos() {
+            let told = (*info.id() == left).then(|| Size::new(1080, 1920));
+            assert_eq!(info.size(), told);
+        }
     }
 
     #[test]

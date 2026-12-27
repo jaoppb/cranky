@@ -107,7 +107,7 @@ fn test_script_monitor_info_builder() {
 
     assert_eq!(info.id(), &id);
     assert_eq!(info.name(), "DisplayPort-2");
-    assert_eq!(info.size(), Size::new(2560, 1440));
+    assert_eq!(info.size(), Some(Size::new(2560, 1440)));
     assert_eq!(info.scale(), crate::Scale::new(2.0));
     assert!(info.is_focused());
     assert_eq!(info.active_workspace_id(), Some(3));
