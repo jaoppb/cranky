@@ -21,10 +21,10 @@ Cranky is a modular Wayland bar for Hyprland. Rust 2024 edition, single binary (
 
 A built-in module that is new, or whose look changes, is drawn in the [Cranky Figma file](https://www.figma.com/design/b0g7xJzMHDk0mgPkMXhjep) first. "Look" is anything that changes or adds a golden image: layout, colour, text, icons, a state. A change that leaves every golden image as it is needs no drawing.
 
-1. **Draw it** in the module's section on the `Bar`, `Status` or `Panels` page (a new module gets a section named after it), with every state the change touches: empty, long text, critical, hover, vertical and so on. Build it from the file's own variables, atoms and molecules. Leave the frames tagged `cranky-sync:` alone: the [`figma-sync`](.agents/skills/figma-sync/SKILL.md) skill owns them.
+1. **Draw it. Before you draw, read [`docs/agents/figma.md`](docs/agents/figma.md):** where the drawing goes, which frames it needs, how it is built and what to check before you ask.
 2. **Follow the design system.** [`docs/brand.md`](docs/brand.md) (colour, type, shape, wording) is binding for built-in modules, and so are the tokens of `assets/styles/base.css`, the `card` and `parts` sheets and the parts and icons of `assets/lib/`. A state never differs by colour alone. If the design needs something they do not have, such as a new token, part or exception, ask for it by name instead of adding it quietly.
 3. **Wait for the maintainer's approval.** Show the link to the frame and a picture of it, and write no script, sheet or golden image of the new look before the answer is yes. Silence, or an approved issue, is not approval of the drawing. Record the approved frame's link in the issue.
-4. **Build what was approved.** If the code has to differ from the drawing, update the drawing and ask again. The new golden images still need their own approval before the merge.
+4. **Build what was approved.** If the code has to differ from the drawing, update the drawing and ask again. Only what rounding, the stand-in font or text wrapping cause needs no new yes. The new golden images still need their own approval before the merge, and what the maintainer changes there you copy into the drawing.
 
 Without edit access to the file, propose the look as a picture in the issue and wait for the same approval.
 
