@@ -173,6 +173,9 @@ impl WaylandState {
     /// Withdraws the published scale of monitor `output_name`, if it had one.
     pub(super) fn forget_scale(&self, output_name: &str) {
         self.forget_surface_sizes(output_name);
+        self.hub
+            .monitor_sizes_tx()
+            .send_if_modified(|sizes| sizes.remove(&MonitorId::new(output_name)).is_some());
         let mut scales = self.hub.monitor_scales_rx().borrow().clone();
         if scales.remove(&MonitorId::new(output_name)).is_some() {
             let _ = self.hub.monitor_scales_tx().send(scales);
@@ -197,6 +200,22 @@ impl WaylandState {
             let published = sizes.len();
             sizes.retain(|site, _| site.output().as_str() != output_name);
             sizes.len() != published
+        });
+    }
+
+    /// Publishes the logical size of every named output the compositor has said enough about,
+    /// waking the modules only when one changed.
+    pub(super) fn publish_monitor_sizes(&self) {
+        let told = self.outputs.iter().filter(|info| !info.name.is_empty());
+        let told = told.filter_map(|info| {
+            let size = info.extent.size(info.scale)?;
+            Some((MonitorId::new(&info.name), size))
+        });
+        let told = told.collect::<std::collections::HashMap<_, _>>();
+        self.hub.monitor_sizes_tx().send_if_modified(|sizes| {
+            let changed = *sizes != told;
+            *sizes = told;
+            changed
         });
     }
 

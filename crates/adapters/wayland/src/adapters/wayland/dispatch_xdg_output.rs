@@ -64,6 +64,7 @@ impl Dispatch<ZxdgOutputV1, ()> for WaylandState {
             return;
         };
         info.extent.set_logical(Size::new(width, height));
+        state.publish_monitor_sizes();
         state.request_render();
     }
 }
