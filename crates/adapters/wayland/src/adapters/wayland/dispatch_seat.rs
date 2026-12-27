@@ -37,9 +37,9 @@ impl Dispatch<WlSeat, ()> for WaylandState {
         };
         let caps = wayland_client::protocol::wl_seat::Capability::from_bits(capabilities.into())
             .unwrap_or(wayland_client::protocol::wl_seat::Capability::empty());
-        if caps.contains(wayland_client::protocol::wl_seat::Capability::Pointer)
-            && state.pointer.proxy.is_none()
-        {
+        if !caps.contains(wl_seat::Capability::Pointer) {
+            lose_pointer(state);
+        } else if state.pointer.proxy.is_none() {
             state.pointer.proxy = Some(proxy.get_pointer(queue_handle, ()));
         }
         if caps.contains(wl_seat::Capability::Keyboard) {
@@ -48,6 +48,19 @@ impl Dispatch<WlSeat, ()> for WaylandState {
             state.keyboard.release();
         }
     }
+}
+
+/// The seat has no pointer: ends what the last one was doing as if it had left, so no hover or
+/// held button outlives it, and lets go of it so that the next one is asked for. wlroots leaves
+/// the old object inert.
+fn lose_pointer(state: &mut WaylandState) {
+    if state.pointer.proxy.is_none() {
+        return;
+    }
+    handle_pointer_leave(state);
+    // The press will have no release, so what it noted for one is not to be done.
+    state.pointer_grab.take_dismissals();
+    state.pointer.release();
 }
 
 impl Dispatch<WlPointer, ()> for WaylandState {

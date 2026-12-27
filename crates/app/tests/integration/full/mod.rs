@@ -11,6 +11,7 @@ mod cursor;
 mod drawer;
 mod instance;
 mod other_bars;
+mod pointer_replug;
 mod quick_actions;
 mod show_hide;
 mod shutdown;
@@ -56,6 +57,7 @@ pub(crate) fn cases() -> Vec<Case> {
     cases.extend(composite::cases());
     cases.extend(cursor::cases());
     cases.extend(other_bars::cases());
+    cases.extend(pointer_replug::cases());
     cases.extend(quick_actions::cases());
     cases.extend(show_hide::cases());
     cases.extend(instance::cases());

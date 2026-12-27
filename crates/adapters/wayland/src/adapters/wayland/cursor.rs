@@ -10,7 +10,7 @@ use cranky_primitives::cursor::CursorShape;
 use cranky_render::layout_engine::domain::CursorRequest;
 use wayland_client::protocol::wl_pointer::WlPointer;
 use wayland_client::protocol::wl_surface::WlSurface;
-use wayland_client::{QueueHandle, delegate_noop};
+use wayland_client::{Proxy, QueueHandle, delegate_noop};
 use wayland_protocols::wp::cursor_shape::v1::client::wp_cursor_shape_device_v1::{
     Shape, WpCursorShapeDeviceV1,
 };
@@ -94,6 +94,19 @@ impl PointerDevice {
         queue_handle: QueueHandle<WaylandState>,
     ) {
         self.manager = Some((manager, queue_handle));
+    }
+
+    /// Lets go of the seat's pointer and of the cursor-shape device made from it; the manager is
+    /// kept for the next one.
+    pub(super) fn release(&mut self) {
+        if let Some(device) = self.device.take() {
+            device.destroy();
+        }
+        if let Some(pointer) = self.proxy.take()
+            && pointer.version() >= 3
+        {
+            pointer.release();
+        }
     }
 }
 

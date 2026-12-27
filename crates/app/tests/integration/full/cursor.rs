@@ -43,7 +43,7 @@ pub(super) fn cases() -> Vec<Case> {
 }
 
 /// Every shape the app has asked for, in order.
-fn asked(app: &RunningApp) -> Vec<u32> {
+pub(super) fn asked(app: &RunningApp) -> Vec<u32> {
     app.logged()
         .lines()
         .filter_map(|line| line.split("set_shape(").nth(1))
