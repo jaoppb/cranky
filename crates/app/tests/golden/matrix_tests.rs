@@ -24,7 +24,7 @@ fn the_matrix_holds_the_approved_cases_rows_and_images() {
         .filter(|(case, _)| case.check() == Check::Image)
         .map(|(case, orientation)| case.reference(*orientation))
         .collect();
-    assert_eq!((cases().len(), rows().len(), images.len()), (112, 224, 137));
+    assert_eq!((cases().len(), rows().len(), images.len()), (113, 226, 137));
 }
 
 #[test]

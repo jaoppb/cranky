@@ -8,6 +8,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Added
 
+- The `quick_actions` panel has a `notifications` section, last in the default `sections`: the notification list with the newest 3 entries (`notifications_limit`), left out while Cranky is not receiving notifications. A configuration that lists `sections` adds `"notifications"` to it. With every section the default panel no longer fits a 720p screen: [`docs/bars.md`](docs/bars.md) says how to make it fit (#672).
 - The built-in `notifications` module, a bar item with the unread count, a do-not-disturb mark and a popup with the list, and `notifications_list`, the list as a module of its own, with do not disturb, clear-all and dismiss. The default `config.toml` has the item in its bar; an existing configuration adds `"notifications"` to a slot (#671).
 - `time_format`, an option of `notification_toasts` and `notifications_list`: `"age"`, a `strftime` pattern or a list of rules by age and day. By default a time is the hour today, `yesterday HH:MM`, then `dd/mm`. The builtin libraries `when` and `entry` hold what the two share (#671).
 - `sys.format.time(pattern, unix)` writes a given instant, and `signals.notifications.urgent` counts the unread critical entries (#671).

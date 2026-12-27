@@ -29,6 +29,14 @@ fn playing() -> NotificationItem {
     item(2, ("music", "Now playing", "A song by somebody")).with_urgency(Urgency::Low)
 }
 
+/// One with a title and a body.
+pub(crate) fn one_listed(hub: &SignalHub) -> Vec<SignalKind> {
+    publish(
+        hub,
+        vec![item(1, ("chat", "A new message", "see you there"))],
+    )
+}
+
 /// A progress with a count, a low one and one with a title alone.
 pub(crate) fn toasts(hub: &SignalHub) -> Vec<SignalKind> {
     let title_only = item(3, ("mail", "3 new messages", ""));

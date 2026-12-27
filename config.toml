@@ -249,7 +249,8 @@ show_percentage = true
 # easing = "ease_out"
 #
 # [modules.quick_actions]
-# sections = ["media", "volume", "brightness", "system", "calendar"]
+# sections = ["calendar", "media", "volume", "brightness", "system", "notifications"]
+# notifications_limit = 3     # entries of the notifications section
 #
 # [modules.drawer_toggle]
 # surface = "drawer"

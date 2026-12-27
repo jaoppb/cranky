@@ -414,6 +414,17 @@ impl ConfigDir {
         Self::write_config_only(&toml)
     }
 
+    /// The same drawer with notifications received and their section the only one of the panel.
+    pub(crate) fn create_notifications_drawer(height: u32) -> Outcome<Self> {
+        let config = Self::create_quick_actions(height)?;
+        let file = config.cranky_dir().join("config.toml");
+        let toml = std::fs::read_to_string(&file).context("read config.toml")?;
+        let added = "\n[notifications]\nenabled = true\n\n\
+                     [modules.quick_actions]\nsections = [\"notifications\"]\n";
+        std::fs::write(&file, toml + added).context("write config.toml")?;
+        Ok(config)
+    }
+
     /// Writes `toml` as the whole configuration directory.
     fn write_config_only(toml: &str) -> Outcome<Self> {
         let runtime = std::env::var_os("XDG_RUNTIME_DIR").context("XDG_RUNTIME_DIR is not set")?;

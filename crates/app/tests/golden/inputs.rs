@@ -337,12 +337,17 @@ pub(crate) const INPUTS: &[(&str, &str, &str)] = &[
     (
         "quick_actions",
         "default",
-        "every section, with metrics readings",
+        "every section, with metrics readings and one notification",
     ),
     (
         "quick_actions",
         "no-data",
-        "no player, audio or backlight: three sections hidden",
+        "no player, audio, backlight or service: four sections hidden",
+    ),
+    (
+        "quick_actions",
+        "empty-list",
+        "every section, the notifications list empty",
     ),
     ("quick_actions", "muted", "output muted"),
     (

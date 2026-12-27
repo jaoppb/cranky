@@ -340,6 +340,7 @@ fn composed_cases() -> Vec<Case> {
         bar("no-data").over(EMPTY_SLOTS),
         panel("default", media::full_panel),
         panel("no-data", nothing),
+        panel("empty-list", media::full_panel_nothing_listed),
         panel("muted", media::panel_muted),
         panel("some-sections", media::panel)
             .over("[modules.quick_actions]\nsections = [\"calendar\", \"volume\"]"),
