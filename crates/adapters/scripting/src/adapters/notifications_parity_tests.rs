@@ -19,6 +19,7 @@ const LUA_NOTIFICATIONS: &str = r#"
     function render(monitor)
         local state = signals.notifications
         local out = { tostring(state.available), tostring(state.dnd), tostring(state.unread),
+            tostring(state.urgent),
             tostring(#state.items) }
         for _, item in ipairs(state.items) do
             for _, key in ipairs({ "id", "app", "summary", "body", "urgency", "time", "toast",
@@ -39,7 +40,8 @@ const RHAI_NOTIFICATIONS: &str = r#"
     fn render(monitor) {
         let state = signals.notifications;
         let out = state.available.to_string() + " " + state.dnd.to_string() + " "
-            + state.unread.to_string() + " " + state.items.len().to_string();
+            + state.unread.to_string() + " "
+            + state.urgent.to_string() + " " + state.items.len().to_string();
         for item in state.items {
             for key in ["id", "app", "summary", "body", "urgency", "time", "toast", "count"] {
                 out += " " + item[key].to_string();
@@ -104,7 +106,8 @@ fn hub_with_two_items() -> SignalHub {
     let bare = NotificationItem::new(6, text("chat"), 1_794_999_000).with_urgency(Urgency::Low);
     let state = NotificationsState::new(Service::Available, vec![full, bare])
         .with_dnd(DoNotDisturb::Active)
-        .with_unread(2);
+        .with_unread(2)
+        .with_urgent(1);
     let hub = SignalHub::new(Config::default());
     hub.notifications_tx().send(state).unwrap();
     hub
@@ -112,7 +115,7 @@ fn hub_with_two_items() -> SignalHub {
 
 #[test]
 fn test_both_engines_read_every_key_of_the_notifications_signal() {
-    let expected = "true true 2 2 \
+    let expected = "true true 2 1 2 \
         7 mail Hi There critical 1795000000 true 3 40 default=Open reply=Reply \
         6 chat Hi There low 1794999000 false 1 none";
     let hub = hub_with_two_items();

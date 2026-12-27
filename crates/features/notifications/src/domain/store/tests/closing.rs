@@ -42,6 +42,16 @@ fn test_a_clear_closes_every_entry_critical_ones_included() {
 }
 
 #[test]
+fn test_urgent_counts_only_the_critical_entries_not_seen_yet() {
+    let mut bench = Bench::new();
+    bench.send(critical("fire"));
+    bench.send(note("mail"));
+    assert_eq!((bench.state().unread(), bench.state().urgent()), (2, 1));
+    bench.store.apply(NotificationRequest::MarkRead);
+    assert_eq!(bench.state().urgent(), 0);
+}
+
+#[test]
 fn test_mark_read_and_a_dismiss_lower_the_unread_number() {
     let mut bench = Bench::new();
     let first = bench.send(note("a"));
