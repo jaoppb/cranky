@@ -424,3 +424,73 @@ fn test_utils_is_only_a_dev_dependency() {
         );
     }
 }
+
+/// The targets of the inline links of `markdown` that point into the repository, without their
+/// `#fragment`; web addresses and links within the same page are left out.
+fn relative_link_targets(markdown: &str) -> Vec<&str> {
+    markdown
+        .split("](")
+        .skip(1)
+        .filter_map(|rest| rest.split([')', '#']).next())
+        .filter(|target| !target.is_empty() && !target.contains(':'))
+        .collect()
+}
+
+#[cfg(test)]
+/// Every Markdown file in `docs/agents/`, the files `AGENTS.md` sends a reader to.
+fn agent_docs() -> Vec<std::path::PathBuf> {
+    let docs: Vec<_> = std::fs::read_dir(workspace_root().join("docs/agents"))
+        .expect("docs/agents exists")
+        .map(|entry| entry.expect("Valid dir entry").path())
+        .filter(|path| path.extension().is_some_and(|extension| extension == "md"))
+        .collect();
+    assert!(!docs.is_empty(), "the scan found no agent docs");
+    docs
+}
+
+#[cfg(test)]
+/// The relative links of the file at `path` that name nothing on disk.
+fn broken_links(path: &std::path::Path) -> Vec<String> {
+    let markdown = std::fs::read_to_string(path).expect("Failed to read file");
+    let folder = path.parent().expect("A file has a folder");
+    relative_link_targets(&markdown)
+        .into_iter()
+        .filter(|target| !folder.join(target).exists())
+        .map(|target| format!("{}: {target}", relative(path)))
+        .collect()
+}
+
+#[test]
+fn link_scan_keeps_repository_targets_only() {
+    let markdown = "[a](docs/a.md) [b](../b.md#part) [c](https://example.com/c.md) [d](#part)";
+    assert_eq!(relative_link_targets(markdown), ["docs/a.md", "../b.md"]);
+}
+
+/// An agent follows the pointers of `AGENTS.md` and of the files behind it, so none may be dead.
+#[test]
+fn every_relative_link_of_the_agent_docs_resolves() {
+    let broken: Vec<String> = agent_docs()
+        .into_iter()
+        .chain([workspace_root().join("AGENTS.md")])
+        .flat_map(|path| broken_links(&path))
+        .collect();
+    assert!(broken.is_empty(), "broken links:\n{}", broken.join("\n"));
+}
+
+/// A file `AGENTS.md` does not link is one no session is told to read.
+#[test]
+fn agents_md_links_every_agent_doc() {
+    let agents = std::fs::read_to_string(workspace_root().join("AGENTS.md"))
+        .expect("Failed to read AGENTS.md");
+    let linked = relative_link_targets(&agents);
+    let unlinked: Vec<String> = agent_docs()
+        .iter()
+        .map(|path| relative(path))
+        .filter(|path| !linked.contains(&path.as_str()))
+        .collect();
+    assert!(
+        unlinked.is_empty(),
+        "AGENTS.md does not link:\n{}",
+        unlinked.join("\n")
+    );
+}

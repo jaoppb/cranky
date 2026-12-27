@@ -1,6 +1,6 @@
 # Contributing to Cranky
 
-This is the procedure: how to set up, file an issue, open a pull request and cut a release. The rules it relies on (conventions, hard constraints, commands, labels, branch and commit naming, the gate) are in [`AGENTS.md`](AGENTS.md), and apply to humans and agents alike. Read it before your first change.
+This is the procedure: how to set up, file an issue, open a pull request and cut a release. The rules it relies on (conventions, hard constraints, commands, labels, branch and commit naming, the gate) are in [`AGENTS.md`](AGENTS.md) and the files under `docs/agents/` it points to, and apply to humans and agents alike. Read it before your first change.
 
 ## Setup
 
@@ -33,7 +33,7 @@ To see a change to a module or style without rebuilding, start the bar with `jus
 
 Run the gate that "Issues, branches and commits" in `AGENTS.md` describes: `just check`, plus the extra recipes it names for your kind of change.
 
-Commit first, then run `just check`: a pass on a clean worktree is recorded, and the pre-push hook then runs only the two network checks, `deps-check` and `workflows-check`, instead of the whole gate again. It says which it does and why; the rules are under "Commands" in `AGENTS.md`.
+Commit first, then run `just check`: a pass on a clean worktree is recorded, and the pre-push hook then runs only the two network checks, `deps-check` and `workflows-check`, instead of the whole gate again. It says which it does and why; the rules are in [`docs/agents/commands.md`](docs/agents/commands.md).
 
 ## Golden images
 

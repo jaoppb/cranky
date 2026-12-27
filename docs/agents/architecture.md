@@ -1,0 +1,37 @@
+# Architecture
+
+How the parts work. The folder map, the shape of a crate and the rule that binds the two script engines are under "Architecture" in [`AGENTS.md`](../../AGENTS.md).
+
+## Startup (`crates/app/src/app/bootstrap/`)
+
+`crates/app/src/main.rs` only calls `cranky::app::run()`, which builds the Tokio runtime and then: reads env → loads config → builds `SignalHub` → creates four mpsc channels (`DisplayCommand`, `LayoutEvent`, `UiCommand`, `SystemCommand`) → builds `WaylandAdapter` + `ModuleRegistry` → `CrankyApp::new` loads and spawns modules → conditionally starts secondary adapters (DBus/MPRIS/SNI/metrics/Hyprland/time) based on `app.active_signals()` → `app.run(...)`. Adapters only start if some loaded module actually subscribes to their signal. The notification service is the exception: it starts and stops with `[notifications] enabled`, at boot and on a reload (`bootstrap/notifications.rs`), on a thread of its own with its own runtime, whatever the modules subscribe to.
+
+## Signals (`crates/shared/events/src/signals/`)
+
+`SignalHub` owns one `tokio::sync::watch` channel per state source — config, hyprland, time, dbus, systray, metrics, mpris, module sizes, monitor scales, module errors — plus a broadcast channel for pointer events. `SignalKind` (Time, Hyprland, DBus, Systray, Metrics, Mpris) is what modules declare in their `metadata()`; a module is only woken for signals it subscribes to.
+
+## Modules are scripts, and each one is an actor
+
+Every visual element — including the bar itself (`bar.lua`) — is a Lua or Rhai script in `assets/modules/`, embedded in the binary via `include_str!` (`crates/shared/embedded/`, which also embeds the script libraries of `assets/lib/` and the style sheets of `assets/styles/`) and never written to disk. User overrides live in `modules/` (and `lib/` for libraries, which `require` and `import` load) of the cranky config directory (`$XDG_CONFIG_HOME/cranky`, else `~/.config/cranky`, resolved once in `AppEnvironment::config_dir`) and take precedence over the embedded copy. `EngineSelection::Auto` tries Lua then Rhai; `EngineSelection::Explicit` pins one.
+
+The Rust side sees a module only through `AnyModulePort` (`crates/features/module_runtime/src/ports/module.rs`): `init`, `subscriptions`, `dbus_subscriptions`, `styles`, `refresh`, `render(monitor) -> VNode`, `call_function`, `call_function_with_args`.
+
+Script-side contract: define `init()`, `metadata()` (returns `subscriptions` + `styles`), `refresh()`, `render(monitor)`. Globals injected: `ui` (element constructors `flex`/`grid`/`text`/`progress`/`rect`/`image`/`module`/`popup`/`panel`, plus `ui.action.exec|call|systray`), `signals`, `config`, `sys`. `ui.module(name)` embeds a child module — that's how `bar.lua` composes the left/center/right slots.
+
+`ModuleRegistry::spawn_all` gives each module its own `EventLoop` task (`crates/features/module_runtime/src/adapters/event_loop/`) with its own `RenderPipeline` and its own Wayland (sub)surface, addressed by `(ModuleId, MonitorId)`.
+
+## Render pipeline (per module, per monitor)
+
+`crates/features/module_runtime/src/domain/render_pipeline/`: script `render()` produces a `VNode` tree → **diff** against the previous tree (`crates/features/render/src/vdom/adapters/differ.rs`) → **layout** via taffy (`crates/features/render/src/layout_engine/adapters/taffy/`), with CSS resolved by lightningcss (`crates/features/render/src/styling/`) → **paint** into a tiny-skia canvas → `SurfaceManagerPort::submit_buffer` writes into a shared-memory buffer (`crates/adapters/wayland/src/adapters/shm.rs`).
+
+State kept per `MonitorId`, so multi-monitor is a first-class dimension throughout — module state, popups, sizes, and interactions are all keyed by monitor.
+
+`RenderingMode` (`[rendering]` in config) is either `Immediate { fps_limit }` or `Timebased { duration_ms }`.
+
+## Styling
+
+CSS files in `assets/styles/`, embedded like modules and resolved per module — a module declares its sheets in `metadata().styles`. Classes are scoped per module (convention 7 of [`AGENTS.md`](../../AGENTS.md)). Element tags (`bar`, `text`, `flex`, …) and pseudo-classes (`:focus`, `:hover`) are selectable.
+
+## Hot reload
+
+`notify` watchers on the config file, the config directory's `modules/`, `lib/`, `styles/` and `images/` push `SystemCommand::ReloadModule` / `LibraryChanged` / `ReloadStyle` / `ReloadImage` into `CrankyApp`'s system channel, which rebuilds the affected modules in place. Editing a module script, CSS file or image requires no restart.

@@ -284,4 +284,4 @@ The modules in [`assets/modules/`](assets/modules) show the rest of the API: `ui
 
 ## Development
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the setup, the gate a pull request must pass, and how issues and releases work, and [`AGENTS.md`](AGENTS.md) for the architecture and the rules.
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the setup, the gate a pull request must pass, and how issues and releases work, [`AGENTS.md`](AGENTS.md) for the rules, and [`docs/agents/architecture.md`](docs/agents/architecture.md) for how the parts work.
