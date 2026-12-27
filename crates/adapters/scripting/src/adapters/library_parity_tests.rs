@@ -194,9 +194,9 @@ fn old_names_of_the_script_its_libraries_and_its_metadata_are_reported_alike() {
     let files = [
         (
             ("old", "lua"),
-            "return { go = function() sys.bar(\"hide\", \"a\") end }",
+            "return { run = function() sys.bar(\"hide\", \"a\") end }",
         ),
-        (("old", "rhai"), "fn go() { sys.bar(\"hide\", \"a\"); }"),
+        (("old", "rhai"), "fn run() { sys.bar(\"hide\", \"a\"); }"),
     ];
     let expected = [DeprecatedName::Subscription, DeprecatedName::SysCommand];
 
