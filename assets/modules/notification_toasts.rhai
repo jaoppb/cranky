@@ -1,5 +1,6 @@
 // The newest toasts of the notifications, critical ones first: the root of a surface of its own,
-// which it shows while there is a toast and hides when the last one goes. A click dismisses.
+// which it shows while there is a toast and hides when the last one goes. A left click runs the
+// default action of a toast, or dismisses one without; a right click dismisses.
 import "entry" as entry;
 import "when" as when;
 import "options" as option_text;
@@ -123,10 +124,12 @@ fn refresh() {
 
 fn toast(ui, sys, item, time) {
     let dismiss = ui.action.notifications("dismiss", item.id);
+    let runs = entry::default_action(item) != ();
+    let left = if runs { ui.action.notifications("invoke", item.id) } else { dismiss };
     ui.flex(#{
         class: "toast card banded " + item.urgency,
         key: item.id.to_string(),
-        on_click: #{ left: dismiss, right: dismiss },
+        on_click: #{ left: left, right: dismiss },
         children: [entry::band(ui, sys, item, time, []), entry::content(ui, item)]
     })
 }

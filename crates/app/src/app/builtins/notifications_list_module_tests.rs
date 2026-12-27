@@ -6,7 +6,8 @@ use cranky_config::domain::{Config, Visibility};
 use cranky_events::core::PointerButton;
 use cranky_events::signals::{BarSite, BarState, BarStatesMap, SignalHub, SignalKind};
 use cranky_events::state::notifications::{
-    DoNotDisturb, NotificationItem, NotificationRequest, NotificationsState, Service, Urgency,
+    DoNotDisturb, Invocation, NotificationAction, NotificationItem, NotificationRequest,
+    NotificationsState, Service, Urgency,
 };
 use cranky_module_runtime::ports::AnyModulePort;
 use cranky_primitives::{BarName, DynamicValue, ModuleOptions, MonitorId};
@@ -230,6 +231,36 @@ fn test_the_close_chip_and_a_right_click_dismiss_and_clear_removes_all() {
         );
         let click = first_entry(&drawn).on_click().unwrap();
         assert_eq!(click.get(PointerButton::Right), Some(&dismiss), "{engine}");
+        assert_eq!(click.get(PointerButton::Left), None, "{engine}");
+    }
+}
+
+#[test]
+fn test_a_left_click_on_a_row_runs_its_default_action_when_it_has_one() {
+    let action = |key: &str| NotificationAction::new(key.into(), "Open".into());
+    let offering = item(9).with_actions(vec![action("reply"), action("default")]);
+    let dismiss = UiAction::Notifications(NotificationRequest::Dismiss(9));
+    let invocation = Invocation::new(9, "default".into());
+    let invoke = UiAction::Notifications(NotificationRequest::Invoke(invocation));
+    for engine in ENGINES {
+        let mut list = module(engine, &[]);
+        let drawn = show(list.as_mut(), available(vec![offering.clone()]));
+        let click = first_entry(&drawn).on_click().unwrap();
+        assert_eq!(click.get(PointerButton::Left), Some(&invoke), "{engine}");
+        assert_eq!(click.get(PointerButton::Right), Some(&dismiss), "{engine}");
+        let chip = self::action(&drawn, CLOSE, PointerButton::Left);
+        assert_eq!(chip.as_ref(), Some(&dismiss), "{engine}");
+    }
+}
+
+#[test]
+fn test_a_row_with_no_default_action_has_no_left_click() {
+    let reply = NotificationAction::new("reply".into(), "Reply".into());
+    for engine in ENGINES {
+        let mut list = module(engine, &[]);
+        let offering = item(9).with_actions(vec![reply.clone()]);
+        let drawn = show(list.as_mut(), available(vec![offering]));
+        let click = first_entry(&drawn).on_click().unwrap();
         assert_eq!(click.get(PointerButton::Left), None, "{engine}");
     }
 }

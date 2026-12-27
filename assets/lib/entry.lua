@@ -27,6 +27,15 @@ function entry.settings(module_name, options)
 	return { limit = limit, rules = rules, warnings = warnings }
 end
 
+-- The action a click on `item` runs, or nothing when its app offered none.
+function entry.default_action(item)
+	for _, action in ipairs(item.actions) do
+		if action.key == "default" then
+			return action
+		end
+	end
+end
+
 -- The heading band of `item`: the app, how often it came, `time`, and the nodes of `extra`.
 function entry.band(item, time, extra)
 	local app = item.app ~= "" and item.app or "notification"

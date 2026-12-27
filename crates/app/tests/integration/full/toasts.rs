@@ -50,6 +50,7 @@ pub(super) fn cases() -> Vec<Case> {
     vec![
         case!(toasts::a_notification_maps_the_surface_and_running_out_unmaps_it),
         case!(toasts::a_click_dismisses_a_toast_and_passes_through_the_gap),
+        case!(toasts::a_click_runs_the_default_action_of_a_toast),
         case!(toasts::a_burst_grows_and_shrinks_the_stack),
     ]
 }
@@ -170,6 +171,21 @@ async fn click_the_gap(devices: &mut Devices, config: &ConfigDir, shot: &Screens
         file_exists(&config.under_marker()),
     )
     .await
+}
+
+async fn a_click_runs_the_default_action_of_a_toast() -> Outcome {
+    let mut devices = Devices::connect(OUTPUT_WIDTH, OUTPUT_HEIGHT)?;
+    let (_config, app, mut client) = started().await?;
+    let note = Note::new("open me").offering(&["default"]);
+    let id = client.notify(note.lasting(LASTING)).await?;
+    let shot = until_bands(&app, 1).await?;
+    let (top, _) = *bands(&shot).first().context("the toast")?;
+    click(&mut devices, top.saturating_add(4))?;
+    let told = client.invoked().await?;
+    ensure_eq("the action", &told, &(id, "default".to_owned()))?;
+    ensure_eq("the close", &client.closed().await?, &(id, 2))?;
+    until_bands(&app, 0).await?;
+    app.stop_cleanly().await
 }
 
 /// Sends ten notifications that stay.
