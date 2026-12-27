@@ -85,6 +85,7 @@ impl ModuleInstance {
     pub fn to_json(&self) -> Value {
         let mut object = json!({
             "name": self.name(),
+            "surface": self.bar,
             "bar": self.bar,
             "module": self.module,
             "outputs": self.outputs,
@@ -112,7 +113,9 @@ impl ModuleInstance {
             ModuleRole::Placed
         };
         let variant = text("variant").unwrap_or_default();
-        let instance = Self::new(text("bar")?, text("module")?, role);
+        // A bar started before the rename sends only `bar`.
+        let surface = text("surface").or_else(|| text("bar"))?;
+        let instance = Self::new(surface, text("module")?, role);
         Some(instance.in_variant(variant).rendered_on(outputs))
     }
 }
@@ -196,8 +199,19 @@ mod tests {
     fn test_the_json_has_the_documented_keys() {
         assert_eq!(
             instance(ModuleRole::Root).to_json(),
-            json!({"name": "main/clock", "bar": "main", "module": "clock",
+            json!({"name": "main/clock", "surface": "main", "bar": "main", "module": "clock",
                    "outputs": ["DP-1"], "root": true})
+        );
+    }
+
+    #[test]
+    fn test_an_instance_from_an_older_bar_names_it_only_as_bar() {
+        let mut older = instance(ModuleRole::Placed).to_json();
+        older.as_object_mut().unwrap().remove("surface");
+
+        assert_eq!(
+            ModuleInstance::from_json(&older),
+            Some(instance(ModuleRole::Placed))
         );
     }
 

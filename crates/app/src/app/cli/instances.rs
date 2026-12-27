@@ -4,7 +4,7 @@ use super::inspect::{Format, table};
 use cranky_control::instances::{ModuleInstance, ModuleRole};
 use serde_json::{Value, json};
 
-/// `instances` as `format` says: a table `NAME BAR MODULE OUTPUTS ROOT`, or the JSON object
+/// `instances` as `format` says: a table `NAME SURFACE MODULE OUTPUTS ROOT`, or the JSON object
 /// `{"instances": [...]}` whose keys are stable.
 pub(in crate::app) fn render(instances: &[ModuleInstance], format: Format) -> String {
     match format {
@@ -13,7 +13,7 @@ pub(in crate::app) fn render(instances: &[ModuleInstance], format: Format) -> St
             format!("{}\n", json!({ "instances": list }))
         }
         Format::Text => {
-            let head = ["NAME", "BAR", "MODULE", "OUTPUTS", "ROOT"].map(str::to_owned);
+            let head = ["NAME", "SURFACE", "MODULE", "OUTPUTS", "ROOT"].map(str::to_owned);
             let rows: Vec<Vec<String>> = std::iter::once(head.to_vec())
                 .chain(instances.iter().map(cells))
                 .collect();
@@ -57,9 +57,9 @@ mod tests {
     #[test]
     fn test_the_text_table_lists_name_bar_module_outputs_and_root() {
         let expected = [
-            "NAME        BAR   MODULE  OUTPUTS        ROOT",
-            "main/bar    main  bar     DP-1,HDMI-A-1  yes",
-            "side/clock  side  clock   -              no",
+            "NAME        SURFACE  MODULE  OUTPUTS        ROOT",
+            "main/bar    main     bar     DP-1,HDMI-A-1  yes",
+            "side/clock  side     clock   -              no",
             "",
         ];
 
@@ -73,9 +73,9 @@ mod tests {
         assert_eq!(
             value,
             json!({"instances": [
-                {"name": "main/bar", "bar": "main", "module": "bar",
+                {"name": "main/bar", "surface": "main", "bar": "main", "module": "bar",
                  "outputs": ["DP-1", "HDMI-A-1"], "root": true},
-                {"name": "side/clock", "bar": "side", "module": "clock",
+                {"name": "side/clock", "surface": "side", "bar": "side", "module": "clock",
                  "outputs": [], "root": false},
             ]})
         );
@@ -86,7 +86,7 @@ mod tests {
         assert_eq!(render(&[], Format::Json), "{\"instances\":[]}\n");
         assert_eq!(
             render(&[], Format::Text),
-            "NAME  BAR  MODULE  OUTPUTS  ROOT\n"
+            "NAME  SURFACE  MODULE  OUTPUTS  ROOT\n"
         );
     }
 }
