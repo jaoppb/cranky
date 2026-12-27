@@ -51,7 +51,7 @@ end
 "#;
 
 /// A probe that subscribes and keeps what it reads to itself.
-const QUIET_PROBE: &str = r#"function init() end
+pub(crate) const QUIET_PROBE: &str = r#"function init() end
 function metadata() return { subscriptions = { "notifications" }, styles = { "probe" } } end
 function refresh() end
 function render(monitor)
@@ -75,7 +75,7 @@ fn toml(table: &str) -> String {
     format!("[surface.main]\nmodule = \"probe\"\nheight = {HEIGHT}\n{table}")
 }
 
-const ENABLED: &str = "[notifications]\nenabled = true\n";
+pub(crate) const ENABLED: &str = "[notifications]\nenabled = true\n";
 
 /// The directory the probe marks in.
 fn marks() -> Outcome<PathBuf> {
@@ -86,7 +86,7 @@ fn marks() -> Outcome<PathBuf> {
 }
 
 /// A bar on the configuration `table`, its probe `script`, once its first frame is on screen.
-async fn bar_on(table: &str, script: &str) -> Outcome<(ConfigDir, RunningApp)> {
+pub(crate) async fn bar_on(table: &str, script: &str) -> Outcome<(ConfigDir, RunningApp)> {
     let script = script.replace("{dir}", &marks()?.to_string_lossy());
     let config = ConfigDir::create_probed(BLUE, &toml(table), &script)?;
     let mut app = RunningApp::start_with(&config, &[("RUST_LOG", "trace")])?;
