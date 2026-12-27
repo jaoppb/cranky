@@ -81,7 +81,7 @@ All of them take `--assets <dir>`, copied over the configuration directory, for 
 
 [Cranky in Figma](https://www.figma.com/design/b0g7xJzMHDk0mgPkMXhjep) (view-only; the maintainer edits) is a **design surface** for exploring layouts, **not the source of truth**: `assets/styles/base.css` and the golden images are what `just check` enforces, and no sheet or script is generated from the file.
 
-It holds the tokens of `base.css` as variables, the shared components, and for each built-in module its gallery images beside an editable rebuild. A built-in module that is new, or whose look changes, is drawn there first and approved by the maintainer before its code is written (see "Design before code" in `AGENTS.md`). If you cannot edit the file, put a picture of the proposed look in the issue instead. The pull request carries the `just golden-update` either way.
+It holds the tokens of `base.css` as variables, the shared components, and an editable rebuild of each built-in module. A built-in module that is new, or whose look changes, is drawn there first and approved by the maintainer before its code is written (see "Design before code" in `AGENTS.md`). If you cannot edit the file, put a picture of the proposed look in the issue instead. The pull request carries the `just golden-update` either way.
 
 Frames are approximations of what Cranky draws:
 
@@ -89,7 +89,7 @@ Frames are approximations of what Cranky draws:
 - **Layout:** taffy and Figma's auto layout do not treat flex and rounding alike.
 - **Weight:** a rebuild sets each text in the Martian Mono style of the weight its sheet declares with `font-weight`, Regular where it declares none.
 
-**Keeping it in step:** whoever wrote a pull request that changes `base.css` or a golden image runs the [`figma-sync`](.agents/skills/figma-sync/SKILL.md) skill after the merge. If you cannot (you need edit access), say so in the pull request and the maintainer runs it.
+**Keeping it in step:** after the merge, whoever wrote a pull request that changes `base.css` runs the [`figma-sync`](.agents/skills/figma-sync/SKILL.md) skill, and whoever drew a change moves the approved frames into the rebuild (see [`docs/agents/figma.md`](docs/agents/figma.md)). If you cannot (you need edit access), say so in the pull request and the maintainer does it.
 
 ## Filing an issue
 
