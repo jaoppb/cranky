@@ -597,6 +597,37 @@ A section left out of `sections` is not followed: its service is not started for
 
 `[modules.drawer_toggle]` takes `surface`, the surface it toggles (`"drawer"`), and `icon`. A `surface` that names no configured surface logs a warning and draws nothing. **If you copied `examples/drawer`**, your own `modules/drawer_toggle.lua` or `.rhai` keeps overriding the built-in, and it ignores `surface` and `icon`: delete or rename it to use the built-in.
 
+### Notification toasts
+
+The built-in `notification_toasts` module is the root of a surface of its own: it shows the surface while a notification is on screen as a toast and hides it when the last one goes. A new configuration has it. To add it to a configuration you already have:
+
+```toml
+[notifications]
+enabled = true
+
+[surface.toasts]
+module = "notification_toasts"
+anchor = "top_right"
+width = 360
+height = "auto"
+margin = { top = 56, right = 8, bottom = 0, left = 0 }
+layer = "overlay"
+input = "drawn"
+visible = false
+```
+
+`[notifications] enabled = true` is what makes Cranky receive notifications; the surface alone does not. If you use `dunst`, `mako` or `swaync`, stop it: Cranky waits while another daemon has the name, and takes over when it exits. The top margin is measured from the top of the screen, so raise it for a taller bar. Give the module a surface of its own: in a slot of a bar it would show and hide the bar.
+
+A toast has the app's name and the arrival time in a heading band, then the title (up to 2 lines), the body (up to 3), a progress bar when the app sends one, and `x3` and the like for repeats. A click, left or right, dismisses it and removes it from the list. Low urgency has a dark band. A critical toast has a red band and outline and says `! URGENT`, comes first and stays until it is dismissed. Do not disturb shows only critical ones.
+
+```toml
+[modules.notification_toasts]
+limit = 5            # how many show at once; a "+N more" line counts the ones waiting
+follow = "arrival"   # "arrival", "stay" or "focus"
+```
+
+A toast that waits behind `+N more` keeps its time, so it can run out unseen. The stack shows on the focused output, or on every output while none is known to be focused. When the focus moves while toasts show, `follow = "arrival"` moves the stack there with the next new notification, `"focus"` at once, and `"stay"` leaves it where it is until it is empty.
+
 ## Moving from `[bar.<name>]`
 
 `[bar.<name>]`, the table of 0.23.0 and older, is deprecated: it still loads into the same surfaces, the log warns once on each load and `cranky config check` notes each table, and **0.26.0 stops reading it**. The warning names `cranky config migrate`, which rewrites the tables for you. It prints the result and leaves the file alone; `--write` replaces the file:

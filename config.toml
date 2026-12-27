@@ -70,6 +70,23 @@ left = ["workspace"]
 center = ["clock"]
 right = ["metrics", "systray"]
 
+# The notification toasts: a surface of its own, shown while there is a toast (docs/bars.md,
+# "Notification toasts"). `input = "drawn"` lets clicks in the gaps between them pass through.
+[surface.toasts]
+module = "notification_toasts"
+anchor = "top_right"
+width = 360
+height = "auto"
+margin = { top = 56, right = 8, bottom = 0, left = 0 }
+layer = "overlay"
+input = "drawn"
+visible = false
+
+# [modules.notification_toasts]
+# limit = 5                      # how many toasts show at once, critical ones first
+# follow = "arrival"             # when the stack moves to the focused monitor: with the next
+#                                # "arrival", at once with "focus", or never while it shows ("stay")
+
 # Built-in texts say the fact and then a dry remark, as in "clock: not found. it was like that
 # when I got here." false leaves the fact alone. Applied without a restart.
 # [wording]
@@ -140,10 +157,10 @@ record = false
 # Seconds between two snapshots, from 10 to 3600. Anything else fails the load.
 interval_secs = 60
 
-# Desktop notifications, off by default. `enabled = true` is what makes Cranky receive them;
+# Desktop notifications. `enabled = true` is what makes Cranky receive them (false when unset);
 # `timeout_ms`, from 1000 to 60000, is how long one shows when its app sets no time.
-# [notifications]
-# enabled = false
+[notifications]
+enabled = true
 # timeout_ms = 5000
 
 [metrics]
