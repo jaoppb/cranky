@@ -22,10 +22,7 @@ pub(super) fn setup_config_tables(
         .set("root", root_config_table)
         .map_err(|error| script_error(&error))?;
 
-    let bar_names = bar_names_table(lua, full_config).map_err(|error| script_error(&error))?;
-    config_table
-        .set("bars", bar_names)
-        .map_err(|error| script_error(&error))?;
+    set_surface_names(lua, &config_table, full_config).map_err(|error| script_error(&error))?;
 
     let shown = full_config.wording().remarks() == Remarks::Shown;
     config_table
@@ -60,7 +57,18 @@ fn config_table(lua: &Lua, globals: &mlua::Table) -> mlua::Result<mlua::Table> {
     Ok(table)
 }
 
-/// The `config.bars` list: the names of the configured bars, sorted.
+/// Sets `config.surfaces` of `table`, and `config.bars`, its deprecated spelling.
+fn set_surface_names(
+    lua: &Lua,
+    table: &mlua::Table,
+    config: &cranky_config::domain::Config,
+) -> mlua::Result<()> {
+    let names = bar_names_table(lua, config)?;
+    table.set("bars", names.clone())?;
+    table.set("surfaces", names)
+}
+
+/// The `config.surfaces` list, also read as `config.bars`: the names of the configured bars, sorted.
 fn bar_names_table(lua: &Lua, config: &cranky_config::domain::Config) -> mlua::Result<mlua::Table> {
     lua.create_sequence_from(config.bars().iter().map(|bar| bar.name().as_str()))
 }

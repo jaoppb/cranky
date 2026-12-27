@@ -21,7 +21,7 @@ pub(in crate::adapters) fn signal_kind_named(name: &str) -> Option<SignalKind> {
         "brightness" => Some(SignalKind::Brightness),
         "audio" => Some(SignalKind::Audio),
         "notifications" => Some(SignalKind::Notifications),
-        "bars" => Some(SignalKind::Bars),
+        "surfaces" | "bars" => Some(SignalKind::Bars),
         _ => None,
     }
 }
@@ -106,7 +106,7 @@ pub(in crate::adapters) fn with_default_style(
     styles
 }
 
-/// The `signals.bars` table: `bars[name][output].visible`, the same in Lua and Rhai.
+/// The `signals.surfaces` table, also read as `signals.bars`: `surfaces[name][output].visible`, the same in Lua and Rhai.
 ///
 /// `visible` follows the state the app published, which changes when a transition starts.
 #[derive(Debug, serde::Serialize)]

@@ -77,8 +77,14 @@ fn publish<S: SignalSink>(
         SignalKind::Brightness => sink.set("brightness", &snapshot(&hub.brightness_rx())),
         SignalKind::Audio => sink.set("audio", &snapshot(&hub.audio_rx())),
         SignalKind::Notifications => sink.set("notifications", &snapshot(&hub.notifications_rx())),
-        SignalKind::Bars => sink.set("bars", &BarsTable::new(&snapshot(&hub.bars_rx()))),
+        SignalKind::Bars => publish_surfaces(sink, &BarsTable::new(&snapshot(&hub.bars_rx()))),
     }
+}
+
+/// Publishes `table` as `signals.surfaces`, and as `signals.bars`, its deprecated spelling.
+fn publish_surfaces<S: SignalSink>(sink: &mut S, table: &BarsTable) -> Result<(), S::Error> {
+    sink.set("surfaces", table)?;
+    sink.set("bars", table)
 }
 
 #[cfg(test)]
@@ -143,6 +149,7 @@ mod tests {
                 "audio",
                 "notifications",
                 "dbus",
+                "surfaces",
                 "bars"
             ]
         );

@@ -1,21 +1,29 @@
-//! `ui.action.bar` and `sys.bar` for Rhai scripts.
+//! `ui.action.surface` and `sys.surface` for Rhai scripts, also named `bar`.
 use crate::adapters::shared::bar_command::{BarOutbox, MonitorOption, command_from};
 use cranky_render::vdom::domain::BarCommand;
 use rhai::{Dynamic, Engine, EvalAltResult};
 
-/// Registers `bar(verb, name)` and `bar(verb, name, opts)`: on `ui.action` it builds the action
-/// showing, hiding or toggling the bar, and on `sys` it queues that command in `outbox`.
+/// Registers `surface(verb, name)` and `surface(verb, name, opts)`, also named `bar`: on
+/// `ui.action` it builds the action showing, hiding or toggling the surface, and on `sys` it
+/// queues that command in `outbox`.
 pub(super) fn register_rhai_bar(engine: &mut Engine, outbox: &BarOutbox) {
+    for name in ["surface", "bar"] {
+        register_named(engine, name, outbox);
+    }
+}
+
+/// [`register_rhai_bar`] under the one name `function`.
+fn register_named(engine: &mut Engine, function: &str, outbox: &BarOutbox) {
     let queue = outbox.clone();
     engine.register_fn(
-        "bar",
+        function,
         move |target: rhai::Map, verb: String, name: String| {
             bar_call(&queue, &target, (&verb, name, None))
         },
     );
     let queue = outbox.clone();
     engine.register_fn(
-        "bar",
+        function,
         move |target: rhai::Map, verb: String, name: String, opts: rhai::Map| {
             bar_call(&queue, &target, (&verb, name, Some(&opts)))
         },

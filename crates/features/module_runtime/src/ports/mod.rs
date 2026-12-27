@@ -8,7 +8,7 @@ pub mod module;
 pub mod registry;
 pub mod surface;
 
-pub use bar::*;
+pub use bar::{OnScreenSize, *};
 pub use dependencies::*;
 pub use errors::*;
 pub use layout::*;

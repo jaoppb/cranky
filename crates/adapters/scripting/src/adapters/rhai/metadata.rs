@@ -24,7 +24,8 @@ pub(super) fn setup_config_maps(
     config_map.insert("module".into(), Dynamic::from(options_rhai.clone()));
     config_map.insert("options".into(), Dynamic::from(options_rhai));
     config_map.insert("root".into(), Dynamic::from(root_map));
-    config_map.insert("bars".into(), Dynamic::from(bar_names));
+    config_map.insert("bars".into(), Dynamic::from(bar_names.clone()));
+    config_map.insert("surfaces".into(), Dynamic::from(bar_names));
     config_map.insert("remarks".into(), Dynamic::from(shown));
 
     scope.set_value("config", config_map.clone());
@@ -37,7 +38,7 @@ pub(super) fn setup_config_maps(
     Ok(())
 }
 
-/// The `config.bars` array: the names of the configured bars, sorted.
+/// The `config.surfaces` array, also read as `config.bars`: the names of the configured bars, sorted.
 fn bar_names_array(config: &cranky_config::domain::Config) -> rhai::Array {
     config
         .bars()

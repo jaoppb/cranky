@@ -1,19 +1,53 @@
 //! What a module may know about the bar it sits in, and what one render call is made for.
-use cranky_config::domain::{BarConfig, BarSize, Config};
+use cranky_config::domain::{Anchor, BarConfig, BarSize, Config};
+use cranky_primitives::geometry::Size;
 use cranky_primitives::{
     BarName, BarVariant, ContentVariant, Edge, MonitorFocus, MonitorId, Orientation,
 };
 
+/// The size a surface has on one output, as the compositor last configured it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum OnScreenSize {
+    /// The surface was not configured yet, or the call is for no output.
+    #[default]
+    Unknown,
+    /// The surface's width and height in logical pixels.
+    Pixels(Size),
+}
+
+impl OnScreenSize {
+    /// The width in logical pixels, when it is known.
+    #[must_use]
+    pub const fn width(self) -> Option<u32> {
+        match self {
+            Self::Unknown => None,
+            Self::Pixels(size) => Some(size.width()),
+        }
+    }
+
+    /// The height in logical pixels, when it is known.
+    #[must_use]
+    pub const fn height(self) -> Option<u32> {
+        match self {
+            Self::Unknown => None,
+            Self::Pixels(size) => Some(size.height()),
+        }
+    }
+}
+
 /// The bar a module sits in as its script sees it.
 ///
-/// Its name, the edge it sits on (none at the centre), the way it runs, and its thickness in
-/// pixels, `0` while the thickness is not a measured number of pixels.
+/// Its name, its anchor, the edge it sits on (none at the centre), the way it runs, its
+/// thickness in pixels, `0` while the thickness is not a measured number of pixels, and the size
+/// it has on the output being rendered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BarView {
     home: BarVariant,
     edge: Option<Edge>,
     orientation: Orientation,
     size: u32,
+    anchor: Anchor,
+    on_screen: OnScreenSize,
 }
 
 impl Default for BarView {
@@ -32,6 +66,13 @@ impl BarView {
             edge: Some(edge),
             orientation: edge.orientation(),
             size,
+            anchor: match edge {
+                Edge::Top => Anchor::Top,
+                Edge::Bottom => Anchor::Bottom,
+                Edge::Left => Anchor::Left,
+                Edge::Right => Anchor::Right,
+            },
+            on_screen: OnScreenSize::Unknown,
         }
     }
 
@@ -39,7 +80,15 @@ impl BarView {
     #[must_use]
     pub const fn centred(mut self, orientation: Orientation) -> Self {
         self.edge = None;
+        self.anchor = Anchor::Center;
         self.orientation = orientation;
+        self
+    }
+
+    /// This view of a surface that has `size` on the output being rendered.
+    #[must_use]
+    pub const fn with_on_screen(mut self, size: OnScreenSize) -> Self {
+        self.on_screen = size;
         self
     }
 
@@ -60,8 +109,9 @@ impl BarView {
         };
         let view = Self::new(bar.name().clone(), bar.edge(), size);
         let placement = bar.placement();
+        let anchor = placement.anchor();
         match placement.touching_edge() {
-            Some(_) => view,
+            Some(_) => Self { anchor, ..view },
             None => view.centred(placement.orientation()),
         }
     }
@@ -99,6 +149,18 @@ impl BarView {
     #[must_use]
     pub const fn edge(&self) -> Option<Edge> {
         self.edge
+    }
+
+    /// Where on its output the surface is anchored.
+    #[must_use]
+    pub const fn anchor(&self) -> Anchor {
+        self.anchor
+    }
+
+    /// The size the surface has on the output being rendered.
+    #[must_use]
+    pub const fn on_screen(&self) -> OnScreenSize {
+        self.on_screen
     }
 
     /// The direction the bar runs, which follows its edge when it has one.
@@ -248,6 +310,20 @@ mod tests {
     }
 
     #[test]
+    fn a_corner_surface_keeps_its_anchor_and_takes_the_edge_of_its_shape() {
+        let placement = Placement::new(
+            Anchor::TopRight,
+            Extents::new(Extent::Pixels(360), Extent::Auto),
+        );
+
+        let view = BarView::from_config(&BarConfig::default().with_placement(placement));
+
+        assert_eq!(view.anchor(), Anchor::TopRight);
+        assert_eq!(view.on_screen(), OnScreenSize::Unknown);
+        assert_eq!(view.on_screen().width(), None);
+    }
+
+    #[test]
     fn a_centred_surface_has_no_edge_and_runs_as_it_is_shaped() {
         let placement = Placement::new(
             Anchor::Center,
@@ -257,6 +333,7 @@ mod tests {
         let view = BarView::from_config(&BarConfig::default().with_placement(placement));
 
         assert_eq!(view.edge(), None);
+        assert_eq!(view.anchor(), Anchor::Center);
         assert_eq!(view.orientation(), Orientation::Vertical);
         assert_eq!(view.size(), 40);
     }
