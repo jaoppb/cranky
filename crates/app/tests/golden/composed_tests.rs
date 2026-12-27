@@ -75,7 +75,8 @@ fn the_composed_panel_draws_every_section() {
 /// The bar is 40px and the monitor focused, so its 2px ring leaves 36px for the content.
 #[test]
 fn a_built_in_module_is_as_thick_as_the_bar_and_a_user_one_keeps_its_size_centred() {
-    const SLOTS: &str = "[bar.main.options]\nleft = [\"clock\"]\ncenter = []\nright = [\"mine\"]";
+    const SLOTS: &str =
+        "[surface.main.options]\nleft = [\"clock\"]\ncenter = []\nright = [\"mine\"]";
     let painter = painter();
     for (orientation, filled, kept) in [
         (Orientation::Horizontal, (2, 36), (13, 14)),
@@ -100,7 +101,7 @@ fn a_built_in_module_is_as_thick_as_the_bar_and_a_user_one_keeps_its_size_centre
 /// The line `docs/bars.md` gives for a script of one's own under a built-in name.
 #[test]
 fn a_height_of_auto_in_ones_own_bar_sheet_gives_a_module_its_own_size_back() {
-    const SLOTS: &str = "[bar.main.options]\nleft = [\"clock\"]\ncenter = []\nright = []";
+    const SLOTS: &str = "[surface.main.options]\nleft = [\"clock\"]\ncenter = []\nright = []";
     let sheet = format!(
         "{}\nmodule.clock:horizontal {{ height: auto; }}\n",
         include_str!("../../../../assets/styles/bar.css")

@@ -4,12 +4,15 @@ use cranky_primitives::{
     BarName, BarVariant, ContentVariant, Edge, MonitorFocus, MonitorId, Orientation,
 };
 
-/// The bar a module sits in as its script sees it: the bar's name, the edge it sits on, and its
-/// thickness in pixels, `0` while the thickness is not a measured number of pixels.
+/// The bar a module sits in as its script sees it.
+///
+/// Its name, the edge it sits on (none at the centre), the way it runs, and its thickness in
+/// pixels, `0` while the thickness is not a measured number of pixels.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BarView {
     home: BarVariant,
-    edge: Edge,
+    edge: Option<Edge>,
+    orientation: Orientation,
     size: u32,
 }
 
@@ -26,9 +29,18 @@ impl BarView {
     pub const fn new(name: BarName, edge: Edge, size: u32) -> Self {
         Self {
             home: BarVariant::of_bar(name),
-            edge,
+            edge: Some(edge),
+            orientation: edge.orientation(),
             size,
         }
+    }
+
+    /// This view of a bar at the centre, which touches no edge and runs `orientation`.
+    #[must_use]
+    pub const fn centred(mut self, orientation: Orientation) -> Self {
+        self.edge = None;
+        self.orientation = orientation;
+        self
     }
 
     /// This view of the content variant `variant` of its bar.
@@ -46,7 +58,12 @@ impl BarView {
             BarSize::Pixels(pixels) => pixels,
             BarSize::Auto => 0,
         };
-        Self::new(bar.name().clone(), bar.edge(), size)
+        let view = Self::new(bar.name().clone(), bar.edge(), size);
+        let placement = bar.placement();
+        match placement.touching_edge() {
+            Some(_) => view,
+            None => view.centred(placement.orientation()),
+        }
     }
 
     /// The view of the bar `name` in `config`; a bar the configuration does not hold, which only a
@@ -78,16 +95,16 @@ impl BarView {
         &self.home
     }
 
-    /// The edge the bar sits on.
+    /// The edge the bar sits on, none for one at the centre.
     #[must_use]
-    pub const fn edge(&self) -> Edge {
+    pub const fn edge(&self) -> Option<Edge> {
         self.edge
     }
 
-    /// The direction the bar runs, which follows its edge.
+    /// The direction the bar runs, which follows its edge when it has one.
     #[must_use]
     pub const fn orientation(&self) -> Orientation {
-        self.edge.orientation()
+        self.orientation
     }
 
     /// The bar's thickness in pixels, `0` when it is not a measured number of pixels.
@@ -155,6 +172,7 @@ impl<'a> RenderContext<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cranky_config::domain::{Anchor, Extent, Extents, Placement};
     use cranky_config::domain::{BarOverrides, BarRule, MonitorPatterns};
 
     #[test]
@@ -163,7 +181,7 @@ mod tests {
             .with_edge(Edge::Left)
             .with_size(BarSize::Pixels(42));
         let view = BarView::from_config(&bar);
-        assert_eq!(view.edge(), Edge::Left);
+        assert_eq!(view.edge(), Some(Edge::Left));
         assert_eq!(view.orientation(), Orientation::Vertical);
         assert_eq!(view.size(), 42);
         assert_eq!(view.name(), &BarName::main());
@@ -227,5 +245,19 @@ mod tests {
         assert_eq!(unfocused, BarView::new(BarName::main(), Edge::Bottom, 26));
         assert_eq!(focused, BarView::new(BarName::main(), Edge::Top, 40));
         assert_eq!(elsewhere, focused);
+    }
+
+    #[test]
+    fn a_centred_surface_has_no_edge_and_runs_as_it_is_shaped() {
+        let placement = Placement::new(
+            Anchor::Center,
+            Extents::new(Extent::Pixels(40), Extent::Pixels(600)),
+        );
+
+        let view = BarView::from_config(&BarConfig::default().with_placement(placement));
+
+        assert_eq!(view.edge(), None);
+        assert_eq!(view.orientation(), Orientation::Vertical);
+        assert_eq!(view.size(), 40);
     }
 }

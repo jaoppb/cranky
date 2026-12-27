@@ -4,7 +4,7 @@ pub mod dto;
 mod removed_keys;
 mod unknown_keys;
 
-use crate::domain::{BarConfigError, Config};
+use crate::domain::{BarConfigError, BarName, Config};
 use cranky_env::domain::ConfigFile;
 use thiserror::Error;
 
@@ -51,7 +51,7 @@ use crate::ports::FontValidatorPort;
 use notify::{Event, RecursiveMode, Watcher};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tracing::{error, info, info_span};
+use tracing::{error, info, info_span, warn};
 
 /// Loads `config.toml`, falling back to the bundled default, and watches it for edits.
 pub struct ConfigAdapter<V: FontValidatorPort + Send + Sync + 'static> {
@@ -89,6 +89,7 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
     pub fn load_initial(&self) -> Result<Config, ConfigAdapterError> {
         let (config, keys) = self.load_with_keys()?;
         unknown_keys::warn_all(&keys, &self.config_file.path().display().to_string());
+        warn_deprecated(&config);
         Ok(config)
     }
 
@@ -192,6 +193,43 @@ impl<V: FontValidatorPort + Send + Sync + 'static> ConfigAdapter<V> {
     }
 }
 
+/// Warns once, naming every table, that `[bar.<name>]` is deprecated.
+fn warn_deprecated(config: &Config) {
+    let names = config.bars().deprecated();
+    if !names.is_empty() {
+        log_deprecated(&deprecation(names));
+    }
+}
+
+/// Logs `message`, the deprecation of the `[bar.<name>]` tables.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_deprecated(message: &str) {
+    warn!("{message}");
+}
+
+/// What the deprecation of the `[bar.<name>]` tables of `names` is said with, in the log and by
+/// `cranky config check`.
+#[must_use]
+pub fn deprecation(names: &[BarName]) -> String {
+    let tables: Vec<String> = names
+        .iter()
+        .map(|name| format!("[bar.{}]", name.as_str()))
+        .collect();
+    let verb = if tables.len() == 1 {
+        "is deprecated and stops"
+    } else {
+        "are deprecated and stop"
+    };
+    format!(
+        "{} {verb} loading in {BAR_TABLE_REMOVAL}: run `cranky config migrate`",
+        tables.join(", ")
+    )
+}
+
+/// The release that stops reading `[bar.<name>]`.
+const BAR_TABLE_REMOVAL: &str = "v0.26.0";
+
 /// What the config watcher needs to turn a file event into a new config on a channel.
 struct ConfigReloader<V: FontValidatorPort> {
     path: PathBuf,
@@ -274,7 +312,17 @@ fn read_updated_config<V: FontValidatorPort>(path: &Path, validator: &V) -> Opti
         .inspect_err(|error| error!("Failed to parse updated config: {error}"))
         .ok()?;
     unknown_keys::warn_all(&keys, &path.display().to_string());
-    resolve(dto, &content, validator)
+    resolve_updated(dto, &content, validator)
+}
+
+/// [`resolve`] for an edited file, logging what is wrong with it or what is deprecated.
+fn resolve_updated<V: FontValidatorPort>(
+    dto: dto::ConfigDto,
+    content: &str,
+    validator: &V,
+) -> Option<Config> {
+    resolve(dto, content, validator)
+        .inspect(warn_deprecated)
         .inspect_err(|errors| error!("Invalid updated config: {}", join_errors(errors)))
         .ok()
 }
@@ -301,6 +349,7 @@ mod tests {
         // Should fallback to include_str!
         let config = adapter.load_initial().unwrap();
         assert_eq!(config.bars().running().height().value(), 40); // config.toml height is 40
+        assert_eq!(config.bars().deprecated(), []);
     }
 
     #[test]
@@ -799,6 +848,36 @@ mod tests {
             60
         );
         assert!(logs.contains("metrics.cpu_mode"), "{logs}");
+    }
+
+    #[test]
+    fn a_reload_of_bar_tables_warns_once_that_they_are_deprecated() {
+        let home = cranky_test_utils::TestHome::new("deprecated-bars-reload");
+        let path = home.path().join("config.toml");
+        std::fs::write(&path, "[bar.a]\n[bar.b]\n").unwrap();
+
+        let logs = cranky_test_utils::capture_logs(|| {
+            read_updated_config(&path, &MockValidator).unwrap();
+        });
+
+        assert_eq!(logs.matches("deprecated").count(), 1, "{logs}");
+    }
+
+    /// The load warns once, naming every `[bar.<name>]` table, and says nothing of surfaces.
+    #[test]
+    fn loading_bar_tables_warns_once_that_they_are_deprecated() {
+        let home = cranky_test_utils::TestHome::new("deprecated-bars");
+        let path = home.path().join("config.toml");
+        std::fs::write(&path, "[bar.a]\n[bar.b]\n[surface.c]\n").unwrap();
+        let adapter = ConfigAdapter::with_path(path, MockValidator);
+
+        let logs = cranky_test_utils::capture_logs(|| {
+            adapter.load_initial().unwrap();
+        });
+
+        let expected = "[bar.a], [bar.b] are deprecated and stop loading in v0.26.0";
+        assert_eq!(logs.matches("deprecated").count(), 1, "{logs}");
+        assert!(logs.contains(expected), "{logs}");
     }
 }
 

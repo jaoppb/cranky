@@ -1,12 +1,12 @@
 use super::bar_geometry::BarGeometry;
 use super::bar_resize::adopt_geometry;
 use super::bar_setup::layer_of;
-use super::bar_sizing::{Axis, BarSizing, edge_axis, is_runtime_sized};
+use super::bar_sizing::{BarSizing, is_runtime_sized};
 use super::focus::monitor_focus;
 use super::state::WaylandState;
 use super::types::{WaylandBar, WaylandOutputInfo};
 use crate::ports::AppReadModel;
-use cranky_config::domain::{BarConfig, BarLayer, BarSize, ResolvedBar};
+use cranky_config::domain::{BarConfig, BarLayer, Extent, ResolvedBar};
 use cranky_events::signals::SignalHub;
 use cranky_module_runtime::ports::LayoutSender;
 use cranky_primitives::geometry::{Position, Rect, Size};
@@ -92,9 +92,9 @@ impl RenderInputs<'_> {
                 let sizes = self.read_model.module_sizes().get(&output_id)?;
                 sizes.get(&root)
             })
-            .map(|size| match edge_axis(config.edge()) {
-                Axis::Horizontal => size.height(),
-                Axis::Vertical => size.width(),
+            .map(|size| match config.placement().extents().width() {
+                Extent::Auto => size.width(),
+                _ => size.height(),
             });
         BarSizing::new(measured, output)
     }
@@ -168,17 +168,17 @@ fn move_bar_to_layer(bar: &mut WaylandBar, layer: BarLayer) {
     bar.surface.commit();
 }
 
-/// The root module's bounds on a bar of `size`: the whole bar, pinned on both axes, except the
-/// thickness of an `auto` bar, which the root measures from its content. The measure is read on a
-/// later pass and never pins the layout that made it.
-const fn root_bounds(size: Size, bar: &BarConfig) -> ChildBounds {
+/// The root module's bounds on a bar of `size`: the whole bar, pinned on both axes, except an
+/// `auto` one, which the root measures from its content. The measure is read on a later pass
+/// and never pins the layout that made it.
+fn root_bounds(size: Size, bar: &BarConfig) -> ChildBounds {
     let bar_rect = Rect::new(Position::new(0, 0), size);
-    let (width, height) = (Some(size.width()), Some(size.height()));
-    let constraint = match (bar.size(), edge_axis(bar.edge())) {
-        (BarSize::Pixels(_), _) => SizeConstraint::new(width, height),
-        (BarSize::Auto, Axis::Horizontal) => SizeConstraint::new(width, None),
-        (BarSize::Auto, Axis::Vertical) => SizeConstraint::new(None, height),
-    };
+    let extents = bar.placement().extents();
+    let pinned = |extent, pixels| (extent != Extent::Auto).then_some(pixels);
+    let constraint = SizeConstraint::new(
+        pinned(extents.width(), size.width()),
+        pinned(extents.height(), size.height()),
+    );
     ChildBounds::new(bar_rect, constraint)
 }
 

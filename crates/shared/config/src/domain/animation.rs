@@ -2,7 +2,7 @@
 //! the layers of the configuration merged key by key.
 use std::time::Duration;
 
-use cranky_primitives::{DynamicValue, ModuleOptions};
+use cranky_primitives::{DynamicValue, Edge, ModuleOptions};
 use thiserror::Error;
 
 use super::easing::Easing;
@@ -11,13 +11,13 @@ use super::easing::Easing;
 const MAX_DURATION_MS: u32 = 5000;
 
 /// The keys an animation table may hold.
-const KEYS: [&str; 3] = ["kind", "duration_ms", "easing"];
+const KEYS: [&str; 4] = ["kind", "duration_ms", "easing", "direction"];
 
 /// A way an animation table is invalid.
 #[derive(Error, Debug, Clone, PartialEq, Eq)]
 pub enum AnimationError {
     /// A key other than `kind`, `duration_ms` or `easing`.
-    #[error("unknown animation key \"{key}\"; expected kind, duration_ms or easing")]
+    #[error("unknown animation key \"{key}\"; expected kind, duration_ms, easing or direction")]
     UnknownKey {
         /// The key as written.
         key: String,
@@ -28,6 +28,14 @@ pub enum AnimationError {
     )]
     UnknownKind {
         /// What `kind` was set to, as written.
+        value: String,
+    },
+    /// `direction` is not the name of an edge.
+    #[error(
+        "unknown animation direction {value}; expected \"top\", \"right\", \"bottom\" or \"left\""
+    )]
+    UnknownDirection {
+        /// The value as written.
         value: String,
     },
     /// `duration_ms` is not a whole number from 0 to 5000.
@@ -86,6 +94,7 @@ pub struct AnimationConfig {
     kind: AnimationKind,
     duration_ms: u32,
     easing: Easing,
+    direction: Option<Edge>,
 }
 
 impl AnimationConfig {
@@ -107,6 +116,7 @@ impl AnimationConfig {
             easing: options
                 .get("easing")
                 .map_or(Ok(Easing::EaseOut), Easing::from_value)?,
+            direction: options.get("direction").map(direction_of).transpose()?,
         })
     }
 
@@ -134,6 +144,22 @@ impl AnimationConfig {
     pub const fn easing(&self) -> Easing {
         self.easing
     }
+
+    /// The edge a slide leaves through, when `direction` names one; else the surface's own.
+    #[must_use]
+    pub const fn direction(&self) -> Option<Edge> {
+        self.direction
+    }
+}
+
+fn direction_of(value: &DynamicValue) -> Result<Edge, AnimationError> {
+    let edges = [Edge::Top, Edge::Right, Edge::Bottom, Edge::Left];
+    edges
+        .into_iter()
+        .find(|edge| matches!(value, DynamicValue::String(text) if text == edge.as_str()))
+        .ok_or_else(|| AnimationError::UnknownDirection {
+            value: written(value),
+        })
 }
 
 fn kind_of(value: &DynamicValue) -> Result<AnimationKind, AnimationError> {

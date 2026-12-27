@@ -49,6 +49,7 @@ pub(super) enum FadeNotice {
 pub(super) struct BarFade {
     alpha: Option<WpAlphaModifierSurfaceV1>,
     notice: FadeNotice,
+    slide_notice: FadeNotice,
 }
 
 impl BarFade {
@@ -122,7 +123,12 @@ impl WaylandState {
         if !animation.is_animated() {
             return None;
         }
-        Effect::for_kind(animation.kind(), self.alpha_support())
+        let effect = Effect::for_kind(animation.kind(), self.alpha_support())?;
+        if effect.slides() && self.slide_side(index).is_none() {
+            return (animation.kind().fades() && self.alpha_support() == AlphaSupport::Present)
+                .then_some(Effect::Fade);
+        }
+        Some(effect)
     }
 
     /// What the bar at `index` gets instead of the fade it asks for, when the compositor cannot
@@ -157,6 +163,24 @@ impl WaylandState {
         log_fade_dropped(bar, fallback);
     }
 
+    /// Reports once per bar that its slide is dropped: it sits at the centre and its animation
+    /// names no `direction`.
+    pub(super) fn warn_lost_slide(&mut self, index: usize) {
+        let animation = self.animation_of(index);
+        let slides = animation.is_animated() && animation.kind().slides();
+        if !slides || self.slide_side(index).is_some() {
+            return;
+        }
+        let Some(bar) = self.bars.get_mut(index) else {
+            return;
+        };
+        if bar.fade.slide_notice == FadeNotice::Given {
+            return;
+        }
+        bar.fade.slide_notice = FadeNotice::Given;
+        log_slide_dropped(bar);
+    }
+
     /// The multiplier and the manager a module frame of the bar at `index` takes with its
     /// buffer, when `parent` is the bar and a fade is under way.
     pub(super) fn dimming(
@@ -183,6 +207,15 @@ impl WaylandState {
 fn log_fade_dropped(bar: &WaylandBar, fallback: &str) {
     warn!(
         "bar {} on {} asks for a fade, which needs wp_alpha_modifier_v1: using kind = \"{fallback}\"",
+        bar.bar_name, bar.output_name
+    );
+}
+
+/// Logs that a bar at the centre asks for a slide with no `direction`. Kept out of line to keep
+/// its caller under `cognitive_complexity`.
+fn log_slide_dropped(bar: &WaylandBar) {
+    warn!(
+        "bar {} on {} is at the centre, so its slide needs `direction`: it does not slide",
         bar.bar_name, bar.output_name
     );
 }

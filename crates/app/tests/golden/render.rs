@@ -141,7 +141,7 @@ impl Painter {
         let measured_size = *measured.render_tree().rect().size();
         // The bar's surface is what the output gives it, not what its slots measure.
         let (size, height) = if case.module() == "bar" {
-            let area = bar_area(stage.scene.bar().edge());
+            let area = bar_area(stage.scene.bar().edge().unwrap_or_default());
             (area, Some(area.height()))
         } else {
             (measured_size, None)
@@ -281,8 +281,8 @@ impl<'a> Stage<'a> {
     /// The passes of `scene` under the pointer and focus of `look`.
     pub(crate) fn new(scene: &'a Scene, look: &Look) -> Self {
         let nodes = InteractedNodes::new(look.hovered.clone(), None, look.focused.clone());
-        let interaction =
-            InteractionContext::new(nodes, look.monitor).with_bar_edge(scene.bar().edge());
+        let interaction = InteractionContext::new(nodes, look.monitor)
+            .with_bar_edge(scene.bar().edge().unwrap_or_default());
         Self {
             scene,
             styles: style_resolver(scene.module().styles(), &scene.environment()),

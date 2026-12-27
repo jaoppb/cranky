@@ -1,72 +1,83 @@
-# Bars
+# Surfaces and bars
 
-A bar is a named `[bar.<name>]` table of `config.toml`. It can sit on any edge of any monitor, several bars can share a monitor, and a bar that starts hidden is what other tools call a drawer or a sidebar panel: there is no separate kind. This guide is the reference for every key and command, then recipes, then the notes for moving an old config over.
+A surface is a window Cranky owns, declared as a named `[surface.<name>]` table of `config.toml`. It can sit at any edge, corner or the middle of any monitor, several can share a monitor, and one that starts hidden is what other tools call a drawer or a panel. A bar is one surface among them, told apart only by its values: there is no separate kind. This guide is the reference for every key and command, then recipes, then the notes for moving an old config over.
 
 - [Reference](#reference)
 - [Recipes](#recipes)
+- [Moving from `[bar.<name>]`](#moving-from-barname)
 - [Migrating from `[root]`](#migrating-from-root)
 - [Known limits](#known-limits)
 
 ## Reference
 
-### The bar table
+### The surface table
 
 ```toml
-[bar.main]
+[surface.main]
 module = "bar"                # the root module's script
-edge = "top"                  # "top", "bottom", "left" or "right"
-size = 30                     # thickness in pixels (1 or more), or "auto"
-length = "fill"               # "fill", pixels (1 or more) or a share such as "60%"
-align = "center"              # "start", "center" or "end", for a bar shorter than its edge
+anchor = "top"                # "top_left", "top", "top_right", "left", "center", "right",
+                              # "bottom_left", "bottom" or "bottom_right"
+width = "fill"                # pixels (1 or more), "fill", a share such as "60%" or "auto"
+height = 30                   # the same
+# edge = "left"               # only at a corner: the edge the surface belongs to
 margin = { top = 0, right = 0, bottom = 0, left = 0 }
 layer = "top"                 # "background", "bottom", "top" or "overlay"
 order = 0                     # inside a layer, lower reserves its space first
-exclusive = true              # reserve the bar's space, so windows do not cover it
+exclusive = false             # reserve the surface's space, so windows do not cover it
 paint = "composite"           # "composite" (one buffer) or "subsurface" (one surface a module)
-visible = true                # shown at start; false makes a bar you open by name
+visible = true                # shown at start; false makes a surface you open by name
 keyboard = "none"             # "none", "on_demand" or "exclusive"
-dismiss = []                  # "escape", "click_outside", "click_other_bar"
+dismiss = []                  # "escape", "click_outside", "click_other_surface"
 monitors = ["DP-*", "!DP-3"]  # output-name globs; unset means every monitor
 ```
 
-Every key is optional and the values above are the defaults. The table is closed: an unknown key is an error, which is why the root module's own settings live in `options`. `cranky config check` reports every rule a bar breaks (a size below 1, a percentage outside 1 to 100, `monitors = []`, `"escape"` in `dismiss` without a keyboard mode, a bad name) before you restart.
+Every key is optional and the values above are the defaults; with `anchor = "left"` or `"right"` the default size is `width = 30` and `height = "fill"`. A top bar therefore needs only `exclusive = true`. The table is closed: an unknown key is an error, which is why the root module's own settings live in `options`. `cranky config check` reports every rule a surface breaks (a size below 1, a percentage outside 1 to 100, `"auto"` on both axes, `exclusive = true` at the centre, `monitors = []`, `"escape"` in `dismiss` without a keyboard mode, a bad name) before you restart.
 
-A bar name is 1 to 32 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`. A config with no `[bar.*]` gets one bar called `main`.
+A name is 1 to 32 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`. A config with no `[surface.*]` and no `[bar.*]` gets one bar called `main`, which reserves its space. The same name in both tables is an error.
 
 | Key | Meaning |
 | --- | --- |
-| `module` | The script that is the bar's root, `bar` by default (the built-in one, which lays out `left`, `center` and `right`). Any module you place in `modules/` can be a root. |
-| `edge` | The screen edge the bar sits on. |
-| `size` | The thickness: the height of a top or bottom bar, the width of a left or right one. `"auto"` makes the bar as thick as its content and follows it as it changes (30 pixels until the first measure). |
-| `length` | The extent along the edge: `"fill"` takes the whole edge, a number is pixels, `"60%"` is that share of the output (less the margins along the edge). |
-| `align` | Where a bar shorter than its edge sits: `start`, `center` or `end`. `start` and `end` together with an exclusive zone need layer-shell version 5 on the compositor. |
-| `margin` | Space around the surface, `top`, `right`, `bottom` and `left`, in pixels. A negative value is allowed. The exclusive zone is the thickness plus the margins across the edge. |
+| `module` | The script that is the surface's root, `bar` by default (the built-in one, which lays out `left`, `center` and `right`). Any module you place in `modules/` can be a root. |
+| `anchor` | Where on its output the surface sits: the middle of an edge, a corner, or `center`, which touches no edge. |
+| `width`, `height` | The size. A number is pixels, `"fill"` takes the whole axis (it anchors both of its ends), `"60%"` is that share of the output (less the margins on that axis) and `"auto"` follows the content, on one axis only (30 pixels until the first measure). |
+| `edge` | At a corner, which of its two edges the surface belongs to, when its shape does not say it: see [Edges](#edges). |
+| `margin` | Space around the surface, `top`, `right`, `bottom` and `left`, in pixels. A negative value is allowed. The exclusive zone is the thickness plus the margins across the edge. A margin on a side the surface is not anchored to does nothing. |
 | `layer` | The layer-shell layer. See [Stacking](#stacking-layer-and-order). |
 | `order` | Order inside a layer. See [Stacking](#stacking-layer-and-order). |
-| `exclusive` | Whether the bar reserves its space. A drawer that floats over the windows sets it to `false`; it then ignores the space other bars reserve, so its margins count from the output's edge. |
-| `paint` | How the bar's modules reach the screen. `"composite"` (the default) paints the root and every module into the bar's one buffer, which Cranky blends itself: the bar is one surface with one shm buffer, a module's repaint rebuilds and damages only its own rectangle, and a fade is a true group opacity. `"subsurface"` gives each module a `wl_subsurface` of its own, the way bars were painted before. It is independent of the `paint` of the bar's popups. A rule may set it only when it states `monitors` and not `focused`; it is a `cranky config check` error otherwise, because the bar's surfaces would be rebuilt on every focus move. |
-| `visible` | Whether the bar is shown at start. Runtime state (`cranky bar`, a module, Escape) is not stored in the file. |
+| `exclusive` | Whether the surface reserves its space. It cannot at `center`, nor when its thickness is `"fill"`. A surface that does not reserve space ignores the space others reserve, so its margins count from the output's edge. |
+| `paint` | How the modules reach the screen. `"composite"` (the default) paints the root and every module into the surface's one buffer, which Cranky blends itself: one surface with one shm buffer, a module's repaint rebuilds and damages only its own rectangle, and a fade is a true group opacity. `"subsurface"` gives each module a `wl_subsurface` of its own. It is independent of the `paint` of the surface's popups. A rule may set it only when it states `monitors` and not `focused`; it is a `cranky config check` error otherwise, because the surfaces would be rebuilt on every focus move. |
+| `visible` | Whether it is shown at start. Runtime state (`cranky bar`, a module, Escape) is not stored in the file. |
 | `keyboard`, `dismiss` | See [Keyboard and dismissal](#keyboard-and-dismissal). |
-| `monitors` | Output-name patterns: globs (`DP-*`), and a leading `!` negates (`!DP-3`). A monitor that matches none of the bar's patterns gets no copy of it; unset means every monitor, including ones the config never mentions and ones plugged in later. |
+| `monitors` | Output-name patterns: globs (`DP-*`), and a leading `!` negates (`!DP-3`). A monitor that matches none of the patterns gets no copy of it; unset means every monitor, including ones the config never mentions and ones plugged in later. |
 
 Output names are the ones your compositor shows (`hyprctl monitors`, `swaymsg -t get_outputs`).
+
+### Edges
+
+A surface belongs to the edge its anchor names: it runs along it (`:horizontal` or `:vertical`), its popups and tooltips open away from it, and it slides out through it. A corner touches two edges, so its shape picks one:
+
+1. the `"auto"` axis is the thickness;
+2. else a `"fill"` or share axis is the length;
+3. else the longer pixel side is the length, and a tie is horizontal.
+
+So `width = 360, height = "auto"` at `top_right` is a top surface, and `width = 40, height = 600` at `top_left` a left one. `edge` overrides it and must name one of the corner's two edges. A surface at `center` touches none: it runs as its shape says and its popups open below it.
 
 ### Sub-tables
 
 ```toml
-[bar.main.options]            # the root module's options: its `config.options`
+[surface.main.options]        # the root module's options: its `config.options`
 left = ["workspace"]
 center = ["clock"]
 right = ["metrics", "systray"]
 
-[bar.main.modules.clock]      # options for this bar's clock only
+[surface.main.modules.clock]      # options for this surface's clock only
 format = "%H:%M"
 
-[bar.main.popup]              # popups opened from this bar
+[surface.main.popup]              # popups opened from this surface
 offset = { x = 0, y = 4 }
 paint = "composite"
 
-[bar.main.animation]          # how this bar slides in and out
+[surface.main.animation]          # how this surface slides in and out
 kind = "slide"
 duration_ms = 180
 easing = "ease_out"
@@ -79,24 +90,24 @@ easing = "ease_out"
 
 ### Rules by monitor and focus
 
-`[[bar.<name>.rule]]` varies one bar by monitor and by focus:
+`[[surface.<name>.rule]]` varies one bar by monitor and by focus:
 
 ```toml
-[[bar.main.rule]]
+[[surface.main.rule]]
 focused = false      # the monitor Hyprland does not report as focused
-size = 24
+height = 24
 
-[[bar.main.rule]]
+[[surface.main.rule]]
 monitors = ["eDP-1"] # the laptop panel
-edge = "bottom"
+anchor = "bottom"
 ```
 
 - A rule states `monitors` (the same globs as the bar's own), `focused`, or both. A rule with no condition is an error.
 - Every rule whose conditions hold is merged over the bar **in file order**, so a later rule wins. There is no specificity and no priority key.
 - `margin`, `popup` and `animation` merge key by key; every other key replaces.
-- A rule can set `edge`, `size`, `length`, `align`, `margin`, `layer`, `order`, `exclusive`, `paint`, `keyboard`, `dismiss`, `popup` and `animation`. `paint` replaces and makes no content variant, but it is an error in a rule that states `focused`, since the bar's surfaces would be rebuilt on every focus move. It cannot set `visible` (that is runtime state) or `module` (a different root module is a different bar: use a second bar with its own `monitors`). Those are errors.
+- A rule can set `anchor`, `width`, `height`, `edge`, `margin`, `layer`, `order`, `exclusive`, `paint`, `keyboard`, `dismiss`, `popup` and `animation`. `paint` replaces and makes no content variant, but it is an error in a rule that states `focused`, since the bar's surfaces would be rebuilt on every focus move. It cannot set `visible` (that is runtime state) or `module` (a different root module is a different bar: use a second bar with its own `monitors`). Those are errors.
 - A rule that states `monitors` and not `focused` can also set `options` and `modules`: its content for the outputs it names (see "Content per monitor" below). With `focused` they are an error, because content that followed the focus would respawn the bar's scripts on every focus move.
-- `focused` needs Hyprland. Until Hyprland reports a focused monitor, and without Hyprland, every monitor counts as focused. A bar with a `focused` rule starts the Hyprland adapter even when no module subscribes to it, and the surface follows the focus live: edge, size, length, align, margin, exclusive zone and layer change without a reload.
+- `focused` needs Hyprland. Until Hyprland reports a focused monitor, and without Hyprland, every monitor counts as focused. A bar with a `focused` rule starts the Hyprland adapter even when no module subscribes to it, and the surface follows the focus live: anchor, size, margin, exclusive zone and layer change without a reload. A rule of a `[bar.<name>]` table sets `edge`, `size`, `length` and `align` in their place.
 - A rule, or rules together, that break a `keyboard` and `dismiss` rule are a `cranky config check` error. A combination that is only invalid on one monitor is logged once and that rule is skipped.
 
 ### Content per monitor
@@ -104,14 +115,14 @@ edge = "bottom"
 A rule with `monitors` can change what the bar places and how its modules are configured on those outputs:
 
 ```toml
-[bar.main.options]
+[surface.main.options]
 left = ["workspaces"]
 right = ["clock"]
 
-[bar.main.modules.clock]
+[surface.main.modules.clock]
 format = "%H:%M"
 
-[[bar.main.rule]]
+[[surface.main.rule]]
 monitors = ["eDP-1"]
 options = { right = ["battery", "clock"] }   # the laptop panel also shows the battery
 modules = { clock = { format = "%H:%M:%S" } }
@@ -143,7 +154,7 @@ Per compositor: on sway, `on_demand` with `escape` does not catch the key right 
 
 `dismiss = ["click_outside"]` hides the bar on a mouse press outside it, on its output: while the bar is shown, a transparent surface as large as the output sits under it and takes the press. Like Escape, the first press closes the popups the bar has open and the next one hides the bar, through the same path as `cranky bar hide`. Only a press counts (not a scroll, not a movement), and only on the output of the bar. The click is consumed: the window under the bar never sees the press that closes it. "Outside" means a press that reaches no other Cranky bar: that surface sits under every Cranky bar on `top` and `overlay` of the output, so the workspace buttons, the scroll and the hover styles of the top bar keep working while a drawer is open, a press on one of them reaches it and the drawer stays, and the toggle button of an open drawer toggles it as it does with no drawer. A Cranky bar on `bottom` or `background` is under the surface: a press on it dismisses. It needs no `keyboard` mode, and the compositor must offer `wp_viewporter`: without it a bar that lists `click_outside` logs a warning and Escape and the toggle still work. A rule that changes `dismiss` while the bar is shown takes effect the next time the bar is shown. `focus_lost` is not a value of `dismiss`: a config that lists it fails to load.
 
-`dismiss = ["click_other_bar"]` hides the bar on a press on another Cranky bar of its output: the bar, a module of it or a popup of it. The press still lands on that bar, which runs its action. It needs no surface, no `keyboard` mode and no `wp_viewporter`, and it is valid alone or with `click_outside`. A popup the bar has open closes first, as for the other values. The bar is asked to hide after the click that follows the press has run (about 100 ms), so a button that toggles the bar closes it and does not open it again.
+`dismiss = ["click_other_surface"]` (`click_other_bar` is the same) hides the bar on a press on another Cranky bar of its output: the bar, a module of it or a popup of it. The press still lands on that bar, which runs its action. It needs no surface, no `keyboard` mode and no `wp_viewporter`, and it is valid alone or with `click_outside`. A popup the bar has open closes first, as for the other values. The bar is asked to hide after the click that follows the press has run (about 100 ms), so a button that toggles the bar closes it and does not open it again.
 
 **Leaving the keyboard with the focused window.** A bar with `keyboard = "none"` (the default) and `dismiss = ["click_outside"]` never takes the keyboard: you keep typing in the focused window while it is shown, and a click outside it closes it. Escape cannot close such a bar, because a bar that does not hold the keyboard never sees the key; bind a key in the compositor to `cranky bar hide <name>` if you want one. `on_demand` is not a way to get this on Hyprland (see above). A popup the bar opens still takes the keyboard on Hyprland until it closes, and Escape closes it; on sway a popup never takes it.
 
@@ -154,9 +165,10 @@ Per compositor: on sway, `on_demand` with `escape` does not catch the key right 
 kind = "slide"            # "slide", "fade", "slide_fade" or "none" (the default)
 duration_ms = 180         # 0 to 5000; 0 is "none"
 easing = "ease_out"       # linear, ease_in, ease_out, ease_in_out or cubic_bezier(x1, y1, x2, y2)
+# direction = "bottom"    # "top", "right", "bottom" or "left"; unset, the surface's edge
 ```
 
-A slide moves the bar through its own edge (up for a top bar, left for a left one), so no module repaints. The bar's space goes back to the windows when a hide starts and is taken again when a show starts. A toggle in the middle of a slide turns around from where the bar is. A bar on its way out takes no pointer input and its popups close at once. Resolution, key by key: the defaults, `[animation]`, `[bar.<name>.animation]`, then a matching rule's `animation`. A `cubic_bezier` x value must be between 0 and 1.
+A slide moves a surface through its own edge (up for a top bar, left for a left one), or through the side `direction` names, so no module repaints. Toward a side the surface does not touch, it travels from where it stands until it is off the output. A surface at `center` has no edge: without `direction`, `"slide"` behaves as `"none"` and `"slide_fade"` as `"fade"`, with one warning in the log. The bar's space goes back to the windows when a hide starts and is taken again when a show starts. A toggle in the middle of a slide turns around from where the bar is. A bar on its way out takes no pointer input and its popups close at once. Resolution, key by key: the defaults, `[animation]`, `[surface.<name>.animation]`, then a matching rule's `animation`. A `cubic_bezier` x value must be between 0 and 1.
 
 A fade changes the opacity of the bar and of every module in place, and `slide_fade` does both at once, with the same `duration_ms` and `easing`. The compositor applies the opacity (`wp_alpha_modifier_v1`, which sway and Hyprland have), so no module repaints; without it `fade` behaves as `none` and `slide_fade` as `slide`, with one warning in the log. Everything said of the slide holds for a fade (the bar's space, the turnaround, pointer input, popups). A composite bar (the default `paint`) has one alpha object, on the bar's surface, so it fades as a group: in the middle of a fade a module is as dim as the background behind it, and the background does not show through it. With `paint = "subsurface"` each surface is blended on its own, so in the middle of a fade the bar's background shows faintly through its modules. Hyprland also animates layer surfaces itself when they are mapped and unmapped, which stacks with the fade; a layer rule that turns its animation off for the `cranky` namespace leaves only cranky's (the rule syntax differs between Hyprland versions, so see its documentation).
 
@@ -180,9 +192,9 @@ The command acts on a running bar, at once. A hidden bar unmaps and gives its sp
 
 ### Script API
 
-**`bar`** is a global in Lua and Rhai that tells a module where it is placed: `bar.name`, `bar.edge`, `bar.orientation` (`"horizontal"` or `"vertical"`) and `bar.size` (the thickness in pixels; `0` for `size = "auto"` until measured). On a monitor where a rule changes the edge, the module sees the bar as that rule resolves it.
+**`bar`** is a global in Lua and Rhai that tells a module where it is placed, on any surface: `bar.name`, `bar.edge` (`nil` in Lua and `()` in Rhai at the centre), `bar.orientation` (`"horizontal"` or `"vertical"`) and `bar.size` (the thickness in pixels; `0` when it is `"auto"`, `"fill"` or a share). On a monitor where a rule changes the edge, the module sees the bar as that rule resolves it.
 
-**`config.bars`** is a read-only list (Lua) or array (Rhai) of the names of the configured `[bar.*]` tables, sorted, hidden bars and bars no output shows included; it is `["main"]` when none is configured. A module can check a bar name against it in `init`, before `signals.bars` has arrived.
+**`config.bars`** is a read-only list (Lua) or array (Rhai) of the names of the configured surfaces (`[surface.*]` and `[bar.*]`), sorted, hidden bars and bars no output shows included; it is `["main"]` when none is configured. A module can check a bar name against it in `init`, before `signals.bars` has arrived.
 
 **`config.remarks`** is `true` while `[wording] remarks` is on. Write the fact and its remark with `sys.format.remark` rather than testing it, and never put in the remark anything the reader needs: with remarks off, the fact alone must say what happened and what to do.
 
@@ -269,7 +281,7 @@ timeout_ms = 5000    # how long one shows when its app sets no time, from 1000 t
 
 **`signals.bars`**: a module that lists `"bars"` in `metadata().subscriptions` is woken on every change, whoever made it (the CLI, a script, Escape), and reads `signals.bars[<bar>][<output>].visible`. `visible` changes when a transition starts.
 
-**CSS pseudo-classes**: any module's stylesheet can match the bar it sits in with `:horizontal`, `:vertical` and `:edge(<edge>)`, next to `:hover` and `:focus`:
+**CSS pseudo-classes**: any module's stylesheet can match the bar it sits in with `:horizontal`, `:vertical` and `:edge(<edge>)`, next to `:hover` and `:focus`; a surface at the centre matches no `:edge()`:
 
 ```css
 .root:vertical { flex-direction: column; }
@@ -298,7 +310,7 @@ The Nerd Font package of the default font has Regular, Medium and Bold only, so 
 
 `white-space: pre-wrap` wraps the text at the width of its box and keeps its newlines and spaces, and the box grows as tall as the lines. A word wider than the box, a URL say, breaks between characters. It is inherited, so it can go on a container; the CSS values `normal`, `nowrap`, `pre-line` and `break-spaces` are ignored with a warning. `line-clamp` keeps at most that many lines, the text's own newlines counted, and ends the last one with `…`. It goes on the text itself (it is not inherited) and does nothing to a text that does not wrap. `text-align` aligns each line.
 
-A text wraps only where something limits its width: a `width` or `max-width` on it or on a container, or a bar or output with a fixed width. Where nothing does (a popup or a `size = "auto"` side bar that grows with its content), give one a `max-width`. A fixed `height` does not cut lines. A module embedded with `ui.module` keeps its own width unless the embedding sheet gives it one (`module.name { width: 100%; }`); with a given width it wraps in it and is as tall as its lines.
+A text wraps only where something limits its width: a `width` or `max-width` on it or on a container, or a bar or output with a fixed width. Where nothing does (a popup or an `"auto"` side bar that grows with its content), give one a `max-width`. A fixed `height` does not cut lines. A module embedded with `ui.module` keeps its own width unless the embedding sheet gives it one (`module.name { width: 100%; }`); with a given width it wraps in it and is as tall as its lines.
 
 **Theme tokens.** `base.css` declares the colours and the sizes of the built-in sheets once, as custom properties in its `*` block. To change one for every module, copy the sheet with `cranky style eject base` and edit the value. To change one for a single module, declare it again in the `*` block of your copy of that module's sheet.
 
@@ -316,7 +328,7 @@ A text wraps only where something limits its width: a `width` or `max-width` on 
 | `--progress-size` | 8px | the thickness of a progress bar |
 | `--cover-size` | 64px | the media cover |
 
-The colours are `--bg`, `--fg`, `--fg-dim`, `--fg-bright`, `--muted`, `--outline`, `--accent`, `--accent-alt`, `--info`, `--ok`, `--warn`, `--danger`, the `--surface` family and `--focus-ring`; `--font-family` is above. A copy of `base.css` replaces the built-in one, so it has to declare every token: there is no fallback. The bar's thickness and margin are not tokens: they are `size` and `margin` of [`[bar.<name>]`](#the-bar-table).
+The colours are `--bg`, `--fg`, `--fg-dim`, `--fg-bright`, `--muted`, `--outline`, `--accent`, `--accent-alt`, `--info`, `--ok`, `--warn`, `--danger`, the `--surface` family and `--focus-ring`; `--font-family` is above. A copy of `base.css` replaces the built-in one, so it has to declare every token: there is no fallback. The bar's thickness and margin are not tokens: they are the size and `margin` of [`[surface.<name>]`](#the-surface-table).
 
 **Full-height modules.** The built-in `bar` gives each slot's module its name as a class (`ui.module({ name = "clock", class = "clock" })`, Rhai `ui.load_module("clock", "clock")`), and `bar.css` makes `workspace`, `clock`, `systray`, `drawer_toggle`, `metrics`, `volume`, `brightness`, `battery` and `mpris` as thick as the bar. A module of your own keeps its size, centred; to fill the bar, run `cranky style eject bar`, add `module.<name> { height: 100%; }` and pass the class as above (the built-in `bar` already does). The rule goes by name, so your own script under a built-in name is stretched too, and one whose top element is a bare text draws at the top: put the text in a `ui.flex` with `align-items: center`, or add this line to your copy of `bar.css`:
 
@@ -384,11 +396,12 @@ Each recipe is a fragment of `config.toml`. Put the modules it uses in your `mod
 ### A bottom bar
 
 ```toml
-[bar.main]
-edge = "bottom"
-size = 32
+[surface.main]
+anchor = "bottom"
+height = 32
+exclusive = true
 
-[bar.main.options]
+[surface.main.options]
 left = ["workspace"]
 center = ["clock"]
 right = ["metrics", "systray"]
@@ -399,19 +412,21 @@ right = ["metrics", "systray"]
 Two bars on the same monitor, each with its own root and its own modules:
 
 ```toml
-[bar.main]
-size = 32
+[surface.main]
+height = 32
+exclusive = true
 
-[bar.main.options]
+[surface.main.options]
 center = ["clock"]
 right = ["metrics"]
 
-[bar.side]
-edge = "left"
-size = 56
+[surface.side]
+anchor = "left"
+width = 56
+exclusive = true
 order = 1                 # reserve its space after the top bar
 
-[bar.side.options]
+[surface.side.options]
 left = ["workspace"]
 right = ["systray"]
 ```
@@ -421,32 +436,32 @@ The side bar's slots stack as a column: `left` at the top, `right` at the bottom
 ### A different size and edge on the laptop panel
 
 ```toml
-[bar.main]
-size = 32
+[surface.main]
+height = 32
+exclusive = true
 
-[[bar.main.rule]]
+[[surface.main.rule]]
 monitors = ["eDP-1"]
-edge = "bottom"
-size = 40
+anchor = "bottom"
+height = 40
 ```
 
-Every other monitor keeps the top bar. To give the laptop panel a different root `module`, or content that follows the focus, use a second bar instead: set `monitors = ["!eDP-1"]` on `main` and declare a second bar with `monitors = ["eDP-1"]`. A different slot list or different module options on some outputs need no second bar: see "Content per monitor".
+Every other monitor keeps the top bar. To give the laptop panel a different root `module`, or content that follows the focus, use a second surface instead: set `monitors = ["!eDP-1"]` on `main` and declare a second one with `monitors = ["eDP-1"]`. A different slot list or different module options on some outputs need no second surface: see "Content per monitor".
 
-### A bar toggled by a keybind
+### A panel toggled by a keybind
 
-A bar that starts hidden, shown and hidden from Hyprland:
+A panel that starts hidden, shown and hidden from Hyprland:
 
 ```toml
-[bar.panel]
-edge = "right"
-size = 320
+[surface.panel]
+anchor = "right"
+width = 320
 layer = "overlay"
-exclusive = false
 visible = false
 keyboard = "exclusive"
 dismiss = ["escape"]
 
-[bar.panel.animation]
+[surface.panel.animation]
 kind = "slide"
 duration_ms = 180
 ```
@@ -459,6 +474,25 @@ bind = SUPER SHIFT, P, exec, cranky bar toggle panel --monitor DP-1
 
 Escape hides it again. Add `--instance <name>` or set `CRANKY_INSTANCE` if you run more than one cranky.
 
+### A box in the middle of the screen
+
+```toml
+[surface.box]
+module = "quick_actions"
+anchor = "center"
+width = 360
+height = "auto"
+layer = "overlay"
+visible = false
+dismiss = ["click_outside"]
+
+[surface.box.animation]
+kind = "slide_fade"
+direction = "bottom"
+```
+
+`cranky bar toggle box` brings it up from below the screen and sends it back.
+
 ### A quick-settings drawer
 
 `examples/drawer/` has a full worked drawer in Lua and in Rhai: a button in the top bar toggles an overlay bar on the right edge with `ui.action.bar` and `signals.bars`, The drawer leaves the keyboard with the focused window (no `keyboard` key, `dismiss = ["click_outside"]`), and a click on the desktop, its close button or the same button closes it, while the top bar keeps its clicks. Copy one of its two directories into your config directory; its README lists what each part shows.
@@ -468,25 +502,26 @@ Escape hides it again. Add `--instance <name>` or set `CRANKY_INSTANCE` if you r
 The built-in `quick_actions` module is a ready-made panel for a drawer, and the built-in `drawer_toggle` module opens it from a bar, so nothing is copied:
 
 ```toml
-[bar.main]
-size = 40
+[surface.main]
+height = 40
+exclusive = true
 
-[bar.main.options]
+[surface.main.options]
 left = ["workspace"]
 center = ["clock"]
 right = ["drawer_toggle"]
 
-[bar.drawer]
+[surface.drawer]
 module = "quick_actions"
-edge = "right"
-size = "auto"
+anchor = "right"
+width = "auto"
+height = "fill"
 margin = { top = 48, right = 8, bottom = 8, left = 0 }
 layer = "overlay"
-exclusive = false
 visible = false
 dismiss = ["click_outside"]
 
-[bar.drawer.animation]
+[surface.drawer.animation]
 kind = "slide_fade"
 duration_ms = 180
 easing = "ease_out"
@@ -511,6 +546,21 @@ A section left out of `sections` is not followed: its service is not started for
 
 `[modules.drawer_toggle]` takes `bar`, the bar it toggles (`"drawer"`), and `icon`. A `bar` that names no configured bar logs a warning and draws nothing. **If you copied `examples/drawer`**, your own `modules/drawer_toggle.lua` or `.rhai` keeps overriding the built-in, and it ignores `bar` and `icon`: delete or rename it to use the built-in.
 
+## Moving from `[bar.<name>]`
+
+`[bar.<name>]`, the table of 0.23.0 and older, is deprecated: it still loads into the same surfaces, the log warns once on each load and `cranky config check` notes each table, and **0.26.0 stops reading it**. The warning names `cranky config migrate`, which rewrites the tables from the release that deprecates them. By hand:
+
+| `[bar.<name>]` | `[surface.<name>]` |
+| --- | --- |
+| `edge = "top"`, `length = "fill"` | `anchor = "top"`, `width = "fill"`, `height = <size>` |
+| `edge = "left"`, `length = "fill"` | `anchor = "left"`, `width = <size>`, `height = "fill"` |
+| `length = 600`, `align = "end"` on `top` | `anchor = "top_right"`, `width = 600`, `height = <size>` |
+| `exclusive` unset | `exclusive = true` (a bar's default; a surface's is `false`) |
+| `dismiss = ["click_other_bar"]` | `dismiss = ["click_other_surface"]` |
+| every other key, sub-table and rule | unchanged |
+
+A corner whose shape gives another edge than the bar had (a bar thicker than it is long) also needs `edge`. A rule's `edge`, `size`, `length` and `align` move the same way.
+
 ## Migrating from `[root]`
 
 `[root]`, the single-bar table of older versions, is no longer read: a config with one fails to load (and `cranky config check` reports it) with an error that names `cranky config migrate`. `[bar.main]` replaces it. Moving over:
@@ -520,8 +570,8 @@ A section left out of `sections` is not followed: its service is not started for
 | `name` | `module` |
 | `height` | `size` |
 | `margin` | `margin` |
-| `[root.unfocused]` | a `[[bar.main.rule]]` with `focused = false` |
-| every other key (`left`, `center`, `right`, ...) | `[bar.main.options]` |
+| `[root.unfocused]` | a `[[surface.main.rule]]` with `focused = false` |
+| every other key (`left`, `center`, `right`, ...) | `[surface.main.options]` |
 
 `cranky config migrate` does it for you and prints the result; the file is not touched:
 
@@ -530,7 +580,7 @@ cranky config migrate            # print the migrated config
 cranky config migrate --write    # replace the file
 ```
 
-`--write` saves `<config>.bak` first and replaces the file atomically (`--force` overwrites an older backup). Comments and the order of the other keys are kept. It fails and writes nothing for a file that is not TOML, one that has both `[root]` and `[bar.*]` (it cannot tell which one wins), or a result that would not resolve to the same bars and popup. It also renames the popup's removed `embed` key to `paint` (in `[popup]`, `[bar.<name>.popup]` and the popup of a rule, in any form the table is written), and refuses a popup table that sets both. A config with no `[root]` and no popup `embed` is left alone.
+`--write` saves `<config>.bak` first and replaces the file atomically (`--force` overwrites an older backup). Comments and the order of the other keys are kept. It fails and writes nothing for a file that is not TOML, one that has `[root]` and `[bar.*]` or `[surface.*]` (it cannot tell which one wins), or a result that would not resolve to the same bars and popup. It also renames the popup's removed `embed` key to `paint` (in `[popup]`, `[bar.<name>.popup]` and the popup of a rule, in any form the table is written), and refuses a popup table that sets both. A config with no `[root]` and no popup `embed` is left alone.
 
 The `.bak` file is the way back: an older cranky ignores `[bar.*]` and so would draw no bar of yours, so to return to it, restore `<config>.bak`.
 
@@ -543,4 +593,5 @@ The `.bak` file is the way back: an older cranky ignores `[bar.*]` and so would 
 - **An open popup holds the keyboard on Hyprland** until it closes, also when its bar has `keyboard = "none"`: the popup takes a grab, which is what lets a click outside it close it.
 - **Stacking inside one layer** is the compositor's choice; only `layer` is guaranteed.
 - **Popups embedding modules as subsurfaces** (`paint = "subsurface"`) do not render live on Hyprland 0.56.2 and older; keep `composite`.
-- **`size = "auto"`** follows the content and stops after 8 resizes in a row if the content keeps answering the bar's size with another; a warning is logged.
+- **A slide toward a side an exclusive surface does not touch** starts from where the surface would be on an empty output: where other surfaces reserve space beside it, it jumps by that much as the slide starts.
+- **`"auto"`** follows the content and stops after 8 resizes in a row if the content keeps answering the bar's size with another; a warning is logged.

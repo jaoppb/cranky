@@ -70,32 +70,36 @@ impl BarConfig {
     /// over it together. Empty when the bar itself is invalid, since that is reported on its own.
     #[must_use]
     pub fn validate_rules(&self) -> Vec<BarConfigError> {
-        if !self.validate().is_empty() {
+        self.validate_rules_as(self.name().as_str())
+    }
+
+    /// [`BarConfig::validate_rules`] with the errors naming the table `label` stands for.
+    pub(crate) fn validate_rules_as(&self, label: &str) -> Vec<BarConfigError> {
+        if !self.validate_as(label).is_empty() {
             return Vec::new();
         }
-        let mut errors = self.rules_invalid_alone();
-        errors.extend(self.rules_invalid_together());
+        let mut errors = self.rules_invalid_alone(label);
+        errors.extend(self.rules_invalid_together(label));
         errors
     }
 
     /// The cross-key rules each rule breaks when laid over this bar by itself.
-    fn rules_invalid_alone(&self) -> Vec<BarConfigError> {
+    fn rules_invalid_alone(&self, label: &str) -> Vec<BarConfigError> {
         self.rules()
             .iter()
             .enumerate()
-            .flat_map(|(index, rule)| self.invalid_alone(index, rule))
+            .flat_map(|(index, rule)| self.invalid_alone((label, index), rule))
             .collect()
     }
 
     /// The cross-key rules `rule`, the one at `index`, breaks when laid over this bar by itself.
-    fn invalid_alone(&self, index: usize, rule: &BarRule) -> Vec<BarConfigError> {
+    fn invalid_alone(&self, (label, index): (&str, usize), rule: &BarRule) -> Vec<BarConfigError> {
         let alone = rule.overrides().apply_to(self.clone());
-        let bar = self.name().as_str();
         alone
-            .validate()
+            .validate_as(label)
             .into_iter()
             .map(|error| BarConfigError::RuleInvalidAlone {
-                bar: bar.to_string(),
+                bar: label.to_string(),
                 index: index.saturating_add(1),
                 reason: error.to_string(),
             })
@@ -103,16 +107,16 @@ impl BarConfig {
     }
 
     /// The cross-key rules broken when every rule is laid over this bar in file order.
-    fn rules_invalid_together(&self) -> Vec<BarConfigError> {
+    fn rules_invalid_together(&self, label: &str) -> Vec<BarConfigError> {
         let together = self
             .rules()
             .iter()
             .fold(self.clone(), |bar, rule| rule.overrides().apply_to(bar));
         together
-            .validate()
+            .validate_as(label)
             .into_iter()
             .map(|error| BarConfigError::RuleInvalidMerged {
-                bar: self.name().as_str().to_string(),
+                bar: label.to_string(),
                 reason: error.to_string(),
             })
             .collect()

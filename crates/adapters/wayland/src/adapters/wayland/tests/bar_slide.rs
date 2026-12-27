@@ -8,8 +8,8 @@ use crate::adapters::wayland::tests::fixture::Fake;
 use crate::adapters::wayland::tests::fixture::wire::{Request, SET_INPUT_REGION, id};
 use crate::adapters::wayland::types::ConfigureGate;
 use cranky_config::domain::{
-    BarConfig, BarName, BarSize, BarsConfig, Config, Edge, Exclusivity, Paint, RenderingMode,
-    Visibility,
+    Anchor, BarConfig, BarName, BarSize, BarsConfig, Config, Edge, Exclusivity, Extent, Extents,
+    Paint, Placement, RenderingMode, Visibility,
 };
 use cranky_events::signals::{BarSite, BarState, BarStatesMap};
 use cranky_primitives::geometry::Size;
@@ -336,4 +336,65 @@ fn a_free_bar_never_sends_a_zone_of_zero_while_it_slides() {
     show(&mut state, &fake, after(origin, 300));
 
     assert_eq!(zones(&fake.requests(), layer), [-1, -1]);
+}
+
+/// A box at the centre whose animation is `kind`, sliding through `direction` when it has one.
+fn centred(fake: &Fake, direction: Option<&str>) -> WaylandState {
+    let mut animation = animation();
+    if let Some(direction) = direction {
+        let direction = DynamicValue::String(direction.into());
+        animation = ModuleOptions::new(HashMap::from([("direction".to_string(), direction)]))
+            .merged_over(&animation);
+    }
+    let placement = Placement::new(
+        Anchor::Center,
+        Extents::new(Extent::Pixels(THICKNESS), Extent::Pixels(THICKNESS)),
+    );
+    let mut state = with_bar(fake, Edge::Top);
+    let bar = BarConfig::default()
+        .with_placement(placement)
+        .with_exclusive(Exclusivity::Free)
+        .with_animation(animation);
+    state.bars[0].geometry = BarGeometry::from_bar(&bar, 5);
+    state
+        .hub
+        .config_tx()
+        .send(Config::default().with_bars(BarsConfig::new(vec![bar])))
+        .expect("config");
+    state
+}
+
+/// With no `direction` a centred surface has no side to leave through: its slide is dropped, so
+/// a hide unmaps it at once, and that is warned about once.
+#[test]
+fn a_centred_surface_without_a_direction_does_not_slide() {
+    let fake = Fake::new();
+    let mut state = centred(&fake, None);
+    let surface = id(&state.bars[0].surface);
+    fake.requests();
+
+    let logs = cranky_test_utils::capture_logs(|| {
+        for _ in 0..2 {
+            hide(&mut state, &fake, Instant::now());
+            show(&mut state, &fake, Instant::now());
+        }
+    });
+
+    assert!(state.bars[0].slide.is_none());
+    assert_eq!(
+        sent(&fake.requests(), surface, ATTACH)[0].arg,
+        0,
+        "unmapped"
+    );
+    assert_eq!(logs.matches("needs `direction`").count(), 1, "{logs}");
+}
+
+#[test]
+fn a_centred_surface_with_a_direction_slides() {
+    let fake = Fake::new();
+    let mut state = centred(&fake, Some("bottom"));
+
+    hide(&mut state, &fake, Instant::now());
+
+    assert!(state.bars[0].slide.is_some());
 }

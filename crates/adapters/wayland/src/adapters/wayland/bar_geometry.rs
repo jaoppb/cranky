@@ -1,7 +1,8 @@
 //! Where a bar's layer surface sits on its output and what it reserves there, worked out from the
 //! bar's config alone so every edge, length and alignment is testable without a compositor.
-use super::bar_sizing::{Axis, BarSizing, edge_axis, rounded};
-use cranky_config::domain::{BarAlign, BarConfig, Edge, Exclusivity, KeyboardMode, MarginConfig};
+use super::bar_sizing::{Axis, BarSizing, edge_axis};
+use super::slide_path::{Resting, SlidePath, SlideRoute};
+use cranky_config::domain::{BarConfig, Edge, Exclusivity, KeyboardMode, MarginConfig};
 use cranky_primitives::geometry::Size;
 use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::{
     Anchor, KeyboardInteractivity, ZwlrLayerSurfaceV1,
@@ -59,13 +60,9 @@ impl BarGeometry {
         sizing: &BarSizing,
     ) -> Self {
         let thickness = sizing.thickness(bar);
-        let length = sizing.length(bar);
+        let (width, height) = (sizing.width(bar), sizing.height(bar));
         let margin = *bar.margin();
-        let (width, height) = match edge_axis(bar.edge()) {
-            Axis::Horizontal => (length, thickness),
-            Axis::Vertical => (thickness, length),
-        };
-        let anchor = anchors(bar, length);
+        let anchor = anchors(bar, (width, height));
         let zone = zone(bar, thickness, &margin);
         Self {
             anchor,
@@ -73,7 +70,7 @@ impl BarGeometry {
             height,
             margin,
             zone,
-            exclusive_edge: exclusive_edge(bar, (length, zone), shell_version),
+            exclusive_edge: exclusive_edge(bar, (anchor, zone), shell_version),
             keyboard: effective_keyboard(bar.keyboard(), shell_version),
             shell_version,
         }
@@ -128,26 +125,18 @@ impl BarGeometry {
 }
 
 impl BarGeometry {
-    /// The margins (top, right, bottom, left) of a bar slid `hidden` of the way past `edge`: 0 at
-    /// rest, 1 with the bar entirely off its output.
-    pub(super) fn slid_margin(&self, edge: Edge, hidden: f64) -> [i32; 4] {
-        let thickness = i32::try_from(match edge_axis(edge) {
-            Axis::Horizontal => self.height,
-            Axis::Vertical => self.width,
-        })
-        .unwrap_or(i32::MAX);
-        let mut margin = self.rest_margin();
-        let side = match edge {
-            Edge::Top => 0,
-            Edge::Right => 1,
-            Edge::Bottom => 2,
-            Edge::Left => 3,
+    /// The path of a slide along `route` of the surface: of its requested size, with each axis
+    /// the compositor sizes as large as `configured`.
+    pub(super) fn slide_path(&self, route: SlideRoute, configured: Size) -> SlidePath {
+        let or_configured = |requested, configured| match requested {
+            0 => configured,
+            requested => requested,
         };
-        if let Some(value) = margin.get_mut(side) {
-            let travel = thickness.saturating_add(*value);
-            *value = value.saturating_sub(rounded(hidden * f64::from(travel)));
-        }
-        margin
+        let size = Size::new(
+            or_configured(self.width, configured.width()),
+            or_configured(self.height, configured.height()),
+        );
+        Resting::new(self.anchor, self.rest_margin()).path(route, size)
     }
 
     /// The margins (top, right, bottom, left) the bar rests at.
@@ -158,6 +147,12 @@ impl BarGeometry {
             self.margin.bottom().value(),
             self.margin.left().value(),
         ]
+    }
+
+    /// Puts back the anchors and the size a slide changed.
+    pub(super) fn reanchor(&self, layer_surface: &ZwlrLayerSurfaceV1) {
+        layer_surface.set_anchor(self.anchor);
+        layer_surface.set_size(self.width, self.height);
     }
 
     /// Takes the exclusive zone away, as a hide starts: a bar that reserved space reserves none,
@@ -189,32 +184,32 @@ const fn edge_anchor(edge: Edge) -> Anchor {
     }
 }
 
-/// The two ends of `edge`, in the order of its axis: left and right, or top and bottom.
-const fn ends(edge: Edge) -> (Anchor, Anchor) {
-    match edge_axis(edge) {
-        Axis::Horizontal => (Anchor::Left, Anchor::Right),
-        Axis::Vertical => (Anchor::Top, Anchor::Bottom),
-    }
-}
-
-/// The edge, plus both ends for a bar that fills it, or the one end a shorter bar of `length`
-/// pixels aligns to.
-fn anchors(bar: &BarConfig, length: u32) -> Anchor {
-    let edge = bar.edge();
-    let (start, end) = ends(edge);
-    let along = match (length, bar.align()) {
-        (0, _) => start | end,
-        (_, BarAlign::Center) => Anchor::empty(),
-        (_, BarAlign::Start) => start,
-        (_, BarAlign::End) => end,
+/// The sides `bar`'s anchor names, plus both ends of an axis the compositor sizes, the one
+/// whose requested size is 0.
+fn anchors(bar: &BarConfig, (width, height): (u32, u32)) -> Anchor {
+    let anchor = bar.placement().anchor();
+    let named = [anchor.top_or_bottom(), anchor.left_or_right()]
+        .into_iter()
+        .flatten()
+        .fold(Anchor::empty(), |sides, edge| sides | edge_anchor(edge));
+    let across = if width == 0 {
+        Anchor::Left | Anchor::Right
+    } else {
+        Anchor::empty()
     };
-    edge_anchor(edge) | along
+    let down = if height == 0 {
+        Anchor::Top | Anchor::Bottom
+    } else {
+        Anchor::empty()
+    };
+    named | across | down
 }
 
-/// Whether the anchors of a bar `length` pixels long have a corner, so the zone's edge is
-/// ambiguous.
-fn is_cornered(bar: &BarConfig, length: u32) -> bool {
-    length != 0 && bar.align() != BarAlign::Center
+/// Whether `anchor` has a corner and no whole edge, so the zone's edge is ambiguous.
+const fn is_cornered(anchor: Anchor) -> bool {
+    let top_or_bottom = anchor.contains(Anchor::Top) != anchor.contains(Anchor::Bottom);
+    let left_or_right = anchor.contains(Anchor::Left) != anchor.contains(Anchor::Right);
+    top_or_bottom && left_or_right
 }
 
 /// What a bar that reserves nothing sends as its zone: -1, which tells the compositor to ignore
@@ -225,7 +220,7 @@ const FREE_ZONE: i32 = -1;
 /// The thickness plus the margins on both sides across the edge, or [`FREE_ZONE`] for a bar that
 /// reserves nothing.
 fn zone(bar: &BarConfig, thickness: u32, margin: &MarginConfig) -> i32 {
-    if bar.exclusive() == Exclusivity::Free {
+    if bar.exclusive() == Exclusivity::Free || thickness == 0 {
         return FREE_ZONE;
     }
     let across = match edge_axis(bar.edge()) {
@@ -247,10 +242,10 @@ const fn effective_keyboard(keyboard: KeyboardMode, shell_version: u32) -> Keybo
 
 fn exclusive_edge(
     bar: &BarConfig,
-    (length, zone): (u32, i32),
+    (anchor, zone): (Anchor, i32),
     shell_version: u32,
 ) -> ExclusiveEdge {
-    if zone <= 0 || !is_cornered(bar, length) {
+    if zone <= 0 || !is_cornered(anchor) {
         return ExclusiveEdge::NotNeeded;
     }
     if shell_version >= EXCLUSIVE_EDGE_VERSION {
@@ -263,7 +258,8 @@ fn exclusive_edge(
 mod tests {
     use super::*;
     use cranky_config::domain::{
-        AxisMargins, BarLength, BarName, BarSize, MarginConfig, MarginOffset,
+        Anchor as SurfaceAnchor, AxisMargins, BarAlign, BarLength, BarName, BarSize, Extent,
+        Extents, MarginConfig, MarginOffset, Placement,
     };
 
     const THICKNESS: u32 = 30;
@@ -442,12 +438,90 @@ mod tests {
         assert_eq!((geometry.width, geometry.height), (0, 48));
         assert_eq!(geometry.zone, 48);
         assert_eq!(geometry.requested_size(), Size::new(0, 48));
-        assert_eq!(geometry.slid_margin(Edge::Top, 1.0), [-48, 0, 0, 0]);
+        assert_eq!(
+            geometry
+                .slide_path(SlideRoute::new(Edge::Top, None), geometry.initial_size())
+                .margin(1.0),
+            [-48, 0, 0, 0]
+        );
         let taller = sized(&auto, Some(60));
         assert_eq!(taller.zone, 60);
-        assert_eq!(taller.slid_margin(Edge::Top, 1.0), [-60, 0, 0, 0]);
+        assert_eq!(
+            taller
+                .slide_path(SlideRoute::new(Edge::Top, None), taller.initial_size())
+                .margin(1.0),
+            [-60, 0, 0, 0]
+        );
         let vertical = sized(&auto.with_edge(Edge::Left), Some(70));
         assert_eq!((vertical.width, vertical.height), (70, 0));
+    }
+
+    /// Each anchor asks layer shell for the sides it names, and `center` for none.
+    #[test]
+    fn each_anchor_gives_its_layer_shell_anchors() {
+        let expected = [
+            (SurfaceAnchor::TopLeft, Anchor::Top | Anchor::Left),
+            (SurfaceAnchor::Top, Anchor::Top),
+            (SurfaceAnchor::TopRight, Anchor::Top | Anchor::Right),
+            (SurfaceAnchor::Left, Anchor::Left),
+            (SurfaceAnchor::Center, Anchor::empty()),
+            (SurfaceAnchor::Right, Anchor::Right),
+            (SurfaceAnchor::BottomLeft, Anchor::Bottom | Anchor::Left),
+            (SurfaceAnchor::Bottom, Anchor::Bottom),
+            (SurfaceAnchor::BottomRight, Anchor::Bottom | Anchor::Right),
+        ];
+        for (anchor, sides) in expected {
+            let geometry = surface(anchor, Extent::Pixels(60), Extent::Pixels(20));
+            assert_eq!(geometry.anchor, sides, "{anchor:?}");
+            assert_eq!(geometry.requested_size(), Size::new(60, 20), "{anchor:?}");
+        }
+    }
+
+    /// `fill` anchors both ends of its axis and asks for 0 there, on either axis or both.
+    #[test]
+    fn a_filled_axis_anchors_both_of_its_ends() {
+        let wide = surface(SurfaceAnchor::Center, Extent::Fill, Extent::Pixels(20));
+        assert_eq!(wide.anchor, Anchor::Left | Anchor::Right);
+        assert_eq!(wide.requested_size(), Size::new(0, 20));
+
+        let tall = surface(SurfaceAnchor::TopRight, Extent::Pixels(20), Extent::Fill);
+        assert_eq!(tall.anchor, Anchor::Top | Anchor::Bottom | Anchor::Right);
+        assert_eq!(tall.requested_size(), Size::new(20, 0));
+
+        let all = surface(SurfaceAnchor::Center, Extent::Fill, Extent::Fill);
+        assert_eq!(all.anchor, Anchor::all());
+        assert_eq!(all.requested_size(), Size::new(0, 0));
+    }
+
+    /// A share and `auto` are pixels on either axis: the share of the output, and what the
+    /// content measured.
+    #[test]
+    fn a_share_and_auto_size_either_axis() {
+        let sizing = BarSizing::new(Some(70), Some(Size::new(1000, 800)));
+        let geometry = |width, height| {
+            let placement = Placement::new(SurfaceAnchor::Center, Extents::new(width, height));
+            let config = BarConfig::default()
+                .with_placement(placement)
+                .with_exclusive(Exclusivity::Free);
+            BarGeometry::from_bar_sized(&config, 5, &sizing).requested_size()
+        };
+
+        assert_eq!(
+            geometry(Extent::Percent(50.0), Extent::Auto),
+            Size::new(500, 70)
+        );
+        assert_eq!(
+            geometry(Extent::Auto, Extent::Percent(25.0)),
+            Size::new(70, 200)
+        );
+    }
+
+    fn surface(anchor: SurfaceAnchor, width: Extent, height: Extent) -> BarGeometry {
+        let placement = Placement::new(anchor, Extents::new(width, height));
+        let config = BarConfig::default()
+            .with_placement(placement)
+            .with_exclusive(Exclusivity::Free);
+        BarGeometry::from_bar(&config, 5)
     }
 
     /// A buffer is the logical size times the scale, and a scale below 1 leaves it alone.

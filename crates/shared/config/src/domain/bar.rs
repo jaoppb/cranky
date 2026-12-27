@@ -10,6 +10,7 @@ use super::bar_types::{
     KeyboardMode, MonitorPatterns, Visibility,
 };
 use super::margin::MarginConfig;
+use super::placement::Placement;
 use super::style::{Paint, PopupOverride};
 
 /// A persistent bar or a drawer: one entity, told apart only by its values.
@@ -21,10 +22,7 @@ use super::style::{Paint, PopupOverride};
 pub struct BarConfig {
     name: BarName,
     module: ModuleName,
-    edge: Edge,
-    size: BarSize,
-    length: BarLength,
-    align: BarAlign,
+    placement: Placement,
     margin: MarginConfig,
     layer: BarLayer,
     order: i32,
@@ -54,10 +52,7 @@ impl BarConfig {
         Self {
             name,
             module: ModuleName::new("bar"),
-            edge: Edge::default(),
-            size: BarSize::default(),
-            length: BarLength::default(),
-            align: BarAlign::default(),
+            placement: Placement::default(),
             margin: MarginConfig::default(),
             layer: BarLayer::default(),
             order: 0,
@@ -77,8 +72,8 @@ impl BarConfig {
 
     /// The pixels the bar is thick: its `size`, or the default thickness for `"auto"`.
     #[must_use]
-    pub const fn height(&self) -> BarHeight {
-        match self.size {
+    pub fn height(&self) -> BarHeight {
+        match self.placement.bar_size() {
             BarSize::Pixels(pixels) => BarHeight::new(pixels),
             BarSize::Auto => BarHeight::new(BarSize::default_pixels()),
         }
@@ -144,26 +139,36 @@ impl BarConfig {
 impl BarConfig {
     /// This bar on `edge`.
     #[must_use]
-    pub const fn with_edge(mut self, edge: Edge) -> Self {
-        self.edge = edge;
-        self
+    pub fn with_edge(self, edge: Edge) -> Self {
+        let bar = (self.size(), self.length());
+        let align = self.align();
+        self.with_placement(Placement::of_bar(edge, bar, align))
     }
     /// This bar `size` thick.
     #[must_use]
-    pub const fn with_size(mut self, size: BarSize) -> Self {
-        self.size = size;
-        self
+    pub fn with_size(self, size: BarSize) -> Self {
+        let bar = (size, self.length());
+        let (edge, align) = (self.edge(), self.align());
+        self.with_placement(Placement::of_bar(edge, bar, align))
     }
     /// This bar extending `length` along its edge.
     #[must_use]
-    pub const fn with_length(mut self, length: BarLength) -> Self {
-        self.length = length;
-        self
+    pub fn with_length(self, length: BarLength) -> Self {
+        let bar = (self.size(), length);
+        let (edge, align) = (self.edge(), self.align());
+        self.with_placement(Placement::of_bar(edge, bar, align))
     }
     /// This bar aligned at `align` along its edge.
     #[must_use]
-    pub const fn with_align(mut self, align: BarAlign) -> Self {
-        self.align = align;
+    pub fn with_align(self, align: BarAlign) -> Self {
+        let bar = (self.size(), self.length());
+        let edge = self.edge();
+        self.with_placement(Placement::of_bar(edge, bar, align))
+    }
+    /// This surface placed as `placement` says.
+    #[must_use]
+    pub const fn with_placement(mut self, placement: Placement) -> Self {
+        self.placement = placement;
         self
     }
     /// This bar drawn on `layer`.
@@ -216,25 +221,30 @@ impl BarConfig {
     pub const fn module(&self) -> &ModuleName {
         &self.module
     }
-    /// The edge the bar sits on.
+    /// Where the surface sits and how large it is.
     #[must_use]
-    pub const fn edge(&self) -> Edge {
-        self.edge
+    pub const fn placement(&self) -> &Placement {
+        &self.placement
     }
-    /// The bar's thickness.
+    /// The edge the bar sits on; the top for a surface at the centre.
     #[must_use]
-    pub const fn size(&self) -> BarSize {
-        self.size
+    pub fn edge(&self) -> Edge {
+        self.placement.edge()
+    }
+    /// The bar's thickness, `auto` for one that is not a number of pixels.
+    #[must_use]
+    pub fn size(&self) -> BarSize {
+        self.placement.bar_size()
     }
     /// The bar's extent along its edge.
     #[must_use]
-    pub const fn length(&self) -> BarLength {
-        self.length
+    pub fn length(&self) -> BarLength {
+        self.placement.bar_length()
     }
     /// Where a shorter bar sits along its edge.
     #[must_use]
-    pub const fn align(&self) -> BarAlign {
-        self.align
+    pub fn align(&self) -> BarAlign {
+        self.placement.bar_align()
     }
     /// The margins of the bar's surface.
     #[must_use]

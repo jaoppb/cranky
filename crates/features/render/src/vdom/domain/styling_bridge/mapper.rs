@@ -258,21 +258,24 @@ pub(crate) fn compute_pseudo_classes(
         pseudo_classes.push(PseudoClass::Focused);
     }
 
-    pseudo_classes.extend(bar_pseudo_classes(resolved.bar_edge()));
+    pseudo_classes.extend(bar_pseudo_classes(
+        resolved.bar_orientation(),
+        resolved.bar_edge(),
+    ));
     pseudo_classes
 }
 
-/// `:horizontal` or `:vertical` and `:edge()` for a node of a bar on `edge`; none when the
-/// interaction was not made for a bar.
-fn bar_pseudo_classes(edge: Option<Edge>) -> Vec<PseudoClass> {
-    let Some(edge) = edge else {
-        return Vec::new();
-    };
-    let orientation = match edge.orientation() {
+/// `:horizontal` or `:vertical` for a node of a bar that runs `orientation`, and `:edge()` when
+/// it touches `edge`; none when the interaction was not made for a bar.
+fn bar_pseudo_classes(orientation: Option<BarOrientation>, edge: Option<Edge>) -> Vec<PseudoClass> {
+    let orientation = orientation.map(|orientation| match orientation {
         BarOrientation::Horizontal => PseudoClass::Horizontal,
         BarOrientation::Vertical => PseudoClass::Vertical,
-    };
-    vec![orientation, PseudoClass::Edge(edge)]
+    });
+    orientation
+        .into_iter()
+        .chain(edge.map(PseudoClass::Edge))
+        .collect()
 }
 
 /// The click handlers of a node together with its scroll action: `None` when it has neither.

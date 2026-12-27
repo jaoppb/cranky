@@ -52,7 +52,8 @@ pub enum DismissTrigger {
     Escape,
     /// A pointer press outside the bar, on its output, that reaches no cranky bar.
     ClickOutside,
-    /// A pointer press on another cranky bar of the bar's output, which still gets the press.
+    /// A pointer press on another cranky surface of the output, which still gets the press.
+    #[serde(alias = "click_other_surface")]
     ClickOtherBar,
 }
 

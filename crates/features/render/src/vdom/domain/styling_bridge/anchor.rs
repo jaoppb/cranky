@@ -3,7 +3,7 @@
 use crate::vdom::domain::{
     InteractionContext, NodePath, NodeRef, SurfaceSpace, VNode, resolve_segment,
 };
-use cranky_primitives::{Edge, MonitorFocus};
+use cranky_primitives::{Edge, MonitorFocus, Orientation};
 
 /// The three interaction refs, pre-resolved into concrete absolute
 /// `NodePath`s against one specific tree (`None` if a ref's keyed anchor no
@@ -16,6 +16,7 @@ pub(crate) struct ResolvedInteraction {
     focused: Option<NodePath>,
     monitor_focus: MonitorFocus,
     bar_edge: Option<Edge>,
+    bar_orientation: Option<Orientation>,
     dragged_fraction: Option<f32>,
 }
 
@@ -34,6 +35,7 @@ impl ResolvedInteraction {
                 .and_then(|node_ref| resolve_target_path(root, surface, node_ref)),
             monitor_focus: ctx.monitor_focus(),
             bar_edge: ctx.bar_edge(),
+            bar_orientation: ctx.bar_orientation(),
             dragged_fraction: ctx.dragged_fraction(),
         }
     }
@@ -42,6 +44,12 @@ impl ResolvedInteraction {
     #[must_use]
     pub(crate) const fn bar_edge(&self) -> Option<Edge> {
         self.bar_edge
+    }
+
+    /// The way the bar the module sits in runs, if the interaction was made for a bar.
+    #[must_use]
+    pub(crate) const fn bar_orientation(&self) -> Option<Orientation> {
+        self.bar_orientation
     }
 
     #[must_use]

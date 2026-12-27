@@ -25,8 +25,9 @@ pub enum MigrateError {
     /// A table that must be a table is something else.
     #[error("`{0}` must be a table to be migrated")]
     NotATable(&'static str),
-    /// The file has both `[root]` and `[bar.*]`, so there is no telling which one wins.
-    #[error("The config has both [root] and [bar.*]: remove one before migrating")]
+    /// The file has `[root]` beside `[bar.*]` or `[surface.*]`, so there is no telling which
+    /// one wins.
+    #[error("The config has both [root] and [bar.*] or [surface.*]: remove one before migrating")]
     RootWithBars,
     /// A popup table sets both `paint` and its removed name `embed`.
     #[error("{0} sets both `paint` and `embed`: remove `embed` before migrating")]

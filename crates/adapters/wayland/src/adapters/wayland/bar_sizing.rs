@@ -2,7 +2,8 @@
 //! its content measured, and how long a percentage bar is, from the size of its output. Worked
 //! out from the bar's config and those two inputs alone, so every case is testable without a
 //! compositor.
-use cranky_config::domain::{BarConfig, BarLength, BarSize, Edge};
+use cranky_config::domain::{BarConfig, Edge, Extent};
+use cranky_primitives::Orientation;
 use cranky_primitives::geometry::Size;
 
 /// Which way a bar runs.
@@ -28,7 +29,10 @@ pub(super) fn rounded(value: f64) -> i32 {
 
 /// Whether `bar` asks for a size that is only known at runtime, which a resize loop can feed.
 pub(super) fn is_runtime_sized(bar: &BarConfig) -> bool {
-    bar.size() == BarSize::Auto || matches!(bar.length(), BarLength::Percent(_))
+    let extents = bar.placement().extents();
+    [extents.width(), extents.height()]
+        .iter()
+        .any(|extent| matches!(extent, Extent::Auto | Extent::Percent(_)))
 }
 
 /// What a bar's size depends on at runtime: the thickness its content measured and the logical
@@ -54,50 +58,50 @@ impl BarSizing {
         Self::new(None, self.output)
     }
 
-    /// The logical pixels `bar` is thick: its pixels, or for `auto` what its content measured
-    /// (the default thickness until it did), kept between 1 pixel and the output's extent.
+    /// The logical pixels `bar` is thick: its size across the edge it runs along.
     pub(super) fn thickness(&self, bar: &BarConfig) -> u32 {
-        let wanted = match bar.size() {
-            BarSize::Pixels(pixels) => pixels,
-            BarSize::Auto => self
-                .measured_thickness
-                .unwrap_or_else(|| bar.height().value()),
-        };
-        clamped(wanted, self.extent_across(bar.edge()))
+        match bar.placement().orientation() {
+            Orientation::Horizontal => self.height(bar),
+            Orientation::Vertical => self.width(bar),
+        }
     }
 
-    /// The logical pixels `bar` is long along its edge, or 0 to let the compositor fill the
-    /// edge. A percentage is that share of the output's extent less the margins along the edge,
-    /// rounded, and kept between 1 pixel and the output's extent; it fills while the output's
-    /// size is unknown.
-    pub(super) fn length(&self, bar: &BarConfig) -> u32 {
-        let along = self.extent_along(bar.edge());
-        match bar.length() {
-            BarLength::Fill | BarLength::Pixels(0) => 0,
-            BarLength::Pixels(pixels) => clamped(pixels, along),
-            BarLength::Percent(percent) => along.map_or(0, |extent| {
-                let margins = margins_along(bar);
+    /// The logical pixels `bar` is wide, or 0 to let the compositor fill the output.
+    pub(super) fn width(&self, bar: &BarConfig) -> u32 {
+        let margin = bar.margin();
+        let margins = margin.left().value().saturating_add(margin.right().value());
+        let output = self.output.map(|size| size.width());
+        self.extent(bar.placement().extents().width(), (output, margins))
+    }
+
+    /// The logical pixels `bar` is high, or 0 to let the compositor fill the output.
+    pub(super) fn height(&self, bar: &BarConfig) -> u32 {
+        let margin = bar.margin();
+        let margins = margin.top().value().saturating_add(margin.bottom().value());
+        let output = self.output.map(|size| size.height());
+        self.extent(bar.placement().extents().height(), (output, margins))
+    }
+
+    /// The pixels `extent` is on an axis of an output `output` long with `margins` on it, kept
+    /// between 1 pixel and the output's extent. `auto` is what the content measured, the default
+    /// thickness until it did; a percentage is that share of the output less the margins,
+    /// rounded, and fills while the output's size is unknown.
+    fn extent(&self, extent: Extent, (output, margins): (Option<u32>, i32)) -> u32 {
+        match extent {
+            Extent::Fill | Extent::Pixels(0) => 0,
+            Extent::Pixels(pixels) => clamped(pixels, output),
+            Extent::Auto => {
+                let wanted = self
+                    .measured_thickness
+                    .unwrap_or_else(|| BarConfig::default().height().value());
+                clamped(wanted, output)
+            }
+            Extent::Percent(percent) => output.map_or(0, |extent| {
                 let share = rounded(f64::from(percent) * f64::from(extent) / 100.0);
                 let length = u32::try_from(share.saturating_sub(margins)).unwrap_or(0);
                 clamped(length, Some(extent))
             }),
         }
-    }
-
-    /// The output's extent along an edge that runs along `edge`.
-    fn extent_along(&self, edge: Edge) -> Option<u32> {
-        self.output.map(|size| match edge_axis(edge) {
-            Axis::Horizontal => size.width(),
-            Axis::Vertical => size.height(),
-        })
-    }
-
-    /// The output's extent across an edge that runs along `edge`.
-    fn extent_across(&self, edge: Edge) -> Option<u32> {
-        self.output.map(|size| match edge_axis(edge) {
-            Axis::Horizontal => size.height(),
-            Axis::Vertical => size.width(),
-        })
     }
 }
 
@@ -106,19 +110,20 @@ fn clamped(value: u32, limit: Option<u32>) -> u32 {
     value.max(1).min(limit.unwrap_or(u32::MAX).max(1))
 }
 
-/// The margins of `bar` on both sides along its edge.
-const fn margins_along(bar: &BarConfig) -> i32 {
-    let margin = bar.margin();
-    match edge_axis(bar.edge()) {
-        Axis::Horizontal => margin.left().value().saturating_add(margin.right().value()),
-        Axis::Vertical => margin.top().value().saturating_add(margin.bottom().value()),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cranky_config::domain::{AxisMargins, BarName, MarginConfig, MarginOffset};
+    use cranky_config::domain::{
+        AxisMargins, BarLength, BarName, BarSize, MarginConfig, MarginOffset,
+    };
+
+    /// The logical pixels `bar` is long along its edge.
+    fn length_of(sizing: &BarSizing, bar: &BarConfig) -> u32 {
+        match bar.placement().orientation() {
+            Orientation::Horizontal => sizing.width(bar),
+            Orientation::Vertical => sizing.height(bar),
+        }
+    }
 
     const OUTPUT: Size = Size::new(1920, 1080);
 
@@ -170,9 +175,9 @@ mod tests {
     #[test]
     fn percent_length_is_a_share_of_the_extent_along_the_edge() {
         let horizontal = bar(Edge::Top).with_length(BarLength::Percent(50.0));
-        assert_eq!(known(None).length(&horizontal), 960);
+        assert_eq!(length_of(&known(None), &horizontal), 960);
         let vertical = bar(Edge::Left).with_length(BarLength::Percent(50.0));
-        assert_eq!(known(None).length(&vertical), 540);
+        assert_eq!(length_of(&known(None), &vertical), 540);
     }
 
     fn margined(edge: Edge, along: i32) -> BarConfig {
@@ -188,32 +193,32 @@ mod tests {
     /// The margins along the edge come off the share; `"100%"` then equals what `"fill"` shows.
     #[test]
     fn percent_length_leaves_the_margins() {
-        assert_eq!(known(None).length(&margined(Edge::Top, 8)), 1904);
-        assert_eq!(known(None).length(&margined(Edge::Left, 8)), 1064);
+        assert_eq!(length_of(&known(None), &margined(Edge::Top, 8)), 1904);
+        assert_eq!(length_of(&known(None), &margined(Edge::Left, 8)), 1064);
     }
 
     /// A share rounds to the nearest pixel and never leaves the output.
     #[test]
     fn percent_length_rounds_and_is_clamped() {
         let third = bar(Edge::Top).with_length(BarLength::Percent(33.3));
-        assert_eq!(known(None).length(&third), 639);
+        assert_eq!(length_of(&known(None), &third), 639);
         let over = margined(Edge::Top, -50);
-        assert_eq!(known(None).length(&over), 1920);
+        assert_eq!(length_of(&known(None), &over), 1920);
         let swallowed = margined(Edge::Top, 2000);
-        assert_eq!(known(None).length(&swallowed), 1);
+        assert_eq!(length_of(&known(None), &swallowed), 1);
     }
 
     /// A percentage fills while the output's size is unknown, and a pixel length is kept.
     #[test]
     fn length_without_an_output_fills_or_keeps_pixels() {
         let percent = bar(Edge::Top).with_length(BarLength::Percent(50.0));
-        assert_eq!(BarSizing::unknown().length(&percent), 0);
+        assert_eq!(length_of(&BarSizing::unknown(), &percent), 0);
         let pixels = bar(Edge::Top).with_length(BarLength::Pixels(400));
-        assert_eq!(BarSizing::unknown().length(&pixels), 400);
-        assert_eq!(known(None).length(&pixels), 400);
+        assert_eq!(length_of(&BarSizing::unknown(), &pixels), 400);
+        assert_eq!(length_of(&known(None), &pixels), 400);
         let wide = bar(Edge::Top).with_length(BarLength::Pixels(4000));
-        assert_eq!(known(None).length(&wide), 1920);
-        assert_eq!(known(None).length(&bar(Edge::Top)), 0);
+        assert_eq!(length_of(&known(None), &wide), 1920);
+        assert_eq!(length_of(&known(None), &bar(Edge::Top)), 0);
     }
 
     /// Only `auto` and percentage bars depend on something measured at runtime.

@@ -134,6 +134,7 @@ impl WaylandState {
     /// reported once.
     fn animates(&mut self, index: usize) -> bool {
         self.warn_lost_fade(index);
+        self.warn_lost_slide(index);
         self.bars
             .get(index)
             .is_some_and(|bar| bar.slide.is_some() || self.effect_of(index).is_some())

@@ -17,6 +17,7 @@ mod quick_actions;
 mod show_hide;
 mod shutdown;
 mod stats;
+mod surfaces;
 
 use crate::app::RunningApp;
 use crate::app::config::ConfigDir;
@@ -65,6 +66,7 @@ pub(crate) fn cases() -> Vec<Case> {
     cases.extend(instance::cases());
     cases.extend(shutdown::cases());
     cases.extend(stats::cases());
+    cases.extend(surfaces::cases());
     cases
 }
 

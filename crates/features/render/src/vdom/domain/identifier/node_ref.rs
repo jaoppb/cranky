@@ -2,7 +2,7 @@
 //! the state survives re-renders.
 use super::node_key::NodeKey;
 use super::node_path::NodePath;
-use cranky_primitives::{Edge, MonitorFocus};
+use cranky_primitives::{Edge, MonitorFocus, Orientation};
 
 /// One keyed level of a `NodeRef`'s anchor: the path from the previous
 /// keyed level (or the root) down to this keyed node, plus its key.
@@ -124,6 +124,7 @@ pub struct InteractionContext {
     nodes: InteractedNodes,
     monitor_focus: MonitorFocus,
     bar_edge: Option<Edge>,
+    bar_orientation: Option<Orientation>,
     dragged_fraction: Option<f32>,
 }
 
@@ -135,6 +136,7 @@ impl InteractionContext {
             nodes,
             monitor_focus,
             bar_edge: None,
+            bar_orientation: None,
             dragged_fraction: None,
         }
     }
@@ -158,6 +160,7 @@ impl InteractionContext {
     #[must_use]
     pub const fn with_bar_edge(mut self, edge: Edge) -> Self {
         self.bar_edge = Some(edge);
+        self.bar_orientation = Some(edge.orientation());
         self
     }
 
@@ -165,6 +168,20 @@ impl InteractionContext {
     #[must_use]
     pub const fn bar_edge(&self) -> Option<Edge> {
         self.bar_edge
+    }
+
+    /// This context for a bar that runs `orientation` and touches no edge: one at the centre.
+    #[must_use]
+    pub const fn with_centred_bar(mut self, orientation: Orientation) -> Self {
+        self.bar_edge = None;
+        self.bar_orientation = Some(orientation);
+        self
+    }
+
+    /// The way the bar the module sits in runs, if the interaction was made for a bar.
+    #[must_use]
+    pub const fn bar_orientation(&self) -> Option<Orientation> {
+        self.bar_orientation
     }
 
     /// The hovered node, if any.

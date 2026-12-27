@@ -127,11 +127,12 @@ A module is shown once, as the copy the bar loads when no engine is pinned, in t
 For `config paths`, `origin` is `flag`, `env`, `xdg`, `default`, `instance` (the state directory, named after the instance) or, for an assets directory nobody gave, `unset` (then `path` and `exists` are `null`). A path that does not exist is reported with `"exists":false` instead of stopping the command, so a wrong `--assets-dir` shows up here. The exit code is 0, or 2 for a usage error.
 
 ```toml
-[bar.main]
-size = 40
+[surface.main]
+height = 40
+exclusive = true
 margin = { top = 8, right = 8, bottom = -8, left = 8 }
 
-[bar.main.options]
+[surface.main.options]
 left = ["workspace"]
 center = ["clock"]
 right = ["metrics", "systray"]
@@ -181,7 +182,7 @@ Every option a built-in module reads, with its default, signals and functions, i
 
 ### Bars
 
-A bar is a `[bar.<name>]` table. It has an edge (`top`, `bottom`, `left` or `right`), a size, a layer, and optionally the monitors it appears on; several bars can share a monitor, `[[bar.<name>.rule]]` changes one by monitor or focus, and a bar with `visible = false` is a drawer that `cranky bar toggle <name>` or a module slides in. [`docs/bars.md`](docs/bars.md) is the reference for every key, command and script API, with recipes (a bottom bar, a left sidebar, a different bar on the laptop panel, a keybind, a drawer) and how to move an old `[root]` config over with `cranky config migrate`. A worked drawer is in [`examples/drawer/`](examples/drawer).
+A bar is a surface, declared as a `[surface.<name>]` table. It has an anchor (an edge, a corner or the centre), a width, a height, a layer, and optionally the monitors it appears on; several can share a monitor, `[[surface.<name>.rule]]` changes one by monitor or focus, and one with `visible = false` is a drawer that `cranky bar toggle <name>` or a module slides in. [`docs/bars.md`](docs/bars.md) is the reference for every key, command and script API, with recipes (a bottom bar, a left sidebar, a different bar on the laptop panel, a keybind, a drawer) and how to move the deprecated `[bar.<name>]` tables over. A worked drawer is in [`examples/drawer/`](examples/drawer).
 
 ### Which copy of a module wins
 

@@ -2,7 +2,6 @@ use super::runner::EventLoop;
 use crate::domain::{LayoutContext, RenderOutcome};
 use crate::ports::{BarView, LayoutEventSender};
 use cranky_canvas::ports::canvas::CanvasFactory;
-use cranky_primitives::Edge;
 use cranky_primitives::geometry::Scale;
 use cranky_primitives::{
     ChildBounds, ModuleId, ModuleKey, MonitorFocus, MonitorId, SizeConstraint,
@@ -141,7 +140,7 @@ impl<
             current_bounds: current.map(|bounds| bounds.rect()),
             current_constraint: constraint_of(current),
             current_child_sizes: module_sizes_guard.get(monitor_id),
-            interaction_context: Some(self.interaction_on(monitor_id, bar_view.edge())),
+            interaction_context: Some(self.interaction_on(monitor_id, &bar_view)),
             canvas_factory: &mut self.services.canvas_factory,
             layout_engine: pass.layout_engines.entry(monitor_id.clone()).or_default(),
             popup_layout_engine: &mut popup_engine,
@@ -181,8 +180,8 @@ impl<
     }
 
     /// The hovered, pressed and focused nodes on `monitor_id`, whether Hyprland focuses it, and the
-    /// `edge` of the bar the module sits in.
-    fn interaction_on(&self, monitor_id: &MonitorId, edge: Edge) -> InteractionContext {
+    /// edge and orientation of `bar`, the bar the module sits in.
+    fn interaction_on(&self, monitor_id: &MonitorId, bar: &BarView) -> InteractionContext {
         let monitor_focus = MonitorFocus::from(
             self.ctx
                 .hub()
@@ -191,9 +190,13 @@ impl<
                 .focused_monitor()
                 .is_some_and(|focused| focused.as_str() == monitor_id.as_str()),
         );
-        self.pointer_handler
-            .interaction_context(monitor_id, monitor_focus)
-            .with_bar_edge(edge)
+        let context = self
+            .pointer_handler
+            .interaction_context(monitor_id, monitor_focus);
+        bar.edge().map_or_else(
+            || context.clone().with_centred_bar(bar.orientation()),
+            |edge| context.clone().with_bar_edge(edge),
+        )
     }
 
     /// The scale Wayland reports for `monitor_id`, 1 when it reports none.

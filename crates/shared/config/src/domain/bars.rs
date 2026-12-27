@@ -9,6 +9,7 @@ use super::bar_types::BarName;
 pub struct BarsConfig {
     bars: BTreeMap<BarName, BarConfig>,
     running: BarConfig,
+    deprecated: Vec<BarName>,
 }
 
 impl Default for BarsConfig {
@@ -17,6 +18,7 @@ impl Default for BarsConfig {
         Self {
             bars: BTreeMap::from([(main.name().clone(), main.clone())]),
             running: main,
+            deprecated: Vec::new(),
         }
     }
 }
@@ -38,7 +40,24 @@ impl BarsConfig {
             .min_by_key(|bar| bar.order())
             .cloned()
             .unwrap_or_default();
-        Self { bars, running }
+        Self {
+            bars,
+            running,
+            deprecated: Vec::new(),
+        }
+    }
+
+    /// These surfaces with `names` as the ones written as `[bar.<name>]`, which is deprecated.
+    #[must_use]
+    pub fn with_deprecated(mut self, names: Vec<BarName>) -> Self {
+        self.deprecated = names;
+        self
+    }
+
+    /// The names written as `[bar.<name>]`, sorted.
+    #[must_use]
+    pub fn deprecated(&self) -> &[BarName] {
+        &self.deprecated
     }
 
     /// The bar called `name`.

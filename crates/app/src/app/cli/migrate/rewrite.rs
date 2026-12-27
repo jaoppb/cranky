@@ -30,7 +30,7 @@ impl Migration {
 /// # Errors
 ///
 /// Returns [`MigrateError::NotToml`] for text that is not TOML, [`MigrateError::RootWithBars`] for
-/// a file with `[root]` and `[bar.*]`, [`MigrateError::NotATable`] for a `[root]` that is not a
+/// a file with `[root]` and `[bar.*]` or `[surface.*]`, [`MigrateError::NotATable`] for a `[root]` that is not a
 /// table, and [`MigrateError::PaintAndEmbed`] for a popup table with both `paint` and `embed`.
 pub(super) fn rewrite(text: &str) -> Result<Option<Migration>, MigrateError> {
     let mut document = text
@@ -53,7 +53,7 @@ fn migrate_root(document: &mut DocumentMut, notes: &mut Vec<String>) -> Result<b
     let Some(root) = document.remove("root") else {
         return Ok(false);
     };
-    if document.contains_key("bar") {
+    if document.contains_key("bar") || document.contains_key("surface") {
         return Err(MigrateError::RootWithBars);
     }
     let main = bar_main(root, notes)?;

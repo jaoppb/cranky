@@ -155,14 +155,14 @@ fn test_a_bar_moved_to_another_edge_renders_and_styles_accordingly() {
     let before = harness.render();
     harness.move_to(Edge::Left);
     let after = harness.render();
-    assert_eq!(before.contexts[0].1.edge(), Edge::Top);
+    assert_eq!(before.contexts[0].1.edge(), Some(Edge::Top));
     assert!(
         before
             .pseudo_classes
             .iter()
             .all(|classes| classes.contains(&PseudoClass::Horizontal))
     );
-    assert_eq!(after.contexts[0].1.edge(), Edge::Left);
+    assert_eq!(after.contexts[0].1.edge(), Some(Edge::Left));
     assert_ne!(after.pseudo_classes.len(), 0, "the move restyled nothing");
     assert!(after.pseudo_classes.iter().all(|classes| {
         classes.contains(&PseudoClass::Edge(Edge::Left)) && classes.contains(&PseudoClass::Vertical)
@@ -231,7 +231,10 @@ fn test_a_focus_rule_applies_while_the_monitor_loses_the_focus_and_lifts_when_it
     harness.focus("DP-1");
     let back = harness.render().contexts[0].1.edge();
 
-    assert_eq!((before, away, back), (Edge::Top, Edge::Left, Edge::Top));
+    assert_eq!(
+        (before, away, back),
+        (Some(Edge::Top), Some(Edge::Left), Some(Edge::Top))
+    );
 }
 
 /// Records whether a `bar` rule matched each element it resolves.

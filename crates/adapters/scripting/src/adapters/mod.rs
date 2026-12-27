@@ -5,6 +5,8 @@ mod audio_parity_tests;
 #[cfg(test)]
 mod audio_sys_parity_tests;
 #[cfg(test)]
+mod bar_global_parity_tests;
+#[cfg(test)]
 mod bound_call_parity_tests;
 #[cfg(test)]
 mod brightness_parity_tests;
