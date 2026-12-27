@@ -5,8 +5,7 @@
 use super::bar_fade::AlphaSource;
 use super::bar_transition::OPAQUE;
 use super::floating_anchor::ChildPlacement;
-use super::input_region::set_empty_input_region;
-use super::state::WaylandState;
+use super::input_region::BarInput;
 use super::types::ModuleSurface;
 use crate::blend::Area;
 use crate::composite::{CompositeLayers, Hit, hit};
@@ -15,8 +14,6 @@ use cranky_primitives::ModuleId;
 use cranky_primitives::geometry::Position;
 use cranky_primitives::render::ModuleFrame;
 use std::collections::HashMap;
-use wayland_client::QueueHandle;
-use wayland_client::protocol::wl_compositor::WlCompositor;
 use wayland_client::protocol::wl_surface::WlSurface;
 
 /// The modules on their own subsurfaces, and the last frame each submitted, so the other form can
@@ -198,20 +195,29 @@ impl Children {
     }
 
     /// Takes the pointer input from every subsurface, as a hide starts.
-    pub(super) fn release_input(
-        &self,
-        compositor: &WlCompositor,
-        queue_handle: &QueueHandle<WaylandState>,
-    ) {
-        for surface in self.surfaces() {
-            set_empty_input_region(compositor, surface, queue_handle);
+    pub(super) fn release_input(&mut self, input: &BarInput) {
+        for child in self
+            .subsurfaces_mut()
+            .into_iter()
+            .flat_map(HashMap::values_mut)
+        {
+            input.release((&child.surface, &mut child.input_sent));
         }
     }
 
-    /// Gives the pointer input back to every subsurface, as a show starts.
-    pub(super) fn restore_input(&self) {
-        for surface in self.surfaces() {
-            surface.set_input_region(None);
+    /// Tells every subsurface where its module's last frame takes the pointer at `scale`;
+    /// composited children are part of the surface that holds them.
+    pub(super) fn follow_input(&mut self, input: &BarInput, scale: i32) {
+        let Self::Subsurface(set) = self else {
+            return;
+        };
+        let frames = &set.frames;
+        let painted = set
+            .surfaces
+            .iter_mut()
+            .filter_map(|(module_id, child)| Some((child, frames.get(module_id)?)));
+        for (child, frame) in painted {
+            child.follow_input(input, (frame.buffer(), scale));
         }
     }
 

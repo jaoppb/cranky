@@ -10,6 +10,7 @@ use super::bar_geometry::{BarGeometry, ExclusiveEdge, physical_size};
 use super::bar_resize::ResizeBudget;
 use super::bar_sizing::BarSizing;
 use super::focus::monitor_focus;
+use super::input_region::BarInput;
 use super::state::{WaylandState, allocate_buffer, bound_global};
 use super::types::{ConfigureGate, Resume, WaylandBar, WaylandOutputInfo};
 use crate::adapters::shm::ShmSource;
@@ -209,7 +210,7 @@ impl BarGlobals<'_> {
             layer: spec.bar.layer(),
             skipped_rules: Vec::new(),
             scale: spec.scale,
-            canvas: BarCanvas::new(spec.bar.paint()),
+            canvas: self.canvas_of(spec, queue_handle),
             configure: ConfigureGate::Pending,
             visibility: spec.visibility,
             held: HashMap::new(),
@@ -220,6 +221,13 @@ impl BarGlobals<'_> {
             backdrop,
             fade: BarFade::default(),
         })
+    }
+
+    /// An empty canvas holding its modules and taking the pointer as `spec`'s bar says.
+    fn canvas_of(&self, spec: &BarSpec, queue_handle: &QueueHandle<WaylandState>) -> BarCanvas {
+        let compositor = self.compositor.clone();
+        let input = BarInput::new(spec.bar.input(), compositor, queue_handle.clone());
+        BarCanvas::new(spec.bar.paint(), input)
     }
 
     /// The backdrop `spec`'s bar gets, whether or not it lists `click_outside` now, so a later

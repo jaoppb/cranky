@@ -1,6 +1,7 @@
 //! The fixture's module subsurfaces.
 
 use super::Fake;
+use crate::adapters::wayland::input_region::InputShape;
 use crate::adapters::wayland::types::ModuleSurface;
 use cranky_primitives::geometry::Size;
 use wayland_client::protocol::wl_surface::WlSurface;
@@ -20,6 +21,7 @@ impl Fake {
             x: 0,
             y: 0,
             alpha: None,
+            input_sent: InputShape::default(),
         }
     }
 }
