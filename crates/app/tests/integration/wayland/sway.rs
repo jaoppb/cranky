@@ -50,9 +50,16 @@ async fn workspace_rect(field: &str) -> Outcome<i64> {
 }
 
 /// Sets the scale of `output`, which sway announces to every client.
-pub(crate) async fn set_scale(output: &str, scale: u8) -> Outcome {
+pub(crate) async fn set_scale(output: &str, scale: impl std::fmt::Display + Send) -> Outcome {
     let scale = scale.to_string();
     output_of("swaymsg", &["output", output, "scale", &scale])
+        .await
+        .map(|_| ())
+}
+
+/// Turns `output` by `transform`, as sway names it (`normal`, `90`, ...).
+pub(crate) async fn set_transform(output: &str, transform: &str) -> Outcome {
+    output_of("swaymsg", &["output", output, "transform", transform])
         .await
         .map(|_| ())
 }

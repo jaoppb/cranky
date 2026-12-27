@@ -31,6 +31,7 @@ pub(crate) fn cases() -> Vec<Case> {
         case!(wayland::runs_two_bars_on_one_output),
         case!(wayland::follows_an_output_plugged_in_and_out),
         case!(wayland::keeps_reading_the_socket_across_many_wakes),
+        case!(wayland::tells_the_logical_size_of_a_scaled_and_rotated_output),
     ]
 }
 
@@ -103,7 +104,7 @@ async fn keeps_reading_the_socket_across_many_wakes() -> Outcome {
     bar.until_configured().await?;
     for round in 1..=ROUNDS {
         // Ends on scale 1, so the last screenshot is in output pixels.
-        let scale = if round % 2 == 0 { 1 } else { 2 };
+        let scale: u8 = if round % 2 == 0 { 1 } else { 2 };
         let colour = if round % 2 == 0 { GREEN } else { RED };
         sway::set_scale(bar::OUTPUT, scale).await?;
         let expected = Some(Scale::new(f32::from(scale)));
@@ -119,6 +120,35 @@ async fn keeps_reading_the_socket_across_many_wakes() -> Outcome {
     )?;
     bar.paint(BLUE)?;
     bar.until_on_screen(BLUE).await
+}
+
+/// The size scripts get is the logical one: the mode turned as the output is and divided by its
+/// scale, a fraction included.
+async fn tells_the_logical_size_of_a_scaled_and_rotated_output() -> Outcome {
+    let mut bar = Bar::connect()?;
+    bar.until_configured().await?;
+    let outcome = sizes_while_scaled_and_rotated(&mut bar).await;
+    // The sway is shared: the next case must find the output as it was.
+    sway::set_transform(bar::OUTPUT, "normal").await?;
+    sway::set_scale(bar::OUTPUT, 1).await?;
+    outcome
+}
+
+async fn sizes_while_scaled_and_rotated(bar: &mut Bar) -> Outcome {
+    let steps = [
+        ("normal", "2", Size::new(640, 360)),
+        ("90", "2", Size::new(360, 640)),
+        ("270", "1", Size::new(720, 1280)),
+        ("180", "1.5", Size::new(853, 480)),
+    ];
+    for (transform, scale, expected) in steps {
+        sway::set_transform(bar::OUTPUT, transform).await?;
+        sway::set_scale(bar::OUTPUT, scale).await?;
+        let what = format!("{expected:?} at transform {transform} and scale {scale}");
+        bar.drive_until(&what, |bar| bar.size() == Some(expected))
+            .await?;
+    }
+    Ok(())
 }
 
 /// The bars of `runs_two_bars_on_one_output`: `main` on top, `side` on the left, opened second.
