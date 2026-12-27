@@ -124,11 +124,23 @@ impl DerefMut for OutputList {
 }
 
 /// An output's size, from what the compositor reports: its logical size when
-/// `zxdg_output_v1` gives one, else its current mode divided by its scale.
+/// `zxdg_output_v1` gives one, else its current mode, turned as the output is, divided by its
+/// scale.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct OutputExtent {
     logical: Option<Size>,
     mode: Option<Size>,
+    axes: ModeAxes,
+}
+
+/// How an output's transform lays its mode's axes onto the logical ones.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ModeAxes {
+    /// The mode's width is the output's width: not turned, or turned 180 degrees.
+    #[default]
+    AsIs,
+    /// The mode's width is the output's height: turned 90 or 270 degrees, flipped or not.
+    Swapped,
 }
 
 impl OutputExtent {
@@ -142,11 +154,26 @@ impl OutputExtent {
         self.mode = Some(size);
     }
 
-    /// The output's size in logical pixels at `scale`: the reported logical size, else the mode
-    /// divided by the scale and rounded; `None` while the compositor has said neither.
+    /// Records how the output's transform lays the mode's axes, which a reported logical size
+    /// already accounts for.
+    pub(crate) const fn set_axes(&mut self, axes: ModeAxes) {
+        self.axes = axes;
+    }
+
+    /// The current mode as the output is turned, in physical pixels.
+    fn turned_mode(&self) -> Option<Size> {
+        let mode = self.mode?;
+        Some(match self.axes {
+            ModeAxes::AsIs => mode,
+            ModeAxes::Swapped => Size::new(mode.height(), mode.width()),
+        })
+    }
+
+    /// The output's size in logical pixels at `scale`: the reported logical size, else the mode,
+    /// its sides swapped on a quarter turn, divided by the scale and rounded; `None` while the compositor has said neither.
     pub(crate) fn size(&self, scale: i32) -> Option<Size> {
         self.logical.or_else(|| {
-            let mode = self.mode?;
+            let mode = self.turned_mode()?;
             let divisor = u32::try_from(scale).ok().filter(|divisor| *divisor > 0)?;
             let half = divisor.checked_div(2)?;
             let width = mode.width().saturating_add(half).checked_div(divisor)?;
@@ -274,6 +301,17 @@ mod tests {
         extent.set_mode(Size::new(3840, 2160));
         extent.set_logical(Size::new(2560, 1440));
         assert_eq!(extent.size(2), Some(Size::new(2560, 1440)));
+    }
+
+    /// A quarter turn swaps the sides of the mode, and leaves a reported logical size alone.
+    #[test]
+    fn a_quarter_turn_swaps_the_sides_of_the_mode() {
+        let mut extent = OutputExtent::default();
+        extent.set_mode(Size::new(3840, 2160));
+        extent.set_axes(ModeAxes::Swapped);
+        assert_eq!(extent.size(2), Some(Size::new(1080, 1920)));
+        extent.set_logical(Size::new(800, 600));
+        assert_eq!(extent.size(2), Some(Size::new(800, 600)));
     }
 
     /// Without a logical size the mode is divided by the scale, rounding to the nearest pixel.

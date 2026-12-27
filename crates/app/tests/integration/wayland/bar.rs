@@ -131,6 +131,15 @@ impl Bar {
             .copied()
     }
 
+    /// The logical size the adapter published for the output, once it knows it.
+    pub(crate) fn size(&self) -> Option<Size> {
+        self.hub
+            .monitor_sizes_rx()
+            .borrow()
+            .get(&MonitorId::new(OUTPUT))
+            .copied()
+    }
+
     /// Turns the loop through one round trip with sway, so what was painted has been committed
     /// and mapped by the time it returns.
     pub(crate) async fn settle(&mut self) -> Outcome {

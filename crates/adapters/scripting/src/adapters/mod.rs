@@ -22,6 +22,8 @@ mod hyprland_parity_tests;
 mod library_parity_tests;
 pub mod lua;
 #[cfg(test)]
+mod monitor_size_parity_tests;
+#[cfg(test)]
 mod mpris_parity_tests;
 #[cfg(test)]
 mod mpris_sys_parity_tests;

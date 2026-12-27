@@ -110,6 +110,13 @@ impl AnyModulePort for LuaModule {
         }
     }
 
+    fn sync_monitors(&mut self, hub: &SignalHub) {
+        let synced = LuaStateSynchronizer::sync_monitors(&self.locked_state(), hub);
+        if let Err(error) = synced {
+            log_monitors_failed(&error);
+        }
+    }
+
     fn try_render(&self, ctx: &RenderContext<'_>) -> Result<VNode, ScriptError> {
         let monitor = ctx.monitor();
         let start = Instant::now();
@@ -287,6 +294,13 @@ fn call_render(lua: &Lua, monitor: &MonitorId) -> mlua::Result<mlua::Result<mlua
             .call::<mlua::Value>(lua_monitor)
             .map(|val| value_to_vnode(lua, val))
     })
+}
+
+/// Logs that the monitors could not be published to the script, with `error`.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_monitors_failed(error: &mlua::Error) {
+    tracing::error!("Failed to publish the monitors to Lua: {error}");
 }
 
 /// The monitor the last refresh listed with the id `monitor`, or one built from the id when it

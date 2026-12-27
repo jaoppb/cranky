@@ -1,3 +1,4 @@
+use super::monitor_sizes::Redraw;
 use super::runner::EventLoop;
 use crate::domain::{LayoutContext, RenderOutcome};
 use crate::ports::{BarView, LayoutEventSender};
@@ -43,6 +44,18 @@ impl<
         &mut self,
         layout_engines: &mut HashMap<MonitorId, E>,
     ) {
+        self.redraw(layout_engines, &Redraw::All);
+    }
+
+    /// Renders the module again on the monitors `redraw` names, of those it covers.
+    pub(super) fn redraw<E: LayoutEnginePort + Default>(
+        &mut self,
+        layout_engines: &mut HashMap<MonitorId, E>,
+        redraw: &Redraw,
+    ) {
+        if matches!(redraw, Redraw::Nothing) {
+            return;
+        }
         let started = Instant::now();
         let layouts: HashMap<MonitorId, ChildBounds> = self.ctx.rxs_mut().0.borrow().clone();
         let monitors = self.discover_monitors(&layouts);
@@ -54,7 +67,10 @@ impl<
             child_errors: &child_errors,
             layout_engines,
         };
-        for monitor_id in monitors {
+        for monitor_id in monitors
+            .into_iter()
+            .filter(|monitor| redraw.covers(monitor))
+        {
             self.render_and_dispatch(&mut pass, &monitor_id);
         }
         self.refresh_cursor();

@@ -17,7 +17,7 @@ use crate::state::notifications::{NotificationRequest, NotificationsState};
 use crate::state::systray::SystrayState;
 use cranky_config::domain::Config;
 use cranky_dbus::domain::DBusState;
-use cranky_primitives::geometry::Scale;
+use cranky_primitives::geometry::{Scale, Size};
 use cranky_primitives::{ChildSizesMap, ModuleId, ModuleSite, MonitorId};
 
 use super::bar_state::{BarStatesMap, SurfaceSizesMap};
@@ -28,6 +28,7 @@ use super::requests::{AudioRequestLender, RequestLender, Requests};
 
 pub(crate) type ModuleSizesMap = HashMap<MonitorId, ChildSizesMap>;
 pub(crate) type MonitorScalesMap = HashMap<MonitorId, Scale>;
+pub(crate) type MonitorSizesMap = HashMap<MonitorId, Size>;
 /// Terminal lazy-spawn failures, keyed by embedding site — module-not-found,
 /// `init()` failure, or a cycle.
 ///
@@ -62,9 +63,13 @@ pub struct SignalHub {
         watch::Sender<ModuleSizesMap>,
         watch::Receiver<ModuleSizesMap>,
     ),
-    monitor_scales: (
+    pub(super) monitor_scales: (
         watch::Sender<MonitorScalesMap>,
         watch::Receiver<MonitorScalesMap>,
+    ),
+    pub(super) monitor_sizes: (
+        watch::Sender<MonitorSizesMap>,
+        watch::Receiver<MonitorSizesMap>,
     ),
     module_errors: (
         watch::Sender<ModuleErrorsMap>,
@@ -103,6 +108,7 @@ impl SignalHub {
             // What module actors and the Wayland side report to each other, per monitor and site.
             module_sizes: watch::channel(HashMap::new()),
             monitor_scales: watch::channel(HashMap::new()),
+            monitor_sizes: watch::channel(HashMap::new()),
             module_errors: watch::channel(HashMap::new()),
             // What the bars are doing, per bar and output; empty until the app seeds it.
             bars: watch::channel(HashMap::new()),
@@ -120,18 +126,6 @@ impl SignalHub {
     #[must_use]
     pub fn module_errors_rx(&self) -> watch::Receiver<ModuleErrorsMap> {
         self.module_errors.1.clone()
-    }
-
-    /// A sender that replaces the scale of each monitor.
-    #[must_use]
-    pub fn monitor_scales_tx(&self) -> watch::Sender<MonitorScalesMap> {
-        self.monitor_scales.0.clone()
-    }
-
-    /// A receiver for the scale of every monitor Wayland has announced; its keys are the monitors surfaces can be created on.
-    #[must_use]
-    pub fn monitor_scales_rx(&self) -> watch::Receiver<MonitorScalesMap> {
-        self.monitor_scales.1.clone()
     }
 
     /// A sender that replaces the sizes the modules reported.
