@@ -10,6 +10,7 @@ use cranky_events::state::audio::{
 };
 use cranky_events::state::brightness::{BrightnessChange, BrightnessState, MonitorBrightness};
 use cranky_events::state::mpris::{MprisState, PlayerName, PlayerState};
+use cranky_events::state::notifications::{NotificationsState, Service};
 use cranky_module_runtime::ports::{AnyModulePort, ScriptArgs, ScriptCtx};
 use cranky_primitives::{DynamicValue, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::{ScriptCall, UiAction, VNode, VNodeKind};
@@ -17,24 +18,28 @@ use std::collections::{BTreeMap, HashMap};
 
 const ENGINES: [&str; 2] = ["lua", "rhai"];
 
-/// Which of the sources a hub holds: a player, a sink of this volume and mute, a backlight.
+/// Which of the sources a hub holds: a player, a sink of this volume and mute, a backlight, a
+/// notification service that receives.
 #[derive(Clone, Copy)]
 struct Sources {
     player: Option<()>,
     sink: Option<(u32, Mute)>,
     backlight: Option<u8>,
+    service: Option<()>,
 }
 
 const NOTHING: Sources = Sources {
     player: None,
     sink: None,
     backlight: None,
+    service: None,
 };
 
 const EVERYTHING: Sources = Sources {
     player: Some(()),
     sink: Some((50, Mute::Unmuted)),
     backlight: Some(40),
+    service: Some(()),
 };
 
 fn hub_with(sources: Sources) -> SignalHub {
@@ -54,6 +59,10 @@ fn hub_with(sources: Sources) -> SignalHub {
         let monitor = MonitorBrightness::new(percent, "bl".to_string());
         let map = BTreeMap::from([("DP-1".to_string(), monitor)]);
         hub.brightness_tx().send(BrightnessState::new(map)).unwrap();
+    }
+    if sources.service.is_some() {
+        let state = NotificationsState::new(Service::Available, Vec::new());
+        hub.notifications_tx().send(state).unwrap();
     }
     hub
 }
@@ -194,7 +203,8 @@ fn test_the_default_sections_show_in_order_when_every_source_is_there() {
                 "mpris_card",
                 "volume",
                 "brightness",
-                "metrics_card"
+                "metrics_card",
+                "notifications_list"
             ],
             "{engine}"
         );
@@ -204,11 +214,19 @@ fn test_the_default_sections_show_in_order_when_every_source_is_there() {
 #[test]
 fn test_sections_show_in_the_order_the_option_lists_them() {
     for engine in ENGINES {
-        let options = listed(&["calendar", "brightness", "volume", "system", "media"]);
+        let options = listed(&[
+            "notifications",
+            "calendar",
+            "brightness",
+            "volume",
+            "system",
+            "media",
+        ]);
         let tree = render(engine, options, EVERYTHING);
         assert_eq!(
             shown(&tree),
             [
+                "notifications_list",
                 "calendar",
                 "brightness",
                 "volume",
@@ -221,7 +239,7 @@ fn test_sections_show_in_the_order_the_option_lists_them() {
 }
 
 /// Each section that can hide, with every source but its own.
-const WITHOUT_ITS_SOURCE: [(&str, Sources); 3] = [
+const WITHOUT_ITS_SOURCE: [(&str, Sources); 4] = [
     (
         "media",
         Sources {
@@ -240,6 +258,13 @@ const WITHOUT_ITS_SOURCE: [(&str, Sources); 3] = [
         "brightness",
         Sources {
             backlight: None,
+            ..EVERYTHING
+        },
+    ),
+    (
+        "notifications",
+        Sources {
+            service: None,
             ..EVERYTHING
         },
     ),
@@ -294,9 +319,10 @@ fn test_the_brightness_section_is_per_monitor() {
 
 #[test]
 fn test_only_the_signals_of_listed_sections_are_subscribed() {
-    let cases: [(&[&str], &[SignalKind]); 3] = [
+    let cases: [(&[&str], &[SignalKind]); 4] = [
         (&["system", "calendar"], &[]),
         (&["volume"], &[SignalKind::Audio]),
+        (&["notifications"], &[SignalKind::Notifications]),
         (
             &["brightness", "media"],
             &[SignalKind::Brightness, SignalKind::Mpris],
@@ -325,12 +351,12 @@ fn warned(engine: &str, options: &ModuleOptions) -> (Vec<String>, String) {
 #[test]
 fn test_bad_sections_values_warn_once_and_recover() {
     let repeated = sections(&[text("calendar"), text("calendar")]);
-    let unknown = sections(&[text("notifications"), text("calendar")]);
+    let unknown = sections(&[text("toasts"), text("calendar")]);
     let not_text = sections(&[DynamicValue::Bool(true), text("calendar")]);
     for engine in ENGINES {
         for (options, warning) in [
             (&repeated, "repeated section calendar"),
-            (&unknown, "unknown section notifications"),
+            (&unknown, "unknown section toasts"),
             (&not_text, "unknown section true"),
         ] {
             let (names, logs) = warned(engine, options);
@@ -339,7 +365,7 @@ fn test_bad_sections_values_warn_once_and_recover() {
         }
         let options = ModuleOptions::new(HashMap::from([("sections".to_string(), text("media"))]));
         let (names, logs) = warned(engine, &options);
-        assert_eq!(names.len(), 5, "{engine}");
+        assert_eq!(names.len(), 6, "{engine}");
         assert_eq!(logs.matches("is not a list").count(), 1, "{engine}: {logs}");
     }
 }
@@ -364,13 +390,17 @@ fn test_each_embed_is_named_and_the_calendar_is_full_size() {
                 "{engine} {name}"
             );
             let size = options.get("size").and_then(DynamicValue::as_str);
+            assert!(
+                options.get("host").is_none() && options.get("time_format").is_none(),
+                "{engine} {name}: the list is on a surface and keeps its own time format"
+            );
             assert_eq!(
                 size,
                 (name == "calendar").then_some("full"),
                 "{engine} {name}"
             );
         }
-        assert_eq!(found.len(), 3, "{engine}");
+        assert_eq!(found.len(), 4, "{engine}");
     }
 }
 
@@ -468,5 +498,52 @@ fn test_the_brightness_row_sets_the_monitor_it_is_on() {
             [("DP-1".to_string(), BrightnessChange::Set(70))],
             "{engine}"
         );
+    }
+}
+
+/// The `limit` the panel hands its list under `options`, and what was logged.
+fn list_limit(engine: &str, options: &ModuleOptions) -> (Option<f64>, String) {
+    let mut found = Vec::new();
+    let logs = cranky_test_utils::capture_logs(|| {
+        found = embeds(&render(engine, options.clone(), EVERYTHING));
+    });
+    let limit = found
+        .iter()
+        .find(|(name, ..)| name == "notifications_list")
+        .and_then(|(.., options)| match options.get("limit") {
+            Some(DynamicValue::Number(limit)) => Some(*limit),
+            _ => None,
+        });
+    (limit, logs)
+}
+
+fn limited(value: DynamicValue) -> ModuleOptions {
+    ModuleOptions::new(HashMap::from([("notifications_limit".to_string(), value)]))
+}
+
+#[test]
+fn test_the_list_shows_three_entries_or_what_notifications_limit_says() {
+    for engine in ENGINES {
+        let (limit, logs) = list_limit(engine, &ModuleOptions::default());
+        assert_eq!(limit, Some(3.0), "{engine}");
+        assert!(!logs.contains("notifications_limit"), "{engine}: {logs}");
+        let (limit, _) = list_limit(engine, &limited(DynamicValue::Number(7.0)));
+        assert_eq!(limit, Some(7.0), "{engine}");
+    }
+}
+
+#[test]
+fn test_a_bad_notifications_limit_warns_once_and_keeps_three() {
+    for engine in ENGINES {
+        for bad in [
+            DynamicValue::Number(0.0),
+            DynamicValue::Number(2.5),
+            text("all"),
+        ] {
+            let (limit, logs) = list_limit(engine, &limited(bad.clone()));
+            assert_eq!(limit, Some(3.0), "{engine} {bad:?}");
+            let warnings = logs.matches("option notifications_limit").count();
+            assert_eq!(warnings, 1, "{engine} {bad:?}: {logs}");
+        }
     }
 }

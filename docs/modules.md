@@ -18,7 +18,7 @@ Every script defines the four functions the runtime calls, `init()`, `metadata()
 | `mpris_popup` | `player`: the bus name it shows; set by `mpris`, not by you | `mpris` | `seek_to`, `volume_to` |
 | `mpris_card` | none | `mpris`, `bars` | `seek_to`, `cycle_prev`, `cycle_next` |
 | `battery` | `low` (`20`) and `critical` (`10`): percentages from 0 to 100 with `critical <= low`, checked at `init` (a bad one keeps its default and logs a warning); `show_percentage` (`true`) | `battery` | `toggle_popup`, `on_popup_dismiss` |
-| `quick_actions` | `sections`: list of `"calendar"`, `"media"`, `"volume"`, `"brightness"`, `"system"` (all five, in this order), checked at `init` (see "Quick-actions panel" in [`bars.md`](bars.md)) | `mpris`, `audio`, `brightness`, for the sections listed | `mute_clicked`, `volume_changed`, `brightness_changed` |
+| `quick_actions` | `sections`: list of `"calendar"`, `"media"`, `"volume"`, `"brightness"`, `"system"`, `"notifications"` (all six, in this order); `notifications_limit` (3): the entries of the notifications section; both checked at `init` (see "Quick-actions panel" in [`bars.md`](bars.md)) | `mpris`, `audio`, `brightness`, `notifications`, for the sections listed | `mute_clicked`, `volume_changed`, `brightness_changed` |
 | `notification_toasts` | `limit` (5): the toasts shown at once; `follow` (`"arrival"`): `"arrival"`, `"stay"` or `"focus"`, when the stack moves to the focused output; `time_format`: how each time is written (see "Notification times"); checked at `init` (see "Notification toasts" in [`bars.md`](bars.md)) | `notifications`, `surfaces`, `hyprland`, `time` | none |
 | `notifications` | none | `notifications` | `toggle_popup` |
 | `notifications_list` | `limit` (5): the entries shown at once; `time_format` (see "Notification times"); `host`: set by `notifications`, not by you | `notifications`, `time`, `surfaces` outside the popup | none |
@@ -30,7 +30,7 @@ Every script defines the four functions the runtime calls, `init()`, `metadata()
 
 `notifications` is the bar item: a bell, the unread count beside it (under it in a vertical bar), with `!` before it when an unread one is critical, and a crossed bell while do not disturb is on. A left click opens the list in a popup, a right click toggles do not disturb. While the popup is open everything counts as read.
 
-`notifications_list` is that list, a module of its own that any surface can place: `NOTIFICATIONS` with `DND` and `CLEAR`, then the newest `limit` entries and `+N more` for the rest. The `✕` of an entry, or a right click on it, dismisses it. A list on a surface marks entries read while that surface shows.
+`notifications_list` is that list, a module of its own that any surface can place: one card, `NOTIFICATIONS` with `DND` and `CLEAR` over one row for each of the newest `limit` entries and `+N more` for the rest. The `✕` of an entry, or a right click on it, dismisses it. A list on a surface marks entries read while that surface shows.
 
 Both, and `notification_toasts`, draw nothing while Cranky is not receiving notifications: when `[notifications] enabled` is not `true`, or while another daemon has the name. To hand it over to Cranky, set `enabled = true` and stop the other daemon (`systemctl --user disable --now dunst`, `mako` or `swaync`, or remove it from your compositor's startup); Cranky takes the name over as soon as it is free.
 
@@ -64,7 +64,7 @@ On the command line the remark is a line of its own on stderr, written only when
 ## Notes
 
 - **`calendar`**: `week_numbers = true` adds a column of ISO 8601 week numbers, each the week of its row's Thursday, whatever `first_day_of_week` is. The calendar is a card whose heading band holds the month, which goes back to today on a click, and the chips that page it. `size = "full"` adds a `today` chip for a panel. String values ignore case. `[modules.calendar]` applies to every embed of the calendar, the clock popup's included.
-- **`quick_actions`**: the root of a drawer bar, not a bar entry. It draws its own volume and brightness rows (`VOLUME` and `BRIGHTNESS` cards, the value without `%` and `off` while muted) and embeds `mpris_card`, `metrics_card` and `calendar` (`size = "full"`, whatever `[modules.calendar]` says), each as the instance `quick_actions`. `brightness_changed` takes the monitor's name after `ctx`.
+- **`quick_actions`**: the root of a drawer bar, not a bar entry. It draws its own volume and brightness rows (`VOLUME` and `BRIGHTNESS` cards, the value without `%` and `off` while muted) and embeds `mpris_card`, `metrics_card`, `calendar` (`size = "full"`, whatever `[modules.calendar]` says) and `notifications_list` (`limit` from `notifications_limit`, whatever `[modules.notifications_list]` says), each as the instance `quick_actions`. `brightness_changed` takes the monitor's name after `ctx`.
 - **`workspace`**: a horizontal bar shows each workspace's name; a vertical one its first character, or the whole number of a numbered one.
 - **`systray`**: a vertical bar hides the titles; with `show_icons = false` it shows each title's first character. With no item it shows `–`, or the first character of an `empty_label` of your own.
 - **`drawer_toggle`**: painted pressed while its bar shows on the output of the button.

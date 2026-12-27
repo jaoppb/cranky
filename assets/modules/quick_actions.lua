@@ -1,19 +1,24 @@
 -- The quick-actions panel, the root of a drawer: a column of the sections the `sections`
 -- option lists. A section whose source is missing (no player, no audio output, no backlight on
--- this output) is left out of the tree.
+-- this output, Cranky not receiving notifications) is left out of the tree.
 local icons = require("icons")
 local sliders = require("sliders")
 local parts = require("parts")
-local DEFAULT_SECTIONS = { "calendar", "media", "volume", "brightness", "system" }
+local option_text = require("options")
+local DEFAULT_SECTIONS = { "calendar", "media", "volume", "brightness", "system", "notifications" }
 -- The signal each section that can hide needs; the others show always.
-local SECTION_SIGNALS = { media = "mpris", volume = "audio", brightness = "brightness" }
+local SECTION_SIGNALS = { media = "mpris", volume = "audio", brightness = "brightness", notifications = "notifications" }
 -- Names the embeds, so their call options hold whatever the surface configures for these modules.
 local INSTANCE = "quick_actions"
+-- The entries the notifications section shows: fewer than the list's own, the panel being tall.
+local DEFAULT_NOTIFICATIONS = 3
 
 local sections = DEFAULT_SECTIONS
 local players = {}
 local audio = nil
 local brightness = {}
+local notifications = {}
+local notifications_limit = DEFAULT_NOTIFICATIONS
 
 local function warn(message)
 	sys.log.warn("quick_actions: " .. message)
@@ -55,9 +60,21 @@ local function parse_sections(value)
 	return parsed
 end
 
+local function parse_limit(value)
+	if type(value) == "number" and value >= 1 and value % 1 == 0 then
+		return math.floor(value)
+	end
+	if value ~= nil then
+		local expected = "a whole number from 1"
+		sys.log.warn(option_text.rejected("quick_actions", "notifications_limit", value, expected, DEFAULT_NOTIFICATIONS))
+	end
+	return DEFAULT_NOTIFICATIONS
+end
+
 function init()
 	local options = config.module or config.options or {}
 	sections = parse_sections(options.sections)
+	notifications_limit = parse_limit(options.notifications_limit)
 end
 
 function metadata()
@@ -75,6 +92,7 @@ function refresh()
 	players = signals.mpris and signals.mpris.players or {}
 	audio = signals.audio
 	brightness = signals.brightness or {}
+	notifications = signals.notifications or {}
 end
 
 function mute_clicked()
@@ -140,6 +158,14 @@ end
 
 function builders.calendar()
 	return card("section", { embed("calendar", { size = "full" }) })
+end
+
+-- No card around it: the list draws its own band and cards, as in the popup of `notifications`.
+function builders.notifications()
+	if not notifications.available then
+		return nil
+	end
+	return embed("notifications_list", { limit = notifications_limit })
 end
 
 function render(monitor)
