@@ -68,6 +68,9 @@ impl<
             ControlCommand::ModuleStats(name) => {
                 let _ = reply.send(self.module_stats(name.as_deref()));
             }
+            // The control thread orders these of the notification service itself; one that got
+            // here is dropped, which tells the client.
+            ControlCommand::Notifications(_) => {}
             ControlCommand::Surface(verb, selector) | ControlCommand::Bar(verb, selector) => {
                 let planned = self.plan_bars(*verb, selector);
                 answer(reply, &planned);
@@ -173,7 +176,8 @@ impl<
             ControlCommand::ModuleInstances
             | ControlCommand::ModuleStats(_)
             | ControlCommand::Surface(..)
-            | ControlCommand::Bar(..) => Ok(Vec::new()),
+            | ControlCommand::Bar(..)
+            | ControlCommand::Notifications(_) => Ok(Vec::new()),
             ControlCommand::ModuleReload(None) => Ok(self.reload_every_module_commands()),
             ControlCommand::ModuleReload(Some(name)) => self.reload_module_commands(name),
             ControlCommand::StyleReload(None) => self.reload_style_commands(BASE_SHEET),

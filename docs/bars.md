@@ -308,6 +308,28 @@ With `enabled = true`, Cranky claims `org.freedesktop.Notifications` on the sess
 
 An app's hints do this: `urgency` sets `urgency`; `transient` closes the entry when its time runs out; `value` is the progress; `x-canonical-private-synchronous` or `x-dunst-stack-tag` names a tag, and a new notification replaces the open one of the same app and tag. Other hints, and icons, are ignored.
 
+**Notifications from the command line.** `cranky notifications` does what `dunstctl` and `makoctl` do, on a running bar:
+
+```sh
+cranky notifications dnd on|off|toggle|status
+cranky notifications dismiss [<id>]
+cranky notifications clear
+cranky notifications list [--json]
+```
+
+- Every `dnd` command prints do not disturb as it now is, `on` or `off`.
+- `dismiss` with no id removes the newest notification showing as a toast, else the newest of the list. `dismiss <id>` removes that one, and exits 1 when no open notification has the id. `clear` removes every one. With an empty list, `dismiss` and `clear` do nothing and exit 0.
+- `list` prints a line per notification, newest first: `ID`, `APP`, `URGENCY` and `SUMMARY`, with `(x3)` for one that was repeated three times. `--json` prints the object `{"available", "dnd", "unread", "items"}`, with the items as `signals.notifications` has them, bodies included. Listing does not mark them as read.
+- While Cranky is not receiving notifications (`enabled` is off, another daemon has the name, or there is no session bus), every command exits 1 and says why. It also exits 1 if the service does not answer within 3 seconds.
+
+In place of `bind = SUPER, N, exec, dunstctl set-paused toggle`:
+
+```conf
+# hyprland.conf
+bind = SUPER, N, exec, cranky notifications dnd toggle
+bind = SUPER SHIFT, N, exec, cranky notifications dismiss
+```
+
 **`signals.surfaces`**: a module that lists `"surfaces"` in `metadata().subscriptions` is woken on every change, whoever made it (the CLI, a script, Escape), and reads `signals.surfaces[<name>][<output>].visible`. `visible` changes when a transition starts.
 
 **CSS pseudo-classes**: any module's stylesheet can match the bar it sits in with `:horizontal`, `:vertical` and `:edge(<edge>)`, next to `:hover` and `:focus`; a surface at the centre matches no `:edge()`:

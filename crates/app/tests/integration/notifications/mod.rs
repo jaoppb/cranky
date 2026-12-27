@@ -2,6 +2,7 @@
 //! process, and the real binary that starts it from its configuration.
 
 pub mod client;
+pub mod command_line;
 pub mod notify_bar;
 pub mod notify_calls;
 pub mod notify_names;
@@ -21,6 +22,7 @@ pub(crate) fn cases() -> Vec<Case> {
     let mut cases = notify_calls::cases();
     cases.extend(notify_names::cases());
     cases.extend(notify_bar::cases());
+    cases.extend(command_line::cases());
     cases
 }
 

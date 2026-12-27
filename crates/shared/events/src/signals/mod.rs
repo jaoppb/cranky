@@ -6,6 +6,7 @@ pub mod hub;
 pub mod hyprland;
 mod kind;
 pub mod monitor_info;
+mod notification_channels;
 mod requests;
 #[cfg(test)]
 pub mod tests;

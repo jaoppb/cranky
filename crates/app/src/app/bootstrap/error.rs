@@ -62,6 +62,11 @@ pub enum BootError {
     /// The running bar does not know the `module stats` command.
     #[error("the running bar is older than this client and has no stats; restart it")]
     OlderBar,
+    /// The running bar does not know the `notifications` commands.
+    #[error(
+        "the running bar is older than this client and has no notification commands; restart it"
+    )]
+    OlderBarWithoutNotifications,
     /// The application failed to load its modules or its loop stopped on an error.
     #[error(transparent)]
     App(#[from] AppError),
@@ -94,6 +99,14 @@ pub(super) fn older_bar(error: BootError) -> BootError {
         {
             BootError::OlderBar
         }
+        other => other,
+    }
+}
+
+/// [`older_bar`] for the `notifications` commands.
+pub(super) fn older_bar_without_notifications(error: BootError) -> BootError {
+    match older_bar(error) {
+        BootError::OlderBar => BootError::OlderBarWithoutNotifications,
         other => other,
     }
 }

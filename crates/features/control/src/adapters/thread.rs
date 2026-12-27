@@ -5,6 +5,7 @@ use super::server::{ControlEndpoint, accept_loop};
 use crate::domain::ControlRequest;
 use crate::messages::ControlEvent;
 use crate::stats::StatsSource;
+use cranky_events::signals::SignalHub;
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use tokio::runtime::Builder;
@@ -21,7 +22,7 @@ pub struct ControlThread {
 
 impl ControlEndpoint {
     /// Serves the socket on a thread of its own with a runtime of its own: `module.stats` is
-    /// answered there from `stats`, every other valid request goes to `requests` and every event
+    /// answered there from `stats` and `notifications.*` by the service of `hub`, every other valid request goes to `requests` and every event
     /// sent on `events` to the clients subscribed to it.
     ///
     /// # Errors
@@ -33,9 +34,11 @@ impl ControlEndpoint {
             mpsc::Sender<ControlRequest>,
             broadcast::Sender<ControlEvent>,
         ),
-        stats: Arc<dyn StatsSource>,
+        (stats, hub): (Arc<dyn StatsSource>, Arc<SignalHub>),
     ) -> std::io::Result<ControlThread> {
-        let channels = Channels::new(requests, events).with_stats(stats);
+        let channels = Channels::new(requests, events)
+            .with_stats(stats)
+            .with_notifications(hub);
         let (stop_tx, stop_rx) = oneshot::channel();
         let thread = std::thread::Builder::new()
             .name("cranky-control".to_owned())
@@ -89,6 +92,7 @@ mod tests {
     use crate::domain::{ControlCommand, Reply};
     use crate::instances::Answer;
     use crate::stats::{ModuleEntry, ModuleState, StatsAnswer};
+    use cranky_config::domain::Config;
     use cranky_env::domain::InstanceName;
     use cranky_test_utils::TestHome;
 
@@ -114,7 +118,10 @@ mod tests {
         let (requests_tx, requests_rx) = mpsc::channel(4);
         let (events_tx, _events_rx) = broadcast::channel(4);
         let thread = endpoint
-            .serve_on_thread((requests_tx, events_tx), Arc::new(Fixed))
+            .serve_on_thread(
+                (requests_tx, events_tx),
+                (Arc::new(Fixed), Arc::new(SignalHub::new(Config::default()))),
+            )
             .unwrap();
         (paths, thread, requests_rx)
     }

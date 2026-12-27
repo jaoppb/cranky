@@ -793,13 +793,16 @@ dependencies = [
 name = "cranky-control"
 version = "0.23.0"
 dependencies = [
+ "cranky-config",
  "cranky-env",
+ "cranky-events",
  "cranky-fs",
  "cranky-test-utils",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
+ "toml 1.2.3+spec-1.1.0",
  "tracing",
 ]
 

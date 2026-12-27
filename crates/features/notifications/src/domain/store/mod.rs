@@ -11,7 +11,7 @@ use super::close::{Close, CloseReason};
 use super::incoming::Incoming;
 use super::moment::Moment;
 use cranky_events::state::notifications::{
-    DoNotDisturb, NotificationRequest, NotificationsState, Service, Urgency,
+    DoNotDisturb, NotificationRequest, NotificationsState, Service, Toast, Urgency,
 };
 use entry::{Entry, Rules, Seen};
 use matching::Match;
@@ -100,6 +100,20 @@ impl Store {
             .drain(..)
             .map(|entry| Close::new(entry.id(), reason))
             .collect()
+    }
+
+    /// The entry a dismissal with no id means: the newest showing as a toast, else the newest.
+    #[must_use]
+    pub fn newest(&self) -> Option<u32> {
+        let mut newest_first = self.entries.iter().rev();
+        let shown = newest_first.find(|entry| entry.toast() == Toast::Shown);
+        shown.or_else(|| self.entries.last()).map(Entry::id)
+    }
+
+    /// Whether toasts are held back.
+    #[must_use]
+    pub const fn dnd(&self) -> DoNotDisturb {
+        self.rules.dnd()
     }
 
     /// Does what `request` asks, and returns what it closed.

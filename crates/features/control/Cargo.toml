@@ -17,6 +17,7 @@ workspace = true
 
 [dependencies]
 cranky-env = { path = "../../shared/env" }
+cranky-events = { path = "../../shared/events" }
 cranky-fs = { path = "../../shared/fs" }
 tokio.workspace = true
 thiserror.workspace = true
@@ -25,4 +26,6 @@ serde_json.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+toml.workspace = true
+cranky-config = { path = "../../shared/config" }
 cranky-test-utils = { path = "../../shared/test-utils" }

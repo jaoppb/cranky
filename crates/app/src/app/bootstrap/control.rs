@@ -11,6 +11,7 @@ use cranky_control::instances::Answer;
 use cranky_control::messages::{ControlEvent, Event};
 use cranky_control::stats::StatsSource;
 use cranky_env::domain::AppEnvironment;
+use cranky_events::signals::SignalHub;
 use std::io::Write;
 use std::sync::Arc;
 use tokio::sync::{broadcast, mpsc};
@@ -49,20 +50,21 @@ pub(super) type Served = (
     ControlThread,
 );
 
-/// Starts serving `endpoint` on a thread of its own, which answers `module.stats` from `stats`
-/// whatever the bar is doing and hands every other command to the bar.
+/// Starts serving `endpoint` on a thread of its own, which answers `module.stats` and
+/// `notifications.*` from `sources` whatever the bar is doing and hands every other command to
+/// the bar.
 ///
 /// # Errors
 ///
 /// Returns a [`BootError`] when the thread cannot be started.
 pub(super) fn serve(
     endpoint: ControlEndpoint,
-    stats: Arc<dyn StatsSource>,
+    sources: (Arc<dyn StatsSource>, Arc<SignalHub>),
 ) -> Result<Served, BootError> {
     let (requests_tx, requests_rx) = mpsc::channel(REQUEST_CAPACITY);
     let (events_tx, _events_rx) = broadcast::channel(EVENT_CAPACITY);
     let thread = endpoint
-        .serve_on_thread((requests_tx, events_tx.clone()), stats)
+        .serve_on_thread((requests_tx, events_tx.clone()), sources)
         .map_err(BootError::ControlThread)?;
     Ok(((requests_rx, events_tx), thread))
 }

@@ -2,6 +2,7 @@
 mod arrival;
 mod logs;
 mod name;
+mod orders;
 mod outage;
 mod publishing;
 mod stop;
@@ -24,6 +25,7 @@ use super::publisher::WINDOW;
 use crate::domain::incoming::{Incoming, Lifetime};
 use crate::ports::{CloseAnswer, Owner, Ownership};
 use crate::test_support::{Answering, FakeBus, FakeSessionHandle};
+use cranky_events::state::notifications::Urgency;
 
 /// Longer than anything here takes.
 const PATIENCE: Duration = Duration::from_secs(10);

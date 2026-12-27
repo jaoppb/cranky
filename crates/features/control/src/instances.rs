@@ -1,5 +1,6 @@
 //! What a bar answers a command: that it accepted it, or the module instances it runs.
 use crate::stats::StatsAnswer;
+use cranky_events::state::notifications::{DoNotDisturb, NotificationsState};
 use serde_json::{Value, json};
 
 /// Whether an instance is the root module of its bar or a module the bar places.
@@ -129,6 +130,10 @@ pub enum Answer {
     Instances(Vec<ModuleInstance>),
     /// The counters of the modules, as `cranky module stats` lists them.
     Stats(StatsAnswer),
+    /// Do not disturb as it is after `cranky notifications dnd`.
+    Dnd(DoNotDisturb),
+    /// The notification list; its `Debug` prints no notification text.
+    Notifications(NotificationsState),
 }
 
 impl Answer {
@@ -141,6 +146,8 @@ impl Answer {
                 Some(json!({ "instances": list }))
             }
             Self::Stats(stats) => Some(json!({ "stats": stats.to_json() })),
+            Self::Dnd(dnd) => Some(json!({ "dnd": bool::from(*dnd) })),
+            Self::Notifications(state) => Some(json!({ "notifications": state })),
         }
     }
 
@@ -150,7 +157,7 @@ impl Answer {
             return Some(Self::Done);
         };
         let Some(list) = data.get("instances") else {
-            return StatsAnswer::from_json(data.get("stats")?).map(Self::Stats);
+            return Self::from_other_data(data);
         };
         let list = list.as_array()?;
         let instances = list
@@ -158,6 +165,20 @@ impl Answer {
             .map(ModuleInstance::from_json)
             .collect::<Option<Vec<_>>>()?;
         Some(Self::Instances(instances))
+    }
+
+    /// The answer of `data` that lists no instances.
+    fn from_other_data(data: &Value) -> Option<Self> {
+        if let Some(dnd) = data.get("dnd") {
+            return dnd
+                .as_bool()
+                .map(|active| Self::Dnd(DoNotDisturb::from(active)));
+        }
+        if let Some(state) = data.get("notifications") {
+            let state = serde_json::from_value(state.clone()).ok()?;
+            return Some(Self::Notifications(state));
+        }
+        StatsAnswer::from_json(data.get("stats")?).map(Self::Stats)
     }
 }
 

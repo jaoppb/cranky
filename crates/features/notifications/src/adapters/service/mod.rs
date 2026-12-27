@@ -1,6 +1,7 @@
 //! The notification service: one loop that owns the store, fed by the session bus, the requests
 //! of the modules, its own timers and the configuration.
 mod link;
+mod orders;
 mod publisher;
 
 use std::collections::VecDeque;
@@ -14,6 +15,7 @@ use tokio::time::Instant;
 
 use cranky_config::domain::Config;
 use cranky_events::signals::{RequestLender, RequestLoan, SignalHub};
+use cranky_events::state::notification_command::NotificationOrder;
 use cranky_events::state::notifications::{NotificationRequest, Service};
 
 use crate::domain::close::{Close, CloseReason};
@@ -33,6 +35,7 @@ pub struct NotificationService {
     publisher: Publisher,
     config_rx: watch::Receiver<Config>,
     lender: RequestLender<NotificationRequest>,
+    orders: RequestLender<NotificationOrder>,
 }
 
 impl std::fmt::Debug for NotificationService {
@@ -60,6 +63,7 @@ impl NotificationService {
             publisher: Publisher::new(hub.notifications_tx()),
             config_rx,
             lender: hub.notification_requests(),
+            orders: hub.notification_orders(),
         }
     }
 
@@ -68,6 +72,7 @@ impl NotificationService {
     pub async fn run(self, stop: impl Future<Output = ()>) {
         let mut running = Running {
             requests: self.lender.borrow().await,
+            orders: self.orders.borrow().await,
             link: Link::new(self.bus),
             store: self.store,
             publisher: self.publisher,
@@ -90,6 +95,7 @@ impl NotificationService {
 enum Wake {
     Bus(News),
     Request(NotificationRequest),
+    Order(NotificationOrder),
     Config,
     Deadline,
     Publish,
@@ -98,6 +104,7 @@ enum Wake {
 /// The service while it runs.
 struct Running {
     requests: RequestLoan<NotificationRequest>,
+    orders: RequestLoan<NotificationOrder>,
     link: Link,
     store: Store,
     publisher: Publisher,
@@ -126,6 +133,7 @@ impl Running {
         tokio::select! {
             news = self.link.next() => Wake::Bus(news),
             wake = asked(&mut self.requests, &mut self.config_rx) => wake,
+            Some(order) = self.orders.recv() => Wake::Order(order),
             wake = timer(deadline, publish) => wake,
         }
     }
@@ -138,6 +146,7 @@ impl Running {
                 let closes = self.store.apply(request);
                 self.queue(closes);
             }
+            Wake::Order(order) => self.ordered(order),
             Wake::Config => {
                 let timeout = configured_timeout(&mut self.config_rx);
                 self.store.set_default_timeout(timeout);

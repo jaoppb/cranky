@@ -12,6 +12,7 @@ use crate::state::battery::BatteryState;
 use crate::state::brightness::{BrightnessRequest, BrightnessState};
 use crate::state::metrics::MetricsState;
 use crate::state::mpris::MprisState;
+use crate::state::notification_command::NotificationOrder;
 use crate::state::notifications::{NotificationRequest, NotificationsState};
 use crate::state::systray::SystrayState;
 use cranky_config::domain::Config;
@@ -22,6 +23,7 @@ use cranky_primitives::{ChildSizesMap, ModuleId, ModuleSite, MonitorId};
 use super::bar_state::{BarStatesMap, SurfaceSizesMap};
 use super::demand::{Demand, PositionWatch, ProcessWatch};
 use super::hyprland::HyprlandState;
+use super::notification_channels::NotificationChannels;
 use super::requests::{AudioRequestLender, RequestLender, Requests};
 
 pub(crate) type ModuleSizesMap = HashMap<MonitorId, ChildSizesMap>;
@@ -55,11 +57,7 @@ pub struct SignalHub {
     brightness_requests: BrightnessRequests,
     audio: (watch::Sender<AudioState>, watch::Receiver<AudioState>),
     audio_requests: Requests<AudioRequest>,
-    notifications: (
-        watch::Sender<NotificationsState>,
-        watch::Receiver<NotificationsState>,
-    ),
-    notification_requests: Requests<NotificationRequest>,
+    notifications: NotificationChannels,
     module_sizes: (
         watch::Sender<ModuleSizesMap>,
         watch::Receiver<ModuleSizesMap>,
@@ -99,8 +97,7 @@ impl SignalHub {
             brightness_requests: BrightnessRequests::new(),
             audio: watch::channel(AudioState::default()),
             audio_requests: Requests::new("audio"),
-            notifications: watch::channel(NotificationsState::default()),
-            notification_requests: Requests::new("notification"),
+            notifications: NotificationChannels::new(),
             // Pointer interactions, each routed to the module it is for.
             pointer: PointerRouter::default(),
             // What module actors and the Wayland side report to each other, per monitor and site.
@@ -212,25 +209,37 @@ impl SignalHub {
     /// A sender that replaces the state of the notifications.
     #[must_use]
     pub fn notifications_tx(&self) -> watch::Sender<NotificationsState> {
-        self.notifications.0.clone()
+        self.notifications.state.0.clone()
     }
 
     /// A receiver that follows the state of the notifications.
     #[must_use]
     pub fn notifications_rx(&self) -> watch::Receiver<NotificationsState> {
-        self.notifications.1.clone()
+        self.notifications.state.1.clone()
     }
 
     /// Asks the notification service to act on its list; the request is dropped, with a debug
     /// log, unless a service holds the requests.
     pub fn request_notifications(&self, request: NotificationRequest) {
-        self.notification_requests.send(request);
+        self.notifications.requests.send(request);
     }
 
     /// The way to borrow the notification requests, for the service that carries them out.
     #[must_use]
     pub fn notification_requests(&self) -> RequestLender<NotificationRequest> {
-        self.notification_requests.lender()
+        self.notifications.requests.lender()
+    }
+
+    /// Asks the notification service to do something and answer. With no service holding the
+    /// orders it is dropped, which closes its answer channel.
+    pub fn order_notifications(&self, order: NotificationOrder) {
+        self.notifications.orders.send(order);
+    }
+
+    /// The way to borrow the notification orders, for the service that answers them.
+    #[must_use]
+    pub fn notification_orders(&self) -> RequestLender<NotificationOrder> {
+        self.notifications.orders.lender()
     }
 
     /// Asks the brightness adapter to change the brightness of a monitor; the request is dropped

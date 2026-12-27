@@ -1,9 +1,11 @@
 //! One client connection: any number of request lines answered in order, and the event lines of
 //! a subscription, until the client leaves, goes idle, or cannot keep up.
+use super::notifications;
 use crate::domain::{ControlCommand, ControlRequest, ErrorCode, ErrorReply, MAX_LINE_BYTES, Reply};
 use crate::instances::Answer;
 use crate::messages::{ControlEvent, Request, Topic, decode_message, encode_reply_to};
 use crate::stats::StatsSource;
+use cranky_events::signals::SignalHub;
 use std::ops::ControlFlow;
 use std::sync::Arc;
 use std::time::Duration;
@@ -43,6 +45,7 @@ pub(super) struct Channels {
     requests: mpsc::Sender<ControlRequest>,
     events: broadcast::Sender<ControlEvent>,
     stats: Option<Arc<dyn StatsSource>>,
+    hub: Option<Arc<SignalHub>>,
 }
 
 impl Channels {
@@ -55,6 +58,7 @@ impl Channels {
             requests,
             events,
             stats: None,
+            hub: None,
         }
     }
 
@@ -62,6 +66,13 @@ impl Channels {
     /// instead of queueing it for the bar.
     pub(super) fn with_stats(mut self, stats: Arc<dyn StatsSource>) -> Self {
         self.stats = Some(stats);
+        self
+    }
+
+    /// The same channels, answering `notifications.*` on the connection's own task through the
+    /// service that borrows the orders of `hub`.
+    pub(super) fn with_notifications(mut self, hub: Arc<SignalHub>) -> Self {
+        self.hub = Some(hub);
         self
     }
 }
@@ -172,6 +183,9 @@ impl Conversation {
     async fn ask(&self, command: ControlCommand) -> Reply {
         if let (ControlCommand::ModuleStats(name), Some(stats)) = (&command, &self.channels.stats) {
             return stats.stats(name.as_deref());
+        }
+        if let (ControlCommand::Notifications(asked), Some(hub)) = (&command, &self.channels.hub) {
+            return notifications::ask(hub, *asked).await;
         }
         self.forward(command).await
     }
