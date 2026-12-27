@@ -930,10 +930,14 @@ dependencies = [
 name = "cranky-notifications"
 version = "0.23.0"
 dependencies = [
+ "async-trait",
  "cranky-config",
  "cranky-events",
  "cranky-test-utils",
+ "thiserror 2.0.21",
  "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
 ]
 
 [[package]]
