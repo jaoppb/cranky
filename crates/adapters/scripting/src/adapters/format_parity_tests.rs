@@ -23,6 +23,7 @@ function render(monitor)
         sys.format.truncate("abcdef", 5, "..."),
         sys.format.truncate("abcdef", 2, "..."),
         sys.format.slug("special:magic"),
+        sys.format.upper("Répondre à tout: straße"),
         sys.format.time("%Y-%m-%d %T"),
     }
     return ui.text({ text = table.concat(parts, "|") })
@@ -31,6 +32,7 @@ function bad_number(ctx) sys.format.number("abc", 1) end
 function bad_pad(ctx) sys.format.pad(1.5, 2) end
 function bad_truncate(ctx) sys.format.truncate("abc", 2, 7) end
 function bad_slug(ctx) sys.format.slug(12) end
+function bad_upper(ctx) sys.format.upper(12) end
 function absent_bytes(ctx) sys.format.bytes(nil) end
 function old_time(ctx) sys.time.format("%H") end
 "#;
@@ -50,6 +52,7 @@ fn render(monitor) {
         sys.format.truncate("abcdef", 5, "..."),
         sys.format.truncate("abcdef", 2, "..."),
         sys.format.slug("special:magic"),
+        sys.format.upper("Répondre à tout: straße"),
         sys.format.time("%Y-%m-%d %T"),
     ];
     let joined = parts[0];
@@ -60,6 +63,7 @@ fn bad_number(ctx) { sys.format.number("abc", 1); }
 fn bad_pad(ctx) { sys.format.pad(1.5, 2); }
 fn bad_truncate(ctx) { sys.format.truncate("abc", 2, 7); }
 fn bad_slug(ctx) { sys.format.slug(12); }
+fn bad_upper(ctx) { sys.format.upper(12); }
 fn absent_bytes(ctx) { sys.format.bytes(()); }
 fn old_time(ctx) { sys.time.format("%H"); }
 "#;
@@ -104,7 +108,7 @@ fn send_time(module: &mut dyn AnyModulePort, seconds: i64) {
 
 #[test]
 fn test_every_format_call_writes_the_same_text_in_both_engines() {
-    let expected = "1.5 KB|1.5 KB|0.2|7.00|62|05|-05|Isolated Web…|ab...|..|special-magic|";
+    let expected = "1.5 KB|1.5 KB|0.2|7.00|62|05|-05|Isolated Web…|ab...|..|special-magic|RÉPONDRE À TOUT: STRASSE|";
     for mut module in modules() {
         send_time(module.as_mut(), 1_785_249_045);
         assert_eq!(
@@ -140,6 +144,10 @@ fn test_a_wrong_argument_fails_the_call_with_the_same_message_in_both_engines() 
             "sys.format.truncate: expected ellipsis to be a string",
         ),
         ("bad_slug", "sys.format.slug: expected text to be a string"),
+        (
+            "bad_upper",
+            "sys.format.upper: expected text to be a string",
+        ),
     ];
     for mut module in modules() {
         for (function, message) in cases {

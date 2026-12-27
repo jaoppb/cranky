@@ -120,6 +120,11 @@ pub(in crate::adapters) fn slug(text: &FormatValue) -> Result<String, FormatErro
         .collect())
 }
 
+/// What `sys.format.upper` writes: `text` with every letter in capitals, not only the ASCII ones.
+pub(in crate::adapters) fn upper(text: &FormatValue) -> Result<String, FormatError> {
+    a_string(text, ("upper", "text")).map(str::to_uppercase)
+}
+
 /// What `sys.format.time` writes, as `pattern` says: the time `source` holds, or the instant
 /// `unix` (seconds since the Unix epoch) when there is one.
 pub(in crate::adapters) fn time(
