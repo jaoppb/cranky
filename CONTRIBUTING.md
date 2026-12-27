@@ -81,7 +81,7 @@ All of them take `--assets <dir>`, copied over the configuration directory, for 
 
 [Cranky in Figma](https://www.figma.com/design/b0g7xJzMHDk0mgPkMXhjep) (view-only; the maintainer edits) is a **design surface** for exploring layouts, **not the source of truth**: `assets/styles/base.css` and the golden images are what `just check` enforces, and no sheet or script is generated from the file.
 
-It holds the tokens of `base.css` as variables, the shared components, and for each built-in module its gallery images beside an editable rebuild. Designing a change there first is optional: the pull request carries the `just golden-update` either way.
+It holds the tokens of `base.css` as variables, the shared components, and for each built-in module its gallery images beside an editable rebuild. A built-in module that is new, or whose look changes, is drawn there first and approved by the maintainer before its code is written (see "Design before code" in `AGENTS.md`). If you cannot edit the file, put a picture of the proposed look in the issue instead. The pull request carries the `just golden-update` either way.
 
 Frames are approximations of what Cranky draws:
 
