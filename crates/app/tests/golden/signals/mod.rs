@@ -4,6 +4,7 @@
 pub mod desktop;
 pub mod media;
 pub mod metrics;
+pub mod notifications;
 pub mod power;
 pub mod tray;
 

@@ -4,7 +4,7 @@
 //! case needs the maintainer.
 
 use crate::case::{Case, Host, Orientation};
-use crate::signals::{desktop, media, metrics, nothing, power, tray};
+use crate::signals::{desktop, media, metrics, nothing, notifications, power, tray};
 
 /// Every case of the matrix, in the order of the approved table.
 pub(crate) fn cases() -> Vec<Case> {
@@ -15,6 +15,7 @@ pub(crate) fn cases() -> Vec<Case> {
         metrics_panel_cases(),
         media_panel_cases(),
         popup_cases(),
+        toast_cases(),
         composed_cases(),
     ]
     .concat()
@@ -282,6 +283,19 @@ fn popup_cases() -> Vec<Case> {
         case("brightness", "popup", power::backlight),
         case("brightness", "popup-two-monitors", power::two_backlights),
         case("brightness", "popup-long-text", power::long_backlight_name),
+    ]
+}
+
+fn toast_cases() -> Vec<Case> {
+    const WIDTH: u32 = 360;
+    let case =
+        |name, feed| Case::new(("notification_toasts", name), Host::Panel, feed).in_width(WIDTH);
+    vec![
+        case("default", notifications::toasts),
+        case("no-data", nothing).empty(),
+        case("critical", notifications::critical),
+        case("over-limit", notifications::burst),
+        case("long-text", notifications::long_text),
     ]
 }
 

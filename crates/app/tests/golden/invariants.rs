@@ -6,8 +6,9 @@ use crate::composed::Zoom;
 use crate::render::Painter;
 use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use cranky_canvas::ports::canvas::CanvasFactory;
-use cranky_canvas::ports::text::{Font, TextMeasurer};
+use cranky_canvas::ports::text::{Font, TextMeasurer, WrappedText};
 use cranky_primitives::geometry::{Rect, Scale, Size};
+use cranky_primitives::numeric::f64_to_i64;
 use cranky_render::layout_engine::domain::{AlignItems, FlexDirection, RenderNode};
 use cranky_render::styling::domain::DisplayMode;
 
@@ -176,18 +177,25 @@ impl Inspector {
         }
     }
 
-    /// A text measures no larger than the content box it is drawn in.
+    /// A text measures no larger than the content box it is drawn in, wrapped at its width when its
+    /// style wraps.
     fn text_fit(&mut self, node: &RenderNode, label: &str) {
         let RenderNode::Text { text, style, .. } = node else {
             return;
         };
         let font = style.text_font();
-        let measured = self
-            .canvases
-            .create_text_measurer(self.scale, Font::fallback())
-            .measure(text.as_str(), font);
         let content = Edges::content_of(node);
         let (width, height) = (content.right - content.left, content.bottom - content.top);
+        let mut shaper = self
+            .canvases
+            .create_text_measurer(self.scale, Font::fallback());
+        let measured = match style.wrapping() {
+            Some(limit) => {
+                let block = WrappedText::new(text.as_str(), font, limit);
+                shaper.measure_wrapped(block, u32::try_from(f64_to_i64(width)).ok())
+            }
+            None => shaper.measure(text.as_str(), font),
+        };
         if f64::from(measured.width()) > width || f64::from(measured.height()) > height {
             self.found.push(format!(
                 "text fit: {label}: measures {}x{} in a box of {width}x{height}",
