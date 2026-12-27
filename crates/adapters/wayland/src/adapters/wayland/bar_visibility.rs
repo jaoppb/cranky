@@ -74,7 +74,7 @@ impl WaylandState {
         log_bar_change("hiding", &bar.bar_name, &bar.output_name);
         bar.visibility = Visibility::Hidden;
         if animated {
-            self.release_bar(index, clock.queue());
+            self.release_bar(index);
             self.begin_slide(SlideRequest::new(index, Target::Hidden), clock);
             return;
         }

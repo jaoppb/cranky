@@ -6,7 +6,7 @@ use cranky_primitives::{ModuleName, ModuleOptions};
 
 use super::bar_rule::BarRule;
 use super::bar_types::{
-    BarAlign, BarLayer, BarLength, BarName, BarSize, DismissTrigger, Edge, Exclusivity,
+    BarAlign, BarLayer, BarLength, BarName, BarSize, DismissTrigger, Edge, Exclusivity, InputMode,
     KeyboardMode, MonitorPatterns, Visibility,
 };
 use super::margin::MarginConfig;
@@ -30,6 +30,7 @@ pub struct BarConfig {
     paint: Paint,
     visible: Visibility,
     keyboard: KeyboardMode,
+    input: InputMode,
     dismiss: Vec<DismissTrigger>,
     monitors: Option<MonitorPatterns>,
     options: ModuleOptions,
@@ -60,6 +61,7 @@ impl BarConfig {
             paint: Paint::default(),
             visible: Visibility::default(),
             keyboard: KeyboardMode::default(),
+            input: InputMode::default(),
             dismiss: Vec::new(),
             monitors: None,
             options: ModuleOptions::default(),
@@ -103,6 +105,12 @@ impl BarConfig {
     #[must_use]
     pub const fn with_keyboard(mut self, keyboard: KeyboardMode) -> Self {
         self.keyboard = keyboard;
+        self
+    }
+    /// This bar taking the pointer where `input` says.
+    #[must_use]
+    pub const fn with_input(mut self, input: InputMode) -> Self {
+        self.input = input;
         self
     }
     /// This bar closed by `dismiss`.
@@ -280,6 +288,11 @@ impl BarConfig {
     #[must_use]
     pub const fn keyboard(&self) -> KeyboardMode {
         self.keyboard
+    }
+    /// Where the bar takes the pointer.
+    #[must_use]
+    pub const fn input(&self) -> InputMode {
+        self.input
     }
     /// What closes the bar.
     #[must_use]

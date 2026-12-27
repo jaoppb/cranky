@@ -25,6 +25,7 @@ layer = "top"                 # "background", "bottom", "top" or "overlay"
 order = 0                     # inside a layer, lower reserves its space first
 exclusive = false             # reserve the surface's space, so windows do not cover it
 paint = "composite"           # "composite" (one buffer) or "subsurface" (one surface a module)
+input = "surface"             # where it takes the pointer: "surface", "drawn" or "none"
 visible = true                # shown at start; false makes a surface you open by name
 keyboard = "none"             # "none", "on_demand" or "exclusive"
 dismiss = []                  # "escape", "click_outside", "click_other_surface"
@@ -46,6 +47,7 @@ A name is 1 to 32 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`. A config with 
 | `order` | Order inside a layer. See [Stacking](#stacking-layer-and-order). |
 | `exclusive` | Whether the surface reserves its space. It cannot at `center`, nor when its thickness is `"fill"`. A surface that does not reserve space ignores the space others reserve, so its margins count from the output's edge. |
 | `paint` | How the modules reach the screen. `"composite"` (the default) paints the root and every module into the surface's one buffer, which Cranky blends itself: one surface with one shm buffer, a module's repaint rebuilds and damages only its own rectangle, and a fade is a true group opacity. `"subsurface"` gives each module a `wl_subsurface` of its own. It is independent of the `paint` of the surface's popups. A rule may set it only when it states `monitors` and not `focused`; it is a `cranky config check` error otherwise, because the surfaces would be rebuilt on every focus move. |
+| `input` | Where the surface takes the pointer. See [Input](#input). Not a key of `[bar.<name>]`. |
 | `visible` | Whether it is shown at start. Runtime state (`cranky bar`, a module, Escape) is not stored in the file. |
 | `keyboard`, `dismiss` | See [Keyboard and dismissal](#keyboard-and-dismissal). |
 | `monitors` | Output-name patterns: globs (`DP-*`), and a leading `!` negates (`!DP-3`). A monitor that matches none of the patterns gets no copy of it; unset means every monitor, including ones the config never mentions and ones plugged in later. |
@@ -61,6 +63,16 @@ A surface belongs to the edge its anchor names: it runs along it (`:horizontal` 
 3. else the longer pixel side is the length, and a tie is horizontal.
 
 So `width = 360, height = "auto"` at `top_right` is a top surface, and `width = 40, height = 600` at `top_left` a left one. `edge` overrides it and must name one of the corner's two edges. A surface at `center` touches none: it runs as its shape says and its popups open below it.
+
+### Input
+
+`input` says where the surface takes the pointer. What it does not take reaches whatever is underneath, another surface or a window.
+
+- `"surface"` (the default): all of its box.
+- `"drawn"`: only where something is painted, so the gaps between toasts pass clicks. A pixel counts when its alpha is above 0, so a clickable box with no background takes clicks only on its text or picture: give it a background, however faint, to make it solid. With `paint = "subsurface"` each module's surface follows its own pixels, and a clear pixel of a module over a painted background goes to the surface's root module, not to that module.
+- `"none"`: nowhere. No click, scroll or hover reaches it.
+
+A press that falls through is a press outside the surface: with `dismiss = ["click_outside"]` it hides the surface, on a gap of a `"drawn"` one and anywhere on a `"none"` one. A `"none"` surface cannot be focused by a click, so `keyboard = "on_demand"` gives it no keys that way. Popups and tooltips keep their own rule: a popup takes the pointer and a tooltip never does, whatever the surface says.
 
 ### Sub-tables
 
@@ -105,7 +117,7 @@ anchor = "bottom"
 - A rule states `monitors` (the same globs as the bar's own), `focused`, or both. A rule with no condition is an error.
 - Every rule whose conditions hold is merged over the bar **in file order**, so a later rule wins. There is no specificity and no priority key.
 - `margin`, `popup` and `animation` merge key by key; every other key replaces.
-- A rule can set `anchor`, `width`, `height`, `edge`, `margin`, `layer`, `order`, `exclusive`, `paint`, `keyboard`, `dismiss`, `popup` and `animation`. `paint` replaces and makes no content variant, but it is an error in a rule that states `focused`, since the bar's surfaces would be rebuilt on every focus move. It cannot set `visible` (that is runtime state) or `module` (a different root module is a different bar: use a second bar with its own `monitors`). Those are errors.
+- A rule can set `anchor`, `width`, `height`, `edge`, `margin`, `layer`, `order`, `exclusive`, `paint`, `keyboard`, `input`, `dismiss`, `popup` and `animation`. `paint` replaces and makes no content variant, but it is an error in a rule that states `focused`, since the bar's surfaces would be rebuilt on every focus move. It cannot set `visible` (that is runtime state) or `module` (a different root module is a different bar: use a second bar with its own `monitors`). Those are errors.
 - A rule that states `monitors` and not `focused` can also set `options` and `modules`: its content for the outputs it names (see "Content per monitor" below). With `focused` they are an error, because content that followed the focus would respawn the bar's scripts on every focus move.
 - `focused` needs Hyprland. Until Hyprland reports a focused monitor, and without Hyprland, every monitor counts as focused. A bar with a `focused` rule starts the Hyprland adapter even when no module subscribes to it, and the surface follows the focus live: anchor, size, margin, exclusive zone and layer change without a reload. A rule of a `[bar.<name>]` table sets `edge`, `size`, `length` and `align` in their place.
 - A rule, or rules together, that break a `keyboard` and `dismiss` rule are a `cranky config check` error. A combination that is only invalid on one monitor is logged once and that rule is skipped.

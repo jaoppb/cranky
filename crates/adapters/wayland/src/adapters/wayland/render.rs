@@ -121,6 +121,7 @@ fn fit_bar_to_config(bar: &mut WaylandBar, inputs: &RenderInputs<'_>) -> Option<
     if bar.layer != resolved.bar().layer() {
         move_bar_to_layer(bar, resolved.bar().layer());
     }
+    bar.set_input(resolved.bar().input());
     Some(root_bounds(
         Size::new(bar.width, bar.height),
         resolved.bar(),

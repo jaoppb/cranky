@@ -5,7 +5,7 @@ use cranky_primitives::{MonitorFocus, Orientation};
 use super::*;
 use crate::domain::{
     Anchor, BarConfig, BarConfigError, BarName, DismissTrigger, Edge, Exclusivity, Extent, Extents,
-    Placement,
+    InputMode, Placement,
 };
 
 struct AnyFamily;
@@ -292,4 +292,53 @@ fn a_bar_rule_keeps_the_align_of_a_filled_bar() {
     let placed = bar.resolve("DP-1", MonitorFocus::Unfocused).bar().clone();
 
     assert_eq!(placed.placement().anchor(), Anchor::TopRight);
+}
+
+#[test]
+fn input_is_the_whole_surface_unless_it_says_otherwise() {
+    for (keys, input) in [
+        ("", InputMode::Surface),
+        ("input = \"surface\"\n", InputMode::Surface),
+        ("input = \"drawn\"\n", InputMode::Drawn),
+        ("input = \"none\"\n", InputMode::None),
+    ] {
+        let read = surface(&format!("[surface.a]\n{keys}"));
+        assert_eq!(read.input(), input, "{keys}");
+    }
+}
+
+#[test]
+fn a_rule_changes_the_input_of_its_monitor_only() {
+    let read = surface(
+        "[surface.a]\ninput = \"drawn\"\n[[surface.a.rule]]\nmonitors = [\"DP-1\"]\ninput = \"none\"\n",
+    );
+    let input_on = |output| {
+        let resolved = read.resolve(output, MonitorFocus::Unfocused);
+        resolved.bar().input()
+    };
+
+    assert_eq!(input_on("DP-1"), InputMode::None);
+    assert_eq!(input_on("DP-2"), InputMode::Drawn);
+}
+
+#[test]
+fn a_bar_table_and_its_rules_have_no_input() {
+    let found = messages(
+        "[bar.a]\ninput = \"drawn\"\n[[bar.a.rule]]\nmonitors = [\"DP-1\"]\ninput = \"none\"\n",
+    );
+
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert!(
+        found
+            .iter()
+            .all(|message| message.contains("input is a key of [surface.<name>]")),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn an_unknown_input_is_refused() {
+    let found = toml::from_str::<ConfigDto>("[surface.a]\ninput = \"painted\"\n");
+
+    assert!(found.is_err());
 }

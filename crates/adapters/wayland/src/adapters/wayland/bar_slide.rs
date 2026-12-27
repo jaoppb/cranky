@@ -3,7 +3,6 @@
 //! the root, so no module repaints.
 use super::bar_fade::{AlphaSource, fade, restore_opacity};
 use super::bar_transition::{BarSlide, Effect, Pacing, Target, Transition};
-use super::input_region::set_empty_input_region;
 use super::slide_path::{SlidePath, SlideRoute};
 use super::state::WaylandState;
 use super::types::WaylandBar;
@@ -200,23 +199,21 @@ impl WaylandState {
     }
 
     /// Takes the exclusive zone and the pointer input from the bar at `index`, as a hide starts.
-    pub(super) fn release_bar(&self, index: usize, queue_handle: &QueueHandle<Self>) {
-        let (Some(bar), Some(compositor)) = (self.bars.get(index), self.compositor.as_ref()) else {
+    pub(super) fn release_bar(&mut self, index: usize) {
+        let Some(bar) = self.bars.get_mut(index) else {
             return;
         };
         bar.geometry.release_zone(&bar.layer_surface);
-        set_empty_input_region(compositor, &bar.surface, queue_handle);
-        bar.canvas.children.release_input(compositor, queue_handle);
+        bar.release_input();
     }
 
     /// Gives the exclusive zone and the pointer input back to the bar at `index`, as a show starts.
-    pub(super) fn restore_bar(&self, index: usize) {
-        let Some(bar) = self.bars.get(index) else {
+    pub(super) fn restore_bar(&mut self, index: usize) {
+        let Some(bar) = self.bars.get_mut(index) else {
             return;
         };
         bar.geometry.restore_zone(&bar.layer_surface);
-        bar.surface.set_input_region(None);
-        bar.canvas.children.restore_input();
+        bar.follow_input();
     }
 
     /// When the first slide in flight has to be forced to its end, if any is.

@@ -44,6 +44,19 @@ pub enum KeyboardMode {
     Exclusive,
 }
 
+/// Where a surface takes the pointer; what it does not take reaches what lies beneath.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum InputMode {
+    /// All of it; the default.
+    #[default]
+    Surface,
+    /// Only where something is painted.
+    Drawn,
+    /// Nowhere.
+    None,
+}
+
 /// What closes a bar that is open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]

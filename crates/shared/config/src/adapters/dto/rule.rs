@@ -7,7 +7,7 @@ use serde::de::IgnoredAny;
 
 use crate::domain::{
     Anchor, BarAlign, BarConfigError, BarLayer, BarOverrides, BarRule, DismissTrigger, Edge,
-    Exclusivity, KeyboardMode,
+    Exclusivity, InputMode, KeyboardMode,
 };
 use cranky_primitives::{ModuleOptions, MonitorFocus};
 
@@ -37,6 +37,7 @@ pub(super) struct RuleDto {
     exclusive: Option<bool>,
     paint: Option<PaintDto>,
     keyboard: Option<KeyboardMode>,
+    input: Option<InputMode>,
     dismiss: Option<Vec<DismissTrigger>>,
     #[serde(default)]
     popup: Table,
@@ -146,6 +147,7 @@ impl RuleDto {
             ("anchor", Spelling::Surface, self.anchor.is_some()),
             ("width", Spelling::Surface, self.width.is_some()),
             ("height", Spelling::Surface, self.height.is_some()),
+            ("input", Spelling::Surface, self.input.is_some()),
         ];
         place.spelling.refuse_foreign((place.bar, keys), errors);
     }
@@ -211,6 +213,7 @@ impl RuleDto {
         let paint = self.paint.map(PaintDto::into_domain);
         let overrides = set(overrides, paint, BarOverrides::with_paint);
         let overrides = set(overrides, self.keyboard, BarOverrides::with_keyboard);
+        let overrides = set(overrides, self.input, BarOverrides::with_input);
         let overrides = set(overrides, self.dismiss.take(), BarOverrides::with_dismiss);
         let margin = self.margin.take().map(PartialMarginConfigDto::into_domain);
         set(overrides, margin, BarOverrides::with_margin)

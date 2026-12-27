@@ -95,6 +95,7 @@ pub(super) fn commit_blend(bar: &mut WaylandBar, damage: Area) {
         pixel_i32(copy.width()),
         pixel_i32(copy.height()),
     );
+    bar.canvas.follow_root_input(&bar.surface, bar.scale);
     bar.surface.commit();
     bar.shm_buffer.swap_buffers();
     bar.canvas.content.attached();

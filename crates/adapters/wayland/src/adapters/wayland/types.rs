@@ -8,6 +8,7 @@ use super::bar_transition::BarSlide;
 use super::children::Children;
 use super::command::SurfaceCommand;
 use super::floating_anchor::ChildPlacement;
+use super::input_region::{BarInput, Drawing, InputShape};
 use crate::adapters::shm::ShmBuffer;
 use cranky_config::domain::{BarLayer, Visibility};
 use cranky_primitives::geometry::{Position, Size};
@@ -215,9 +216,21 @@ pub(crate) struct ModuleSurface {
     /// The object that fades this surface with its bar; none until the bar first fades, and
     /// always none inside a popup or panel.
     pub(super) alpha: Option<WpAlphaModifierSurfaceV1>,
+    /// What the surface was last told of where it takes the pointer.
+    pub(super) input_sent: InputShape,
 }
 
 impl ModuleSurface {
+    /// Tells the subsurface where `buffer`, painted at `scale`, takes the pointer under `input`.
+    pub(super) fn follow_input(&mut self, input: &BarInput, (buffer, scale): (&RenderBuffer, i32)) {
+        let drawing = Drawing {
+            pixels: buffer.data(),
+            width: buffer.width(),
+            scale,
+        };
+        input.follow((&self.surface, &mut self.input_sent), drawing);
+    }
+
     pub(super) const fn placement(&self) -> ChildPlacement {
         ChildPlacement::new(self.x, self.y, self.size)
     }

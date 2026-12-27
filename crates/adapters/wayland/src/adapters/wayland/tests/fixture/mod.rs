@@ -20,9 +20,10 @@ use crate::adapters::wayland::bar_fade::BarFade;
 use crate::adapters::wayland::bar_geometry::BarGeometry;
 use crate::adapters::wayland::bar_resize::ResizeBudget;
 use crate::adapters::wayland::children::Children;
+use crate::adapters::wayland::input_region::BarInput;
 use crate::adapters::wayland::state::WaylandState;
 use crate::adapters::wayland::types::{ConfigureGate, FloatingSurface, Resume, WaylandBar};
-use cranky_config::domain::{BarConfig, BarLayer, BarSize, Paint, Visibility};
+use cranky_config::domain::{BarConfig, BarLayer, BarSize, InputMode, Paint, Visibility};
 use cranky_primitives::geometry::Size;
 use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::{BarName, ModuleId, MonitorId};
@@ -104,10 +105,17 @@ impl Fake {
         wire::id(&self.subcompositor)
     }
 
+    /// An empty canvas of the form `paint` names, taking the pointer everywhere.
+    fn canvas(&self, paint: Paint) -> BarCanvas {
+        let compositor = self.compositor.clone();
+        let input = BarInput::new(InputMode::Surface, compositor, self.queue_handle.clone());
+        BarCanvas::new(paint, input)
+    }
+
     /// A configured bar on `name` at `scale` that paints its modules into one buffer.
     pub(crate) fn composite_bar(&self, name: &str, scale: i32) -> WaylandBar {
         let mut bar = self.bar(name, scale);
-        bar.canvas = BarCanvas::new(Paint::Composite);
+        bar.canvas = self.canvas(Paint::Composite);
         bar
     }
 
@@ -226,7 +234,7 @@ impl Fake {
             layer: BarLayer::Top,
             skipped_rules: Vec::new(),
             scale,
-            canvas: BarCanvas::new(Paint::Subsurface),
+            canvas: self.canvas(Paint::Subsurface),
             configure: ConfigureGate::Configured,
             visibility: Visibility::Shown,
             held: HashMap::new(),

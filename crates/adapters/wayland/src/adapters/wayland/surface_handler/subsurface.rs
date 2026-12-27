@@ -3,7 +3,7 @@
 //! module surfaces.
 use super::super::bar_fade::AlphaSource;
 use super::super::command::SurfaceCommand;
-use super::super::input_region::{is_click_through, set_empty_input_region};
+use super::super::input_region::{BarInput, InputShape, is_click_through, set_empty_input_region};
 use super::super::state::{WaylandState, allocate_buffer};
 use super::super::types::ModuleSurface;
 use super::{attach_and_commit, bar_index, copy_surface_data};
@@ -39,6 +39,8 @@ pub(super) struct SubsurfaceFrame<'a> {
     queue_handle: &'a QueueHandle<WaylandState>,
     /// The multiplier a fading bar has, with what makes the module's alpha object.
     dim: Option<(u32, WpAlphaModifierV1)>,
+    /// The bar's `input`, for a module of the bar itself; a popup or panel keeps its own rule.
+    input: Option<BarInput>,
 }
 
 impl<'a> SubsurfaceFrame<'a> {
@@ -74,6 +76,7 @@ impl<'a> SubsurfaceFrame<'a> {
             xdg_runtime_dir,
             queue_handle,
             dim,
+            input: state.input_for(bar_index, parent),
         }))
     }
 
@@ -135,6 +138,7 @@ impl<'a> SubsurfaceFrame<'a> {
             x: 0,
             y: 0,
             alpha: None,
+            input_sent: InputShape::default(),
         })
     }
 
@@ -154,6 +158,9 @@ impl<'a> SubsurfaceFrame<'a> {
             module_surface.dim(*factor, &AlphaSource::new(manager, self.queue_handle));
         }
         copy_surface_data(&mut module_surface.shm_buffer, self.cmd.buffer().data());
+        if let Some(input) = &self.input {
+            module_surface.follow_input(input, (self.cmd.buffer(), self.bar_scale));
+        }
         attach_and_commit(
             &module_surface.surface,
             &module_surface.shm_buffer,
@@ -162,6 +169,15 @@ impl<'a> SubsurfaceFrame<'a> {
         parent_surface.commit();
         module_surface.shm_buffer.swap_buffers();
         Ok(())
+    }
+}
+
+impl WaylandState {
+    /// The `input` a subsurface under `parent` follows: the bar's at `bar_index` for one of its
+    /// own modules; a popup or panel keeps its own rule.
+    fn input_for(&self, bar_index: usize, parent: &SurfaceParent) -> Option<BarInput> {
+        let bar = self.bars.get(bar_index)?;
+        matches!(parent, SurfaceParent::Bar).then(|| bar.canvas.input.clone())
     }
 }
 

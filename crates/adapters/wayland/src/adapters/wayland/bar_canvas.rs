@@ -2,11 +2,13 @@
 //! and, while the children are composited, the blend of both with what each shm slot still misses,
 //! so a commit copies and damages only what changed.
 use super::children::Children;
+use super::input_region::{BarInput, Drawing, InputShape};
 use super::unmap_barrier::LayerContent;
 use crate::blend::{Area, Plane, PlaneMut, rebuild_from};
 use crate::composite::{CompositeLayers, layer_area};
 use cranky_config::domain::Paint;
 use cranky_primitives::render::{ModuleFrame, RenderBuffer};
+use wayland_client::protocol::wl_surface::WlSurface;
 
 /// How many commits after a new buffer copy the whole bar: both shm slots are new.
 const SLOTS: u8 = 2;
@@ -72,16 +74,21 @@ pub(super) struct BarCanvas {
     blend: BarBlend,
     /// Whether the bar's layer surface has a buffer, and the configures its last unmap discarded.
     pub(super) content: LayerContent,
+    /// The bar's `input`, and what the bar's own surface was last told of it.
+    pub(super) input: BarInput,
+    pub(super) input_sent: InputShape,
 }
 
 impl BarCanvas {
     /// A canvas with no frame yet, holding its modules in the form `paint` names.
-    pub(super) fn new(paint: Paint) -> Self {
+    pub(super) fn new(paint: Paint, input: BarInput) -> Self {
         Self {
             children: Children::new(paint),
             root: None,
             blend: BarBlend::default(),
             content: LayerContent::default(),
+            input,
+            input_sent: InputShape::default(),
         }
     }
 
@@ -117,6 +124,26 @@ impl BarCanvas {
     /// The blended pixels.
     pub(super) fn pixels(&self) -> &[u8] {
         &self.blend.composed
+    }
+
+    /// Tells `surface`, the bar's own, where what it shows at `scale` takes the pointer: the
+    /// blend, or the root's frame alone when the modules are on subsurfaces; nowhere drawn before
+    /// the root has painted.
+    pub(super) fn follow_root_input(&mut self, surface: &WlSurface, scale: i32) {
+        let (pixels, width) = self.root.as_ref().map_or((&[][..], 0), |root| {
+            let root = root.buffer();
+            let blend = self
+                .children
+                .layers()
+                .map(|_| self.blend.composed.as_slice());
+            (blend.unwrap_or_else(|| root.data()), root.width())
+        });
+        let drawing = Drawing {
+            pixels,
+            width,
+            scale,
+        };
+        self.input.follow((surface, &mut self.input_sent), drawing);
     }
 
     /// The physical rectangle the layer of `module_id` covers at `scale`.
