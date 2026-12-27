@@ -72,7 +72,7 @@ pub(crate) fn cases() -> Vec<Case> {
 }
 
 fn toml(table: &str) -> String {
-    format!("[surface.main]\nmodule = \"probe\"\nsize = {HEIGHT}\n{table}")
+    format!("[surface.main]\nmodule = \"probe\"\nheight = {HEIGHT}\n{table}")
 }
 
 const ENABLED: &str = "[notifications]\nenabled = true\n";
