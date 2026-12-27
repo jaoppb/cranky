@@ -2,6 +2,7 @@
 //! that talk to a running bar.
 
 use super::BootError;
+use crate::app::cli::BAR_DEPRECATION;
 use cranky_control::adapters::{
     ClientError, ControlEndpoint, ControlPaths, ControlThread, PersistentClient, request, send,
 };
@@ -76,7 +77,16 @@ pub(super) fn send_command(
     app_env: &AppEnvironment,
     command: &ControlCommand,
 ) -> Result<(), BootError> {
+    warn_of_deprecation(command);
     Ok(send(&paths_of(app_env), command)?)
+}
+
+/// Says on stderr that `command` was spelled the deprecated way, when it was; stdout and the
+/// exit code are left alone.
+fn warn_of_deprecation(command: &ControlCommand) {
+    if matches!(command, ControlCommand::Bar(..)) {
+        let _ = std::io::stderr().write_all(BAR_DEPRECATION.as_bytes());
+    }
 }
 
 /// Sends `command` to the running bar of the instance `app_env` names and returns what it

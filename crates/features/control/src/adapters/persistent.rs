@@ -183,7 +183,7 @@ impl PersistentClient {
 mod tests {
     use super::*;
     use crate::domain::{BarSelector, BarVerb, ControlRequest, ErrorCode, ErrorReply, Reply};
-    use crate::messages::ControlEvent;
+    use crate::messages::{ControlEvent, Topic};
     use cranky_env::domain::InstanceName;
     use cranky_test_utils::{TestHome, block_on};
     use tokio::sync::{broadcast, mpsc};
@@ -369,7 +369,7 @@ mod tests {
         let home = TestHome::new("stream");
         let event = block_on(one_streamed_event(&home));
         assert_eq!(event.known(), Some(&hidden("main")));
-        assert_eq!(event.raw(), hidden("main").encode().trim_end());
+        assert_eq!(event.raw(), hidden("main").encode(Topic::Bar).trim_end());
     }
 
     #[test]

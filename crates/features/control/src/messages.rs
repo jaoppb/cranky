@@ -21,8 +21,34 @@ const SUBSCRIBE_CMD: &str = "events.subscribe";
 pub enum Request {
     /// A command for the bar.
     Command(ControlCommand),
-    /// Events from now on; answered by the connection itself, not by the bar.
-    Subscribe,
+    /// Events of these topics from now on; answered by the connection itself, not by the bar.
+    Subscribe(Vec<Topic>),
+}
+
+/// A family of events a connection can subscribe to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Topic {
+    /// The deprecated spelling of [`Topic::Surface`], which sends `bar.visibility`.
+    Bar,
+    /// Surfaces shown and hidden, sent as `surface.visibility`.
+    Surface,
+}
+
+impl Topic {
+    /// The topic called `name`, if this version has it.
+    fn named(name: &str) -> Option<Self> {
+        [Self::Bar, Self::Surface]
+            .into_iter()
+            .find(|topic| topic.as_str() == name)
+    }
+
+    /// The topic as a subscription spells it, which also names the surface in its events.
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Bar => "bar",
+            Self::Surface => "surface",
+        }
+    }
 }
 
 /// A request line decoded: the `id` it carried and what it asks for, or why it is refused.
@@ -64,30 +90,34 @@ pub fn decode_message(line: &[u8]) -> Message {
     };
     let id = value.get("id").cloned();
     let request = if value.get("cmd").and_then(Value::as_str) == Some(SUBSCRIBE_CMD) {
-        subscription(&value).map(|()| Request::Subscribe)
+        subscription(&value).map(Request::Subscribe)
     } else {
         command_of(value).map(Request::Command)
     };
     Message { id, request }
 }
 
-/// Checks that the subscription in `value` asks for topics this version has.
-fn subscription(value: &Value) -> Result<(), ErrorReply> {
+/// The topics the subscription in `value` asks for, each once.
+fn subscription(value: &Value) -> Result<Vec<Topic>, ErrorReply> {
     let bad = |message: &str| ErrorReply::new(ErrorCode::BadRequest, message);
-    let topics = value
+    let named = value
         .get("args")
         .and_then(|args| args.get("topics"))
         .and_then(Value::as_array)
         .filter(|topics| !topics.is_empty())
         .ok_or_else(|| bad("events.subscribe needs a non-empty \"topics\" list"))?;
-    topics
-        .iter()
-        .find(|topic| topic.as_str() != Some("bar"))
-        .map_or(Ok(()), |topic| {
-            Err(bad(&format!(
-                "unknown topic {topic}, this version has \"bar\""
-            )))
-        })
+    let mut topics = Vec::new();
+    for name in named {
+        let topic = name.as_str().and_then(Topic::named).ok_or_else(|| {
+            bad(&format!(
+                "unknown topic {name}, this version has \"surface\" and \"bar\""
+            ))
+        })?;
+        if !topics.contains(&topic) {
+            topics.push(topic);
+        }
+    }
+    Ok(topics)
 }
 
 /// The reply line for `reply` to a request that carried `id`, newline included.
@@ -142,28 +172,28 @@ impl ControlEvent {
     /// does not have the documented shape.
     #[must_use]
     pub fn from_value(value: &Value) -> Option<Self> {
-        if value.get("event")?.as_str()? != "bar.visibility" {
-            return None;
-        }
+        let topic = value.get("event")?.as_str()?.strip_suffix(".visibility")?;
+        let topic = Topic::named(topic)?;
         let data = value.get("data")?;
         Some(Self::BarVisibility {
-            bar: data.get("bar")?.as_str()?.to_owned(),
+            bar: data.get(topic.as_str())?.as_str()?.to_owned(),
             output: data.get("output")?.as_str()?.to_owned(),
             visible: data.get("visible")?.as_bool()?,
         })
     }
 
-    /// The event line, newline included.
+    /// The event line a subscriber of `topic` reads, newline included.
     #[must_use]
-    pub fn encode(&self) -> String {
+    pub fn encode(&self, topic: Topic) -> String {
+        let noun = topic.as_str();
         let value = match self {
             Self::BarVisibility {
                 bar,
                 output,
                 visible,
             } => json!({
-                "event": "bar.visibility",
-                "data": { "bar": bar, "output": output, "visible": visible },
+                "event": format!("{noun}.visibility"),
+                "data": { noun: bar, "output": output, "visible": visible },
             }),
         };
         format!("{value}\n")
@@ -258,7 +288,16 @@ mod tests {
     #[test]
     fn test_subscribing_to_the_bar_topic_is_a_subscription() {
         let message = decode(r#"{"v":1,"cmd":"events.subscribe","args":{"topics":["bar"]}}"#);
-        assert_eq!(message.request(), &Ok(Request::Subscribe));
+        assert_eq!(message.request(), &Ok(Request::Subscribe(vec![Topic::Bar])));
+    }
+
+    #[test]
+    fn test_each_topic_is_subscribed_once_in_the_order_asked() {
+        let message = decode(
+            r#"{"v":1,"cmd":"events.subscribe","args":{"topics":["surface","bar","surface"]}}"#,
+        );
+        let asked = vec![Topic::Surface, Topic::Bar];
+        assert_eq!(message.request(), &Ok(Request::Subscribe(asked)));
     }
 
     #[test]
@@ -296,18 +335,32 @@ mod tests {
 
     #[test]
     fn test_the_bar_visibility_event_has_the_documented_shape() {
+        let renamed = ControlEvent::BarVisibility {
+            bar: "main".to_owned(),
+            output: "DP-1".to_owned(),
+            visible: true,
+        };
+        let line = renamed.encode(Topic::Surface);
+        let value: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(
+            value,
+            json!({"event": "surface.visibility",
+                   "data": {"surface": "main", "output": "DP-1", "visible": true}})
+        );
+        assert_eq!(ControlEvent::from_value(&value), Some(renamed));
+
         let event = ControlEvent::BarVisibility {
             bar: "main".to_owned(),
             output: "DP-1".to_owned(),
             visible: false,
         };
-        let value: Value = serde_json::from_str(&event.encode()).unwrap();
+        let value: Value = serde_json::from_str(&event.encode(Topic::Bar)).unwrap();
         assert_eq!(
             value,
             json!({"event": "bar.visibility",
                    "data": {"bar": "main", "output": "DP-1", "visible": false}})
         );
-        assert!(event.encode().ends_with('\n'));
+        assert!(event.encode(Topic::Bar).ends_with('\n'));
     }
 
     #[test]
@@ -317,9 +370,9 @@ mod tests {
             output: "DP-1".to_owned(),
             visible: true,
         };
-        let decoded = decode_event(event.encode().as_bytes()).unwrap();
+        let decoded = decode_event(event.encode(Topic::Bar).as_bytes()).unwrap();
         assert_eq!(decoded.known(), Some(&event));
-        assert_eq!(decoded.raw(), event.encode().trim_end());
+        assert_eq!(decoded.raw(), event.encode(Topic::Bar).trim_end());
     }
 
     #[test]
@@ -356,6 +409,6 @@ mod tests {
         let line = encode_subscribe(&["bar".to_owned()], 3);
         let message = decode(&line);
         assert_eq!(message.id(), Some(&json!(3)));
-        assert_eq!(message.request(), &Ok(Request::Subscribe));
+        assert_eq!(message.request(), &Ok(Request::Subscribe(vec![Topic::Bar])));
     }
 }

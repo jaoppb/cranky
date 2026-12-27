@@ -23,11 +23,14 @@ pub enum ControlCommand {
     /// `cranky module stats [<name>]`; answered with the counters of the modules called `name`,
     /// or of every module when there is none.
     ModuleStats(Option<String>),
-    /// `cranky bar hide|show|toggle [<name>...] [--monitor <output>]...`.
+    /// `cranky surface hide|show|toggle [<name>...] [--monitor <output>]...`.
+    Surface(BarVerb, BarSelector),
+    /// `cranky bar ...`, the deprecated spelling of [`ControlCommand::Surface`], which keeps its
+    /// own wire names so that a bar started before the upgrade still understands it.
     Bar(BarVerb, BarSelector),
 }
 
-/// What a `cranky bar` command does to the bars it selects.
+/// What a `cranky surface` command does to the surfaces it selects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BarVerb {
     /// Unmaps the selected bars.
@@ -50,7 +53,7 @@ impl BarVerb {
     }
 }
 
-/// The bars and outputs a `cranky bar` command targets.
+/// The surfaces and outputs a `cranky surface` command targets.
 ///
 /// No name means the bars configured to be shown; no output means every output.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -88,6 +91,9 @@ impl ControlCommand {
             Self::StyleReload(_) => "style.reload",
             Self::ModuleInstances => "module.instances",
             Self::ModuleStats(_) => "module.stats",
+            Self::Surface(BarVerb::Hide, _) => "surface.hide",
+            Self::Surface(BarVerb::Show, _) => "surface.show",
+            Self::Surface(BarVerb::Toggle, _) => "surface.toggle",
             Self::Bar(BarVerb::Hide, _) => "bar.hide",
             Self::Bar(BarVerb::Show, _) => "bar.show",
             Self::Bar(BarVerb::Toggle, _) => "bar.toggle",
@@ -100,6 +106,9 @@ impl ControlCommand {
     #[must_use]
     pub fn from_wire(cmd: &str, name: Option<String>, selector: BarSelector) -> Option<Self> {
         match cmd {
+            "surface.hide" => Some(Self::Surface(BarVerb::Hide, selector)),
+            "surface.show" => Some(Self::Surface(BarVerb::Show, selector)),
+            "surface.toggle" => Some(Self::Surface(BarVerb::Toggle, selector)),
             "bar.hide" => Some(Self::Bar(BarVerb::Hide, selector)),
             "bar.show" => Some(Self::Bar(BarVerb::Show, selector)),
             "bar.toggle" => Some(Self::Bar(BarVerb::Toggle, selector)),
@@ -118,7 +127,7 @@ impl ControlCommand {
             Self::ModuleReload(name) | Self::StyleReload(name) | Self::ModuleStats(name) => {
                 name.as_deref()
             }
-            Self::ModuleInstances | Self::Bar(..) => None,
+            Self::ModuleInstances | Self::Surface(..) | Self::Bar(..) => None,
         }
     }
 }
@@ -276,7 +285,9 @@ pub fn encode_request(command: &ControlCommand) -> String {
 /// The JSON object of the request for `command`.
 pub(crate) fn request_value(command: &ControlCommand) -> Value {
     let args = match command {
-        ControlCommand::Bar(_, selector) => bar_args(selector),
+        ControlCommand::Surface(_, selector) | ControlCommand::Bar(_, selector) => {
+            bar_args(selector)
+        }
         _ => command
             .name()
             .map_or_else(|| json!({}), |name| json!({ "name": name })),
@@ -592,6 +603,31 @@ mod wire_tests {
             code_of(r#"{"v":1,"cmd":"bar.show","args":{"names":"main"}}"#),
             "bad_request"
         );
+    }
+
+    #[test]
+    fn test_surface_and_bar_go_by_their_own_wire_names() {
+        let chosen = selector(&["drawer"], &["DP-1"]);
+        let cases = [
+            (
+                ControlCommand::Surface(BarVerb::Hide, chosen.clone()),
+                "surface.hide",
+            ),
+            (
+                ControlCommand::Surface(BarVerb::Show, chosen.clone()),
+                "surface.show",
+            ),
+            (
+                ControlCommand::Surface(BarVerb::Toggle, chosen.clone()),
+                "surface.toggle",
+            ),
+            (ControlCommand::Bar(BarVerb::Hide, chosen), "bar.hide"),
+        ];
+        for (command, name) in cases {
+            assert_eq!(command.wire_name(), name);
+            let line = encode_request(&command);
+            assert_eq!(decode_request(line.trim_end().as_bytes()), Ok(command));
+        }
     }
 
     #[test]

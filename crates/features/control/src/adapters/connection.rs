@@ -2,7 +2,7 @@
 //! a subscription, until the client leaves, goes idle, or cannot keep up.
 use crate::domain::{ControlCommand, ControlRequest, ErrorCode, ErrorReply, MAX_LINE_BYTES, Reply};
 use crate::instances::Answer;
-use crate::messages::{ControlEvent, Request, decode_message, encode_reply_to};
+use crate::messages::{ControlEvent, Request, Topic, decode_message, encode_reply_to};
 use crate::stats::StatsSource;
 use std::ops::ControlFlow;
 use std::sync::Arc;
@@ -77,6 +77,7 @@ pub(super) async fn converse(stream: UnixStream, channels: Channels, _slot: Owne
         lines: lines_rx,
         channels,
         feed: None,
+        topics: Vec::new(),
     };
     conversation.run().await;
     reader.abort();
@@ -90,6 +91,8 @@ struct Conversation {
     channels: Channels,
     /// The events of this connection's subscription; `None` until it subscribes.
     feed: Option<broadcast::Receiver<ControlEvent>>,
+    /// The topics subscribed to, each of which gets its own line for an event.
+    topics: Vec<Topic>,
 }
 
 /// What woke a conversation.
@@ -127,7 +130,14 @@ impl Conversation {
                 let _ = self.write(&encode_reply_to(&Err(refusal), None)).await;
                 ControlFlow::Break(())
             }
-            Step::Event(Ok(event)) => self.write(&event.encode()).await,
+            Step::Event(Ok(event)) => {
+                let lines: String = self
+                    .topics
+                    .iter()
+                    .map(|topic| event.encode(*topic))
+                    .collect();
+                self.write(&lines).await
+            }
             // A subscriber that lags past the queue is dropped rather than buffered for.
             Step::Line(None) | Step::Event(Err(_)) | Step::Idle => ControlFlow::Break(()),
         }
@@ -138,15 +148,24 @@ impl Conversation {
         let message = decode_message(bytes);
         let reply = match message.request() {
             Ok(Request::Command(command)) => self.ask(command.clone()).await,
-            Ok(Request::Subscribe) => {
-                // Before the reply, so no event between the two is missed.
-                self.feed
-                    .get_or_insert_with(|| self.channels.events.subscribe());
-                Ok(Answer::Done)
-            }
+            Ok(Request::Subscribe(topics)) => Ok(self.subscribe(topics)),
             Err(error) => Err(error.clone()),
         };
         self.write(&encode_reply_to(&reply, message.id())).await
+    }
+
+    /// Adds `topics` to the subscription, before the reply, so no event between the two is
+    /// missed.
+    fn subscribe(&mut self, topics: &[Topic]) -> Answer {
+        self.feed
+            .get_or_insert_with(|| self.channels.events.subscribe());
+        let new: Vec<Topic> = topics
+            .iter()
+            .copied()
+            .filter(|topic| !self.topics.contains(topic))
+            .collect();
+        self.topics.extend(new);
+        Answer::Done
     }
 
     /// Hands `command` to the bar and waits for its answer.
@@ -458,6 +477,32 @@ mod tests {
     }
 
     #[test]
+    fn test_an_event_is_written_once_for_each_topic_in_its_own_spelling() {
+        block_on(async {
+            let home = TestHome::new("topics");
+            let bar = start(&home, 4);
+            let mut client = Client::connect(&bar).await;
+            client
+                .send(
+                    "{\"v\":1,\"cmd\":\"events.subscribe\",\"args\":{\"topics\":[\"surface\"]}}\n",
+                )
+                .await;
+            assert_eq!(client.line().await.unwrap(), "{\"ok\":true}\n");
+
+            bar.events.send(hidden("main")).unwrap();
+            let alone = client.line().await.unwrap();
+            client.send(SUBSCRIBE).await;
+            assert_eq!(client.line().await.unwrap(), "{\"ok\":true}\n");
+            bar.events.send(hidden("side")).unwrap();
+            let both = [client.line().await.unwrap(), client.line().await.unwrap()];
+
+            assert_eq!(alone, hidden("main").encode(Topic::Surface));
+            let expected = [Topic::Surface, Topic::Bar].map(|topic| hidden("side").encode(topic));
+            assert_eq!(both, expected);
+        });
+    }
+
+    #[test]
     fn test_a_subscriber_hears_events_between_replies_and_is_never_idled_out() {
         block_on(async {
             let home = TestHome::new("connection");
@@ -472,7 +517,10 @@ mod tests {
                 .send("{\"v\":1,\"cmd\":\"style.reload\",\"id\":5}\n")
                 .await;
 
-            assert_eq!(client.line().await.unwrap(), hidden("main").encode());
+            assert_eq!(
+                client.line().await.unwrap(),
+                hidden("main").encode(Topic::Bar)
+            );
             assert_eq!(client.line().await.unwrap(), "{\"id\":5,\"ok\":true}\n");
         });
     }

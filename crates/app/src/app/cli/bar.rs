@@ -1,30 +1,49 @@
-//! `cranky bar hide|show|toggle`: the commands that map and unmap named bars on the running bar.
+//! `cranky surface hide|show|toggle`, the commands that map and unmap named surfaces on the
+//! running bar, and `cranky bar`, their deprecated spelling.
 
 use super::{NAME, group};
 use clap::error::ErrorKind;
 use clap::{Arg, ArgAction, ArgMatches, Command as ClapCommand};
 use cranky_control::domain::{BarSelector, BarVerb, ControlCommand};
 
+pub(super) const SURFACE: &str = "surface";
 pub(super) const BAR: &str = "bar";
 const MONITOR: &str = "monitor";
 
-/// `bar`: hide, show and toggle named bars on the running bar.
+/// The line `cranky bar` writes to stderr, newline included.
+pub(in crate::app) const BAR_DEPRECATION: &str =
+    "`cranky bar` is deprecated and stops working in v0.26.0: use `cranky surface`\n";
+
+/// `surface`: hide, show and toggle named surfaces on the running bar.
+pub(super) fn surface_group() -> ClapCommand {
+    verbs(
+        SURFACE,
+        "Hides, shows and toggles the surfaces of the running bar",
+    )
+}
+
+/// `bar`: the deprecated spelling of [`surface_group`].
 pub(super) fn bar_group() -> ClapCommand {
+    verbs(BAR, "Deprecated: use `surface`; stops working in v0.26.0")
+}
+
+/// The group `name` with the three verbs.
+fn verbs(name: &'static str, about: &'static str) -> ClapCommand {
     group(
-        BAR,
-        "Hides, shows and toggles the bars of the running bar",
+        name,
+        about,
         [
-            verb_command(BarVerb::Hide, "Hides the bars"),
-            verb_command(BarVerb::Show, "Shows the bars"),
+            verb_command(BarVerb::Hide, "Hides the surfaces"),
+            verb_command(BarVerb::Show, "Shows the surfaces"),
             verb_command(
                 BarVerb::Toggle,
-                "Hides the bars if any is shown, otherwise shows them all",
+                "Hides the surfaces if any is shown, otherwise shows them all",
             ),
         ],
     )
 }
 
-/// The command of `verb`: the bar names and the repeatable `--monitor`.
+/// The command of `verb`: the surface names and the repeatable `--monitor`.
 fn verb_command(verb: BarVerb, about: &'static str) -> ClapCommand {
     ClapCommand::new(verb.as_str())
         .about(about)
@@ -32,7 +51,7 @@ fn verb_command(verb: BarVerb, about: &'static str) -> ClapCommand {
             Arg::new(NAME)
                 .value_name("NAME")
                 .num_args(1..)
-                .help("The bars to target; default: the bars configured to be shown"),
+                .help("The surfaces to target; default: those configured to be shown"),
         )
         .arg(
             Arg::new(MONITOR)
@@ -43,15 +62,22 @@ fn verb_command(verb: BarVerb, about: &'static str) -> ClapCommand {
         )
 }
 
-/// The control command a `bar` verb names, or `None` when `verb` is not one of the three.
-pub(super) fn bar_command(
+/// The control command the `verb` of the group `noun` names, or `None` when `verb` is not one of
+/// the three.
+pub(super) fn surface_command(
+    noun: &str,
     verb: &str,
     leaf: &ArgMatches,
 ) -> Option<Result<ControlCommand, clap::Error>> {
     let verb = [BarVerb::Hide, BarVerb::Show, BarVerb::Toggle]
         .into_iter()
         .find(|candidate| candidate.as_str() == verb)?;
-    Some(selector_of(leaf).map(|selector| ControlCommand::Bar(verb, selector)))
+    let command = if noun == BAR {
+        ControlCommand::Bar
+    } else {
+        ControlCommand::Surface
+    };
+    Some(selector_of(leaf).map(|selector| command(verb, selector)))
 }
 
 /// The bars and outputs `leaf` lists.

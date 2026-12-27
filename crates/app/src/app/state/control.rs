@@ -68,7 +68,7 @@ impl<
             ControlCommand::ModuleStats(name) => {
                 let _ = reply.send(self.module_stats(name.as_deref()));
             }
-            ControlCommand::Bar(verb, selector) => {
+            ControlCommand::Surface(verb, selector) | ControlCommand::Bar(verb, selector) => {
                 let planned = self.plan_bars(*verb, selector);
                 answer(reply, &planned);
                 let _ = planned.map(|states| self.apply_bar_states(states, display));
@@ -172,6 +172,7 @@ impl<
         match command {
             ControlCommand::ModuleInstances
             | ControlCommand::ModuleStats(_)
+            | ControlCommand::Surface(..)
             | ControlCommand::Bar(..) => Ok(Vec::new()),
             ControlCommand::ModuleReload(None) => Ok(self.reload_every_module_commands()),
             ControlCommand::ModuleReload(Some(name)) => self.reload_module_commands(name),
