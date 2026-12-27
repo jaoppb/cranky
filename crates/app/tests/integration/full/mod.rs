@@ -54,7 +54,13 @@ pub(crate) fn cases() -> Vec<Case> {
         case!(full::delivers_a_key_to_the_focused_client),
         case!(full::opens_the_calendar_beside_a_left_bar),
     ];
-    cases.extend(drawer::cases());
+    cases.extend(submodule_cases());
+    cases
+}
+
+/// The cases of the files under this one.
+fn submodule_cases() -> Vec<Case> {
+    let mut cases = drawer::cases();
     cases.extend(bars::cases());
     cases.extend(check::cases());
     cases.extend(composite::cases());
