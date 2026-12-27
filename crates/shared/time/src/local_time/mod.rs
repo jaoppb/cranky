@@ -1,6 +1,7 @@
 //! A local date and time, and the text scripts receive for it.
 
 use std::fmt;
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::civil::{self, SECONDS_PER_DAY};
@@ -45,7 +46,8 @@ pub struct LocalTime {
     offset_seconds: i64,
     unix_seconds: i64,
     abbreviation: String,
-    zone_name: Option<String>,
+    /// The zone it was read in, to tell the time of another instant in it.
+    located: Arc<Located>,
     source: Source,
 }
 
@@ -90,7 +92,7 @@ impl LocalTime {
             offset_seconds: moment.kind.offset,
             unix_seconds: instant.clamp(FIRST_SECOND, LAST_SECOND),
             abbreviation: moment.kind.abbreviation,
-            zone_name: located.name.clone(),
+            located: Arc::new(located.clone()),
             source,
         }
     }
@@ -160,7 +162,14 @@ impl LocalTime {
     /// database.
     #[must_use]
     pub fn zone_name(&self) -> Option<&str> {
-        self.zone_name.as_deref()
+        self.located.name.as_deref()
+    }
+
+    /// The local time of the instant `unix_seconds` in the same zone as this one, with the
+    /// daylight saving in force at that instant.
+    #[must_use]
+    pub fn at_second(&self, unix_seconds: i64) -> Self {
+        Self::in_zone(unix_seconds, &self.located, self.source)
     }
 
     /// The time written as `pattern` says, in the C locale.

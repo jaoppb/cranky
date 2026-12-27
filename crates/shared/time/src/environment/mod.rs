@@ -29,7 +29,7 @@ pub struct Environment {
 }
 
 /// A zone, and its name in the zone database when that is known.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub(crate) struct Located {
     pub zone: Zone,
     pub name: Option<String>,
@@ -123,6 +123,16 @@ impl Environment {
             is_database_name(name).then(|| name.to_string())
         });
         Some(Located { zone, name })
+    }
+}
+
+/// The transitions of a zone run to hundreds of lines, so only its name is printed.
+impl std::fmt::Debug for Located {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Located")
+            .field("name", &self.name)
+            .finish_non_exhaustive()
     }
 }
 

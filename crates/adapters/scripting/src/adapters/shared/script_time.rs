@@ -27,6 +27,16 @@ impl ScriptTime {
             .format(pattern)
     }
 
+    /// The instant `unix_seconds` written as `pattern` says, in the zone of the latest time (the
+    /// system's before the first `time` signal).
+    pub(in crate::adapters) fn format_at(&self, pattern: &str, unix_seconds: i64) -> String {
+        let recorded = self.locked().clone();
+        recorded
+            .unwrap_or_else(|| Clock::new().now())
+            .at_second(unix_seconds)
+            .format(pattern)
+    }
+
     /// The slot, even when a holder panicked.
     fn locked(&self) -> std::sync::MutexGuard<'_, Option<LocalTime>> {
         self.latest
@@ -51,6 +61,18 @@ mod tests {
         assert_eq!(time.format("%Y-%m-%d %T"), "2026-07-28 14:30:45");
         hub.time_tx().send(LocalTime::utc(1_785_249_046)).unwrap();
         assert_eq!(time.format("%S"), "45");
+    }
+
+    #[test]
+    fn test_another_instant_is_written_in_the_zone_of_the_latest_time() {
+        let hub = SignalHub::new(Config::default());
+        let time = ScriptTime::default();
+        hub.time_tx().send(LocalTime::utc(1_785_249_045)).unwrap();
+        time.record(&hub, &[SignalKind::Time]);
+        assert_eq!(
+            time.format_at("%Y-%m-%d %T", 86_400 + 61),
+            "1970-01-02 00:01:01"
+        );
     }
 
     #[test]

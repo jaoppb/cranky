@@ -182,3 +182,17 @@ fn the_epoch_seconds_are_the_instant_whatever_the_zone() {
         assert_eq!(time.unix_seconds(), 1_795_000_000, "{zone}");
     }
 }
+
+/// Sao Paulo left daylight saving between the two instants, so each takes its own offset.
+#[test]
+fn another_instant_is_told_in_the_same_zone_with_its_own_offset() {
+    let later = LocalTime::at_instant(
+        instant(1_795_000_000),
+        &located("America/Sao_Paulo"),
+        Source::Localtime,
+    );
+    let earlier = later.at_second(1_550_368_799);
+    assert_eq!(earlier.to_string(), "2019-02-16T23:59:59-02:00");
+    assert_eq!(earlier.unix_seconds(), 1_550_368_799);
+    assert_eq!(earlier.zone_name(), Some("America/Sao_Paulo"));
+}
