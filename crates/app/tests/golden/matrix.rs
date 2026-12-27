@@ -299,6 +299,7 @@ fn toast_cases() -> Vec<Case> {
         case("over-limit", notifications::burst),
         case("long-text", notifications::long_text),
         case("older", notifications::days_apart),
+        case("actions", notifications::with_actions),
     ]
 }
 
@@ -328,6 +329,7 @@ fn list_cases() -> Vec<Case> {
         case("long-text", notifications::long_text),
         case("older", notifications::days_apart),
         case("by-age", notifications::days_apart).over(BY_AGE),
+        case("actions", notifications::with_actions),
     ]
 }
 

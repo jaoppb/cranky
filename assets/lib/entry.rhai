@@ -39,6 +39,40 @@ fn default_action(item) {
     }
 }
 
+// The button that runs `action` of the notification `id`. The spaces of its label do not break,
+// so that it is cut where the button ends and not after a word.
+fn button(ui, sys, id, action) {
+    let label = sys.format.upper(action.label);
+    label.replace(" ", "\u00a0");
+    ui.flex(#{
+        class: "button text action",
+        on_click: #{ left: ui.action.notifications("invoke", id, action.key) },
+        children: [ui.text(label)]
+    })
+}
+
+// The row of `item`'s actions but the default one, or `()` when none has a label. Three are
+// buttons; the rest are only counted.
+fn actions(ui, sys, item) {
+    let children = [];
+    let more = 0;
+    for action in item.actions {
+        if action.key != "default" && action.label != "" {
+            if children.len() < 3 {
+                children.push(button(ui, sys, item.id, action));
+            } else {
+                more += 1;
+            }
+        }
+    }
+    if more > 0 {
+        children.push(ui.flex(#{ class: "button text disabled", children: [ui.text("+" + more)] }));
+    }
+    if !children.is_empty() {
+        ui.flex(#{ class: "actions", children: children })
+    }
+}
+
 // The heading band of `item`: the app, how often it came, `time`, and the nodes of `extra`.
 fn band(ui, sys, item, time, extra) {
     let app = if item.app != "" { item.app } else { "notification" };
@@ -53,14 +87,18 @@ fn band(ui, sys, item, time, extra) {
     parts::band(ui, title, trailing + extra)
 }
 
-// The body of `item`: its title, its text and its progress.
-fn content(ui, item) {
+// The body of `item`: its title, its text, its progress and its buttons.
+fn content(ui, sys, item) {
     let children = [ui.text(#{ class: "summary", text: item.summary })];
     if item.body != "" {
         children.push(ui.text(#{ class: "message", text: item.body }));
     }
     if "value" in item && item.value != () {
         children.push(ui.progress(#{ value: item.value / 100.0 }));
+    }
+    let row = actions(ui, sys, item);
+    if row != () {
+        children.push(row);
     }
     ui.flex(#{ class: "body", children: children })
 }

@@ -127,10 +127,10 @@ fn toast(ui, sys, item, time) {
     let runs = entry::default_action(item) != ();
     let left = if runs { ui.action.notifications("invoke", item.id) } else { dismiss };
     ui.flex(#{
-        class: "toast card banded " + item.urgency,
+        class: "toast card banded " + item.urgency + if runs { " actionable" } else { "" },
         key: item.id.to_string(),
         on_click: #{ left: left, right: dismiss },
-        children: [entry::band(ui, sys, item, time, []), entry::content(ui, item)]
+        children: [entry::band(ui, sys, item, time, []), entry::content(ui, sys, item)]
     })
 }
 

@@ -136,11 +136,13 @@ end
 local function toast(item)
 	local dismiss = ui.action.notifications("dismiss", item.id)
 	local left = dismiss
+	local hover = ""
 	if entry.default_action(item) then
 		left = ui.action.notifications("invoke", item.id)
+		hover = " actionable"
 	end
 	return ui.flex({
-		class = "toast card banded " .. item.urgency,
+		class = "toast card banded " .. item.urgency .. hover,
 		key = tostring(item.id),
 		on_click = { left = left, right = dismiss },
 		children = { entry.band(item, when.label(settings.rules, item.time, now), {}), entry.content(item) },

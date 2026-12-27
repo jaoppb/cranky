@@ -4,6 +4,11 @@
 pub(crate) const INPUTS: &[(&str, &str, &str)] = &[
     (
         "notification_toasts",
+        "actions",
+        "two buttons, five actions with long labels, a critical one with buttons",
+    ),
+    (
+        "notification_toasts",
         "older",
         "one from today, one from yesterday, one older",
     ),
@@ -22,6 +27,11 @@ pub(crate) const INPUTS: &[(&str, &str, &str)] = &[
         "a critical one, a progress of 40 seen 3 times, a low one",
     ),
     ("notifications_list", "no-data", "no notifications signal"),
+    (
+        "notifications_list",
+        "actions",
+        "two buttons, five actions with long labels, a critical one with buttons",
+    ),
     (
         "notifications_list",
         "empty",

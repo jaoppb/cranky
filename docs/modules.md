@@ -32,6 +32,8 @@ Every script defines the four functions the runtime calls, `init()`, `metadata()
 
 `notifications_list` is that list, a module of its own that any surface can place: one card, `NOTIFICATIONS` with `DND` and `CLEAR` over one row for each of the newest `limit` entries and `+N more` for the rest. A left click on an entry runs its default action, and does nothing when it has none; the `✕` of an entry, or a right click on it, dismisses it. A list on a surface marks entries read while that surface shows.
 
+An entry of the list, and a toast, draws the actions its app sent as buttons: the first three, in the app's order, leaving out the one keyed `default` and any with an empty label, then `+N` for how many more there are. A left click on a button runs its action; a right click still dismisses. A label is written in capitals on one line and cut with `…`. An entry with a default action is lighter while the pointer is on it.
+
 Both, and `notification_toasts`, draw nothing while Cranky is not receiving notifications: when `[notifications] enabled` is not `true`, or while another daemon has the name. To hand it over to Cranky, set `enabled = true` and stop the other daemon (`systemctl --user disable --now dunst`, `mako` or `swaync`, or remove it from your compositor's startup); Cranky takes the name over as soon as it is free.
 
 ### Notification times
@@ -117,7 +119,7 @@ The built-in libraries are below. In Rhai each function also takes `sys` or `ui`
 | `options` | `rejected(module_name, name, value, wanted, kept)` | the same | returns `<module>: option <name> = <value> is not <wanted>; keeping <kept>`; the module logs it itself |
 | `icons` | `volume(device, muted, level)` | `volume(sys, device, muted, level)` | the glyph of the `"sink"` or `"source"` device at a volume in percent: its muted one when `muted`, else by thirds of the range for a sink, one microphone glyph for a source |
 | `icons` | `brightness(percent)` | `brightness(sys, percent)` | the glyph of a backlight, by thirds of the range |
-| `entry` | `settings(module, options)`, `band(item, time, extra)`, `content(item)` | `settings(module, options)`, `band(ui, sys, item, time, extra)`, `content(ui, item)` | what the notification modules share: their `limit` and `time_format`, and the band and body of one notification |
+| `entry` | `settings(module, options)`, `default_action(item)`, `band(item, time, extra)`, `content(item)` | `settings(module, options)`, `default_action(item)`, `band(ui, sys, item, time, extra)`, `content(ui, sys, item)` | what the notification modules share: their `limit` and `time_format`, and the band and the body, buttons included, of one notification |
 | `when` | `rules(value)`, `label(rules, unix, now)` | `rules(value)`, `label(sys, rules, unix, now)` | the rules of a `time_format` and the text of an instant under them |
 | `parts` | `band(title, trailing)` | `band(ui, title)`, `band(ui, title, trailing)` | a `.band` with `title` (`.title`) and, when given, the nodes of `trailing` on its right (`.trailing`) |
 | `parts` | `card(band, children)` | `card(ui, band, children)` | a `.card.banded` holding `band` over a `.body` of `children` |

@@ -63,14 +63,16 @@ fn card(ui, sys, item, time) {
     let dismiss = ui.action.notifications("dismiss", item.id);
     let close = ui.text(#{ class: "chip close", text: "󰅖", on_click: #{ left: dismiss } });
     let clicks = #{ right: dismiss };
+    let hover = "";
     if entry::default_action(item) != () {
         clicks.left = ui.action.notifications("invoke", item.id);
+        hover = " actionable";
     }
     ui.flex(#{
-        class: "entry " + item.urgency,
+        class: "entry " + item.urgency + hover,
         key: item.id.to_string(),
         on_click: clicks,
-        children: [entry::band(ui, sys, item, time, [close]), entry::content(ui, item)]
+        children: [entry::band(ui, sys, item, time, [close]), entry::content(ui, sys, item)]
     })
 }
 
