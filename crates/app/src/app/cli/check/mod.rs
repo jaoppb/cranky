@@ -23,6 +23,7 @@ use cranky_wayland::outputs::connected_output_names;
 use outputs::Outputs;
 pub(in crate::app) use report::Report;
 use report::{Kind, Problem};
+use std::collections::BTreeSet;
 
 /// Checks the setup `env` describes, which `cli` adjusts, and returns what it found.
 ///
@@ -49,6 +50,7 @@ fn run_reading(
             let setup = check_setup(&config, &env, outputs.names());
             problems.extend(setup.problems);
             let mut notes = notes_of(&config, &outputs);
+            notes.extend(setup.deprecations);
             notes.extend(unheard_note(&config, &setup.signals));
             Report::new(problems).with_notes(notes)
         }
@@ -94,6 +96,8 @@ fn unheard_note(config: &Config, signals: &[SignalKind]) -> Option<String> {
 struct Setup {
     problems: Vec<Problem>,
     signals: Vec<SignalKind>,
+    /// One line per module that uses deprecated names, sorted.
+    deprecations: BTreeSet<String>,
 }
 
 /// The configuration with one problem for each key it holds that the schema does not know (the
@@ -126,14 +130,20 @@ fn check_setup(config: &Config, env: &AppEnvironment, outputs: Option<&[String]>
     let mut problems = Vec::new();
     let mut declared = Vec::new();
     let mut signals = Vec::new();
+    let mut deprecations = BTreeSet::new();
     for placed in modules::configured(config, outputs) {
         let outcome = modules::check(&placed, config, env);
         problems.extend(outcome.problems);
         declared.push((placed.subject().to_owned(), outcome.declared.styles));
         signals.extend(outcome.declared.signals);
+        deprecations.extend(outcome.declared.deprecation);
     }
     problems.extend(styles::check(env, &styles::wanted(&declared)));
-    Setup { problems, signals }
+    Setup {
+        problems,
+        signals,
+        deprecations,
+    }
 }
 
 #[cfg(test)]

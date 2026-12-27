@@ -158,7 +158,7 @@ fn render(monitor) {
         on_click: ui.action.script_call("toggle_popup"),
         children: children
     };
-    if bar.orientation == "vertical" {
+    if surface.orientation == "vertical" {
         let line = tooltip_line(sys, info, class);
         node.tooltip = ui.flex(#{ class: "tooltip", children: [ui.text(#{ text: line })] });
     }

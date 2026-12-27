@@ -180,7 +180,7 @@ function render(monitor)
 		on_click = ui.action.call("toggle_popup"),
 		children = children,
 	}
-	if bar.orientation == "vertical" then
+	if surface.orientation == "vertical" then
 		node.tooltip = ui.flex({ class = "tooltip", children = { ui.text({ text = tooltip_line(info) }) } })
 	end
 	if sys.popup.is_open(monitor) then

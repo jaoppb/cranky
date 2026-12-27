@@ -148,7 +148,7 @@ function render(monitor)
 		on_scroll = ui.action.call("scrolled"),
 		children = children,
 	}
-	if bar.orientation == "vertical" then
+	if surface.orientation == "vertical" then
 		local line = sys.format.remark("brightness " .. info.percent .. "%.", "squint less.")
 		node.tooltip = ui.flex({ class = "tooltip", children = { ui.text({ text = line }) } })
 	end

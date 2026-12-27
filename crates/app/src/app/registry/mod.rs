@@ -11,12 +11,14 @@ use std::sync::Arc;
 use crate::app::builtins;
 
 mod bars;
+mod deprecations;
 mod fonts;
 mod variants;
 mod watch;
 use bars::BarScope;
 pub(in crate::app) use bars::bar_modules;
 use cranky_config::ports::FontValidatorPort;
+use deprecations::DeprecationWarnings;
 use fonts::FontWarnings;
 
 use cranky_render::styling::adapters::fs_loader::CompositeStyleResolver;
@@ -124,6 +126,8 @@ pub(super) struct ModuleRegistry {
     stats: Arc<cranky_module_runtime::domain::stats::StatsTable>,
     /// Reports the fonts the loaded sheets name that are not installed; `None` reports nothing.
     font_warnings: Option<FontWarnings>,
+    /// Says which modules use names a later release stops reading.
+    deprecations: DeprecationWarnings,
 }
 
 impl ModuleRegistry {
@@ -184,6 +188,7 @@ impl ModuleRegistry {
             images: Arc::new(cranky_images::ports::NoImages::new()),
             stats: Arc::default(),
             font_warnings: None,
+            deprecations: DeprecationWarnings::default(),
         }
     }
 
@@ -310,6 +315,7 @@ impl ModuleRegistry {
                 source: error,
             }
         })?;
+        self.deprecations.check(module.as_ref(), config);
         Ok(module)
     }
 

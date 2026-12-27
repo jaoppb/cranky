@@ -198,7 +198,7 @@ fn render(monitor) {
     }
     
     let shown = state;
-    shown.vertical = bar.orientation == "vertical";
+    shown.vertical = surface.orientation == "vertical";
     let readings = get_readings(sys, shown, config);
     if readings.len() == 0 {
         return ui.flex(#{ class: "container", children: [] });

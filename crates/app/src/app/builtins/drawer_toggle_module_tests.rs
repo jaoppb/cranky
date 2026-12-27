@@ -141,14 +141,14 @@ fn test_the_pressed_state_follows_only_its_own_bar() {
 }
 
 #[test]
-fn test_a_bar_that_is_not_configured_warns_once_and_renders_nothing() {
+fn test_a_surface_that_is_not_configured_warns_once_and_renders_nothing() {
     for engine in ENGINES {
         let (mut module, logs) = build_module(engine, &[("bar", "nope")]);
         let tree = rendered(module.as_mut(), ("drawer", Visibility::Shown));
         assert!(tree.children().is_empty(), "{engine}");
         assert!(tree.on_click().is_none(), "{engine}");
         assert_eq!(
-            logs.matches("no bar called nope").count(),
+            logs.matches("no surface called nope").count(),
             1,
             "{engine}: {logs}"
         );
@@ -171,5 +171,22 @@ fn test_an_icon_option_keeps_its_glyph_even_when_it_is_the_old_gear() {
         let tree = rendered(module.as_mut(), ("drawer", Visibility::Hidden));
         assert_eq!(picture(&tree), None, "{engine}");
         assert_eq!(texts(&tree), ["\u{f0493}"], "{engine}");
+    }
+}
+
+#[test]
+fn test_the_surface_option_names_the_drawer_and_wins_over_bar() {
+    for engine in ENGINES {
+        for (options, target) in [
+            (&[("surface", "side")][..], "side"),
+            (&[("bar", "side")][..], "side"),
+            (&[("bar", "drawer"), ("surface", "side")][..], "side"),
+        ] {
+            let (mut module, _) = build_module(engine, options);
+            let tree = rendered(module.as_mut(), ("side", Visibility::Shown));
+
+            assert_eq!(toggled(&tree), Some(toggle_of(target)), "{engine}");
+            assert!(classes(&tree).contains("pressed"), "{engine}: {options:?}");
+        }
     }
 }

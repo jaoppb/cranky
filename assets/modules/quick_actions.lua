@@ -1,4 +1,4 @@
--- The quick-actions panel, the root of a drawer bar: a column of the sections the `sections`
+-- The quick-actions panel, the root of a drawer: a column of the sections the `sections`
 -- option lists. A section whose source is missing (no player, no audio output, no backlight on
 -- this output) is left out of the tree.
 local icons = require("icons")
@@ -7,7 +7,7 @@ local parts = require("parts")
 local DEFAULT_SECTIONS = { "calendar", "media", "volume", "brightness", "system" }
 -- The signal each section that can hide needs; the others show always.
 local SECTION_SIGNALS = { media = "mpris", volume = "audio", brightness = "brightness" }
--- Names the embeds, so their call options hold whatever the bar configures for these modules.
+-- Names the embeds, so their call options hold whatever the surface configures for these modules.
 local INSTANCE = "quick_actions"
 
 local sections = DEFAULT_SECTIONS

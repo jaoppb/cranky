@@ -1,5 +1,5 @@
 // The media card of one player, for a panel that embeds it with `ui.module`: a `NOW PLAYING` band
-// over the cover, the track with its transport, and the progress. It picks the player itself and polls the position while its bar shows.
+// over the cover, the track with its transport, and the progress. It picks the player itself and polls the position while its surface shows.
 import "parts" as parts;
 
 let player_map = #{};
@@ -13,16 +13,16 @@ fn init() {
 
 fn metadata() {
     #{
-        subscriptions: ["mpris", "bars"],
+        subscriptions: ["mpris", "surfaces"],
         styles: ["card", "parts", "slider", "mpris_card"]
     }
 }
 
-// Whether the bar holding the card shows on some output; while the bars are unknown, whether
+// Whether the surface holding the card shows on some output; while the surfaces are unknown, whether
 // there is a player.
-fn watch_wanted(bars, name, players) {
-    if bars == () || !(name in bars) { return players > 0; }
-    let outputs = bars[name];
+fn watch_wanted(surfaces, name, players) {
+    if surfaces == () || !(name in surfaces) { return players > 0; }
+    let outputs = surfaces[name];
     for output in outputs.keys() {
         if outputs[output].visible { return true; }
     }
@@ -38,8 +38,8 @@ fn refresh() {
     }
     player_list = player_map.keys();
     player_list.sort();
-    let bars = if "bars" in signals { signals.bars } else { () };
-    sys.mpris.watch_position(watch_wanted(bars, bar.name, player_list.len()));
+    let surfaces = if "surfaces" in signals { signals.surfaces } else { () };
+    sys.mpris.watch_position(watch_wanted(surfaces, surface.name, player_list.len()));
 }
 
 // Rhai functions cannot see the globals of the script, so the callbacks and render() read them and

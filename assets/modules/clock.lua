@@ -60,7 +60,7 @@ end
 -- The time, then the date: on one row, or one line under the other in a vertical bar.
 local function texts()
 	local children = {}
-	if bar.orientation == "vertical" then
+	if surface.orientation == "vertical" then
 		add_lines(children, "time", vertical_str)
 		add_lines(children, "date", vertical_date_str)
 	else

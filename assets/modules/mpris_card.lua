@@ -1,5 +1,5 @@
 -- The media card of one player, for a panel that embeds it with `ui.module`: a `NOW PLAYING` band
--- over the cover, the track with its transport, and the progress. It picks the player itself and polls the position while its bar shows.
+-- over the cover, the track with its transport, and the progress. It picks the player itself and polls the position while its surface shows.
 local parts = require("parts")
 local player_map = {}
 local player_list = {}
@@ -13,15 +13,15 @@ function init() end
 
 function metadata()
 	return {
-		subscriptions = { "mpris", "bars" },
+		subscriptions = { "mpris", "surfaces" },
 		styles = { "card", "parts", "slider", "mpris_card" },
 	}
 end
 
--- Whether the bar holding the card shows on some output; while the bars are unknown, whether
+-- Whether the surface holding the card shows on some output; while the surfaces are unknown, whether
 -- there is a player.
 local function watch_wanted()
-	local outputs = signals.bars and signals.bars[bar.name]
+	local outputs = signals.surfaces and signals.surfaces[surface.name]
 	if not outputs then
 		return #player_list > 0
 	end

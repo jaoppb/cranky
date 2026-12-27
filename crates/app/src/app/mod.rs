@@ -7,6 +7,7 @@ mod builtins;
 mod cli;
 mod commands;
 mod crash;
+mod deprecations;
 mod registry;
 pub mod state;
 mod stats_recorder;

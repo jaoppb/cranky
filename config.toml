@@ -235,6 +235,6 @@ show_percentage = true
 # sections = ["media", "volume", "brightness", "system", "calendar"]
 #
 # [modules.drawer_toggle]
-# bar = "drawer"
+# surface = "drawer"
 
 
