@@ -1,9 +1,12 @@
 // The newest toasts of the notifications, critical ones first: the root of a surface of its own,
 // which it shows while there is a toast and hides when the last one goes. A click dismisses.
-import "parts" as parts;
+import "entry" as entry;
+import "when" as when;
 import "options" as option_text;
 
-let limit = 5;
+// Set by `init`: the limit and the time rules.
+let settings = ();
+let now = 0;
 let follow = "arrival";
 // The toasts drawn, and how many more wait for a place.
 let toasts = [];
@@ -16,13 +19,9 @@ let home = ();
 
 fn init() {
     let options = if "options" in config { config.options } else if "module" in config { config["module"] } else { config };
-    if "limit" in options {
-        let wanted = options["limit"];
-        if (type_of(wanted) == "i64" || type_of(wanted) == "f64") && wanted >= 1 && wanted % 1 == 0 {
-            limit = wanted.to_int();
-        } else {
-            sys.log.warn(option_text::rejected("notification_toasts", "limit", wanted, "a whole number from 1", limit));
-        }
+    settings = entry::settings("notification_toasts", options);
+    for warning in settings.warnings {
+        sys.log.warn(warning);
     }
     if "follow" in options {
         let wanted = options["follow"];
@@ -38,7 +37,7 @@ fn init() {
 fn metadata() {
     #{
         // Hyprland is what says which monitor is focused.
-        subscriptions: ["notifications", "surfaces", "hyprland"],
+        subscriptions: ["notifications", "surfaces", "hyprland", "time"],
         styles: ["card", "parts", "notification_toasts"]
     }
 }
@@ -90,12 +89,13 @@ fn hide(sys, name) {
 }
 
 fn refresh() {
+    now = if "time" in signals && signals.time != () { signals.time.unix } else { 0 };
     let state = if "notifications" in signals { signals.notifications } else { () };
     let entries = toasts_of(state);
     let current = keys_of(entries);
     let arrived = has_new(current, seen);
     seen = current;
-    let drawn = if entries.len() < limit { entries.len() } else { limit };
+    let drawn = if entries.len() < settings.limit { entries.len() } else { settings.limit };
     toasts = entries.extract(0, drawn);
     waiting = entries.len() - drawn;
 
@@ -121,64 +121,20 @@ fn refresh() {
     }
 }
 
-// The hour and minute of `unix` seconds, in the zone written `zone` as `+hhmm`.
-fn clock(sys, zone, unix) {
-    let offset = 0;
-    if zone.len() >= 5 {
-        offset = (parse_int(zone.sub_string(1, 2)) * 60 + parse_int(zone.sub_string(3, 2))) * 60;
-        if zone.starts_with("-") { offset = -offset; }
-    }
-    let of_day = ((unix.to_int() + offset) % 86400 + 86400) % 86400;
-    sys.format.pad(of_day / 3600, 2) + ":" + sys.format.pad(of_day % 3600 / 60, 2)
-}
-
-// `text` with its ASCII letters in capitals, as Lua's `string.upper` writes them.
-fn ascii_upper(text) {
-    let capitals = "";
-    for letter in text {
-        capitals += if letter >= 'a' && letter <= 'z' { letter.to_upper() } else { letter };
-    }
-    capitals
-}
-
-fn band(ui, sys, item) {
-    let app = if item.app != "" { item.app } else { "notification" };
-    let title = ascii_upper(sys.format.truncate(app, 28));
-    if item.urgency == "critical" {
-        title = "! URGENT · " + title;
-    }
-    let trailing = [ui.text(#{ class: "time", text: clock(sys, sys.format.time("%z"), item.time) })];
-    if item.count > 1 {
-        trailing.insert(0, ui.text(#{ class: "count", text: "x" + item.count }));
-    }
-    parts::band(ui, title, trailing)
-}
-
-fn content(ui, item) {
-    let children = [ui.text(#{ class: "summary", text: item.summary })];
-    if item.body != "" {
-        children.push(ui.text(#{ class: "message", text: item.body }));
-    }
-    if "value" in item && item.value != () {
-        children.push(ui.progress(#{ value: item.value / 100.0 }));
-    }
-    ui.flex(#{ class: "body", children: children })
-}
-
-fn toast(ui, sys, item) {
+fn toast(ui, sys, item, time) {
     let dismiss = ui.action.notifications("dismiss", item.id);
     ui.flex(#{
         class: "toast card banded " + item.urgency,
         key: item.id.to_string(),
         on_click: #{ left: dismiss, right: dismiss },
-        children: [band(ui, sys, item), content(ui, item)]
+        children: [entry::band(ui, sys, item, time, []), entry::content(ui, item)]
     })
 }
 
 fn render(monitor) {
     let children = [];
     for item in toasts {
-        children.push(toast(ui, sys, item));
+        children.push(toast(ui, sys, item, when::label(sys, settings.rules, item.time, now)));
     }
     if waiting > 0 {
         children.push(ui.flex(#{ class: "more", children: [ui.text("+" + waiting + " more")] }));

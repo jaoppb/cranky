@@ -1,4 +1,4 @@
--- The glyphs the built-in modules draw for a volume and for a backlight.
+-- The glyphs the built-in modules draw for a volume, for a backlight and for notifications.
 local icons = {}
 
 -- The muted glyph of each device, and the ones for the quiet, the middle and the loud third of
@@ -22,6 +22,11 @@ end
 -- The glyph of a backlight at `percent`.
 function icons.brightness(percent)
 	return sys.format.level(percent, BRIGHTNESS)
+end
+
+-- The bell of the notifications, crossed out while do not disturb is on.
+function icons.notifications(muted)
+	return muted and "󰂛" or "󰂚"
 end
 
 return icons

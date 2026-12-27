@@ -120,12 +120,18 @@ pub(in crate::adapters) fn slug(text: &FormatValue) -> Result<String, FormatErro
         .collect())
 }
 
-/// What `sys.format.time` writes: the time `source` holds, as `pattern` says.
+/// What `sys.format.time` writes, as `pattern` says: the time `source` holds, or the instant
+/// `unix` (seconds since the Unix epoch) when there is one.
 pub(in crate::adapters) fn time(
     source: &ScriptTime,
     pattern: &FormatValue,
+    unix: &FormatValue,
 ) -> Result<String, FormatError> {
-    Ok(source.format(a_string(pattern, ("time", "pattern"))?))
+    let pattern = a_string(pattern, ("time", "pattern"))?;
+    Ok(match unix {
+        FormatValue::Absent => source.format(pattern),
+        value => source.format_at(pattern, a_whole_number(value, ("time", "unix"))?),
+    })
 }
 
 /// The error of the argument in `slot` not being `expected`.
@@ -291,8 +297,10 @@ mod tests {
         hub.time_tx().send(LocalTime::utc(1_785_249_045)).unwrap();
         let source = ScriptTime::default();
         source.record(&hub, &[SignalKind::Time]);
-        let written = time(&source, &text("%Y-%m-%d %T")).unwrap();
+        let written = time(&source, &text("%Y-%m-%d %T"), &Absent).unwrap();
         assert_eq!(written, "2026-07-28 14:30:45");
+        let other = time(&source, &text("%F %T"), &Whole(60)).unwrap();
+        assert_eq!(other, "1970-01-01 00:01:00");
     }
 
     /// The message of the error `result` holds.
@@ -372,8 +380,12 @@ mod tests {
                 "slug: expected text to be a string",
             ),
             (
-                failure(time(&source, &Absent)),
+                failure(time(&source, &Absent, &Absent)),
                 "time: expected pattern to be a string",
+            ),
+            (
+                failure(time(&source, &text("%T"), &text("60"))),
+                "time: expected unix to be a whole number",
             ),
         ];
         for (message, expected) in cases {

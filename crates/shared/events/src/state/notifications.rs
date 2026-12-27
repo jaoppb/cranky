@@ -278,6 +278,7 @@ pub struct NotificationsState {
     available: Service,
     dnd: DoNotDisturb,
     unread: u32,
+    urgent: u32,
     items: Vec<NotificationItem>,
 }
 
@@ -290,6 +291,7 @@ impl NotificationsState {
             available,
             dnd: DoNotDisturb::Inactive,
             unread: 0,
+            urgent: 0,
             items,
         }
     }
@@ -305,6 +307,13 @@ impl NotificationsState {
     #[must_use]
     pub const fn with_unread(mut self, unread: u32) -> Self {
         self.unread = unread;
+        self
+    }
+
+    /// This state with `urgent` critical entries among the unread ones.
+    #[must_use]
+    pub const fn with_urgent(mut self, urgent: u32) -> Self {
+        self.urgent = urgent;
         self
     }
 
@@ -324,6 +333,12 @@ impl NotificationsState {
     #[must_use]
     pub const fn unread(&self) -> u32 {
         self.unread
+    }
+
+    /// How many of the unread entries are critical.
+    #[must_use]
+    pub const fn urgent(&self) -> u32 {
+        self.urgent
     }
 
     /// The entries, newest first.
@@ -382,7 +397,7 @@ mod tests {
     fn test_the_default_state_is_unavailable_and_empty() {
         assert_eq!(
             to_json(&NotificationsState::default()),
-            json!({"available": false, "dnd": false, "unread": 0, "items": []})
+            json!({"available": false, "dnd": false, "unread": 0, "urgent": 0, "items": []})
         );
     }
 
@@ -390,10 +405,11 @@ mod tests {
     fn test_a_state_serialises_what_the_service_set() {
         let state = NotificationsState::new(Service::Available, Vec::new())
             .with_dnd(DoNotDisturb::Active)
-            .with_unread(3);
+            .with_unread(3)
+            .with_urgent(1);
         assert_eq!(
             to_json(&state),
-            json!({"available": true, "dnd": true, "unread": 3, "items": []})
+            json!({"available": true, "dnd": true, "unread": 3, "urgent": 1, "items": []})
         );
     }
 

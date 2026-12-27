@@ -155,11 +155,14 @@ impl Store {
         let unread = self
             .entries
             .iter()
-            .filter(|entry| entry.seen() == Seen::Unread)
-            .count();
+            .filter(|entry| entry.seen() == Seen::Unread);
+        let urgent = unread
+            .clone()
+            .filter(|entry| entry.content().urgency() == Urgency::Critical);
         NotificationsState::new(available, items)
             .with_dnd(self.rules.dnd())
-            .with_unread(u32::try_from(unread).unwrap_or(u32::MAX))
+            .with_unread(u32::try_from(unread.count()).unwrap_or(u32::MAX))
+            .with_urgent(u32::try_from(urgent.count()).unwrap_or(u32::MAX))
     }
 
     fn set_dnd(&mut self, dnd: DoNotDisturb) {

@@ -46,7 +46,10 @@ fn the_composed_bar_places_the_modules_of_the_default_slots_along_the_whole_edge
     ] {
         let found = composed::bar(&painter, orientation, Zoom::One).expect("composed");
         assert_eq!(*found.tree().rect().size(), size);
-        assert_eq!(names(&found), ["workspace", "clock", "metrics", "systray"]);
+        assert_eq!(
+            names(&found),
+            ["workspace", "clock", "metrics", "notifications", "systray"]
+        );
         assert_eq!(
             (found.image().width(), found.image().height()),
             (size.width(), size.height())

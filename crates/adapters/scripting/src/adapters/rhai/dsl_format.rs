@@ -33,12 +33,27 @@ pub(super) fn register_rhai_format(
     register_truncate(engine);
     register_level(engine);
     register_remark(engine, wording);
+    register_time(engine, time);
+}
+
+/// Registers `time`, with and without the instant it writes.
+fn register_time(engine: &mut Engine, time: &ScriptTime) {
     let source = time.clone();
     engine.register_fn(
         "time",
         move |target: rhai::Map, pattern: Dynamic| -> FormatResult {
             check_namespace("time", &target)?;
-            format::time(&source, &format_value(&pattern)).map_err(|error| error.to_string().into())
+            format::time(&source, &format_value(&pattern), &FormatValue::Absent)
+                .map_err(|error| error.to_string().into())
+        },
+    );
+    let source = time.clone();
+    engine.register_fn(
+        "time",
+        move |target: rhai::Map, pattern: Dynamic, unix: Dynamic| -> FormatResult {
+            check_namespace("time", &target)?;
+            format::time(&source, &format_value(&pattern), &format_value(&unix))
+                .map_err(|error| error.to_string().into())
         },
     );
 }

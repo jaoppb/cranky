@@ -42,7 +42,7 @@ The values are the custom properties at the top of [`assets/styles/base.css`](..
 | --- | --- |
 | `--bg` | The ground: near-black. |
 | `--surface`, `--surface-card`, `--surface-raised`, `--surface-hover`, `--surface-button`, `--surface-active` | Steps of the same black, each a little lighter. Hover is one step up. |
-| `--outline` | The line around a panel. No other border exists. |
+| `--outline` | The line around a panel. The one other border is the red outline of a critical toast. |
 | `--fg` | Bone: text, and the block that names a thing (a card heading, a pressed button), with dark text on it. |
 | `--fg-dim`, `--muted` | Secondary text, and what is disabled. |
 | `--fg-bright` | White, for the one value that must stand out. |
@@ -71,7 +71,7 @@ Capitals are typed by the script, not transformed. ExtraBold appears only in the
 ## Shape
 
 - Radius 0, always.
-- A block is a fill. Nothing inside a surface has a border; the only lines are the outline of a panel and the rule of focus.
+- A block is a fill. Nothing inside a surface has a border; the only lines are the outline of a panel and the rule of focus. A toast is a panel of its own, and a critical one has its outline in `--danger`; a critical entry of the notification list has none.
 - **Active:** a solid rust block with dark text.
 - **Hover:** one surface step lighter, text inverted.
 - **Focus:** a solid rust rule.
@@ -89,7 +89,7 @@ State the fact. Then, at most, one dry remark.
 
 - In the bar and its panels, lowercase: `battery 12%. you knew.` / `nothing playing. good.` / `clock.lua, line 12. it was like that when I got here.`
 - In documents, sentence case and the same rule: "Reloads on save. Config, module or sheet: edit, save, look. No restart."
-- No exclamation marks, no apology, no emoji, nothing cute.
+- No exclamation marks, no apology, no emoji, nothing cute. A `!` is allowed as a mark of urgency, never to end a sentence: `! URGENT` on a critical notification, `!3` for unread critical ones.
 - Reference text (a table of options, a protocol, an error code) gets no remark at all. Clarity wins every time the two disagree.
 
 The tagline is "It's a bar. It shows the time."

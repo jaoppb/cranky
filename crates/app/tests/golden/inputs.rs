@@ -4,6 +4,56 @@
 pub(crate) const INPUTS: &[(&str, &str, &str)] = &[
     (
         "notification_toasts",
+        "older",
+        "one from today, one from yesterday, one older",
+    ),
+    ("notifications", "default", "three unread"),
+    ("notifications", "no-data", "no notifications signal"),
+    ("notifications", "all-read", "nothing unread"),
+    ("notifications", "urgent", "three unread, one critical"),
+    (
+        "notifications",
+        "do-not-disturb",
+        "three unread under do not disturb",
+    ),
+    (
+        "notifications_list",
+        "default",
+        "a critical one, a progress of 40 seen 3 times, a low one",
+    ),
+    ("notifications_list", "no-data", "no notifications signal"),
+    (
+        "notifications_list",
+        "empty",
+        "a service with nothing listed",
+    ),
+    (
+        "notifications_list",
+        "do-not-disturb",
+        "one entry under do not disturb",
+    ),
+    (
+        "notifications_list",
+        "over-limit",
+        "eight entries, three more",
+    ),
+    (
+        "notifications_list",
+        "long-text",
+        "a long app name, title and body, and a long link",
+    ),
+    (
+        "notifications_list",
+        "older",
+        "one from today, one from yesterday, one older",
+    ),
+    (
+        "notifications_list",
+        "by-age",
+        "the same, time_format = \"age\"",
+    ),
+    (
+        "notification_toasts",
         "default",
         "a progress of 40 seen 3 times, a low one, a title alone",
     ),

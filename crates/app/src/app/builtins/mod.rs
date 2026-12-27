@@ -292,6 +292,10 @@ mod mpris_popup_module_tests;
 #[cfg(test)]
 mod notification_toasts_module_tests;
 #[cfg(test)]
+mod notifications_list_module_tests;
+#[cfg(test)]
+mod notifications_module_tests;
+#[cfg(test)]
 mod palette_tests;
 #[cfg(test)]
 mod quick_actions_module_tests;
@@ -313,6 +317,8 @@ mod time_table_tests;
 mod vertical_bar_helper_tests;
 #[cfg(test)]
 mod volume_module_tests;
+#[cfg(test)]
+mod when_library_tests;
 #[cfg(test)]
 mod wording_tests;
 #[cfg(test)]

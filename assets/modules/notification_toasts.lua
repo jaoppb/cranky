@@ -1,15 +1,15 @@
 -- The newest toasts of the notifications, critical ones first: the root of a surface of its own,
 -- which it shows while there is a toast and hides when the last one goes. A click dismisses.
-local parts = require("parts")
+local entry = require("entry")
+local when = require("when")
 local option_text = require("options")
 local MODULE = "notification_toasts"
-local DEFAULT_LIMIT = 5
 local DEFAULT_FOLLOW = "arrival"
 -- What `follow` takes: when the stack moves to the focused monitor.
 local FOLLOWS = { arrival = true, stay = true, focus = true }
-local APP_CHARS = 28
 
-local limit = DEFAULT_LIMIT
+local settings = nil
+local now = 0
 local follow = DEFAULT_FOLLOW
 -- The toasts drawn, and how many more wait for a place.
 local toasts = {}
@@ -26,11 +26,9 @@ end
 
 function init()
 	local options = config.module or config.options or {}
-	local wanted_limit = options.limit
-	if type(wanted_limit) == "number" and wanted_limit >= 1 and wanted_limit % 1 == 0 then
-		limit = math.floor(wanted_limit)
-	elseif wanted_limit ~= nil then
-		warn("limit", wanted_limit, "a whole number from 1", limit)
+	settings = entry.settings(MODULE, options)
+	for _, warning in ipairs(settings.warnings) do
+		sys.log.warn(warning)
 	end
 	if FOLLOWS[options.follow] then
 		follow = options.follow
@@ -42,7 +40,7 @@ end
 function metadata()
 	return {
 		-- Hyprland is what says which monitor is focused.
-		subscriptions = { "notifications", "surfaces", "hyprland" },
+		subscriptions = { "notifications", "surfaces", "hyprland", "time" },
 		styles = { "card", "parts", "notification_toasts" },
 	}
 end
@@ -123,52 +121,15 @@ local function place(count, arrived)
 end
 
 function refresh()
+	now = signals.time and signals.time.unix or 0
 	local entries = toasts_of(signals.notifications or {})
 	local arrived = arrivals(entries)
 	toasts = {}
-	for index = 1, math.min(#entries, limit) do
+	for index = 1, math.min(#entries, settings.limit) do
 		toasts[index] = entries[index]
 	end
 	waiting = #entries - #toasts
 	place(#entries, arrived)
-end
-
--- The hour and minute of `unix` seconds in the local zone.
-local function clock(unix)
-	local sign, hours, minutes = string.match(sys.format.time("%z"), "^([+-])(%d%d)(%d%d)")
-	local offset = 0
-	if sign then
-		offset = (tonumber(hours) * 60 + tonumber(minutes)) * 60
-		if sign == "-" then
-			offset = -offset
-		end
-	end
-	local of_day = (math.floor(unix) + offset) % 86400
-	return sys.format.pad(of_day // 3600, 2) .. ":" .. sys.format.pad(of_day % 3600 // 60, 2)
-end
-
-local function band(item)
-	local app = item.app ~= "" and item.app or "notification"
-	local title = sys.format.truncate(app, APP_CHARS):upper()
-	if item.urgency == "critical" then
-		title = "! URGENT · " .. title
-	end
-	local trailing = { ui.text({ class = "time", text = clock(item.time) }) }
-	if item.count > 1 then
-		table.insert(trailing, 1, ui.text({ class = "count", text = "x" .. item.count }))
-	end
-	return parts.band(title, trailing)
-end
-
-local function content(item)
-	local children = { ui.text({ class = "summary", text = item.summary }) }
-	if item.body ~= "" then
-		children[#children + 1] = ui.text({ class = "message", text = item.body })
-	end
-	if item.value then
-		children[#children + 1] = ui.progress({ value = item.value / 100 })
-	end
-	return ui.flex({ class = "body", children = children })
 end
 
 local function toast(item)
@@ -177,7 +138,7 @@ local function toast(item)
 		class = "toast card banded " .. item.urgency,
 		key = tostring(item.id),
 		on_click = { left = dismiss, right = dismiss },
-		children = { band(item), content(item) },
+		children = { entry.band(item, when.label(settings.rules, item.time, now), {}), entry.content(item) },
 	})
 end
 

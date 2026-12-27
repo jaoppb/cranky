@@ -88,7 +88,7 @@ fn test_engine_picks_the_script_flavour_and_lua_is_the_default() {
 }
 
 /// Every builtin module, sorted.
-const EMBEDDED: [&str; 17] = [
+const EMBEDDED: [&str; 19] = [
     "bar",
     "battery",
     "brightness",
@@ -102,6 +102,8 @@ const EMBEDDED: [&str; 17] = [
     "mpris_card",
     "mpris_popup",
     "notification_toasts",
+    "notifications",
+    "notifications_list",
     "quick_actions",
     "systray",
     "volume",
@@ -436,7 +438,14 @@ fn test_lib_eject_all_writes_every_library_in_lua_by_default() {
 
     assert_eq!(
         names_in(&lib_dir(&home)),
-        ["icons.lua", "options.lua", "parts.lua", "sliders.lua"]
+        [
+            "entry.lua",
+            "icons.lua",
+            "options.lua",
+            "parts.lua",
+            "sliders.lua",
+            "when.lua"
+        ]
     );
 }
 
@@ -448,7 +457,7 @@ fn test_lib_eject_of_an_unknown_name_lists_the_valid_ones_and_writes_nothing() {
 
     assert_eq!(
         error.to_string(),
-        "Unknown library nope; valid names: icons, options, parts, sliders"
+        "Unknown library nope; valid names: entry, icons, options, parts, sliders, when"
     );
     assert!(!lib_dir(&home).exists());
 }

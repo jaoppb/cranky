@@ -1,0 +1,44 @@
+/* The bell on its plate with the unread count beside it, or under it in a vertical bar; and the
+   popup that holds the list. */
+* {
+    --reading-pad: 6px;
+}
+
+.container {
+    gap: var(--space-1);
+    align-items: center;
+    justify-content: center;
+    padding: 0 var(--space-2);
+}
+
+.container:horizontal {
+    height: var(--row-height);
+}
+
+.container:vertical {
+    flex-direction: column;
+    padding: var(--reading-pad) 0;
+}
+
+.container:hover {
+    background-color: var(--surface-hover);
+}
+
+.value {
+    color: var(--fg);
+    font-size: var(--text-md);
+    font-weight: 700;
+}
+
+/* With nothing to show, the item takes no room in the bar. */
+.container.empty {
+    padding: 0;
+}
+
+.popup {
+    width: var(--popup-width);
+}
+
+.list {
+    width: 100%;
+}

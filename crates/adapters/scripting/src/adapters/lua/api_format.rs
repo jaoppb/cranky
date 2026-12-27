@@ -97,8 +97,9 @@ fn set_time(table: &mlua::Table, lua: &Lua, time: &ScriptTime) -> mlua::Result<(
     let source = time.clone();
     table.set(
         "time",
-        lua.create_function(move |_, pattern: mlua::Value| {
-            format::time(&source, &format_value(&pattern)).map_err(|error| raised(&error))
+        lua.create_function(move |_, (pattern, unix): (mlua::Value, mlua::Value)| {
+            format::time(&source, &format_value(&pattern), &format_value(&unix))
+                .map_err(|error| raised(&error))
         })?,
     )
 }
