@@ -9,6 +9,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 ### Added
 
 - `cranky surface show|hide|toggle`, and in Lua and Rhai the `surface` global (`name`, `anchor`, `orientation`, and the `width` and `height` it has on screen), `config.surfaces`, `signals.surfaces`, `sys.surface` and `ui.action.surface`. The control socket takes `surface.hide|show|toggle`, `cranky events` listens to the `surface` topic by default and prints `surface.visibility`, and `cranky module instances` and the stats JSON say `surface` beside the old keys (#701).
+- `cranky config migrate` rewrites `[bar.<name>]` as `[surface.<name>]`, and `[root]` straight to `[surface.main]`, keeping comments and the order of keys. It also renames `click_other_bar` to `click_other_surface` and the `drawer_toggle` option `bar` to `surface`, and writes nothing when a mix of `[[rule]]` entries has no `[surface.*]` equivalent: it names them for you to rewrite (#702).
 - `[surface.<name>]`, one kind of window for bars, drawers and boxes: `anchor` (an edge, a corner or `center`), `width` and `height` (pixels, `"fill"`, a share or `"auto"` on one axis), `exclusive` (off by default) and every other key, sub-table and rule a bar has. At a corner `edge` picks the edge when the shape does not. A surface at the centre has no edge: `bar.edge` is `nil` (Lua) or `()` (Rhai) there. `dismiss` also takes `click_other_surface` (#700).
 - `input` on a surface and its rules: `"surface"` (the default) takes the pointer everywhere, `"drawn"` only where something is painted, so clicks in the gaps reach what is below, and `"none"` nowhere (#703).
 - `direction` in `[animation]`, a surface's or bar's `animation` and a rule's: the side a slide leaves through. Toward a side the surface does not touch, it goes until it is off the screen; a surface at the centre only slides when `direction` is set (#700).
@@ -20,11 +21,12 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Changed
 
+- **Breaking:** `cranky events` without `--topic` now prints `surface.visibility` instead of `bar.visibility`: pass `--topic bar` to a script that reads the old shape (#701).
 - The `systray` keeps the proportions of an icon that is not square instead of stretching it, and reads an icon file by its content, whatever its extension says. A file over 16 MiB is not loaded, and an icon name with a `/` or `..` that is not an absolute path to a file is ignored. In your own `systray.css`, add `object-fit: contain` to `.picture` to keep the proportions too (#666).
 
 ### Deprecated
 
-- The bar names of the command line and of scripts, in favour of the surface names: `cranky bar`, `bar`, `config.bars`, `signals.bars`, `sys.bar`, `ui.action.bar`, the `bar` option of `drawer_toggle`, and `bar.*` on the control socket. They still work, with a line on stderr for `cranky bar` and one warning per module, also noted by `cranky config check`, and **0.26.0 stops reading them**. `cranky events` without `--topic` now prints `surface.visibility` instead of `bar.visibility`: pass `--topic bar` to a script that reads the old shape (#701).
+- The bar names of the command line and of scripts, in favour of the surface names: `cranky bar`, `bar`, `config.bars`, `signals.bars`, `sys.bar`, `ui.action.bar`, the `bar` option of `drawer_toggle`, and `bar.*` on the control socket. They still work, with a line on stderr for `cranky bar` and one warning per module, also noted by `cranky config check`, and **0.26.0 stops reading them** (#701).
 - `[bar.<name>]` is deprecated in favour of `[surface.<name>]`. It still loads, with one warning in the log and a note in `cranky config check`, and **0.26.0 stops reading it**. [`docs/bars.md`](docs/bars.md) has the key by key translation (#700).
 
 ### Removed

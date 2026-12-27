@@ -9,13 +9,13 @@ while it is open.
 (`drawer_toggle`, the button, and `quick_settings`, the drawer) and a style sheet. They are not
 built into cranky: copy the files of one of them into your config directory
 (`$XDG_CONFIG_HOME/cranky`, else `~/.config/cranky`), keeping the `modules/` and `styles/`
-folders, and run `cranky config check`. Merge the `[bar.*]` tables into your own `config.toml` if
+folders, and run `cranky config check`. Merge the `[surface.*]` tables into your own `config.toml` if
 you have one.
 
 What it shows:
 
-- `[bar.drawer]` with `visible = false`, `exclusive = false`, `layer = "overlay"` and
-  `size = "auto"`, and a `slide_fade` animation;
+- `[surface.drawer]` with `visible = false`, `exclusive = false`, `layer = "overlay"`,
+  `width = "auto"` and `height = "fill"`, and a `slide_fade` animation;
 - no `keyboard` key (so `"none"`) with `dismiss = ["click_outside"]`: the drawer leaves the keyboard
   with the focused window and a click outside it hides it; the top bar keeps its clicks while it is
   open, and `dismiss = ["click_outside", "click_other_surface"]` would also hide it on a click there. For a drawer that closes on Escape, set

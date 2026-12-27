@@ -6,6 +6,7 @@
 //! they stood for, and every popup `embed` as the `paint` it meant. It is then loaded the same way,
 //! without using the rewrite it checks.
 
+use super::compare;
 use super::error::MigrateError;
 use cranky_config::adapters::dto::ConfigDto;
 use cranky_config::domain::{BarsConfig, Config, PopupConfig};
@@ -94,8 +95,8 @@ impl LegacyUnfocused {
     }
 }
 
-/// What a migration must not change: the bars and the popup a document resolves to.
-#[derive(Debug, PartialEq)]
+/// What a migration must not change: the surfaces and the popup a document resolves to.
+#[derive(Debug)]
 struct Resolved {
     bars: BarsConfig,
     popup: PopupConfig,
@@ -124,6 +125,7 @@ fn resolved_before(original: &str) -> Result<Resolved, String> {
         document.insert("bar".into(), legacy.into_bar());
     }
     paint_popups(&mut document);
+    rename_options(&mut document);
     let dto = Value::Table(document)
         .try_into::<ConfigDto>()
         .map_err(|error| error.to_string());
@@ -166,23 +168,65 @@ fn move_embed(popup: &mut Table) {
     }
 }
 
+/// Reads the `bar` option of every `drawer_toggle` of a surface or a rule as its `surface`,
+/// which wins when both are set.
+fn rename_options(document: &mut Table) {
+    for table in ["bar", "surface"] {
+        let Some(Value::Table(surfaces)) = document.get_mut(table) else {
+            continue;
+        };
+        for (_, surface) in surfaces.iter_mut() {
+            rename_surface_options(surface);
+        }
+    }
+}
+
+/// The options of `surface` and of each of its rules.
+fn rename_surface_options(surface: &mut Value) {
+    rename_drawer_toggle(surface);
+    let Some(Value::Array(rules)) = surface.get_mut("rule") else {
+        return;
+    };
+    for rule in rules {
+        rename_drawer_toggle(rule);
+    }
+}
+
+fn rename_drawer_toggle(holder: &mut Value) {
+    let options = holder
+        .get_mut("modules")
+        .and_then(|modules| modules.get_mut("drawer_toggle"))
+        .and_then(Value::as_table_mut);
+    if let Some(options) = options
+        && let Some(bar) = options.remove("bar")
+    {
+        options.entry("surface").or_insert(bar);
+    }
+}
+
+/// The surfaces of the config `text`, as the bar loads them.
+pub(super) fn bars_of(text: &str) -> Result<BarsConfig, String> {
+    resolved_after(text).map(|resolved| resolved.bars)
+}
+
 /// What `migrated` resolves to.
 fn resolved_after(migrated: &str) -> Result<Resolved, String> {
     resolved(toml::from_str(migrated).map_err(|error| error.to_string()))
 }
 
-/// Checks that `migrated` resolves to the bars and the popup `original` described, with the
+/// Checks that `migrated` behaves as the surfaces and the popup `original` described, with the
 /// `[root]` of `original` read as the bar it stood for.
 ///
 /// # Errors
 ///
 /// Returns [`MigrateError::Invalid`] when `original` does not load, and
-/// [`MigrateError::Mismatch`] when `migrated` does not load or resolves to something else.
+/// [`MigrateError::Mismatch`] when `migrated` does not load or behaves otherwise.
 pub(super) fn same_config(original: &str, migrated: &str) -> Result<(), MigrateError> {
     let before = resolved_before(original).map_err(MigrateError::Invalid)?;
     let after = resolved_after(migrated).map_err(MigrateError::Mismatch)?;
-    if before == after {
-        return Ok(());
+    if before.popup != after.popup {
+        return Err(MigrateError::Mismatch("the popup differs".to_owned()));
     }
-    Err(MigrateError::Mismatch("the config differs".to_owned()))
+    compare::difference(&before.bars, &after.bars)
+        .map_or(Ok(()), |found| Err(MigrateError::Mismatch(found)))
 }

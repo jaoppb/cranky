@@ -6,20 +6,24 @@
 # ~/.config/cranky), then run `cranky config check`.
 
 # The top bar: the built-in bar module with the toggle button in its right slot.
-[bar.main]
-size = 40
+[surface.main]
+anchor = "top"
+width = "fill"
+height = 40
+exclusive = true
 
-[bar.main.options]
+[surface.main.options]
 left = ["workspace"]
 center = ["clock"]
 right = ["drawer_toggle"]
 
 # The drawer: hidden until a module or `cranky surface show drawer` shows it. It floats over the
 # windows (overlay, not exclusive), as thick as its content, below the top bar.
-[bar.drawer]
+[surface.drawer]
 module = "quick_settings"
-edge = "right"
-size = "auto"
+anchor = "right"
+width = "auto"
+height = "fill"
 margin = { top = 48, right = 8, bottom = 8, left = 0 }
 layer = "overlay"
 exclusive = false
@@ -29,7 +33,7 @@ visible = false
 # dismiss = ["escape", "click_outside"]: the drawer then takes every key while it is shown.
 dismiss = ["click_outside"]
 
-[bar.drawer.animation]
+[surface.drawer.animation]
 kind = "slide_fade"
 duration_ms = 180
 easing = "ease_out"

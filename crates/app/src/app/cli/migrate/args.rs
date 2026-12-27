@@ -14,15 +14,15 @@ pub(in crate::app::cli) const NAME: &str = MIGRATE;
 /// `config migrate [--write [--force]]`.
 pub(in crate::app::cli) fn migrate_command() -> ClapCommand {
     ClapCommand::new(MIGRATE)
-        .about(
-            "Rewrites the removed keys of the config: [root] as [bar.main], popup embed as paint",
-        )
+        .about("Rewrites the old keys of the config: [bar.*] and [root] as [surface.*]")
         .long_about(
-            "Rewrites the removed [root] table of the config as [bar.main] and the popup's \
-             removed `embed` key as `paint`, keeping its comments and the order of its keys, \
-             and prints the result. With --write the config \
-             is saved as <config>.bak and then replaced; the backup is the way back to a cranky \
-             that predates [bar.*]. A symlinked config is followed and its target rewritten.",
+            "Rewrites the [bar.<name>] tables of the config, and the removed [root], as \
+             [surface.<name>], click_other_bar as click_other_surface, the drawer_toggle option \
+             `bar` as `surface` and the popup's removed `embed` key as `paint`, keeping comments \
+             and the order of its keys, and prints the result. It refuses a result that would not \
+             behave as the file does. With --write the config is saved as <config>.bak and then \
+             replaced; the backup is the way back to an older cranky. A symlinked config is \
+             followed and its target rewritten.",
         )
         .arg(
             Arg::new(WRITE)

@@ -1,14 +1,20 @@
-//! `config migrate`: rewrites the removed `[root]` table of the config file as `[bar.main]` and
-//! the popup's removed `embed` key as `paint`, keeping its comments and the order of its keys.
+//! `config migrate`: rewrites the `[bar.<name>]` tables of the config file, and the removed
+//! `[root]`, as `[surface.<name>]`, and the old names (the popup's `embed`, `click_other_bar`,
+//! the `bar` option of `drawer_toggle`) as the new ones, keeping comments and the order of keys.
 //!
 //! The command reads the file `--config` or `CRANKY_CONFIG` names, needs no Wayland session and no
 //! running bar, and prints the migrated text, or with `--write` saves a backup and replaces the
-//! file. Nothing is written unless the migrated text resolves to the bars the original does.
+//! file. Nothing is written unless the migrated text resolves to the surfaces the original does.
 
 mod args;
+mod compare;
+mod entries;
 mod error;
+mod placement;
 mod popup;
+mod renames;
 mod rewrite;
+mod surfaces;
 mod verify;
 mod write;
 
@@ -20,6 +26,10 @@ pub(in crate::app) use error::MigrateError;
 use std::path::Path;
 
 pub(super) use args::{NAME, migrate_command, parse_migrate};
+
+/// The line that says there was nothing to do.
+const NOTHING_NOTE: &str =
+    "nothing to migrate: the config has no [root], [bar.*] or other old name";
 
 /// What `config migrate` does with the migrated text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -77,8 +87,7 @@ pub(super) fn run(
     let config = env.config_file();
     let original = read(config.path())?;
     let Some(migration) = rewrite::rewrite(&original)? else {
-        let note = "nothing to migrate: the config has no [root] and no popup `embed`".to_owned();
-        return Ok(unchanged(migrate, original, note));
+        return Ok(unchanged(migrate, original, NOTHING_NOTE.to_owned()));
     };
     verify::same_config(&original, migration.text())?;
     match migrate {

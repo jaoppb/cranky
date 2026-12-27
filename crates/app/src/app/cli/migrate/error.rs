@@ -35,8 +35,10 @@ pub enum MigrateError {
     /// The file does not load as it is, so there is nothing to compare the migration with.
     #[error("The config does not load, fix it before migrating: {0}")]
     Invalid(String),
-    /// The migrated text does not resolve to the bars of the input.
-    #[error("The migrated config would not resolve to the same bars, so nothing was written: {0}")]
+    /// The migrated text does not resolve to the surfaces of the input.
+    #[error(
+        "The migrated config would not resolve to the same surfaces, so nothing was written: {0}"
+    )]
     Mismatch(String),
     /// The backup exists and `--force` was not given.
     #[error("The backup {} exists; pass --force to replace it", .0.display())]
