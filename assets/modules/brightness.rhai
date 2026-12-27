@@ -154,7 +154,7 @@ fn render(monitor) {
         on_scroll: ui.action.script_call("scrolled"),
         children: children
     };
-    if bar.orientation == "vertical" {
+    if surface.orientation == "vertical" {
         let line = sys.format.remark("brightness " + info.percent.to_string() + "%.", "squint less.");
         node.tooltip = ui.flex(#{ class: "tooltip", children: [ui.text(#{ text: line })] });
     }

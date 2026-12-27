@@ -114,7 +114,7 @@ end
 local function usage_reading(label, mode, used, total)
 	if mode == "absolute" then
 		local text = sys.format.bytes(used)
-		if bar.orientation == "vertical" then
+		if surface.orientation == "vertical" then
 			text = compact_bytes(used)
 		end
 		return { label = label, lines = { text } }
@@ -133,7 +133,7 @@ local function temperature_reading(scale)
 		unit, warning, critical = "°F", 158, 185
 	end
 	local decimals = 1
-	if bar.orientation == "vertical" then
+	if surface.orientation == "vertical" then
 		unit, decimals = "°", 0
 	end
 	local value = state.temp and sys.format.number(state.temp, decimals) or "--"
@@ -171,7 +171,7 @@ local function get_readings()
 
 	if state.config.network and is_enabled("network", state.config.network) then
 		local lines = { "󰜮 " .. sys.format.bytes(state.net_rx) .. "/s 󰜷 " .. sys.format.bytes(state.net_tx) .. "/s" }
-		if bar.orientation == "vertical" then
+		if surface.orientation == "vertical" then
 			-- An arrow beside a reading would not fit, so each takes a line of its own.
 			lines = { "󰜮", compact_bytes(state.net_rx), "󰜷", compact_bytes(state.net_tx) }
 		end

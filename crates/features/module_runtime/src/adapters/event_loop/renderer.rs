@@ -82,6 +82,7 @@ impl<
         self.panel_render_trees.retain(|id, _| live.contains(id));
         self.tooltip_render_trees.retain(|id, _| live.contains(id));
         self.child_layouts_present.retain(|id, _| live.contains(id));
+        self.surface_sizes_used.retain(|id, _| live.contains(id));
         self.pointer_handler.retain_monitors(&live);
     }
 
@@ -123,7 +124,7 @@ impl<
     ) -> Option<RenderOutcome> {
         let current = pass.layouts.get(monitor_id).copied();
         let module_sizes_guard = self.ctx.hub().module_sizes_rx().borrow().clone();
-        let bar_view = self.bar_view_on(monitor_id);
+        let bar_view = self.bar_view_to_render(monitor_id);
         // Fresh per render, never cached: popup/panel content doesn't
         // need incremental diffing the way the bar tree does, and two
         // separate instances keep an open popup and an open panel from
@@ -161,6 +162,14 @@ impl<
         }
     }
 
+    /// [`Self::bar_view_on`] for a render, recording the surface size it is given.
+    fn bar_view_to_render(&mut self, monitor_id: &MonitorId) -> BarView {
+        let view = self.bar_view_on(monitor_id);
+        self.surface_sizes_used
+            .insert(monitor_id.clone(), view.on_screen());
+        view
+    }
+
     /// The bar this module sits in as `monitor_id` shows it now: the configuration's bar with the
     /// rules that match the monitor and its focus merged over it, which the script's `bar`
     /// describes while it renders.
@@ -177,6 +186,7 @@ impl<
             )
         };
         view.in_variant(self.ctx.monitors().variant().clone())
+            .with_on_screen(self.on_screen_size(monitor_id))
     }
 
     /// The hovered, pressed and focused nodes on `monitor_id`, whether Hyprland focuses it, and the

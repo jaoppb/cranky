@@ -2,6 +2,7 @@
 //! and the app's registry.
 pub mod bar;
 pub mod dependencies;
+mod deprecated;
 pub mod errors;
 pub mod layout;
 pub mod module;
@@ -10,6 +11,7 @@ pub mod surface;
 
 pub use bar::*;
 pub use dependencies::*;
+pub use deprecated::DeprecatedName;
 pub use errors::*;
 pub use layout::*;
 pub use module::*;

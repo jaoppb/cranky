@@ -1,16 +1,16 @@
--- A button that shows and hides a drawer: a bar, most often one with `visible = false`. It is
--- painted pressed while that bar shows on the button's output.
+-- A button that shows and hides a drawer: a surface, most often one with `visible = false`. It is
+-- painted pressed while that surface shows on the button's output.
 local option_text = require("options")
-local DEFAULT_BAR = "drawer"
+local DEFAULT_SURFACE = "drawer"
 -- What the button draws with no `icon`: the cog, dark on the accent colour while pressed.
 local COG = "embedded:cog.svg"
 local PRESSED_COG = "embedded:cog-pressed.svg"
 
-local target = DEFAULT_BAR
+local target = DEFAULT_SURFACE
 local icon = nil
--- Whether `target` names a configured bar.
+-- Whether `target` names a configured surface.
 local known = false
-local bars = {}
+local surfaces = {}
 
 -- The first character, not the first byte, which can be half of one: the button holds one glyph.
 local function first_character(text)
@@ -31,7 +31,7 @@ local function text_option(options, name, kept, kept_as)
 end
 
 local function is_configured(name)
-	for _, configured in ipairs(config.bars or {}) do
+	for _, configured in ipairs(config.surfaces or {}) do
 		if configured == name then
 			return true
 		end
@@ -41,23 +41,25 @@ end
 
 function init()
 	local options = config.module or config.options or {}
-	target = text_option(options, "bar", DEFAULT_BAR)
+	-- `bar` is the deprecated spelling of `surface`, which wins.
+	local spelled_bar = text_option(options, "bar", DEFAULT_SURFACE)
+	target = text_option(options, "surface", spelled_bar)
 	icon = text_option(options, "icon", nil, "the cog")
 	known = is_configured(target)
 	if not known then
-		sys.log.warn(string.format("drawer_toggle: no bar called %s is configured", target))
+		sys.log.warn(string.format("drawer_toggle: no surface called %s is configured", target))
 	end
 end
 
 function metadata()
 	return {
-		subscriptions = { "bars" },
+		subscriptions = { "surfaces" },
 		styles = { "drawer_toggle" },
 	}
 end
 
 function refresh()
-	bars = signals.bars or {}
+	surfaces = signals.surfaces or {}
 end
 
 -- The cog, or the glyph of the `icon` option.
@@ -72,11 +74,11 @@ function render(monitor)
 	if not known then
 		return ui.flex({ class = "root" })
 	end
-	local state = bars[target] and bars[target][monitor.name]
+	local state = surfaces[target] and surfaces[target][monitor.name]
 	local pressed = state and state.visible
 	return ui.flex({
 		class = pressed and "toggle pressed" or "toggle",
-		on_click = { left = ui.action.bar("toggle", target) },
+		on_click = { left = ui.action.surface("toggle", target) },
 		children = { face(pressed) },
 	})
 end

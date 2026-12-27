@@ -67,7 +67,7 @@ async fn place_and_slide(placed: &Placed) -> Outcome {
     let app = RunningApp::start(&config)?;
     rests(&app, placed).await?;
     hides(&app, placed).await?;
-    accepted(&app, &["bar", "show"]).await?;
+    accepted(&app, &["surface", "show"]).await?;
     rests(&app, placed).await?;
     app.stop_cleanly().await
 }
@@ -80,7 +80,7 @@ async fn rests(app: &RunningApp, placed: &Placed) -> Outcome {
 /// Hides the surface and watches it leave the way its `direction` says.
 async fn hides(app: &RunningApp, placed: &Placed) -> Outcome {
     let (rest, moved) = (placed.rest, placed.moved);
-    accepted(app, &["bar", "hide"]).await?;
+    accepted(app, &["surface", "hide"]).await?;
     until(app, "the surface to slide", move |bounds| {
         bounds.is_some_and(|now| moved(rest, now))
     })

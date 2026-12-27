@@ -42,11 +42,11 @@ fn empty_text(orientation, label) {
 
 fn render(monitor) {
     // A vertical bar hides titles, so an item with no icon shows the first character of its own.
-    let initials = bar.orientation == "vertical" && !show_icons;
+    let initials = surface.orientation == "vertical" && !show_icons;
     if items.len() == 0 {
         return ui.flex(#{
             class: "empty",
-            children: [ui.text(empty_text(bar.orientation, empty_label))],
+            children: [ui.text(empty_text(surface.orientation, empty_label))],
             tooltip: ui.flex(#{
                 class: "tooltip",
                 children: [

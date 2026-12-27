@@ -37,6 +37,13 @@ pub(in crate::app) const fn signal_name(signal: SignalKind) -> &'static str {
     }
 }
 
+/// Every key `signal` is listed under: its [`signal_name`], and `surfaces` beside `bars` while
+/// the bar names are deprecated.
+pub(in crate::app) fn signal_names(signal: SignalKind) -> impl Iterator<Item = &'static str> {
+    let renamed = matches!(signal, SignalKind::Bars).then_some("surfaces");
+    std::iter::once(signal_name(signal)).chain(renamed)
+}
+
 /// How long a module is in one stage before the stats call it `in_stage`: past what any healthy
 /// stage takes, so the state does not flicker between runs of a busy bar.
 const IN_STAGE_AFTER: Duration = if cfg!(test) {
@@ -214,8 +221,9 @@ fn entry_of(key: &StatsKey, stats: &ModuleStats, context: &Context) -> ModuleEnt
     let entry = stats
         .refreshes()
         .into_iter()
-        .fold(entry, |entry, (signal, count)| {
-            entry.with_refresh(signal_name(signal), count)
+        .flat_map(|(signal, count)| signal_names(signal).map(move |name| (name, count)))
+        .fold(entry, |entry, (name, count)| {
+            entry.with_refresh(name, count)
         });
     let entry = stats
         .script_errors()
@@ -253,10 +261,11 @@ fn row_of(row: &MonitorStats, state: MonitorState, now: Instant) -> MonitorRow {
         .into_iter()
         .map(|segment| (segment, row.segment(segment)))
         .filter(|(_, stage)| stage.count() > 0)
-        .fold(base, |row, (segment, stage)| {
+        .flat_map(|(segment, stage)| segment.names().map(move |name| (name, stage)))
+        .fold(base, |row, (name, stage)| {
             let sampled =
                 StageStats::new(stage.count(), micros(stage.total()), micros(stage.max()));
-            row.with_stage(segment.name(), sampled)
+            row.with_stage(name, sampled)
         })
 }
 

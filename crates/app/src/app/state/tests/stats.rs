@@ -144,8 +144,9 @@ fn test_the_refreshes_are_listed_by_signal_name() {
     let listed = entries(&mut app, None);
 
     let refreshes = listed[0].refreshes();
-    assert_eq!(refreshes.len(), 2);
+    assert_eq!(refreshes.len(), 3);
     assert_eq!((refreshes["time"], refreshes["bars"]), (2, 1));
+    assert_eq!(refreshes["surfaces"], refreshes["bars"]);
 }
 
 #[test]

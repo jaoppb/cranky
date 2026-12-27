@@ -14,7 +14,8 @@ use cranky_config::domain::ModuleConfig;
 use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_module_runtime::ports::{
-    AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext, ScriptArgs, ScriptError,
+    AnyModulePort, BarView, DeprecatedName, InitContext, ModuleInitError, RenderContext,
+    ScriptArgs, ScriptError,
 };
 use cranky_primitives::{MonitorId, ScriptMonitorInfo};
 use cranky_render::vdom::domain::VNode;
@@ -60,7 +61,7 @@ impl AnyModulePort for LuaModule {
             publish_bar(&lua, &self.name, ctx.bar());
             setup_config_tables(&lua, config, ctx.config())?;
             self.run_source_and_init(&lua)?;
-            let meta = evaluate_metadata(&lua, &self.name);
+            let meta = evaluate_metadata(&lua, (&self.name, &self.libraries));
             drop(lua);
             meta
         };
@@ -86,6 +87,10 @@ impl AnyModulePort for LuaModule {
 
     fn libraries(&self) -> Vec<String> {
         self.libraries.asked()
+    }
+
+    fn deprecated_names(&self) -> Vec<DeprecatedName> {
+        self.libraries.deprecated()
     }
 
     fn try_refresh(&mut self, hub: &SignalHub, changed: &[SignalKind]) -> Result<(), ScriptError> {

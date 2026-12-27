@@ -54,6 +54,13 @@ impl Segment {
         }
     }
 
+    /// [`Segment::name`], and the second name the segment has while a bar is being renamed a
+    /// surface: `paint.bar` is also `paint.surface`.
+    pub fn names(self) -> impl Iterator<Item = &'static str> {
+        let renamed = matches!(self, Self::PaintBar).then_some("paint.surface");
+        std::iter::once(self.name()).chain(renamed)
+    }
+
     /// The stage this segment is a child of, `None` for a stage.
     #[must_use]
     pub const fn parent(self) -> Option<Self> {
@@ -108,6 +115,16 @@ mod tests {
                 "paint.floating"
             ]
         );
+    }
+
+    #[test]
+    fn test_only_the_paint_of_the_surface_has_a_second_name() {
+        let renamed: Vec<_> = Segment::ALL
+            .into_iter()
+            .filter(|segment| segment.names().count() > 1)
+            .flat_map(Segment::names)
+            .collect();
+        assert_eq!(renamed, ["paint.bar", "paint.surface"]);
     }
 
     #[test]

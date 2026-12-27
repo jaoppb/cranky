@@ -31,6 +31,22 @@ pub enum Anchor {
 }
 
 impl Anchor {
+    /// The anchor as the configuration and a script spell it.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::TopLeft => "top_left",
+            Self::Top => "top",
+            Self::TopRight => "top_right",
+            Self::Left => "left",
+            Self::Center => "center",
+            Self::Right => "right",
+            Self::BottomLeft => "bottom_left",
+            Self::Bottom => "bottom",
+            Self::BottomRight => "bottom_right",
+        }
+    }
+
     /// The top or bottom edge the anchor touches, if any.
     #[must_use]
     pub const fn top_or_bottom(self) -> Option<Edge> {

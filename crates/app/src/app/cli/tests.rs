@@ -81,6 +81,22 @@ fn test_bar_commands_carry_their_repeatable_outputs() {
 }
 
 #[test]
+fn test_surface_takes_what_bar_takes_and_keeps_its_own_spelling() {
+    let selector = BarSelector::new(vec!["drawer".to_owned()], vec!["DP-1".to_owned()]);
+    for (verb, name) in [
+        (BarVerb::Hide, "hide"),
+        (BarVerb::Show, "show"),
+        (BarVerb::Toggle, "toggle"),
+    ] {
+        assert_eq!(
+            parse(&["surface", name, "drawer", "--monitor", "DP-1"]).command(),
+            &Command::Control(ControlCommand::Surface(verb, selector.clone()))
+        );
+    }
+    assert_eq!(usage_error(&["surface"]).exit_code(), 2);
+}
+
+#[test]
 fn test_there_is_no_drawer_group_and_a_bar_needs_its_verb() {
     assert_eq!(usage_error(&["drawer", "hide"]).exit_code(), 2);
     assert_eq!(usage_error(&["bar"]).exit_code(), 2);
@@ -507,10 +523,10 @@ fn test_config_check_takes_json() {
 }
 
 #[test]
-fn test_events_listens_to_the_bar_topic_by_default_and_to_each_topic_given() {
+fn test_events_listens_to_the_surface_topic_by_default_and_to_each_topic_given() {
     let events =
         |topics: &[&str]| Command::Events(topics.iter().map(|topic| (*topic).to_owned()).collect());
-    assert_eq!(parse(&["events"]).command(), &events(&["bar"]));
+    assert_eq!(parse(&["events"]).command(), &events(&["surface"]));
     assert_eq!(
         parse(&["events", "--topic", "bar", "--topic", "clock"]).command(),
         &events(&["bar", "clock"])

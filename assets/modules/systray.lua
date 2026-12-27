@@ -40,7 +40,7 @@ end
 -- What an empty tray says: a vertical bar has room for one character, a dash for the built-in
 -- label.
 local function empty_text()
-	if bar.orientation ~= "vertical" then
+	if surface.orientation ~= "vertical" then
 		return empty_label
 	end
 	if empty_label == "no tray items" then
@@ -52,7 +52,7 @@ end
 -- An item's title. A vertical bar hides titles, so an item with no icon shows the first
 -- character of its own.
 local function title_node(label)
-	if bar.orientation == "vertical" and not show_icons then
+	if surface.orientation == "vertical" and not show_icons then
 		return ui.text({ class = "initial", text = first_character(label) })
 	end
 	return ui.text({ class = "title", text = label })

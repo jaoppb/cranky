@@ -1,4 +1,4 @@
-// The quick-actions panel, the root of a drawer bar: a column of the sections the `sections`
+// The quick-actions panel, the root of a drawer: a column of the sections the `sections`
 // option lists. A section whose source is missing (no player, no audio output, no backlight on
 // this output) is left out of the tree.
 import "icons" as icons;
@@ -73,7 +73,7 @@ fn brightness_changed(ctx, output) {
     sys.brightness.set(output, ctx.value);
 }
 
-// The embeds are named, so their call options hold whatever the bar configures for these modules.
+// The embeds are named, so their call options hold whatever the surface configures for these modules.
 fn embed(ui, name, options) {
     ui.load_module(#{ class: "embed", name: name, instance_id: "quick_actions", options: options })
 }

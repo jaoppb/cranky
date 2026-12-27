@@ -1,4 +1,5 @@
 use super::convert::to_lua;
+use crate::adapters::shared::library::Libraries;
 use crate::adapters::shared::subscriptions::{
     SubscriptionSet, dbus_subscription_from, with_default_style,
 };
@@ -22,10 +23,7 @@ pub(super) fn setup_config_tables(
         .set("root", root_config_table)
         .map_err(|error| script_error(&error))?;
 
-    let bar_names = bar_names_table(lua, full_config).map_err(|error| script_error(&error))?;
-    config_table
-        .set("bars", bar_names)
-        .map_err(|error| script_error(&error))?;
+    set_surface_names(lua, &config_table, full_config).map_err(|error| script_error(&error))?;
 
     let shown = full_config.wording().remarks() == Remarks::Shown;
     config_table
@@ -60,7 +58,18 @@ fn config_table(lua: &Lua, globals: &mlua::Table) -> mlua::Result<mlua::Table> {
     Ok(table)
 }
 
-/// The `config.bars` list: the names of the configured bars, sorted.
+/// Sets `config.surfaces` of `table`, and `config.bars`, its deprecated spelling.
+fn set_surface_names(
+    lua: &Lua,
+    table: &mlua::Table,
+    config: &cranky_config::domain::Config,
+) -> mlua::Result<()> {
+    let names = bar_names_table(lua, config)?;
+    table.set("bars", names.clone())?;
+    table.set("surfaces", names)
+}
+
+/// The `config.surfaces` list, also read as `config.bars`: the names of the configured bars, sorted.
 fn bar_names_table(lua: &Lua, config: &cranky_config::domain::Config) -> mlua::Result<mlua::Table> {
     lua.create_sequence_from(config.bars().iter().map(|bar| bar.name().as_str()))
 }
@@ -75,7 +84,7 @@ fn root_config_table(lua: &Lua, bar: &BarConfig) -> mlua::Result<mlua::Table> {
 
 pub(super) fn evaluate_metadata(
     lua: &Lua,
-    module_name: &str,
+    (module_name, libraries): (&str, &Libraries),
 ) -> (Vec<SignalKind>, Vec<DBusSubscription>, Vec<StyleSheetName>) {
     let globals = lua.globals();
     let mut set = SubscriptionSet::default();
@@ -92,6 +101,7 @@ pub(super) fn evaluate_metadata(
         set = parse_subscriptions_table(&subscriptions_table);
     }
 
+    libraries.note(set.deprecated());
     let (subs, dbus_subs) = set.into_parts();
     (subs, dbus_subs, with_default_style(styles, module_name))
 }

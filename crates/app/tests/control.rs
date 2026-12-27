@@ -327,3 +327,23 @@ fn test_a_bar_that_hangs_up_without_answering_exits_1() {
     );
     bar.join().unwrap();
 }
+
+#[test]
+fn test_cranky_bar_still_works_and_says_on_stderr_that_it_is_deprecated() {
+    let home = Runtime::new();
+    for (noun, warned) in [("bar", true), ("surface", false)] {
+        let listener = home.listen("default");
+        let bar = fake_bar(&listener, "{\"ok\":true}\n");
+
+        let output = home.cranky(&[noun, "toggle", "drawer"]);
+
+        let request = bar.join().unwrap();
+        assert!(request.contains(&format!("\"{noun}.toggle\"")), "{request}");
+        assert_eq!(output.status.code(), Some(0));
+        assert_eq!(output.stdout, b"");
+        let written = stderr(&output);
+        assert_eq!(written.contains("cranky surface"), warned, "{written}");
+        assert_eq!(written.is_empty(), !warned, "{written}");
+        std::fs::remove_file(home.socket("default")).unwrap();
+    }
+}

@@ -4,7 +4,7 @@
 //! the baseline and subtracts. Nothing here reads a clock or touches a file.
 use super::line::{Line, Row, Stage};
 use super::moment::Moment;
-use crate::app::state::stats::signal_name;
+use crate::app::state::stats::signal_names;
 use cranky_module_runtime::domain::stats::{
     ModuleStats, MonitorStats, Segment, StatsKey, StatsTable,
 };
@@ -23,9 +23,12 @@ impl RowTotals {
     fn read(row: &MonitorStats) -> Self {
         let stages = Segment::ALL
             .into_iter()
-            .map(|segment| (segment.name(), row.segment(segment)))
+            .map(|segment| (segment, row.segment(segment)))
             .filter(|(_, stage)| stage.count() > 0)
-            .map(|(name, stage)| (name, (stage.count(), stage.total())))
+            .flat_map(|(segment, stage)| {
+                let totals = (stage.count(), stage.total());
+                segment.names().map(move |name| (name, totals))
+            })
             .collect();
         Self {
             renders: row.renders(),
@@ -101,7 +104,7 @@ impl Totals {
             refreshes: stats
                 .refreshes()
                 .into_iter()
-                .map(|(signal, count)| (signal_name(signal), count))
+                .flat_map(|(signal, count)| signal_names(signal).map(move |name| (name, count)))
                 .collect(),
             script_errors: stats
                 .script_errors()

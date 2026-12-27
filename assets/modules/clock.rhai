@@ -62,7 +62,7 @@ fn render(monitor) {
     // The time, then the date: on one row, or one line under the other in a vertical bar. A
     // script function cannot see the globals, so they are passed to it.
     let children = [];
-    if bar.orientation == "vertical" {
+    if surface.orientation == "vertical" {
         children = lines_of(ui, "time", vertical_str) + lines_of(ui, "date", vertical_date_str);
     } else {
         children.push(ui.text(#{ class: "time", text: time_str }));

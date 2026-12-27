@@ -180,7 +180,7 @@ function render(monitor)
 
 	-- A vertical bar has no room for the track: one play/pause icon, the track in its tooltip; a
 	-- right click opens the popup
-	if bar.orientation == "vertical" then
+	if surface.orientation == "vertical" then
 		return with_popup({
 			class = "container",
 			children = {

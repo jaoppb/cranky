@@ -1,4 +1,5 @@
 //! `AnyModulePort`, the one interface the runtime sees for a script module, whatever its engine.
+use super::DeprecatedName;
 use super::bar::{InitContext, RenderContext};
 use super::errors::{ModuleInitError, ScriptError};
 use async_trait::async_trait;
@@ -147,6 +148,11 @@ pub trait AnyModulePort: Send + Sync {
     /// The libraries this module's script asked for with `require` or `import`, found or not,
     /// those that libraries asked for included; none by default.
     fn libraries(&self) -> Vec<String> {
+        Vec::new()
+    }
+    /// The deprecated names the script and the libraries it has loaded use, sorted; none by
+    /// default.
+    fn deprecated_names(&self) -> Vec<DeprecatedName> {
         Vec::new()
     }
     /// Lets the script update its state from the hub after `changed_signals` fired.

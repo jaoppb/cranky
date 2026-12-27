@@ -121,7 +121,7 @@ function render(monitor)
 
 			-- A narrow bar shows only the first character of a name; a number stays whole.
 			local shown = label
-			if bar.orientation == "vertical" and not label:match("^%d+$") then
+			if surface.orientation == "vertical" and not label:match("^%d+$") then
 				-- The first character, not the first byte, which can be half of one.
 				shown = label:sub(1, (utf8.offset(label, 2) or #label + 1) - 1)
 			end

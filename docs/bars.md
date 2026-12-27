@@ -48,7 +48,7 @@ A name is 1 to 32 characters of `A-Z`, `a-z`, `0-9`, `_` and `-`. A config with 
 | `exclusive` | Whether the surface reserves its space. It cannot at `center`, nor when its thickness is `"fill"`. A surface that does not reserve space ignores the space others reserve, so its margins count from the output's edge. |
 | `paint` | How the modules reach the screen. `"composite"` (the default) paints the root and every module into the surface's one buffer, which Cranky blends itself: one surface with one shm buffer, a module's repaint rebuilds and damages only its own rectangle, and a fade is a true group opacity. `"subsurface"` gives each module a `wl_subsurface` of its own. It is independent of the `paint` of the surface's popups. A rule may set it only when it states `monitors` and not `focused`; it is a `cranky config check` error otherwise, because the surfaces would be rebuilt on every focus move. |
 | `input` | Where the surface takes the pointer. See [Input](#input). Not a key of `[bar.<name>]`. |
-| `visible` | Whether it is shown at start. Runtime state (`cranky bar`, a module, Escape) is not stored in the file. |
+| `visible` | Whether it is shown at start. Runtime state (`cranky surface`, a module, Escape) is not stored in the file. |
 | `keyboard`, `dismiss` | See [Keyboard and dismissal](#keyboard-and-dismissal). |
 | `monitors` | Output-name patterns: globs (`DP-*`), and a leading `!` negates (`!DP-3`). A monitor that matches none of the patterns gets no copy of it; unset means every monitor, including ones the config never mentions and ones plugged in later. |
 
@@ -141,7 +141,7 @@ modules = { clock = { format = "%H:%M:%S" } }
 ```
 
 - `options` and `modules` are merged over the bar's own in file order: tables key by key, a scalar or an array replaces. `modules` merges each entry over the bar's entry of the same name.
-- The outputs of a bar are grouped into **variants** by the set of content rules that match them. Each variant is one independent set of module instances with its own root: nothing is shared between variants, and the outputs of one variant share one instance, as they do on a bar without content rules. A variant is the same bar everywhere else: one name, one `visible` state, one `cranky bar` target, and `bar.name` is the same in every variant's scripts.
+- The outputs of a bar are grouped into **variants** by the set of content rules that match them. Each variant is one independent set of module instances with its own root: nothing is shared between variants, and the outputs of one variant share one instance, as they do on a bar without content rules. A variant is the same bar everywhere else: one name, one `visible` state, one `cranky surface` target, and `surface.name` is the same in every variant's scripts.
 - A variant starts when the first output that runs it appears, at startup, when you plug an output in, or after a reload, and stops (its scripts end) when its last output goes away; plugging the output in again starts fresh scripts. A bar without content rules loads at startup and is never stopped. A variant whose modules fail to load is logged once and that output shows nothing of the bar until the configuration reloads.
 - `cranky module instances` and the logs name an instance with the rules of its variant, numbered from 1 as `cranky config check` numbers them: `main[2]/clock` runs in the variant of the second rule, `main[1,3]/clock` in the one where the first and third match, and `main/clock` is the variant no content rule matches. Render statistics stay one `main/clock` entry.
 - `cranky config check` loads the bar without its content rules, with each content rule alone and with all of them together, so a module that only a rule places is checked. With a Wayland display it also loads the content of each connected output, so the combination your monitors produce is checked too; without one, a combination of some but not all rules is not, and the check prints a `note:` saying the outputs were not read.
@@ -160,15 +160,15 @@ modules = { clock = { format = "%H:%M:%S" } }
 - `on_demand`: takes it when the compositor decides. On Hyprland that is as soon as the bar is shown, even with a window focused, and a click on the window does not give it back; on sway it is after a hover or a click on the bar. It needs layer-shell version 4; below that the bar logs a warning and behaves as `none`.
 - `exclusive`: takes it as soon as the bar is shown and keeps it until the bar hides.
 
-`dismiss = ["escape"]` closes the popups the bar has open on Escape and, pressed again, hides the bar through the same path as `cranky bar hide`, with its slide and its exclusive zone. `escape` needs a `keyboard` other than `none`, and `keyboard = "exclusive"` needs `escape` in `dismiss`, so a bar cannot lock your keyboard with no way out.
+`dismiss = ["escape"]` closes the popups the bar has open on Escape and, pressed again, hides the bar through the same path as `cranky surface hide`, with its slide and its exclusive zone. `escape` needs a `keyboard` other than `none`, and `keyboard = "exclusive"` needs `escape` in `dismiss`, so a bar cannot lock your keyboard with no way out.
 
 Per compositor: on sway, `on_demand` with `escape` does not catch the key right after the bar opens; use `exclusive` for a drawer that closes on Escape.
 
-`dismiss = ["click_outside"]` hides the bar on a mouse press outside it, on its output: while the bar is shown, a transparent surface as large as the output sits under it and takes the press. Like Escape, the first press closes the popups the bar has open and the next one hides the bar, through the same path as `cranky bar hide`. Only a press counts (not a scroll, not a movement), and only on the output of the bar. The click is consumed: the window under the bar never sees the press that closes it. "Outside" means a press that reaches no other Cranky bar: that surface sits under every Cranky bar on `top` and `overlay` of the output, so the workspace buttons, the scroll and the hover styles of the top bar keep working while a drawer is open, a press on one of them reaches it and the drawer stays, and the toggle button of an open drawer toggles it as it does with no drawer. A Cranky bar on `bottom` or `background` is under the surface: a press on it dismisses. It needs no `keyboard` mode, and the compositor must offer `wp_viewporter`: without it a bar that lists `click_outside` logs a warning and Escape and the toggle still work. A rule that changes `dismiss` while the bar is shown takes effect the next time the bar is shown. `focus_lost` is not a value of `dismiss`: a config that lists it fails to load.
+`dismiss = ["click_outside"]` hides the bar on a mouse press outside it, on its output: while the bar is shown, a transparent surface as large as the output sits under it and takes the press. Like Escape, the first press closes the popups the bar has open and the next one hides the bar, through the same path as `cranky surface hide`. Only a press counts (not a scroll, not a movement), and only on the output of the bar. The click is consumed: the window under the bar never sees the press that closes it. "Outside" means a press that reaches no other Cranky bar: that surface sits under every Cranky bar on `top` and `overlay` of the output, so the workspace buttons, the scroll and the hover styles of the top bar keep working while a drawer is open, a press on one of them reaches it and the drawer stays, and the toggle button of an open drawer toggles it as it does with no drawer. A Cranky bar on `bottom` or `background` is under the surface: a press on it dismisses. It needs no `keyboard` mode, and the compositor must offer `wp_viewporter`: without it a bar that lists `click_outside` logs a warning and Escape and the toggle still work. A rule that changes `dismiss` while the bar is shown takes effect the next time the bar is shown. `focus_lost` is not a value of `dismiss`: a config that lists it fails to load.
 
 `dismiss = ["click_other_surface"]` (`click_other_bar` is the same) hides the bar on a press on another Cranky bar of its output: the bar, a module of it or a popup of it. The press still lands on that bar, which runs its action. It needs no surface, no `keyboard` mode and no `wp_viewporter`, and it is valid alone or with `click_outside`. A popup the bar has open closes first, as for the other values. The bar is asked to hide after the click that follows the press has run (about 100 ms), so a button that toggles the bar closes it and does not open it again.
 
-**Leaving the keyboard with the focused window.** A bar with `keyboard = "none"` (the default) and `dismiss = ["click_outside"]` never takes the keyboard: you keep typing in the focused window while it is shown, and a click outside it closes it. Escape cannot close such a bar, because a bar that does not hold the keyboard never sees the key; bind a key in the compositor to `cranky bar hide <name>` if you want one. `on_demand` is not a way to get this on Hyprland (see above). A popup the bar opens still takes the keyboard on Hyprland until it closes, and Escape closes it; on sway a popup never takes it.
+**Leaving the keyboard with the focused window.** A bar with `keyboard = "none"` (the default) and `dismiss = ["click_outside"]` never takes the keyboard: you keep typing in the focused window while it is shown, and a click outside it closes it. Escape cannot close such a bar, because a bar that does not hold the keyboard never sees the key; bind a key in the compositor to `cranky surface hide <name>` if you want one. `on_demand` is not a way to get this on Hyprland (see above). A popup the bar opens still takes the keyboard on Hyprland until it closes, and Escape closes it; on sway a popup never takes it.
 
 ### Animation
 
@@ -186,10 +186,10 @@ A fade changes the opacity of the bar and of every module in place, and `slide_f
 
 Separately, `[rendering]` still sets the frame limit; a slide steps no more often than `fps_limit` allows and still ends on time.
 
-### Controlling bars: `cranky bar`
+### Controlling surfaces: `cranky surface`
 
 ```sh
-cranky bar show|hide|toggle [<name>...] [--monitor <output>]...
+cranky surface show|hide|toggle [<name>...] [--monitor <output>]...
 ```
 
 The command acts on a running bar, at once. A hidden bar unmaps and gives its space back to the windows.
@@ -200,21 +200,34 @@ The command acts on a running bar, at once. A hidden bar unmaps and gives its sp
 - `toggle` treats its targets as a group: if any of them is hidden, all are shown; otherwise all are hidden.
 - What each bar shows on each output survives a config reload. A reload otherwise rebuilds every bar and module, and a config that fails to load keeps the previous bars.
 
-`cranky module instances [--json]` lists the module instances of each bar and the outputs they render on.
+`cranky module instances [--json]` lists the module instances of each surface and the outputs they render on.
 
 ### Script API
 
-**`bar`** is a global in Lua and Rhai that tells a module where it is placed, on any surface: `bar.name`, `bar.edge` (`nil` in Lua and `()` in Rhai at the centre), `bar.orientation` (`"horizontal"` or `"vertical"`) and `bar.size` (the thickness in pixels; `0` when it is `"auto"`, `"fill"` or a share). On a monitor where a rule changes the edge, the module sees the bar as that rule resolves it.
+**`surface`** is a global in Lua and Rhai that tells a module where it is placed: `surface.name`, `surface.anchor` (`"top_left"`, `"top"`, ..., `"center"`), `surface.orientation` (`"horizontal"` or `"vertical"`), and `surface.width` and `surface.height`, the size in logical pixels the whole surface has on the output being rendered, the same for every module in it. Both are `nil` in Lua and `()` in Rhai until the compositor has configured the surface there, and in `init` and `refresh`, which are for no output; the module renders again when the size changes. On a monitor where a rule changes the anchor, the module sees the surface as that rule resolves it. A module on an `"auto"` axis that sizes its content from that same side can keep resizing until the bar stops it.
 
-**`config.bars`** is a read-only list (Lua) or array (Rhai) of the names of the configured surfaces (`[surface.*]` and `[bar.*]`), sorted, hidden bars and bars no output shows included; it is `["main"]` when none is configured. A module can check a bar name against it in `init`, before `signals.bars` has arrived.
+**`config.surfaces`** is a read-only list (Lua) or array (Rhai) of the names of the configured surfaces (`[surface.*]` and `[bar.*]`), sorted, hidden ones and those no output shows included; it is `["main"]` when none is configured. A module can check a name against it in `init`, before `signals.surfaces` has arrived.
 
 **`config.remarks`** is `true` while `[wording] remarks` is on. Write the fact and its remark with `sys.format.remark` rather than testing it, and never put in the remark anything the reader needs: with remarks off, the fact alone must say what happened and what to do.
 
-**`ui.action.bar(verb, name [, opts])`** is a click action; **`sys.bar(verb, name [, opts])`** does the same from code (a handler, a `refresh`). `verb` is `"show"`, `"hide"` or `"toggle"`. `opts.monitor` is an output name, a list of names or `"all"`; without it a click acts on the monitor clicked and `sys.bar` on the focused one. When no output is known to be focused (always so on sway, and on Hyprland before the first focus event), or the bar's `monitors` leave the focused output out, `sys.bar` acts on every output the bar is on instead, shown or not, so a `toggle` shows it on all of them if it is hidden on any; a `sys.bar` that names its outputs, or says `"all"`, and a click are not affected. A name the config lacks shows up as an error of the module that sent it.
+**`ui.action.surface(verb, name [, opts])`** is a click action; **`sys.surface(verb, name [, opts])`** does the same from code (a handler, a `refresh`). `verb` is `"show"`, `"hide"` or `"toggle"`. `opts.monitor` is an output name, a list of names or `"all"`; without it a click acts on the monitor clicked and `sys.surface` on the focused one. When no output is known to be focused (always so on sway, and on Hyprland before the first focus event), or the surface's `monitors` leave the focused output out, `sys.surface` acts on every output the surface is on instead, shown or not, so a `toggle` shows it on all of them if it is hidden on any; a `sys.surface` that names its outputs, or says `"all"`, and a click are not affected. A name the config lacks shows up as an error of the module that sent it.
 
 ```lua
-on_click = ui.action.bar("toggle", "drawer")
+on_click = ui.action.surface("toggle", "drawer")
 ```
+
+#### Deprecated names
+
+The bar names still work and stop working in 0.26.0. A module that uses one gets one warning in the log and a `note:` in `cranky config check`. Both read the source of the script and of its libraries, so a name built at run time is not seen, and a variable of your own called `bar` is taken for the global.
+
+| Deprecated | Write instead |
+| --- | --- |
+| `bar` | `surface` (`bar` keeps `name`, `edge` (the edge of the anchor, `nil` or `()` at the centre), `orientation` and `size`, the thickness in pixels, `0` when it is not a number of pixels) |
+| `config.bars` | `config.surfaces` |
+| `signals.bars`, `subscriptions = { "bars" }` | `signals.surfaces`, `subscriptions = { "surfaces" }` |
+| `sys.bar`, `ui.action.bar` | `sys.surface`, `ui.action.surface` |
+| `[modules.drawer_toggle] bar` | `surface` |
+| `cranky bar` | `cranky surface` |
 
 **`ui.action.hyprland.toggle_special(name)`** and **`ui.action.hyprland.focus_workspace(id)`** are click actions, the same in Lua and Rhai, that send a dispatcher straight to Hyprland's command socket: the first shows or hides the special workspace `name` (without its `special:` prefix), the second focuses the workspace numbered `id` (an integer). The name travels as data, never through a shell or `hyprctl`, so a name with `'`, `"` or `\` reaches Hyprland unchanged; build no `ui.action.exec` string out of a workspace name. A dispatch Hyprland rejects, or one sent outside a Hyprland session, is logged as a warning. The built-in `workspace` module uses them.
 
@@ -295,7 +308,7 @@ With `enabled = true`, Cranky claims `org.freedesktop.Notifications` on the sess
 
 An app's hints do this: `urgency` sets `urgency`; `transient` closes the entry when its time runs out; `value` is the progress; `x-canonical-private-synchronous` or `x-dunst-stack-tag` names a tag, and a new notification replaces the open one of the same app and tag. Other hints, and icons, are ignored.
 
-**`signals.bars`**: a module that lists `"bars"` in `metadata().subscriptions` is woken on every change, whoever made it (the CLI, a script, Escape), and reads `signals.bars[<bar>][<output>].visible`. `visible` changes when a transition starts.
+**`signals.surfaces`**: a module that lists `"surfaces"` in `metadata().subscriptions` is woken on every change, whoever made it (the CLI, a script, Escape), and reads `signals.surfaces[<name>][<output>].visible`. `visible` changes when a transition starts.
 
 **CSS pseudo-classes**: any module's stylesheet can match the bar it sits in with `:horizontal`, `:vertical` and `:edge(<edge>)`, next to `:hover` and `:focus`; a surface at the centre matches no `:edge()`:
 
@@ -484,8 +497,8 @@ duration_ms = 180
 
 ```conf
 # hyprland.conf
-bind = SUPER, P, exec, cranky bar toggle panel
-bind = SUPER SHIFT, P, exec, cranky bar toggle panel --monitor DP-1
+bind = SUPER, P, exec, cranky surface toggle panel
+bind = SUPER SHIFT, P, exec, cranky surface toggle panel --monitor DP-1
 ```
 
 Escape hides it again. Add `--instance <name>` or set `CRANKY_INSTANCE` if you run more than one cranky.
@@ -507,11 +520,11 @@ kind = "slide_fade"
 direction = "bottom"
 ```
 
-`cranky bar toggle box` brings it up from below the screen and sends it back.
+`cranky surface toggle box` brings it up from below the screen and sends it back.
 
 ### A quick-settings drawer
 
-`examples/drawer/` has a full worked drawer in Lua and in Rhai: a button in the top bar toggles an overlay bar on the right edge with `ui.action.bar` and `signals.bars`, The drawer leaves the keyboard with the focused window (no `keyboard` key, `dismiss = ["click_outside"]`), and a click on the desktop, its close button or the same button closes it, while the top bar keeps its clicks. Copy one of its two directories into your config directory; its README lists what each part shows.
+`examples/drawer/` has a full worked drawer in Lua and in Rhai: a button in the top bar toggles an overlay bar on the right edge with `ui.action.surface` and `signals.surfaces`, The drawer leaves the keyboard with the focused window (no `keyboard` key, `dismiss = ["click_outside"]`), and a click on the desktop, its close button or the same button closes it, while the top bar keeps its clicks. Copy one of its two directories into your config directory; its README lists what each part shows.
 
 ### Quick-actions panel
 
@@ -560,7 +573,7 @@ sections = ["calendar", "media", "volume", "brightness", "system"]
 
 A section left out of `sections` is not followed: its service is not started for the panel. An unknown name or a repeated one is skipped with a warning, and a value that is not a list shows the default sections. To add a section of your own, eject the script (`cranky module eject quick_actions`) and edit it.
 
-`[modules.drawer_toggle]` takes `bar`, the bar it toggles (`"drawer"`), and `icon`. A `bar` that names no configured bar logs a warning and draws nothing. **If you copied `examples/drawer`**, your own `modules/drawer_toggle.lua` or `.rhai` keeps overriding the built-in, and it ignores `bar` and `icon`: delete or rename it to use the built-in.
+`[modules.drawer_toggle]` takes `surface`, the surface it toggles (`"drawer"`), and `icon`. A `surface` that names no configured surface logs a warning and draws nothing. **If you copied `examples/drawer`**, your own `modules/drawer_toggle.lua` or `.rhai` keeps overriding the built-in, and it ignores `surface` and `icon`: delete or rename it to use the built-in.
 
 ## Moving from `[bar.<name>]`
 

@@ -702,3 +702,20 @@ fn test_both_notes_are_printed_the_outputs_one_first() {
     assert!(notes[0].starts_with("note: outputs not read"), "{text}");
     assert!(text.ends_with(UNHEARD), "{text}");
 }
+
+/// One note per module, however many surfaces hold it, which leaves a valid setup valid.
+#[test]
+fn test_a_module_using_old_names_is_noted_once_without_failing_the_check() {
+    let tables = "[surface.main]\nmodule = \"probe\"\n[surface.side]\nmodule = \"probe\"\n";
+    let home = config_home("check-old-names", tables);
+    let script = "function metadata() return { styles = { \"base\" } } end\n\
+         function render() return ui.text(bar.name) end\n";
+    write(&user_file(&home, "modules/probe.lua"), script);
+
+    let report = report(&home, &[]);
+    let text = report.render(Format::Text);
+
+    assert!(report.is_valid(), "{text}");
+    let note = "note: module `probe` uses `bar`, deprecated and gone in v0.26.0: use `surface`\n";
+    assert_eq!(text.matches(note).count(), 1, "{text}");
+}

@@ -2,6 +2,7 @@
 
 use super::report::{Kind, Problem};
 use crate::app::builtins::{BuiltinModules, Trial};
+use crate::app::deprecations::deprecation_of;
 use crate::app::registry::bar_modules;
 use cranky_assets::AssetOrigin;
 use cranky_config::domain::accepts_output;
@@ -28,6 +29,8 @@ pub(super) struct Outcome {
 pub(super) struct Declared {
     pub(super) styles: Vec<StyleSheetName>,
     pub(super) signals: Vec<SignalKind>,
+    /// What the module uses that is deprecated.
+    pub(super) deprecation: Option<String>,
 }
 
 impl Outcome {
@@ -220,5 +223,6 @@ fn init(
     Ok(Declared {
         styles: loaded.styles().to_vec(),
         signals: loaded.subscriptions().to_vec(),
+        deprecation: deprecation_of(loaded.as_ref(), &placed.module),
     })
 }

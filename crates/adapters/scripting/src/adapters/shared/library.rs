@@ -1,5 +1,7 @@
 //! How both engines find a script library, and which libraries a module asked for.
+use crate::adapters::shared::old_names::{Syntax, old_names};
 use crate::ports::LibrarySourcePort;
+use cranky_module_runtime::ports::DeprecatedName;
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
@@ -20,6 +22,8 @@ pub(in crate::adapters) struct Libraries {
     source: Arc<dyn LibrarySourcePort>,
     extension: &'static str,
     asked: Arc<Mutex<BTreeSet<String>>>,
+    /// The deprecated names of the libraries found and of what the module's metadata says.
+    deprecated: Arc<Mutex<BTreeSet<DeprecatedName>>>,
 }
 
 impl Libraries {
@@ -32,6 +36,7 @@ impl Libraries {
             source,
             extension,
             asked: Arc::default(),
+            deprecated: Arc::default(),
         }
     }
 
@@ -48,21 +53,48 @@ impl Libraries {
     /// The source of the library `name`. The name is recorded whether or not the library was
     /// found, so that creating a missing one later reloads the module.
     pub(in crate::adapters) fn source_of(&self, name: &str) -> Option<String> {
-        self.locked().insert(name.to_owned());
-        self.source.library(name, self.extension)
+        locked(&self.asked).insert(name.to_owned());
+        let source = self.source.library(name, self.extension)?;
+        self.note(old_names(&source, self.syntax()));
+        Some(source)
+    }
+
+    /// The language of the engine's scripts.
+    fn syntax(&self) -> Syntax {
+        if self.extension == "lua" {
+            Syntax::Lua
+        } else {
+            Syntax::Rhai
+        }
+    }
+
+    /// Records deprecated names the module was seen to use.
+    pub(in crate::adapters) fn note(&self, names: impl IntoIterator<Item = DeprecatedName>) {
+        locked(&self.deprecated).extend(names);
+    }
+
+    /// Records the deprecated names of the module's own `script`.
+    pub(in crate::adapters) fn note_script(&self, script: &str) {
+        self.note(old_names(script, self.syntax()));
+    }
+
+    /// The deprecated names of the script, of every library found and of every
+    /// [`Self::note`], sorted.
+    pub(in crate::adapters) fn deprecated(&self) -> Vec<DeprecatedName> {
+        locked(&self.deprecated).iter().copied().collect()
     }
 
     /// Every name asked for, sorted.
     pub(in crate::adapters) fn asked(&self) -> Vec<String> {
-        self.locked().iter().cloned().collect()
+        locked(&self.asked).iter().cloned().collect()
     }
+}
 
-    /// The record, even when a holder panicked.
-    fn locked(&self) -> std::sync::MutexGuard<'_, BTreeSet<String>> {
-        self.asked
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-    }
+/// `record`, even when a holder panicked.
+fn locked<T>(record: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    record
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 impl std::fmt::Debug for Libraries {

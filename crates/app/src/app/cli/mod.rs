@@ -5,7 +5,8 @@
 //! rest of the app sees plain paths and names through [`AppEnvironment`].
 
 pub(in crate::app) use aside::{FAILED, Reader, VALID, line};
-use bar::{BAR, bar_command, bar_group};
+pub(in crate::app) use bar::BAR_DEPRECATION;
+use bar::{BAR, SURFACE, bar_group, surface_command, surface_group};
 pub(in crate::app) use check::Report;
 use clap::builder::{OsStringValueParser, TypedValueParser};
 use clap::error::ErrorKind;
@@ -126,6 +127,7 @@ fn parser() -> ClapCommand {
         .arg(instance_arg())
         .subcommand(ClapCommand::new(RUN).about("Starts the bar; what `cranky` does by default"))
         .subcommand(module_group())
+        .subcommand(surface_group())
         .subcommand(bar_group())
         .subcommand(events_command())
         .subcommand(style_group())
@@ -498,7 +500,7 @@ fn command_of(matches: &ArgMatches) -> Result<Command, clap::Error> {
     match group {
         RUN => return Ok(Command::Run),
         EVENTS => return parse_events(matches),
-        BAR => return parse_bar(matches),
+        SURFACE | BAR => return parse_surface(group, matches),
         _ => {}
     }
     let unknown = unknown_subcommand;
@@ -524,13 +526,13 @@ fn unknown_subcommand(name: &str) -> clap::Error {
     clap::Error::raw(ErrorKind::InvalidSubcommand, name.to_owned())
 }
 
-/// The command a `bar` line names.
-fn parse_bar(matches: &ArgMatches) -> Result<Command, clap::Error> {
+/// The command a `surface` line, or its deprecated `bar` spelling, names.
+fn parse_surface(noun: &str, matches: &ArgMatches) -> Result<Command, clap::Error> {
     let (verb, leaf) = matches
         .subcommand()
-        .ok_or_else(|| unknown_subcommand(BAR))?;
-    let command =
-        bar_command(verb, leaf).ok_or_else(|| unknown_subcommand(&format!("{BAR} {verb}")))?;
+        .ok_or_else(|| unknown_subcommand(noun))?;
+    let command = surface_command(noun, verb, leaf)
+        .ok_or_else(|| unknown_subcommand(&format!("{noun} {verb}")))?;
     command.map(Command::Control)
 }
 

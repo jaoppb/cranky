@@ -26,7 +26,7 @@ fn render(monitor) {
     }
     children.push(ui.flex(#{
         class: "entry close",
-        on_click: ui.action.bar("hide", "drawer"),
+        on_click: ui.action.surface("hide", "drawer"),
         children: [ui.text(#{ text: "Close" })],
     }));
     ui.flex(#{ class: "panel", children: children })

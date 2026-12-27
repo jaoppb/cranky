@@ -134,7 +134,7 @@ fn render(monitor) {
             
             // A narrow bar shows only the first character of a name; a number stays whole.
             let shown = label;
-            if bar.orientation == "vertical" && !is_number(label) && label.len() > 0 {
+            if surface.orientation == "vertical" && !is_number(label) && label.len() > 0 {
                 shown = label.sub_string(0, 1);
             }
             let text_node = ui.text(#{

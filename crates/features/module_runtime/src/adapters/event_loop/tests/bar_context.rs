@@ -2,13 +2,14 @@
 //! called with, and the bar pseudo-classes of every element.
 use super::fixture::{ChannelEventLoop, Wiring, embed, hub_with_dp1, wired_event_loop};
 use crate::domain::RenderServices;
-use crate::ports::BarView;
+use crate::ports::{BarView, OnScreenSize};
 use crate::test_support::{MockCanvasFactory, PortLog, RecordingModulePort};
 use cranky_config::domain::{
     BarConfig, BarOverrides, BarRule, BarSize, BarsConfig, Config, MonitorPatterns,
 };
-use cranky_events::signals::HyprlandState;
+use cranky_events::signals::{BarSite, HyprlandState, SurfaceSizesMap};
 use cranky_events::state::workspaces::MonitorName;
+use cranky_primitives::geometry::Size;
 use cranky_primitives::{BarName, Edge, LayoutSurface, MonitorFocus, MonitorId};
 use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use cranky_render::styling::adapters::fs_loader::CompositeStyleResolver;
@@ -167,6 +168,26 @@ fn test_a_bar_moved_to_another_edge_renders_and_styles_accordingly() {
     assert!(after.pseudo_classes.iter().all(|classes| {
         classes.contains(&PseudoClass::Edge(Edge::Left)) && classes.contains(&PseudoClass::Vertical)
     }));
+}
+
+#[test]
+fn test_the_script_is_told_the_surface_size_and_woken_only_when_it_changes() {
+    let mut harness = Harness::on_edge(Edge::Top);
+    let unknown = harness.render();
+    let waits = harness.event_loop.surface_size_changed();
+    let site = BarSite::new(BarName::main(), MonitorId::new("DP-1"));
+    let sizes = SurfaceSizesMap::from([(site, Size::new(1920, 42))]);
+    harness.wiring.hub.surface_sizes_tx().send_replace(sizes);
+    let wakes = harness.event_loop.surface_size_changed();
+    let known = harness.render();
+
+    assert_eq!(unknown.contexts[0].1.on_screen(), OnScreenSize::Unknown);
+    assert_eq!(
+        known.contexts[0].1.on_screen(),
+        OnScreenSize::Pixels(Size::new(1920, 42))
+    );
+    assert_eq!((waits, wakes), (false, true));
+    assert!(!harness.event_loop.surface_size_changed());
 }
 
 /// A bar 42 thick on the top edge whose one rule moves it to the left edge, 30 thick, on the

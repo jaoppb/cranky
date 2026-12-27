@@ -1,4 +1,5 @@
 use super::api::RhaiScript;
+use crate::adapters::shared::library::Libraries;
 use crate::adapters::shared::subscriptions::{
     SubscriptionSet, dbus_subscription_from, with_default_style,
 };
@@ -24,7 +25,8 @@ pub(super) fn setup_config_maps(
     config_map.insert("module".into(), Dynamic::from(options_rhai.clone()));
     config_map.insert("options".into(), Dynamic::from(options_rhai));
     config_map.insert("root".into(), Dynamic::from(root_map));
-    config_map.insert("bars".into(), Dynamic::from(bar_names));
+    config_map.insert("bars".into(), Dynamic::from(bar_names.clone()));
+    config_map.insert("surfaces".into(), Dynamic::from(bar_names));
     config_map.insert("remarks".into(), Dynamic::from(shown));
 
     scope.set_value("config", config_map.clone());
@@ -37,7 +39,7 @@ pub(super) fn setup_config_maps(
     Ok(())
 }
 
-/// The `config.bars` array: the names of the configured bars, sorted.
+/// The `config.surfaces` array, also read as `config.bars`: the names of the configured bars, sorted.
 fn bar_names_array(config: &cranky_config::domain::Config) -> rhai::Array {
     config
         .bars()
@@ -110,7 +112,7 @@ fn parse_styles_array(styles_arr: rhai::Array) -> Vec<StyleSheetName> {
 
 pub(super) fn evaluate_metadata(
     script: &mut RhaiScript<'_>,
-    module_name: &str,
+    (module_name, libraries): (&str, &Libraries),
 ) -> (Vec<SignalKind>, Vec<DBusSubscription>, Vec<StyleSheetName>) {
     let mut set = SubscriptionSet::default();
     let mut styles = Vec::new();
@@ -127,6 +129,7 @@ pub(super) fn evaluate_metadata(
         set = parse_subscriptions_array(&subs_arr);
     }
 
+    libraries.note(set.deprecated());
     let (subs, dbus_subs) = set.into_parts();
     (subs, dbus_subs, with_default_style(styles, module_name))
 }

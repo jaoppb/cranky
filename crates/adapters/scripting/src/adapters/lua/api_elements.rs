@@ -36,7 +36,9 @@ pub(super) fn create_ui_action_table(lua: &Lua) -> mlua::Result<mlua::Table> {
         "func"
     );
     action_table.set("systray", lua.create_function(systray_action)?)?;
-    action_table.set("bar", lua.create_function(bar_action)?)?;
+    let surface = lua.create_function(bar_action)?;
+    action_table.set("surface", surface.clone())?;
+    action_table.set("bar", surface)?;
     action_table.set("hyprland", create_hyprland_action_table(lua)?)?;
     action_table.set("mpris", create_mpris_action_table(lua)?)?;
     action_table.set("notifications", lua.create_function(notifications_action)?)?;
@@ -151,7 +153,8 @@ fn systray_action(
     Ok(table)
 }
 
-/// `ui.action.bar(verb, name [, opts])`: the action showing, hiding or toggling the bar `name`,
+/// `ui.action.surface(verb, name [, opts])`, also named `ui.action.bar`: the action showing,
+/// hiding or toggling the surface `name`,
 /// on the clicked monitor unless `opts.monitor` names others.
 fn bar_action(
     lua: &Lua,

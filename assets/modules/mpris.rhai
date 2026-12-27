@@ -193,7 +193,7 @@ fn render(monitor) {
 
     // A vertical bar has no room for the track: one play/pause icon, the track in its tooltip; a
     // right click opens the popup
-    if bar.orientation == "vertical" {
+    if surface.orientation == "vertical" {
         let icon = "󰐊";
         if is_playing { icon = "󰏤"; }
         return with_popup(ui, is_open, #{

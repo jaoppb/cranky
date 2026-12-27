@@ -168,7 +168,7 @@ fn create_sys_table(lua: &Lua) -> mlua::Result<mlua::Table> {
     Ok(sys)
 }
 
-/// Adds `sys.bar(verb, name [, opts])`, which queues the command in `outbox` for the module to
+/// Adds `sys.surface(verb, name [, opts])`, also named `sys.bar`, which queues the command in `outbox` for the module to
 /// hand to the app, acting on the focused monitor unless `opts.monitor` names others.
 ///
 /// # Errors
@@ -182,7 +182,9 @@ pub(super) fn register_sys_bar(lua: &Lua, outbox: &BarOutbox) -> mlua::Result<()
             Ok(())
         },
     )?;
-    lua.globals().get::<mlua::Table>("sys")?.set("bar", queue)
+    let sys = lua.globals().get::<mlua::Table>("sys")?;
+    sys.set("surface", queue.clone())?;
+    sys.set("bar", queue)
 }
 
 /// Adds `sys.brightness.set(monitor, percent)` and `sys.brightness.step(monitor, delta)`, which

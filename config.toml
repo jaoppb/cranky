@@ -22,7 +22,7 @@
 #                                # "subsurface" gives each a surface of its own
 # input = "surface"              # where it takes the pointer: "surface" (all of it), "drawn" (only
 #                                # what is painted; clicks on the rest reach what is below) or "none"
-# visible = true                 # shown at start; false makes one `cranky bar show <name>` opens
+# visible = true                 # shown at start; false makes one `cranky surface show <name>` opens
 # keyboard = "none"              # "none" (keys stay with the focused window), "on_demand" or "exclusive"
 # dismiss = []                   # "escape" (needs keyboard), "click_outside", "click_other_surface"
 # monitors = ["DP-*", "!DP-3"]   # output-name globs, "!" negates; unset means every monitor
@@ -88,7 +88,7 @@ right = ["metrics", "systray"]
 mode = "immediate"
 fps_limit = 30
 
-# How a surface moves when it is shown and hidden (`cranky bar show|hide|toggle`). Nothing moves
+# How a surface moves when it is shown and hidden (`cranky surface show|hide|toggle`). Nothing moves
 # unless asked: the default is kind = "none". A slide moves the bar through its own edge (up for
 # a top bar, left for a left bar) by its margin, so no module repaints, and it hands the bar's
 # space back to the windows when a hide starts and takes it again when a show starts. A toggle in
@@ -235,6 +235,6 @@ show_percentage = true
 # sections = ["media", "volume", "brightness", "system", "calendar"]
 #
 # [modules.drawer_toggle]
-# bar = "drawer"
+# surface = "drawer"
 
 
