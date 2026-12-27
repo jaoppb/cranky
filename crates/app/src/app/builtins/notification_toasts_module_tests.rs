@@ -245,6 +245,20 @@ fn test_a_card_says_the_app_count_time_and_text_and_draws_the_progress() {
 }
 
 #[test]
+fn test_the_time_format_option_says_how_a_toast_writes_its_time() {
+    for engine in ENGINES {
+        let option = DynamicValue::String("at %H%M".into());
+        let mut toasts = module(engine, &[("time_format", option)]);
+        Given::items(vec![normal(1)]).refresh(toasts.as_mut());
+        let drawn = texts(&tree(toasts.as_ref()));
+        assert!(
+            drawn.contains(&"at 0100".to_string()),
+            "{engine}: {drawn:?}"
+        );
+    }
+}
+
+#[test]
 fn test_each_urgency_is_a_class_and_a_critical_one_also_says_so() {
     for engine in ENGINES {
         for (urgency, class, title) in [
