@@ -140,6 +140,26 @@ const PAINTED_INNER_CSS: &str = ".box { width: 200px; height: 40px; background-c
 .box.scrolled, .box.scrolled:hover { background-color: #00ffff; }
 ";
 
+/// The root of `create_stacked`: the modules `upper` and `lower` in a column, 40 apart, on a surface
+/// that paints nothing else.
+const STACK_ROOT: &str = r#"function init() end
+function metadata() return { subscriptions = {}, styles = { "probe" } } end
+function refresh() end
+function render(monitor)
+	return ui.flex({ class = "root", children = { ui.module("upper"), ui.module("lower") } })
+end
+"#;
+
+/// A clickable box, the whole of the module or surface it is the root of. `__MARKER__` is replaced by
+/// the file its click creates and `__STYLE__` by its sheet.
+const BLOCK_SCRIPT: &str = r#"function init() end
+function metadata() return { subscriptions = {}, styles = { "__STYLE__" } } end
+function refresh() end
+function render(monitor)
+	return ui.flex({ class = "block", on_click = ui.action.exec("touch __MARKER__"), children = {} })
+end
+"#;
+
 /// A throwaway `XDG_CONFIG_HOME` holding the probe module, inside the sandbox's runtime directory
 /// and so removed with it.
 #[derive(Debug)]
@@ -183,6 +203,41 @@ impl ConfigDir {
     /// Writes a configuration of `toml` whose probe is `script`, painted `colour`.
     pub(crate) fn create_probed(colour: Rgb, toml: &str, script: &str) -> Outcome<Self> {
         Self::write(colour, toml, script)
+    }
+
+    /// Writes a configuration of `toml` with a surface rooted at `probe`, a stack of two 200 by 60
+    /// blocks 40 apart, and one rooted at `under`, a 400 by 200 box of `under`. A click on either
+    /// block creates `block_marker`, one on the box `under_marker`.
+    pub(crate) fn create_stacked(toml: &str, blocks: Rgb, under: Rgb) -> Outcome<Self> {
+        let config = Self::write(blocks, toml, STACK_ROOT)?;
+        let upper = block_script("block", &config.block_marker());
+        let lower = upper.clone();
+        let under_script = block_script("under", &config.under_marker());
+        for (file, content) in [
+            ("modules/upper.lua", upper),
+            ("modules/lower.lua", lower),
+            ("modules/under.lua", under_script),
+            ("styles/block.css", block_sheet(blocks, (200, 60))),
+            ("styles/under.css", block_sheet(under, (400, 200))),
+            (
+                "styles/probe.css",
+                ".root { display: flex; flex-direction: column; gap: 40px; }\n".to_string(),
+            ),
+        ] {
+            std::fs::write(config.cranky_dir().join(file), content)
+                .context(&format!("write {file}"))?;
+        }
+        Ok(config)
+    }
+
+    /// The file a click on a block of `create_stacked` creates.
+    pub(crate) fn block_marker(&self) -> PathBuf {
+        self.home.join("block-clicked")
+    }
+
+    /// The file a click on the box under the blocks of `create_stacked` creates.
+    pub(crate) fn under_marker(&self) -> PathBuf {
+        self.home.join("under-clicked")
     }
 
     /// Replaces the `config.toml` of this directory, which the running app reloads.
@@ -422,6 +477,20 @@ impl ConfigDir {
     fn cranky_dir(&self) -> PathBuf {
         self.home.join("cranky")
     }
+}
+
+/// [`BLOCK_SCRIPT`] styled by the sheet `style`, whose click creates `marker`.
+fn block_script(style: &str, marker: &Path) -> String {
+    BLOCK_SCRIPT
+        .replace("__STYLE__", style)
+        .replace("__MARKER__", &marker.to_string_lossy())
+}
+
+/// The sheet of a `width` by `height` box of one colour.
+fn block_sheet([red, green, blue]: Rgb, (width, height): (u32, u32)) -> String {
+    format!(
+        ".block {{ width: {width}px; height: {height}px; background-color: #{red:02x}{green:02x}{blue:02x}; }}\n"
+    )
 }
 
 /// Copies the directory `source` and everything in it to `destination`.
