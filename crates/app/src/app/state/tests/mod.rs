@@ -7,6 +7,7 @@ mod display;
 mod fakes;
 mod fixtures;
 mod interface;
+mod invocations;
 mod layout;
 mod lazy_spawn;
 mod mpris;

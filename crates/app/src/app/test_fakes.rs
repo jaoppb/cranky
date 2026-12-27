@@ -6,6 +6,7 @@ use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use cranky_config::domain::Config;
 use cranky_dbus::subscription_manager::DbusSubscriptionManager;
 use cranky_events::signals::SignalKind;
+use cranky_events::state::notifications::ActivationToken;
 use cranky_events::state::systray::{SystrayActionCall, SystrayId};
 use cranky_module_runtime::ports::{
     LayoutEvent, LayoutSender, LazySite, ModulePanic, ModuleRegistryPort,
@@ -25,6 +26,7 @@ use std::pin::Pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc::Sender;
+use tokio::sync::oneshot;
 
 type Deps = ModuleRuntimeDependencies<
     TinySkiaCanvasFactory,
@@ -333,6 +335,10 @@ impl DisplayServerPort for FakeDisplayServer {
 
     fn hide_floating_surface(&mut self, _kind: &FloatingKind) -> Result<(), DisplayServerError> {
         Ok(())
+    }
+
+    fn request_activation_token(&mut self) -> oneshot::Receiver<ActivationToken> {
+        oneshot::channel().1
     }
 
     fn set_cursor(&mut self, _request: &CursorRequest) -> Result<(), DisplayServerError> {

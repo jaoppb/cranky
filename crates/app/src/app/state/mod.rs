@@ -24,6 +24,7 @@ use tokio::sync::{broadcast, mpsc};
 
 mod bars;
 mod control;
+mod invocations;
 mod run_loop;
 mod script_bars;
 pub(in crate::app) mod stats;
@@ -110,6 +111,8 @@ pub(super) struct CrankyApp<
     crashes: &'static CrashList,
     /// What answers `module.stats` from the control socket's own thread.
     stats_view: Arc<stats::StatsView>,
+    /// Keeps the notification requests of modules in order while an action waits for its token.
+    forwarder: invocations::Forwarder,
 }
 
 /// The receiving ends of the three channels module actors send through: the
@@ -193,7 +196,6 @@ impl<
     ) -> Result<Self, AppError> {
         let config = deps.handles().hub().config_rx().borrow().clone();
         registry.load(&config).map_err(AppError::Module)?;
-        let panic_rx = registry.take_panic_reports();
 
         let mut app = Self {
             stats_view: Arc::new(stats::StatsView::from_handles(deps.handles())),
@@ -204,15 +206,16 @@ impl<
             ui_rx: channels.modules.interface,
             system_rx: channels.system,
             layout_senders: HashMap::new(),
+            panic_rx: registry.take_panic_reports(),
             registry,
             failed_variants: std::collections::HashSet::new(),
             focused_monitor: String::new(),
             adapter_supervisor: None,
             control_rx: None,
             control_events: None,
-            panic_rx,
             dead: std::collections::HashSet::new(),
             crashes: process_crash_list(),
+            forwarder: invocations::Forwarder::default(),
         };
         app.layout_senders = app.registry.spawn_all(&app.deps);
         app.publish_stats_view();
@@ -583,17 +586,17 @@ impl<
     }
 
     /// Carries out `initial` and every UI command queued behind it, in order; the commands that
-    /// change which bars are shown are given back, for the caller that owns the display.
+    /// need the display are given back, for the caller that owns it.
     async fn handle_ui_commands(
         &mut self,
         initial: UiCommand,
         sni: &impl cranky_systray::ports::SniPort,
     ) -> Vec<UiCommand> {
-        let mut bar_commands = Vec::new();
+        let mut deferred = Vec::new();
         let mut next = Some(initial);
         while let Some(cmd) = next {
             match cmd {
-                bar @ (UiCommand::HideBar(_) | UiCommand::Bar { .. }) => bar_commands.push(bar),
+                on_display if needs_display(&on_display) => deferred.push(on_display),
                 UiCommand::Hyprland(dispatch) => self.dispatch_to_hyprland(dispatch),
                 UiCommand::Mpris(control) => self.control_mpris(control),
                 UiCommand::Notifications(request) => self.hub().request_notifications(request),
@@ -601,11 +604,11 @@ impl<
             }
             next = self.ui_rx.try_recv().ok();
         }
-        bar_commands
+        deferred
     }
 
     /// Carries out one UI command: a shell command, or a systray item action; a request to hide a
-    /// bar is carried out by [`Self::run_bar_commands`].
+    /// bar is carried out by [`Self::run_display_commands`].
     async fn apply_ui_command(cmd: UiCommand, sni: &impl cranky_systray::ports::SniPort) {
         match cmd {
             UiCommand::Exec(cmd_str) => Self::exec_in_shell(cmd_str),
@@ -935,6 +938,15 @@ impl<
         let mon_entry = sizes_map.entry(monitor_id.clone()).or_default();
         mon_entry.insert_report(key, report);
         let _ = self.hub().module_sizes_tx().send(sizes_map);
+    }
+}
+
+/// Whether `command` is carried out by whoever owns the display.
+const fn needs_display(command: &UiCommand) -> bool {
+    match command {
+        UiCommand::HideBar(_) | UiCommand::Bar { .. } => true,
+        UiCommand::Notifications(request) => request.keeps_order_with_invocations(),
+        _ => false,
     }
 }
 

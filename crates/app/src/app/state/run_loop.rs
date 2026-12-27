@@ -187,8 +187,8 @@ impl<
                 self.handle_layout_events(layout_event, display).await;
             }
             Queued::Interface(ui_cmd) => {
-                let bar_commands = self.handle_ui_commands(ui_cmd, sni).await;
-                self.run_bar_commands(bar_commands, display);
+                let deferred = self.handle_ui_commands(ui_cmd, sni).await;
+                self.run_display_commands(deferred, display);
             }
             Queued::System(sys_cmd) => {
                 self.handle_system_commands(sys_cmd, display);

@@ -116,6 +116,7 @@ fn on_global(state: &mut WaylandState, interface: &str, global: &AnnouncedGlobal
             xdg_output: None,
         }),
         "wl_seat" => state.seat = Some(global.bind()),
+        "xdg_activation_v1" => state.pointer.activation = Some(global.bind_at_most(1)),
         "wp_cursor_shape_manager_v1" => bind_cursor(state, global),
         _ => return,
     }

@@ -1,5 +1,6 @@
 //! The Wayland client: connection, globals, layer-shell bars, popups, input dispatch and buffer
 //! submission.
+mod activation;
 mod adapter;
 mod bar_backdrop;
 mod bar_canvas;

@@ -19,22 +19,23 @@ impl<
     Snd: cranky_module_runtime::ports::LayoutSender + 'static,
 > CrankyApp<R, F, LS, DS, US, Snd>
 {
-    /// Carries out the commands that change which bars are shown, in order: a dismissal key
-    /// hiding a bar, or a module asking to show, hide or toggle one. Any other command is left
-    /// alone.
-    pub(super) fn run_bar_commands(
-        &self,
+    /// Carries out the commands that need the display, in order: a dismissal key hiding a bar, a
+    /// module asking to show, hide or toggle one, or a notification request that keeps its order.
+    /// Any other command is left alone.
+    pub(super) fn run_display_commands(
+        &mut self,
         commands: Vec<UiCommand>,
         display: &mut impl DisplayServerPort,
     ) {
         for command in commands {
-            self.run_bar_command(command, display);
+            self.run_display_command(command, display);
         }
     }
 
-    /// Carries out one command that changes which bars are shown.
-    fn run_bar_command(&self, command: UiCommand, display: &mut impl DisplayServerPort) {
+    /// Carries out one command that needs the display.
+    fn run_display_command(&mut self, command: UiCommand, display: &mut impl DisplayServerPort) {
         match command {
+            UiCommand::Notifications(request) => self.send_in_order(request, display),
             UiCommand::HideBar(site) => self.hide_bar_at(&site, display),
             UiCommand::Bar { command, origin } => {
                 self.run_module_bar_command((&command, origin), display);

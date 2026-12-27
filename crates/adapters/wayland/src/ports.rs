@@ -2,6 +2,8 @@
 pub use crate::domain::AppReadModel;
 pub use crate::domain::{ModuleLayout, MonitorBar};
 use async_trait::async_trait;
+use cranky_events::state::notifications::ActivationToken;
+use tokio::sync::oneshot;
 
 use thiserror::Error;
 
@@ -69,6 +71,11 @@ pub trait DisplayServerPort: Send + Sync {
         &mut self,
         kind: &cranky_render::layout_engine::domain::FloatingKind,
     ) -> Result<(), DisplayServerError>;
+
+    /// Asks the compositor for a token another app can raise its window with, for the last click.
+    /// It does not wait: the receiver resolves with the token later, and fails at once when the
+    /// compositor offers none.
+    fn request_activation_token(&mut self) -> oneshot::Receiver<ActivationToken>;
 
     /// Shows the pointer cursor `request` asks for, if the pointer is still on its surface.
     ///
