@@ -6,7 +6,9 @@
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-pub use super::notification_request::{DEFAULT_ACTION, Invocation, NotificationRequest};
+pub use super::notification_request::{
+    ActivationToken, DEFAULT_ACTION, Invocation, NotificationRequest,
+};
 
 /// Whether Cranky is receiving the notifications of the session; `bool` in scripts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -379,6 +381,18 @@ mod tests {
             assert!(!printed.contains(secret), "{secret} in {printed}");
         }
         assert!(printed.contains("id: 7"), "{printed}");
+    }
+
+    #[test]
+    fn test_a_token_is_printed_only_as_present_or_not() {
+        let without = Invocation::new(7, "reply".into());
+        let with = without
+            .clone()
+            .with_token(ActivationToken::new("ztoken".into()));
+        let printed = format!("{with:?} {:?}", NotificationRequest::Invoke(with.clone()));
+        assert!(!printed.contains("ztoken"), "{printed}");
+        assert!(printed.contains("token: Some(ActivationToken"), "{printed}");
+        assert!(format!("{without:?}").contains("token: None"));
     }
 
     #[test]

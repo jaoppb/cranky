@@ -7,6 +7,7 @@ mod name;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use cranky_events::state::notifications::Invocation;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use zbus::Connection;
@@ -82,14 +83,24 @@ impl Drop for Session {
 impl Session {
     async fn emit_closed(&self, close: Close) -> zbus::Result<()> {
         let body = (close.id(), close.reason().number());
-        self.connection
-            .emit_signal(None::<&str>, PATH, NAME, "NotificationClosed", &body)
-            .await
+        self.emit("NotificationClosed", &body).await
     }
 
-    async fn emit_invoked(&self, id: u32, key: &str) -> zbus::Result<()> {
+    /// The token goes first, so the app has it when it hears of the action.
+    async fn emit_invoked(&self, invocation: &Invocation) -> zbus::Result<()> {
+        let id = invocation.id();
+        if let Some(token) = invocation.token() {
+            self.emit("ActivationToken", &(id, token.as_str())).await?;
+        }
+        self.emit("ActionInvoked", &(id, invocation.key())).await
+    }
+
+    async fn emit<B>(&self, signal: &str, body: &B) -> zbus::Result<()>
+    where
+        B: serde::Serialize + zbus::DynamicType + Sync,
+    {
         self.connection
-            .emit_signal(None::<&str>, PATH, NAME, "ActionInvoked", &(id, key))
+            .emit_signal(None::<&str>, PATH, NAME, signal, body)
             .await
     }
 
@@ -121,8 +132,8 @@ impl NotificationSession for Session {
         in_time(self.emit_closed(close)).await
     }
 
-    async fn invoked(&mut self, id: u32, key: &str) -> Result<(), BusError> {
-        in_time(self.emit_invoked(id, key)).await
+    async fn invoked(&mut self, invocation: &Invocation) -> Result<(), BusError> {
+        in_time(self.emit_invoked(invocation)).await
     }
 
     async fn release(&mut self) -> Result<(), BusError> {

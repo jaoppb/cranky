@@ -2,6 +2,7 @@
 use std::fmt;
 
 use async_trait::async_trait;
+use cranky_events::state::notifications::Invocation;
 use thiserror::Error;
 use tokio::sync::oneshot;
 
@@ -45,12 +46,13 @@ pub trait NotificationSession: Send {
     /// Returns [`BusError`] when it could not be said.
     async fn closed(&mut self, close: Close) -> Result<(), BusError>;
 
-    /// Tells the bus that the action `key` of the notification `id` ran (`ActionInvoked`).
+    /// Tells the bus that the action of `invocation` ran (`ActionInvoked`), giving the app its
+    /// token just before (`ActivationToken`) when it has one.
     ///
     /// # Errors
     ///
     /// Returns [`BusError`] when it could not be said.
-    async fn invoked(&mut self, id: u32, key: &str) -> Result<(), BusError>;
+    async fn invoked(&mut self, invocation: &Invocation) -> Result<(), BusError>;
 
     /// Gives the name up.
     ///
