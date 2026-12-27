@@ -5,7 +5,7 @@ use super::client::{Client, NAME, Note};
 use crate::cases::{Case, case};
 use crate::support::{Context, Failure, Outcome, ensure, ensure_eq};
 use cranky_events::state::notifications::{
-    DoNotDisturb, NotificationItem, NotificationRequest, NotificationsState,
+    DoNotDisturb, Invocation, NotificationItem, NotificationRequest, NotificationsState,
 };
 use std::time::{Duration, Instant};
 
@@ -20,6 +20,9 @@ pub(crate) fn cases() -> Vec<Case> {
         case!(notify_calls::a_value_reaches_the_state_and_a_repeat_is_counted),
         case!(notify_calls::requests_change_the_state_and_a_dismiss_gives_reason_2),
         case!(notify_calls::a_transient_notification_runs_out_with_reason_1),
+        case!(notify_calls::an_invoke_tells_the_action_and_then_closes),
+        case!(notify_calls::an_unknown_action_is_ignored),
+        case!(notify_calls::a_resident_entry_stays_after_its_action),
         case!(notify_calls::capabilities_information_and_introspection_answer),
         case!(notify_calls::a_thousand_calls_publish_at_most_once_per_window),
     ]
@@ -157,6 +160,52 @@ async fn a_transient_notification_runs_out_with_reason_1() -> Outcome {
     ensure_eq("the signal", &served.client.closed().await?, &(id, 1))
 }
 
+fn invoke(served: &Served, id: u32, key: &str) {
+    let invocation = Invocation::new(id, key.to_owned());
+    served
+        .hub
+        .request_notifications(NotificationRequest::Invoke(invocation));
+}
+
+/// Runs `reply` on `id` and fails unless that is the next action told.
+async fn replied(served: &mut Served, id: u32) -> Outcome {
+    invoke(served, id, "reply");
+    let told = served.client.invoked().await?;
+    ensure_eq("the action", &told, &(id, "reply".to_owned()))
+}
+
+async fn an_invoke_tells_the_action_and_then_closes() -> Outcome {
+    let mut served = Served::owning().await?;
+    let note = Note::new("offer").offering(&["reply"]);
+    let id = served.client.notify(note).await?;
+    holding(&served, 1).await?;
+    replied(&mut served, id).await?;
+    ensure_eq("the close", &served.client.closed().await?, &(id, 2))?;
+    holding(&served, 0).await.map(|_| ())
+}
+
+async fn an_unknown_action_is_ignored() -> Outcome {
+    let mut served = Served::owning().await?;
+    let note = Note::new("offer").offering(&["reply"]);
+    let id = served.client.notify(note).await?;
+    holding(&served, 1).await?;
+    invoke(&served, id, "open");
+    invoke(&served, id.saturating_add(1), "reply");
+    // The first action heard is the known one, so the two before it told nothing.
+    replied(&mut served, id).await?;
+    ensure_eq("the close", &served.client.closed().await?, &(id, 2))
+}
+
+async fn a_resident_entry_stays_after_its_action() -> Outcome {
+    let mut served = Served::owning().await?;
+    let note = Note::new("player").offering(&["reply"]);
+    let id = served.client.notify(note.hinted("resident", true)).await?;
+    holding(&served, 1).await?;
+    replied(&mut served, id).await?;
+    replied(&mut served, id).await?;
+    holding(&served, 1).await.map(|_| ())
+}
+
 /// The strings `member` of the daemon answers with.
 async fn strings(client: &Client, member: &str) -> Outcome<zbus::Message> {
     client.call(member, &()).await.context(member)
@@ -190,6 +239,7 @@ async fn capabilities_information_and_introspection_answer() -> Outcome {
     let capabilities = strings(&served.client, "GetCapabilities").await?;
     let capabilities: Vec<String> = capabilities.body().deserialize().context("read them")?;
     let expected = [
+        "actions",
         "body",
         "persistence",
         "x-canonical-private-synchronous",
@@ -207,8 +257,15 @@ async fn capabilities_information_and_introspection_answer() -> Outcome {
     let cranky = || "cranky".to_owned();
     let expected = (cranky(), cranky(), version, "1.2".to_owned());
     ensure_eq("information", &information, &expected)?;
-    let xml = introspection(&served.client).await?;
-    ensure_eq("arguments of Notify", &arguments_of_notify(&xml), &8)
+    introspects(&served.client).await
+}
+
+/// Fails unless the introspection declares `Notify` and `ActionInvoked`.
+async fn introspects(client: &Client) -> Outcome {
+    let xml = introspection(client).await?;
+    ensure_eq("arguments of Notify", &arguments_of_notify(&xml), &8)?;
+    let declared = xml.contains("<signal name=\"ActionInvoked\">");
+    ensure(|| declared, || format!("no ActionInvoked in {xml}"))
 }
 
 /// Sends a thousand different notifications, one after the other.

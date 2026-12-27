@@ -21,6 +21,7 @@ pub(crate) struct Note<'a> {
     replaces_id: u32,
     expire_timeout: i32,
     hints: HashMap<&'a str, Variant<'a>>,
+    actions: Vec<&'a str>,
 }
 
 impl<'a> Note<'a> {
@@ -48,36 +49,48 @@ impl<'a> Note<'a> {
         self
     }
 
+    /// Offers the actions of `keys`, each labelled with its key.
+    pub(crate) fn offering(mut self, keys: &[&'a str]) -> Self {
+        self.actions = keys.iter().flat_map(|&key| [key, key]).collect();
+        self
+    }
+
     pub(crate) fn hinted(mut self, name: &'a str, value: impl Into<Variant<'a>>) -> Self {
         self.hints.insert(name, value.into());
         self
     }
 }
 
-/// An app on the session bus, hearing the closes the daemon tells.
+/// An app on the session bus, hearing the actions and closes the daemon tells.
 pub(crate) struct Client {
     connection: Connection,
     closes: MessageStream,
+    actions: MessageStream,
 }
 
 impl Client {
     pub(crate) async fn connect() -> Outcome<Self> {
         let connection = Connection::session().await.context("connect to the bus")?;
-        let closes = Self::closes_of(&connection).await?;
-        Ok(Self { connection, closes })
+        let closes = Self::signals_of(&connection, "NotificationClosed").await?;
+        let actions = Self::signals_of(&connection, "ActionInvoked").await?;
+        Ok(Self {
+            connection,
+            closes,
+            actions,
+        })
     }
 
-    async fn closes_of(connection: &Connection) -> Outcome<MessageStream> {
+    async fn signals_of(connection: &Connection, member: &'static str) -> Outcome<MessageStream> {
         let rule = MatchRule::builder()
             .msg_type(zbus::message::Type::Signal)
             .interface(NAME)
-            .member("NotificationClosed")
+            .member(member)
             .build()
             .context("build the match rule")?;
         // Room for every close of a flood that nothing reads.
         MessageStream::for_match_rule(rule, connection, NonZeroUsize::new(2048))
             .await
-            .context("follow NotificationClosed")
+            .context(member)
     }
 
     pub(crate) const fn connection(&self) -> &Connection {
@@ -95,14 +108,13 @@ impl Client {
 
     /// Sends `note` as the app `probe`, and returns the number it was given.
     pub(crate) async fn notify(&self, note: Note<'_>) -> Outcome<u32> {
-        let actions: Vec<&str> = Vec::new();
         let body = (
             "probe",
             note.replaces_id,
             "",
             note.summary,
             note.body,
-            actions,
+            note.actions,
             note.hints,
             note.expire_timeout,
         );
@@ -120,6 +132,13 @@ impl Client {
         let message = within("NotificationClosed", self.closes.next()).await?;
         let message = message.context("the bus is gone")?.context("a signal")?;
         message.body().deserialize().context("read the close")
+    }
+
+    /// The number and key of the next `ActionInvoked`.
+    pub(crate) async fn invoked(&mut self) -> Outcome<(u32, String)> {
+        let message = within("ActionInvoked", self.actions.next()).await?;
+        let message = message.context("the bus is gone")?.context("a signal")?;
+        message.body().deserialize().context("read the action")
     }
 
     async fn bus(&self) -> Outcome<DBusProxy<'static>> {

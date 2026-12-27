@@ -6,6 +6,8 @@
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
+pub use super::notification_request::{DEFAULT_ACTION, Invocation, NotificationRequest};
+
 /// Whether Cranky is receiving the notifications of the session; `bool` in scripts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(into = "bool", from = "bool")]
@@ -348,21 +350,6 @@ impl NotificationsState {
     }
 }
 
-/// What can be asked of the notification service.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum NotificationRequest {
-    /// Remove the entry with this id.
-    Dismiss(u32),
-    /// Remove every entry.
-    Clear,
-    /// Turn do not disturb on or off.
-    SetDnd(DoNotDisturb),
-    /// Turn do not disturb on when it is off, and off when it is on.
-    ToggleDnd,
-    /// Count every entry as seen.
-    MarkRead,
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -386,7 +373,8 @@ mod tests {
         let action = NotificationAction::new("zkey".into(), "zlabel".into());
         let item = NotificationItem::new(7, text, 0).with_actions(vec![action.clone()]);
         let state = NotificationsState::new(Service::Available, vec![item.clone()]);
-        let printed = format!("{action:?} {item:?} {state:?}");
+        let invoke = NotificationRequest::Invoke(Invocation::new(7, "zkey".into()));
+        let printed = format!("{action:?} {item:?} {state:?} {invoke:?}");
         for secret in ["zapp", "zsummary", "zbody", "zkey", "zlabel"] {
             assert!(!printed.contains(secret), "{secret} in {printed}");
         }

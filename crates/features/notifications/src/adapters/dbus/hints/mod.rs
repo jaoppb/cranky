@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use cranky_events::state::notifications::Urgency;
 use zbus::{OwnedVariant, Variant};
 
-use crate::domain::incoming::{Incoming, Lifetime};
+use crate::domain::incoming::{Incoming, Lifetime, Residency};
 
 /// The hints that name a tag, the first one that holds a string winning.
 pub(super) const TAG_HINTS: [&str; 2] = ["x-canonical-private-synchronous", "x-dunst-stack-tag"];
@@ -15,7 +15,8 @@ pub(super) fn applied(incoming: Incoming, hints: &HashMap<String, OwnedVariant>)
     let integer = |name: &str| hints.get(name).and_then(|hint| integer(hint));
     let incoming = incoming
         .with_urgency(urgency(integer("urgency")))
-        .with_lifetime(lifetime(hints.get("transient")));
+        .with_lifetime(lifetime(hints.get("transient")))
+        .with_residency(residency(hints.get("resident")));
     let incoming = match integer("value") {
         Some(value) => incoming.with_value(saturated(value)),
         None => incoming,
@@ -48,13 +49,24 @@ const fn urgency(level: Option<i64>) -> Urgency {
     }
 }
 
-/// Transient when the hint is true, or an integer other than 0.
-fn lifetime(hint: Option<&OwnedVariant>) -> Lifetime {
-    let transient = hint.is_some_and(|hint| match **hint {
-        Variant::Bool(transient) => transient,
+/// Whether the hint is true, or an integer other than 0.
+fn set(hint: Option<&OwnedVariant>) -> bool {
+    hint.is_some_and(|hint| match **hint {
+        Variant::Bool(set) => set,
         _ => integer(hint).is_some_and(|number| number != 0),
-    });
-    if transient {
+    })
+}
+
+fn residency(hint: Option<&OwnedVariant>) -> Residency {
+    if set(hint) {
+        Residency::Resident
+    } else {
+        Residency::Passing
+    }
+}
+
+fn lifetime(hint: Option<&OwnedVariant>) -> Lifetime {
+    if set(hint) {
         Lifetime::Transient
     } else {
         Lifetime::Kept

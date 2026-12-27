@@ -1,5 +1,6 @@
 //! The service against the fake bus, and the helpers its tests share.
 mod arrival;
+mod invoke;
 mod logs;
 mod name;
 mod orders;

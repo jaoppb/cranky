@@ -2,7 +2,7 @@
 use tokio::sync::mpsc;
 use zbus::object_server::Interface;
 
-use super::{Method, Notifications};
+use super::{CAPABILITIES, Method, Notifications};
 
 fn introspection() -> String {
     let (events, _received) = mpsc::channel(1);
@@ -48,7 +48,24 @@ fn test_the_introspection_names_the_members_of_the_specification() {
             "GetServerInformation"
         ]
     );
-    assert_eq!(values(&xml, "<signal", "name"), ["NotificationClosed"]);
+    assert_eq!(
+        values(&xml, "<signal", "name"),
+        ["NotificationClosed", "ActionInvoked"]
+    );
+}
+
+#[test]
+fn test_action_invoked_carries_the_number_and_the_key() {
+    let xml = introspection();
+    let declared = xml.split("<signal name=\"ActionInvoked\">").nth(1).unwrap();
+    let declared = declared.split("</signal>").next().unwrap();
+    assert_eq!(values(declared, "<arg", "name"), ["id", "action_key"]);
+    assert_eq!(values(declared, "<arg", "type"), ["u", "s"]);
+}
+
+#[test]
+fn test_actions_are_advertised() {
+    assert!(CAPABILITIES.contains(&"actions"));
 }
 
 #[test]

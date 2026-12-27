@@ -8,7 +8,7 @@ use zbus::{OwnedVariant, Variant};
 use super::applied;
 use crate::domain::incoming::Incoming;
 use crate::domain::moment::Moment;
-use crate::domain::store::Store;
+use crate::domain::store::{Invoked, Store};
 
 type Hints = Vec<(&'static str, Variant<'static>)>;
 
@@ -79,6 +79,25 @@ fn test_transient_takes_a_boolean_or_an_integer() {
     assert!(!closes_on_time(Variant::I32(0)));
     assert!(!closes_on_time(Variant::Bool(false)));
     assert!(!closes_on_time(Variant::from("true")));
+}
+
+/// Whether a resident hint of `value` keeps the entry after its action ran.
+fn stays_after_its_action(hints: Hints) -> bool {
+    let mut store = Store::new(std::time::Duration::from_secs(5));
+    let offering = hinted(hints).with_actions(vec!["default".to_owned(), "Open".to_owned()]);
+    let id = store.notify(offering, Moment::new(0, Instant::now())).id();
+    store.invoke(id, "default") == Invoked::Ran(None)
+}
+
+#[test]
+fn test_resident_takes_a_boolean_or_an_integer() {
+    let stays = |value| stays_after_its_action(vec![("resident", value)]);
+    assert!(stays(Variant::Bool(true)));
+    assert!(stays(Variant::U8(1)));
+    assert!(!stays(Variant::I32(0)));
+    assert!(!stays(Variant::Bool(false)));
+    assert!(!stays(Variant::from("true")));
+    assert!(!stays_after_its_action(Vec::new()));
 }
 
 #[test]

@@ -8,6 +8,7 @@ pub mod brightness;
 pub mod metrics;
 pub mod mpris;
 pub mod notification_command;
+mod notification_request;
 pub mod notifications;
 pub mod systray;
 pub mod workspaces;

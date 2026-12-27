@@ -87,6 +87,12 @@ impl Session {
             .await
     }
 
+    async fn emit_invoked(&self, id: u32, key: &str) -> zbus::Result<()> {
+        self.connection
+            .emit_signal(None::<&str>, PATH, NAME, "ActionInvoked", &(id, key))
+            .await
+    }
+
     async fn give_up_the_name(&self) -> zbus::Result<()> {
         let bus = DBusProxy::new(&self.connection).await?;
         bus.release_name(WellKnownName::from_static_str(NAME)?)
@@ -113,6 +119,10 @@ impl NotificationSession for Session {
 
     async fn closed(&mut self, close: Close) -> Result<(), BusError> {
         in_time(self.emit_closed(close)).await
+    }
+
+    async fn invoked(&mut self, id: u32, key: &str) -> Result<(), BusError> {
+        in_time(self.emit_invoked(id, key)).await
     }
 
     async fn release(&mut self) -> Result<(), BusError> {
