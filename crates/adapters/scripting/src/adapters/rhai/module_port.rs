@@ -14,7 +14,8 @@ use crate::adapters::shared::render::monitor_for_render as shared_monitor_for_re
 use cranky_config::domain::ModuleConfig;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_module_runtime::ports::{
-    AnyModulePort, InitContext, ModuleInitError, RenderContext, ScriptArgs, ScriptError,
+    AnyModulePort, DeprecatedName, InitContext, ModuleInitError, RenderContext, ScriptArgs,
+    ScriptError,
 };
 use cranky_primitives::{MonitorId, ScriptMonitorInfo};
 use cranky_render::vdom::domain::VNode;
@@ -37,7 +38,7 @@ impl AnyModulePort for RhaiModule {
 
             call_init(&mut script, &self.name)?;
 
-            let meta = evaluate_metadata(&mut script, &self.name);
+            let meta = evaluate_metadata(&mut script, (&self.name, &self.libraries));
             drop(scope);
             drop(engine);
             meta
@@ -64,6 +65,10 @@ impl AnyModulePort for RhaiModule {
 
     fn libraries(&self) -> Vec<String> {
         self.libraries.asked()
+    }
+
+    fn deprecated_names(&self) -> Vec<DeprecatedName> {
+        self.libraries.deprecated()
     }
 
     fn try_refresh(&mut self, hub: &SignalHub, changed: &[SignalKind]) -> Result<(), ScriptError> {

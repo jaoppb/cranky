@@ -5,6 +5,7 @@
 use cranky_config::domain::Visibility;
 use cranky_dbus::domain::{BusType, DBusSubscription, Destination, Interface, Member, Path};
 use cranky_events::signals::{BarStatesMap, SignalKind};
+use cranky_module_runtime::ports::DeprecatedName;
 use cranky_render::styling::domain::StyleSheetName;
 use cranky_time::LocalTime;
 use std::collections::BTreeMap;
@@ -59,12 +60,21 @@ pub(in crate::adapters) fn dbus_subscription_from(
 pub(in crate::adapters) struct SubscriptionSet {
     signals: Vec<SignalKind>,
     dbus: Vec<DBusSubscription>,
+    deprecated: Option<DeprecatedName>,
 }
 
 impl SubscriptionSet {
     /// Subscribes to the signal `name` names; an unknown name is ignored.
     pub(in crate::adapters) fn add_named(&mut self, name: &str) {
         self.signals.extend(signal_kind_named(name));
+        if name == "bars" {
+            self.deprecated = Some(DeprecatedName::Subscription);
+        }
+    }
+
+    /// The deprecated spelling a signal was named by, if one was.
+    pub(in crate::adapters) const fn deprecated(&self) -> Option<DeprecatedName> {
+        self.deprecated
     }
 
     /// Subscribes to `subscription`, and to the `DBus` signal.

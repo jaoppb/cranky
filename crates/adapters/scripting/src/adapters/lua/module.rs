@@ -120,6 +120,7 @@ impl LuaModule {
         source: String,
         libraries: Libraries,
     ) -> Self {
+        libraries.note_script(&source);
         let lua = state_with_api(&libraries);
         let outboxes = register_sys_outboxes(&lua);
         let (time, popups, wording) = register_sys_format_and_popup(&lua);

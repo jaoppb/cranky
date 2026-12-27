@@ -95,8 +95,13 @@ fn engine_with_api(outboxes: &Outboxes, libraries: &Libraries) -> Engine {
     engine
 }
 
-/// The syntax tree of the script `name`.
-fn compiled(engine: &Engine, name: &str, source: &str) -> Result<rhai::AST, ModuleError> {
+/// The syntax tree of the script `name`, whose deprecated names `libraries` records.
+fn compiled(
+    engine: &Engine,
+    (name, libraries): (&str, &Libraries),
+    source: &str,
+) -> Result<rhai::AST, ModuleError> {
+    libraries.note_script(source);
     engine
         .compile(source)
         .map_err(|error| ModuleError::Internal {
@@ -139,7 +144,7 @@ impl RhaiModule {
         let outboxes = Outboxes::default();
         let engine = engine_with_api(&outboxes, &libraries);
 
-        let ast = compiled(&engine, &name, source)?;
+        let ast = compiled(&engine, (&name, &libraries), source)?;
         let scope = top_level_scope(&engine, &ast, &name)?;
 
         Ok(Self {

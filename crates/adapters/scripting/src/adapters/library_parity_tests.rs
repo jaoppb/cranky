@@ -2,7 +2,7 @@
 use crate::adapters::{LuaEngineAdapter, RhaiEngineAdapter};
 use crate::ports::{LibrarySourcePort, ModuleError, ScriptEnginePort};
 use cranky_config::domain::{Config, ModuleConfig};
-use cranky_module_runtime::ports::{AnyModulePort, ModuleInitError};
+use cranky_module_runtime::ports::{AnyModulePort, DeprecatedName, ModuleInitError};
 use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::{ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::VNodeKind;
@@ -173,5 +173,36 @@ fn test_default_engines_load_a_script_without_imports() {
         let module = started(engine.as_ref(), script).unwrap();
         assert_eq!(shown(module.as_ref()), "plain");
         assert_eq!(module.libraries(), Vec::<String>::new());
+    }
+}
+
+/// A script that uses nothing old itself, beside a library and a subscription that do.
+const LUA_QUIET: &str = r#"
+local old = require("old")
+function metadata() return { subscriptions = { "bars" } } end
+function render(monitor) return ui.text({ text = "bar" }) end -- bar.name
+"#;
+
+const RHAI_QUIET: &str = r#"
+import "old" as old;
+fn metadata() { #{ subscriptions: ["bars"] } }
+fn render(monitor) { ui.text(#{ text: "bar" }) } // bar.name
+"#;
+
+#[test]
+fn old_names_of_the_script_its_libraries_and_its_metadata_are_reported_alike() {
+    let files = [
+        (
+            ("old", "lua"),
+            "return { go = function() sys.bar(\"hide\", \"a\") end }",
+        ),
+        (("old", "rhai"), "fn go() { sys.bar(\"hide\", \"a\"); }"),
+    ];
+    let expected = [DeprecatedName::Subscription, DeprecatedName::SysCommand];
+
+    for (engine, source) in engines(&files, LUA_QUIET, RHAI_QUIET) {
+        let module = started(engine.as_ref(), source).unwrap();
+
+        assert_eq!(module.deprecated_names(), expected);
     }
 }

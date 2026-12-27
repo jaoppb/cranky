@@ -1,4 +1,5 @@
 use super::api::RhaiScript;
+use crate::adapters::shared::library::Libraries;
 use crate::adapters::shared::subscriptions::{
     SubscriptionSet, dbus_subscription_from, with_default_style,
 };
@@ -111,7 +112,7 @@ fn parse_styles_array(styles_arr: rhai::Array) -> Vec<StyleSheetName> {
 
 pub(super) fn evaluate_metadata(
     script: &mut RhaiScript<'_>,
-    module_name: &str,
+    (module_name, libraries): (&str, &Libraries),
 ) -> (Vec<SignalKind>, Vec<DBusSubscription>, Vec<StyleSheetName>) {
     let mut set = SubscriptionSet::default();
     let mut styles = Vec::new();
@@ -128,6 +129,7 @@ pub(super) fn evaluate_metadata(
         set = parse_subscriptions_array(&subs_arr);
     }
 
+    libraries.note(set.deprecated());
     let (subs, dbus_subs) = set.into_parts();
     (subs, dbus_subs, with_default_style(styles, module_name))
 }

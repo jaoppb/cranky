@@ -1,4 +1,5 @@
 use super::convert::to_lua;
+use crate::adapters::shared::library::Libraries;
 use crate::adapters::shared::subscriptions::{
     SubscriptionSet, dbus_subscription_from, with_default_style,
 };
@@ -83,7 +84,7 @@ fn root_config_table(lua: &Lua, bar: &BarConfig) -> mlua::Result<mlua::Table> {
 
 pub(super) fn evaluate_metadata(
     lua: &Lua,
-    module_name: &str,
+    (module_name, libraries): (&str, &Libraries),
 ) -> (Vec<SignalKind>, Vec<DBusSubscription>, Vec<StyleSheetName>) {
     let globals = lua.globals();
     let mut set = SubscriptionSet::default();
@@ -100,6 +101,7 @@ pub(super) fn evaluate_metadata(
         set = parse_subscriptions_table(&subscriptions_table);
     }
 
+    libraries.note(set.deprecated());
     let (subs, dbus_subs) = set.into_parts();
     (subs, dbus_subs, with_default_style(styles, module_name))
 }
