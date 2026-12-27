@@ -436,7 +436,13 @@ fn test_lib_eject_all_writes_every_library_in_lua_by_default() {
 
     assert_eq!(
         names_in(&lib_dir(&home)),
-        ["icons.lua", "options.lua", "parts.lua", "sliders.lua"]
+        [
+            "icons.lua",
+            "options.lua",
+            "parts.lua",
+            "sliders.lua",
+            "when.lua"
+        ]
     );
 }
 
@@ -448,7 +454,7 @@ fn test_lib_eject_of_an_unknown_name_lists_the_valid_ones_and_writes_nothing() {
 
     assert_eq!(
         error.to_string(),
-        "Unknown library nope; valid names: icons, options, parts, sliders"
+        "Unknown library nope; valid names: icons, options, parts, sliders, when"
     );
     assert!(!lib_dir(&home).exists());
 }

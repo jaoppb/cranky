@@ -233,9 +233,14 @@ mod tests {
 
         assert_eq!(
             all,
-            ["extra", "icons", "mine", "options", "parts", "sliders"]
+            [
+                "extra", "icons", "mine", "options", "parts", "sliders", "when"
+            ]
         );
-        assert_eq!(builtin, ["extra", "icons", "options", "parts", "sliders"]);
+        assert_eq!(
+            builtin,
+            ["extra", "icons", "options", "parts", "sliders", "when"]
+        );
     }
 
     #[test]
