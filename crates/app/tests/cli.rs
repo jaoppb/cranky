@@ -530,3 +530,24 @@ fn test_config_check_accepts_the_quick_actions_recipe() {
         "the recipe moved"
     );
 }
+
+#[test]
+fn test_config_migrate_writes_surfaces_that_config_check_takes_without_a_note() {
+    let home = new_home();
+    let config = home.join("config/cranky/config.toml");
+    std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+    let written = "[bar.main]\nsize = 40\n\n[bar.side]\nedge = \"left\"\nvisible = false\n";
+    std::fs::write(&config, written).unwrap();
+
+    let migrated = cranky_in(&home, &["config", "migrate", "--write"]);
+    let checked = cranky_in(&home, &["config", "check"]);
+    let text = std::fs::read_to_string(&config).unwrap();
+    std::fs::remove_dir_all(&home).unwrap();
+
+    assert_eq!(migrated.status.code(), Some(0), "{}", stderr(&migrated));
+    assert!(text.contains("[surface.main]"), "{text}");
+    assert!(!text.contains("[bar."), "{text}");
+    let said = String::from_utf8_lossy(&checked.stdout).into_owned() + &stderr(&checked);
+    assert_eq!(checked.status.code(), Some(0), "{said}");
+    assert!(!said.contains("deprecated"), "{said}");
+}

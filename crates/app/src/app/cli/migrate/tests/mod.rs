@@ -27,24 +27,26 @@ mode = "immediate"
 "#;
 
 const MIGRATED: &str = r#"# my bar
-[bar.main]
-edge = "top"
+[surface.main]
+anchor = "top"
 module = "panel"   # the script
-size = 32
+width = "fill"
+height = 32
+exclusive = true
 
-[bar.main.options]
+[surface.main.options]
 clock_format = "%H:%M"  # an option
 
-[bar.main.margin]
+[surface.main.margin]
 top = 4
 left = 6
 
 # when no monitor has focus
-[[bar.main.rule]]
+[[surface.main.rule]]
 focused = false
-size = 20
+height = 20
 
-[bar.main.rule.margin]
+[surface.main.rule.margin]
 top = 0
 
 # the rest
@@ -129,17 +131,23 @@ fn test_the_default_module_name_is_omitted_and_the_edge_written() {
 
     let outcome = migrate(&path, &[]).unwrap();
 
-    assert_eq!(outcome.stdout(), "[bar.main]\nedge = \"top\"\nsize = 40\n");
+    assert_eq!(
+        outcome.stdout(),
+        "[surface.main]\nanchor = \"top\"\nwidth = \"fill\"\nheight = 40\nexclusive = true\n"
+    );
 }
 
 #[test]
-fn test_an_empty_root_becomes_a_main_bar_on_the_top_edge() {
+fn test_an_empty_root_becomes_a_main_surface_on_the_top_edge() {
     let home = TestHome::new("migrate-empty-root");
     let path = written(&home, "config.toml", "[root]\n");
 
     let outcome = migrate(&path, &[]).unwrap();
 
-    assert_eq!(outcome.stdout(), "[bar.main]\nedge = \"top\"\n");
+    assert_eq!(
+        outcome.stdout(),
+        "[surface.main]\nanchor = \"top\"\nwidth = \"fill\"\nheight = 30\nexclusive = true\n"
+    );
 }
 
 #[test]
@@ -168,9 +176,9 @@ fn verify_font() -> impl cranky_config::ports::FontValidatorPort {
 }
 
 #[test]
-fn test_a_config_without_root_is_left_alone_and_says_so() {
+fn test_a_config_with_nothing_old_is_left_alone_and_says_so() {
     let home = TestHome::new("migrate-nothing");
-    let text = "# only bars\n[bar.top]\nedge = \"top\"\n";
+    let text = "# only surfaces\n[surface.top]\nanchor = \"top\"\n";
     let path = written(&home, "config.toml", text);
 
     let printed = migrate(&path, &[]).unwrap();
@@ -401,7 +409,13 @@ fn test_embed_becomes_paint_in_every_popup_table_and_nothing_else_moves() {
 
     let outcome = migrate(&path, &[]).unwrap();
 
-    let expected = EMBEDDED.replace("embed = ", "paint = ");
+    let expected = EMBEDDED
+        .replace("embed = ", "paint = ")
+        .replace(
+            "[bar.main]\nsize = 30\n",
+            "[surface.main]\nanchor = \"top\"\nwidth = \"fill\"\nheight = 30\nexclusive = true\n",
+        )
+        .replace("bar.main", "surface.main");
     assert_eq!(outcome.stdout(), expected);
     assert_eq!(read(&path), EMBEDDED, "printing writes nothing");
 }
@@ -446,7 +460,7 @@ fn test_root_and_embed_are_migrated_together_in_one_run() {
     let outcome = migrate(&path, &[]).unwrap();
 
     assert!(
-        outcome.stdout().contains("[bar.main]"),
+        outcome.stdout().contains("[surface.main]"),
         "{}",
         outcome.stdout()
     );
@@ -471,7 +485,7 @@ fn test_paint_and_embed_in_one_popup_table_is_refused_and_not_modified() {
 #[test]
 fn test_a_config_with_paint_only_has_nothing_to_migrate() {
     let home = TestHome::new("migrate-paint-only");
-    let text = "[popup]\npaint = \"composite\"\n[bar.main]\nsize = 30\n";
+    let text = "[popup]\npaint = \"composite\"\n[surface.main]\nheight = 30\n";
     let path = written(&home, "config.toml", text);
 
     let outcome = migrate(&path, &[]).unwrap();
@@ -537,5 +551,11 @@ fn test_embed_in_the_popup_of_a_rule_written_as_an_inline_array_is_renamed() {
 
     let outcome = migrate(&path, &[]).unwrap();
 
-    assert_eq!(outcome.stdout(), text.replace("embed", "paint"));
+    assert_eq!(
+        outcome.stdout(),
+        "[surface.main]\nanchor = \"top\"\nwidth = \"fill\"\nheight = 30\nexclusive = true\n\
+         rule = [{ monitors = [\"DP-1\"], popup = { paint = \"subsurface\" } }]\n"
+    );
 }
+
+mod surfaces;

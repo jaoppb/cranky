@@ -1,8 +1,11 @@
-//! The text rewrite of a config: `[root]` into `[bar.main]` and the popup's `embed` into `paint`,
-//! on a `toml_edit` document so comments, blank lines and the order of every key survive.
+//! The text rewrite of a config: `[root]` and `[bar.<name>]` into `[surface.<name>]`, and the
+//! old names into the new ones, on a `toml_edit` document so comments, blank lines and the order
+//! of every key survive.
 
+use super::entries::Entries;
 use super::error::MigrateError;
 use super::popup::rename_embed;
+use super::{renames, surfaces, verify};
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Key, Table, value};
 
 /// The migrated text and what the migration dropped.
@@ -24,34 +27,43 @@ impl Migration {
     }
 }
 
-/// `text` with `[root]` rewritten as `[bar.main]` and the popup's `embed` as `paint`, or `None`
-/// when it has neither.
+/// `text` with `[root]` and `[bar.*]` rewritten as `[surface.*]` and the old names as the new
+/// ones, or `None` when it has nothing to rewrite.
 ///
 /// # Errors
 ///
 /// Returns [`MigrateError::NotToml`] for text that is not TOML, [`MigrateError::RootWithBars`] for
 /// a file with `[root]` and `[bar.*]` or `[surface.*]`, [`MigrateError::NotATable`] for a `[root]` that is not a
-/// table, and [`MigrateError::PaintAndEmbed`] for a popup table with both `paint` and `embed`.
+/// table, [`MigrateError::PaintAndEmbed`] for a popup table with both `paint` and `embed`, and
+/// [`MigrateError::Invalid`] for bars that do not load.
 pub(super) fn rewrite(text: &str) -> Result<Option<Migration>, MigrateError> {
     let mut document = text
         .parse::<DocumentMut>()
         .map_err(|error| MigrateError::NotToml(error.to_string()))?;
+    let written = document.to_string();
     let mut notes = Vec::new();
-    let rooted = migrate_root(&mut document, &mut notes)?;
-    let painted = rename_embed(&mut document)?;
-    if !rooted && !painted {
-        return Ok(None);
-    }
-    Ok(Some(Migration {
-        text: document.to_string(),
-        notes,
-    }))
+    migrate_root(&mut document, &mut notes)?;
+    rename_embed(&mut document)?;
+    migrate_bars(&mut document)?;
+    renames::migrate(&mut document, &mut notes);
+    let text = document.to_string();
+    Ok((text != written).then_some(Migration { text, notes }))
 }
 
-/// Rewrites `[root]` of `document` as `[bar.main]`; `false` when it has no `[root]`.
-fn migrate_root(document: &mut DocumentMut, notes: &mut Vec<String>) -> Result<bool, MigrateError> {
+/// Rewrites the `[bar.*]` of `document`, whose keys the loader reads first.
+fn migrate_bars(document: &mut DocumentMut) -> Result<(), MigrateError> {
+    if !document.contains_key("bar") {
+        return Ok(());
+    }
+    let bars = verify::bars_of(&document.to_string()).map_err(MigrateError::Invalid)?;
+    surfaces::migrate(document, &bars);
+    Ok(())
+}
+
+/// Rewrites `[root]` of `document` as `[bar.main]`, which [`migrate_bars`] takes on.
+fn migrate_root(document: &mut DocumentMut, notes: &mut Vec<String>) -> Result<(), MigrateError> {
     let Some(root) = document.remove("root") else {
-        return Ok(false);
+        return Ok(());
     };
     if document.contains_key("bar") || document.contains_key("surface") {
         return Err(MigrateError::RootWithBars);
@@ -61,7 +73,7 @@ fn migrate_root(document: &mut DocumentMut, notes: &mut Vec<String>) -> Result<b
     bar.set_implicit(true);
     bar.insert("main", Item::Table(main));
     document.insert("bar", Item::Table(bar));
-    Ok(true)
+    Ok(())
 }
 
 /// The `[bar.main]` table `root` becomes, which keeps the comments and the place of `[root]`.
@@ -70,7 +82,7 @@ fn bar_main(root: Item, notes: &mut Vec<String>) -> Result<Table, MigrateError> 
         .into_table()
         .map_err(|_| MigrateError::NotATable("root"))?;
     main.set_dotted(false);
-    let entries = take_entries(&mut main);
+    let entries = main.take();
     let (mut options, mut rules) = (Table::new(), ArrayOfTables::new());
     main.insert("edge", value("top"));
     for (key, item) in entries {
@@ -103,15 +115,6 @@ fn dropped(key: &str, table: &str) -> String {
     format!("note: `{key}` of {table} has no effect and was removed")
 }
 
-/// Every key of `table` with its value, in file order, leaving `table` empty.
-fn take_entries(table: &mut Table) -> Vec<(Key, Item)> {
-    let names: Vec<String> = table.iter().map(|(name, _)| name.to_owned()).collect();
-    names
-        .iter()
-        .filter_map(|name| table.remove_entry(name))
-        .collect()
-}
-
 /// Puts `item` in `table` as it was written, under `key`.
 fn keep(table: &mut Table, key: &Key, item: Item) {
     table.insert_formatted(key, item);
@@ -140,7 +143,7 @@ fn unfocused_rule(item: Item, notes: &mut Vec<String>) -> Result<Table, MigrateE
         .into_table()
         .map_err(|_| MigrateError::NotATable("root.unfocused"))?;
     rule.set_dotted(false);
-    let entries = take_entries(&mut rule);
+    let entries = rule.take();
     rule.insert("focused", value(false));
     for (key, item) in entries {
         match key.get() {
