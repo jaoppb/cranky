@@ -18,6 +18,8 @@ pub struct PortLog {
     calls: Vec<(String, Vec<String>)>,
     /// How many trees were rendered.
     renders: usize,
+    /// How many times the monitors were read again without a refresh.
+    syncs: usize,
     /// The monitor and bar of each render, in order.
     rendered: Vec<(MonitorId, BarView)>,
 }
@@ -39,6 +41,12 @@ impl PortLog {
     #[must_use]
     pub const fn renders(&self) -> usize {
         self.renders
+    }
+
+    /// How many times the monitors were read again without a refresh.
+    #[must_use]
+    pub const fn syncs(&self) -> usize {
+        self.syncs
     }
 
     /// The monitor and bar of each render, in order.
@@ -234,6 +242,11 @@ impl AnyModulePort for RecordingModulePort {
             return Err(ScriptError);
         }
         Ok(())
+    }
+
+    fn sync_monitors(&mut self, _hub: &SignalHub) {
+        let mut log = locked(&self.log);
+        log.syncs = log.syncs.saturating_add(1);
     }
 
     fn try_render(&self, ctx: &RenderContext<'_>) -> Result<VNode, ScriptError> {

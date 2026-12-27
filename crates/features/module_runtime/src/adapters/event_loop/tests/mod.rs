@@ -12,6 +12,7 @@ mod floating_stats;
 mod images;
 mod lifecycle;
 mod monitor_focus;
+mod monitor_sizes;
 mod outcome;
 mod outcome_events;
 mod pointer_routing;

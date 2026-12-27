@@ -9,6 +9,15 @@ use std::time::Instant;
 pub(crate) struct LuaStateSynchronizer;
 
 impl LuaStateSynchronizer {
+    /// Publishes the monitors of `hub` to the script, without running its `refresh`.
+    ///
+    /// # Errors
+    ///
+    /// Returns `mlua::Error` if setting globals fails.
+    pub(crate) fn sync_monitors(lua: &Lua, hub: &SignalHub) -> mlua::Result<()> {
+        publish_monitors(lua, &lua.globals(), hub)
+    }
+
     /// # Errors
     ///
     /// Returns `mlua::Error` if setting globals fails.

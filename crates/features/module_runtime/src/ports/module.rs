@@ -165,6 +165,9 @@ pub trait AnyModulePort: Send + Sync {
         hub: &SignalHub,
         changed_signals: &[SignalKind],
     ) -> Result<(), ScriptError>;
+    /// Re-reads the monitors from the hub, so the next render sees what they are now, without
+    /// running the script's `refresh`; nothing by default.
+    fn sync_monitors(&mut self, _hub: &SignalHub) {}
     /// Builds the module's `VNode` tree for the monitor and bar `ctx` names, from the state the
     /// last `refresh` left; the script's `bar` describes `ctx`'s bar for the call.
     ///

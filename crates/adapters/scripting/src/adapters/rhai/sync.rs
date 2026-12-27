@@ -20,12 +20,32 @@ impl RhaiStateSynchronizer {
     ) -> (Vec<ScriptMonitorInfo>, Result<(), ScriptError>) {
         let signals_map = publish_signals(script, hub, changed);
         script.scope_mut().set_value("signals", signals_map.clone());
-        let monitor_infos = hub.get_monitor_infos();
-        let sys_map = publish_monitors(script, &monitor_infos);
+        let (monitor_infos, sys_map) = read_monitors(script, hub);
         publish_to_cranky(script, signals_map, sys_map);
         let refreshed = call_refresh(script);
         (monitor_infos, refreshed)
     }
+
+    /// Publishes the monitors to the script, without running its `refresh`, and returns them.
+    pub(crate) fn sync_monitors(
+        script: &mut RhaiScript<'_>,
+        hub: &SignalHub,
+    ) -> Vec<ScriptMonitorInfo> {
+        let (monitor_infos, sys_map) = read_monitors(script, hub);
+        let signals_map = script.scope_mut().get_value::<rhai::Map>("signals");
+        publish_to_cranky(script, signals_map.unwrap_or_default(), sys_map);
+        monitor_infos
+    }
+}
+
+/// The monitors of `hub`, published to the script, with the `sys` map that lists them.
+fn read_monitors(
+    script: &mut RhaiScript<'_>,
+    hub: &SignalHub,
+) -> (Vec<ScriptMonitorInfo>, rhai::Map) {
+    let monitor_infos = hub.get_monitor_infos();
+    let sys_map = publish_monitors(script, &monitor_infos);
+    (monitor_infos, sys_map)
 }
 
 /// A script's `signals` map, which the signals are published into.

@@ -1,6 +1,7 @@
 //! The per-module actor: the event loop that waits on signal, layout and pointer events, and
 //! the events that wake it, merged from those channels.
 use super::dispatch::{Embedding, discover_monitors};
+use super::monitor_sizes::{MonitorSizes, Redraw};
 use super::process_watch::WatchRelease;
 use crate::application::ModuleContext;
 use crate::domain::stats::{ScriptErrorKind, Stage, StatsKey};
@@ -26,6 +27,7 @@ pub(crate) enum EventLoopEvent {
     Signals(Vec<SignalKind>),
     ModuleSizesChanged,
     SurfaceSizesChanged,
+    MonitorSizesChanged,
     ImagesSettled,
     LayoutChanged,
     Interaction(MonitorId, cranky_events::core::InteractionEvent),
@@ -41,6 +43,8 @@ pub(crate) struct Watches {
     pub(crate) images: tokio::sync::watch::Receiver<u64>,
     /// The size the compositor configured each surface to.
     pub(crate) surface_sizes: tokio::sync::watch::Receiver<SurfaceSizesMap>,
+    /// The logical size of each monitor.
+    pub(crate) monitor_sizes: tokio::sync::watch::Receiver<MonitorSizes>,
 }
 
 impl Watches {
@@ -51,6 +55,9 @@ impl Watches {
             res = self.images.changed() => watch_event(res, EventLoopEvent::ImagesSettled),
             res = self.surface_sizes.changed() => {
                 watch_event(res, EventLoopEvent::SurfaceSizesChanged)
+            }
+            res = self.monitor_sizes.changed() => {
+                watch_event(res, EventLoopEvent::MonitorSizesChanged)
             }
         }
     }
@@ -84,6 +91,8 @@ pub(crate) struct EventLoop<
     pub(crate) child_layouts_present: HashMap<MonitorId, bool>,
     /// The size the script's `surface` had at the last render on each monitor.
     pub(super) surface_sizes_used: HashMap<MonitorId, OnScreenSize>,
+    /// The monitor sizes the script's list of monitors was last read with.
+    pub(super) monitor_sizes_read: MonitorSizes,
 }
 
 impl<
@@ -114,6 +123,7 @@ impl<
             tooltip_render_trees: HashMap::new(),
             child_layouts_present: HashMap::new(),
             surface_sizes_used: HashMap::new(),
+            monitor_sizes_read: HashMap::new(),
         }
     }
 
@@ -150,23 +160,30 @@ impl<
             module_sizes: self.ctx.hub().module_sizes_rx(),
             images: self.services.images.settled(),
             surface_sizes: self.ctx.hub().surface_sizes_rx(),
+            monitor_sizes: self.ctx.hub().monitor_sizes_rx(),
         };
 
         loop {
             let event = self.poll_next_event(&mut events_stream, &mut watches).await;
             match self.apply_event(event, &subs) {
                 ControlFlow::Break(()) => break,
-                ControlFlow::Continue(true) => self.render_all_monitors(&mut layout_engines),
-                ControlFlow::Continue(false) => (),
+                ControlFlow::Continue(redraw) => self.redraw(&mut layout_engines, &redraw),
             }
         }
     }
 
     /// Applies one polled event to the module: breaks on shutdown, and otherwise continues with
-    /// whether the module must be rendered again.
-    fn apply_event(&mut self, event: EventLoopEvent, subs: &[SignalKind]) -> ControlFlow<(), bool> {
+    /// where the module must be rendered again.
+    fn apply_event(
+        &mut self,
+        event: EventLoopEvent,
+        subs: &[SignalKind],
+    ) -> ControlFlow<(), Redraw> {
         let should_render = match event {
             EventLoopEvent::Shutdown => return ControlFlow::Break(()),
+            EventLoopEvent::MonitorSizesChanged => {
+                return ControlFlow::Continue(self.follow_monitor_sizes());
+            }
             EventLoopEvent::Signals(sigs) => self.refresh_for(&sigs),
             EventLoopEvent::ModuleSizesChanged => self.child_sizes_changed(),
             EventLoopEvent::SurfaceSizesChanged => self.surface_size_changed(),
@@ -179,7 +196,7 @@ impl<
                 self.handle_interaction(&monitor_id, interaction)
             }
         };
-        ControlFlow::Continue(should_render)
+        ControlFlow::Continue(Redraw::from(should_render))
     }
 
     /// Refreshes the script for `sigs`, if there are any, and tells whether it did.
@@ -194,6 +211,7 @@ impl<
     /// Refreshes the script for `sigs`, then sends the bar commands it queued.
     pub(super) fn refresh_port(&mut self, sigs: &[SignalKind]) {
         self.ctx.stats().record_refresh(sigs);
+        self.monitor_sizes_read = self.monitor_sizes_now();
         let stage = self.ctx.stats().enter(Stage::Refresh);
         let refreshed = self.port.try_refresh(self.ctx.hub(), sigs);
         drop(stage);

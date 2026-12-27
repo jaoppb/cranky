@@ -85,6 +85,17 @@ impl AnyModulePort for RhaiModule {
         refreshed
     }
 
+    fn sync_monitors(&mut self, hub: &SignalHub) {
+        let (mut scope, engine) = self.locked_state();
+        let monitors = RhaiStateSynchronizer::sync_monitors(
+            &mut RhaiScript::new(&engine, &mut scope, &self.ast),
+            hub,
+        );
+        drop(scope);
+        drop(engine);
+        self.cached_monitors = monitors;
+    }
+
     fn try_render(&self, ctx: &RenderContext<'_>) -> Result<VNode, ScriptError> {
         let monitor_map = monitor_info_to_rhai_map(&self.monitor_for_render(ctx.monitor()));
 
