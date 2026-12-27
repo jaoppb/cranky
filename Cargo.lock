@@ -934,10 +934,13 @@ dependencies = [
  "cranky-config",
  "cranky-events",
  "cranky-test-utils",
+ "serde",
  "thiserror 2.0.21",
  "tokio",
+ "tokio-stream",
  "toml 1.2.3+spec-1.1.0",
  "tracing",
+ "zbus",
 ]
 
 [[package]]
