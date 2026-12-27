@@ -3,7 +3,7 @@
 use super::NOW;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_events::state::notifications::{
-    NotificationItem, NotificationsState, Service, Toast, Urgency,
+    DoNotDisturb, NotificationItem, NotificationsState, Service, Toast, Urgency,
 };
 
 /// A toast `id` from `app` saying `summary` and `body`, that arrived a minute per `id` ago.
@@ -71,4 +71,69 @@ pub(crate) fn long_text(hub: &SignalHub) -> Vec<SignalKind> {
         ),
     );
     publish(hub, vec![chat, link])
+}
+
+/// Publishes `state`, read by a module that takes the time of the case.
+fn publish_state(hub: &SignalHub, state: NotificationsState) -> Vec<SignalKind> {
+    hub.notifications_tx().send_replace(state);
+    vec![SignalKind::Notifications]
+}
+
+const fn counted(unread: u32, urgent: u32, dnd: DoNotDisturb) -> NotificationsState {
+    NotificationsState::new(Service::Available, Vec::new())
+        .with_unread(unread)
+        .with_urgent(urgent)
+        .with_dnd(dnd)
+}
+
+/// Three not seen yet, none critical.
+pub(crate) fn unread(hub: &SignalHub) -> Vec<SignalKind> {
+    publish_state(hub, counted(3, 0, DoNotDisturb::Inactive))
+}
+
+/// Everything seen.
+pub(crate) fn all_read(hub: &SignalHub) -> Vec<SignalKind> {
+    publish_state(hub, counted(0, 0, DoNotDisturb::Inactive))
+}
+
+/// Three not seen yet, one of them critical.
+pub(crate) fn urgent(hub: &SignalHub) -> Vec<SignalKind> {
+    publish_state(hub, counted(3, 1, DoNotDisturb::Inactive))
+}
+
+/// Do not disturb on, three not seen yet.
+pub(crate) fn quiet(hub: &SignalHub) -> Vec<SignalKind> {
+    publish_state(hub, counted(3, 0, DoNotDisturb::Active))
+}
+
+/// The list of a service that receives and has nothing.
+pub(crate) fn nothing_listed(hub: &SignalHub) -> Vec<SignalKind> {
+    publish(hub, Vec::new())
+}
+
+/// A critical one, a progress with a count and a low one.
+pub(crate) fn listed(hub: &SignalHub) -> Vec<SignalKind> {
+    let power = item(1, ("power", "Battery at 5%", "plug in now.")).with_urgency(Urgency::Critical);
+    publish(hub, vec![power, progress(), playing()])
+}
+
+/// One under do not disturb.
+pub(crate) fn listed_quietly(hub: &SignalHub) -> Vec<SignalKind> {
+    let items = vec![item(3, ("mail", "3 new messages", ""))];
+    let state = NotificationsState::new(Service::Available, items).with_dnd(DoNotDisturb::Active);
+    publish_state(hub, state)
+}
+
+/// An entry that arrived `age` seconds before the time of the case.
+fn aged(id: u32, age: i64) -> NotificationItem {
+    let text = ("mail".to_string(), format!("Message {id}"), String::new());
+    NotificationItem::new(id, text, NOW.saturating_sub(age)).with_toast(Toast::Shown)
+}
+
+/// One from today, one from yesterday and one older.
+pub(crate) fn days_apart(hub: &SignalHub) -> Vec<SignalKind> {
+    publish(
+        hub,
+        vec![aged(1, 120), aged(2, 40_000), aged(3, 3 * 86_400)],
+    )
 }

@@ -11,6 +11,7 @@ mod composite;
 mod cursor;
 mod drawer;
 mod instance;
+mod notifications_popup;
 mod other_bars;
 mod pointer_replug;
 mod quick_actions;
@@ -77,6 +78,7 @@ fn submodule_cases() -> Vec<Case> {
     cases.extend(surface_input::cases());
     cases.extend(surfaces::cases());
     cases.extend(toasts::cases());
+    cases.extend(notifications_popup::cases());
     cases
 }
 

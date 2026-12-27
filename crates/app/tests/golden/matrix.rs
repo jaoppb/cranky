@@ -16,6 +16,8 @@ pub(crate) fn cases() -> Vec<Case> {
         media_panel_cases(),
         popup_cases(),
         toast_cases(),
+        indicator_cases(),
+        list_cases(),
         composed_cases(),
     ]
     .concat()
@@ -296,6 +298,36 @@ fn toast_cases() -> Vec<Case> {
         case("critical", notifications::critical),
         case("over-limit", notifications::burst),
         case("long-text", notifications::long_text),
+        case("older", notifications::days_apart),
+    ]
+}
+
+fn indicator_cases() -> Vec<Case> {
+    let case = |name, feed| Case::new(("notifications", name), Host::Bar, feed);
+    vec![
+        case("default", notifications::unread),
+        case("no-data", nothing).empty(),
+        case("all-read", notifications::all_read),
+        case("urgent", notifications::urgent),
+        case("do-not-disturb", notifications::quiet),
+    ]
+}
+
+fn list_cases() -> Vec<Case> {
+    // The width inside the popup's frame and padding.
+    const WIDTH: u32 = 332;
+    const BY_AGE: &str = "[modules.notifications_list]\ntime_format = \"age\"";
+    let case =
+        |name, feed| Case::new(("notifications_list", name), Host::Panel, feed).in_width(WIDTH);
+    vec![
+        case("default", notifications::listed),
+        case("no-data", nothing).empty(),
+        case("empty", notifications::nothing_listed),
+        case("do-not-disturb", notifications::listed_quietly),
+        case("over-limit", notifications::burst),
+        case("long-text", notifications::long_text),
+        case("older", notifications::days_apart),
+        case("by-age", notifications::days_apart).over(BY_AGE),
     ]
 }
 
