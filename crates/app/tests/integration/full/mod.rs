@@ -19,6 +19,7 @@ mod shutdown;
 mod stats;
 mod surface_input;
 mod surfaces;
+mod toasts;
 
 use crate::app::RunningApp;
 use crate::app::config::ConfigDir;
@@ -75,6 +76,7 @@ fn submodule_cases() -> Vec<Case> {
     cases.extend(stats::cases());
     cases.extend(surface_input::cases());
     cases.extend(surfaces::cases());
+    cases.extend(toasts::cases());
     cases
 }
 
