@@ -3,6 +3,7 @@
 mod client;
 mod connection;
 mod error;
+mod notifications;
 mod paths;
 mod persistent;
 mod server;

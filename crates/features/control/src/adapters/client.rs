@@ -1,7 +1,10 @@
 use super::error::ClientError;
 use super::paths::ControlPaths;
-use crate::domain::{ControlCommand, MAX_LINE_BYTES, decode_reply, encode_request};
+use crate::domain::{
+    ControlCommand, MAX_LINE_BYTES, MAX_LIST_REPLY_BYTES, decode_reply, encode_request,
+};
 use crate::instances::Answer;
+use cranky_events::state::notification_command::NotificationCommand;
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
@@ -42,7 +45,7 @@ pub fn request(paths: &ControlPaths, command: &ControlCommand) -> Result<Answer,
     stream
         .write_all(encode_request(command).as_bytes())
         .map_err(io_error)?;
-    let line = read_reply_line(stream).map_err(io_error)?;
+    let line = read_reply_line(stream, reply_limit(command)).map_err(io_error)?;
     match decode_reply(&line) {
         Some(Ok(answer)) => Ok(answer),
         Some(Err(reply)) => Err(ClientError::Rejected(reply)),
@@ -65,9 +68,17 @@ fn connect(paths: &ControlPaths) -> Result<UnixStream, ClientError> {
     })
 }
 
-/// The reply line, read up to the size limit.
-fn read_reply_line(stream: UnixStream) -> std::io::Result<Vec<u8>> {
-    let limit = u64::try_from(MAX_LINE_BYTES).unwrap_or(u64::MAX);
+/// The longest reply line `command` is answered with.
+const fn reply_limit(command: &ControlCommand) -> usize {
+    match command {
+        ControlCommand::Notifications(NotificationCommand::List) => MAX_LIST_REPLY_BYTES,
+        _ => MAX_LINE_BYTES,
+    }
+}
+
+/// The reply line, read up to `limit` bytes.
+fn read_reply_line(stream: UnixStream, limit: usize) -> std::io::Result<Vec<u8>> {
+    let limit = u64::try_from(limit).unwrap_or(u64::MAX);
     let mut reader = BufReader::new(stream.take(limit));
     let mut line = Vec::new();
     reader.read_until(b'\n', &mut line)?;

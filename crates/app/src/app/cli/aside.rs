@@ -89,6 +89,7 @@ impl Command {
         match self {
             Self::Instances(format)
             | Self::Stats(_, format)
+            | Self::Notifications(_, format)
             | Self::Check(format)
             | Self::Inspect(
                 Inspect::ModuleList(format)

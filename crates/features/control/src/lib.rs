@@ -6,6 +6,7 @@
 
 pub mod adapters;
 pub mod domain;
+mod error_reply;
 pub mod instances;
 pub mod messages;
 pub mod stats;

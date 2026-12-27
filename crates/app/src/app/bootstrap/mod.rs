@@ -14,7 +14,7 @@ mod watchers;
 
 use crate::app::cli::{
     Cli, Command, Eject, FAILED, Format, Inspect, Migrate, Report, VALID, render_instances,
-    render_stats,
+    render_notifications, render_stats,
 };
 use crate::app::state::CrankyApp;
 use crate::app::stats_recorder::{self, RecorderHandle};
@@ -26,6 +26,7 @@ use cranky_control::instances::Answer;
 use cranky_env::domain::AppEnvironment;
 use cranky_env::ports::EnvironmentPort;
 use cranky_events::signals::SignalHub;
+use cranky_events::state::notification_command::NotificationCommand;
 use cranky_images::adapters::{LoadingImageStore, SystemFetcher};
 use cranky_module_runtime::ports::LayoutEvent;
 use cranky_render::layout_engine::domain::DisplayCommand;
@@ -77,6 +78,7 @@ pub fn run() -> Result<(), BootError> {
         Command::Events(topics) => run_events(&cli, topics),
         Command::Instances(format) => run_instances(&cli, *format),
         Command::Stats(name, format) => run_stats(&cli, name.as_deref(), *format),
+        Command::Notifications(command, format) => run_notifications(&cli, *command, *format),
         Command::Inspect(inspect) => run_inspect(&cli, *inspect),
         Command::Eject(eject) => run_eject(&cli, eject),
         Command::Check(format) => run_check(&cli, *format),
@@ -141,6 +143,26 @@ fn run_stats(cli: &Cli, name: Option<&str>, format: Format) -> Result<(), BootEr
         return Ok(());
     };
     print_output(&render_stats(&stats, format))
+}
+
+/// Asks the notification service of the running bar to do `command` and prints its answer as
+/// `format` says.
+///
+/// # Errors
+///
+/// Returns a [`BootError`] when the environment cannot be read, no bar listens on the instance's
+/// socket, or the command is refused: notifications are not received, or the id is not open.
+fn run_notifications(
+    cli: &Cli,
+    command: NotificationCommand,
+    format: Format,
+) -> Result<(), BootError> {
+    let env_adapter = cranky_env::adapters::OsEnvironmentAdapter;
+    let app_env = cli.apply(env_adapter.read_environment()?)?;
+    let command = ControlCommand::Notifications(command);
+    let answer = control::request_answer(&app_env, &command)
+        .map_err(error::older_bar_without_notifications)?;
+    print_output(&render_notifications(&answer, format))
 }
 
 /// Runs the bar with the environment the command line `cli` adjusts, until it fails or a stop
@@ -245,7 +267,8 @@ fn boot<'a>(
 
         // The socket is served before anything yields to the runtime, so a module whose first
         // render never returns still leaves the stats answered, by the thread that serves it.
-        let (channels, _control_thread) = control::serve(control_endpoint, app.stats_source())?;
+        let (channels, _control_thread) =
+            control::serve(control_endpoint, (app.stats_source(), Arc::clone(&hub)))?;
         app.set_control(channels);
 
         // 3. Secondary adapters and the supervisor.

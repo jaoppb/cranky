@@ -14,6 +14,7 @@ use clap::parser::ValueSource;
 use clap::{Arg, ArgAction, ArgMatches, Command as ClapCommand};
 use cranky_control::domain::ControlCommand;
 use cranky_env::domain::{AppEnvironment, AssetsDir, AssetsDirError, InstanceName};
+use cranky_events::state::notification_command::NotificationCommand;
 pub(in crate::app) use eject::Eject;
 pub(in crate::app) use eject::EjectError;
 use eject::{
@@ -27,6 +28,8 @@ use inspect::{Origin, PathOrigins};
 pub(in crate::app) use instances::render as render_instances;
 pub(in crate::app) use migrate::{Migrate, MigrateError, Outcome};
 use migrate::{migrate_command, parse_migrate};
+pub(in crate::app) use notifications::render as render_notifications;
+use notifications::{NOTIFICATIONS, notifications_group, parse_notifications};
 pub(in crate::app) use stats::render as render_stats;
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -40,6 +43,7 @@ mod events;
 mod inspect;
 mod instances;
 mod migrate;
+mod notifications;
 mod stats;
 
 const ASSETS_DIR: &str = "assets-dir";
@@ -90,6 +94,8 @@ pub(super) enum Command {
     /// Asks the running bar for the counters of the modules called by the name, or of every
     /// module, and prints them.
     Stats(Option<String>, Format),
+    /// Asks the notification service of the running bar, and prints what it answers.
+    Notifications(NotificationCommand, Format),
     /// Prints what the bar would load and exits; needs no Wayland session.
     Inspect(Inspect),
     /// Copies builtins into the config directory; needs no Wayland session.
@@ -129,6 +135,7 @@ fn parser() -> ClapCommand {
         .subcommand(module_group())
         .subcommand(surface_group())
         .subcommand(bar_group())
+        .subcommand(notifications_group())
         .subcommand(events_command())
         .subcommand(style_group())
         .subcommand(lib_group())
@@ -501,10 +508,17 @@ fn command_of(matches: &ArgMatches) -> Result<Command, clap::Error> {
         RUN => return Ok(Command::Run),
         EVENTS => return parse_events(matches),
         SURFACE | BAR => return parse_surface(group, matches),
+        NOTIFICATIONS => return parse_notifications(matches),
         _ => {}
     }
-    let unknown = unknown_subcommand;
-    let (verb, leaf) = matches.subcommand().ok_or_else(|| unknown(group))?;
+    let Some((verb, leaf)) = matches.subcommand() else {
+        return Err(unknown_subcommand(group));
+    };
+    verb_of((group, verb), leaf)
+}
+
+/// The command `verb` of `group` names.
+fn verb_of((group, verb): (&str, &str), leaf: &ArgMatches) -> Result<Command, clap::Error> {
     match (group, verb) {
         (MODULE, RELOAD) => reload_command(leaf, ControlCommand::ModuleReload),
         (STYLE, RELOAD) => reload_command(leaf, ControlCommand::StyleReload),
@@ -517,7 +531,8 @@ fn command_of(matches: &ArgMatches) -> Result<Command, clap::Error> {
         (CONFIG_GROUP, EJECT) => Ok(Command::Eject(parse_config(leaf))),
         (CONFIG_GROUP, CHECK) => Ok(Command::Check(format_of(leaf))),
         (CONFIG_GROUP, migrate::NAME) => Ok(Command::Migrate(parse_migrate(leaf))),
-        _ => inspect_of(group, verb, leaf).ok_or_else(|| unknown(&format!("{group} {verb}"))),
+        _ => inspect_of(group, verb, leaf)
+            .ok_or_else(|| unknown_subcommand(&format!("{group} {verb}"))),
     }
 }
 

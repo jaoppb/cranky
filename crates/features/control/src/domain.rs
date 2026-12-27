@@ -3,10 +3,12 @@
 //! The wire encoding is protocol version 1: one JSON object per line. A request is
 //! `{"v":1,"cmd":"module.reload","args":{"name":"clock"}}`, the reply is `{"ok":true}` or
 //! `{"ok":false,"error":{"code":"...","message":"..."}}`.
+pub use crate::error_reply::{ErrorCode, ErrorReply};
 use crate::instances::Answer;
+use cranky_events::state::notification_command::NotificationCommand;
+use cranky_events::state::notifications::DoNotDisturb;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::fmt;
 use tokio::sync::oneshot;
 
 /// A command for the running bar; each is a command line verb of `cranky`.
@@ -28,6 +30,8 @@ pub enum ControlCommand {
     /// `cranky bar ...`, the deprecated spelling of [`ControlCommand::Surface`], which keeps its
     /// own wire names so that a bar started before the upgrade still understands it.
     Bar(BarVerb, BarSelector),
+    /// `cranky notifications ...`; answered by the notification service.
+    Notifications(NotificationCommand),
 }
 
 /// What a `cranky surface` command does to the surfaces it selects.
@@ -97,6 +101,7 @@ impl ControlCommand {
             Self::Bar(BarVerb::Hide, _) => "bar.hide",
             Self::Bar(BarVerb::Show, _) => "bar.show",
             Self::Bar(BarVerb::Toggle, _) => "bar.toggle",
+            Self::Notifications(command) => notification_wire_name(*command),
         }
     }
 
@@ -127,9 +132,39 @@ impl ControlCommand {
             Self::ModuleReload(name) | Self::StyleReload(name) | Self::ModuleStats(name) => {
                 name.as_deref()
             }
-            Self::ModuleInstances | Self::Surface(..) | Self::Bar(..) => None,
+            Self::ModuleInstances | Self::Surface(..) | Self::Bar(..) | Self::Notifications(_) => {
+                None
+            }
         }
     }
+}
+
+/// The wire name of a notification command.
+const fn notification_wire_name(command: NotificationCommand) -> &'static str {
+    match command {
+        NotificationCommand::SetDnd(DoNotDisturb::Active) => "notifications.dnd_on",
+        NotificationCommand::SetDnd(DoNotDisturb::Inactive) => "notifications.dnd_off",
+        NotificationCommand::ToggleDnd => "notifications.dnd_toggle",
+        NotificationCommand::DndStatus => "notifications.dnd_status",
+        NotificationCommand::Dismiss(_) => "notifications.dismiss",
+        NotificationCommand::Clear => "notifications.clear",
+        NotificationCommand::List => "notifications.list",
+    }
+}
+
+/// The notification command that goes by the wire name `cmd`, dismissing `id` when it is one.
+fn notification_of(cmd: &str, id: Option<u32>) -> Option<NotificationCommand> {
+    [
+        NotificationCommand::SetDnd(DoNotDisturb::Active),
+        NotificationCommand::SetDnd(DoNotDisturb::Inactive),
+        NotificationCommand::ToggleDnd,
+        NotificationCommand::DndStatus,
+        NotificationCommand::Dismiss(id),
+        NotificationCommand::Clear,
+        NotificationCommand::List,
+    ]
+    .into_iter()
+    .find(|command| notification_wire_name(*command) == cmd)
 }
 
 /// A command received on the socket, with where the bar answers it.
@@ -160,102 +195,18 @@ impl ControlRequest {
 /// a query asked for), or the error.
 pub type Reply = Result<Answer, ErrorReply>;
 
-/// The stable, machine-readable reason of an error reply.
-///
-/// New codes do not change the protocol version: a client treats a code it does not know as a
-/// plain failure and shows the message.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ErrorCode {
-    /// The line was not valid JSON or did not match the request schema.
-    BadRequest,
-    /// The bar does not speak the requested protocol version.
-    UnsupportedVersion,
-    /// The bar does not recognise the command.
-    UnknownCommand,
-    /// The named module is not loaded.
-    UnknownModule,
-    /// The named style sheet is not used by any loaded module.
-    UnknownStyle,
-    /// The named bar is not configured.
-    UnknownBar,
-    /// The named output is not one the bar knows.
-    UnknownMonitor,
-    /// The system command queue is full, or the bar is shutting down.
-    Busy,
-    /// The answer does not fit in one reply line.
-    ReplyTooLarge,
-}
-
-impl ErrorCode {
-    /// The code as it appears on the wire.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::BadRequest => "bad_request",
-            Self::UnsupportedVersion => "unsupported_version",
-            Self::UnknownCommand => "unknown_command",
-            Self::UnknownModule => "unknown_module",
-            Self::UnknownStyle => "unknown_style",
-            Self::UnknownBar => "unknown_bar",
-            Self::UnknownMonitor => "unknown_monitor",
-            Self::Busy => "busy",
-            Self::ReplyTooLarge => "reply_too_large",
-        }
-    }
-}
-
-/// An error answer: a stable code and a message meant for people, which can change.
-///
-/// The code is kept as text, so a client can carry a code a newer bar sends.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ErrorReply {
-    code: String,
-    message: String,
-}
-
-impl ErrorReply {
-    /// An error with a code this version defines.
-    #[must_use]
-    pub fn new(code: ErrorCode, message: impl Into<String>) -> Self {
-        Self::from_wire(code.as_str(), message)
-    }
-
-    /// An error as read off the wire, with any code.
-    #[must_use]
-    pub fn from_wire(code: impl Into<String>, message: impl Into<String>) -> Self {
-        Self {
-            code: code.into(),
-            message: message.into(),
-        }
-    }
-
-    /// The stable code.
-    #[must_use]
-    pub fn code(&self) -> &str {
-        &self.code
-    }
-
-    /// The message for people.
-    #[must_use]
-    pub fn message(&self) -> &str {
-        &self.message
-    }
-}
-
-impl fmt::Display for ErrorReply {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{} ({})", self.message, self.code)
-    }
-}
-
-impl std::error::Error for ErrorReply {}
-
 /// The protocol version this build speaks.
 const VERSION: u64 = 1;
 
 /// The longest line, newline included, either side reads; it bounds what a stray client can make
 /// the bar buffer.
 pub const MAX_LINE_BYTES: usize = 64 * 1024;
+
+/// The longest line of the reply that carries the notification list.
+///
+/// A client reads that much for that command only. The store holds 50 entries whose text is cut, and escaping at most
+/// doubles it, which stays well under this.
+pub const MAX_LIST_REPLY_BYTES: usize = 2 * 1024 * 1024;
 
 /// The fields of a request once its version is known to be right.
 #[derive(Deserialize)]
@@ -274,6 +225,7 @@ struct RawArgs {
     names: Vec<String>,
     #[serde(default)]
     monitors: Vec<String>,
+    id: Option<u32>,
 }
 
 /// The request line for `command`, newline included.
@@ -287,6 +239,9 @@ pub(crate) fn request_value(command: &ControlCommand) -> Value {
     let args = match command {
         ControlCommand::Surface(_, selector) | ControlCommand::Bar(_, selector) => {
             bar_args(selector)
+        }
+        ControlCommand::Notifications(NotificationCommand::Dismiss(Some(id))) => {
+            json!({ "id": id })
         }
         _ => command
             .name()
@@ -339,7 +294,11 @@ pub(crate) fn command_of(value: Value) -> Result<ControlCommand, ErrorReply> {
     let request = RawRequest::deserialize(value)
         .map_err(|error| ErrorReply::new(ErrorCode::BadRequest, format!("bad request: {error}")))?;
     let selector = BarSelector::new(request.args.names, request.args.monitors);
-    ControlCommand::from_wire(&request.cmd, request.args.name, selector).ok_or_else(|| {
+    let notification = notification_of(&request.cmd, request.args.id);
+    let command = notification.map(ControlCommand::Notifications);
+    let command =
+        command.or_else(|| ControlCommand::from_wire(&request.cmd, request.args.name, selector));
+    command.ok_or_else(|| {
         ErrorReply::new(
             ErrorCode::UnknownCommand,
             format!("unknown command {:?}", request.cmd),
@@ -628,6 +587,30 @@ mod wire_tests {
             let line = encode_request(&command);
             assert_eq!(decode_request(line.trim_end().as_bytes()), Ok(command));
         }
+    }
+
+    #[test]
+    fn test_every_notification_command_round_trips_and_its_answers_too() {
+        let commands = [
+            NotificationCommand::SetDnd(DoNotDisturb::Active),
+            NotificationCommand::SetDnd(DoNotDisturb::Inactive),
+            NotificationCommand::ToggleDnd,
+            NotificationCommand::DndStatus,
+            NotificationCommand::Dismiss(None),
+            NotificationCommand::Dismiss(Some(u32::MAX)),
+            NotificationCommand::Clear,
+            NotificationCommand::List,
+        ];
+        for command in commands.map(ControlCommand::Notifications) {
+            let line = encode_request(&command);
+            assert_eq!(decode_request(line.trim_end().as_bytes()), Ok(command));
+        }
+        for dnd in [DoNotDisturb::Active, DoNotDisturb::Inactive] {
+            let reply: Reply = Ok(Answer::Dnd(dnd));
+            assert_eq!(decode_reply(encode_reply(&reply).as_bytes()), Some(reply));
+        }
+        let bad = br#"{"v":1,"cmd":"notifications.dismiss","args":{"id":-1}}"#;
+        assert_eq!(decode_request(bad).unwrap_err().code(), "bad_request");
     }
 
     #[test]
