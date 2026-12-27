@@ -6,8 +6,8 @@ use cranky_primitives::{ModuleOptions, MonitorFocus};
 
 use super::bar::BarConfig;
 use super::bar_types::{
-    BarAlign, BarLayer, BarLength, BarSize, DismissTrigger, Edge, Exclusivity, KeyboardMode,
-    MonitorPatterns, accepts_output,
+    BarAlign, BarLayer, BarLength, BarSize, DismissTrigger, Edge, Exclusivity, InputMode,
+    KeyboardMode, MonitorPatterns, accepts_output,
 };
 use super::margin::PartialMarginConfig;
 use super::placement::{Anchor, Extent, Extents, Placement};
@@ -35,6 +35,7 @@ pub struct BarOverrides {
     exclusive: Option<Exclusivity>,
     paint: Option<Paint>,
     keyboard: Option<KeyboardMode>,
+    input: Option<InputMode>,
     dismiss: Option<Vec<DismissTrigger>>,
     popup: PopupOverride,
     animation: ModuleOptions,
@@ -126,6 +127,12 @@ impl BarOverrides {
     #[must_use]
     pub const fn with_keyboard(mut self, keyboard: KeyboardMode) -> Self {
         self.keyboard = Some(keyboard);
+        self
+    }
+    /// These overrides taking the pointer where `input` says.
+    #[must_use]
+    pub const fn with_input(mut self, input: InputMode) -> Self {
+        self.input = Some(input);
         self
     }
     /// These overrides replacing the bar's `dismiss` list.
@@ -224,7 +231,6 @@ impl BarOverrides {
             .with_paint(paint)
     }
 
-    /// `bar` with the keys that say how it takes the keyboard and what closes it.
     /// `placement` moved and sized by the keys of these overrides: a bar rule's, read on the
     /// bar `placement` stands for, or a surface rule's.
     fn placement(&self, placement: &Placement) -> Placement {
@@ -259,13 +265,17 @@ impl BarOverrides {
             .with_corner_edge(self.corner_edge.or_else(|| placement.corner_edge()))
     }
 
+    /// `bar` with the keys that say how it takes input and what closes it.
     fn apply_input(&self, bar: BarConfig) -> BarConfig {
         let keyboard = self.keyboard.unwrap_or_else(|| bar.keyboard());
         let dismiss = self
             .dismiss
             .clone()
             .unwrap_or_else(|| bar.dismiss().to_vec());
-        bar.with_keyboard(keyboard).with_dismiss(dismiss)
+        let input = self.input.unwrap_or_else(|| bar.input());
+        bar.with_keyboard(keyboard)
+            .with_dismiss(dismiss)
+            .with_input(input)
     }
 }
 

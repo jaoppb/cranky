@@ -7,8 +7,8 @@ use serde::Deserialize;
 
 use crate::domain::{
     Anchor, BarAlign, BarConfig, BarConfigError, BarLayer, BarLength, BarName, BarSize,
-    DismissTrigger, Edge, Exclusivity, Extent, Extents, KeyboardMode, MonitorPatterns, Placement,
-    PopupOverride, Visibility,
+    DismissTrigger, Edge, Exclusivity, Extent, Extents, InputMode, KeyboardMode, MonitorPatterns,
+    Placement, PopupOverride, Visibility,
 };
 use cranky_primitives::ModuleName;
 
@@ -57,6 +57,7 @@ pub(super) struct BarConfigDto {
     paint: Option<PaintDto>,
     visible: Option<bool>,
     keyboard: Option<KeyboardMode>,
+    input: Option<InputMode>,
     dismiss: Option<Vec<DismissTrigger>>,
     monitors: Option<Vec<String>>,
     #[serde(default)]
@@ -136,6 +137,7 @@ impl BarConfigDto {
             ("anchor", Spelling::Surface, self.anchor.is_some()),
             ("width", Spelling::Surface, self.width.is_some()),
             ("height", Spelling::Surface, self.height.is_some()),
+            ("input", Spelling::Surface, self.input.is_some()),
         ];
         spelling.refuse_foreign((label, keys), errors);
     }
@@ -189,6 +191,7 @@ impl BarConfigDto {
             .with_layer(self.layer.unwrap_or_default())
             .with_order(self.order.unwrap_or_default())
             .with_keyboard(self.keyboard.unwrap_or_default())
+            .with_input(self.input.unwrap_or_default())
             .with_dismiss(self.dismiss.clone().unwrap_or_default())
             .with_paint(self.paint.unwrap_or_default().into_domain());
         bar.with_exclusive(
