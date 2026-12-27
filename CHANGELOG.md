@@ -40,6 +40,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Fixed
 
+- **Breaking:** `monitor.width` and `monitor.height` are the output's logical size, after its scale and rotation, in Lua and Rhai; they were always `0`. Until the compositor has told the size they are now `nil` or `()`, not `0`, so a script that compares or calculates with them has to test first: write `monitor.width ~= nil and monitor.width < 1600` in Lua, `monitor.width != () && monitor.width < 1600` in Rhai. A new mode, scale or rotation renders the modules on that output again. On a compositor without `xdg-output`, a bar sized as a share of an output turned 90° or 270° now takes the share of the turned side (#740).
 - The bar answers the pointer again after the only one is unplugged and plugged back; before, hover and clicks did nothing until a restart (#705).
 - A bar with `visible = false` and no animation now shows on `cranky bar show` and `cranky bar toggle`; before, nothing appeared (#657).
 - Hiding a bar right after showing it no longer ends cranky with `layer_surface has never been configured` (#657).

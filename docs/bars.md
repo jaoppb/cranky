@@ -206,6 +206,18 @@ The command acts on a running bar, at once. A hidden bar unmaps and gives its sp
 
 **`surface`** is a global in Lua and Rhai that tells a module where it is placed: `surface.name`, `surface.anchor` (`"top_left"`, `"top"`, ..., `"center"`), `surface.orientation` (`"horizontal"` or `"vertical"`), and `surface.width` and `surface.height`, the size in logical pixels the whole surface has on the output being rendered, the same for every module in it. Both are `nil` in Lua and `()` in Rhai until the compositor has configured the surface there, and in `init` and `refresh`, which are for no output; the module renders again when the size changes. On a monitor where a rule changes the anchor, the module sees the surface as that rule resolves it. A module on an `"auto"` axis that sizes its content from that same side can keep resizing until the bar stops it.
 
+**`monitor`**, what `render(monitor)` receives, has `monitor.width` and `monitor.height`: the logical size of the output, after its scale and rotation (a 3840x2160 output at scale 2, turned 90°, is 1080 wide and 1920 high). `sys.monitors.get(id)` and `sys.monitors.by_name(name)` give the same. They are the size of the output, not of the surface (that is `surface`). Both are `nil` in Lua and `()` in Rhai until the compositor has told the size, so test for that before comparing or calculating:
+
+```lua
+local narrow = monitor.width ~= nil and monitor.width < 1600
+```
+
+```rhai
+let narrow = monitor.width != () && monitor.width < 1600;
+```
+
+A new mode, scale or rotation renders the modules on that output again, without running `refresh`; a surface's root module may also be refreshed, as it is whenever the surfaces are laid out again. On a compositor without `xdg-output` (Hyprland and sway have it), the size is the output's mode divided by its whole-number scale, turned as the output is.
+
 **`config.surfaces`** is a read-only list (Lua) or array (Rhai) of the names of the configured surfaces (`[surface.*]` and `[bar.*]`), sorted, hidden ones and those no output shows included; it is `["main"]` when none is configured. A module can check a name against it in `init`, before `signals.surfaces` has arrived.
 
 **`config.remarks`** is `true` while `[wording] remarks` is on. Write the fact and its remark with `sys.format.remark` rather than testing it, and never put in the remark anything the reader needs: with remarks off, the fact alone must say what happened and what to do.
