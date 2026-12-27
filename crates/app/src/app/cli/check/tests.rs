@@ -650,7 +650,10 @@ fn test_each_deprecated_bar_table_is_noted_once_without_failing_the_check() {
 
 /// A configuration whose only module is `probe`, subscribing to `subscriptions`.
 fn notified_home(name: &str, table: &str, subscriptions: &str) -> TestHome {
-    let home = config_home(name, &format!("{table}[surface.main]\nmodule = \"probe\"\n"));
+    let home = config_home(
+        name,
+        &format!("{table}[surface.main]\nmodule = \"probe\"\n"),
+    );
     let script = format!(
         "function init() end\nfunction refresh() end\n\
          function metadata() return {{ styles = {{ \"base\" }}, subscriptions = {{ {subscriptions} }} }} end\n\

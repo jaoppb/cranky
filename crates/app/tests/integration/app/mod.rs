@@ -94,11 +94,6 @@ impl RunningApp {
         Ok(())
     }
 
-    /// The process id of the app, `None` once it was waited for.
-    pub(crate) fn pid(&self) -> Option<u32> {
-        self.process.id()
-    }
-
     /// Fails, with what the app logged, if it has already exited.
     fn ensure_running(&mut self) -> Outcome {
         let status = self.process.try_wait().context("poll the app")?;
