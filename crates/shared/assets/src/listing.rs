@@ -109,7 +109,7 @@ mod tests {
     const EXT: [&str; 2] = ["lua", "rhai"];
 
     /// Every builtin module, sorted.
-    const EMBEDDED: [&str; 17] = [
+    const EMBEDDED: [&str; 19] = [
         "bar",
         "battery",
         "brightness",
@@ -123,6 +123,8 @@ mod tests {
         "mpris_card",
         "mpris_popup",
         "notification_toasts",
+        "notifications",
+        "notifications_list",
         "quick_actions",
         "systray",
         "volume",
@@ -234,12 +236,14 @@ mod tests {
         assert_eq!(
             all,
             [
-                "extra", "icons", "mine", "options", "parts", "sliders", "when"
+                "entry", "extra", "icons", "mine", "options", "parts", "sliders", "when"
             ]
         );
         assert_eq!(
             builtin,
-            ["extra", "icons", "options", "parts", "sliders", "when"]
+            [
+                "entry", "extra", "icons", "options", "parts", "sliders", "when"
+            ]
         );
     }
 

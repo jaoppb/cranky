@@ -19,10 +19,36 @@ Every script defines the four functions the runtime calls, `init()`, `metadata()
 | `mpris_card` | none | `mpris`, `bars` | `seek_to`, `cycle_prev`, `cycle_next` |
 | `battery` | `low` (`20`) and `critical` (`10`): percentages from 0 to 100 with `critical <= low`, checked at `init` (a bad one keeps its default and logs a warning); `show_percentage` (`true`) | `battery` | `toggle_popup`, `on_popup_dismiss` |
 | `quick_actions` | `sections`: list of `"calendar"`, `"media"`, `"volume"`, `"brightness"`, `"system"` (all five, in this order), checked at `init` (see "Quick-actions panel" in [`bars.md`](bars.md)) | `mpris`, `audio`, `brightness`, for the sections listed | `mute_clicked`, `volume_changed`, `brightness_changed` |
-| `notification_toasts` | `limit` (5): the toasts shown at once; `follow` (`"arrival"`): `"arrival"`, `"stay"` or `"focus"`, when the stack moves to the focused output; checked at `init` (see "Notification toasts" in [`bars.md`](bars.md)) | `notifications`, `surfaces`, `hyprland` | none |
+| `notification_toasts` | `limit` (5): the toasts shown at once; `follow` (`"arrival"`): `"arrival"`, `"stay"` or `"focus"`, when the stack moves to the focused output; `time_format`: how each time is written (see "Notification times"); checked at `init` (see "Notification toasts" in [`bars.md`](bars.md)) | `notifications`, `surfaces`, `hyprland`, `time` | none |
+| `notifications` | none | `notifications` | `toggle_popup` |
+| `notifications_list` | `limit` (5): the entries shown at once; `time_format` (see "Notification times"); `host`: set by `notifications`, not by you | `notifications`, `time`, `surfaces` outside the popup | none |
 | `drawer_toggle` | `surface`: the surface it shows and hides (`"drawer"`; `bar` is its deprecated spelling); `icon` (unset: the cog, `embedded:cog.svg`, and `embedded:cog-pressed.svg` while pressed), a glyph drawn instead of the cog: only its first character is drawn; checked at `init` | `surfaces` | none |
 | `brightness` | `step`: percent per step, above 0 and at most 100 (`5`), checked at `init`; `show_percentage` (`true`) | `brightness` | `toggle_popup`, `on_popup_dismiss`, `step_up`, `step_down`, `scrolled`, `popup_up`, `popup_down`, `popup_slider` |
 | `volume` | `device`: `"sink"` (output) or `"source"` (input) (`"sink"`); `step`: percent per step, from 1 to 100 (`5`); `show_percentage` (`true`); all checked at `init` (a bad one keeps its default and logs a warning) | `audio` | `toggle_device_mute`, `step_up`, `step_down`, `scrolled` |
+
+## Notifications
+
+`notifications` is the bar item: a bell, the unread count beside it (under it in a vertical bar), with `!` before it when an unread one is critical, and a crossed bell while do not disturb is on. A left click opens the list in a popup, a right click toggles do not disturb. While the popup is open everything counts as read.
+
+`notifications_list` is that list, a module of its own that any surface can place: `NOTIFICATIONS` with `DND` and `CLEAR`, then the newest `limit` entries and `+N more` for the rest. The `✕` of an entry, or a right click on it, dismisses it. A list on a surface marks entries read while that surface shows.
+
+Both, and `notification_toasts`, draw nothing while Cranky is not receiving notifications: when `[notifications] enabled` is not `true`, or while another daemon has the name. To hand it over to Cranky, set `enabled = true` and stop the other daemon (`systemctl --user disable --now dunst`, `mako` or `swaync`, or remove it from your compositor's startup); Cranky takes the name over as soon as it is free.
+
+### Notification times
+
+`time_format` of `notification_toasts` and `notifications_list` is `"age"` (`now`, `5m`, `2h`, `3d`), a `strftime` pattern, or a list of rules, the first that matches winning:
+
+```toml
+[modules.notifications_list]
+time_format = [
+  { under = "1h", format = "age" },       # younger than an hour (s, m, h or d)
+  { days = 0, format = "%H:%M" },         # arrived today
+  { days = 6, format = "%a %H:%M" },      # at most 6 calendar days ago
+  { format = "%d/%m" },
+]
+```
+
+A rule with both `under` and `days` needs both, one with neither always matches. What no rule matches is written as by default: `%H:%M` today, `yesterday %H:%M`, then `%d/%m`. A value or rule that is not one of these logs a warning and is left out.
 
 ## Wording
 
@@ -91,13 +117,15 @@ The built-in libraries are below. In Rhai each function also takes `sys` or `ui`
 | `options` | `rejected(module_name, name, value, wanted, kept)` | the same | returns `<module>: option <name> = <value> is not <wanted>; keeping <kept>`; the module logs it itself |
 | `icons` | `volume(device, muted, level)` | `volume(sys, device, muted, level)` | the glyph of the `"sink"` or `"source"` device at a volume in percent: its muted one when `muted`, else by thirds of the range for a sink, one microphone glyph for a source |
 | `icons` | `brightness(percent)` | `brightness(sys, percent)` | the glyph of a backlight, by thirds of the range |
+| `entry` | `settings(module, options)`, `band(item, time, extra)`, `content(item)` | `settings(module, options)`, `band(ui, sys, item, time, extra)`, `content(ui, item)` | what the notification modules share: their `limit` and `time_format`, and the band and body of one notification |
+| `when` | `rules(value)`, `label(rules, unix, now)` | `rules(value)`, `label(sys, rules, unix, now)` | the rules of a `time_format` and the text of an instant under them |
 | `parts` | `band(title, trailing)` | `band(ui, title)`, `band(ui, title, trailing)` | a `.band` with `title` (`.title`) and, when given, the nodes of `trailing` on its right (`.trailing`) |
 | `parts` | `card(band, children)` | `card(ui, band, children)` | a `.card.banded` holding `band` over a `.body` of `children` |
 | `parts` | `icon_plate(class, glyph, on_click)` | `icon_plate(ui, class, glyph, on_click)` | an `.icon` around `glyph`, with the classes of `class` (`""` for none) and the left click `on_click`, which may be left out in Lua and is `()` for none in Rhai |
 | `sliders` | `row(title, icon, slider, value)` | `row(ui, title, icon, slider, value)` | a card with `title` and `value` in its band over a `.row` of `icon` and `slider` |
 | `sliders` | `control(value, min, on_change, state)` | `control(ui, value, min, on_change)`, `control(ui, value, min, on_change, state)` | a `.slider` from `min` to 100 in steps of 1, calling the action `on_change`; `state`, such as `"muted"`, is one more class |
 
-`volume`, `brightness` and `quick_actions` draw their glyphs with `icons`, and `quick_actions` its rows with `sliders` and `parts`. A library cannot bring a style sheet: a module that uses `parts` or `sliders` lists the sheets that draw them in its styles (see below).
+`volume`, `brightness`, `notifications` and `quick_actions` draw their glyphs with `icons`, and `quick_actions` its rows with `sliders` and `parts`. A library cannot bring a style sheet: a module that uses `parts` or `sliders` lists the sheets that draw them in its styles (see below).
 
 ### Shared style sheets
 

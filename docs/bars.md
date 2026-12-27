@@ -417,7 +417,7 @@ The `cursor` property overrides this. It takes every CSS keyword: `none` hides t
 | `sys.format.pad(value, width)` | The whole number `value` with zeros on the left up to `width` characters, the sign counted, `width` clamped to `0..=1024`: `pad(5, 2)` is `"05"`, `pad(-5, 3)` is `"-05"`, `pad(123, 2)` is `"123"`. |
 | `sys.format.truncate(text, max_chars [, ellipsis])` | `text` when it has at most `max_chars` characters (not bytes); otherwise its first `max_chars` minus the ellipsis's length characters, without the whitespace at their end, then `ellipsis` (`"…"` when omitted, `nil` or `()`; `""` cuts with no mark). `truncate("Isolated Web    Content", 16)` is `"Isolated Web…"`. When `max_chars` is no longer than the ellipsis, the result is the first `max_chars` characters of the ellipsis (`truncate("abcdef", 2, "...")` is `".."`), and `max_chars` below 0 reads as 0. |
 | `sys.format.slug(text)` | `text` with every character outside `[A-Za-z0-9_-]` replaced by one `-`: `slug("special:magic")` is `"special-magic"`. |
-| `sys.format.time(pattern)` | The time of the latest `signals.time` (the system's time before the first one) as the C `strftime` conversions `pattern` names, in the C locale; see below. |
+| `sys.format.time(pattern [, unix])` | The time of the latest `signals.time` (the system's time before the first one), or the instant `unix` (whole seconds since the Unix epoch) in that same time zone, as the C `strftime` conversions `pattern` names, in the C locale; see below. |
 | `sys.format.level(value, items)` | The item of the list `items` that stands for `value` on a 0 to 100 scale, whatever the item's type: with `n` items, the one at position `floor(value * n / 100)` counted from 0, the last one at 100. `value` is clamped to `0..=100` and `NaN` reads as 0; an empty list gives `nil` / `()`. `level(34, {"low", "mid", "high"})` is `"mid"`. |
 | `sys.format.remark(fact, remark)` | `fact` followed by a dry remark while `[wording] remarks` is on, else `fact` unchanged; `remark` is a string or a list of strings, of which one is picked at each start and config reload, the same on every monitor. A `.` is added to a `fact` that ends in none of `.`, `!` and `?`: `remark("battery 12%.", "you knew.")` is `"battery 12%. you knew."`. |
 
@@ -618,15 +618,27 @@ visible = false
 
 `[notifications] enabled = true` is what makes Cranky receive notifications; the surface alone does not. If you use `dunst`, `mako` or `swaync`, stop it: Cranky waits while another daemon has the name, and takes over when it exits. The top margin is measured from the top of the screen, so raise it for a taller bar. Give the module a surface of its own: in a slot of a bar it would show and hide the bar.
 
-A toast has the app's name and the arrival time in a heading band, then the title (up to 2 lines), the body (up to 3), a progress bar when the app sends one, and `x3` and the like for repeats. A click, left or right, dismisses it and removes it from the list. Low urgency has a dark band. A critical toast has a red band and outline and says `! URGENT`, comes first and stays until it is dismissed. Do not disturb shows only critical ones.
+A toast has the app's name (cut at 20 characters) and the arrival time in a heading band, then the title (up to 2 lines), the body (up to 3), a progress bar when the app sends one, and `x3` and the like for repeats. A click, left or right, dismisses it and removes it from the list. Low urgency has a dark band. A critical toast has a red band and outline and says `! URGENT`, comes first and stays until it is dismissed. Do not disturb shows only critical ones.
 
 ```toml
 [modules.notification_toasts]
 limit = 5            # how many show at once; a "+N more" line counts the ones waiting
 follow = "arrival"   # "arrival", "stay" or "focus"
+# time_format = "age"  # see "Notification times" in modules.md
 ```
 
 A toast that waits behind `+N more` keeps its time, so it can run out unseen. The stack shows on the focused output, or on every output while none is known to be focused. When the focus moves while toasts show, `follow = "arrival"` moves the stack there with the next new notification, `"focus"` at once, and `"stay"` leaves it where it is until it is empty.
+
+### Notification indicator and list
+
+The built-in `notifications` module is a bar item that counts what you have not seen and opens the list; a new configuration has it. In one you already have, add it to a slot:
+
+```toml
+[surface.main.options]
+right = ["metrics", "notifications", "systray"]
+```
+
+[`modules.md`](modules.md#notifications) says what it and `notifications_list` draw and their options.
 
 ## Moving from `[bar.<name>]`
 

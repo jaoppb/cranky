@@ -68,7 +68,7 @@ margin = { top = 8, right = 8, bottom = -8, left = 8 }
 [surface.main.options]
 left = ["workspace"]
 center = ["clock"]
-right = ["metrics", "systray"]
+right = ["metrics", "notifications", "systray"]
 
 # The notification toasts: a surface of its own, shown while there is a toast (docs/bars.md,
 # "Notification toasts"). `input = "drawn"` lets clicks in the gaps between them pass through.

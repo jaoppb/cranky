@@ -72,6 +72,20 @@ const LIBS: &[(&str, &str)] = &[
             "/../../../assets/lib/when.rhai"
         )),
     ),
+    (
+        "entry.lua",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/lib/entry.lua"
+        )),
+    ),
+    (
+        "entry.rhai",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../assets/lib/entry.rhai"
+        )),
+    ),
 ];
 
 /// The source of the builtin library `<name>.<extension>`, if the binary embeds one.
@@ -95,7 +109,7 @@ mod tests {
     #[test]
     fn test_every_listed_library_has_a_source_in_both_engines() {
         for extension in ["lua", "rhai"] {
-            let empty: Vec<&str> = ["icons", "options", "parts", "sliders", "when"]
+            let empty: Vec<&str> = ["entry", "icons", "options", "parts", "sliders", "when"]
                 .into_iter()
                 .filter(|name| source(name, extension).unwrap_or_default().is_empty())
                 .collect();
