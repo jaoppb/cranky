@@ -2,8 +2,8 @@
 //! names, and the proof that both files resolve to the same surfaces on every monitor.
 
 use super::*;
-use cranky_config::domain::{BarConfig, Config};
-use cranky_primitives::MonitorFocus;
+use cranky_config::domain::{Anchor, BarConfig, Config, Edge, Extent, Extents, Placement};
+use cranky_primitives::{MonitorFocus, Orientation};
 
 /// What `config migrate` prints for `text`.
 fn migrated(text: &str) -> String {
@@ -17,30 +17,31 @@ fn loaded(text: &str) -> Config {
     dto.into_domain(&verify_font()).unwrap()
 }
 
-/// `bar` as `output` with `focus` shows it, content included, without its rules and with its
-/// placement read as the edge, the way it runs, the size and the anchor along an unfilled axis.
-fn shown(bar: &BarConfig, output: &str, focus: MonitorFocus) -> String {
+/// Where a surface is: its edge, the way it runs, its size and its anchor along an unfilled axis.
+type Where = (Option<Edge>, Orientation, Extents, Option<Anchor>);
+
+/// `bar` as `output` with `focus` shows it, content included: where it is, and the rest of it
+/// without its rules.
+fn shown(bar: &BarConfig, output: &str, focus: MonitorFocus) -> (Where, BarConfig) {
     let resolved = bar.resolve(output, focus);
-    assert!(resolved.skipped().is_empty(), "{output}");
+    assert_eq!(resolved.skipped(), <&[usize]>::default(), "{output}");
     let content = resolved
         .applied()
         .iter()
-        .fold(resolved.bar().clone(), |shown, index| {
-            bar.rules()[*index].overrides().apply_content(shown)
+        .filter_map(|index| bar.rules().get(*index))
+        .fold(resolved.bar().clone(), |shown, rule| {
+            rule.overrides().apply_content(shown)
         });
     let placement = content.placement();
     let orientation = placement.orientation();
-    let along = placement.extents().along(orientation);
-    let anchor = (along != cranky_config::domain::Extent::Fill).then(|| placement.anchor());
-    format!(
-        "{:?} {orientation:?} {:?} {anchor:?} {:?}",
-        placement.touching_edge(),
-        placement.extents(),
-        content
-            .clone()
-            .with_placement(cranky_config::domain::Placement::default())
-            .with_rules(Vec::new()),
-    )
+    let extents = placement.extents();
+    let filled = extents.along(orientation) == Extent::Fill;
+    let anchor = (!filled).then(|| placement.anchor());
+    let place = (placement.touching_edge(), orientation, extents, anchor);
+    let rest = content
+        .with_placement(Placement::default())
+        .with_rules(Vec::new());
+    (place, rest)
 }
 
 /// Asserts that both files give every surface the same on each of `outputs`, focused and not.
@@ -292,4 +293,17 @@ fn test_migrating_twice_changes_nothing() {
     let once = migrated("[bar.a]\nsize = 40\n[[bar.a.rule]]\nfocused = false\nsize = 20\n");
 
     assert_eq!(migrated(&once), once);
+}
+
+#[test]
+fn test_the_input_and_direction_of_a_surface_are_left_as_written() {
+    let surface = "[surface.s]\ninput = \"drawn\" # gaps\n\
+                   [surface.s.animation]\nkind = \"slide\"\ndirection = \"left\"\n\
+                   [[surface.s.rule]]\nfocused = false\ninput = \"none\"\n\
+                   animation = { direction = \"right\" }\n";
+    let text = format!("{surface}[bar.b]\nedge = \"bottom\"\n");
+
+    let out = proven(&text, &["DP-1"]);
+
+    assert!(out.starts_with(surface), "{out}");
 }

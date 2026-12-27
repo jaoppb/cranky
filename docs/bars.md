@@ -577,7 +577,14 @@ A section left out of `sections` is not followed: its service is not started for
 
 ## Moving from `[bar.<name>]`
 
-`[bar.<name>]`, the table of 0.23.0 and older, is deprecated: it still loads into the same surfaces, the log warns once on each load and `cranky config check` notes each table, and **0.26.0 stops reading it**. The warning names `cranky config migrate`, which rewrites the tables from the release that deprecates them. By hand:
+`[bar.<name>]`, the table of 0.23.0 and older, is deprecated: it still loads into the same surfaces, the log warns once on each load and `cranky config check` notes each table, and **0.26.0 stops reading it**. The warning names `cranky config migrate`, which rewrites the tables for you. It prints the result and leaves the file alone; `--write` replaces the file:
+
+```sh
+cranky config migrate            # print the migrated config
+cranky config migrate --write    # save <config>.bak, then replace the file
+```
+
+By hand:
 
 | `[bar.<name>]` | `[surface.<name>]` |
 | --- | --- |
@@ -590,28 +597,25 @@ A section left out of `sections` is not followed: its service is not started for
 
 A corner whose shape gives another edge than the bar had (a bar thicker than it is long) also needs `edge`. A rule's `edge`, `size`, `length` and `align` move the same way.
 
+`cranky config migrate` also renames the `bar` option of `drawer_toggle` to `surface` (in `[modules.drawer_toggle]` and in the module options of a surface or a rule; with both set, `bar` is removed with a note) and `click_other_bar` in `[surface.*]` tables. `anchor`, `width` and `height` are always written out. It does not rewrite your scripts.
+
+A surface rule names `width` or `height` where a bar rule said `size` or `length`, and `anchor` where it said `edge` or `align`, so some mixes of rules cannot be said again: one rule that turns a bar to a side and another that changes its thickness, say. The command then writes nothing and names the bar and the rules, for you to rewrite by hand. It does not know whether two `monitors` patterns ever match the same output, so it may refuse a mix your monitors never produce.
+
+`--write` saves `<config>.bak` first and replaces the file atomically (`--force` overwrites an older backup). Comments and the order of the other keys are kept. It fails and writes nothing for a file that is not TOML, one that does not load, or a result that would not behave as the file does. A file with nothing old in it is left alone. The `.bak` file is the way back: an older cranky does not read `[surface.*]` and so would draw no bar of yours, so to return to it, restore `<config>.bak`.
+
 ## Migrating from `[root]`
 
-`[root]`, the single-bar table of older versions, is no longer read: a config with one fails to load (and `cranky config check` reports it) with an error that names `cranky config migrate`. `[bar.main]` replaces it. Moving over:
+`[root]`, the single-bar table of older versions, is no longer read: a config with one fails to load (and `cranky config check` reports it) with an error that names `cranky config migrate`. `[surface.main]` replaces it. Moving over:
 
-| `[root]` | `[bar.main]` |
+| `[root]` | `[surface.main]` |
 | --- | --- |
 | `name` | `module` |
-| `height` | `size` |
+| `height` | `height`, with `anchor = "top"`, `width = "fill"` and `exclusive = true` |
 | `margin` | `margin` |
 | `[root.unfocused]` | a `[[surface.main.rule]]` with `focused = false` |
 | every other key (`left`, `center`, `right`, ...) | `[surface.main.options]` |
 
-`cranky config migrate` does it for you and prints the result; the file is not touched:
-
-```sh
-cranky config migrate            # print the migrated config
-cranky config migrate --write    # replace the file
-```
-
-`--write` saves `<config>.bak` first and replaces the file atomically (`--force` overwrites an older backup). Comments and the order of the other keys are kept. It fails and writes nothing for a file that is not TOML, one that has `[root]` and `[bar.*]` or `[surface.*]` (it cannot tell which one wins), or a result that would not resolve to the same bars and popup. It also renames the popup's removed `embed` key to `paint` (in `[popup]`, `[bar.<name>.popup]` and the popup of a rule, in any form the table is written), and refuses a popup table that sets both. A config with no `[root]` and no popup `embed` is left alone.
-
-The `.bak` file is the way back: an older cranky ignores `[bar.*]` and so would draw no bar of yours, so to return to it, restore `<config>.bak`.
+`cranky config migrate` does it for you, as above. It also renames the popup's removed `embed` key to `paint` (in `[popup]`, `[bar.<name>.popup]` and the popup of a rule, in any form the table is written), and refuses a popup table that sets both. A file with `[root]` beside `[bar.*]` or `[surface.*]` is refused, since it cannot tell which one wins.
 
 ## Known limits
 

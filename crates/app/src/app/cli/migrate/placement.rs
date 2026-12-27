@@ -82,10 +82,7 @@ impl Plan {
     /// The keys the plan adds that are not in `written`, in their order.
     fn missing(&self, written: &[(Key, Item)]) -> Vec<(Key, Item)> {
         let wanted = [
-            (
-                "anchor",
-                self.anchor.map(|anchor| value(anchor.as_str())),
-            ),
+            ("anchor", self.anchor.map(|anchor| value(anchor.as_str()))),
             ("width", self.width.map(extent_item)),
             ("height", self.height.map(extent_item)),
             ("edge", self.edge.map(|edge| value(edge_name(edge)))),
@@ -108,18 +105,22 @@ struct Rewritten {
 }
 
 impl Rewritten {
-    /// Puts a key the plan adds before the placement keys that come after it in [`ORDER`], else
-    /// after the ones that come before it, else first.
+    /// Puts a key the plan adds beside the placement key nearest to it in [`ORDER`]: after one
+    /// that comes before it or before one that comes after it, the latter on a tie, else first.
     fn add(&mut self, entry: (Key, Item)) {
         let Some(rank) = rank_of(&entry.0) else {
             return;
         };
-        let after = |(key, _): &(Key, Item)| rank_of(key).is_some_and(|other| other > rank);
-        let before = |(key, _): &(Key, Item)| rank_of(key).is_some_and(|other| other < rank);
-        let next = self.entries.iter().position(after);
-        let previous = self.entries.iter().rposition(before);
-        let index = next.or_else(|| previous.map(|found| found.saturating_add(1)));
-        self.entries.insert(index.unwrap_or_default(), entry);
+        let ranked = self
+            .entries
+            .iter()
+            .enumerate()
+            .filter_map(|(index, (key, _))| Some((index, rank_of(key)?)));
+        let nearest = ranked.min_by_key(|(_, other)| (other.abs_diff(rank), *other < rank));
+        let index = nearest.map_or(0, |(index, other)| {
+            index.saturating_add(usize::from(other < rank))
+        });
+        self.entries.insert(index, entry);
     }
 
     /// Takes one key of the bar table.
