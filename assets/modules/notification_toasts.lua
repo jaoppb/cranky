@@ -1,5 +1,6 @@
 -- The newest toasts of the notifications, critical ones first: the root of a surface of its own,
--- which it shows while there is a toast and hides when the last one goes. A click dismisses.
+-- which it shows while there is a toast and hides when the last one goes. A left click runs the
+-- default action of a toast, or dismisses one without; a right click dismisses.
 local entry = require("entry")
 local when = require("when")
 local option_text = require("options")
@@ -134,10 +135,14 @@ end
 
 local function toast(item)
 	local dismiss = ui.action.notifications("dismiss", item.id)
+	local left = dismiss
+	if entry.default_action(item) then
+		left = ui.action.notifications("invoke", item.id)
+	end
 	return ui.flex({
 		class = "toast card banded " .. item.urgency,
 		key = tostring(item.id),
-		on_click = { left = dismiss, right = dismiss },
+		on_click = { left = left, right = dismiss },
 		children = { entry.band(item, when.label(settings.rules, item.time, now), {}), entry.content(item) },
 	})
 end

@@ -4,7 +4,7 @@ use crate::adapters::lua::tests::support::{eval_node as lua_node, eval_node_erro
 use crate::adapters::rhai::tests::support::render_body as rhai_node;
 use cranky_config::domain::{Config, ModuleConfig};
 use cranky_events::core::PointerButton;
-use cranky_events::state::notifications::{DoNotDisturb, NotificationRequest};
+use cranky_events::state::notifications::{DoNotDisturb, Invocation, NotificationRequest};
 use cranky_module_runtime::ports::{AnyModulePort, BarView, RenderContext};
 use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::{FunctionName, ModuleOptions, MonitorId};
@@ -32,6 +32,11 @@ fn queueing(lua: &str, rhai: &str) -> [Box<dyn AnyModulePort>; 2] {
     )
 }
 
+/// The request to run the action `key` of the entry 7.
+fn invoke(key: &str) -> NotificationRequest {
+    NotificationRequest::Invoke(Invocation::new(7, key.into()))
+}
+
 /// The left-click action of `node`.
 fn click_of(node: &VNode) -> Option<UiAction> {
     node.on_click()?.get(PointerButton::Left).cloned()
@@ -53,6 +58,8 @@ fn test_both_engines_build_the_same_click_actions() {
         (r#""clear""#, NotificationRequest::Clear),
         (r#""toggle_dnd""#, NotificationRequest::ToggleDnd),
         (r#""mark_read""#, NotificationRequest::MarkRead),
+        (r#""invoke", 7"#, invoke("default")),
+        (r#""invoke", 7, "reply""#, invoke("reply")),
     ];
     for (arguments, request) in cases {
         let call = format!("ui.action.notifications({arguments})");
@@ -63,21 +70,30 @@ fn test_both_engines_build_the_same_click_actions() {
     }
 }
 
+/// What `ui.action.notifications` rejects, as its arguments.
+const BAD_ACTIONS: [&str; 17] = [
+    r#""dismiss""#,
+    r#""dismiss", -1"#,
+    r#""dismiss", 7.5"#,
+    r#""dismiss", "7""#,
+    r#""clear", 7"#,
+    r#""toggle_dnd", true"#,
+    r#""mark_read", 7"#,
+    r#""set_dnd", true"#,
+    r#""open""#,
+    r#""dismiss", 7, 8"#,
+    r#""invoke""#,
+    r#""invoke", -1"#,
+    r#""invoke", 7.5, "reply""#,
+    r#""invoke", "7""#,
+    r#""invoke", 7, 8"#,
+    r#""invoke", 7, true"#,
+    r#""invoke", 7, "reply", 8"#,
+];
+
 #[test]
 fn test_a_bad_click_action_is_a_script_error_in_both_engines() {
-    let cases = [
-        r#""dismiss""#,
-        r#""dismiss", -1"#,
-        r#""dismiss", 7.5"#,
-        r#""dismiss", "7""#,
-        r#""clear", 7"#,
-        r#""toggle_dnd", true"#,
-        r#""mark_read", 7"#,
-        r#""set_dnd", true"#,
-        r#""open""#,
-        r#""dismiss", 7, 8"#,
-    ];
-    for arguments in cases {
+    for arguments in BAD_ACTIONS {
         let call = format!("ui.action.notifications({arguments})");
         let (lua, rhai) = text_calling(&call);
         let _ = eval_node_error(&lua);
@@ -115,27 +131,55 @@ fn test_both_engines_queue_the_same_requests() {
     }
 }
 
+/// What `sys.notifications` rejects.
+const BAD_CALLS: [&str; 20] = [
+    "sys.notifications.dismiss()",
+    "sys.notifications.dismiss(-1)",
+    "sys.notifications.dismiss(4294967296)",
+    r#"sys.notifications.dismiss("7")"#,
+    "sys.notifications.dismiss(7, 8)",
+    "sys.notifications.clear(7)",
+    "sys.notifications.set_dnd()",
+    "sys.notifications.set_dnd(1)",
+    "sys.notifications.toggle_dnd(true)",
+    "sys.notifications.mark_read(7)",
+    "sys.notifications.open()",
+    "sys.notifications.invoke()",
+    "sys.notifications.invoke(-1)",
+    r#"sys.notifications.invoke("7")"#,
+    "sys.notifications.invoke(7, 8)",
+    "sys.notifications.invoke(7, true)",
+    r#"sys.notifications.invoke(7, "reply", 8)"#,
+    "sys.notifications.set_dnd(true, 8)",
+    "sys.notifications.toggle_dnd(1, 8)",
+    "sys.notifications.mark_read(1, 8)",
+];
+
 #[test]
 fn test_a_bad_call_is_a_script_error_in_both_engines_and_queues_nothing() {
-    let calls = [
-        "sys.notifications.dismiss()",
-        "sys.notifications.dismiss(-1)",
-        "sys.notifications.dismiss(4294967296)",
-        r#"sys.notifications.dismiss("7")"#,
-        "sys.notifications.dismiss(7, 8)",
-        "sys.notifications.clear(7)",
-        "sys.notifications.set_dnd()",
-        "sys.notifications.set_dnd(1)",
-        "sys.notifications.toggle_dnd(true)",
-        "sys.notifications.mark_read(7)",
-        "sys.notifications.open()",
-    ];
-    for call in calls {
+    for call in BAD_CALLS {
         for mut module in queueing(call, call) {
             let result = module.call_function(&FunctionName::new("queue"));
             assert!(result.is_err(), "{call}");
             assert_eq!(module.take_notification_requests(), [], "{call}");
         }
+    }
+}
+
+#[test]
+fn test_both_engines_queue_an_invoke_with_and_without_a_key() {
+    let mut modules = modules(
+        "function queue() sys.notifications.invoke(7) sys.notifications.invoke(7, nil) \
+         sys.notifications.invoke(7, 'reply') end function render(monitor) end",
+        "fn queue(ctx) { sys.notifications.invoke(7); sys.notifications.invoke(7, ()); \
+         sys.notifications.invoke(7, \"reply\") } fn render(monitor) { }",
+    );
+    for module in &mut modules {
+        module.call_function(&FunctionName::new("queue")).unwrap();
+        assert_eq!(
+            module.take_notification_requests(),
+            [invoke("default"), invoke("default"), invoke("reply")]
+        );
     }
 }
 

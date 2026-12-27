@@ -45,6 +45,13 @@ pub trait NotificationSession: Send {
     /// Returns [`BusError`] when it could not be said.
     async fn closed(&mut self, close: Close) -> Result<(), BusError>;
 
+    /// Tells the bus that the action `key` of the notification `id` ran (`ActionInvoked`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`BusError`] when it could not be said.
+    async fn invoked(&mut self, id: u32, key: &str) -> Result<(), BusError>;
+
     /// Gives the name up.
     ///
     /// # Errors

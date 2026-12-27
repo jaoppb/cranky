@@ -65,10 +65,11 @@ end
 local function card(item)
 	local dismiss = ui.action.notifications("dismiss", item.id)
 	local close = ui.text({ class = "chip close", text = CLOSE, on_click = { left = dismiss } })
+	local run = entry.default_action(item) and ui.action.notifications("invoke", item.id)
 	return ui.flex({
 		class = "entry " .. item.urgency,
 		key = tostring(item.id),
-		on_click = { right = dismiss },
+		on_click = { left = run, right = dismiss },
 		children = { entry.band(item, when.label(settings.rules, item.time, now), { close }), entry.content(item) },
 	})
 end

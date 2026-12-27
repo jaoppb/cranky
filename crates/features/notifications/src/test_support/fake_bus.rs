@@ -25,10 +25,19 @@ pub enum Answering {
     Never,
 }
 
+/// One thing a session was told.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Told {
+    /// That a notification closed.
+    Closed(Close),
+    /// That the action of this key ran, on the notification of this number.
+    Invoked(u32, String),
+}
+
 /// What a session was asked to do.
 #[derive(Debug, Default)]
 struct Record {
-    closes: Vec<Close>,
+    told: Vec<Told>,
     releases: usize,
     waits: usize,
     answering: Answering,
@@ -129,7 +138,17 @@ impl FakeSessionHandle {
     /// The closes told so far.
     #[must_use]
     pub fn closes(&self) -> Vec<Close> {
-        lock(&self.record).closes.clone()
+        let close = |told: &Told| match told {
+            Told::Closed(close) => Some(*close),
+            Told::Invoked(..) => None,
+        };
+        lock(&self.record).told.iter().filter_map(close).collect()
+    }
+
+    /// The closes and actions told so far, in order.
+    #[must_use]
+    pub fn told(&self) -> Vec<Told> {
+        lock(&self.record).told.clone()
     }
 
     /// How often the name was given up.
@@ -180,7 +199,15 @@ impl NotificationSession for FakeSession {
     async fn closed(&mut self, close: Close) -> Result<(), BusError> {
         let answering = lock(&self.record).answering;
         answer(answering).await?;
-        lock(&self.record).closes.push(close);
+        lock(&self.record).told.push(Told::Closed(close));
+        Ok(())
+    }
+
+    async fn invoked(&mut self, id: u32, key: &str) -> Result<(), BusError> {
+        let answering = lock(&self.record).answering;
+        answer(answering).await?;
+        let told = Told::Invoked(id, key.to_owned());
+        lock(&self.record).told.push(told);
         Ok(())
     }
 

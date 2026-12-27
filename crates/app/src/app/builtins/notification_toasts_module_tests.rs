@@ -6,8 +6,8 @@ use cranky_config::domain::{Config, Visibility};
 use cranky_events::core::PointerButton;
 use cranky_events::signals::{BarSite, BarState, BarStatesMap, SignalHub, SignalKind};
 use cranky_events::state::notifications::{
-    DoNotDisturb, NotificationItem, NotificationRequest, NotificationsState, Service, Toast,
-    Urgency,
+    DoNotDisturb, Invocation, NotificationAction, NotificationItem, NotificationRequest,
+    NotificationsState, Service, Toast, Urgency,
 };
 use cranky_events::state::workspaces::{Monitor, MonitorName, WorkspaceId};
 use cranky_module_runtime::ports::AnyModulePort;
@@ -280,8 +280,44 @@ fn test_each_urgency_is_a_class_and_a_critical_one_also_says_so() {
     }
 }
 
+/// The left and right click of the only toast, of `item`.
+fn clicks(engine: &str, item: NotificationItem) -> [Option<UiAction>; 2] {
+    let mut toasts = module(engine, &[]);
+    Given::items(vec![item]).refresh(toasts.as_mut());
+    let drawn = tree(toasts.as_ref());
+    let click = drawn.children()[0].on_click().unwrap();
+    [PointerButton::Left, PointerButton::Right].map(|button| click.get(button).cloned())
+}
+
+/// Toast 9, offering an action for each of `keys`.
+fn offering(keys: &[&str]) -> NotificationItem {
+    let action = |key: &&str| NotificationAction::new((*key).into(), "Open".into());
+    normal(9).with_actions(keys.iter().map(action).collect())
+}
+
 #[test]
-fn test_both_clicks_dismiss_the_toast_they_land_on() {
+fn test_a_left_click_runs_the_default_action_and_a_right_click_still_dismisses() {
+    let dismiss = UiAction::Notifications(NotificationRequest::Dismiss(9));
+    let invocation = Invocation::new(9, "default".into());
+    let invoke = UiAction::Notifications(NotificationRequest::Invoke(invocation));
+    for engine in ENGINES {
+        let both = clicks(engine, offering(&["reply", "default"]));
+        assert_eq!(
+            both,
+            [Some(invoke.clone()), Some(dismiss.clone())],
+            "{engine}"
+        );
+        let without = clicks(engine, offering(&["reply"]));
+        assert_eq!(
+            without,
+            [Some(dismiss.clone()), Some(dismiss.clone())],
+            "{engine}"
+        );
+    }
+}
+
+#[test]
+fn test_both_clicks_dismiss_a_toast_without_actions() {
     for engine in ENGINES {
         let mut toasts = module(engine, &[]);
         Given::items(vec![normal(9)]).refresh(toasts.as_mut());

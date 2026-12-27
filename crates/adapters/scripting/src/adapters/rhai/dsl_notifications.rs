@@ -7,11 +7,11 @@ use rhai::{Dynamic, Engine, EvalAltResult};
 pub(super) const NOTIFICATIONS_NAMESPACE: &str = "sys.notifications";
 
 /// The functions of `sys.notifications` that no other map has; `clear` is apart.
-const OWN_VERBS: [&str; 4] = ["dismiss", "set_dnd", "toggle_dnd", "mark_read"];
+const OWN_VERBS: [&str; 5] = ["dismiss", "set_dnd", "toggle_dnd", "mark_read", "invoke"];
 
 type Queued = Result<(), Box<EvalAltResult>>;
 
-/// Registers `notifications(verb [, id])` for `ui.action`, which builds a click action, and the
+/// Registers `notifications(verb [, id [, key]])` for `ui.action`, which builds a click action, and the
 /// functions of `sys.notifications`, which queue the request in `outbox`.
 pub(super) fn register_rhai_notifications(engine: &mut Engine, outbox: &NotificationOutbox) {
     register_actions(engine);
@@ -28,6 +28,12 @@ fn register_actions(engine: &mut Engine) {
     engine.register_fn(
         "notifications",
         |target: rhai::Map, verb: &str, id: Dynamic| action(&target, verb, &[argument(&id)]),
+    );
+    engine.register_fn(
+        "notifications",
+        |target: rhai::Map, verb: &str, id: Dynamic, key: Dynamic| {
+            action(&target, verb, &[argument(&id), argument(&key)])
+        },
     );
 }
 
@@ -56,6 +62,18 @@ fn register_own_verb(engine: &mut Engine, outbox: &NotificationOutbox, verb: &'s
         verb,
         move |target: &mut rhai::Map, value: Dynamic| -> Queued {
             push(target, &queue, (verb, &[argument(&value)]))
+        },
+    );
+    register_two_arguments(engine, outbox, verb);
+}
+
+/// The call of `verb` with two arguments, which only `invoke` takes.
+fn register_two_arguments(engine: &mut Engine, outbox: &NotificationOutbox, verb: &'static str) {
+    let queue = outbox.clone();
+    engine.register_fn(
+        verb,
+        move |target: &mut rhai::Map, id: Dynamic, key: Dynamic| -> Queued {
+            push(target, &queue, (verb, &[argument(&id), argument(&key)]))
         },
     );
 }
@@ -108,6 +126,9 @@ fn argument(value: &Dynamic) -> Argument {
     }
     if let Ok(fraction) = value.as_float() {
         return Argument::Number(fraction);
+    }
+    if let Ok(text) = value.clone().into_string() {
+        return Argument::Text(text);
     }
     value.as_bool().map_or(Argument::Other, Argument::Boolean)
 }

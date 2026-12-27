@@ -1,9 +1,11 @@
 //! No line of the log holds what a notification says.
+use cranky_events::state::notifications::Invocation;
 use cranky_test_utils::{block_on, capture_logs};
 
 use super::*;
 
-const SECRETS: [&str; 6] = [
+const SECRETS: [&str; 7] = [
+    "zq-other",
     "zq-app",
     "zq-summary",
     "zq-body",
@@ -38,6 +40,25 @@ async fn dismissed_twice(started: &Started) {
     }
 }
 
+/// An action that runs, one the entry does not offer, and one the bus fails.
+async fn invoked(started: &Started) {
+    for (answering, key) in [
+        (Answering::Normally, "zq-key"),
+        (Answering::Normally, "zq-other"),
+        (Answering::Failing, "zq-key"),
+    ] {
+        started.session.answer(answering);
+        let id = started.arrive(secret()).await;
+        started.holding(1).await;
+        started.ask(NotificationRequest::Invoke(Invocation::new(
+            id,
+            key.to_owned(),
+        )));
+        started.ask(NotificationRequest::Clear);
+        started.holding(0).await;
+    }
+}
+
 /// Every path of a notification with text, through an outage and a stop.
 async fn every_path() {
     let started = start(Config::default());
@@ -45,6 +66,7 @@ async fn every_path() {
     started.session.name(Ownership::Ours);
     replaced_repeated_and_closed(&started).await;
     dismissed_twice(&started).await;
+    invoked(&started).await;
     started.arrive(secret()).await;
     started.session.end();
     started.until(unavailable).await;
@@ -58,6 +80,8 @@ fn test_no_log_line_holds_notification_text() {
     let logs = capture_logs(|| block_on(every_path()));
     assert!(logs.contains("Notification 1 arrived"), "{logs}");
     assert!(logs.contains("retrying"), "{logs}");
+    assert!(logs.contains("offers no such action"), "{logs}");
+    assert!(logs.contains("was not sent"), "{logs}");
     for secret in SECRETS {
         assert!(!logs.contains(secret), "{secret} in {logs}");
     }

@@ -8,7 +8,7 @@ mod matching;
 mod tests;
 
 use super::close::{Close, CloseReason};
-use super::incoming::Incoming;
+use super::incoming::{Incoming, Residency};
 use super::moment::Moment;
 use cranky_events::state::notifications::{
     DoNotDisturb, NotificationRequest, NotificationsState, Service, Toast, Urgency,
@@ -40,6 +40,15 @@ impl Notified {
     pub fn closes(&self) -> &[Close] {
         &self.closes
     }
+}
+
+/// What [`Store::invoke`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Invoked {
+    /// No open entry has the number, or the one that has it offers no action of that key.
+    Unknown,
+    /// The action ran, closing the entry unless it is resident.
+    Ran(Option<Close>),
 }
 
 /// The open notifications, at most 50, and whether do not disturb is on.
@@ -94,6 +103,20 @@ impl Store {
         Some(Close::new(id, reason))
     }
 
+    /// Runs the action `key` of the entry `id`, which closes it as dismissed unless its app
+    /// marked it resident.
+    pub fn invoke(&mut self, id: u32, key: &str) -> Invoked {
+        let offering = self.entries.iter().find(|entry| entry.id() == id);
+        let Some(entry) = offering.filter(|entry| entry.content().offers(key)) else {
+            return Invoked::Unknown;
+        };
+        let close = match entry.content().residency() {
+            Residency::Resident => None,
+            Residency::Passing => self.close(id, CloseReason::Dismissed),
+        };
+        Invoked::Ran(close)
+    }
+
     /// Closes every entry for `reason`.
     pub fn close_all(&mut self, reason: CloseReason) -> Vec<Close> {
         self.entries
@@ -129,6 +152,12 @@ impl Store {
                 self.set_dnd(DoNotDisturb::from(!active));
             }
             NotificationRequest::MarkRead => self.entries.iter_mut().for_each(Entry::mark_read),
+            NotificationRequest::Invoke(invocation) => {
+                return match self.invoke(invocation.id(), invocation.key()) {
+                    Invoked::Ran(close) => close.into_iter().collect(),
+                    Invoked::Unknown => Vec::new(),
+                };
+            }
         }
         Vec::new()
     }

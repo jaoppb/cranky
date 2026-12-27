@@ -62,10 +62,14 @@ fn header(ui, state) {
 fn card(ui, sys, item, time) {
     let dismiss = ui.action.notifications("dismiss", item.id);
     let close = ui.text(#{ class: "chip close", text: "󰅖", on_click: #{ left: dismiss } });
+    let clicks = #{ right: dismiss };
+    if entry::default_action(item) != () {
+        clicks.left = ui.action.notifications("invoke", item.id);
+    }
     ui.flex(#{
         class: "entry " + item.urgency,
         key: item.id.to_string(),
-        on_click: #{ right: dismiss },
+        on_click: clicks,
         children: [entry::band(ui, sys, item, time, [close]), entry::content(ui, item)]
     })
 }

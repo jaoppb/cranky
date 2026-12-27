@@ -32,6 +32,13 @@ fn ascii_upper(text) {
     capitals
 }
 
+// The action a click on `item` runs, or `()` when its app offered none.
+fn default_action(item) {
+    for action in item.actions {
+        if action.key == "default" { return action; }
+    }
+}
+
 // The heading band of `item`: the app, how often it came, `time`, and the nodes of `extra`.
 fn band(ui, sys, item, time, extra) {
     let app = if item.app != "" { item.app } else { "notification" };

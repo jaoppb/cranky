@@ -15,7 +15,8 @@ use crate::domain::incoming::Incoming;
 use crate::ports::{Arrival, BusEvent, CloseAnswer, CloseAsked};
 
 /// What `GetCapabilities` answers: only what Cranky carries out.
-const CAPABILITIES: [&str; 4] = [
+const CAPABILITIES: [&str; 5] = [
+    "actions",
     "body",
     "persistence",
     hints::TAG_HINTS[0],
@@ -41,6 +42,15 @@ const METHODS: [Method; 4] = [
     Method::CloseNotification,
     Method::GetCapabilities,
     Method::GetServerInformation,
+];
+
+/// A signal of the interface: its name, then each argument's name and type.
+type Signal = (&'static str, [(&'static str, &'static str); 2]);
+
+/// Every signal, as the introspection declares them.
+const SIGNALS: [Signal; 2] = [
+    ("NotificationClosed", [("id", "u"), ("reason", "u")]),
+    ("ActionInvoked", [("id", "u"), ("action_key", "s")]),
 ];
 
 /// An argument of a member: its name, type and, for a method, direction.
@@ -173,15 +183,26 @@ fn write_interface(writer: &mut dyn Write, level: usize) -> std::fmt::Result {
     for method in METHODS {
         write_method(writer, inner, method)?;
     }
-    write_signal(writer, inner)?;
+    for signal in SIGNALS {
+        write_signal(writer, inner, signal)?;
+    }
     writeln!(writer, "{:level$}</interface>", "")
 }
 
-fn write_signal(writer: &mut dyn Write, level: usize) -> std::fmt::Result {
+fn write_signal(
+    writer: &mut dyn Write,
+    level: usize,
+    (name, arguments): Signal,
+) -> std::fmt::Result {
+    writeln!(writer, "{:level$}<signal name=\"{name}\">", "")?;
     let inner = level.saturating_add(2);
-    writeln!(writer, "{:level$}<signal name=\"NotificationClosed\">", "")?;
-    writeln!(writer, "{:inner$}<arg name=\"id\" type=\"u\"/>", "")?;
-    writeln!(writer, "{:inner$}<arg name=\"reason\" type=\"u\"/>", "")?;
+    for (argument, signature) in arguments {
+        writeln!(
+            writer,
+            "{:inner$}<arg name=\"{argument}\" type=\"{signature}\"/>",
+            ""
+        )?;
+    }
     writeln!(writer, "{:level$}</signal>", "")
 }
 

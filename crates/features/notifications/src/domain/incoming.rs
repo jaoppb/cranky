@@ -16,6 +16,16 @@ pub enum Lifetime {
     Transient,
 }
 
+/// Whether an entry stays once one of its actions ran.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Residency {
+    /// The action closes it.
+    #[default]
+    Passing,
+    /// The app marked it resident: it stays.
+    Resident,
+}
+
 /// A notification an app sent; its text is cleaned here, so no other text can be stored.
 #[derive(Clone)]
 pub struct Incoming {
@@ -27,6 +37,7 @@ pub struct Incoming {
     urgency: Urgency,
     expire_timeout: i32,
     lifetime: Lifetime,
+    residency: Residency,
     tag: Option<String>,
     value: Option<u8>,
 }
@@ -45,6 +56,7 @@ impl Incoming {
             urgency: Urgency::Normal,
             expire_timeout: -1,
             lifetime: Lifetime::Kept,
+            residency: Residency::Passing,
             tag: None,
             value: None,
         }
@@ -86,6 +98,13 @@ impl Incoming {
         self
     }
 
+    /// This notification staying or not once one of its actions ran.
+    #[must_use]
+    pub const fn with_residency(mut self, residency: Residency) -> Self {
+        self.residency = residency;
+        self
+    }
+
     /// This notification replacing the one of its app tagged `tag`; an empty tag, or one over
     /// 256 bytes, is no tag.
     #[must_use]
@@ -119,6 +138,16 @@ impl Incoming {
     /// Whether it closes once its time runs out.
     pub(super) const fn lifetime(&self) -> Lifetime {
         self.lifetime
+    }
+
+    /// Whether it stays once one of its actions ran.
+    pub(super) const fn residency(&self) -> Residency {
+        self.residency
+    }
+
+    /// Whether it offers an action known as `key`.
+    pub(super) fn offers(&self, key: &str) -> bool {
+        self.actions.iter().any(|action| action.key() == key)
     }
 
     /// Whether `other` comes from the same app with the same tag.
@@ -155,6 +184,7 @@ impl fmt::Debug for Incoming {
             .field("urgency", &self.urgency)
             .field("expire_timeout", &self.expire_timeout)
             .field("lifetime", &self.lifetime)
+            .field("residency", &self.residency)
             .field("value", &self.value)
             .field("actions", &self.actions.len())
             .field("app_bytes", &self.app.len())

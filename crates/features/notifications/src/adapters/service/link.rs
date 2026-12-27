@@ -3,6 +3,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
+use cranky_events::state::notifications::Invocation;
 use tokio::time::Instant;
 
 use crate::domain::close::Close;
@@ -100,6 +101,15 @@ impl Link {
         }
     }
 
+    /// Says that the action of `invocation` ran; a failure is not retried.
+    pub(super) async fn invoked(&mut self, invocation: &Invocation) {
+        if let State::Open { session, .. } = &mut self.state
+            && let Err(error) = session.invoked(invocation.id(), invocation.key()).await
+        {
+            log_action_unsent(invocation.id(), &error);
+        }
+    }
+
     /// Gives the name up, if there is a session.
     pub(super) async fn release(&mut self) {
         if let State::Open { session, .. } = &mut self.state
@@ -167,6 +177,13 @@ fn log_unsent(close: Close, error: &BusError) {
         "The close of notification {} was not sent: {error}",
         close.id()
     );
+}
+
+/// Logs that the bus could not be told of an action, by the number alone.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_action_unsent(id: u32, error: &BusError) {
+    tracing::debug!("The action of notification {id} was not sent: {error}");
 }
 
 /// Logs that the name could not be given up.

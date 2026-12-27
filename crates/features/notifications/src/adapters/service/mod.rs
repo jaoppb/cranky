@@ -2,9 +2,9 @@
 //! of the modules, its own timers and the configuration.
 mod link;
 mod orders;
+mod outbox;
 mod publisher;
 
-use std::collections::VecDeque;
 use std::convert::Infallible;
 use std::pin::pin;
 use std::sync::Arc;
@@ -16,13 +16,14 @@ use tokio::time::Instant;
 use cranky_config::domain::Config;
 use cranky_events::signals::{RequestLender, RequestLoan, SignalHub};
 use cranky_events::state::notification_command::NotificationOrder;
-use cranky_events::state::notifications::{NotificationRequest, Service};
+use cranky_events::state::notifications::{Invocation, NotificationRequest, Service};
 
 use crate::domain::close::{Close, CloseReason};
 use crate::domain::moment::Moment;
-use crate::domain::store::Store;
+use crate::domain::store::{Invoked, Store};
 use crate::ports::{Arrival, BusEvent, CloseAnswer, CloseAsked, NotificationBus, Owner, Ownership};
 use link::{Link, News};
+use outbox::{Notice, Outbox};
 use publisher::Publisher;
 
 /// How long the goodbye on the bus may take when the service stops.
@@ -78,7 +79,7 @@ impl NotificationService {
             publisher: self.publisher,
             config_rx: self.config_rx,
             name: None,
-            outbox: VecDeque::new(),
+            outbox: Outbox::default(),
         };
         let stop = pin!(stop);
         tokio::select! {
@@ -111,8 +112,7 @@ struct Running {
     config_rx: watch::Receiver<Config>,
     /// Who has the name, `None` while there is no session or it has not said.
     name: Option<Ownership>,
-    /// The closes still to be told to the bus.
-    outbox: VecDeque<Close>,
+    outbox: Outbox,
 }
 
 impl Running {
@@ -120,7 +120,7 @@ impl Running {
         loop {
             let wake = self.wait().await;
             self.handle(wake);
-            self.send_closes().await;
+            self.outbox.send(&mut self.link).await;
             let available = self.available();
             let store = &self.store;
             self.publisher.offer(|| store.state(available));
@@ -141,11 +141,7 @@ impl Running {
     fn handle(&mut self, wake: Wake) {
         match wake {
             Wake::Bus(news) => self.heard(news),
-            Wake::Request(request) => {
-                log_request(request);
-                let closes = self.store.apply(request);
-                self.queue(closes);
-            }
+            Wake::Request(request) => self.requested(request),
             Wake::Order(order) => self.ordered(order),
             Wake::Config => {
                 let timeout = configured_timeout(&mut self.config_rx);
@@ -156,6 +152,31 @@ impl Running {
                 self.queue(closes);
             }
             Wake::Publish => {}
+        }
+    }
+
+    fn requested(&mut self, request: NotificationRequest) {
+        log_request(&request);
+        match request {
+            NotificationRequest::Invoke(invocation) => self.invoke(invocation),
+            other => {
+                let closes = self.store.apply(other);
+                self.queue(closes);
+            }
+        }
+    }
+
+    /// Runs an action, which only the holder of the name can tell the app of.
+    fn invoke(&mut self, invocation: Invocation) {
+        if self.available() == Service::Unavailable {
+            return log_not_ours(invocation.id());
+        }
+        match self.store.invoke(invocation.id(), invocation.key()) {
+            Invoked::Unknown => log_no_action(invocation.id()),
+            Invoked::Ran(close) => {
+                self.outbox.push(Notice::Invoked(invocation));
+                self.queue(close.into_iter().collect());
+            }
         }
     }
 
@@ -209,15 +230,7 @@ impl Running {
     fn queue(&mut self, closes: Vec<Close>) {
         closes.iter().copied().for_each(log_close);
         if self.available() == Service::Available {
-            self.outbox.extend(closes);
-        }
-    }
-
-    /// Sends the queued closes; one leaves the queue only once sent, so a stop loses none.
-    async fn send_closes(&mut self) {
-        while let Some(close) = self.outbox.front().copied() {
-            self.link.closed(close).await;
-            self.outbox.pop_front();
+            self.outbox.extend(closes.into_iter().map(Notice::Closed));
         }
     }
 
@@ -225,7 +238,7 @@ impl Running {
         let closes = self.store.close_all(CloseReason::Expired);
         self.queue(closes);
         let leaving = async {
-            self.send_closes().await;
+            self.outbox.send(&mut self.link).await;
             self.link.release().await;
         };
         if tokio::time::timeout(GOODBYE, leaving).await.is_err() {
@@ -305,8 +318,22 @@ fn log_close(close: Close) {
 /// Logs a request of a module.
 ///
 /// Kept out of line to keep its caller under `cognitive_complexity`.
-fn log_request(request: NotificationRequest) {
+fn log_request(request: &NotificationRequest) {
     tracing::debug!("Asked to {request:?}");
+}
+
+/// Logs that an action was dropped because Cranky does not have the name.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_not_ours(id: u32) {
+    tracing::debug!("The action of notification {id} was dropped: the name is not Cranky's");
+}
+
+/// Logs that an action was asked of an entry that does not offer it.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_no_action(id: u32) {
+    tracing::debug!("Notification {id} offers no such action");
 }
 
 /// Logs who has the notification name now.

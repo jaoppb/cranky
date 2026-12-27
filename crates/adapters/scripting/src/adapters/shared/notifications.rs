@@ -1,17 +1,33 @@
 //! What both engines share of `ui.action.notifications` and `sys.notifications`: the reading of
 //! the verb and of what a script passed with it, and the queue the `sys` functions fill.
-use cranky_events::state::notifications::{DoNotDisturb, NotificationRequest};
+use cranky_events::state::notifications::{
+    DEFAULT_ACTION, DoNotDisturb, Invocation, NotificationRequest,
+};
 use cranky_primitives::numeric::f64_to_i64;
 use std::sync::{Arc, Mutex};
 
 /// A value a script passed after the verb, as far as the verbs tell values apart.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub(in crate::adapters) enum Argument {
     /// `nil` in Lua, `()` in Rhai: the same as passing nothing.
     Nothing,
     Number(f64),
     Boolean(bool),
+    Text(String),
     Other,
+}
+
+/// Text a script passes can be the key of an action, so only its length is printed.
+impl std::fmt::Debug for Argument {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Nothing => formatter.write_str("Nothing"),
+            Self::Number(number) => write!(formatter, "Number({number})"),
+            Self::Boolean(flag) => write!(formatter, "Boolean({flag})"),
+            Self::Text(text) => write!(formatter, "Text({} bytes)", text.len()),
+            Self::Other => formatter.write_str("Other"),
+        }
+    }
 }
 
 /// The request `ui.action.notifications(verb, ...)` asks for on a click.
@@ -24,10 +40,12 @@ pub(in crate::adapters) fn action_request(
     arguments: &[Argument],
 ) -> Result<NotificationRequest, String> {
     match verb {
-        "dismiss" | "clear" | "toggle_dnd" | "mark_read" => code_request(verb, arguments),
+        "dismiss" | "clear" | "toggle_dnd" | "mark_read" | "invoke" => {
+            code_request(verb, arguments)
+        }
         other => Err(format!(
-            "unknown notifications verb {other:?}: use \"dismiss\", \"clear\", \"toggle_dnd\" or \
-             \"mark_read\""
+            "unknown notifications verb {other:?}: use \"dismiss\", \"clear\", \"toggle_dnd\", \
+             \"mark_read\" or \"invoke\""
         )),
     }
 }
@@ -37,7 +55,8 @@ pub(in crate::adapters) fn action_request(
 /// # Errors
 ///
 /// A message saying what the verb takes, for an unknown verb, a `dismiss` without an id, a
-/// `set_dnd` without a boolean, and anything passed to the others.
+/// `set_dnd` without a boolean, an `invoke` without an id or with a key that is not a string, and
+/// anything passed to the others.
 pub(in crate::adapters) fn code_request(
     verb: &str,
     arguments: &[Argument],
@@ -47,7 +66,8 @@ pub(in crate::adapters) fn code_request(
         other => other,
     };
     match (verb, arguments) {
-        ("dismiss", [id]) => entry_id(*id).map(NotificationRequest::Dismiss),
+        ("dismiss", [id]) => entry_id(id).map(NotificationRequest::Dismiss),
+        ("invoke", arguments) => invoke_request(arguments),
         ("dismiss", _) => Err("notifications dismiss takes one id".into()),
         ("set_dnd", [Argument::Boolean(active)]) => {
             Ok(NotificationRequest::SetDnd(DoNotDisturb::from(*active)))
@@ -56,6 +76,17 @@ pub(in crate::adapters) fn code_request(
         (_, []) => bare_request(verb),
         _ => Err(format!("notifications {verb} takes no argument")),
     }
+}
+
+/// The request to run the action an `invoke` names, the default one when it names none.
+fn invoke_request(arguments: &[Argument]) -> Result<NotificationRequest, String> {
+    let (id, key) = match arguments {
+        [id] | [id, Argument::Nothing] => (id, DEFAULT_ACTION),
+        [id, Argument::Text(key)] => (id, key.as_str()),
+        _ => return Err("notifications invoke takes one id and, at most, a key string".into()),
+    };
+    let invocation = Invocation::new(entry_id(id)?, key.to_owned());
+    Ok(NotificationRequest::Invoke(invocation))
 }
 
 /// The request of a verb that takes nothing.
@@ -69,9 +100,9 @@ fn bare_request(verb: &str) -> Result<NotificationRequest, String> {
 }
 
 /// The id `argument` is: a whole number an entry can have.
-fn entry_id(argument: Argument) -> Result<u32, String> {
+fn entry_id(argument: &Argument) -> Result<u32, String> {
     let wanted = || format!("a notification id is a whole number from 0 to {}", u32::MAX);
-    let Argument::Number(number) = argument else {
+    let &Argument::Number(number) = argument else {
         return Err(wanted());
     };
     if number.fract() != 0.0 || !(0.0..=f64::from(u32::MAX)).contains(&number) {
@@ -138,8 +169,50 @@ mod tests {
         let numbers = [-1.0, 7.5, 4_294_967_296.0, f64::NAN, f64::INFINITY];
         let others = [Argument::Boolean(true), Argument::Other, Argument::Nothing];
         for argument in numbers.map(Argument::Number).into_iter().chain(others) {
-            assert!(dismiss(argument).is_err(), "{argument:?}");
+            assert!(dismiss(argument.clone()).is_err(), "{argument:?}");
         }
+    }
+
+    fn invoke(arguments: &[Argument]) -> Result<NotificationRequest, String> {
+        code_request("invoke", arguments)
+    }
+
+    fn invocation(key: &str) -> NotificationRequest {
+        NotificationRequest::Invoke(Invocation::new(7, key.into()))
+    }
+
+    #[test]
+    fn test_an_invoke_without_a_key_runs_the_default_action() {
+        let id = Argument::Number(7.0);
+        assert_eq!(invoke(std::slice::from_ref(&id)), Ok(invocation("default")));
+        let unnamed = [id.clone(), Argument::Nothing];
+        assert_eq!(invoke(&unnamed), Ok(invocation("default")));
+        let named = |key: &str| [id.clone(), Argument::Text(key.into())];
+        assert_eq!(invoke(&named("reply")), Ok(invocation("reply")));
+        assert_eq!(invoke(&named("")), Ok(invocation("")));
+    }
+
+    #[test]
+    fn test_an_invoke_takes_an_id_and_a_key_string_only() {
+        let id = || Argument::Number(7.0);
+        let cases = [
+            vec![],
+            vec![Argument::Nothing],
+            vec![Argument::Text("7".into())],
+            vec![id(), Argument::Number(1.0)],
+            vec![id(), Argument::Boolean(true)],
+            vec![id(), Argument::Other],
+            vec![id(), Argument::Text("reply".into()), Argument::Nothing],
+        ];
+        for arguments in cases {
+            assert!(invoke(&arguments).is_err(), "{arguments:?}");
+        }
+    }
+
+    #[test]
+    fn test_no_debug_output_prints_a_text_argument() {
+        let printed = format!("{:?}", Argument::Text("zq-key".into()));
+        assert!(!printed.contains("zq-key"), "{printed}");
     }
 
     #[test]

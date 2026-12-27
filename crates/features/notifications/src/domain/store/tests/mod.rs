@@ -1,6 +1,7 @@
 //! The behaviour of the store, and the helpers its tests share.
 mod arrival;
 mod closing;
+mod invoke;
 mod limit;
 mod replace;
 mod threads;
