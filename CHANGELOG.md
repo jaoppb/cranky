@@ -10,9 +10,10 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 - `[surface.<name>]`, one kind of window for bars, drawers and boxes: `anchor` (an edge, a corner or `center`), `width` and `height` (pixels, `"fill"`, a share or `"auto"` on one axis), `exclusive` (off by default) and every other key, sub-table and rule a bar has. At a corner `edge` picks the edge when the shape does not. A surface at the centre has no edge: `bar.edge` is `nil` (Lua) or `()` (Rhai) there. `dismiss` also takes `click_other_surface` (#700).
 - `direction` in `[animation]`, a surface's or bar's `animation` and a rule's: the side a slide leaves through. Toward a side the surface does not touch, it goes until it is off the screen; a surface at the centre only slides when `direction` is set (#700).
-- `signals.notifications` for modules, in Lua and Rhai, and the `[notifications]` table of `config.toml` (`enabled`, off by default, and `timeout_ms`). Nothing fills the signal yet: the notification service comes later (#667).
+- Cranky can be the notification daemon of the session, with `[notifications] enabled = true` (off by default). While another daemon is running, Cranky leaves it alone and takes over when it exits. No built-in module shows the notifications yet: toasts and the list come later, and a module of yours can read `signals.notifications`. `cranky config check` notes when the switch is on and no module reads them (#668).
+- `signals.notifications` for modules, in Lua and Rhai, and the `[notifications]` table of `config.toml` (`enabled`, off by default, and `timeout_ms`) (#667).
 - `signals.time.unix`, the time in seconds since the Unix epoch (#667).
-- `ui.action.notifications(verb, id?)` for clicks, and `sys.notifications.dismiss`, `clear`, `set_dnd`, `toggle_dnd` and `mark_read` from code, in Lua and Rhai. Nothing carries them out until the notification service comes (#669).
+- `ui.action.notifications(verb, id?)` for clicks, and `sys.notifications.dismiss`, `clear`, `set_dnd`, `toggle_dnd` and `mark_read` from code, in Lua and Rhai (#669).
 - Text can wrap: `white-space: pre-wrap` wraps a text at the width of its box, and `line-clamp: <n>` keeps at most `n` lines, ending the last one with `…`. Texts that ask for neither look as before (#676).
 
 ### Changed
