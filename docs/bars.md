@@ -594,7 +594,8 @@ The panel is 360 px wide and lists its sections from top to bottom. `sections` p
 
 ```toml
 [modules.quick_actions]
-sections = ["calendar", "media", "volume", "brightness", "system"]
+sections = ["calendar", "media", "volume", "brightness", "system", "notifications"]
+notifications_limit = 3
 ```
 
 | Section | What it shows | Hidden when |
@@ -604,6 +605,11 @@ sections = ["calendar", "media", "volume", "brightness", "system"]
 | `volume` | a slider for the default output; a click on its icon mutes | no audio server or no output |
 | `brightness` | a slider for the backlight of the monitor the panel is on | that monitor has none |
 | `system` | the `metrics_card`, with the rows `[metrics]` enables | never |
+| `notifications` | the `notifications_list`, with the newest `notifications_limit` entries (3) and `+N more` | Cranky is not receiving notifications (`[notifications] enabled` is not `true`, or another daemon has the name) |
+
+Opening the panel marks every notification as read. Times are written as `[modules.notifications_list] time_format` says, the popup's and the panel's alike; its `limit` is the popup's alone, and the panel takes `notifications_limit` (a whole number from 1; anything else logs a warning and shows 3).
+
+**The default panel does not fit a 720p screen.** With every section and three short notifications it is 789 px tall (626 px with none listed, more with long text), a drawer under a 40 px bar with the margins above has 664 px, and nothing scrolls, so the end of the list is cut off. To make it fit, list fewer sections: without `calendar` it is 575 px. A smaller `notifications_limit` alone is not enough: with `1` it is still 671 px.
 
 A section left out of `sections` is not followed: its service is not started for the panel. An unknown name or a repeated one is skipped with a warning, and a value that is not a list shows the default sections. To add a section of your own, eject the script (`cranky module eject quick_actions`) and edit it.
 

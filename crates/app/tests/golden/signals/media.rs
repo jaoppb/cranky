@@ -123,6 +123,15 @@ pub(crate) fn alone_and_paused(hub: &SignalHub) -> Vec<SignalKind> {
 pub(crate) fn full_panel(hub: &SignalHub) -> Vec<SignalKind> {
     let mut kinds = panel(hub);
     kinds.extend(super::metrics::card(hub));
+    kinds.extend(super::notifications::one_listed(hub));
+    kinds
+}
+
+/// The full panel, with a service that receives and has nothing listed.
+pub(crate) fn full_panel_nothing_listed(hub: &SignalHub) -> Vec<SignalKind> {
+    let mut kinds = panel(hub);
+    kinds.extend(super::metrics::card(hub));
+    kinds.extend(super::notifications::nothing_listed(hub));
     kinds
 }
 

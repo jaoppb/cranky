@@ -78,6 +78,7 @@ Capitals are typed by the script, not transformed. ExtraBold appears only in the
 - **Disabled:** muted, and the value reads `off`.
 - **Readings:** a number behind a small capital label. A value gets colour only when it is wrong.
 - **Cards:** a bone heading band, no border.
+- **Lists:** a bone band names a card or a section, once. A list inside it is rows of that card, 1px apart over the ground, each headed by a small line, never a band of its own. A toast is a panel of its own and keeps its band.
 
 ## Icons
 

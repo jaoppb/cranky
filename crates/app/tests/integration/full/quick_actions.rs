@@ -1,12 +1,14 @@
 //! The "Quick-actions panel" recipe on the real app, with built-ins only: a click on
 //! `drawer_toggle` in the top bar opens the drawer, and the panel paints the sections that need no
-//! service (the system card and the calendar).
+//! service (the system card and the calendar). Its notification list marks what it shows as read
+//! when the drawer opens, and not before.
 
 use crate::app::RunningApp;
 use crate::app::config::ConfigDir;
 use crate::cases::{Case, case};
 use crate::input::Devices;
-use crate::support::{Failure, Outcome, ensure, within};
+use crate::notifications::client::{Client, Note};
+use crate::support::{Context, Failure, Outcome, ensure, ensure_eq, within};
 use crate::wayland::sway::{self, Rgb, Screenshot};
 use std::time::Duration;
 
@@ -28,12 +30,17 @@ const PANEL_WIDTH: usize = 360;
 const LOOK: Duration = Duration::from_millis(20);
 
 pub(super) fn cases() -> Vec<Case> {
-    vec![case!(quick_actions::toggle_opens_the_panel)]
+    vec![
+        case!(quick_actions::toggle_opens_the_panel),
+        case!(quick_actions::opening_the_drawer_marks_the_list_read),
+    ]
 }
 
 async fn toggle_opens_the_panel() -> Outcome {
     sway::set_scale(crate::wayland::bar::OUTPUT, 1).await?;
     let mut devices = Devices::connect(OUTPUT_WIDTH, OUTPUT_HEIGHT)?;
+    let notifications = Client::connect().await?;
+    notifications.until_free().await?;
     let config = ConfigDir::create_quick_actions(BAR_HEIGHT)?;
     let app = RunningApp::start(&config)?;
     within("the toggle to be painted", toggle_painted()).await??;
@@ -43,6 +50,63 @@ async fn toggle_opens_the_panel() -> Outcome {
     painted
         .and_then(|found| found)
         .map_err(|failure| Failure::new(format!("{failure}\n{}", app.logged())))?;
+    // The default panel lists the notification section, which alone never claims the name.
+    ensure_eq(
+        "the owner of the name",
+        &notifications.owner().await?,
+        &None,
+    )?;
+    app.stop_cleanly().await
+}
+
+/// How many notifications `app` says were not seen; none while it does not answer.
+async fn unread(app: &RunningApp) -> Outcome<Option<u64>> {
+    let output = app.output(&["notifications", "list", "--json"]).await?;
+    let state: Option<serde_json::Value> = serde_json::from_slice(&output.stdout).ok();
+    Ok(state.and_then(|state| state.get("unread")?.as_u64()))
+}
+
+async fn until_unread(app: &RunningApp, wanted: u64) -> Outcome {
+    within("the unread count", async {
+        while unread(app).await? != Some(wanted) {
+            tokio::time::sleep(LOOK).await;
+        }
+        Ok(())
+    })
+    .await
+    .and_then(|reached| reached)
+    .map_err(|failure: Failure| Failure::new(format!("{failure}\n{}", app.logged())))
+}
+
+/// Sends a notification and checks that it stays unseen while the drawer is hidden.
+async fn unseen_behind_a_hidden_drawer(client: &Client, app: &RunningApp) -> Outcome {
+    client.notify(Note::new("unseen").lasting(60_000)).await?;
+    until_unread(app, 1).await?;
+    // The hidden drawer has had its time to mark it, and must not have.
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let hidden = unread(app).await?.context("unread")?;
+    ensure_eq("unread with the drawer hidden", &hidden, &1)
+}
+
+/// The app on a drawer that lists notifications, once it has the name and its toggle is painted.
+async fn listing_drawer(client: &Client) -> Outcome<(ConfigDir, RunningApp)> {
+    client.until_free().await?;
+    let config = ConfigDir::create_notifications_drawer(BAR_HEIGHT)?;
+    let app = RunningApp::start(&config)?;
+    client.until_owned().await?;
+    within("the toggle to be painted", toggle_painted()).await??;
+    Ok((config, app))
+}
+
+async fn opening_the_drawer_marks_the_list_read() -> Outcome {
+    sway::set_scale(crate::wayland::bar::OUTPUT, 1).await?;
+    let mut devices = Devices::connect(OUTPUT_WIDTH, OUTPUT_HEIGHT)?;
+    let client = Client::connect().await?;
+    let (_config, app) = listing_drawer(&client).await?;
+    unseen_behind_a_hidden_drawer(&client, &app).await?;
+    devices.move_pointer(TOGGLE.0, TOGGLE.1)?;
+    devices.click()?;
+    until_unread(&app, 0).await?;
     app.stop_cleanly().await
 }
 
