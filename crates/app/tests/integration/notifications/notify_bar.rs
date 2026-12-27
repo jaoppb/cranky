@@ -1,13 +1,14 @@
 //! The real binary: the service starts and stops as `[notifications] enabled` says, on a thread
 //! of its own, whatever the modules subscribe to.
 
-use super::client::{Client, Note};
+use super::client::{Client, NAME, Note};
 use crate::app::RunningApp;
 use crate::app::config::ConfigDir;
 use crate::cases::{Case, case};
 use crate::support::{Context, Outcome, WAIT, ensure, ensure_eq, within, within_for};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+use zbus::fdo::RequestNameFlags;
 
 const BLUE: [u8; 3] = [0, 0, 255];
 
@@ -66,6 +67,7 @@ pub(crate) fn cases() -> Vec<Case> {
         case!(notify_bar::a_reload_releases_and_claims_the_name_keeping_do_not_disturb),
         case!(notify_bar::a_module_stuck_in_a_loop_does_not_delay_notify),
         case!(notify_bar::no_log_line_holds_notification_text),
+        case!(notify_bar::the_log_names_the_daemon_that_has_the_name),
     ]
 }
 
@@ -235,4 +237,25 @@ async fn no_log_line_holds_notification_text() -> Outcome {
         || leaks.is_empty(),
         || format!("text in the log: {leaks:#?}"),
     )
+}
+
+/// Waits until the bar has logged `text`.
+async fn logs(app: &RunningApp, text: &str) {
+    while !app.logged().contains(text) {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+}
+
+async fn the_log_names_the_daemon_that_has_the_name() -> Outcome {
+    let other = Client::connect().await?;
+    other
+        .connection()
+        .request_name_with_flags(NAME, RequestNameFlags::empty())
+        .await
+        .context("own the name first")?;
+    let unique = other.connection().unique_name().context("a unique name")?;
+    let named = format!("{unique} (pid {}, ", std::process::id());
+    let (_config, app) = bar_on(ENABLED, QUIET_PROBE).await?;
+    within("the log to name the owner", logs(&app, &named)).await?;
+    app.stop_cleanly().await
 }

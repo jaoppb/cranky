@@ -90,6 +90,8 @@ async fn a_daemon_that_replaces_keeps_the_list_and_hands_the_name_back() -> Outc
         .await
         .context("replace Cranky")?;
     keeps_the_list_without_the_name(&served).await?;
+    // The bus put the replaced owner back in the queue.
+    queued(&served.client, 2).await?;
     other
         .connection()
         .release_name(NAME)
