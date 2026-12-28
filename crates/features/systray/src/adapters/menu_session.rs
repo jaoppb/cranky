@@ -6,6 +6,7 @@ use super::menu_icons::with_icons;
 use super::menu_layout::{MAX_DEPTH, parse_layout};
 use super::menu_proxy::DbusMenu;
 use super::menu_state::{Activation, OpenMenu, Submenu};
+use super::sni_proxy::StatusNotifierItemProxy;
 use cranky_events::state::systray::{
     MenuEntry, MenuEntryId, MenuRequest, SystrayMenu, SystrayState,
 };
@@ -37,13 +38,26 @@ pub(super) struct MenuSource {
     pub(super) conn: zbus::Connection,
     pub(super) destination: String,
     pub(super) path: String,
-    pub(super) theme_path: Option<String>,
+    /// The object path of the item itself, whose `IconThemePath` its menu icons are looked up
+    /// in first.
+    pub(super) item_path: String,
 }
 
 impl MenuSource {
     async fn connect(&self) -> zbus::Result<DbusMenu> {
         let address = (self.destination.clone(), self.path.clone());
         DbusMenu::new(&self.conn, address).await
+    }
+
+    /// The item's `IconThemePath`.
+    async fn theme_path(&self) -> zbus::Result<String> {
+        let proxy = StatusNotifierItemProxy::builder(&self.conn)
+            .destination(self.destination.clone())
+            .path(self.item_path.clone())
+            .cache_properties(zbus::proxy::CacheProperties::No)
+            .build()
+            .await?;
+        proxy.icon_theme_path().await
     }
 }
 
@@ -222,7 +236,7 @@ impl MenuOpener for Opening {
     async fn open(&self, session: Session) -> Result<(), MenuReadError> {
         let menu = Menu {
             proxy: self.source.connect().await?,
-            theme_path: self.source.theme_path.clone(),
+            theme_path: self.source.theme_path().await.ok(),
         };
         let dirty = Arc::new(Notify::new());
         // Subscribed before the read, so no update after it is missed.

@@ -3,20 +3,8 @@ use super::action_invoker::invoke_menu;
 use super::menu_controller::Session;
 use super::menu_session::{MenuSource, Opening};
 use super::sni_adapter::SniAdapter;
-use super::sni_proxy::StatusNotifierItemProxy;
 use cranky_events::state::systray::{ObjectPath, SystrayActionCall, SystrayItem};
 use cranky_primitives::geometry::Position;
-
-/// The item's `IconThemePath`, which its menu icons are looked up in first.
-async fn theme_path(conn: &zbus::Connection, item: &SystrayItem) -> zbus::Result<String> {
-    let proxy = StatusNotifierItemProxy::builder(conn)
-        .destination(item.destination().as_str().to_string())
-        .path(item.path().as_str().to_string())
-        .cache_properties(zbus::proxy::CacheProperties::No)
-        .build()
-        .await?;
-    proxy.icon_theme_path().await
-}
 
 /// The `ContextMenu` chain, for an item with no menu to read.
 async fn context_menu_only(proxy: zbus::Proxy<'static>, position: Position) {
@@ -31,13 +19,13 @@ pub(super) struct Target {
     pub(super) item: SystrayItem,
 }
 
-/// Where the menu `item` publishes at `path` lives; its icon theme path is read later.
+/// Where the menu `item` publishes at `path` lives.
 fn source_of(conn: &zbus::Connection, (item, path): (&SystrayItem, &ObjectPath)) -> MenuSource {
     MenuSource {
         conn: conn.clone(),
         destination: item.destination().as_str().to_string(),
         path: path.as_str().to_string(),
-        theme_path: None,
+        item_path: item.path().as_str().to_string(),
     }
 }
 
@@ -62,13 +50,12 @@ impl SniAdapter {
     /// Opens or closes the menu of `target` in a task of its own, so a slow app holds up
     /// nothing.
     pub(super) fn open_menu(&self, target: Target, call: &SystrayActionCall) {
-        let Some((session, mut source)) = self.menu_to_open(&target, call) else {
+        let Some((session, source)) = self.menu_to_open(&target, call) else {
             return;
         };
         let (controller, items) = (self.menus.clone(), self.items_rx());
         let position = position_of(call);
         tokio::spawn(async move {
-            source.theme_path = theme_path(&target.conn, &target.item).await.ok();
             let opening = Opening {
                 source,
                 controller,
