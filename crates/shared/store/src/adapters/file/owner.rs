@@ -210,7 +210,9 @@ mod tests {
     fn test_a_clear_keeps_what_was_saved_and_written_after_it_emptied_the_owner() {
         let home = cranky_test_utils::TestHome::new("store-owner");
         let owner = OwnerName::parse("clock").unwrap();
-        let file = OwnerFile::new(Paths::for_owner(home.path(), &owner), Document::default());
+        // A folder below the home, as in the bar: its parent must be the user's, `/tmp` is not.
+        let folder = home.path().join("data");
+        let file = OwnerFile::new(Paths::for_owner(&folder, &owner), Document::default());
         file.forget();
         let set = |document: &mut Document| document.set("k", Value::Null);
         lock(&file.state).edit(set, Instant::now()).unwrap();
