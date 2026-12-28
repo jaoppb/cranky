@@ -6,6 +6,7 @@ use super::api::{
 use super::api_audio::register_sys_audio;
 use super::api_format::register_sys_format;
 use super::api_notifications::register_sys_notifications;
+use super::api_systray::register_sys_systray;
 use super::bar::set_bar;
 use super::library::register_libraries;
 use crate::adapters::shared::audio::AudioOutbox;
@@ -17,6 +18,7 @@ use crate::adapters::shared::notifications::NotificationOutbox;
 use crate::adapters::shared::popup::PopupState;
 use crate::adapters::shared::process_watch::ProcessWatchOutbox;
 use crate::adapters::shared::script_time::ScriptTime;
+use crate::adapters::shared::systray_menu::MenuOutbox;
 use crate::adapters::shared::wording::ScriptWording;
 use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::SignalKind;
@@ -47,6 +49,8 @@ pub struct LuaModule {
     pub(super) mpris: MprisOutbox,
     /// The requests `sys.notifications` queued and the actor has not taken yet.
     pub(super) notifications: NotificationOutbox,
+    /// The request `sys.systray` queued and the actor has not taken yet.
+    pub(super) menu: MenuOutbox,
     /// The time `sys.format.time` writes.
     pub(super) time: ScriptTime,
     /// The wording `sys.format.remark` follows.
@@ -70,10 +74,11 @@ struct Outboxes {
     process_watch: ProcessWatchOutbox,
     mpris: MprisOutbox,
     notifications: NotificationOutbox,
+    menu: MenuOutbox,
 }
 
-/// Registers `sys.bar`, `sys.audio`, `sys.brightness`, `sys.metrics`, `sys.mpris` and
-/// `sys.notifications` on `lua`, returning what they fill.
+/// Registers `sys.bar`, `sys.audio`, `sys.brightness`, `sys.metrics`, `sys.mpris`,
+/// `sys.notifications` and `sys.systray` on `lua`, returning what they fill.
 fn register_sys_outboxes(lua: &Lua) -> Outboxes {
     let outboxes = Outboxes::default();
     let _ = register_sys_bar(lua, &outboxes.bar);
@@ -82,6 +87,7 @@ fn register_sys_outboxes(lua: &Lua) -> Outboxes {
     let _ = register_sys_metrics(lua, &outboxes.process_watch);
     let _ = register_sys_mpris(lua, &outboxes.mpris);
     let _ = register_sys_notifications(lua, &outboxes.notifications);
+    let _ = register_sys_systray(lua, &outboxes.menu);
     outboxes
 }
 
@@ -106,6 +112,13 @@ fn state_with_api(libraries: &Libraries) -> Lua {
     lua
 }
 
+/// The base bar, set as `bar` on `lua`.
+fn base_bar(lua: &Lua) -> BarView {
+    let bar = BarView::default();
+    let _ = set_bar(lua, &bar);
+    bar
+}
+
 impl LuaModule {
     /// Prepares a Lua state with the module API for `source` without running it, so script errors
     /// surface from `init`. `require` finds no cranky library.
@@ -124,8 +137,7 @@ impl LuaModule {
         let lua = state_with_api(&libraries);
         let outboxes = register_sys_outboxes(&lua);
         let (time, popups, wording) = register_sys_format_and_popup(&lua);
-        let bar = BarView::default();
-        let _ = set_bar(&lua, &bar);
+        let bar = base_bar(&lua);
         Self {
             lua: Mutex::new(lua),
             source,
@@ -137,6 +149,7 @@ impl LuaModule {
             process_watch: outboxes.process_watch,
             mpris: outboxes.mpris,
             notifications: outboxes.notifications,
+            menu: outboxes.menu,
             time,
             wording,
             popups,

@@ -61,7 +61,7 @@ fn arguments(values: &[Value]) -> Vec<Argument> {
 }
 
 /// What `value` is to the verbs; a string is not read as a number.
-fn argument(value: &Value) -> Argument {
+pub(super) fn argument(value: &Value) -> Argument {
     match value {
         Value::Nil => Argument::Nothing,
         Value::Integer(whole) => Argument::Number(i64_to_f64(*whole)),

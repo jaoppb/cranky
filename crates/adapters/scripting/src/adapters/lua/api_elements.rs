@@ -1,4 +1,5 @@
 use super::api_notifications::notifications_action;
+use super::api_systray::systray_menu_action;
 use super::bound_value::to_script_value;
 use super::convert::{LuaPanel, LuaPopup, LuaVNode, to_lua};
 use super::dsl::{
@@ -36,6 +37,7 @@ pub(super) fn create_ui_action_table(lua: &Lua) -> mlua::Result<mlua::Table> {
         "func"
     );
     action_table.set("systray", lua.create_function(systray_action)?)?;
+    action_table.set("systray_menu", lua.create_function(systray_menu_action)?)?;
     let surface = lua.create_function(bar_action)?;
     action_table.set("surface", surface.clone())?;
     action_table.set("bar", surface)?;
