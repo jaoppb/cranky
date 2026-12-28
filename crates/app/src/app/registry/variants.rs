@@ -122,6 +122,7 @@ impl ModuleRegistry {
             self.module_configs.remove(id);
             self.sites.remove(id);
             self.signal_subscriptions.remove(id);
+            self.library_records.remove(id);
         }
         ids.iter()
             .filter_map(|id| self.actor_handles.remove(id))

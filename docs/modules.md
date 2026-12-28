@@ -110,7 +110,7 @@ A Lua library returns a table of its functions; a Rhai library just defines them
 
 A Rhai library function cannot see the script's `ui`, `sys` or `config`: pass it what it needs (`fn card(ui, children)`).
 
-Editing a library reloads the modules that imported it, and no other. Import at the top of the file: a library first imported by a function that runs after `init()` is not watched for that module.
+Editing a library reloads the modules that imported it, and no other. This holds wherever the import is: at the top of the file or inside a function that runs later.
 
 `cranky lib list` shows each library in each language, where it loads from and its path (`--json` for scripts). `cranky lib eject <name>… | --all [--engine lua|rhai] [--force]` copies builtin libraries into your `lib/`. `cranky module eject` does not copy them: an ejected module keeps using the built-in library until you eject that too.
 

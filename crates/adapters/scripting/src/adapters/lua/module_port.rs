@@ -14,8 +14,8 @@ use cranky_config::domain::ModuleConfig;
 use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_module_runtime::ports::{
-    AnyModulePort, BarView, DeprecatedName, InitContext, ModuleInitError, RenderContext,
-    ScriptArgs, ScriptError,
+    AnyModulePort, BarView, DeprecatedName, InitContext, LibraryRecord, ModuleInitError,
+    RenderContext, ScriptArgs, ScriptError,
 };
 use cranky_primitives::{MonitorId, ScriptMonitorInfo};
 use cranky_render::vdom::domain::VNode;
@@ -85,7 +85,7 @@ impl AnyModulePort for LuaModule {
         &self.cached_styles
     }
 
-    fn libraries(&self) -> Vec<String> {
+    fn library_record(&self) -> LibraryRecord {
         self.libraries.asked()
     }
 

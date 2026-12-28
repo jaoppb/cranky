@@ -112,7 +112,8 @@ pub(super) struct ModuleRegistry {
         Option<tokio::sync::mpsc::UnboundedReceiver<cranky_module_runtime::ports::ModulePanic>>,
     dbus_subscriptions: Vec<cranky_dbus::domain::DBusSubscription>,
     style_to_modules: HashMap<StyleSheetName, HashSet<cranky_primitives::ModuleName>>,
-    library_to_modules: HashMap<String, HashSet<cranky_primitives::ModuleName>>,
+    /// The live record of the libraries each loaded module asks for.
+    library_records: HashMap<ModuleId, cranky_module_runtime::ports::LibraryRecord>,
     /// The signals each loaded module subscribes to, so a reload that drops one can recompute
     /// `active_signals` instead of only ever adding to it.
     signal_subscriptions: HashMap<ModuleId, Vec<cranky_events::signals::SignalKind>>,
@@ -181,7 +182,7 @@ impl ModuleRegistry {
             panic_rx: Some(panic_rx),
             dbus_subscriptions: Vec::new(),
             style_to_modules: HashMap::new(),
-            library_to_modules: HashMap::new(),
+            library_records: HashMap::new(),
             signal_subscriptions: HashMap::new(),
             active_signals: HashSet::new(),
             app_env,
@@ -212,7 +213,7 @@ impl ModuleRegistry {
         self.next_module_id = 0;
         self.dbus_subscriptions.clear();
         self.style_to_modules.clear();
-        self.library_to_modules.clear();
+        self.library_records.clear();
         self.signal_subscriptions.clear();
         self.active_signals.clear();
     }
@@ -229,9 +230,14 @@ impl ModuleRegistry {
 
     #[must_use]
     pub(crate) fn modules_using_library(&self, name: &str) -> Vec<cranky_primitives::ModuleName> {
-        self.library_to_modules
-            .get(name)
-            .map_or_default(|set| set.iter().cloned().collect())
+        let users: HashSet<cranky_primitives::ModuleName> = self
+            .library_records
+            .iter()
+            .filter(|(_, record)| record.contains(name))
+            .filter_map(|(id, _)| self.module_configs.get(id))
+            .map(|config| config.name().clone())
+            .collect();
+        users.into_iter().collect()
     }
 
     #[must_use]
@@ -270,7 +276,7 @@ impl ModuleRegistry {
         let mod_styles = module.styles();
         log_style_dependencies(config, id, mod_styles);
         self.record_style_dependencies(config.name(), mod_styles);
-        self.record_library_dependencies(config.name(), module.as_ref());
+        self.library_records.insert(id, module.library_record());
 
         self.module_configs.insert(id, config.clone());
         self.name_to_ids
@@ -369,20 +375,6 @@ impl ModuleRegistry {
         for style_name in styles {
             self.style_to_modules
                 .entry(style_name.clone())
-                .or_default()
-                .insert(name.clone());
-        }
-    }
-
-    /// Lists the module `name` among the users of each library `module` asked for.
-    fn record_library_dependencies(
-        &mut self,
-        name: &cranky_primitives::ModuleName,
-        module: &dyn AnyModulePort,
-    ) {
-        for library in module.libraries() {
-            self.library_to_modules
-                .entry(library)
                 .or_default()
                 .insert(name.clone());
         }
@@ -772,7 +764,7 @@ impl<
                 .map_or_else(BarName::main, |site| site.key.bar().clone());
             let module = self.instantiate_module(&cfg, (config, &bar))?;
             self.record_style_dependencies(cfg.name(), module.styles());
-            self.record_library_dependencies(cfg.name(), module.as_ref());
+            self.library_records.insert(id, module.library_record());
             self.record_signal_subscriptions(id, module.as_ref());
 
             let (sender, _) = self.spawn_site_actor(LoadedModule { id, module }, deps);

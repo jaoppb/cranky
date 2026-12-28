@@ -2,7 +2,9 @@
 use crate::adapters::{LuaEngineAdapter, RhaiEngineAdapter};
 use crate::ports::{LibrarySourcePort, ModuleError, ScriptEnginePort};
 use cranky_config::domain::{Config, ModuleConfig};
-use cranky_module_runtime::ports::{AnyModulePort, DeprecatedName, ModuleInitError};
+use cranky_module_runtime::ports::{
+    AnyModulePort, BarView, DeprecatedName, ModuleInitError, RenderContext,
+};
 use cranky_module_runtime::test_support::ModulePortExt;
 use cranky_primitives::{ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::VNodeKind;
@@ -78,7 +80,7 @@ fn test_a_script_uses_the_functions_of_a_library_on_every_render_in_both_engines
         let module = started(engine.as_ref(), script).unwrap();
         assert_eq!(shown(module.as_ref()), "hello bar");
         assert_eq!(shown(module.as_ref()), "hello bar");
-        assert_eq!(module.libraries(), ["greet"]);
+        assert_eq!(module.library_record().names(), ["greet"]);
     }
 }
 
@@ -104,7 +106,7 @@ fn hello(who) { word::text() + " " + who }"#,
     for (engine, script) in engines(&files, LUA_GREET, RHAI_GREET) {
         let module = started(engine.as_ref(), script).unwrap();
         assert_eq!(shown(module.as_ref()), "hi bar");
-        assert_eq!(module.libraries(), ["greet", "word"]);
+        assert_eq!(module.library_record().names(), ["greet", "word"]);
     }
 }
 
@@ -130,7 +132,7 @@ fn test_a_missing_library_is_still_recorded_so_that_creating_it_reloads_the_modu
             .is_err()
     );
 
-    assert_eq!(module.libraries(), ["greet"]);
+    assert_eq!(module.library_record().names(), ["greet"]);
 }
 
 #[test]
@@ -172,7 +174,58 @@ fn test_default_engines_load_a_script_without_imports() {
     for (engine, script) in engines {
         let module = started(engine.as_ref(), script).unwrap();
         assert_eq!(shown(module.as_ref()), "plain");
-        assert_eq!(module.libraries(), Vec::<String>::new());
+        assert_eq!(module.library_record().names(), Vec::<String>::new());
+    }
+}
+
+const LUA_LATE: &str = r#"
+function render(monitor)
+    local greet = require("greet")
+    return ui.text({ text = greet.hello("bar") })
+end
+"#;
+
+const RHAI_LATE: &str = r#"
+fn render(monitor) {
+    import "greet" as greet;
+    ui.text(#{ text: greet::hello("bar") })
+}
+"#;
+
+#[test]
+fn a_library_first_imported_after_init_joins_the_record_already_held_in_both_engines() {
+    let files = [
+        (
+            ("greet", "lua"),
+            r#"return { hello = function(who) return "hello " .. who end }"#,
+        ),
+        (("greet", "rhai"), r#"fn hello(who) { "hello " + who }"#),
+    ];
+    for (engine, script) in engines(&files, LUA_LATE, RHAI_LATE) {
+        let module = started(engine.as_ref(), script).unwrap();
+        let record = module.library_record();
+        assert_eq!(record.names(), Vec::<String>::new());
+
+        assert_eq!(shown(module.as_ref()), "hello bar");
+
+        assert_eq!(record.names(), ["greet"]);
+    }
+}
+
+#[test]
+fn a_late_import_that_fails_is_still_recorded_in_both_engines() {
+    let broken = [(("greet", "lua"), "return {"), (("greet", "rhai"), "fn (")];
+    for files in [&[][..], &broken[..]] {
+        for (engine, script) in engines(files, LUA_LATE, RHAI_LATE) {
+            let module = started(engine.as_ref(), script).unwrap();
+            let record = module.library_record();
+
+            let monitor = MonitorId::new("DP-1");
+            let rendered = module.try_render(&RenderContext::new(&monitor, &BarView::default()));
+
+            assert!(rendered.is_err());
+            assert_eq!(record.names(), ["greet"]);
+        }
     }
 }
 
