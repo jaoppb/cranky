@@ -1,11 +1,15 @@
-// Sync the tokens of base.css into the variables and the focus-ring paint style.
-// Run with `use_figma`, with __TOKENS__ replaced by the output of tokens.py and
-// __MODE__ by "plan" (report, write nothing) or "apply".
-// It writes only what it tagged; everything else is reported and left.
-const TOKENS = __TOKENS__;
+// Sync the tokens of the themes' sheets into the variables and the focus-ring paint style.
+// Run with `use_figma`, with __SHEETS__ replaced by a list of [mode name, output of
+// tokens.py for the sheet of that mode] pairs, the default theme first, and __MODE__
+// by "plan" (report, write nothing) or "apply".
+// It writes only what it tagged, and figma/focus-ring-end; everything else is reported
+// and left. A mode without a sheet keeps its values.
+const SHEETS = __SHEETS__;
 const APPLY = "__MODE__" === "apply";
 const PREFIX = "cranky-sync:";
 const COLLECTION = "base.css";
+// Untagged: the second stop of the focus-ring style, which differs by mode.
+const RING_END = "figma/focus-ring-end";
 
 const report = { created: [], updated: [], deleted: [], left: [], mismatched: [] };
 const short = (token) => token.slice(2);
@@ -21,6 +25,9 @@ const same = (type, held, value) => {
   const want = rgb(value);
   return held && "r" in held && ["r", "g", "b"].every((c) => close(held[c], want[c])) && close(held.a ?? 1, 1);
 };
+const literal = (type, value) => (type === "COLOR" ? rgb(value) : value);
+// Every token of every sheet, as the first sheet that has it declares it.
+const TOKENS = Object.assign({}, ...SHEETS.map(([, tokens]) => tokens).reverse());
 const scopes = (token, type) => {
   if (type === "COLOR") return ["ALL_FILLS", "STROKE_COLOR"];
   if (type === "STRING") return ["FONT_FAMILY"];
@@ -34,9 +41,22 @@ const scopes = (token, type) => {
 let collection = (await figma.variables.getLocalVariableCollectionsAsync()).find((c) => c.name === COLLECTION);
 if (!collection && APPLY) {
   collection = figma.variables.createVariableCollection(COLLECTION);
-  collection.renameMode(collection.modes[0].modeId, "Value");
+  collection.renameMode(collection.modes[0].modeId, SHEETS[0][0]);
 }
-const mode = collection && collection.modes[0].modeId;
+// The first mode is the default theme: a sheet list that disagrees would overwrite another theme.
+if (collection && collection.modes[0].name !== SHEETS[0][0]) {
+  throw new Error(`the first mode is "${collection.modes[0].name}", the first sheet is for "${SHEETS[0][0]}"`);
+}
+const themes = [];
+for (const [name, tokens] of SHEETS) {
+  let id = collection && collection.modes.find((m) => m.name === name)?.modeId;
+  const added = !id;
+  if (added) {
+    report.created.push(`mode ${name}`);
+    if (APPLY) id = collection.addMode(name);
+  }
+  themes.push({ name, tokens, id, added });
+}
 const held = collection
   ? (await figma.variables.getLocalVariablesAsync()).filter((v) => v.variableCollectionId === collection.id)
   : [];
@@ -64,24 +84,50 @@ for (const [token, spec] of Object.entries(TOKENS)) {
     variable.description = PREFIX + token;
     variable.scopes = scopes(token, spec.type);
     variable.setVariableCodeSyntax("WEB", `var(${token})`);
-    variable.setValueForMode(mode, spec.type === "COLOR" ? rgb(spec.value) : spec.value);
+    // Every mode gets a value, the default theme's where it has no sheet of its own.
+    for (const { modeId } of collection.modes) variable.setValueForMode(modeId, literal(spec.type, spec.value));
+    for (const theme of themes) {
+      const own = theme.tokens[token];
+      if (own && own.type === spec.type) variable.setValueForMode(theme.id, literal(own.type, own.value));
+    }
     originals[token] = variable;
   } else if (variable.resolvedType !== spec.type) {
-    report.mismatched.push(`${token}: is ${variable.resolvedType}, base.css says ${spec.type}`);
-  } else if (!same(spec.type, variable.valuesByMode[mode], spec.value)) {
-    report.updated.push(token);
-    if (APPLY) variable.setValueForMode(mode, spec.type === "COLOR" ? rgb(spec.value) : spec.value);
+    report.mismatched.push(`${token}: is ${variable.resolvedType}, the sheet says ${spec.type}`);
+  } else {
+    for (const theme of themes) {
+      const own = theme.tokens[token];
+      if (!own) continue;
+      if (own.type !== spec.type) {
+        report.mismatched.push(`${token}: is ${own.type} in the sheet of ${theme.name}, ${spec.type} elsewhere`);
+      } else if (theme.added || !same(own.type, variable.valuesByMode[theme.id], own.value)) {
+        report.updated.push(`${token} (${theme.name})`);
+        if (APPLY) variable.setValueForMode(theme.id, literal(own.type, own.value));
+      }
+    }
   }
 }
 
 // Gradients cannot be variables: each is a paint style with stops bound to the colour variables.
+// A style has no modes, so the focus ring's second stop is bound to RING_END, which has them.
 const styles = await figma.getLocalPaintStylesAsync();
+const ringEnd = held.find((v) => v.name === RING_END);
 for (const [token, spec] of Object.entries(TOKENS)) {
   if (spec.type !== "GRADIENT") continue;
   if (spec.angle !== 45) throw new Error(`${token}: only 45deg is mapped, got ${spec.angle}deg`);
+  const end = token === "--focus-ring" ? ringEnd : undefined;
+  if (end) {
+    for (const theme of themes) {
+      const own = theme.tokens[token];
+      const target = own && originals[own.stops[1]];
+      if (!target || end.valuesByMode[theme.id]?.id === target.id) continue;
+      report.updated.push(`${RING_END} (${theme.name})`);
+      if (APPLY) end.setValueForMode(theme.id, { type: "VARIABLE_ALIAS", id: target.id });
+    }
+  }
+  const bindings = spec.stops.map((stop, position) => (position === 1 && end ? end : originals[stop]));
   let style = styles.find((s) => tagOf(s) === token && s.name === short(token));
   const bound = style && style.paints[0] && style.paints[0].gradientStops;
-  const current = bound && spec.stops.every((stop, i) => bound[i]?.boundVariables?.color?.id === originals[stop]?.id);
+  const current = bound && bindings.every((v, i) => v && bound[i]?.boundVariables?.color?.id === v.id);
   if (current) continue;
   if (!style && styles.some((s) => s.name === short(token))) {
     report.mismatched.push(`${token}: an untagged style holds its name`);
@@ -100,7 +146,7 @@ for (const [token, spec] of Object.entries(TOKENS)) {
     gradientStops: spec.stops.map((stop, position) => ({
       position,
       color: { ...rgb(TOKENS[stop].value), a: 1 },
-      boundVariables: { color: { type: "VARIABLE_ALIAS", id: originals[stop].id } },
+      boundVariables: { color: { type: "VARIABLE_ALIAS", id: bindings[position].id } },
     })),
   }];
 }
@@ -151,12 +197,15 @@ if (gone.length || goneStyles.length) {
   }
 }
 
-// Read the values back against base.css.
+// Read the values back against the sheets.
 if (APPLY) {
-  for (const [token, spec] of Object.entries(TOKENS)) {
-    if (spec.type === "GRADIENT" || !originals[token]) continue;
-    const value = (await figma.variables.getVariableByIdAsync(originals[token].id)).valuesByMode[mode];
-    if (!same(spec.type, value, spec.value)) report.mismatched.push(`${token}: read back differs`);
+  for (const theme of themes) {
+    for (const [token, spec] of Object.entries(theme.tokens)) {
+      if (spec.type === "GRADIENT" || !originals[token]) continue;
+      const value = (await figma.variables.getVariableByIdAsync(originals[token].id)).valuesByMode[theme.id];
+      if (!same(spec.type, value, spec.value)) report.mismatched.push(`${token} (${theme.name}): read back differs`);
+    }
   }
 }
-return { mode: APPLY ? "apply" : "plan", tokens: Object.keys(TOKENS).length, ...report };
+const kept = collection ? collection.modes.filter((m) => !themes.some((t) => t.name === m.name)).map((m) => m.name) : [];
+return { mode: APPLY ? "apply" : "plan", tokens: Object.keys(TOKENS).length, kept, ...report };
