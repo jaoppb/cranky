@@ -41,6 +41,8 @@ pub struct ConfigDto {
     #[serde(default)]
     notifications: domain::NotificationsConfig,
     #[serde(default)]
+    mpris: domain::MprisConfig,
+    #[serde(default)]
     animation: HashMap<String, serde_json::Value>,
 }
 
@@ -65,21 +67,18 @@ impl ConfigDto {
         if !late.is_empty() {
             return Err(late);
         }
-        let modules = self.modules.into_domain();
-        let rendering = self.rendering.into_domain();
-        let tooltip = self.tooltip.into_domain();
-
         Ok(domain::Config::default()
             .with_bars(bars)
-            .with_modules(modules)
-            .with_rendering(rendering)
+            .with_modules(self.modules.into_domain())
+            .with_rendering(self.rendering.into_domain())
             .with_resolution(self.resolution)
             .with_metrics(self.metrics)
-            .with_tooltip(tooltip)
+            .with_tooltip(self.tooltip.into_domain())
             .with_popup(popup)
             .with_stats(self.stats)
             .with_wording(self.wording)
-            .with_notifications(self.notifications))
+            .with_notifications(self.notifications)
+            .with_mpris(self.mpris))
     }
 }
 

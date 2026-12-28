@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use tokio::sync::watch;
 use tokio_stream::StreamExt;
 use tracing::warn;
 
@@ -8,14 +7,16 @@ use cranky_dbus::domain::{
 };
 use cranky_dbus::ports::{DbusConnectionError, DbusConnectionPort};
 use cranky_events::state::mpris::{
-    Ability, ArtUrl, MprisNumber, MprisState, PlaybackStatus, PlayerName, PlayerState, TrackArtist,
-    TrackId, TrackName,
+    Ability, ArtUrl, MprisNumber, PlaybackStatus, PlayerName, PlayerState, TrackArtist, TrackId,
+    TrackName,
 };
 use cranky_primitives::numeric::i64_to_f64;
 
+use super::publisher::{Publisher, Update};
+
 pub(super) async fn add_player(
     conn: &Arc<dyn DbusConnectionPort>,
-    mpris_tx: &watch::Sender<MprisState>,
+    publisher: &Publisher,
     dest: Destination,
 ) {
     let object = BusObject::new(BusType::Session, dest, Path::new("/org/mpris/MediaPlayer2"));
@@ -29,9 +30,9 @@ pub(super) async fn add_player(
 
     update_state_from_props(&mut state, &props);
 
-    spawn_property_listener(conn.clone(), mpris_tx.clone(), object);
+    spawn_property_listener(conn.clone(), publisher.clone(), object);
 
-    publish_player(mpris_tx, &player_name, state);
+    publish_player(publisher, &player_name, state);
 }
 
 /// Reads every property of `object`'s player interface, logging and giving up when the
@@ -57,20 +58,13 @@ fn log_read_failed(dest: &Destination, error: &DbusConnectionError) {
     warn!("Failed to read MPRIS properties for {dest:?}: {error}");
 }
 
-/// Adds `state` under `player_name` to the published MPRIS state, making it the active
-/// player when none is, and publishes the result.
-fn publish_player(
-    mpris_tx: &watch::Sender<MprisState>,
-    player_name: &PlayerName,
-    state: PlayerState,
-) {
-    let mut mpris_state = mpris_tx.borrow().clone();
-    mpris_state.insert_player(player_name.as_str().to_string(), state);
-    if mpris_state.active_player().is_none() {
-        mpris_state.set_active_player(Some(player_name.clone()));
-    }
+/// Adds `state` under `player_name` to the published MPRIS state.
+fn publish_player(publisher: &Publisher, player_name: &PlayerName, state: PlayerState) {
     log_player_found(player_name.as_str());
-    let _ = mpris_tx.send(mpris_state);
+    publisher.update(|mpris_state| {
+        mpris_state.insert_player(player_name.as_str().to_string(), state);
+        Update::Changed
+    });
 }
 
 /// Logs that the player `name_str` was found.
@@ -82,7 +76,7 @@ fn log_player_found(name_str: &str) {
 
 fn spawn_property_listener(
     conn: Arc<dyn DbusConnectionPort>,
-    tx: watch::Sender<MprisState>,
+    publisher: Publisher,
     object: BusObject,
 ) {
     tokio::spawn(async move {
@@ -93,30 +87,34 @@ fn spawn_property_listener(
         let mut player_changes = stream
             .filter(|(changed_iface, _)| changed_iface.as_str() == "org.mpris.MediaPlayer2.Player");
         while let Some((_, changed_props)) = player_changes.next().await {
-            apply_player_change(&tx, dest, &changed_props);
+            apply_player_change(&publisher, dest, &changed_props);
         }
     });
 }
 
 /// Applies a change of the player interface at `dest` to its published player and publishes
 /// the result; a player no longer published is left out.
-fn apply_player_change(
-    tx: &watch::Sender<MprisState>,
-    dest: &Destination,
-    changed_props: &PropertiesMap,
-) {
-    let mut mpris_state = tx.borrow().clone();
+fn apply_player_change(publisher: &Publisher, dest: &Destination, changed_props: &PropertiesMap) {
     let p_name = dest
         .as_str()
         .strip_prefix("org.mpris.MediaPlayer2.")
         .unwrap_or(dest.as_str());
-    let Some(mut player) = mpris_state.players().get(p_name).cloned() else {
-        return;
-    };
-    tracing::debug!("MPRIS properties changed for player: {p_name}");
-    update_state_from_props(&mut player, changed_props);
-    mpris_state.insert_player(p_name.to_string(), player);
-    let _ = tx.send(mpris_state);
+    publisher.update(|mpris_state| {
+        let Some(mut player) = mpris_state.players().get(p_name).cloned() else {
+            return Update::Unchanged;
+        };
+        log_player_changed(p_name);
+        update_state_from_props(&mut player, changed_props);
+        mpris_state.insert_player(p_name.to_string(), player);
+        Update::Changed
+    });
+}
+
+/// Logs that the properties of the player `name` changed.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_player_changed(name: &str) {
+    tracing::debug!("MPRIS properties changed for player: {name}");
 }
 
 pub(super) fn update_state_from_props(state: &mut PlayerState, props: &PropertiesMap) {

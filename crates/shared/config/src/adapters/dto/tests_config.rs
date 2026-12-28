@@ -235,3 +235,18 @@ fn config_dto_rejects_an_unknown_resolution_value() {
     assert!(parse_config("[resolution]\norder = \"sideways\"\n").is_err());
     assert!(parse_config("[resolution]\nprefer_engine = \"python\"\n").is_err());
 }
+
+#[test]
+fn config_dto_carries_the_mpris_table_into_the_domain() {
+    let config = parse_config("[mpris]\non_pause = \"keep\"\npreferred = [\"spotify\"]").unwrap();
+    assert_eq!(
+        config.mpris().on_pause(),
+        crate::domain::PauseBehaviour::Keep
+    );
+    assert_eq!(config.mpris().preferred(), ["spotify"]);
+}
+
+#[test]
+fn a_wrong_mpris_value_fails_the_configuration() {
+    assert!(parse_config("[mpris]\npriority = \"newest\"").is_err());
+}

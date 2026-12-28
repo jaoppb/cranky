@@ -1,5 +1,5 @@
 //! Watches the session bus for MPRIS players appearing and leaving, keeping the hub's MPRIS
-//! state and active player up to date.
+//! state up to date.
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
@@ -9,11 +9,11 @@ use tokio_stream::StreamExt;
 use cranky_dbus::domain::{BusType, NameChangedStream, NameOwnerChanged};
 use cranky_dbus::ports::{DbusConnectionError, DbusConnectionPort};
 use cranky_events::signals::SignalHub;
-use cranky_events::state::mpris::{MprisState, PlayerName};
 use cranky_primitives::ModuleId;
 
 use super::player::add_player;
 use super::position::{Schedule, follow_position_demand};
+use super::publisher::{Publisher, Update};
 
 /// How often the positions of the players are read while a module asks for them.
 const POSITION_EVERY: Duration = Duration::from_secs(1);
@@ -21,7 +21,7 @@ const POSITION_EVERY: Duration = Duration::from_secs(1);
 /// Watches the session bus for MPRIS players and keeps the hub's MPRIS state current.
 pub struct ZbusMprisAdapter {
     conn: Arc<dyn DbusConnectionPort>,
-    mpris_tx: watch::Sender<MprisState>,
+    publisher: Publisher,
     position_watchers: watch::Receiver<HashSet<ModuleId>>,
 }
 
@@ -29,7 +29,7 @@ impl std::fmt::Debug for ZbusMprisAdapter {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("ZbusMprisAdapter")
-            .field("mpris_tx", &self.mpris_tx)
+            .field("publisher", &self.publisher)
             .finish_non_exhaustive()
     }
 }
@@ -40,7 +40,7 @@ impl ZbusMprisAdapter {
     pub fn new(conn: Arc<dyn DbusConnectionPort>, hub: &SignalHub) -> Self {
         Self {
             conn,
-            mpris_tx: hub.mpris_tx(),
+            publisher: Publisher::new(hub.mpris_tx(), hub.config_rx()),
             position_watchers: hub.position_watchers_rx(),
         }
     }
@@ -53,6 +53,7 @@ impl ZbusMprisAdapter {
     pub async fn start_watching(&self) -> Result<(), DbusConnectionError> {
         log_watcher_starting();
         self.spawn_position_poll(POSITION_EVERY);
+        tokio::spawn(self.publisher.clone().follow_config());
         self.load_initial_players().await?;
         self.watch_name_changes().await?;
         Ok(())
@@ -62,7 +63,7 @@ impl ZbusMprisAdapter {
     pub(super) fn spawn_position_poll(&self, every: Duration) {
         tokio::spawn(follow_position_demand(
             self.conn.clone(),
-            self.mpris_tx.clone(),
+            self.publisher.tx().clone(),
             Schedule::new(self.position_watchers.clone(), every),
         ));
     }
@@ -73,17 +74,17 @@ impl ZbusMprisAdapter {
             .into_iter()
             .filter(|name| name.as_str().starts_with("org.mpris.MediaPlayer2."));
         for name in players {
-            add_player(&self.conn, &self.mpris_tx, name).await;
+            add_player(&self.conn, &self.publisher, name).await;
         }
         Ok(())
     }
 
     async fn watch_name_changes(&self) -> Result<(), DbusConnectionError> {
         let stream = self.conn.subscribe_name_changes(BusType::Session).await?;
-        let tx = self.mpris_tx.clone();
+        let publisher = self.publisher.clone();
         let conn = self.conn.clone();
 
-        tokio::spawn(follow_name_changes(stream, conn, tx));
+        tokio::spawn(follow_name_changes(stream, conn, publisher));
 
         Ok(())
     }
@@ -100,10 +101,10 @@ fn log_watcher_starting() {
 async fn follow_name_changes(
     mut stream: NameChangedStream,
     conn: Arc<dyn DbusConnectionPort>,
-    tx: watch::Sender<MprisState>,
+    publisher: Publisher,
 ) {
     while let Some(event) = stream.next().await {
-        apply_name_change(&conn, &tx, event).await;
+        apply_name_change(&conn, &publisher, event).await;
     }
 }
 
@@ -111,7 +112,7 @@ async fn follow_name_changes(
 /// leaving; other names, and owner changes, are ignored.
 async fn apply_name_change(
     conn: &Arc<dyn DbusConnectionPort>,
-    tx: &watch::Sender<MprisState>,
+    publisher: &Publisher,
     event: NameOwnerChanged,
 ) {
     let name = event.name().as_str();
@@ -124,25 +125,19 @@ async fn apply_name_change(
         .to_string();
 
     if event.is_new() {
-        add_player(conn, tx, event.name().clone()).await;
+        add_player(conn, publisher, event.name().clone()).await;
     } else if event.is_gone() {
-        remove_player(tx, &player_name);
+        remove_player(publisher, &player_name);
     }
 }
 
-/// Removes `player_name` from the published state, handing the active role to a remaining
-/// player when it held it, and publishes the result.
-fn remove_player(tx: &watch::Sender<MprisState>, player_name: &str) {
+/// Removes `player_name` from the published state.
+fn remove_player(publisher: &Publisher, player_name: &str) {
     log_player_gone(player_name);
-    let mut mpris_state = tx.borrow().clone();
-    mpris_state.remove_player(player_name);
-    if let Some(active) = mpris_state.active_player()
-        && active.as_str() == player_name
-    {
-        let next = mpris_state.players().keys().next().map(PlayerName::new);
-        mpris_state.set_active_player(next);
-    }
-    let _ = tx.send(mpris_state);
+    publisher.update(|state| {
+        state.remove_player(player_name);
+        Update::Changed
+    });
 }
 
 /// Logs that the player `player_name` left the bus.

@@ -6,6 +6,14 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+### Added
+
+- The `[mpris]` table of `config.toml` chooses the active media player: `priority`, `on_pause`, `preferred` and `preferred_mode`. See "The active media player" in [`docs/bars.md`](docs/bars.md) (#547).
+
+### Changed
+
+- With no player picked, the active media player is now a playing one before a paused one before a stopped one, instead of the first one found, and it moves when the playing player changes. `signals.mpris.active_player` and the built-in media modules follow. `priority = "discovery"` in `[mpris]` keeps the first one found (#547).
+
 ## [0.24.0] - 2026-12-28
 
 ### Added

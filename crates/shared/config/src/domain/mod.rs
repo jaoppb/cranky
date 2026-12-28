@@ -15,6 +15,7 @@ pub mod metrics;
 #[cfg(test)]
 mod metrics_tests;
 pub mod module;
+pub mod mpris;
 pub mod notifications;
 pub mod placement;
 pub mod resolution;
@@ -40,6 +41,7 @@ pub use easing::*;
 pub use margin::*;
 pub use metrics::*;
 pub use module::*;
+pub use mpris::*;
 pub use notifications::*;
 pub use placement::*;
 pub use resolution::*;

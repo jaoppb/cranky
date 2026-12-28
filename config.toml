@@ -163,6 +163,14 @@ interval_secs = 60
 enabled = true
 # timeout_ms = 5000
 
+# Which media player is the active one while you have picked none with the arrows
+# (docs/bars.md, "The active media player"). These are the defaults.
+# [mpris]
+# priority = "status"        # or "discovery": ignore what the players are doing
+# on_pause = "switch"        # or "keep": a paused player stays until it stops
+# preferred = []             # player names, the most preferred first, such as ["spotify"]
+# preferred_mode = "ties"    # or "always": a preferred player beats the status
+
 [metrics]
 # How often the sampler reads the system, in milliseconds.
 update_interval_ms = 1000

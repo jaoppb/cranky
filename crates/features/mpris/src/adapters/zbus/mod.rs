@@ -4,6 +4,7 @@ pub mod control;
 mod control_plan;
 mod player;
 mod position;
+mod publisher;
 pub mod watcher;
 
 pub use watcher::ZbusMprisAdapter;

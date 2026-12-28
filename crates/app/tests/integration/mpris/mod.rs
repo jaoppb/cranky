@@ -1,18 +1,24 @@
-//! The MPRIS control (`crates/features/mpris/`) against a fake player on the private bus.
+//! The MPRIS adapter (`crates/features/mpris/`) against fake players on the private bus: the
+//! controls, and which player is the active one.
 
 use crate::cases::{Case, case};
 use crate::support::{Context, Outcome, ensure_eq, within};
+use cranky_config::domain::Config;
 use cranky_dbus::adapters::connection::ZbusConnectionAdapter;
+use cranky_events::signals::SignalHub;
 use cranky_events::state::mpris::{
     Ability, MprisCommand, MprisControl, MprisNumber, PlayerName, PlayerState, TrackId,
 };
+use cranky_mpris::adapters::zbus::ZbusMprisAdapter;
 use cranky_mpris::adapters::zbus::control::send;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 pub(crate) fn cases() -> Vec<Case> {
     vec![
         case!(mpris::play_pause_reaches_the_player),
         case!(mpris::seek_and_volume_reach_the_player),
+        case!(mpris::the_playing_player_is_the_active_one),
     ]
 }
 
@@ -142,4 +148,83 @@ async fn seek_and_volume_reach_the_player() -> Outcome {
         "Volume 0.25".to_string(),
     ];
     ensure_eq("what the player got", &received(&log), &expected)
+}
+
+/// A media player that only says what it is doing.
+struct StatusPlayer {
+    status: &'static str,
+}
+
+#[zbus::interface(name = "org.mpris.MediaPlayer2.Player")]
+impl StatusPlayer {
+    #[zbus(property)]
+    fn playback_status(&self) -> String {
+        self.status.to_string()
+    }
+}
+
+/// Serves a player in `status` on a connection of its own, as `name`.
+async fn serve_status(name: &str, status: &'static str) -> Outcome<zbus::Connection> {
+    zbus::connection::Builder::session()
+        .name(format!("org.mpris.MediaPlayer2.{name}"))
+        .serve_at("/org/mpris/MediaPlayer2", StatusPlayer { status })
+        .build()
+        .await
+        .context("mpris: serve a player with a status")
+}
+
+/// Has `service` report `status` from now on.
+async fn report(service: &zbus::Connection, status: &'static str) -> Outcome {
+    let player = service
+        .object_server()
+        .interface::<_, StatusPlayer>("/org/mpris/MediaPlayer2")
+        .await
+        .context("mpris: find the served player")?;
+    let mut served = player.get_mut().await;
+    served.status = status;
+    served
+        .playback_status_changed(player.signal_emitter())
+        .await
+        .context("mpris: announce the status")
+}
+
+/// Waits until `name` is the active player of `hub`.
+async fn becomes_active(hub: &SignalHub, name: &str) -> Outcome {
+    let mut state = hub.mpris_rx();
+    let wanted = Some(PlayerName::new(name));
+    let active = state.wait_for(|state| state.active_player() == wanted.as_ref());
+    within(&format!("{name} becoming active"), active)
+        .await?
+        .map(drop)
+        .context("the MPRIS channel closed")
+}
+
+async fn the_playing_player_is_the_active_one() -> Outcome {
+    let idle = serve_status("crankyidle", "Stopped").await?;
+    let busy = serve_status("crankybusy", "Playing").await?;
+    let hub = SignalHub::new(Config::default());
+    let connection = Arc::new(ZbusConnectionAdapter::new().connect().await);
+    let adapter = ZbusMprisAdapter::new(connection, &hub);
+    within("the watcher", adapter.start_watching())
+        .await?
+        .context("start the watcher")?;
+    becomes_active(&hub, "crankybusy").await?;
+
+    within(
+        "the change of status moving the active player",
+        swap(&hub, &idle, &busy),
+    )
+    .await?
+}
+
+/// Has `idle` start playing and `busy` pause until the hub makes `crankyidle` active, saying so
+/// again each time: the adapter may still be subscribing to their changes.
+async fn swap(hub: &SignalHub, idle: &zbus::Connection, busy: &zbus::Connection) -> Outcome {
+    let wanted = Some(PlayerName::new("crankyidle"));
+    while hub.mpris_rx().borrow().active_player() != wanted.as_ref() {
+        report(idle, "Playing").await?;
+        report(busy, "Paused").await?;
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    Ok(())
 }

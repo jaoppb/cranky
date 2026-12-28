@@ -284,6 +284,21 @@ fn test_removing_the_selected_player_falls_back_to_a_defined_player_lua_and_rhai
     }
 }
 
+/// A picked player that leaves the bus and comes back is shown again, over the active one.
+#[test]
+fn test_a_returning_player_is_picked_again_lua_and_rhai() {
+    let top = top_bar();
+    for engine in ["lua", "rhai"] {
+        let hub = hub_with_players(&["a", "b"], Some("a"));
+        let mut module = mpris_over(engine, &top, &hub);
+        cycle_on(module.as_mut(), "cycle_next", "DP-1");
+        let gone = player_after_refresh(module.as_mut(), &top, (&["a"], Some("a")));
+        assert_eq!(gone, "org.a", "{engine}");
+        let back = player_after_refresh(module.as_mut(), &top, (&["a", "b"], Some("a")));
+        assert_eq!(back, "org.b", "{engine}");
+    }
+}
+
 /// Cycling on one monitor leaves the player shown on another unchanged.
 #[test]
 fn test_cycling_on_one_monitor_leaves_the_other_monitor_unchanged_lua_and_rhai() {
@@ -625,6 +640,20 @@ fn test_the_popup_follows_a_cycle_lua_and_rhai() {
         let mut module = mpris_over(engine, &top, &hub);
         click_function(module.as_mut(), "toggle_popup", "DP-1");
         click_function(module.as_mut(), "cycle_next", "DP-1");
+        let open = popup_player(module.as_ref(), &top, "DP-1");
+        assert_eq!(open.as_deref(), Some("org.b"), "{engine}");
+    }
+}
+
+/// An open popup moves with the active player while its monitor has picked none.
+#[test]
+fn test_the_popup_follows_the_active_player_lua_and_rhai() {
+    let top = top_bar();
+    for engine in ["lua", "rhai"] {
+        let hub = hub_with_players(&["a", "b"], Some("a"));
+        let mut module = mpris_over(engine, &top, &hub);
+        click_function(module.as_mut(), "toggle_popup", "DP-1");
+        player_after_refresh(module.as_mut(), &top, (&["a", "b"], Some("b")));
         let open = popup_player(module.as_ref(), &top, "DP-1");
         assert_eq!(open.as_deref(), Some("org.b"), "{engine}");
     }
