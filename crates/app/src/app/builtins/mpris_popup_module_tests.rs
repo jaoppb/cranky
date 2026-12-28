@@ -12,6 +12,7 @@ use cranky_events::state::mpris::{
 };
 use cranky_images::domain::source::ImageSrc;
 use cranky_module_runtime::ports::{AnyModulePort, ScriptArgs, ScriptCtx};
+use cranky_mpris::adapters::zbus::MprisRequests;
 use cranky_primitives::{DynamicValue, FunctionName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::{NodeTag, UiAction, VNode, VNodeKind};
 use std::collections::HashMap;
@@ -472,5 +473,33 @@ fn a_volume_the_player_cannot_set_reads_off() {
         let module = popup_with(engine, Some(player.clone()));
         let shown = texts(&rows(module.as_ref())[2]);
         assert_eq!(shown, ["-", "+", "off"], "{engine}");
+    }
+}
+
+/// The popup shows the time and volume asked for as soon as they are published.
+#[test]
+fn a_requested_position_and_volume_show_before_the_player_reports_them() {
+    for engine in ENGINES {
+        let env = get_test_env();
+        let options = ModuleOptions::new(HashMap::from([(
+            "player".to_string(),
+            DynamicValue::from(PLAYER),
+        )]));
+        let mut module = init_builtin(&env, ("mpris_popup", engine), options);
+        let hub = SignalHub::new(Config::default());
+        let players = HashMap::from([(PLAYER.to_string(), able_player())]);
+        hub.mpris_tx().send(MprisState::new(None, players)).unwrap();
+        cranky_test_utils::block_on(async {
+            let requests = MprisRequests::new(hub.mpris_tx());
+            let seek = control(MprisCommand::Seek(number(25.0)));
+            let louder = control(MprisCommand::SetVolume(number(0.6)));
+            assert!(requests.publish(&seek).is_some());
+            assert!(requests.publish(&louder).is_some());
+        });
+        let signals = module.subscriptions().to_vec();
+        module.refresh(&hub, &signals);
+        let rows = rows(module.as_ref());
+        assert_eq!(texts(&rows[1])[1], "1:40", "{engine}");
+        assert_eq!(texts(&rows[2]).last().unwrap(), "60", "{engine}");
     }
 }

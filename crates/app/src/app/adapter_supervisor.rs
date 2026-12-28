@@ -4,6 +4,7 @@ use cranky_env::domain::AppEnvironment;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_events::state::audio::AudioState;
 use cranky_metrics::adapters::{DiskMonitor, SysinfoAdapter};
+use cranky_mpris::adapters::zbus::MprisRequests;
 use cranky_workspaces::adapters::hyprland::HyprlandAdapter;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -25,6 +26,8 @@ pub(super) struct AdapterSupervisor {
     /// supervisor is built, which at boot is the initial configuration.
     metrics_config: MetricsConfig,
     dbus_conn: Arc<dyn DbusConnectionPort>,
+    /// What controls asked of the media players, shared with the MPRIS watcher.
+    mpris_requests: MprisRequests,
     started: HashSet<SignalKind>,
     /// The disk readings and queries, kept across sampler restarts.
     disks: DiskMonitor,
@@ -44,6 +47,7 @@ impl AdapterSupervisor {
     ) -> Self {
         let metrics_config = hub.config_rx().borrow().metrics().clone();
         Self {
+            mpris_requests: MprisRequests::new(hub.mpris_tx()),
             hub,
             app_env,
             metrics_config,
@@ -63,6 +67,11 @@ impl AdapterSupervisor {
     /// The shared session and system bus connection the D-Bus adapters and controls use.
     pub(crate) const fn dbus_conn(&self) -> &Arc<dyn DbusConnectionPort> {
         &self.dbus_conn
+    }
+
+    /// The requests a media control publishes to before it is sent.
+    pub(crate) const fn mpris_requests(&self) -> &MprisRequests {
+        &self.mpris_requests
     }
 
     /// Marks `kind` as already running at boot, so a later `ensure` for the
@@ -103,7 +112,8 @@ impl AdapterSupervisor {
     /// Starts the MPRIS watcher on the shared bus, logging a watcher that cannot start.
     async fn start_mpris(&self) {
         let adapter =
-            cranky_mpris::adapters::zbus::ZbusMprisAdapter::new(self.dbus_conn.clone(), &self.hub);
+            cranky_mpris::adapters::zbus::ZbusMprisAdapter::new(self.dbus_conn.clone(), &self.hub)
+                .with_requests(self.mpris_requests.clone());
         if let Err(error) = adapter.start_watching().await {
             log_mpris_start_failed(&error);
         }

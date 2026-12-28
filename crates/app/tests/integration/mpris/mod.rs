@@ -5,12 +5,13 @@ use crate::cases::{Case, case};
 use crate::support::{Context, Outcome, ensure_eq, within};
 use cranky_config::domain::Config;
 use cranky_dbus::adapters::connection::ZbusConnectionAdapter;
-use cranky_events::signals::SignalHub;
+use cranky_events::signals::{PositionWatch, SignalHub};
 use cranky_events::state::mpris::{
     Ability, MprisCommand, MprisControl, MprisNumber, PlayerName, PlayerState, TrackId,
 };
 use cranky_mpris::adapters::zbus::ZbusMprisAdapter;
 use cranky_mpris::adapters::zbus::control::send;
+use cranky_primitives::ModuleId;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -19,6 +20,7 @@ pub(crate) fn cases() -> Vec<Case> {
         case!(mpris::play_pause_reaches_the_player),
         case!(mpris::seek_and_volume_reach_the_player),
         case!(mpris::the_playing_player_is_the_active_one),
+        case!(mpris::a_seeked_signal_moves_the_position),
     ]
 }
 
@@ -224,6 +226,76 @@ async fn swap(hub: &SignalHub, idle: &zbus::Connection, busy: &zbus::Connection)
     while hub.mpris_rx().borrow().active_player() != wanted.as_ref() {
         report(idle, "Playing").await?;
         report(busy, "Paused").await?;
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    Ok(())
+}
+
+/// A media player that stays at one position until it says it moved.
+struct SeekingPlayer {
+    micros: i64,
+}
+
+#[zbus::interface(name = "org.mpris.MediaPlayer2.Player")]
+impl SeekingPlayer {
+    #[zbus(property)]
+    const fn position(&self) -> i64 {
+        self.micros
+    }
+
+    #[zbus(signal)]
+    async fn seeked(
+        emitter: &zbus::object_server::SignalEmitter<'_>,
+        micros: i64,
+    ) -> zbus::Result<()>;
+}
+
+/// Whether the published position of `name` is `seconds`.
+fn is_at(hub: &SignalHub, name: &str, seconds: f64) -> bool {
+    let position = hub
+        .mpris_rx()
+        .borrow()
+        .players()
+        .get(name)
+        .and_then(PlayerState::position);
+    position.is_some_and(|position| position == MprisNumber::new(seconds))
+}
+
+async fn a_seeked_signal_moves_the_position() -> Outcome {
+    let service = zbus::connection::Builder::session()
+        .name("org.mpris.MediaPlayer2.crankyseek")
+        .serve_at(
+            "/org/mpris/MediaPlayer2",
+            SeekingPlayer { micros: 10_000_000 },
+        )
+        .build()
+        .await
+        .context("mpris: serve a seeking player")?;
+    let hub = SignalHub::new(Config::default());
+    let connection = Arc::new(ZbusConnectionAdapter::new().connect().await);
+    let adapter = ZbusMprisAdapter::new(connection, &hub);
+    within("the watcher", adapter.start_watching())
+        .await?
+        .context("start the watcher")?;
+    hub.watch_positions(ModuleId::new(1), PositionWatch::Start);
+
+    within("the seek", announce_until_moved(&hub, &service)).await?
+}
+
+/// Emits `Seeked` to 90 s until the hub shows it, between two polls of the 10 s the player
+/// reports: the adapter may still be subscribing.
+async fn announce_until_moved(hub: &SignalHub, service: &zbus::Connection) -> Outcome {
+    let player = service
+        .object_server()
+        .interface::<_, SeekingPlayer>("/org/mpris/MediaPlayer2")
+        .await
+        .context("mpris: find the seeking player")?;
+    while !is_at(hub, "crankyseek", 90.0) {
+        if is_at(hub, "crankyseek", 10.0) {
+            SeekingPlayer::seeked(player.signal_emitter(), 90_000_000)
+                .await
+                .context("mpris: announce the seek")?;
+        }
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     Ok(())

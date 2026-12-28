@@ -14,6 +14,7 @@ use cranky_primitives::ModuleId;
 use super::player::add_player;
 use super::position::{Schedule, follow_position_demand};
 use super::publisher::{Publisher, Update};
+use super::requests::MprisRequests;
 
 /// How often the positions of the players are read while a module asks for them.
 const POSITION_EVERY: Duration = Duration::from_secs(1);
@@ -45,6 +46,13 @@ impl ZbusMprisAdapter {
         }
     }
 
+    /// This watcher showing what `requests` published until the players report it.
+    #[must_use]
+    pub fn with_requests(mut self, requests: MprisRequests) -> Self {
+        self.publisher = self.publisher.with_requests(requests);
+        self
+    }
+
     /// Starts watching for MPRIS players and their playback state changes.
     ///
     /// # Errors
@@ -63,7 +71,7 @@ impl ZbusMprisAdapter {
     pub(super) fn spawn_position_poll(&self, every: Duration) {
         tokio::spawn(follow_position_demand(
             self.conn.clone(),
-            self.publisher.tx().clone(),
+            self.publisher.requests().clone(),
             Schedule::new(self.position_watchers.clone(), every),
         ));
     }
@@ -135,6 +143,7 @@ async fn apply_name_change(
 fn remove_player(publisher: &Publisher, player_name: &str) {
     log_player_gone(player_name);
     publisher.update(|state| {
+        publisher.requests().forget(player_name);
         state.remove_player(player_name);
         Update::Changed
     });

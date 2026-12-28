@@ -8,8 +8,8 @@ use tokio::sync::{mpsc, watch};
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
 use cranky_dbus::domain::{
-    BusObject, BusType, DBusSubscription, DBusValue, Destination, Interface, MethodCall,
-    NameChangedStream, NameOwnerChanged, PropertiesMap, PropertyChangedStream, PropertyName,
+    BusObject, BusType, DBusSubscription, DBusValue, Destination, Interface, Member, MethodCall,
+    NameChangedStream, NameOwnerChanged, Path, PropertiesMap, PropertyChangedStream, PropertyName,
     QualifiedMember, SignalStream,
 };
 use cranky_dbus::ports::{DbusConnectionError, DbusConnectionPort};
@@ -18,6 +18,9 @@ use cranky_events::state::mpris::MprisState;
 /// One `PropertiesChanged` signal: the interface and the properties it carries.
 pub(super) type Change = (Interface, PropertiesMap);
 
+/// One `Seeked` signal of a player.
+pub(super) type Seek = (Path, Member, DBusValue);
+
 /// A bus that answers from canned players and records every request it receives.
 #[derive(Default)]
 pub(super) struct FakeBus {
@@ -25,6 +28,10 @@ pub(super) struct FakeBus {
     pub(super) names: Option<Vec<Destination>>,
     /// The `GetAll` answer per bus name; a name missing here makes it fail.
     pub(super) players: HashMap<String, PropertiesMap>,
+    /// What `GetAll` answers instead, once a player has moved on.
+    pub(super) moved: Mutex<HashMap<String, PropertiesMap>>,
+    /// The `Seeked` stream per bus name; a name missing here makes it fail.
+    pub(super) seeks: Mutex<HashMap<String, mpsc::UnboundedReceiver<Seek>>>,
     /// The `PropertiesChanged` stream per bus name; a name missing here makes it fail.
     pub(super) changes: Mutex<HashMap<String, mpsc::UnboundedReceiver<Change>>>,
     /// The `NameOwnerChanged` stream; `None` makes the subscription fail.
@@ -54,6 +61,16 @@ impl FakeBus {
         let (sender, receiver) = mpsc::unbounded_channel();
         self.players.insert(name.to_string(), props);
         self.changes
+            .lock()
+            .unwrap()
+            .insert(name.to_string(), receiver);
+        sender
+    }
+
+    /// Opens the `Seeked` stream of the player `name` and returns the sender that feeds it.
+    pub(super) fn with_seeks(&self, name: &str) -> mpsc::UnboundedSender<Seek> {
+        let (sender, receiver) = mpsc::unbounded_channel();
+        self.seeks
             .lock()
             .unwrap()
             .insert(name.to_string(), receiver);
@@ -115,7 +132,9 @@ impl DbusConnectionPort for FakeBus {
     ) -> Result<PropertiesMap, DbusConnectionError> {
         let read = format!("{} {}", describe(object), interface.as_str());
         self.reads.lock().unwrap().push(read);
-        let player = self.players.get(object.destination().as_str()).cloned();
+        let name = object.destination().as_str();
+        let moved = self.moved.lock().unwrap().get(name).cloned();
+        let player = moved.or_else(|| self.players.get(name).cloned());
         player.ok_or_else(|| DbusConnectionError::MethodCallFailed("no such player".into()))
     }
 
@@ -151,7 +170,11 @@ impl DbusConnectionPort for FakeBus {
         &self,
         sub: DBusSubscription,
     ) -> Result<SignalStream, DbusConnectionError> {
-        Err(DbusConnectionError::SubscriptionFailed(format!("{sub:?}")))
+        let refused = || DbusConnectionError::SubscriptionFailed(format!("{sub:?}"));
+        let name = sub.destination().ok_or_else(refused)?.as_str();
+        let receiver = self.seeks.lock().unwrap().remove(name);
+        let receiver = receiver.ok_or_else(refused)?;
+        Ok(Box::pin(UnboundedReceiverStream::new(receiver)))
     }
 }
 

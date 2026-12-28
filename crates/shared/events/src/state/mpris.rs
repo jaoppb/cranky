@@ -171,6 +171,13 @@ impl PlayerState {
     pub const fn set_status(&mut self, status: PlaybackStatus) {
         self.status = status;
     }
+
+    /// The name the player is published under, as given to [`PlayerState::new`].
+    #[must_use]
+    pub const fn name(&self) -> &PlayerName {
+        &self.name
+    }
+
     /// What the player is doing.
     #[must_use]
     pub const fn status(&self) -> &PlaybackStatus {
