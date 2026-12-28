@@ -8,6 +8,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Added
 
+- `cranky notifications invoke [<id> [<key>]]` runs an action of a notification, for key bindings and scripts, as `dunstctl action`: the default one without a key, and of the notification `dismiss` would take without an id. Cranky asks for an activation token for it too, but Hyprland 0.57 raises no window for an action no click led to (#749).
 - An app can raise its window when its notification is acted on: with the action of a click or of a script, Cranky sends an activation token (`ActivationToken`) it got from the compositor. On Hyprland this needs `misc:focus_on_activate` on: [`docs/bars.md`](docs/bars.md) says how (#748).
 - Notification toasts and the list draw the actions an app sent as buttons (three, then `+N`), and an entry with a default action is lighter under the pointer. The libraries' `entry.content` takes `sys` in Rhai, as `content(ui, sys, item)` (#747).
 - `sys.format.upper(text)`, in Lua and Rhai, writes every letter in capitals, accented ones too (#747).
