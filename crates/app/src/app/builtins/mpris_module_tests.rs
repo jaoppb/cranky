@@ -284,6 +284,21 @@ fn test_removing_the_selected_player_falls_back_to_a_defined_player_lua_and_rhai
     }
 }
 
+/// A picked player that leaves the bus and comes back is shown again, over the active one.
+#[test]
+fn test_a_returning_player_is_picked_again_lua_and_rhai() {
+    let top = top_bar();
+    for engine in ["lua", "rhai"] {
+        let hub = hub_with_players(&["a", "b"], Some("a"));
+        let mut module = mpris_over(engine, &top, &hub);
+        cycle_on(module.as_mut(), "cycle_next", "DP-1");
+        let gone = player_after_refresh(module.as_mut(), &top, (&["a"], Some("a")));
+        assert_eq!(gone, "org.a", "{engine}");
+        let back = player_after_refresh(module.as_mut(), &top, (&["a", "b"], Some("a")));
+        assert_eq!(back, "org.b", "{engine}");
+    }
+}
+
 /// Cycling on one monitor leaves the player shown on another unchanged.
 #[test]
 fn test_cycling_on_one_monitor_leaves_the_other_monitor_unchanged_lua_and_rhai() {
