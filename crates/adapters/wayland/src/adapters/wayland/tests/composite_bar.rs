@@ -373,3 +373,31 @@ fn each_compose_runs_inside_a_trace_span_with_the_bar_the_output_and_the_damage(
         assert_eq!(found, &fields);
     }
 }
+
+/// A composite bar shown at a new size maps nothing until its root is painted at that size: a
+/// module frame alone would be blended into the root of the old one.
+#[test]
+fn a_composite_bar_shown_at_a_new_size_waits_for_its_root() {
+    use crate::adapters::wayland::tests::bar_slide::ATTACH;
+    use crate::adapters::wayland::types::Resume;
+    let fake = Fake::new();
+    let mut state = with_composite_bar(&fake);
+    handle(&fake, &mut state, &root(BASE));
+    (state.bars[0].width, state.bars[0].height) = (8, 4);
+    state.bars[0].resume = Resume::LastFrame;
+    let surface = id(&state.bars[0].surface);
+    fake.requests();
+
+    handle(&fake, &mut state, &module(2, GREEN));
+    state.attach_held_frames(0, &fake.queue_handle);
+    assert_eq!(sent(&fake.requests(), surface, ATTACH).len(), 0);
+    handle(
+        &fake,
+        &mut state,
+        &frame((ROOT, None), 0, solid(8, 4, BASE)),
+    );
+
+    assert!(state.bars[0].held.is_empty());
+    assert_eq!(state.bars[0].resume, Resume::Nothing);
+    assert_eq!(state.bars[0].shm_buffer.height(), 4);
+}

@@ -179,9 +179,12 @@ fn a_hidden_bar_holds_the_newest_frame_of_each_module_instead_of_attaching_it() 
 /// again but not yet configured.
 fn shown_again_awaiting_configure(fake: &Fake) -> (WaylandState, u32) {
     let mut state = fake.state(Paint::Composite);
-    state.bars.push(fake.bar_of((BarName::main(), "DP-1"), 1));
+    let mut bar = fake.bar_of((BarName::main(), "DP-1"), 1);
+    (bar.width, bar.height) = (3, 2);
+    state.bars.push(bar);
     let surface = id(&state.bars[0].surface);
     let main = BarName::main();
+    handle_cmd(&mut state, &fake.queue_handle, &frame_of(&main, 2)).expect("painted");
     state.apply_bar_states(&states(&[(&main, Visibility::Hidden)]), &fake.queue_handle);
     handle_cmd(&mut state, &fake.queue_handle, &frame_of(&main, 2)).expect("held");
     state.apply_bar_states(&states(&[(&main, Visibility::Shown)]), &fake.queue_handle);
@@ -200,8 +203,8 @@ fn showing_a_bar_attaches_nothing_before_its_configure() {
     assert_eq!(state.bars[0].configure, ConfigureGate::Pending);
     assert_eq!(
         sent_to(&requests, surface, ATTACH),
-        1,
-        "only the unmapping attach"
+        2,
+        "only the painted frame and the unmapping attach"
     );
     handle_cmd(
         &mut state,
@@ -353,6 +356,7 @@ fn a_bar_that_started_hidden_shows_on_the_configure_it_got_while_hidden() {
         let mut state = fake.state(Paint::Composite);
         let mut bar = fake.bar_of((BarName::main(), "DP-1"), 1);
         (bar.visibility, bar.configure) = (Visibility::Hidden, ConfigureGate::Pending);
+        (bar.width, bar.height) = (3, 2);
         let (surface, layer_surface) = (id(&bar.surface), id(&bar.layer_surface));
         state.bars.push(bar);
         handle_cmd(

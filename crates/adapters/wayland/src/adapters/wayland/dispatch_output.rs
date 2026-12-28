@@ -215,6 +215,8 @@ fn reallocate_bar_buffer(
     };
     bar.shm_buffer = new_shm;
     bar.shm_buffer.blank();
+    // The next root frame is painted, whatever the blend last showed.
+    bar.canvas.forget_blend();
 }
 
 #[cfg(test)]

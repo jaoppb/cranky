@@ -5,6 +5,7 @@ use super::bar_geometry::physical_size;
 use super::bar_resize::SizeChange;
 use super::bar_slide::{SlideClock, SlideRequest};
 use super::bar_transition::Target;
+use super::command::SurfaceCommand;
 use super::state::WaylandState;
 use super::surface_handler::handle_cmd;
 use super::types::{ConfigureGate, Resume, WaylandBar};
@@ -173,7 +174,17 @@ impl WaylandState {
             .is_some_and(|bar| bar.slide.is_some() || self.effect_of(index).is_some())
     }
 
-    /// Attaches the frames the bar at `index` held, now that it can take them.
+    /// Whether the bar at `index` is shown and configured but has had no buffer since its show.
+    pub(super) fn awaits_first_buffer(&self, index: usize) -> bool {
+        self.bars.get(index).is_some_and(|bar| {
+            bar.visibility == Visibility::Shown
+                && bar.configure.is_configured()
+                && bar.resume != Resume::Nothing
+        })
+    }
+
+    /// Attaches the frames the bar at `index` held, now that it can take them. A bar being shown
+    /// keeps them until the root's frame has the configured size, so no other size is mapped.
     pub(super) fn attach_held_frames(&mut self, index: usize, queue_handle: &QueueHandle<Self>) {
         self.attach_held_frames_at(index, &SlideClock::new(Instant::now(), queue_handle));
     }
@@ -181,6 +192,9 @@ impl WaylandState {
     /// [`Self::attach_held_frames`] with the clock `clock` reads, which a transition in that is
     /// still due starts at.
     pub(super) fn attach_held_frames_at(&mut self, index: usize, clock: &SlideClock<'_>) {
+        if self.bars.get(index).is_some_and(lacks_first_buffer) {
+            return;
+        }
         let resume = self
             .bars
             .get_mut(index)
@@ -194,8 +208,10 @@ impl WaylandState {
         if resume.is_some_and(|resume| resume != Resume::Nothing) {
             attach_front(bar);
         }
-        let held = std::mem::take(&mut bar.held);
-        for command in held.values() {
+        let mut held: Vec<SurfaceCommand> = std::mem::take(&mut bar.held).into_values().collect();
+        // The root first: it sizes the buffer the modules are blended into.
+        held.sort_by_key(|command| command.parent().is_some());
+        for command in &held {
             let _ = handle_cmd(self, clock.queue(), command);
         }
         self.step_slide(index, clock);
@@ -212,12 +228,33 @@ fn desired_in(bar: &WaylandBar, states: &BarStatesMap, config: &Config) -> Optio
         .or_else(|| config.bars().get(&bar.bar_name).map(BarConfig::visible))
 }
 
-/// Puts the frame `bar` attached before it was hidden back on its surface, when that frame is
-/// still there and has the configured size; else the held frames are the first it shows.
-fn attach_front(bar: &mut WaylandBar) {
-    let configured = physical_size(Size::new(bar.width, bar.height), bar.scale);
+/// Whether `bar` is being shown and has nothing of the configured size to map with: neither the
+/// root's held frame nor, when it holds none, the frame from before the hide.
+fn lacks_first_buffer(bar: &WaylandBar) -> bool {
+    if bar.resume == Resume::Nothing {
+        return false;
+    }
+    let root = bar.held.values().find(|command| command.parent().is_none());
+    root.map_or_else(
+        || !keeps_frame(bar),
+        |root| *root.buffer().size() != configured_size(bar),
+    )
+}
+
+/// The size a buffer of `bar` has, in physical pixels, as its configure and scale make it.
+fn configured_size(bar: &WaylandBar) -> Size {
+    physical_size(Size::new(bar.width, bar.height), bar.scale)
+}
+
+/// Whether the frame `bar` attached before it was hidden is still there, at the configured size.
+fn keeps_frame(bar: &WaylandBar) -> bool {
     let kept = Size::new(bar.shm_buffer.width(), bar.shm_buffer.height());
-    if kept != configured || bar.shm_buffer.front() == Front::Blank {
+    kept == configured_size(bar) && bar.shm_buffer.front() == Front::Frame
+}
+
+/// Puts the frame `bar` attached before it was hidden back on its surface, when it has it.
+fn attach_front(bar: &mut WaylandBar) {
+    if !keeps_frame(bar) {
         return;
     }
     bar.surface.set_buffer_scale(bar.scale);

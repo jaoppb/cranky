@@ -133,14 +133,15 @@ fn a_show_moves_the_bar_to_the_recorded_layer() {
 }
 
 /// First show on a held configure of another size: the measured size goes out with a commit and no
-/// buffer, and one buffer of that size follows the new configure.
+/// buffer. The frame held from the old size is not attached on the new configure; the root's
+/// repaint at that size is the one buffer the bar maps with.
 #[test]
 fn a_first_show_asks_for_the_measured_size_before_it_attaches() {
     let fake = Fake::new();
     let (mut state, config) = started_hidden(&fake, &auto_bar());
     configure(&fake, &mut state, 30);
     measure(&mut state, &config, 94);
-    paint(&fake, &mut state, 94);
+    paint(&fake, &mut state, 30);
     let (surface, layer_surface) = objects(&state);
     fake.requests();
 
@@ -152,6 +153,12 @@ fn a_first_show_asks_for_the_measured_size_before_it_attaches() {
     assert_eq!(attaches(&shown, surface), 0, "nothing before the configure");
 
     configure(&fake, &mut state, 94);
+    assert_eq!(
+        attaches(&fake.requests(), surface),
+        0,
+        "not the 30 high one"
+    );
+    paint(&fake, &mut state, 94);
 
     assert_eq!(attaches(&fake.requests(), surface), 1);
     assert_eq!(buffer_size(&state), (WIDTH, 94));
@@ -186,7 +193,6 @@ fn a_second_show_asks_for_a_configure_at_the_measured_size() {
     let (mut state, config) = mapped_then_hidden(&fake);
     measure(&mut state, &config, 0);
     measure(&mut state, &config, 70);
-    paint(&fake, &mut state, 70);
     let (surface, layer_surface) = objects(&state);
     fake.requests();
 
@@ -204,12 +210,10 @@ fn a_second_show_asks_for_a_configure_at_the_measured_size() {
     assert_eq!(attaches(&shown, surface), 0);
 
     configure(&fake, &mut state, 70);
+    assert_eq!(attaches(&fake.requests(), surface), 0, "nothing of 30 high");
+    paint(&fake, &mut state, 70);
 
-    assert_eq!(
-        attaches(&fake.requests(), surface),
-        1,
-        "the held frame alone"
-    );
+    assert_eq!(attaches(&fake.requests(), surface), 1, "the repaint alone");
 }
 
 /// A size that did not change waits for nothing: the buffer is attached in the show itself.
@@ -237,7 +241,7 @@ fn a_show_before_the_creation_configure_still_attaches_only_the_measured_size() 
     let fake = Fake::new();
     let (mut state, config) = started_hidden(&fake, &auto_bar());
     measure(&mut state, &config, 94);
-    paint(&fake, &mut state, 94);
+    paint(&fake, &mut state, 30);
     let (surface, layer_surface) = objects(&state);
     shows(&fake, &mut state);
     fake.requests();
@@ -250,6 +254,7 @@ fn a_show_before_the_creation_configure_still_attaches_only_the_measured_size() 
     assert_eq!(state.bars[0].configure, ConfigureGate::Pending);
 
     configure(&fake, &mut state, 94);
+    paint(&fake, &mut state, 94);
 
     assert_eq!(attaches(&fake.requests(), surface), 1);
     assert_eq!(buffer_size(&state), (WIDTH, 94));
@@ -268,12 +273,12 @@ fn sliding_hidden(fake: &Fake) -> WaylandState {
     state.hub.config_tx().send(config.clone()).expect("config");
     configure(fake, &mut state, 30);
     measure(&mut state, &config, 94);
-    paint(fake, &mut state, 94);
+    paint(fake, &mut state, 30);
     state
 }
 
-/// The transition in starts with the first buffer, after the configure, and travels the size that
-/// was just applied.
+/// The transition in starts with the first buffer, the repaint after the configure, and travels
+/// the size that was just applied.
 #[test]
 fn a_transition_in_starts_at_the_first_buffer() {
     let fake = Fake::new();
@@ -285,9 +290,11 @@ fn a_transition_in_starts_at_the_first_buffer() {
         None,
         "not started while waiting"
     );
+    configure(&fake, &mut state, 94);
+    assert_eq!(state.next_slide_deadline(), None, "no buffer yet");
     fake.requests();
 
-    configure(&fake, &mut state, 94);
+    paint(&fake, &mut state, 94);
 
     let mapped = fake.requests();
     let attach_at = mapped
@@ -350,6 +357,7 @@ fn a_turn_around_takes_the_recorded_layer() {
     let mut state = sliding_hidden(&fake);
     shows(&fake, &mut state);
     configure(&fake, &mut state, 94);
+    paint(&fake, &mut state, 94);
     hide(&mut state, &fake, Instant::now());
     let overlay = BarOverrides::default().with_layer(BarLayer::Overlay);
     let rule = BarRule::new(None, Some(MonitorFocus::Focused), overlay).expect("a rule");

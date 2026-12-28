@@ -106,11 +106,15 @@ fn alpha_of(made: &[(u32, u32)], surface: u32) -> u32 {
         .expect("an alpha object")
 }
 
-/// Delivers the compositor's configure to the bar, which asks the app for a render.
+/// Delivers the compositor's configure to the bar, which asks the app for a render, and the
+/// root's repaint at that size.
 fn configure(fake: &Fake, state: &mut WaylandState) {
     cranky_test_utils::block_on(async {
         fake.configure_bar(state, Size::new(10, THICKNESS));
     });
+    let buffer = PlacedBuffer::new(Position::new(0, 0), solid(10, THICKNESS, [1; 4]));
+    let frame = ModuleFrame::new(ModuleId::new(1), MonitorId::new("DP-1"), buffer);
+    handle_cmd(state, &fake.queue_handle, &SurfaceCommand::new(frame, None)).expect("repainted");
 }
 
 fn near(left: u32, right: u32) -> bool {
