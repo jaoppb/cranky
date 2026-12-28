@@ -65,6 +65,25 @@ fn test_every_builtin_module_loads_from_an_empty_home_without_writing_to_it() {
     assert!(home.is_empty());
 }
 
+/// The class and source of every image of the tree under `node`, in order.
+pub(super) fn collect_images(
+    node: &cranky_render::vdom::domain::VNode,
+    images: &mut Vec<(String, String)>,
+) {
+    if let cranky_render::vdom::domain::VNodeKind::Image { src: Some(src), .. } = node.kind() {
+        let classes = format!("{:?}", node.class_names());
+        let class = if classes.contains("app-icon") {
+            "app-icon"
+        } else {
+            "picture"
+        };
+        images.push((class.to_owned(), src.as_str().to_owned()));
+    }
+    for child in node.children() {
+        collect_images(child, images);
+    }
+}
+
 pub(super) fn collect_texts(node: &cranky_render::vdom::domain::VNode, texts: &mut Vec<String>) {
     if let cranky_render::vdom::domain::VNodeKind::Text { text } = node.kind() {
         texts.push(text.as_str().to_string());

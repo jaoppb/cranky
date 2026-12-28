@@ -21,6 +21,7 @@ cranky-primitives = { path = "../primitives" }
 freedesktop-icons.workspace = true
 image.workspace = true
 resvg.workspace = true
+rustix = { workspace = true, features = ["std"] }
 tokio.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

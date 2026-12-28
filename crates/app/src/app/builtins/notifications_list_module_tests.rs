@@ -1,7 +1,7 @@
 //! Tests of the built-in `notifications_list` module, each one run against both the Lua and the
 //! Rhai script.
 
-use super::tests::{collect_texts, get_test_env, init_builtin, render_on};
+use super::tests::{collect_images, collect_texts, get_test_env, init_builtin, render_on};
 use cranky_config::domain::{Config, Visibility};
 use cranky_events::core::PointerButton;
 use cranky_events::signals::{BarSite, BarState, BarStatesMap, SignalHub, SignalKind};
@@ -299,5 +299,52 @@ fn test_the_list_in_the_popup_leaves_reading_to_the_indicator() {
         let unread = available(vec![item(1)]).with_unread(1);
         refresh(list.as_mut(), unread, Visibility::Shown);
         assert_eq!(list.take_notification_requests(), [], "{engine}");
+    }
+}
+
+/// The images of the only row, of an item with the pictures given.
+fn images_of(engine: &str, (image, icon): (&str, &str)) -> Vec<(String, String)> {
+    let item = item(9);
+    let item = if image.is_empty() {
+        item
+    } else {
+        item.with_image(image.into())
+    };
+    let item = if icon.is_empty() {
+        item
+    } else {
+        item.with_icon(icon.into())
+    };
+    let mut list = module(engine, &[]);
+    let drawn = show(list.as_mut(), available(vec![item]));
+    let mut images = Vec::new();
+    collect_images(&drawn, &mut images);
+    images
+}
+
+/// The image takes the large place and the icon the band; either alone takes the large place.
+#[test]
+fn test_the_content_picture_is_large_and_the_icon_goes_to_the_band_or_takes_its_place() {
+    let drawn = |class: &str, src: &str| (class.to_owned(), src.to_owned());
+    for engine in ENGINES {
+        assert_eq!(
+            images_of(engine, ("notification:a", "notification:b")),
+            [
+                drawn("app-icon", "notification:b"),
+                drawn("picture", "notification:a")
+            ],
+            "{engine}"
+        );
+        assert_eq!(
+            images_of(engine, ("", "notification:b")),
+            [drawn("picture", "notification:b")],
+            "{engine}"
+        );
+        assert_eq!(
+            images_of(engine, ("notification:a", "")),
+            [drawn("picture", "notification:a")],
+            "{engine}"
+        );
+        assert_eq!(images_of(engine, ("", "")), [], "{engine}");
     }
 }

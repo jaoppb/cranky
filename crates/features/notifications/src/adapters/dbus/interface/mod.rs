@@ -11,13 +11,15 @@ use zbus::object_server::{DispatchResult, Interface, SignalEmitter};
 use zbus::{BoxDBusError, Connection, ObjectServer, OwnedVariant, Variant, fdo};
 
 use super::{NAME, hints};
+use crate::adapters::pictures::{PictureLoader, Sources};
 use crate::domain::incoming::Incoming;
 use crate::ports::{Arrival, BusEvent, CloseAnswer, CloseAsked};
 
 /// What `GetCapabilities` answers: only what Cranky carries out.
-const CAPABILITIES: [&str; 5] = [
+const CAPABILITIES: [&str; 6] = [
     "actions",
     "body",
+    "icon-static",
     "persistence",
     hints::TAG_HINTS[0],
     hints::TAG_HINTS[1],
@@ -104,7 +106,7 @@ type Notification = (
     String,
     String,
     Vec<String>,
-    HashMap<String, OwnedVariant>,
+    HashMap<String, hints::Hint>,
     i32,
 );
 
@@ -112,15 +114,19 @@ type Notification = (
 #[derive(Debug)]
 pub(super) struct Notifications {
     events: mpsc::Sender<BusEvent>,
+    pictures: PictureLoader,
 }
 
 impl Notifications {
-    pub(super) const fn new(events: mpsc::Sender<BusEvent>) -> Self {
-        Self { events }
+    pub(super) const fn new(events: mpsc::Sender<BusEvent>, pictures: PictureLoader) -> Self {
+        Self { events, pictures }
     }
 
     async fn notify(&self, message: &Message) -> Result<u32, fdo::Error> {
-        let (arrival, answered) = Arrival::new(incoming(arguments(message)?));
+        let (incoming, sources) = received(message)?;
+        // Loaded before the service hears of it, so it shows complete and in order.
+        let pictures = self.pictures.load(sources).await;
+        let (arrival, answered) = Arrival::new(incoming.with_pictures(pictures));
         self.pass(BusEvent::Arrived(arrival)).await?;
         answered.await.map_err(gone)
     }
@@ -155,14 +161,16 @@ fn gone<E>(_error: E) -> fdo::Error {
     fdo::Error::Failed("the notification service is stopping".to_owned())
 }
 
-/// The notification the arguments of `Notify` say; `app_icon` is not read.
-fn incoming(sent: Notification) -> Incoming {
-    let (app, replaces_id, _icon, summary, body, actions, sent_hints, expire_timeout) = sent;
+/// What the arguments of `Notify` say: the notification, and where its pictures may come from.
+fn received(message: &Message) -> Result<(Incoming, Sources), fdo::Error> {
+    let sent: Notification = arguments(message)?;
+    let (app, replaces_id, icon, summary, body, actions, mut sent_hints, expire_timeout) = sent;
     let incoming = Incoming::new((&app, &summary, &body))
         .with_replaces_id(replaces_id)
         .with_actions(actions)
         .with_expire_timeout(expire_timeout);
-    hints::applied(incoming, &sent_hints)
+    let incoming = hints::applied(incoming, &sent_hints);
+    Ok((incoming, hints::sources(&icon, &mut sent_hints)))
 }
 
 fn write_method(writer: &mut dyn Write, level: usize, method: Method) -> std::fmt::Result {

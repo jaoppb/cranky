@@ -1,18 +1,21 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::fmt;
 use std::ops::Deref;
+use std::sync::Arc;
 
 /// Represents a binary data buffer with a `Debug` implementation that defaults
 /// to omitting raw byte arrays in logs unless `cranky::binary=trace` is enabled.
-#[derive(Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct BinaryData(#[serde(with = "serde_bytes")] Vec<u8>);
+///
+/// The bytes never change, and clones share them: a picture is cloned with every tree it is
+/// drawn in.
+#[derive(Clone, PartialEq, Eq, Hash, Default)]
+pub struct BinaryData(Arc<Vec<u8>>);
 
 impl BinaryData {
     /// Wraps the bytes as given.
     #[must_use]
     pub fn new(data: impl Into<Vec<u8>>) -> Self {
-        Self(data.into())
+        Self(Arc::new(data.into()))
     }
 
     /// The bytes, borrowed.
@@ -38,19 +41,31 @@ impl AsRef<[u8]> for BinaryData {
 
 impl From<Vec<u8>> for BinaryData {
     fn from(bytes: Vec<u8>) -> Self {
-        Self(bytes)
+        Self(Arc::new(bytes))
     }
 }
 
 impl From<&[u8]> for BinaryData {
     fn from(bytes: &[u8]) -> Self {
-        Self(bytes.to_vec())
+        Self(Arc::new(bytes.to_vec()))
     }
 }
 
 impl From<BinaryData> for Vec<u8> {
     fn from(binary: BinaryData) -> Self {
-        binary.0
+        Arc::unwrap_or_clone(binary.0)
+    }
+}
+
+impl Serialize for BinaryData {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serde_bytes::serialize(self.0.as_slice(), serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for BinaryData {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        serde_bytes::deserialize::<Vec<u8>, D>(deserializer).map(Self::from)
     }
 }
 

@@ -18,6 +18,7 @@ workspace = true
 [dependencies]
 cranky-config = { path = "../../shared/config" }
 cranky-events = { path = "../../shared/events" }
+cranky-images = { path = "../../shared/images" }
 async-trait.workspace = true
 serde.workspace = true
 thiserror.workspace = true
@@ -31,5 +32,6 @@ zbus.workspace = true
 test-doubles = []
 
 [dev-dependencies]
+cranky-primitives = { path = "../../shared/primitives" }
 cranky-test-utils = { path = "../../shared/test-utils" }
 toml.workspace = true

@@ -73,7 +73,8 @@ fn actions(ui, sys, item) {
     }
 }
 
-// The heading band of `item`: the app, how often it came, `time`, and the nodes of `extra`.
+// The heading band of `item`: the app, how often it came, `time`, and the nodes of `extra`. The
+// app's icon goes before its name when the large picture is taken by the content.
 fn band(ui, sys, item, time, extra) {
     let app = if item.app != "" { item.app } else { "notification" };
     let title = ascii_upper(sys.format.truncate(app, 20));
@@ -84,15 +85,33 @@ fn band(ui, sys, item, time, extra) {
     if item.count > 1 {
         trailing.insert(0, ui.text(#{ class: "count", text: "x" + item.count }));
     }
-    parts::band(ui, title, trailing + extra)
+    let icon = if item.image != () && item.icon != () {
+        ui.image(#{ class: "app-icon", src: item.icon })
+    } else {
+        ()
+    };
+    parts::band(ui, title, trailing + extra, icon)
 }
 
-// The body of `item`: its title, its text, its progress and its buttons.
-fn content(ui, sys, item) {
-    let children = [ui.text(#{ class: "summary", text: item.summary })];
+// The title and the text of `item`, beside its picture when it has one: the content picture,
+// else the app's icon.
+fn words(ui, item) {
+    let lines = [ui.text(#{ class: "summary", text: item.summary })];
     if item.body != "" {
-        children.push(ui.text(#{ class: "message", text: item.body }));
+        lines.push(ui.text(#{ class: "message", text: item.body }));
     }
+    let picture = if item.image != () { item.image } else { item.icon };
+    if picture == () {
+        return lines;
+    }
+    let image = ui.image(#{ class: "picture", src: picture });
+    let column = ui.flex(#{ class: "words", children: lines });
+    [ui.flex(#{ class: "picture-row", children: [image, column] })]
+}
+
+// The body of `item`: its picture, title and text, its progress and its buttons.
+fn content(ui, sys, item) {
+    let children = words(ui, item);
     if "value" in item && item.value != () {
         children.push(ui.progress(#{ value: item.value / 100.0 }));
     }

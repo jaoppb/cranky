@@ -12,6 +12,16 @@ fn band(ui, title, trailing) {
     ui.flex(#{ class: "band", children: [ui.text(#{ class: "title", text: title }), right] })
 }
 
+// The same with the node `lead` before the title, when it is not `()`.
+fn band(ui, title, trailing, lead) {
+    if lead == () {
+        return band(ui, title, trailing);
+    }
+    let heading = ui.flex(#{ class: "lead", children: [lead, ui.text(#{ class: "title", text: title })] });
+    let right = ui.flex(#{ class: "trailing", children: trailing });
+    ui.flex(#{ class: "band", children: [heading, right] })
+}
+
 // A card: the band `band` over a body of the nodes of the array `children`.
 fn card(ui, band, children) {
     ui.flex(#{ class: "card banded", children: [band, ui.flex(#{ class: "body", children: children })] })

@@ -4,6 +4,11 @@
 pub(crate) const INPUTS: &[(&str, &str, &str)] = &[
     (
         "notification_toasts",
+        "pictures",
+        "a content picture with the app's icon, the icon alone, a wide picture alone",
+    ),
+    (
+        "notification_toasts",
         "actions",
         "two buttons, five actions with long labels, a critical one with buttons",
     ),
@@ -27,6 +32,11 @@ pub(crate) const INPUTS: &[(&str, &str, &str)] = &[
         "a critical one, a progress of 40 seen 3 times, a low one",
     ),
     ("notifications_list", "no-data", "no notifications signal"),
+    (
+        "notifications_list",
+        "pictures",
+        "a content picture with the app's icon, the icon alone, a wide picture alone",
+    ),
     (
         "notifications_list",
         "actions",

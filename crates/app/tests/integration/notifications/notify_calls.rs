@@ -8,6 +8,7 @@ use cranky_events::state::notifications::{
     DoNotDisturb, Invocation, NotificationItem, NotificationRequest, NotificationsState,
 };
 use std::time::{Duration, Instant};
+use zbus::{Structure, Variant};
 
 /// The least time between two publishings of the service.
 const WINDOW: Duration = Duration::from_millis(50);
@@ -17,6 +18,7 @@ pub(crate) fn cases() -> Vec<Case> {
         case!(notify_calls::notify_shows_an_entry_and_replaces_id_replaces_it),
         case!(notify_calls::close_notification_gives_reason_3_and_fails_for_an_unknown_id),
         case!(notify_calls::each_tag_hint_leaves_one_entry),
+        case!(notify_calls::image_data_reaches_the_state_and_goes_with_its_entry),
         case!(notify_calls::a_value_reaches_the_state_and_a_repeat_is_counted),
         case!(notify_calls::requests_change_the_state_and_a_dismiss_gives_reason_2),
         case!(notify_calls::a_transient_notification_runs_out_with_reason_1),
@@ -50,6 +52,31 @@ async fn notify_shows_an_entry_and_replaces_id_replaces_it() -> Outcome {
         .until("the new text", |state| entries(state) == [(id, "second")])
         .await?;
     ensure_eq("the entries", &replaced.items().len(), &1)
+}
+
+/// The pixels of one red dot, as `image-data` carries them.
+fn red_dot() -> Variant<'static> {
+    let data = vec![255_u8, 0, 0];
+    Variant::from(Structure::from((
+        1_i32, 1_i32, 3_i32, false, 8_i32, 3_i32, data,
+    )))
+}
+
+async fn image_data_reaches_the_state_and_goes_with_its_entry() -> Outcome {
+    let served = Served::owning().await?;
+    let note = Note::new("seen").hinted("image-data", red_dot());
+    let id = served.client.notify(note).await?;
+    let shown = holding(&served, 1).await?;
+    let image = shown.items().first().and_then(NotificationItem::image);
+    let image = image.context("the entry has no image")?;
+    ensure(
+        || image.starts_with("notification:"),
+        || "the source is not opaque".to_owned(),
+    )?;
+    ensure_eq("the pictures held", &served.shelf.len(), &1)?;
+    served.client.close(id).await.context("close")?;
+    holding(&served, 0).await?;
+    ensure_eq("the pictures held", &served.shelf.len(), &0)
 }
 
 /// Fails unless `outcome` is the specification's error for a close of nothing.
@@ -234,21 +261,24 @@ fn arguments_of_notify(xml: &str) -> usize {
     body.map_or(0, |(body, _)| body.matches("direction=\"in\"").count())
 }
 
+/// What `GetCapabilities` answers, in order.
+const CAPABILITIES: [&str; 6] = [
+    "actions",
+    "body",
+    "icon-static",
+    "persistence",
+    "x-canonical-private-synchronous",
+    "x-dunst-stack-tag",
+];
+
 async fn capabilities_information_and_introspection_answer() -> Outcome {
     let served = Served::owning().await?;
     let capabilities = strings(&served.client, "GetCapabilities").await?;
     let capabilities: Vec<String> = capabilities.body().deserialize().context("read them")?;
-    let expected = [
-        "actions",
-        "body",
-        "persistence",
-        "x-canonical-private-synchronous",
-        "x-dunst-stack-tag",
-    ];
     ensure_eq(
         "capabilities",
         &capabilities,
-        &expected.map(String::from).to_vec(),
+        &CAPABILITIES.map(String::from).to_vec(),
     )?;
     let information = strings(&served.client, "GetServerInformation").await?;
     let information: (String, String, String, String) =

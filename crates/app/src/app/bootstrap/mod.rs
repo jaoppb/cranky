@@ -28,6 +28,7 @@ use cranky_env::ports::EnvironmentPort;
 use cranky_events::signals::SignalHub;
 use cranky_events::state::notification_command::NotificationCommand;
 use cranky_images::adapters::{LoadingImageStore, SystemFetcher};
+use cranky_images::domain::shelf::PictureShelf;
 use cranky_module_runtime::ports::LayoutEvent;
 use cranky_render::layout_engine::domain::DisplayCommand;
 use cranky_render::styling::domain::StylingError;
@@ -265,7 +266,8 @@ fn boot<'a>(
         crate::app::crash::prune_crash_reports(&app_env.state_dir());
 
         // 2. Initialize Wayland and Core App
-        let (wayland_adapter, mut app, reload) = build_core(&hub, app_env, recorder)?;
+        let shelf = PictureShelf::default();
+        let (wayland_adapter, mut app, reload) = build_core((&hub, &shelf), app_env, recorder)?;
 
         // The socket is served before anything yields to the runtime, so a module whose first
         // render never returns still leaves the stats answered, by the thread that serves it.
@@ -277,7 +279,7 @@ fn boot<'a>(
         let bus = wire_secondary(&mut app, &hub, app_env).await;
 
         // Started by the configuration alone, on a thread of its own, and stopped with `boot`.
-        let notifications = notifications::of_session(&hub);
+        let notifications = notifications::of_session(&hub, shelf);
 
         let _config_watcher = config_adapter.watch(hub.config_tx())?;
         let _file_watchers = start_file_watchers(app_env, reload)?;
@@ -482,7 +484,7 @@ fn load_config(
 /// Returns a [`BootError`] when Wayland cannot be reached or the application cannot load its
 /// modules.
 fn build_core(
-    hub: &Arc<SignalHub>,
+    (hub, shelf): (&Arc<SignalHub>, &PictureShelf),
     app_env: &Arc<AppEnvironment>,
     recorder: &mut Option<RecorderHandle>,
 ) -> Result<(WaylandAdapter, BarApp, ReloadTargets), BootError> {
@@ -492,7 +494,8 @@ fn build_core(
     let wayland_adapter = wayland_adapter.with_ui_commands(channels.ui_tx().clone());
     let images = LoadingImageStore::new(Arc::new(SystemFetcher::new(cranky_assets::image_dirs(
         app_env,
-    ))));
+    ))))
+    .with_shelf(shelf.clone());
     let (deps, state_channels, system_tx) = channels.into_app_parts(hub, Arc::new(surface_manager));
     let stats = Arc::clone(deps.handles().stats());
     let registry = Box::new(
