@@ -18,7 +18,7 @@ struct Job {
     sources: Vec<Source>,
     read: Read,
     loaded: oneshot::Sender<Option<Picture>>,
-    back: Sender<Job>,
+    back: Sender<Self>,
 }
 
 type Idle = Mutex<Vec<Sender<Job>>>;

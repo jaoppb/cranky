@@ -12,7 +12,6 @@ use cranky_images::domain::raw::RawPixels;
 use cranky_images::domain::shelf::{HeldPicture, PictureShelf};
 use cranky_images::domain::theme_icon::{IconRequest, IconSize};
 use tokio::sync::oneshot;
-use tokio::time::Instant;
 
 use crate::domain::pictures::Pictures;
 use workers::{Worker, Workers};
@@ -68,34 +67,31 @@ impl PictureLoader {
         }
     }
 
-    /// The pictures of `sources`, those not loaded within [`DEADLINE`] left out.
+    /// The pictures of `sources`, one after the other, each left out when it does not load
+    /// within [`DEADLINE`].
     pub(super) async fn load(&self, sources: Sources) -> Pictures {
-        let deadline = Instant::now().checked_add(DEADLINE);
-        let image = self.first(sources.image, deadline).await;
-        let icon = self.first(sources.icon, deadline).await;
+        let image = self.first(sources.image).await;
+        let icon = self.first(sources.icon).await;
         Pictures::new(image, icon)
     }
 
-    /// The first of `sources` that loads before `deadline`, held.
-    async fn first(&self, sources: Vec<Source>, deadline: Option<Instant>) -> Option<HeldPicture> {
+    /// The first of `sources` that loads in time, held.
+    async fn first(&self, sources: Vec<Source>) -> Option<HeldPicture> {
         if sources.is_empty() {
             return None;
         }
         let picture = match self.workers.free() {
-            Some(worker) => self.on(worker, sources, deadline?).await?,
+            Some(worker) => self.read_on(worker, sources).await?,
             None => self.in_memory(sources)?,
         };
         Some(self.shelf.hold(picture))
     }
 
-    /// Reads `sources` on `worker`, which is given up at `deadline`.
-    async fn on(&self, worker: Worker, sources: Vec<Source>, deadline: Instant) -> Option<Picture> {
+    /// Reads `sources` on `worker`, which is given up after [`DEADLINE`].
+    async fn read_on(&self, worker: Worker, sources: Vec<Source>) -> Option<Picture> {
         let (loaded, waiting) = oneshot::channel();
         worker.run(sources, (Arc::clone(&self.read), loaded))?;
-        tokio::time::timeout_at(deadline, waiting)
-            .await
-            .ok()?
-            .ok()?
+        tokio::time::timeout(DEADLINE, waiting).await.ok()?.ok()?
     }
 
     /// With every thread stuck, only what cannot get stuck is still read.

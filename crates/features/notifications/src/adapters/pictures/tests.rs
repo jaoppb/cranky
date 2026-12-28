@@ -45,14 +45,10 @@ impl Gate {
     }
 }
 
-#[test]
-fn test_stuck_loads_are_given_up_and_no_more_than_four_hold_a_thread() {
-    let gate = Arc::new(Gate {
-        open: Mutex::new(false),
-        opened: Condvar::new(),
-    });
+/// A loader whose files wait at `gate`, saying each time one got a thread.
+fn gated(gate: &Arc<Gate>) -> (PictureLoader, mpsc::Receiver<()>) {
     let (entered, entries) = mpsc::channel();
-    let stuck = Arc::clone(&gate);
+    let stuck = Arc::clone(gate);
     let read: Read = Arc::new(move |source| {
         if let Source::File(_) = source {
             entered.send(()).unwrap();
@@ -61,17 +57,52 @@ fn test_stuck_loads_are_given_up_and_no_more_than_four_hold_a_thread() {
         Some(Picture::new(BinaryData::new(vec![0; 4]), Size::new(1, 1)))
     });
     let loader = PictureLoader::reading(PictureShelf::default(), read);
-    let file = || image_of(vec![Source::File("/stuck".into())]);
+    (loader, entries)
+}
+
+fn closed() -> Arc<Gate> {
+    Arc::new(Gate {
+        open: Mutex::new(false),
+        opened: Condvar::new(),
+    })
+}
+
+fn open(gate: &Gate) {
+    *gate.open.lock().unwrap() = true;
+    gate.opened.notify_all();
+}
+
+fn stuck_file() -> Vec<Source> {
+    vec![Source::File("/stuck".into())]
+}
+
+#[test]
+fn test_stuck_loads_are_given_up_and_no_more_than_four_hold_a_thread() {
+    let gate = closed();
+    let (loader, entries) = gated(&gate);
     block_on(async {
         for _ in 0..6 {
-            assert_eq!(loader.load(file()).await, Pictures::default());
+            let found = loader.load(image_of(stuck_file())).await;
+            assert_eq!(found, Pictures::default());
         }
         let in_memory = loader.load(image_of(vec![pixels()])).await;
         assert!(in_memory.image().is_some(), "pixels still load");
     });
     assert_eq!(entries.try_iter().count(), workers::WORKERS);
-    *gate.open.lock().unwrap() = true;
-    gate.opened.notify_all();
+    open(&gate);
+}
+
+#[test]
+fn test_a_stuck_image_leaves_the_icon_its_own_time() {
+    let gate = closed();
+    let (loader, _entries) = gated(&gate);
+    let both = Sources {
+        image: stuck_file(),
+        icon: vec![pixels()],
+    };
+    let found = block_on(loader.load(both));
+    assert!(found.image().is_none() && found.icon().is_some());
+    open(&gate);
 }
 
 #[test]
