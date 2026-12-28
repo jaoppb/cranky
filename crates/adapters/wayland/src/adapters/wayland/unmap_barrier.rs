@@ -73,6 +73,12 @@ impl LayerContent {
         self.configure.is_configured()
     }
 
+    /// Whether any configure was ever acknowledged, so none of the surface's creation is still
+    /// to be read.
+    pub(super) const fn was_configured(&self) -> bool {
+        self.syncs.is_some()
+    }
+
     /// Records that the null buffer was just committed. When there was a buffer to take away, the
     /// configure goes with it and the barrier is raised: a surface that never had one stays
     /// configured, and the compositor discards nothing.

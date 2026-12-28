@@ -3,7 +3,7 @@
 //! bar's life require.
 
 use super::bar_slide::{
-    ATTACH, COMMIT, FRAME, after, clock, hide, last_margin, sent, show, top_margins,
+    ATTACH, COMMIT, FRAME, after, clock, hide, last_margin, sent, show, started, top_margins,
 };
 use crate::adapters::wayland::bar_geometry::BarGeometry;
 use crate::adapters::wayland::command::SurfaceCommand;
@@ -268,6 +268,8 @@ fn a_fade_in_starts_transparent_before_the_bar_is_mapped() {
     let objects = made(&fake, &fake.requests());
 
     show(&mut state, &fake, after(origin, 300));
+    fake.requests();
+    configure(&fake, &mut state);
     let started = fake.requests();
 
     let root_commit = index_of(&started, wires[0], COMMIT);
@@ -365,7 +367,8 @@ fn a_module_painted_mid_fade_carries_the_current_multiplier() {
     state.step_slide(0, &clock(&fake, after(origin, 200)));
     show(&mut state, &fake, after(origin, 300));
     configure(&fake, &mut state);
-    state.step_slide(0, &clock(&fake, after(origin, 400)));
+    let halfway = after(started(&state), 100);
+    state.step_slide(0, &clock(&fake, halfway));
     fake.requests();
 
     handle_cmd(

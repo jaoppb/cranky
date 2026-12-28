@@ -269,6 +269,7 @@ fn a_composite_bar_shown_again_attaches_its_last_committed_frame() {
     for cmd in [root(BASE), module(2, GREEN), module(2, BLUE)] {
         handle(&fake, &mut state, &cmd);
     }
+    (state.bars[0].width, state.bars[0].height) = (8, 2);
     let front = id(state.bars[0].shm_buffer.front_buffer());
     fake.requests();
     state.bars[0].resume = Resume::LastFrame;

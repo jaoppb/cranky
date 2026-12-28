@@ -3,7 +3,7 @@ use super::bar_backdrop::Backdrop;
 use super::bar_canvas::BarCanvas;
 use super::bar_fade::BarFade;
 use super::bar_geometry::BarGeometry;
-use super::bar_resize::ResizeBudget;
+use super::bar_resize::ResizeState;
 use super::bar_transition::BarSlide;
 use super::children::Children;
 use super::command::SurfaceCommand;
@@ -211,8 +211,8 @@ pub(crate) struct WaylandBar {
     pub(crate) resume: Resume,
     /// The slide the bar is making, if it is making one.
     pub(super) slide: Option<BarSlide>,
-    /// How many size changes in a row the bar has made, which bounds a resize loop.
-    pub(super) budget: ResizeBudget,
+    /// The bound on size changes in a row, and what the bar was asked for while hidden.
+    pub(super) resize: ResizeState,
     /// The size last asked of the compositor that its configure has not confirmed, a zero axis
     /// being one the compositor sizes; a newer resize replaces it.
     pub(super) pending_resize: Option<Size>,
@@ -231,6 +231,8 @@ pub(crate) enum Resume {
     Nothing,
     /// The frame attached before it was hidden, which nothing repaints for.
     LastFrame,
+    /// The same, the bar making its transition in with that first buffer.
+    LastFrameEntering,
 }
 
 pub(crate) struct ModuleSurface {

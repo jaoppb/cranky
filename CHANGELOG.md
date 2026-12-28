@@ -19,6 +19,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 - Showing more `ui.image` sources at once than the cache keeps no longer makes them evict and load each other without end; a picture a module shows is never dropped (#468).
 - Editing a library reloads a module that first imports it after `init()` too: a `require` in Lua or an `import` in Rhai inside a function, one that failed included (#555).
+- A bar or surface with an `auto` size whose content changed while it was hidden is shown at the new size when that size is known at the show, instead of at the size it had before and then growing. Its transition in starts once it is on screen (#759).
 
 ## [0.24.0] - 2026-12-28
 

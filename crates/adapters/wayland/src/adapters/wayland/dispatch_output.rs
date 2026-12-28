@@ -1,9 +1,11 @@
 use super::bar_backdrop::on_backdrop_configure;
 use super::bar_geometry::physical_size;
+use super::bar_resize::SizeChange;
 use super::state::WaylandState;
 use super::types::{ModeAxes, WaylandBar, WaylandOutputInfo};
 use super::unmap_barrier::SyncSource;
 use crate::adapters::shm::{ShmBuffer, ShmSource};
+use cranky_config::domain::Visibility;
 use cranky_primitives::geometry::Size;
 use tracing::debug;
 use wayland_client::protocol::wl_output::{self, WlOutput};
@@ -153,7 +155,7 @@ fn on_layer_surface_configure(
 }
 
 /// Opens the gate of the bar `configure` is for and gives it the size it carries; the index of
-/// that bar, or `None` when no bar owns the layer surface.
+/// that bar, or `None` when no bar owns the layer surface or its gate stays shut.
 fn open_gate(
     state: &mut WaylandState,
     configure: &LayerConfigure<'_>,
@@ -164,8 +166,9 @@ fn open_gate(
         .iter()
         .position(|bar| &bar.layer_surface == configure.layer_surface)?;
     let bar = state.bars.get_mut(index)?;
-    bar.configure.mark_configured();
-    bar.pending_resize = None;
+    if !answers_the_bar(bar) {
+        return None;
+    }
     let (width, height) = (configure.size.width(), configure.size.height());
     if width == 0 || height == 0 {
         return Some(index);
@@ -184,6 +187,17 @@ fn open_gate(
     Some(index)
 }
 
+/// Opens the gate of `bar` to a configure just read, unless a show found the surface's creation
+/// configure still unread: the size recorded for it goes out now, and its own configure is owed.
+fn answers_the_bar(bar: &mut WaylandBar) -> bool {
+    bar.pending_resize = None;
+    if bar.visibility == Visibility::Shown && bar.adopt_recorded() == SizeChange::Changed {
+        return false;
+    }
+    bar.configure.mark_configured();
+    true
+}
+
 /// Gives `bar` a buffer of its new size from `source`, keeping the old one
 /// when there is no source or the allocation fails.
 fn reallocate_bar_buffer(
@@ -200,6 +214,7 @@ fn reallocate_bar_buffer(
         return;
     };
     bar.shm_buffer = new_shm;
+    bar.shm_buffer.blank();
 }
 
 #[cfg(test)]

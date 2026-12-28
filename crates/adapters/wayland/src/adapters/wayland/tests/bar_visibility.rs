@@ -245,7 +245,9 @@ fn a_configured_bar_attaches_the_held_frames_after_the_old_one() {
 fn showing_a_bar_puts_back_the_frame_it_showed_before_it_was_hidden() {
     let fake = Fake::new();
     let mut state = fake.state(Paint::Composite);
-    state.bars.push(fake.bar_of((BarName::main(), "DP-1"), 1));
+    let mut bar = fake.bar_of((BarName::main(), "DP-1"), 1);
+    (bar.width, bar.height) = (3, 2);
+    state.bars.push(bar);
     let surface = id(&state.bars[0].surface);
     handle_cmd(
         &mut state,

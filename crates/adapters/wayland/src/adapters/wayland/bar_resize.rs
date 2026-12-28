@@ -2,8 +2,9 @@
 //! for, and the bound that stops a resize loop. A resize re-tiles every window on the output, so
 //! it goes out once per render pass, and a bar that keeps resizing keeps its last size.
 use super::bar_geometry::BarGeometry;
+use super::bar_setup::layer_of;
 use super::types::WaylandBar;
-use cranky_config::domain::Visibility;
+use cranky_config::domain::{BarLayer, Visibility};
 use tracing::{debug, warn};
 
 /// How many size changes in a row a bar makes before it keeps the size it has.
@@ -65,37 +66,125 @@ impl ResizeBudget {
     }
 }
 
-/// Moves `bar` to `wanted`, the geometry its config and its measures ask for, unless it has it,
-/// or it is hidden (it takes the change when it is shown, which measures it again). A bar whose
-/// size depends on runtime (`basis` is the geometry it would have with nothing measured) is
+/// What a bar's resizing carries from one render pass to the next.
+#[derive(Debug, Default, Clone, Copy)]
+pub(super) struct ResizeState {
+    budget: ResizeBudget,
+    /// What the last render pass asked of the hidden bar, applied when it is shown.
+    wanted: Option<Wanted>,
+}
+
+impl ResizeState {
+    /// Takes what was recorded while the bar was hidden.
+    pub(super) const fn take_wanted(&mut self) -> Option<Wanted> {
+        self.wanted.take()
+    }
+}
+
+/// What a bar's config, its output and its content's measure ask of its layer surface.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Wanted {
+    geometry: BarGeometry,
+    layer: BarLayer,
+}
+
+impl Wanted {
+    /// A surface placed and sized as `geometry` on `layer`.
+    pub(super) const fn new(geometry: BarGeometry, layer: BarLayer) -> Self {
+        Self { geometry, layer }
+    }
+
+    /// The layer asked for.
+    pub(super) const fn layer(&self) -> BarLayer {
+        self.layer
+    }
+}
+
+/// Moves `bar` to the geometry of `wanted`, unless it has it. A hidden bar only records what is
+/// wanted and sends nothing: the show applies it, once (see [`WaylandBar::adopt_recorded`]). A bar
+/// whose size depends on runtime (`basis` is the geometry it would have with nothing measured) is
 /// bounded in how many times in a row it changes size; a change of its config, its output or its
 /// visibility gives the bound back.
-pub(super) fn adopt_geometry(
-    bar: &mut WaylandBar,
-    wanted: BarGeometry,
-    basis: Option<BarGeometry>,
-) {
+pub(super) fn adopt_geometry(bar: &mut WaylandBar, wanted: Wanted, basis: Option<BarGeometry>) {
     if bar.visibility == Visibility::Hidden {
-        bar.budget = ResizeBudget::default();
+        bar.resize = ResizeState {
+            budget: ResizeBudget::default(),
+            wanted: Some(wanted),
+        };
         return;
     }
-    let change = if bar.geometry == wanted {
-        SizeChange::Unchanged
-    } else {
-        SizeChange::Changed
-    };
+    let change = size_change(bar.geometry, wanted.geometry);
     let state = match basis {
         Some(basis) => {
-            bar.budget.rebase(basis);
-            bar.budget.record(change)
+            bar.resize.budget.rebase(basis);
+            bar.resize.budget.record(change)
         }
         None => BudgetState::Within,
     };
     match (change, state) {
         (SizeChange::Unchanged, _) | (_, BudgetState::Held) => {}
         (SizeChange::Changed, BudgetState::Exhausted) => log_resize_bound(bar),
-        (SizeChange::Changed, BudgetState::Within) => reload_bar_geometry(bar, wanted),
+        (SizeChange::Changed, BudgetState::Within) => reload_bar_geometry(bar, wanted.geometry),
     }
+}
+
+/// Whether going from `current` to `wanted` changes anything about the surface.
+fn size_change(current: BarGeometry, wanted: BarGeometry) -> SizeChange {
+    if current == wanted {
+        SizeChange::Unchanged
+    } else {
+        SizeChange::Changed
+    }
+}
+
+impl WaylandBar {
+    /// Applies what was recorded while the bar was hidden, its layer and its geometry, and says
+    /// whether the size asked of the compositor changed, so a configure is owed before a buffer.
+    pub(super) fn adopt_recorded(&mut self) -> SizeChange {
+        let Some(wanted) = self.resize.take_wanted() else {
+            return SizeChange::Unchanged;
+        };
+        self.move_to_layer(wanted.layer);
+        if wanted.geometry == self.geometry {
+            return SizeChange::Unchanged;
+        }
+        let asked = self.geometry.requested_size();
+        reload_bar_geometry(self, wanted.geometry);
+        if asked == wanted.geometry.requested_size() {
+            SizeChange::Unchanged
+        } else {
+            SizeChange::Changed
+        }
+    }
+
+    /// Takes the recorded layer alone and drops the rest of the record.
+    pub(super) fn move_to_recorded_layer(&mut self) {
+        if let Some(wanted) = self.resize.take_wanted() {
+            self.move_to_layer(wanted.layer);
+        }
+    }
+
+    /// Moves the bar and its backdrop to `layer`, unless they are on it.
+    pub(super) fn move_to_layer(&mut self, layer: BarLayer) {
+        if self.layer == layer {
+            return;
+        }
+        log_moving(self, layer);
+        self.layer = layer;
+        self.move_backdrop_to(layer_of(layer));
+        self.layer_surface.set_layer(layer_of(layer));
+        self.surface.commit();
+    }
+}
+
+/// Logs that `bar` moves to `layer`.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_moving(bar: &WaylandBar, layer: BarLayer) {
+    debug!(
+        "Moving bar on output {} to layer {layer:?}",
+        bar.output_name
+    );
 }
 
 /// Hot-reloads `bar` to `geometry`: its anchors, size, margins and zone go out together with one

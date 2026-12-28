@@ -154,6 +154,14 @@ fn a_left_bar_slides_left() {
     assert_eq!(last_margin(&fake.requests(), layer), [0, 0, 0, -20]);
 }
 
+/// When the transition of 200 ms under way started: 300 ms before its deadline.
+pub(super) fn started(state: &WaylandState) -> Instant {
+    state
+        .next_slide_deadline()
+        .and_then(|deadline| deadline.checked_sub(Duration::from_millis(300)))
+        .expect("a transition")
+}
+
 /// A show after a hide slides back in from past the edge to its rest.
 #[test]
 fn a_hidden_bar_slides_in_from_past_its_edge() {
@@ -167,17 +175,19 @@ fn a_hidden_bar_slides_in_from_past_its_edge() {
 
     show(&mut state, &fake, after(origin, 1000));
 
-    let requests = fake.requests();
+    assert_eq!(state.bars[0].configure, ConfigureGate::Pending);
+    assert_eq!(state.next_slide_deadline(), None, "nothing is attached yet");
+    fake.requests();
+    fake.configure_bar(&mut state, Size::new(0, THICKNESS));
     assert_eq!(
-        last_margin(&requests, layer),
+        last_margin(&fake.requests(), layer),
         [-40, 0, 0, 0],
         "starts off the output"
     );
-    assert_eq!(state.bars[0].configure, ConfigureGate::Pending);
-    fake.configure_bar(&mut state, Size::new(0, THICKNESS));
-    state.step_slide(0, &clock(&fake, after(origin, 1100)));
+    let start = started(&state);
+    state.step_slide(0, &clock(&fake, after(start, 100)));
     assert_eq!(last_margin(&fake.requests(), layer), [-20, 0, 0, 0]);
-    state.step_slide(0, &clock(&fake, after(origin, 1200)));
+    state.step_slide(0, &clock(&fake, after(start, 200)));
     assert_eq!(last_margin(&fake.requests(), layer), [0, 0, 0, 0]);
     assert!(state.bars[0].slide.is_none());
 }

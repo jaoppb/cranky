@@ -19,6 +19,7 @@ mod manager;
 mod pointer_loss;
 mod popup_edges;
 mod show_floating;
+mod show_measured;
 mod stacking;
 mod surface_handler;
 mod two_bars;

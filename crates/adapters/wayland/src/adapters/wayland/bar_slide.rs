@@ -117,6 +117,22 @@ impl WaylandState {
     /// Slides the bar at `index` to `target`: a slide already under way turns around from where it
     /// is, else a new one starts. The exclusive zone and the pointer input change here, once.
     pub(super) fn begin_slide(&mut self, request: SlideRequest, clock: &SlideClock<'_>) {
+        self.arm_slide(request, clock);
+        self.step_slide(request.index, clock);
+    }
+
+    /// Starts the transition in of the bar at `index` and puts it where that starts, without a
+    /// commit: the attach that follows carries it.
+    pub(super) fn start_entrance(&mut self, index: usize, clock: &SlideClock<'_>) {
+        self.arm_slide(SlideRequest::new(index, Target::Shown), clock);
+        let alpha = self.outputs.alpha_modifier.clone();
+        if let Some(bar) = self.bars.get_mut(index) {
+            advance(bar, clock, alpha.as_ref());
+        }
+    }
+
+    /// The transition [`Self::begin_slide`] makes, not yet stepped.
+    fn arm_slide(&mut self, request: SlideRequest, clock: &SlideClock<'_>) {
         let SlideRequest { index, target } = request;
         let now = clock.now();
         let animation = self.animation_of(index);
@@ -131,7 +147,6 @@ impl WaylandState {
             || BarSlide::new(Transition::start(target, now, &animation), route, effect),
             |slide| slide.turned(now),
         ));
-        self.step_slide(index, clock);
     }
 
     /// The shortest time between two steps of a slide, as `[rendering]` limits the frame rate.

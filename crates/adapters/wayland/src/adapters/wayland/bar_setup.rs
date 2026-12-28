@@ -7,7 +7,7 @@ use super::bar_backdrop::{
 use super::bar_canvas::BarCanvas;
 use super::bar_fade::BarFade;
 use super::bar_geometry::{BarGeometry, ExclusiveEdge, physical_size};
-use super::bar_resize::ResizeBudget;
+use super::bar_resize::ResizeState;
 use super::bar_sizing::BarSizing;
 use super::focus::monitor_focus;
 use super::input_region::BarInput;
@@ -216,7 +216,7 @@ impl BarGlobals<'_> {
             held: HashMap::new(),
             resume: Resume::Nothing,
             slide: None,
-            budget: ResizeBudget::default(),
+            resize: ResizeState::default(),
             pending_resize: None,
             backdrop,
             fade: BarFade::default(),

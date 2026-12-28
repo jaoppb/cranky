@@ -1,13 +1,17 @@
 //! Mapping and unmapping bars to follow the bar states: what hiding and showing a bar do to its
 //! surface, its popups and the frames its modules keep painting.
 
+use super::bar_geometry::physical_size;
+use super::bar_resize::SizeChange;
 use super::bar_slide::{SlideClock, SlideRequest};
 use super::bar_transition::Target;
 use super::state::WaylandState;
 use super::surface_handler::handle_cmd;
 use super::types::{ConfigureGate, Resume, WaylandBar};
+use crate::adapters::shm::Front;
 use cranky_config::domain::{BarConfig, Config, Visibility};
 use cranky_events::signals::{BarSite, BarState, BarStatesMap};
+use cranky_primitives::geometry::Size;
 use cranky_primitives::{BarName, MonitorId};
 use std::time::Instant;
 use tracing::debug;
@@ -73,7 +77,12 @@ impl WaylandState {
         };
         log_bar_change("hiding", &bar.bar_name, &bar.output_name);
         bar.visibility = Visibility::Hidden;
-        if animated {
+        // A bar still waiting for its first buffer has nothing to take off the screen.
+        let entering = bar.resume == Resume::LastFrameEntering;
+        if entering {
+            bar.resume = Resume::LastFrame;
+        }
+        if animated && !entering {
             self.release_bar(index);
             self.begin_slide(SlideRequest::new(index, Target::Hidden), clock);
             return;
@@ -84,11 +93,14 @@ impl WaylandState {
         bar.canvas.content.unmapped();
     }
 
-    /// Shows the bar at `index` again. A bar still in its hide transition turns around where it is; an
-    /// unmapped one attaches the frames its modules held meanwhile, at once on a configure it
-    /// already holds, else on the compositor's next, and makes its transition in when it is
-    /// configured to.
+    /// Shows the bar at `index` again. A bar still in its hide transition turns around where it
+    /// is. An unmapped one first takes what was recorded while it was hidden, then attaches the
+    /// frames its modules held: at once on the configure it holds when the size it asks for is the
+    /// one that configure answered, else on the compositor's next. Its transition in starts with
+    /// that first buffer.
     fn show_bar(&mut self, index: usize, clock: &SlideClock<'_>) {
+        let mapped = self.bars.get(index).is_some_and(|bar| bar.slide.is_some());
+        self.apply_recorded(index);
         self.map_backdrop(index);
         let animated = self.animates(index);
         let Some(bar) = self.bars.get_mut(index) else {
@@ -96,27 +108,45 @@ impl WaylandState {
         };
         log_bar_change("showing", &bar.bar_name, &bar.output_name);
         bar.visibility = Visibility::Shown;
-        let mapped = bar.slide.is_some();
         self.restore_bar(index);
         if mapped {
             self.begin_slide(SlideRequest::new(index, Target::Shown), clock);
-            self.attach_held_frames(index, clock.queue());
+            self.attach_held_frames_at(index, clock);
             return;
         }
         let Some(bar) = self.bars.get_mut(index) else {
             return;
         };
         bar.configure = ConfigureGate::Pending;
-        bar.resume = Resume::LastFrame;
-        if animated {
-            self.begin_slide(SlideRequest::new(index, Target::Shown), clock);
+        bar.resume = if animated {
+            Resume::LastFrameEntering
+        } else {
+            Resume::LastFrame
+        };
+        self.map_again(index, clock);
+    }
+
+    /// Applies what the render passes recorded on the hidden bar at `index`. A bar still mapped
+    /// takes the layer alone, its size following on the next render pass as on any shown bar. A
+    /// surface whose first configure has not been read keeps the record until it has, so that
+    /// configure is not taken for the answer to the new size.
+    fn apply_recorded(&mut self, index: usize) {
+        let Some(bar) = self.bars.get_mut(index) else {
+            return;
+        };
+        match (bar.slide.is_some(), bar.canvas.content.was_configured()) {
+            (true, _) => bar.move_to_recorded_layer(),
+            (false, true) => {
+                let _: SizeChange = bar.adopt_recorded();
+            }
+            (false, false) => {}
         }
-        self.map_again(index, clock.queue());
     }
 
     /// Maps the unmapped bar at `index`: on the configure its surface holds, with a render for what
-    /// changed while it was hidden, else by the commit that asks for one.
-    fn map_again(&mut self, index: usize, queue_handle: &QueueHandle<Self>) {
+    /// changed while it was hidden, else by the commit that asks for one. A new size waits for
+    /// its own configure.
+    fn map_again(&mut self, index: usize, clock: &SlideClock<'_>) {
         let Some(bar) = self.bars.get_mut(index) else {
             return;
         };
@@ -124,8 +154,11 @@ impl WaylandState {
             bar.surface.commit();
             return;
         }
+        if bar.pending_resize.is_some() {
+            return;
+        }
         bar.configure.mark_configured();
-        self.attach_held_frames(index, queue_handle);
+        self.attach_held_frames_at(index, clock);
         self.request_render();
     }
 
@@ -142,17 +175,30 @@ impl WaylandState {
 
     /// Attaches the frames the bar at `index` held, now that it can take them.
     pub(super) fn attach_held_frames(&mut self, index: usize, queue_handle: &QueueHandle<Self>) {
+        self.attach_held_frames_at(index, &SlideClock::new(Instant::now(), queue_handle));
+    }
+
+    /// [`Self::attach_held_frames`] with the clock `clock` reads, which a transition in that is
+    /// still due starts at.
+    pub(super) fn attach_held_frames_at(&mut self, index: usize, clock: &SlideClock<'_>) {
+        let resume = self
+            .bars
+            .get_mut(index)
+            .map(|bar| std::mem::take(&mut bar.resume));
+        if resume == Some(Resume::LastFrameEntering) {
+            self.start_entrance(index, clock);
+        }
         let Some(bar) = self.bars.get_mut(index) else {
             return;
         };
-        if std::mem::take(&mut bar.resume) == Resume::LastFrame {
+        if resume.is_some_and(|resume| resume != Resume::Nothing) {
             attach_front(bar);
         }
         let held = std::mem::take(&mut bar.held);
         for command in held.values() {
-            let _ = handle_cmd(self, queue_handle, command);
+            let _ = handle_cmd(self, clock.queue(), command);
         }
-        self.step_slide(index, &SlideClock::new(Instant::now(), queue_handle));
+        self.step_slide(index, clock);
     }
 }
 
@@ -166,8 +212,14 @@ fn desired_in(bar: &WaylandBar, states: &BarStatesMap, config: &Config) -> Optio
         .or_else(|| config.bars().get(&bar.bar_name).map(BarConfig::visible))
 }
 
-/// Puts the frame `bar` attached before it was hidden back on its surface.
+/// Puts the frame `bar` attached before it was hidden back on its surface, when that frame is
+/// still there and has the configured size; else the held frames are the first it shows.
 fn attach_front(bar: &mut WaylandBar) {
+    let configured = physical_size(Size::new(bar.width, bar.height), bar.scale);
+    let kept = Size::new(bar.shm_buffer.width(), bar.shm_buffer.height());
+    if kept != configured || bar.shm_buffer.front() == Front::Blank {
+        return;
+    }
     bar.surface.set_buffer_scale(bar.scale);
     bar.surface
         .attach(Some(bar.shm_buffer.front_buffer()), 0, 0);
