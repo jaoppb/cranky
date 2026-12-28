@@ -43,17 +43,24 @@ impl TinySkiaCosmicCanvas<'_> {
     }
 
     pub(crate) fn draw_border_impl(&mut self, shape: RoundedRect, border: &BorderStroke) {
+        match border.even() {
+            Some((color, width)) => self.draw_even_border(shape, (color, width)),
+            None => self.draw_sides(shape, border),
+        }
+    }
+
+    fn draw_even_border(&mut self, shape: RoundedRect, (color, width): (&DrawingColor, LogicalPx)) {
         let Some(pixmap) = &mut self.pixmap else {
             return;
         };
-        let stroke_w = border.width().apply_scale(self.scale).value();
+        let stroke_w = width.apply_scale(self.scale).value();
         if stroke_w <= 0.0 {
             return;
         }
         let Some(physical_rect) = scaled_rect(&shape, self.scale) else {
             return;
         };
-        let paint = get_paint(border.color(), physical_rect);
+        let paint = get_paint(color, physical_rect);
 
         let half_stroke = stroke_w / 2.0;
         let bounds = PhysicalBox::inside_stroke(physical_rect, stroke_w);
@@ -73,7 +80,7 @@ impl TinySkiaCosmicCanvas<'_> {
 }
 
 /// The rectangle of `shape` in physical pixels at `scale`, or `None` when it is not a valid one.
-fn scaled_rect(shape: &RoundedRect, scale: Scale) -> Option<Rect> {
+pub(super) fn scaled_rect(shape: &RoundedRect, scale: Scale) -> Option<Rect> {
     let physical_x = shape.x().apply_scale(scale).value();
     let physical_y = shape.y().apply_scale(scale).value();
     let physical_w = shape.width().apply_scale(scale).value();

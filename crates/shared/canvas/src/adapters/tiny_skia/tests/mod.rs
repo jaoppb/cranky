@@ -5,6 +5,7 @@ mod glyphs;
 mod measure;
 mod pixels;
 mod placement;
+mod sides;
 mod text;
 mod weight;
 mod wrap;

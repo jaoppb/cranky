@@ -1,6 +1,6 @@
 //! The drawing surface a render pipeline paints into, and the factory that makes one for each
 //! buffer.
-use super::draw::{BorderStroke, ImagePlacement, PaintTarget, RgbaImage, RoundedRect};
+use super::draw::{BorderSide, BorderStroke, ImagePlacement, PaintTarget, RgbaImage, RoundedRect};
 use super::text::{Font, TextPlacement, TextRun};
 use cranky_config::domain::{FontFamily, FontSize, FontWeight};
 use cranky_primitives::TextAlignment;
@@ -30,7 +30,8 @@ pub trait Canvas: Send + Sync {
     /// Fill `shape` with `color`.
     fn draw_rect(&mut self, shape: RoundedRect, color: DrawingColor);
 
-    /// Stroke the inside edge of `shape` with `stroke`.
+    /// Draw the border `stroke` describes along the inside edge of `shape`, as a browser does:
+    /// uneven sides meet in diagonal corners and curve with the radius.
     fn draw_border(&mut self, shape: RoundedRect, stroke: BorderStroke);
 
     /// Draw `run` starting at `placement.origin()`, shifted within
@@ -55,7 +56,16 @@ pub enum CanvasCall {
         /// The fill.
         color: DrawingColor,
     },
-    /// A rounded border.
+    /// A border whose four sides are not all alike.
+    Sides {
+        /// The bordered box as `[x, y, width, height]` in logical pixels.
+        area: [f32; 4],
+        /// The corner radius in logical pixels.
+        radius: f32,
+        /// The top, right, bottom and left sides.
+        sides: [BorderSide; 4],
+    },
+    /// A rounded border with four equal sides.
     Border {
         /// The bordered box as `[x, y, width, height]` in logical pixels.
         area: [f32; 4],
@@ -104,6 +114,7 @@ impl CanvasCall {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Rect { .. } => "rect",
+            Self::Sides { .. } => "sides",
             Self::Border { .. } => "border",
             Self::Text { .. } => "text",
             Self::Image { .. } => "image",
@@ -141,11 +152,20 @@ impl Canvas for RecordingCanvas {
     }
 
     fn draw_border(&mut self, shape: RoundedRect, stroke: BorderStroke) {
-        self.calls.push(CanvasCall::Border {
-            area: area_of(&shape),
-            radius: shape.radius().value(),
-            width: stroke.width().value(),
-            color: stroke.color().clone(),
+        let area = area_of(&shape);
+        let radius = shape.radius().value();
+        self.calls.push(match stroke.even() {
+            Some((color, width)) => CanvasCall::Border {
+                area,
+                radius,
+                width: width.value(),
+                color: color.clone(),
+            },
+            None => CanvasCall::Sides {
+                area,
+                radius,
+                sides: stroke.sides().clone(),
+            },
         });
     }
 
