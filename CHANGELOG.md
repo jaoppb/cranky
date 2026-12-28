@@ -18,6 +18,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 ### Fixed
 
 - Showing more `ui.image` sources at once than the cache keeps no longer makes them evict and load each other without end; a picture a module shows is never dropped (#468).
+- The seek slider of the media modules no longer jumps back after a seek. A position or volume asked of a player shows at once in `signals.mpris` and gives way to the player's report, or after two seconds; a seek made in the player (`Seeked`) shows without waiting for the next read; and a released or scrolled slider, any of them, keeps its value until the next refresh, so wheel steps add up (#602).
 - Editing a library reloads a module that first imports it after `init()` too: a `require` in Lua or an `import` in Rhai inside a function, one that failed included (#555).
 
 ## [0.24.0] - 2026-12-28
