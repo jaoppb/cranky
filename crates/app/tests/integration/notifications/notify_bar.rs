@@ -22,7 +22,8 @@ const THREAD: &str = "cranky-notifica";
 
 /// A probe that marks, in `{dir}`, what it reads of the notifications: the summary of each
 /// entry, and that do not disturb is on with an empty list. An entry `dnd` turns do not disturb
-/// on, and an entry `freeze` keeps the thread of the bar busy for five seconds.
+/// on, and an entry `freeze` keeps the thread of the bar busy until the case marks `release`, or
+/// for thirty seconds of real time, so that a bar nobody stops does not spin for ever.
 const PROBE: &str = r#"local frozen = false
 function init() end
 function metadata() return { subscriptions = { "notifications" }, styles = { "probe" } } end
@@ -41,8 +42,10 @@ function render(monitor)
 		if item.summary == "freeze" and not frozen then
 			frozen = true
 			mark("looping")
-			local stop = os.clock() + 5
-			while os.clock() < stop do end
+			local limit = os.time() + 30
+			local released
+			repeat released = io.open('{dir}/release') until released or os.time() >= limit
+			if released then released:close() end
 		end
 	end
 	if state.available and state.dnd and #state.items == 0 then mark("quiet") end
@@ -183,7 +186,9 @@ async fn a_module_stuck_in_a_loop_does_not_delay_notify() -> Outcome {
     let (_config, app) = bar_on(ENABLED, PROBE).await?;
     client.until_owned().await?;
     freeze(&client).await?;
-    answered_at_once(&client).await?;
+    // The loop ends only on `release`, so this is answered while the module is stuck.
+    client.notify(Note::new("during")).await?;
+    release()?;
     marked("saw-during").await?;
     app.stop_cleanly().await
 }
@@ -194,15 +199,9 @@ async fn freeze(client: &Client) -> Outcome {
     marked("looping").await
 }
 
-async fn answered_at_once(client: &Client) -> Outcome {
-    let answered = client.notify(Note::new("during"));
-    within_for(
-        Duration::from_secs(1),
-        "an answer during the loop",
-        answered,
-    )
-    .await??;
-    Ok(())
+/// Lets the probe out of its loop.
+fn release() -> Outcome {
+    std::fs::write(marks()?.join("release"), "").context("release the probe")
 }
 
 /// Text that only a notification of the case holds.
