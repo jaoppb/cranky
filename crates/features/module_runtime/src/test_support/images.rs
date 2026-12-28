@@ -2,9 +2,9 @@
 //! "ends".
 use cranky_images::domain::picture::{Lookup, Status};
 use cranky_images::domain::source::ImageSrc;
-use cranky_images::ports::ImageStorePort;
+use cranky_images::ports::{ImageStorePort, SourceHold};
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tokio::sync::watch;
 
 /// An [`ImageStorePort`] that answers what the test last [`set`](Self::set) for each source, and
@@ -13,6 +13,7 @@ use tokio::sync::watch;
 pub struct FakeImageStore {
     answers: Mutex<HashMap<ImageSrc, Lookup>>,
     settled: watch::Sender<u64>,
+    held: Arc<Mutex<Vec<ImageSrc>>>,
 }
 
 impl Default for FakeImageStore {
@@ -20,6 +21,7 @@ impl Default for FakeImageStore {
         Self {
             answers: Mutex::default(),
             settled: watch::channel(0).0,
+            held: Arc::default(),
         }
     }
 }
@@ -40,6 +42,17 @@ impl FakeImageStore {
         if let Ok(mut answers) = self.answers.lock() {
             answers.remove(src);
         }
+    }
+
+    /// Every source held now, once per hold of it, sorted.
+    #[must_use]
+    pub fn held(&self) -> Vec<String> {
+        let mut held: Vec<String> = self.held.lock().map_or_else(
+            |_| Vec::new(),
+            |held| held.iter().map(|src| src.as_str().to_owned()).collect(),
+        );
+        held.sort();
+        held
     }
 
     fn answer(&self, src: &ImageSrc) -> Option<Lookup> {
@@ -63,5 +76,28 @@ impl ImageStorePort for FakeImageStore {
 
     fn settled(&self) -> watch::Receiver<u64> {
         self.settled.subscribe()
+    }
+
+    fn hold(&self, sources: Vec<ImageSrc>) -> SourceHold {
+        if let Ok(mut held) = self.held.lock() {
+            held.extend(sources.iter().cloned());
+        }
+        let held = Arc::clone(&self.held);
+        SourceHold::new(move || release_all(&held, &sources))
+    }
+}
+
+fn release_all(held: &Mutex<Vec<ImageSrc>>, sources: &[ImageSrc]) {
+    let Ok(mut held) = held.lock() else {
+        return;
+    };
+    for src in sources {
+        release(&mut held, src);
+    }
+}
+
+fn release(held: &mut Vec<ImageSrc>, src: &ImageSrc) {
+    if let Some(index) = held.iter().position(|kept| kept == src) {
+        held.swap_remove(index);
     }
 }

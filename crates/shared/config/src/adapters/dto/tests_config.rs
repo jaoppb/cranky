@@ -250,3 +250,11 @@ fn config_dto_carries_the_mpris_table_into_the_domain() {
 fn a_wrong_mpris_value_fails_the_configuration() {
     assert!(parse_config("[mpris]\npriority = \"newest\"").is_err());
 }
+
+#[test]
+fn test_the_images_table_is_read_and_refused_out_of_bounds() {
+    let config = parse_config("[images]\nmax_side = 1024").unwrap();
+    assert_eq!(config.images().max_side(), 1024);
+    assert_eq!(config.images().cache_entries(), 32);
+    assert!(parse_config("[images]\nmax_side = 4096").is_err());
+}

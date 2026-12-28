@@ -16,16 +16,53 @@ pub trait ImageStorePort: Send + Sync {
 
     /// A counter that changes each time a load ends, well or not.
     fn settled(&self) -> watch::Receiver<u64>;
+
+    /// Keeps what the store has for `sources` for as long as the answer lives. A store that
+    /// evicts nothing has nothing to keep.
+    fn hold(&self, sources: Vec<ImageSrc>) -> SourceHold {
+        drop(sources);
+        SourceHold::default()
+    }
+}
+
+/// Keeps sources in a store, letting go of them when dropped.
+#[derive(Default)]
+pub struct SourceHold {
+    release: Option<Box<dyn FnOnce() + Send>>,
+}
+
+impl SourceHold {
+    /// A hold that runs `release` when dropped.
+    #[must_use]
+    pub fn new(release: impl FnOnce() + Send + 'static) -> Self {
+        Self {
+            release: Some(Box::new(release)),
+        }
+    }
+}
+
+impl Drop for SourceHold {
+    fn drop(&mut self) {
+        if let Some(release) = self.release.take() {
+            release();
+        }
+    }
+}
+
+impl std::fmt::Debug for SourceHold {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("SourceHold").finish_non_exhaustive()
+    }
 }
 
 /// Reads the bytes of a location. Blocking: only called on the blocking pool.
 pub trait ImageFetchPort: Send + Sync {
-    /// The bytes `location` holds.
+    /// The bytes `location` holds, at most `max_bytes` of them.
     ///
     /// # Errors
     /// [`ImageError::Read`] or [`ImageError::Fetch`] when they cannot be read, and
     /// [`ImageError::TooLarge`] when there are too many.
-    fn fetch(&self, location: &Location) -> Result<Vec<u8>, ImageError>;
+    fn fetch(&self, location: &Location, max_bytes: u64) -> Result<Vec<u8>, ImageError>;
 }
 
 /// A store with no picture: every source is failed. What a pipeline uses when it is given none.

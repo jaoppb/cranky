@@ -3,6 +3,7 @@
 pub mod cache;
 pub mod errors;
 pub mod icon_cache;
+pub mod limits;
 pub mod picture;
 pub mod raw;
 pub mod shelf;

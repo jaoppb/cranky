@@ -1,5 +1,6 @@
 //! The whole parsed configuration, as published on the hub's config channel.
 use super::bars::BarsConfig;
+use super::images::ImagesConfig;
 use super::module::ModulesConfig;
 use super::mpris::MprisConfig;
 use super::notifications::NotificationsConfig;
@@ -24,6 +25,7 @@ pub struct Config {
     wording: Wording,
     notifications: NotificationsConfig,
     mpris: MprisConfig,
+    images: ImagesConfig,
 }
 
 impl Config {
@@ -102,6 +104,19 @@ impl Config {
     pub fn with_mpris(mut self, mpris: MprisConfig) -> Self {
         self.mpris = mpris;
         self
+    }
+
+    /// This configuration with its `[images]` table replaced.
+    #[must_use]
+    pub const fn with_images(mut self, images: ImagesConfig) -> Self {
+        self.images = images;
+        self
+    }
+
+    /// The limits pictures are loaded and kept under, from the `[images]` table.
+    #[must_use]
+    pub const fn images(&self) -> &ImagesConfig {
+        &self.images
     }
 
     /// Which media player is the active one, from the `[mpris]` table.

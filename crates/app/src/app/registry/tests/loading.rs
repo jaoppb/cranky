@@ -5,6 +5,7 @@ use super::super::{ModuleRegistry, ModuleSiteInfo};
 use super::{FAILING_INIT, TestRegistryPort, config_from, env_at, loaded, write_user_module};
 use cranky_config::domain::{Config, ModuleConfig};
 use cranky_events::signals::SignalKind;
+use cranky_images::domain::limits::{ImageLimits, SharedLimits};
 use cranky_module_runtime::ports::RegistryLoadError;
 use cranky_primitives::{BarName, LayoutSurface, ModuleId, ModuleName, ModuleOptions};
 use cranky_render::styling::domain::StyleSheetName;
@@ -426,4 +427,20 @@ fn call_later(registry: &mut ModuleRegistry, name: &ModuleName) {
     module
         .call_function(&cranky_primitives::FunctionName::new("later"))
         .unwrap();
+}
+
+/// A load puts the `[images]` table of its configuration in force, the next one's replacing it,
+/// and the defaults of the table are those of the image store.
+#[test]
+fn test_module_registry_load_puts_the_image_limits_in_force() {
+    let home = cranky_test_utils::TestHome::new("registry-images");
+    let limits = SharedLimits::default();
+    let mut registry = ModuleRegistry::new(home.env()).with_image_limits(limits.clone());
+    let set = "[images]\nmax_side = 256\nmax_source_mib = 2\ncache_entries = 8";
+
+    TestRegistryPort::load(&mut registry, &config_from(set)).unwrap();
+    assert_eq!(limits.get(), ImageLimits::new(256, 2 * 1024 * 1024, 8));
+
+    TestRegistryPort::load(&mut registry, &config_from("")).unwrap();
+    assert_eq!(limits.get(), ImageLimits::default());
 }

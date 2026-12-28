@@ -1,5 +1,5 @@
 use super::*;
-use crate::domain::cache::MAX_SOURCE_BYTES;
+use crate::domain::limits::{ImageLimits, SharedLimits};
 use crate::domain::theme_icon::IconSize;
 use cranky_primitives::Size;
 use cranky_test_utils::{TestHome, block_on};
@@ -95,7 +95,7 @@ fn an_oversized_file_is_not_loaded() {
         .write(true)
         .open(&file)
         .unwrap()
-        .set_len(MAX_SOURCE_BYTES + 1)
+        .set_len(ImageLimits::default().max_source_bytes() + 1)
         .unwrap();
 
     assert_eq!(load(request("big", home.path())), None);
@@ -146,4 +146,24 @@ fn a_dropped_format_is_not_loaded() {
     std::fs::write(home.path().join("dropped.png"), qoi).unwrap();
 
     assert_eq!(load(request("dropped", home.path())), None);
+}
+
+#[test]
+fn the_limits_bound_the_side_and_the_bytes_and_a_change_drops_the_cache() {
+    let home = TestHome::new("icon-limits");
+    png(&home.path().join("wide.png"), (64, 32));
+    let limits = SharedLimits::default();
+    let loader = ThemeIconLoader::following(limits.clone());
+    let size = |loader: &ThemeIconLoader| {
+        loader
+            .load_blocking(request("wide", home.path()))
+            .map(|icon| icon.size())
+    };
+    assert_eq!(size(&loader), Some(Size::new(16, 8)));
+
+    limits.set(ImageLimits::new(8, 1024 * 1024, 8));
+    assert_eq!(size(&loader), Some(Size::new(8, 4)));
+
+    limits.set(ImageLimits::new(8, 8, 8));
+    assert_eq!(size(&loader), None);
 }

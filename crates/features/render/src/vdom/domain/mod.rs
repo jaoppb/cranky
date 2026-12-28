@@ -22,7 +22,7 @@ pub use diff::*;
 pub use errors::*;
 pub use floating::*;
 pub use identifier::*;
-pub use image_sources::{ImageUses, has_image_sources, resolve_image_sources};
+pub use image_sources::{ImageUses, image_sources, resolve_image_sources};
 pub use kind::*;
 pub use module_errors::*;
 pub use script_call::{ScriptCall, ScriptNumber, ScriptValue};

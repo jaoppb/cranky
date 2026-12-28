@@ -1,4 +1,5 @@
 use cranky_config::domain::{ModuleConfig, VariantOutputs};
+use cranky_images::domain::limits::{ImageLimits, SharedLimits};
 
 use cranky_module_runtime::domain::stats::{Stage, StageGuard, StatsKey};
 use cranky_module_runtime::ports::{AnyModulePort, ModuleRegistryPort};
@@ -122,6 +123,8 @@ pub(super) struct ModuleRegistry {
     app_env: std::sync::Arc<cranky_env::domain::AppEnvironment>,
     /// The pictures the modules' `ui.image` sources name, shared by every module's renders.
     images: Arc<dyn cranky_images::ports::ImageStorePort>,
+    /// Where the `[images]` limits of the configuration are put in force.
+    image_limits: SharedLimits,
     /// The stats of every module, which a failed `init` is counted in: that module has no task to
     /// count it.
     stats: Arc<cranky_module_runtime::domain::stats::StatsTable>,
@@ -151,6 +154,15 @@ impl ModuleRegistry {
         images: Arc<dyn cranky_images::ports::ImageStorePort>,
     ) -> Self {
         self.images = images;
+        self
+    }
+
+    /// This registry, putting the `[images]` limits it loads in force in `limits` instead of for
+    /// the whole process.
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn with_image_limits(mut self, limits: SharedLimits) -> Self {
+        self.image_limits = limits;
         self
     }
 
@@ -187,6 +199,7 @@ impl ModuleRegistry {
             active_signals: HashSet::new(),
             app_env,
             images: Arc::new(cranky_images::ports::NoImages::new()),
+            image_limits: SharedLimits::process(),
             stats: Arc::default(),
             font_warnings: None,
             deprecations: DeprecationWarnings::default(),
@@ -721,6 +734,8 @@ impl<
         config: &cranky_config::domain::Config,
     ) -> Result<(), cranky_module_runtime::ports::RegistryLoadError> {
         self.clear();
+        // Before any module renders, so no picture is read under the limits of the last one.
+        self.image_limits.set(image_limits(config));
 
         for bar in config.bars().iter().filter(|bar| !bar.has_content_rules()) {
             self.load_bar(&BarScope::new(config, bar))?;
@@ -809,6 +824,16 @@ impl<
     ) -> &std::collections::HashSet<cranky_events::signals::SignalKind> {
         &self.active_signals
     }
+}
+
+/// The limits the `[images]` table of `config` puts on pictures.
+const fn image_limits(config: &cranky_config::domain::Config) -> ImageLimits {
+    let images = config.images();
+    ImageLimits::new(
+        images.max_side(),
+        images.max_source_bytes(),
+        images.cache_entries(),
+    )
 }
 
 #[cfg(test)]

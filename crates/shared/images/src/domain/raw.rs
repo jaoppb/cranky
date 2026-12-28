@@ -1,6 +1,6 @@
 //! Pixels as an app sends them, checked before anything is made of them.
-use super::cache::MAX_SOURCE_BYTES;
 use super::errors::ImageError;
+use super::limits::SOURCE_CEILING;
 use super::picture::Picture;
 use cranky_primitives::{BinaryData, Size};
 
@@ -48,14 +48,14 @@ struct Layout {
 
 impl RawPixels {
     /// Pixels of `size` (width, height, rowstride), `samples` being bits per sample and channels.
-    /// `data` longer than 16 MiB is not kept, so the result is refused without a copy.
+    /// `data` longer than 64 MiB, the most any limit allows, is not kept, so the result is refused without a copy.
     #[must_use]
     pub fn new(
         (width, height, rowstride): (i32, i32, i32),
         (alpha, samples): (Alpha, (i32, i32)),
         data: &[u8],
     ) -> Self {
-        let fits = u64::try_from(data.len()).is_ok_and(|length| length <= MAX_SOURCE_BYTES);
+        let fits = u64::try_from(data.len()).is_ok_and(|length| length <= SOURCE_CEILING);
         Self {
             width,
             height,
@@ -64,6 +64,11 @@ impl RawPixels {
             samples,
             data: if fits { data.to_vec() } else { Vec::new() },
         }
+    }
+
+    /// How many bytes of pixels are kept.
+    pub(crate) const fn len(&self) -> usize {
+        self.data.len()
     }
 
     /// The straight RGBA picture of these pixels.
@@ -191,7 +196,7 @@ mod tests {
 
     #[test]
     fn data_over_the_limit_is_not_kept() {
-        let over = vec![0; usize::try_from(MAX_SOURCE_BYTES).unwrap() + 1];
+        let over = vec![0; usize::try_from(SOURCE_CEILING).unwrap() + 1];
         assert!(rgb((1, 1, 3), &over).picture().is_err());
     }
 }

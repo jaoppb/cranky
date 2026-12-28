@@ -10,6 +10,7 @@ pub mod bar_variant;
 pub mod bars;
 pub mod config;
 pub mod easing;
+pub mod images;
 pub mod margin;
 pub mod metrics;
 #[cfg(test)]
@@ -38,6 +39,7 @@ pub use bar_variant::VariantOutputs;
 pub use bars::*;
 pub use config::*;
 pub use easing::*;
+pub use images::*;
 pub use margin::*;
 pub use metrics::*;
 pub use module::*;

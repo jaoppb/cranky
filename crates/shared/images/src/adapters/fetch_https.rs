@@ -1,4 +1,3 @@
-use crate::domain::cache::MAX_SOURCE_BYTES;
 use crate::domain::errors::ImageError;
 use std::sync::Arc;
 use std::time::Duration;
@@ -25,8 +24,8 @@ pub(super) fn build_agent() -> Agent {
         .new_agent()
 }
 
-/// The body of `url`, refusing one over [`MAX_SOURCE_BYTES`].
-pub(super) fn get(agent: &Agent, url: &str) -> Result<Vec<u8>, ImageError> {
+/// The body of `url`, refusing one over `max_bytes`.
+pub(super) fn get(agent: &Agent, url: &str, max_bytes: u64) -> Result<Vec<u8>, ImageError> {
     let fetch_error = |error: ureq::Error| ImageError::Fetch {
         url: url.to_owned(),
         reason: error.to_string(),
@@ -35,7 +34,7 @@ pub(super) fn get(agent: &Agent, url: &str) -> Result<Vec<u8>, ImageError> {
     response
         .body_mut()
         .with_config()
-        .limit(MAX_SOURCE_BYTES)
+        .limit(max_bytes)
         .read_to_vec()
         .map_err(fetch_error)
 }
@@ -48,7 +47,7 @@ mod tests {
     fn an_unreachable_host_is_a_fetch_error() {
         let agent = build_agent();
         assert!(matches!(
-            get(&agent, "https://127.0.0.1:1/x"),
+            get(&agent, "https://127.0.0.1:1/x", 1024),
             Err(ImageError::Fetch { .. })
         ));
     }
@@ -57,7 +56,7 @@ mod tests {
     fn plain_http_is_refused() {
         let agent = build_agent();
         assert!(matches!(
-            get(&agent, "http://127.0.0.1:1/x"),
+            get(&agent, "http://127.0.0.1:1/x", 1024),
             Err(ImageError::Fetch { .. })
         ));
     }

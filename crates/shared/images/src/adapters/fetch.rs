@@ -28,9 +28,9 @@ impl SystemFetcher {
         }
     }
 
-    fn embedded(&self, name: &str) -> Result<Vec<u8>, ImageError> {
+    fn embedded(&self, name: &str, max_bytes: u64) -> Result<Vec<u8>, ImageError> {
         for directory in &self.directories {
-            match read_file(&directory.join(name)) {
+            match read_file(&directory.join(name), max_bytes) {
                 Err(ImageError::Read { source, .. }) if source.kind() == ErrorKind::NotFound => (),
                 found => return found,
             }
@@ -50,11 +50,11 @@ impl std::fmt::Debug for SystemFetcher {
 }
 
 impl ImageFetchPort for SystemFetcher {
-    fn fetch(&self, location: &Location) -> Result<Vec<u8>, ImageError> {
+    fn fetch(&self, location: &Location, max_bytes: u64) -> Result<Vec<u8>, ImageError> {
         match location {
-            Location::File(path) => read_file(path),
-            Location::Https(url) => get(&self.agent, url),
-            Location::Embedded(name) => self.embedded(name),
+            Location::File(path) => read_file(path, max_bytes),
+            Location::Https(url) => get(&self.agent, url, max_bytes),
+            Location::Embedded(name) => self.embedded(name, max_bytes),
         }
     }
 }
@@ -68,7 +68,7 @@ mod tests {
         let fetcher = SystemFetcher::new(Vec::new());
         let missing = Location::File("/nonexistent/cranky/a.png".into());
         assert!(matches!(
-            fetcher.fetch(&missing),
+            fetcher.fetch(&missing, 1024),
             Err(ImageError::Read { .. })
         ));
     }
@@ -88,7 +88,8 @@ mod tests {
         std::fs::create_dir_all(&second).unwrap();
         let mut fetcher = SystemFetcher::new(vec![first.clone(), second.clone()]);
         fetcher.builtin = builtin_cog;
-        let cog = |fetcher: &SystemFetcher| fetcher.fetch(&Location::Embedded("cog.svg".into()));
+        let cog =
+            |fetcher: &SystemFetcher| fetcher.fetch(&Location::Embedded("cog.svg".into()), 1024);
 
         assert_eq!(cog(&fetcher).unwrap(), b"builtin");
         std::fs::write(second.join("cog.svg"), "second").unwrap();
@@ -96,7 +97,7 @@ mod tests {
         std::fs::write(first.join("cog.svg"), "first").unwrap();
         assert_eq!(cog(&fetcher).unwrap(), b"first");
         assert!(matches!(
-            fetcher.fetch(&Location::Embedded("nope.svg".into())),
+            fetcher.fetch(&Location::Embedded("nope.svg".into()), 1024),
             Err(ImageError::NoSuchImage(name)) if name == "nope.svg"
         ));
     }
@@ -110,7 +111,7 @@ mod tests {
         fetcher.builtin = builtin_cog;
 
         assert!(matches!(
-            fetcher.fetch(&Location::Embedded("cog.svg".into())),
+            fetcher.fetch(&Location::Embedded("cog.svg".into()), 1024),
             Err(ImageError::Read { .. })
         ));
     }

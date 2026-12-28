@@ -11,20 +11,31 @@ use cranky_primitives::geometry::Size;
 /// The sources of a tree, floating content included, each with what the store had for it.
 pub type ImageUses = Vec<(ImageSrc, Status)>;
 
-/// Whether any image of the tree, floating content included, is named by a source.
+/// Every source the images of the tree are named by, fallbacks and floating content included.
 #[must_use]
-pub fn has_image_sources(vnode: &VNode) -> bool {
-    let own = matches!(vnode.kind, VNodeKind::Image { src: Some(_), .. });
-    own || children_of(&vnode.kind).iter().any(has_image_sources)
-        || vnode.tooltip.as_deref().is_some_and(has_image_sources)
-        || vnode
-            .popup
-            .as_ref()
-            .is_some_and(|popup| has_image_sources(popup.content()))
-        || vnode
-            .panel
-            .as_ref()
-            .is_some_and(|panel| has_image_sources(panel.content()))
+pub fn image_sources(vnode: &VNode) -> Vec<ImageSrc> {
+    let mut sources = Vec::new();
+    collect(vnode, &mut sources);
+    sources
+}
+
+fn collect(vnode: &VNode, sources: &mut Vec<ImageSrc>) {
+    if let VNodeKind::Image { src, fallback, .. } = &vnode.kind {
+        sources.extend(src.clone());
+        nested(fallback.as_deref(), sources);
+    }
+    for child in children_of(&vnode.kind) {
+        collect(child, sources);
+    }
+    nested(vnode.tooltip.as_deref(), sources);
+    nested(vnode.popup.as_ref().map(PopupSpec::content), sources);
+    nested(vnode.panel.as_ref().map(PanelSpec::content), sources);
+}
+
+fn nested(vnode: Option<&VNode>, sources: &mut Vec<ImageSrc>) {
+    if let Some(vnode) = vnode {
+        collect(vnode, sources);
+    }
 }
 
 /// `vnode` with every image named by a source given the pixels `store` has for it, and what the
@@ -280,10 +291,10 @@ mod tests {
         let tree = flex(vec![tipped])
             .with_popup(PopupSpec::new(Box::new(popup)))
             .with_panel(PanelSpec::new(Box::new(panel)));
-        assert!(has_image_sources(&tree));
+        assert_eq!(image_sources(&tree).len(), 3);
 
         let (resolved, uses) = resolve_image_sources(&tree, &store);
-        assert!(!has_image_sources(&resolved));
+        assert_eq!(image_sources(&resolved), []);
         assert_eq!(uses.len(), 3);
         let tooltip = first_child(&resolved).tooltip().unwrap();
         assert_eq!(picture_of(tooltip).0, vec![9, 8, 7, 6]);
@@ -294,13 +305,26 @@ mod tests {
     }
 
     #[test]
+    fn a_fallbacks_source_is_one_of_the_trees() {
+        let nested = VNode::new_image(
+            ImageContent::from_src(ImageSrc::new("/a.png")).with_fallback(image("/b.png")),
+            ElementSelectors::default(),
+            None,
+        );
+        assert_eq!(
+            image_sources(&nested),
+            [ImageSrc::new("/a.png"), ImageSrc::new("/b.png")]
+        );
+    }
+
+    #[test]
     fn pixel_images_are_left_alone() {
         let tree = flex(vec![VNode::new_image(
             ImageContent::new(vec![1, 2, 3, 4], Size::new(1, 1)),
             ElementSelectors::default(),
             None,
         )]);
-        assert!(!has_image_sources(&tree));
+        assert_eq!(image_sources(&tree), []);
         let (resolved, uses) = resolve_image_sources(&tree, &Store::new(&[]));
         assert_eq!(resolved, tree);
         assert_eq!(uses, ImageUses::new());

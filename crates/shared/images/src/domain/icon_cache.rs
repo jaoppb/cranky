@@ -1,5 +1,6 @@
 //! The bounded cache of theme icons, lookups that found nothing included.
 
+use super::limits::ImageLimits;
 use super::picture::Picture;
 use super::theme_icon::IconRequest;
 use std::collections::HashMap;
@@ -42,9 +43,19 @@ struct Entry {
 pub(crate) struct IconCache {
     entries: HashMap<IconRequest, Entry>,
     counter: u64,
+    /// The limits the icons were loaded under.
+    limits: ImageLimits,
 }
 
 impl IconCache {
+    /// Drops every icon when `limits` are not those they were loaded under.
+    pub(crate) fn follow(&mut self, limits: ImageLimits) {
+        if limits != self.limits {
+            self.limits = limits;
+            self.entries.clear();
+        }
+    }
+
     /// What is cached for `request`, marking it used.
     pub(crate) fn get(&mut self, request: &IconRequest) -> Option<CachedIcon> {
         let used = self.next_use();
