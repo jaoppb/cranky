@@ -157,10 +157,11 @@ fn named(id: u32, key: &str) -> NotificationCommand {
     run(ActionTarget::Named(Invocation::new(id, key.to_owned())))
 }
 
-/// A notification offering the actions of `keys`.
-fn offering(keys: &[&str]) -> Incoming {
+/// A notification saying `summary` and offering the actions of `keys`; two that say the same
+/// would be one repeated entry.
+fn offering(summary: &str, keys: &[&str]) -> Incoming {
     let actions = keys.iter().flat_map(|key| [*key, *key]);
-    note("offer").with_actions(actions.map(str::to_owned).collect())
+    note(summary).with_actions(actions.map(str::to_owned).collect())
 }
 
 /// Fails unless `command` is answered with `answer`.
@@ -186,8 +187,8 @@ fn invoked(session: &FakeSessionHandle) -> Vec<(u32, String)> {
 
 async fn newest_is_run() {
     let started = owning(Config::default()).await;
-    let older = started.arrive(offering(&["default"])).await;
-    let newer = started.arrive(offering(&["default"])).await;
+    let older = started.arrive(offering("older", &["default"])).await;
+    let newer = started.arrive(offering("newer", &["default"])).await;
     let newest = run(ActionTarget::Newest);
     answers(&started, newest, NotificationAnswer::Done).await;
     holds_and_ran(&started, &[older], &[(newer, "default")]).await;
@@ -201,8 +202,8 @@ fn test_an_action_with_no_number_runs_the_default_of_the_newest_entry() {
 
 async fn no_looking_back() {
     let started = owning(Config::default()).await;
-    let older = started.arrive(offering(&["default"])).await;
-    let newer = started.arrive(offering(&["reply"])).await;
+    let older = started.arrive(offering("older", &["default"])).await;
+    let newer = started.arrive(offering("newer", &["reply"])).await;
     let newest = run(ActionTarget::Newest);
     let refused = NotificationAnswer::NoDefaultAction(newer);
     answers(&started, newest, refused).await;
@@ -232,7 +233,7 @@ fn refused_orders(id: u32) -> [(NotificationCommand, NotificationAnswer); 5] {
 
 async fn refusals() {
     let started = owning(Config::default()).await;
-    let id = started.arrive(offering(&["reply"])).await;
+    let id = started.arrive(offering("one", &["reply"])).await;
     for (command, answer) in refused_orders(id) {
         answers(&started, command, answer).await;
     }
@@ -262,7 +263,7 @@ fn token_came_first(session: &FakeSessionHandle) {
 
 async fn resident_with_a_token() {
     let started = owning(Config::default()).await;
-    let resident = offering(&["reply"]).with_residency(Residency::Resident);
+    let resident = offering("one", &["reply"]).with_residency(Residency::Resident);
     let id = started.arrive(resident).await;
     let command = reply_with_token(id);
     answers(&started, command, NotificationAnswer::Done).await;
