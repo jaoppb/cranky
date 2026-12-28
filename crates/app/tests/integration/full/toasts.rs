@@ -1,6 +1,6 @@
 //! The built-in `notification_toasts` on the sandbox's sway: a `Notify` of an app maps the toast
-//! surface over another one, a click reaches a toast or what is under the gap, and a burst grows
-//! and shrinks the stack.
+//! surface over another one, a click reaches a toast or what is under the gap, a burst grows and
+//! shrinks the stack, and do not disturb holds a toast back.
 
 use super::{OUTPUT_HEIGHT, OUTPUT_WIDTH, file_exists};
 use crate::app::RunningApp;
@@ -8,12 +8,15 @@ use crate::app::config::ConfigDir;
 use crate::cases::{Case, case};
 use crate::input::Devices;
 use crate::notifications::client::{Client, Note};
+use crate::notifications::command_line::{prints, serving};
 use crate::support::{Context, Failure, Outcome, ensure, ensure_eq, within};
 use crate::wayland::sway::{self, Rgb, Screenshot};
 use std::time::Duration;
 
 /// The band of a toast of normal urgency, `--fg` of `base.css`.
 const BAND: Rgb = [0xe6, 0xe3, 0xdc];
+/// The band of a critical toast, `--danger` of `base.css`.
+const CRITICAL_BAND: Rgb = [0xff, 0x4d, 0x6a];
 const UNDER: Rgb = [0, 0, 255];
 const LOOK: Duration = Duration::from_millis(50);
 
@@ -53,6 +56,7 @@ pub(super) fn cases() -> Vec<Case> {
         case!(toasts::a_click_runs_the_default_action_of_a_toast),
         case!(toasts::a_click_on_a_button_runs_its_action),
         case!(toasts::a_burst_grows_and_shrinks_the_stack),
+        case!(toasts::do_not_disturb_hides_the_next_toast),
     ]
 }
 
@@ -255,4 +259,50 @@ async fn closed_at_once(client: &Client) -> Outcome {
     client.close(id).await.context("close")?;
     client.notify(Note::new("after").lasting(LASTING)).await?;
     Ok(())
+}
+
+/// [`started`], with do not disturb turned on.
+async fn undisturbed() -> Outcome<(ConfigDir, RunningApp, Client)> {
+    let (config, app, client) = started().await?;
+    serving(&app).await?;
+    prints(&app, &["dnd", "on"], "on\n").await?;
+    Ok((config, app, client))
+}
+
+/// Sends one of normal urgency, then a critical one, and returns the number of the latter.
+async fn held_then_critical(client: &Client) -> Outcome<u32> {
+    client.notify(Note::new("held").lasting(LASTING)).await?;
+    client
+        .notify(Note::new("urgent").hinted("urgency", 2_u8))
+        .await
+}
+
+/// The critical notification is sent after the normal one, so a screen that shows its toast was
+/// drawn with both at hand; closing it then unmaps the surface unless the other has a toast too.
+async fn do_not_disturb_hides_the_next_toast() -> Outcome {
+    let (_config, app, client) = undisturbed().await?;
+    let critical = held_then_critical(&client).await?;
+    only_the_critical_toast(&app).await?;
+    client.close(critical).await.context("close")?;
+    until_nothing_covers(&app).await?;
+    app.stop_cleanly().await
+}
+
+/// Waits for the toast of a critical notification, and fails if one of normal urgency is with it.
+async fn only_the_critical_toast(app: &RunningApp) -> Outcome {
+    let shown = |shot: &Screenshot| shot.pixel(COLUMN, 30) == Some(CRITICAL_BAND);
+    let shot = until("the critical toast", shown)
+        .await
+        .map_err(|failure| Failure::new(format!("{failure}\n{}", app.logged())))?;
+    ensure_eq("the toasts of normal urgency", &bands(&shot), &Vec::new())
+}
+
+/// Waits for what is under to show where the top of the stack was.
+async fn until_nothing_covers(app: &RunningApp) -> Outcome {
+    until("the surface to unmap", |shot| {
+        shot.pixel(COLUMN, 30) == Some(UNDER)
+    })
+    .await
+    .map(|_| ())
+    .map_err(|failure| Failure::new(format!("{failure}\n{}", app.logged())))
 }

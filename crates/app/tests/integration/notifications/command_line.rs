@@ -44,7 +44,7 @@ async fn run(app: &RunningApp, args: &[&str]) -> Outcome<Ran> {
 }
 
 /// Fails unless `args` succeeds and prints `printed`.
-async fn prints(app: &RunningApp, args: &[&str], printed: &str) -> Outcome {
+pub(crate) async fn prints(app: &RunningApp, args: &[&str], printed: &str) -> Outcome {
     let ran = run(app, args).await?;
     ensure(
         || ran.code == Some(0),
@@ -84,7 +84,7 @@ async fn ids(app: &RunningApp) -> Outcome<Vec<u64>> {
 }
 
 /// Waits until the service of `app` has the name, which `dnd status` needs.
-async fn serving(app: &RunningApp) -> Outcome {
+pub(crate) async fn serving(app: &RunningApp) -> Outcome {
     within("the service to answer", async {
         while !run(app, &["dnd", "status"])
             .await
