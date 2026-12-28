@@ -1,0 +1,27 @@
+[package]
+name = "cranky-store"
+version.workspace = true
+description = "The values Cranky keeps across restarts, one JSON file per owner"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cranky-env = { path = "../env" }
+cranky-fs = { path = "../fs" }
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+cranky-test-utils = { path = "../test-utils" }
