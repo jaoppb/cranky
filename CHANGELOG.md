@@ -14,6 +14,10 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 - With no player picked, the active media player is now a playing one before a paused one before a stopped one, instead of the first one found, and it moves when the playing player changes. `signals.mpris.active_player` and the built-in media modules follow. `priority = "discovery"` in `[mpris]` keeps the first one found (#547).
 
+### Fixed
+
+- Editing a library reloads a module that first imports it after `init()` too: a `require` in Lua or an `import` in Rhai inside a function, one that failed included (#555).
+
 ## [0.24.0] - 2026-12-28
 
 ### Added

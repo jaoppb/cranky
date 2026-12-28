@@ -372,3 +372,58 @@ fn a_loaded_module_records_the_libraries_it_imports() {
         Vec::<ModuleName>::new()
     );
 }
+
+/// Modules that import the `options` library only when `later` is called, one for each engine.
+const LATE_IMPORTERS: [(&str, &str); 2] = [
+    (
+        "late_lua.lua",
+        r#"
+            function later() require("options") end
+            function render(monitor) return ui.text("") end
+        "#,
+    ),
+    (
+        "late_rhai.rhai",
+        r#"
+            fn later(ctx) { import "options" as options; }
+            fn render(monitor) { ui.text("") }
+        "#,
+    ),
+];
+
+/// A library that a module first imports after `init` reloads it too, without loading it again.
+#[test]
+fn a_library_imported_after_init_counts_the_module_among_its_users() {
+    let home = cranky_test_utils::TestHome::new("registry-late-import");
+    for (file, source) in LATE_IMPORTERS {
+        write_user_module(home.path(), file, source);
+    }
+    let (mut registry, _config) = loaded(
+        home.env(),
+        "[bar.main.options]\nleft = [\"late_lua\", \"late_rhai\"]",
+    );
+    assert_eq!(
+        registry.modules_using_library("options"),
+        Vec::<ModuleName>::new()
+    );
+
+    for name in ["late_lua", "late_rhai"] {
+        call_later(&mut registry, &ModuleName::new(name));
+    }
+
+    let mut users = registry.modules_using_library("options");
+    users.sort_by_key(ToString::to_string);
+    assert_eq!(
+        users,
+        [ModuleName::new("late_lua"), ModuleName::new("late_rhai")]
+    );
+}
+
+/// Calls the script function `later` of the one module `name`.
+fn call_later(registry: &mut ModuleRegistry, name: &ModuleName) {
+    let id = registry.name_to_ids[name][0];
+    let module = registry.modules.get_mut(&id).unwrap();
+    module
+        .call_function(&cranky_primitives::FunctionName::new("later"))
+        .unwrap();
+}

@@ -14,8 +14,8 @@ use crate::adapters::shared::render::monitor_for_render as shared_monitor_for_re
 use cranky_config::domain::ModuleConfig;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_module_runtime::ports::{
-    AnyModulePort, DeprecatedName, InitContext, ModuleInitError, RenderContext, ScriptArgs,
-    ScriptError,
+    AnyModulePort, DeprecatedName, InitContext, LibraryRecord, ModuleInitError, RenderContext,
+    ScriptArgs, ScriptError,
 };
 use cranky_primitives::{MonitorId, ScriptMonitorInfo};
 use cranky_render::vdom::domain::VNode;
@@ -63,7 +63,7 @@ impl AnyModulePort for RhaiModule {
         &self.cached_styles
     }
 
-    fn libraries(&self) -> Vec<String> {
+    fn library_record(&self) -> LibraryRecord {
         self.libraries.asked()
     }
 

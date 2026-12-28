@@ -1,7 +1,7 @@
 //! How both engines find a script library, and which libraries a module asked for.
 use crate::adapters::shared::old_names::{Syntax, old_names};
 use crate::ports::LibrarySourcePort;
-use cranky_module_runtime::ports::DeprecatedName;
+use cranky_module_runtime::ports::{DeprecatedName, LibraryRecord};
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
@@ -21,7 +21,7 @@ impl LibrarySourcePort for NoLibraries {
 pub(in crate::adapters) struct Libraries {
     source: Arc<dyn LibrarySourcePort>,
     extension: &'static str,
-    asked: Arc<Mutex<BTreeSet<String>>>,
+    asked: LibraryRecord,
     /// The deprecated names of the libraries found and of what the module's metadata says.
     deprecated: Arc<Mutex<BTreeSet<DeprecatedName>>>,
 }
@@ -35,7 +35,7 @@ impl Libraries {
         Self {
             source,
             extension,
-            asked: Arc::default(),
+            asked: LibraryRecord::default(),
             deprecated: Arc::default(),
         }
     }
@@ -53,7 +53,7 @@ impl Libraries {
     /// The source of the library `name`. The name is recorded whether or not the library was
     /// found, so that creating a missing one later reloads the module.
     pub(in crate::adapters) fn source_of(&self, name: &str) -> Option<String> {
-        locked(&self.asked).insert(name.to_owned());
+        self.asked.insert(name);
         let source = self.source.library(name, self.extension)?;
         self.note(old_names(&source, self.syntax()));
         Some(source)
@@ -84,9 +84,9 @@ impl Libraries {
         locked(&self.deprecated).iter().copied().collect()
     }
 
-    /// Every name asked for, sorted.
-    pub(in crate::adapters) fn asked(&self) -> Vec<String> {
-        locked(&self.asked).iter().cloned().collect()
+    /// The record of every name asked for, which later lookups keep filling.
+    pub(in crate::adapters) fn asked(&self) -> LibraryRecord {
+        self.asked.clone()
     }
 }
 
@@ -102,7 +102,7 @@ impl std::fmt::Debug for Libraries {
         formatter
             .debug_struct("Libraries")
             .field("extension", &self.extension)
-            .field("asked", &self.asked())
+            .field("asked", &self.asked.names())
             .finish_non_exhaustive()
     }
 }
