@@ -2,6 +2,7 @@ use super::svg;
 use crate::domain::cache::MAX_SIDE;
 use crate::domain::errors::ImageError;
 use crate::domain::picture::Picture;
+use crate::domain::raw::MAX_DECODED_SIDE;
 use cranky_primitives::{BinaryData, Size};
 use image::imageops::FilterType;
 use image::{DynamicImage, ImageReader, Limits};
@@ -39,13 +40,42 @@ pub(super) fn decode_to_side(bytes: &[u8], side: u32) -> Result<Picture, ImageEr
     )))
 }
 
+/// The picture `bytes` hold with its longer side at most `side` long, never enlarged; a bitmap
+/// with a side over [`MAX_DECODED_SIDE`] is refused before it is decoded.
+pub(super) fn decode_within(bytes: &[u8], side: u32) -> Result<Picture, ImageError> {
+    if svg::is_markup(bytes) {
+        return svg::rasterize(bytes, side);
+    }
+    let mut limits = limits();
+    limits.max_image_width = Some(MAX_DECODED_SIDE);
+    limits.max_image_height = Some(MAX_DECODED_SIDE);
+    Ok(shrunk(&read_limited(bytes, limits)?, side))
+}
+
+/// `image` with its longer side at most `side` long.
+pub(super) fn shrunk(image: &DynamicImage, side: u32) -> Picture {
+    if image.width().max(image.height()) > side {
+        picture_of(&image.resize(side, side, FilterType::Lanczos3))
+    } else {
+        picture_of(image)
+    }
+}
+
 /// The bitmap `bytes` hold, decoded within [`MAX_ALLOC`].
 fn read_bitmap(bytes: &[u8]) -> Result<DynamicImage, ImageError> {
+    read_limited(bytes, limits())
+}
+
+fn limits() -> Limits {
+    let mut limits = Limits::default();
+    limits.max_alloc = Some(MAX_ALLOC);
+    limits
+}
+
+fn read_limited(bytes: &[u8], limits: Limits) -> Result<DynamicImage, ImageError> {
     let mut reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
         .map_err(|error| ImageError::Decode(error.to_string()))?;
-    let mut limits = Limits::default();
-    limits.max_alloc = Some(MAX_ALLOC);
     reader.limits(limits);
     reader
         .decode()
@@ -103,6 +133,27 @@ mod tests {
     fn markup_is_drawn_as_svg_whatever_the_source_is_called() {
         let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>"#;
         assert_eq!(decode(svg).unwrap().size(), Size::new(512, 512));
+    }
+
+    #[test]
+    fn a_held_picture_is_shrunk_and_never_enlarged() {
+        let side = |bytes: &[u8]| decode_within(bytes, 128).unwrap().size();
+        assert_eq!(
+            side(&encoded(512, 256, ImageFormat::Png)),
+            Size::new(128, 64)
+        );
+        assert_eq!(side(&encoded(16, 8, ImageFormat::Png)), Size::new(16, 8));
+    }
+
+    #[test]
+    fn a_picture_that_decodes_too_large_is_refused() {
+        let wide = encoded(MAX_DECODED_SIDE + 1, 1, ImageFormat::Png);
+        assert!(matches!(
+            decode_within(&wide, 128),
+            Err(ImageError::Decode(_))
+        ));
+        let widest = encoded(MAX_DECODED_SIDE, 1, ImageFormat::Png);
+        assert!(decode_within(&widest, 128).is_ok());
     }
 
     #[test]

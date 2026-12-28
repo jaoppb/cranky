@@ -2,6 +2,7 @@ use super::decode::decode;
 use crate::domain::cache::Cache;
 use crate::domain::errors::ImageError;
 use crate::domain::picture::{Lookup, Picture, Status};
+use crate::domain::shelf::PictureShelf;
 use crate::domain::source::ImageSrc;
 use crate::ports::{ImageFetchPort, ImageStorePort};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -20,6 +21,7 @@ struct Inner {
 #[derive(Clone)]
 pub struct LoadingImageStore {
     inner: Arc<Inner>,
+    shelf: PictureShelf,
 }
 
 impl LoadingImageStore {
@@ -36,7 +38,15 @@ impl LoadingImageStore {
                 settled: watch::channel(0).0,
                 runtime: tokio::runtime::Handle::current(),
             }),
+            shelf: PictureShelf::default(),
         }
+    }
+
+    /// This store also answering for the pictures `shelf` holds, which it never loads.
+    #[must_use]
+    pub fn with_shelf(mut self, pictures: PictureShelf) -> Self {
+        self.shelf = pictures;
+        self
     }
 
     /// Drops what the store has for `src`, so the next lookup reads it again.
@@ -92,6 +102,9 @@ fn log_load_failed(src: &ImageSrc, error: &ImageError) {
 
 impl ImageStorePort for LoadingImageStore {
     fn lookup(&self, src: &ImageSrc) -> Lookup {
+        if let Some(held) = self.shelf.find(src) {
+            return held;
+        }
         let Some(mut cache) = self.inner.cache() else {
             return Lookup::Failed;
         };
@@ -109,6 +122,12 @@ impl ImageStorePort for LoadingImageStore {
     }
 
     fn status(&self, src: &ImageSrc) -> Status {
+        if let Some(held) = self.shelf.find(src) {
+            return match held {
+                Lookup::Ready(_) => Status::Ready,
+                _ => Status::Failed,
+            };
+        }
         self.inner
             .cache()
             .map_or(Status::Failed, |cache| cache.status(src, Instant::now()))
@@ -210,6 +229,26 @@ mod tests {
         assert_eq!(store.status(&src()), Status::Failed);
         assert_eq!(store.lookup(&src()), Lookup::Failed);
         assert_eq!(fetcher.calls(), 1);
+    }
+
+    #[test]
+    fn a_held_picture_is_ready_at_once_and_fails_once_let_go() {
+        let fetcher = FakeFetcher::new(None);
+        let shelf = PictureShelf::default();
+        let store = block_on(async { LoadingImageStore::new(fetcher.clone()) });
+        let store = store.with_shelf(shelf.clone());
+        let picture = Picture::new(
+            cranky_primitives::BinaryData::new(vec![1, 2, 3, 4]),
+            cranky_primitives::Size::new(1, 1),
+        );
+        let held = shelf.hold(picture);
+        let src = held.src().clone();
+        assert!(matches!(store.lookup(&src), Lookup::Ready(_)));
+        assert_eq!(store.status(&src), Status::Ready);
+        drop(held);
+        assert_eq!(store.lookup(&src), Lookup::Failed);
+        assert_eq!(store.status(&src), Status::Failed);
+        assert_eq!(fetcher.calls(), 0);
     }
 
     #[test]

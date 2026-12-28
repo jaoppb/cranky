@@ -42,6 +42,18 @@ impl ThemeIconLoader {
         icon
     }
 
+    /// [`load`](Self::load) on the calling thread, which it blocks: for a caller that has a
+    /// thread of its own to wait on a slow disk.
+    #[must_use]
+    pub fn load_blocking(&self, request: IconRequest) -> Option<Arc<Picture>> {
+        if let Some(cached) = self.cached(&request) {
+            return cached.into_icon();
+        }
+        let icon = read_icon(&request);
+        self.remember(request, icon.clone());
+        icon
+    }
+
     fn cached(&self, request: &IconRequest) -> Option<CachedIcon> {
         self.cache.lock().ok()?.get(request)
     }
