@@ -317,6 +317,20 @@ A slider only reacts to the pointer when its `on_change` is `ui.action.call(name
 
 `id` is the `id` of an entry of `signals.notifications.items`, a whole number from 0 to 4294967295; one that is not in the list is ignored. `invoke` without a `key`, or with `nil` (Lua) or `()` (Rhai), runs `default`. A key the entry does not offer is ignored, `default` included when the app sent none. An action closes the entry, unless its app marked it `resident`. An unknown verb, a `dismiss` or an `invoke` without an id, anything else passed as one (a string included), a `key` that is not a string, a `set_dnd` without a boolean and an argument a verb does not take are script errors. The calls return nothing and the result shows up in `signals.notifications`. They need no subscription, and are dropped, with a debug log, while no notification service is running; nothing is replayed.
 
+**Tray menus.** An item may publish its menu on the bus (`com.canonical.dbusmenu`) for the tray to draw. **`ui.action.systray(item.id, "Menu")`** opens that menu for scripts, on the monitor clicked, and sends the app no `ContextMenu`; `"Menu"` on the item whose menu is open there closes it. An item that names no menu, or one whose menu cannot be read within 2 seconds (logged), gets the `"ContextMenu"` chain instead. `"ContextMenu"` and `"Primary"` are as before. One menu is open at a time in the whole tray, and it closes when its item leaves the bus. No built-in module draws it yet.
+
+A module that lists `"systray_menu"` in `metadata().subscriptions` reads `signals.systray_menu`, the same in Lua and Rhai: `nil` (Lua) or `()` (Rhai) while no menu is open, else `{ item, monitor, entries, open }`. `item` is the id of the tray item, as in `signals.systray`; `monitor` the output of the click; `entries` the root level; `open` the ids of the open submenus, outermost first. Each entry is `{ id, kind, label, enabled, toggle, checked, icon, children }`: `id` a whole number; `kind` `"entry"` or `"separator"`; `label` without its access key marks; `enabled` and `checked` booleans; `toggle` `"check"`, `"radio"` or `nil`/`()`; `icon` `{ data, size }`, as a tray item's `icon.image`, or `nil`/`()`; `children` `nil`/`()` for a plain entry, else the submenu's entries (empty until the app fills it). Entries the app hides are left out. While a menu is open it follows the app's updates; a closed menu is not read.
+
+| Click action | From code | Effect |
+| --- | --- | --- |
+| `ui.action.systray_menu("activate", id)` | | Sends the app the click. A plain entry closes the menu; a check or radio entry leaves it open. |
+| `ui.action.systray_menu("open", id)` | | Opens that entry's submenu and closes any open one that does not lead to it; on the innermost open one, closes it. |
+| `ui.action.systray_menu("close")` | `sys.systray.close_menu()` | Closes the menu, for instance from `on_popup_dismiss`. |
+
+A request for an entry that is not in the menu, is disabled or is a separator, `activate` of a submenu and `open` of a plain entry do nothing (logged at debug). An unknown verb, an id that is not a whole number and an argument to `close` are script errors.
+
+A menu is cut, with one warning per read for each bound, at 8 levels, 256 entries in a level, 2048 entries in all, 256 characters in a label and 1 MiB of icon data.
+
 **`sys.audio`** changes the default devices, the same in Lua and Rhai. `target` is `"sink"` (output) or `"source"` (input):
 
 | Call | Effect |
