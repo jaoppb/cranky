@@ -100,9 +100,12 @@ fn log_sni_start_failed(error: &impl std::fmt::Debug) {
 /// Whether the systray is active, marking it started on `supervisor` when it is, so the
 /// supervisor never starts a second watcher.
 fn claim_systray(supervisor: &mut AdapterSupervisor, active_signals: &HashSet<SignalKind>) -> bool {
-    let active = active_signals.contains(&SignalKind::Systray);
+    let kinds = [SignalKind::Systray, SignalKind::SystrayMenu];
+    let active = kinds.iter().any(|kind| active_signals.contains(kind));
     if active {
-        supervisor.mark_started(SignalKind::Systray);
+        for kind in kinds {
+            supervisor.mark_started(kind);
+        }
     }
     active
 }
@@ -186,6 +189,15 @@ mod tests {
             &HashSet::from([SignalKind::Systray])
         ));
         assert!(supervisor.has_started(SignalKind::Systray));
+    }
+
+    #[test]
+    fn test_a_module_of_the_menu_alone_starts_the_systray() {
+        let home = cranky_test_utils::TestHome::new("secondary-menu");
+        let mut supervisor = supervisor(&home);
+        let active = HashSet::from([SignalKind::SystrayMenu]);
+        assert!(claim_systray(&mut supervisor, &active));
+        assert_all_started(&supervisor, &[SignalKind::Systray, SignalKind::SystrayMenu]);
     }
 
     #[test]

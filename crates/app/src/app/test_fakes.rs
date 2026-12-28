@@ -7,7 +7,7 @@ use cranky_config::domain::Config;
 use cranky_dbus::subscription_manager::DbusSubscriptionManager;
 use cranky_events::signals::SignalKind;
 use cranky_events::state::notifications::ActivationToken;
-use cranky_events::state::systray::{SystrayActionCall, SystrayId};
+use cranky_events::state::systray::{MenuRequest, SystrayActionCall, SystrayId};
 use cranky_module_runtime::ports::{
     LayoutEvent, LayoutSender, LazySite, ModulePanic, ModuleRegistryPort,
     ModuleRuntimeDependencies, ModuleSetup, RegistryLoadError, SpawnedModule,
@@ -354,6 +354,8 @@ impl SniPort for FakeSni {
     async fn start(&mut self) -> Result<(), SniPortError> {
         Ok(())
     }
+
+    async fn menu_request(&self, _request: MenuRequest) {}
 
     async fn trigger_action(
         &self,

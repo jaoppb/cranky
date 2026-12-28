@@ -23,6 +23,15 @@ fn file_within(path: &Path, side: u32, limits: ImageLimits) -> Result<Picture, I
     decode_within(&bytes, side.min(limits.max_side()))
 }
 
+/// The picture the encoded `bytes` hold, its longer side at most `side`. Blocking.
+///
+/// # Errors
+/// [`ImageError::Decode`] when they are no picture or one with a side over
+/// [`MAX_DECODED_SIDE`](crate::domain::raw::MAX_DECODED_SIDE).
+pub fn picture_of_bytes(bytes: &[u8], side: u32) -> Result<Picture, ImageError> {
+    decode_within(bytes, side.min(SharedLimits::process().get().max_side()))
+}
+
 /// The picture of `pixels`, its longer side at most `side`.
 ///
 /// # Errors

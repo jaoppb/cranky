@@ -2,7 +2,7 @@
 
 use async_trait::async_trait;
 use cranky_events::state::notifications::ActivationToken;
-use cranky_events::state::systray::{SystrayActionCall, SystrayId};
+use cranky_events::state::systray::{MenuRequest, SystrayActionCall, SystrayId};
 use cranky_module_runtime::ports::LayoutSender;
 use cranky_primitives::ModuleId;
 use cranky_render::layout_engine::domain::{CursorRequest, FloatingKind, ShowFloating};
@@ -186,6 +186,10 @@ impl RecordingSni {
 impl SniPort for RecordingSni {
     async fn start(&mut self) -> Result<(), SniPortError> {
         Ok(())
+    }
+
+    async fn menu_request(&self, request: MenuRequest) {
+        self.calls.lock().unwrap().push(format!("menu {request:?}"));
     }
 
     async fn trigger_action(

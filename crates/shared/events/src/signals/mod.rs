@@ -8,6 +8,7 @@ mod kind;
 pub mod monitor_info;
 mod notification_channels;
 mod requests;
+mod systray_menu;
 #[cfg(test)]
 pub mod tests;
 

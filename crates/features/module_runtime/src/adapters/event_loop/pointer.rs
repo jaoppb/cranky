@@ -340,6 +340,23 @@ mod tests {
         );
     }
 
+    /// A close a script asked for with `sys.systray` while a function ran, or while it
+    /// refreshed, reaches the app once.
+    #[test]
+    fn the_menu_request_a_script_queued_is_sent_to_the_app_once() {
+        use cranky_events::state::systray::MenuRequest;
+        let rect = VNode::new_rect(ElementSelectors::default(), Interactions::default());
+        let port = RecordingModulePort::new(rect, vec![]).queueing_menu(MenuRequest::Close);
+        let (mut event_loop, wiring) = wired_event_loop(port, hub_with_dp1(1.0));
+        let call = PointerAction::CallFunction(FunctionName::new("pick").into(), None);
+
+        event_loop.execute_outcome(&PointerOutcome::new(vec![call], Change::Unchanged));
+        event_loop.refresh_port(&[]);
+
+        let sent: Vec<UiCommand> = wiring.sent.ui_commands.try_iter().collect();
+        assert_eq!(sent, [UiCommand::SystrayMenu(MenuRequest::Close)]);
+    }
+
     /// The brightness a script queued while a function ran, or while it refreshed, reaches the
     /// hub's request channel, once.
     #[test]

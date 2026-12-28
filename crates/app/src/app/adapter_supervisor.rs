@@ -14,7 +14,7 @@ use tracing::Instrument;
 /// instead of only once at boot, so a module spawned mid-session gets its
 /// signal source without a restart.
 ///
-/// `Systray` and `DBus` are not covered: the `DBus` connection itself is
+/// `Systray`, `SystrayMenu` and `DBus` are not covered: the `DBus` connection itself is
 /// established once at boot and stays fatal if it fails (decision 3), and
 /// on-demand Systray needs a live handle shared with the run loop's own
 /// `trigger_action` path, which `ensure` alone can't provide without a
@@ -103,6 +103,7 @@ impl AdapterSupervisor {
             SignalKind::Hyprland => self.spawn_hyprland(),
             SignalKind::Time => self.spawn_time(),
             SignalKind::Systray
+            | SignalKind::SystrayMenu
             | SignalKind::DBus
             | SignalKind::Bars
             | SignalKind::Notifications => {}

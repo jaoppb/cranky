@@ -11,6 +11,6 @@ mod svg;
 mod theme_icon;
 
 pub use fetch::SystemFetcher;
-pub use held::{picture_of_file, picture_of_pixels};
+pub use held::{picture_of_bytes, picture_of_file, picture_of_pixels};
 pub use store::LoadingImageStore;
 pub use theme_icon::ThemeIconLoader;

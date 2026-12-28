@@ -135,7 +135,9 @@ impl PointerAction {
                 id: id.clone(),
                 action: action.clone(),
                 pos: Some(pos),
+                monitor: monitor_id.clone(),
             }),
+            UiAction::SystrayMenu(request) => Self::SendUi(UiCommand::SystrayMenu(*request)),
             UiAction::Exec(cmd_str) => Self::SendUi(UiCommand::Exec(cmd_str.clone())),
             UiAction::Hyprland(dispatch) => Self::SendUi(UiCommand::Hyprland(dispatch.clone())),
             UiAction::Mpris(control) => Self::SendUi(UiCommand::Mpris(control.clone())),
@@ -509,10 +511,21 @@ mod tests_actions {
     /// The tray action `name` of nm-applet, sent with the pointer at `pos`.
     fn tray_sent(name: &str, pos: Position) -> PointerAction {
         PointerAction::SendUi(UiCommand::SystrayAction {
+            monitor: MonitorId::new("DP-1"),
             id: SystrayId::new("nm-applet"),
             action: SystrayActionName::parse_str(name),
             pos: Some(pos),
         })
+    }
+
+    #[test]
+    fn a_menu_action_asks_the_app_of_the_open_menu() {
+        use cranky_events::state::systray::MenuRequest;
+        let action = UiAction::SystrayMenu(MenuRequest::Close);
+        let monitor = MonitorId::new("DP-1");
+        let done = PointerAction::for_ui_action(&action, &monitor, Position::new(1, 2));
+        let command = UiCommand::SystrayMenu(MenuRequest::Close);
+        assert_eq!(done, PointerAction::SendUi(command));
     }
 
     /// A tray action is sent with the pointer position of the event, not the one in the script.

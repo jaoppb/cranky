@@ -1,12 +1,14 @@
 //! A started tray adapter with one fake item registered on it.
 
 use super::item::{Call, ItemService};
+use super::menu::MenuService;
 use crate::support::{Context, Outcome, ensure, ensure_eq, within};
 use cranky_config::domain::Config;
 use cranky_events::signals::SignalHub;
 use cranky_events::state::systray::{
-    SystrayActionCall, SystrayActionName, SystrayId, SystrayState,
+    MenuRequest, SystrayActionCall, SystrayActionName, SystrayId, SystrayMenu, SystrayState,
 };
+use cranky_primitives::MonitorId;
 use cranky_primitives::geometry::Position;
 use cranky_systray::adapters::SniAdapter;
 use cranky_systray::ports::SniPort;
@@ -20,6 +22,7 @@ const WATCHER: &str = "org.kde.StatusNotifierWatcher";
 pub(crate) struct Tray {
     adapter: SniAdapter,
     state: watch::Receiver<SystrayState>,
+    menu: watch::Receiver<Option<SystrayMenu>>,
     item: ItemService,
     id: SystrayId,
 }
@@ -46,11 +49,62 @@ impl Tray {
         let mut state = hub.systray_rx();
         within("the item to be tracked", tracked(&mut state, &id, |_| true)).await??;
         Ok(Self {
+            menu: hub.systray_menu_rx(),
             adapter,
             state,
             item,
             id,
         })
+    }
+
+    /// Serves a menu on the fake item's connection.
+    pub(crate) async fn serve_menu(&self) -> Outcome<MenuService> {
+        MenuService::serve(self.item.connection()).await
+    }
+
+    pub(crate) const fn item_connection(&self) -> &zbus::Connection {
+        self.item.connection()
+    }
+
+    /// A right click on `DP-1` asking for the menu.
+    pub(crate) async fn open_menu(&self) -> Outcome {
+        let call = SystrayActionCall::new(SystrayActionName::Menu, Some(Position::new(5, 6)))
+            .on_monitor(MonitorId::new("DP-1"));
+        self.adapter
+            .trigger_action(&self.id, &call)
+            .await
+            .context("trigger_action Menu")
+    }
+
+    pub(crate) async fn menu_request(&self, request: MenuRequest) {
+        self.adapter.menu_request(request).await;
+    }
+
+    /// Waits until the published menu satisfies `accept`.
+    pub(crate) async fn menu_until(
+        &mut self,
+        accept: impl Fn(Option<&SystrayMenu>) -> bool + Send + Sync,
+    ) -> Outcome {
+        let waited = self.menu.wait_for(|menu| accept(menu.as_ref()));
+        within("the published menu", waited)
+            .await?
+            .map(|_| ())
+            .context("systray menu channel")
+    }
+
+    /// Takes the item off the bus and waits until its menu is closed.
+    pub(crate) async fn close_item_and_wait_for_the_menu(self) -> Outcome {
+        let Self {
+            adapter: _adapter,
+            mut menu,
+            item,
+            ..
+        } = self;
+        item.disconnect().await?;
+        within("the menu to close", menu.wait_for(Option::is_none))
+            .await?
+            .map(|_| ())
+            .context("systray menu channel")
     }
 
     /// The tracked item as the scripts see it now.
@@ -127,6 +181,7 @@ impl Tray {
         let Self {
             adapter: _adapter,
             mut state,
+            menu: _menu,
             item,
             id,
         } = self;

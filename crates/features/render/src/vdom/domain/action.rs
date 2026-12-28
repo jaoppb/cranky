@@ -19,6 +19,8 @@ pub enum UiAction {
         #[serde(default)]
         pos: Option<Position>,
     },
+    /// Asks the open tray menu to do something, as `ui.action.systray_menu` builds it.
+    SystrayMenu(cranky_events::state::systray::MenuRequest),
     /// Calls the named function in the module's own script, with the values bound to it and then
     /// the monitor name as its arguments.
     ScriptCall(super::script_call::ScriptCall),
@@ -125,7 +127,11 @@ pub enum UiCommand {
         action: cranky_events::state::systray::SystrayActionName,
         /// Where the pointer was, when the action needs it.
         pos: Option<Position>,
+        /// The output of the click.
+        monitor: cranky_primitives::MonitorId,
     },
+    /// Asks something of the open tray menu.
+    SystrayMenu(cranky_events::state::systray::MenuRequest),
     /// Hides the bar at the site, as `cranky bar hide` does: a key the bar's `dismiss` lists asked
     /// for it.
     HideBar(cranky_events::signals::BarSite),

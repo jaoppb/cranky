@@ -95,6 +95,7 @@ pub struct RecordingModulePort {
     queued_process_watch: Option<cranky_events::signals::ProcessWatch>,
     queued_mpris: Vec<cranky_events::state::mpris::MprisControl>,
     queued_position_watch: Option<cranky_events::signals::PositionWatch>,
+    queued_menu: Option<cranky_events::state::systray::MenuRequest>,
 }
 
 impl RecordingModulePort {
@@ -114,6 +115,7 @@ impl RecordingModulePort {
             queued_process_watch: None,
             queued_mpris: Vec::new(),
             queued_position_watch: None,
+            queued_menu: None,
         }
     }
 
@@ -144,6 +146,17 @@ impl RecordingModulePort {
         requests: Vec<cranky_events::state::notifications::NotificationRequest>,
     ) -> Self {
         self.queued_notifications = requests;
+        self
+    }
+
+    /// Makes the script hold `request` as if it had queued it with `sys.systray`; the next
+    /// `take_menu_request` hands it over.
+    #[must_use]
+    pub const fn queueing_menu(
+        mut self,
+        request: cranky_events::state::systray::MenuRequest,
+    ) -> Self {
+        self.queued_menu = Some(request);
         self
     }
 
@@ -298,6 +311,10 @@ impl AnyModulePort for RecordingModulePort {
 
     fn take_mpris_controls(&mut self) -> Vec<cranky_events::state::mpris::MprisControl> {
         std::mem::take(&mut self.queued_mpris)
+    }
+
+    fn take_menu_request(&mut self) -> Option<cranky_events::state::systray::MenuRequest> {
+        self.queued_menu.take()
     }
 
     fn take_position_watch(&mut self) -> Option<cranky_events::signals::PositionWatch> {

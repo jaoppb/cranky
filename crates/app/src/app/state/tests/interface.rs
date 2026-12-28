@@ -65,11 +65,25 @@ fn test_handle_ui_commands_drains_the_queue_in_order() {
         assert_eq!(
             drain(&sni.calls()),
             [
-                "bt SystrayActionCall { name: SecondaryActivate, position: None }",
-                "nm SystrayActionCall { name: Activate, position: None }",
-                "vol SystrayActionCall { name: ContextMenu, position: None }",
+                "bt SystrayActionCall { name: SecondaryActivate, position: None, monitor: Some(MonitorId(\"DP-1\")) }",
+                "nm SystrayActionCall { name: Activate, position: None, monitor: Some(MonitorId(\"DP-1\")) }",
+                "vol SystrayActionCall { name: ContextMenu, position: None, monitor: Some(MonitorId(\"DP-1\")) }",
             ]
         );
+    });
+}
+
+/// A request for the open tray menu goes to the tray host.
+#[test]
+fn test_handle_ui_commands_hands_a_menu_request_to_the_tray() {
+    cranky_test_utils::block_on(async {
+        let mut harness = harness(Config::default(), FakeRegistry::default());
+        let sni = RecordingSni::new();
+        let close = UiCommand::SystrayMenu(cranky_events::state::systray::MenuRequest::Close);
+
+        harness.app.handle_ui_commands(close, &sni).await;
+
+        assert_eq!(drain(&sni.calls()), ["menu Close"]);
     });
 }
 

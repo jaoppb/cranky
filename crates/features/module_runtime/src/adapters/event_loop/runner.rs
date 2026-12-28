@@ -253,7 +253,16 @@ impl<
         if let Some(watching) = self.port.take_process_watch() {
             self.ctx.hub().watch_processes(self.ctx.id(), watching);
         }
+        self.send_menu_request();
         self.send_mpris_requests();
+    }
+
+    /// Sends the app what the script asked of the open tray menu.
+    fn send_menu_request(&mut self) {
+        if let Some(request) = self.port.take_menu_request() {
+            let command = UiCommand::SystrayMenu(request);
+            self.ctx.ui_sender().send_ui_command(command);
+        }
     }
 
     /// Sends a notification request on its way: through the app when it must keep its order with

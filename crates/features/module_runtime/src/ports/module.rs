@@ -250,6 +250,12 @@ pub trait AnyModulePort: Send + Sync {
         Vec::new()
     }
 
+    /// What the script asked of the open tray menu with `sys.systray` since the last call,
+    /// leaving none; the actor sends it to the app after each `refresh` and script call.
+    fn take_menu_request(&mut self) -> Option<cranky_events::state::systray::MenuRequest> {
+        None
+    }
+
     /// Whether the script asked, with `sys.metrics.watch_processes`, for the top processes to be
     /// sampled or not since the last call, leaving none; the actor tells the hub after each
     /// `refresh` and script call.

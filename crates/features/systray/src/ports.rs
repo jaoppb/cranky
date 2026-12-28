@@ -25,6 +25,9 @@ pub trait SniPort: Send + Sync {
     /// Initialize the SNI Host (and optionally the Watcher)
     async fn start(&mut self) -> Result<(), SniPortError>;
 
+    /// Does what `request` asks of the open menu; nothing when no menu is open.
+    async fn menu_request(&self, request: cranky_events::state::systray::MenuRequest);
+
     /// Trigger an action on a systray item (e.g. `Activate`, `SecondaryActivate`, `ContextMenu`)
     async fn trigger_action(
         &self,

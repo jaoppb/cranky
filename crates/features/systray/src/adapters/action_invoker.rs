@@ -1,8 +1,11 @@
 //! Routes a click or scroll on a tray item to the D-Bus calls it stands for: the action plan, the
 //! calls made on the item with their fallbacks, and the errors reported when every fallback fails.
+use super::menu_controller::Session;
+use super::menu_session::MenuReadError;
 use cranky_events::state::systray::{ItemIsMenu, SystrayActionCall, SystrayItem};
 use cranky_primitives::geometry::Position;
 use std::fmt;
+use std::time::Duration;
 use tracing::{debug, error, warn};
 use zbus::Proxy;
 
@@ -158,6 +161,70 @@ pub(super) async fn invoke_action(
         ActionPlan::Single(item_call) => call_reported(proxy, item_call).await,
         ActionPlan::Unrecognized(other) => log_unrecognized(other),
     }
+}
+
+/// How long a menu may take to be read before the item is sent `ContextMenu` instead.
+pub(super) const READ_LIMIT: Duration = Duration::from_secs(2);
+
+/// Opens the menu an item publishes.
+pub(super) trait MenuOpener: Send + Sync {
+    /// One opening, from the click until it closes.
+    type Session: Generation + Send;
+
+    /// Reads the menu and publishes it.
+    fn open(
+        &self,
+        session: Self::Session,
+    ) -> impl Future<Output = Result<(), MenuReadError>> + Send;
+
+    /// Ends the session of `generation`; `false` when another click already replaced it.
+    fn give_up(&self, generation: u64) -> bool;
+
+    /// How long [`Self::open`] may take.
+    fn limit(&self) -> Duration {
+        READ_LIMIT
+    }
+}
+
+/// What tells one opening of a menu from the next.
+pub(super) trait Generation {
+    /// The number of this opening.
+    fn generation(&self) -> u64;
+}
+
+impl Generation for Session {
+    fn generation(&self) -> u64 {
+        self.generation
+    }
+}
+
+/// `"Menu"`: opens the published menu, or sends the `ContextMenu` chain when there is none
+/// (`opening` is `None`), it cannot be read or reading it takes too long.
+pub(super) async fn invoke_menu<Opener: MenuOpener>(
+    item: &impl ItemMethods,
+    opening: Option<(Opener, Opener::Session)>,
+    position: Position,
+) {
+    let Some((opener, session)) = opening else {
+        return invoke_context_menu(item, position).await;
+    };
+    let generation = session.generation();
+    let outcome = tokio::time::timeout(opener.limit(), opener.open(session)).await;
+    let failure = match outcome {
+        Ok(Ok(())) => return,
+        Ok(Err(error)) => error,
+        Err(_) => MenuReadError::TooSlow,
+    };
+    // A click that replaced this one wants no menu from this item.
+    if opener.give_up(generation) {
+        log_menu_unread(&failure);
+        invoke_context_menu(item, position).await;
+    }
+}
+
+/// Logs a menu that could not be read, out of line to keep its caller under `cognitive_complexity`.
+fn log_menu_unread(error: &MenuReadError) {
+    warn!("trigger_action: Menu not read: {error}, calling ContextMenu instead");
 }
 
 /// What an action name asks of the item.
@@ -316,7 +383,8 @@ impl fmt::Display for ContextMenuFailures {
 
 #[cfg(test)]
 mod tests {
-    use super::{ItemCall, ItemMethods, invoke_action};
+    use super::{Generation, ItemCall, ItemMethods, MenuOpener, invoke_action, invoke_menu};
+    use crate::adapters::menu_session::MenuReadError;
     use cranky_events::state::systray::{
         CreateSystrayItemCommand, Destination, ItemIsMenu, ObjectPath, SystrayActionCall,
         SystrayActionName, SystrayAddress, SystrayId, SystrayItem, SystrayItemParams, Title,
@@ -324,6 +392,7 @@ mod tests {
     use cranky_primitives::geometry::Position;
     use cranky_test_utils::capture_logs;
     use std::sync::Mutex;
+    use std::time::Duration;
 
     /// The target every line of the invoker is logged under.
     const TARGET: &str = "cranky_systray::adapters::action_invoker";
@@ -497,5 +566,100 @@ mod tests {
                  DEBUG {TARGET}: trigger_action: SecondaryActivate(3, 4) succeeded\n"
             )
         );
+    }
+
+    /// How an opener answers.
+    #[derive(Clone, Copy)]
+    enum Reading {
+        Succeeds,
+        Fails,
+        Hangs,
+    }
+
+    /// An opener that answers as `reading` says, and is or is not still wanted afterwards.
+    struct FakeOpener {
+        reading: Reading,
+        replaced: Replaced,
+    }
+
+    /// Whether another click came while the menu was being read.
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum Replaced {
+        Already,
+        Never,
+    }
+
+    impl Generation for u64 {
+        fn generation(&self) -> u64 {
+            *self
+        }
+    }
+
+    impl MenuOpener for FakeOpener {
+        type Session = u64;
+
+        async fn open(&self, _session: u64) -> Result<(), MenuReadError> {
+            match self.reading {
+                Reading::Succeeds => Ok(()),
+                Reading::Fails => Err(MenuReadError::Bus(zbus::Error::Failure("gone".into()))),
+                Reading::Hangs => std::future::pending().await,
+            }
+        }
+
+        fn give_up(&self, _generation: u64) -> bool {
+            self.replaced == Replaced::Never
+        }
+
+        fn limit(&self) -> Duration {
+            Duration::from_millis(10)
+        }
+    }
+
+    /// The calls an item receives for `"Menu"` with `opener`, every call accepted or not.
+    fn menu_calls(opener: Option<FakeOpener>, rejects: &[&'static str]) -> Vec<String> {
+        let fake = FakeItem {
+            rejects: rejects.to_vec(),
+            calls: Mutex::new(Vec::new()),
+        };
+        let opening = opener.map(|opener| (opener, 1));
+        cranky_test_utils::block_on(invoke_menu(&fake, opening, Position::new(3, 4)));
+        fake.calls.into_inner().unwrap()
+    }
+
+    const fn opener(reading: Reading) -> FakeOpener {
+        FakeOpener {
+            reading,
+            replaced: Replaced::Never,
+        }
+    }
+
+    #[test]
+    fn test_a_readable_menu_sends_the_item_nothing() {
+        assert_eq!(
+            menu_calls(Some(opener(Reading::Succeeds)), &[]),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn test_no_menu_a_failed_read_and_a_slow_one_get_the_whole_context_menu_chain() {
+        let rejects = ["ContextMenu", "SecondaryActivate"];
+        let chain = [
+            "ContextMenu(3, 4)",
+            "SecondaryActivate(3, 4)",
+            "Activate(3, 4)",
+        ];
+        assert_eq!(menu_calls(None, &rejects), chain);
+        assert_eq!(menu_calls(Some(opener(Reading::Fails)), &rejects), chain);
+        assert_eq!(menu_calls(Some(opener(Reading::Hangs)), &rejects), chain);
+    }
+
+    #[test]
+    fn test_a_failed_read_of_a_replaced_menu_sends_nothing() {
+        let replaced = FakeOpener {
+            reading: Reading::Fails,
+            replaced: Replaced::Already,
+        };
+        assert_eq!(menu_calls(Some(replaced), &[]), Vec::<String>::new());
     }
 }

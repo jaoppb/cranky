@@ -24,6 +24,9 @@ pub enum SystrayActionName {
     Primary,
     /// Calls the item's `ContextMenu`, falling back to `SecondaryActivate` and then `Activate`.
     ContextMenu,
+    /// Opens the menu the item publishes on the bus for scripts to draw, falling back to the
+    /// `ContextMenu` chain when it publishes none or it cannot be read.
+    Menu,
     /// Calls the item's `Activate` method at the pointer position, or (0, 0) without one.
     Activate,
     /// Calls the item's `SecondaryActivate` method (a middle click in the SNI spec).
@@ -47,6 +50,7 @@ impl SystrayActionName {
         match name {
             "Primary" => Self::Primary,
             "ContextMenu" => Self::ContextMenu,
+            "Menu" => Self::Menu,
             "Activate" => Self::Activate,
             "SecondaryActivate" => Self::SecondaryActivate,
             "ScrollUp" => Self::ScrollUp,
@@ -63,6 +67,7 @@ impl SystrayActionName {
         match self {
             Self::Primary => "Primary",
             Self::ContextMenu => "ContextMenu",
+            Self::Menu => "Menu",
             Self::Activate => "Activate",
             Self::SecondaryActivate => "SecondaryActivate",
             Self::ScrollUp => "ScrollUp",
