@@ -208,12 +208,14 @@ mod tests {
     use crate::domain::pointer_handler::PointerOutcome;
     use crate::test_support::{PortLog, RecordingModulePort};
     use cranky_events::signals::SignalKind;
+    use cranky_events::state::notifications::{Invocation, NotificationRequest};
     use cranky_primitives::{FunctionName, MonitorId};
     use cranky_render::vdom::domain::ScriptCall;
     use cranky_render::vdom::domain::{
         BarCommand, BarMonitors, BarVerb, ElementSelectors, Interactions, ScriptValue, UiCommand,
         VNode,
     };
+    use futures_util::FutureExt;
 
     /// A call that names no monitor runs the script function with a context without `monitor`.
     #[test]
@@ -406,33 +408,44 @@ mod tests {
         assert!(watchers.borrow().is_empty());
     }
 
-    /// The notification requests a script queued while a function ran reach the hub's channel,
-    /// once.
+    /// The requests of a script that keep their order with an action, and those that do not.
+    fn asked_of_notifications() -> ([NotificationRequest; 3], [NotificationRequest; 2]) {
+        let invoke = Invocation::new(7, "reply".into());
+        let through_the_app = [
+            NotificationRequest::Invoke(invoke),
+            NotificationRequest::Dismiss(7),
+            NotificationRequest::Clear,
+        ];
+        let direct = [
+            NotificationRequest::ToggleDnd,
+            NotificationRequest::MarkRead,
+        ];
+        (through_the_app, direct)
+    }
+
+    /// Of the notification requests a script queued, the ones that keep their order with an
+    /// action go to the app and the others straight to the hub, each once.
     #[test]
-    fn the_notification_requests_a_script_queued_reach_the_hub() {
-        use cranky_events::state::notifications::NotificationRequest;
+    fn the_notification_requests_a_script_queued_go_through_the_app_or_to_the_hub() {
         let rect = VNode::new_rect(ElementSelectors::default(), Interactions::default());
-        let requests = vec![NotificationRequest::Dismiss(7), NotificationRequest::Clear];
+        let (through_the_app, direct) = asked_of_notifications();
+        let requests = [through_the_app.as_slice(), &direct].concat();
         let port = RecordingModulePort::new(rect, vec![]).queueing_notifications(requests);
         let hub = hub_with_dp1(1.0);
-        let lender = hub.notification_requests();
-        let mut loan = cranky_test_utils::block_on(lender.borrow());
-        let (mut event_loop, _wiring) = wired_event_loop(port, hub.clone());
+        let mut loan = cranky_test_utils::block_on(hub.notification_requests().borrow());
+        let (mut event_loop, wiring) = wired_event_loop(port, hub);
         let call = PointerAction::CallFunction(FunctionName::new("pick").into(), None);
 
         event_loop.execute_outcome(&PointerOutcome::new(vec![call], Change::Unchanged));
         event_loop.refresh_port(&[]);
-        hub.request_notifications(NotificationRequest::MarkRead);
 
-        let received = cranky_test_utils::block_on(async {
-            [loan.recv().await, loan.recv().await, loan.recv().await]
-        });
-        let expected = [
-            NotificationRequest::Dismiss(7),
-            NotificationRequest::Clear,
-            NotificationRequest::MarkRead,
-        ];
-        assert_eq!(received, expected.map(Some));
+        let sent: Vec<UiCommand> = wiring.sent.ui_commands.try_iter().collect();
+        assert_eq!(sent, through_the_app.map(UiCommand::Notifications));
+        for request in direct {
+            assert_eq!(loan.recv().now_or_never(), Some(Some(request)));
+        }
+        assert!(loan.recv().now_or_never().is_none());
+        drop(loan);
     }
 
     /// The media player controls a script queued while a function ran, or while it refreshed,

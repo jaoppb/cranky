@@ -15,6 +15,7 @@ use wayland_protocols::wp::cursor_shape::v1::client::wp_cursor_shape_device_v1::
     Shape, WpCursorShapeDeviceV1,
 };
 use wayland_protocols::wp::cursor_shape::v1::client::wp_cursor_shape_manager_v1::WpCursorShapeManagerV1;
+use wayland_protocols::xdg::activation::v1::client::xdg_activation_v1::XdgActivationV1;
 
 /// Every shape with its name in the protocol; the hidden pointer has none.
 const SHAPES: [(CursorShape, Shape); 34] = [
@@ -65,11 +66,13 @@ fn protocol_shape(shape: CursorShape) -> Option<Shape> {
 delegate_noop!(WaylandState: WpCursorShapeManagerV1);
 delegate_noop!(WaylandState: WpCursorShapeDeviceV1);
 
-/// The seat's pointer, the cursor-shape globals and what the pointer shows now.
+/// The seat's pointer, the globals a click or a hover uses and what the pointer shows now.
 #[derive(Debug, Default)]
 pub struct PointerDevice {
     /// The seat's pointer, once it has one.
     pub(super) proxy: Option<WlPointer>,
+    /// Turns a click into a token another app raises its window with, where it is offered.
+    pub(super) activation: Option<XdgActivationV1>,
     /// The manager, with the queue its device is created on.
     manager: Option<(WpCursorShapeManagerV1, QueueHandle<WaylandState>)>,
     device: Option<WpCursorShapeDeviceV1>,

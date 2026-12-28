@@ -8,7 +8,7 @@ use crate::app::config::ConfigDir;
 use crate::cases::{Case, case};
 use crate::input::Devices;
 use crate::notifications::client::{Client, Note};
-use crate::support::{Context, Failure, Outcome, ensure_eq, within};
+use crate::support::{Context, Failure, Outcome, ensure, ensure_eq, within};
 use crate::wayland::sway::{self, Rgb, Screenshot};
 use std::time::Duration;
 
@@ -186,8 +186,9 @@ async fn a_click_runs_the_default_action_of_a_toast() -> Outcome {
     let shot = until_bands(&app, 1).await?;
     let (top, _) = *bands(&shot).first().context("the toast")?;
     click(&mut devices, top.saturating_add(4))?;
-    let told = client.invoked().await?;
-    ensure_eq("the action", &told, &(id, "default".to_owned()))?;
+    let (told, key, token) = client.invoked_with_token().await?;
+    ensure_eq("the action", &(told, key), &(id, "default".to_owned()))?;
+    ensure(|| !token.is_empty(), || "an empty token".to_owned())?;
     ensure_eq("the close", &client.closed().await?, &(id, 2))?;
     until_bands(&app, 0).await?;
     app.stop_cleanly().await

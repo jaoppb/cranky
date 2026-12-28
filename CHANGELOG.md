@@ -8,6 +8,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Added
 
+- An app can raise its window when its notification is acted on: with the action of a click or of a script, Cranky sends an activation token (`ActivationToken`) it got from the compositor. On Hyprland this needs `misc:focus_on_activate` on: [`docs/bars.md`](docs/bars.md) says how (#748).
 - Notification toasts and the list draw the actions an app sent as buttons (three, then `+N`), and an entry with a default action is lighter under the pointer. The libraries' `entry.content` takes `sys` in Rhai, as `content(ui, sys, item)` (#747).
 - `sys.format.upper(text)`, in Lua and Rhai, writes every letter in capitals, accented ones too (#747).
 - Apps' notification actions work: a left click on a toast or on a row of the list runs the notification's default action (a toast without one is still dismissed, and a right click always dismisses), `ui.action.notifications("invoke", id, key?)` and `sys.notifications.invoke(id, key?)` run any action, the `resident` hint keeps a notification after its action, and `actions` is advertised (#673).

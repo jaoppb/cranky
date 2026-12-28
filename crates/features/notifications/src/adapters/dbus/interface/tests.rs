@@ -50,8 +50,20 @@ fn test_the_introspection_names_the_members_of_the_specification() {
     );
     assert_eq!(
         values(&xml, "<signal", "name"),
-        ["NotificationClosed", "ActionInvoked"]
+        ["NotificationClosed", "ActionInvoked", "ActivationToken"]
     );
+}
+
+#[test]
+fn test_activation_token_carries_the_number_and_the_token() {
+    let xml = introspection();
+    let declared = xml
+        .split("<signal name=\"ActivationToken\">")
+        .nth(1)
+        .unwrap();
+    let declared = declared.split("</signal>").next().unwrap();
+    assert_eq!(values(declared, "<arg", "name"), ["id", "activation_token"]);
+    assert_eq!(values(declared, "<arg", "type"), ["u", "s"]);
 }
 
 #[test]

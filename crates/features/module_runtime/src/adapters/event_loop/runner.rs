@@ -10,6 +10,7 @@ use crate::ports::{AnyModulePort, LayoutEventSender, OnScreenSize};
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_events::core::InboxMessage;
 use cranky_events::signals::{BarSite, SignalKind, SurfaceSizesMap};
+use cranky_events::state::notifications::NotificationRequest;
 use cranky_primitives::geometry::Rect;
 use cranky_primitives::{ModuleId, MonitorId};
 use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
@@ -237,12 +238,23 @@ impl<
             self.ctx.hub().request_audio(request);
         }
         for request in self.port.take_notification_requests() {
-            self.ctx.hub().request_notifications(request);
+            self.send_notification_request(request);
         }
         if let Some(watching) = self.port.take_process_watch() {
             self.ctx.hub().watch_processes(self.ctx.id(), watching);
         }
         self.send_mpris_requests();
+    }
+
+    /// Sends a notification request on its way: through the app when it must keep its order with
+    /// an action, which only the app can ask a token for, else straight to the hub.
+    fn send_notification_request(&self, request: NotificationRequest) {
+        if request.keeps_order_with_invocations() {
+            let command = UiCommand::Notifications(request);
+            self.ctx.ui_sender().send_ui_command(command);
+        } else {
+            self.ctx.hub().request_notifications(request);
+        }
     }
 
     /// Sends the app the media player controls the script queued, and tells the hub whether it

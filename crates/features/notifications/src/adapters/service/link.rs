@@ -104,7 +104,7 @@ impl Link {
     /// Says that the action of `invocation` ran; a failure is not retried.
     pub(super) async fn invoked(&mut self, invocation: &Invocation) {
         if let State::Open { session, .. } = &mut self.state
-            && let Err(error) = session.invoked(invocation.id(), invocation.key()).await
+            && let Err(error) = session.invoked(invocation).await
         {
             log_action_unsent(invocation.id(), &error);
         }

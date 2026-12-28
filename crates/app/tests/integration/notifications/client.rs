@@ -1,6 +1,6 @@
 //! An app that sends notifications, over a connection of its own.
 
-use crate::support::{Context, Failure, Outcome, within};
+use crate::support::{Context, Failure, Outcome, ensure_eq, within};
 use futures::StreamExt;
 use std::collections::HashMap;
 use std::num::NonZeroUsize;
@@ -66,6 +66,7 @@ pub(crate) struct Client {
     connection: Connection,
     closes: MessageStream,
     actions: MessageStream,
+    tokens: MessageStream,
 }
 
 impl Client {
@@ -73,10 +74,12 @@ impl Client {
         let connection = Connection::session().await.context("connect to the bus")?;
         let closes = Self::signals_of(&connection, "NotificationClosed").await?;
         let actions = Self::signals_of(&connection, "ActionInvoked").await?;
+        let tokens = Self::signals_of(&connection, "ActivationToken").await?;
         Ok(Self {
             connection,
             closes,
             actions,
+            tokens,
         })
     }
 
@@ -139,6 +142,22 @@ impl Client {
         let message = within("ActionInvoked", self.actions.next()).await?;
         let message = message.context("the bus is gone")?.context("a signal")?;
         message.body().deserialize().context("read the action")
+    }
+
+    /// The number and key of the next `ActionInvoked`, with the token an `ActivationToken` told
+    /// of that number before it.
+    pub(crate) async fn invoked_with_token(&mut self) -> Outcome<(u32, String, String)> {
+        let token = within("ActivationToken", self.tokens.next()).await?;
+        let token = token.context("the bus is gone")?.context("a signal")?;
+        let action = within("ActionInvoked", self.actions.next()).await?;
+        let action = action.context("the bus is gone")?.context("a signal")?;
+        if token.recv_position() >= action.recv_position() {
+            return Err(Failure::new("ActivationToken came after its action"));
+        }
+        let (told, token): (u32, String) = token.body().deserialize().context("read the token")?;
+        let (id, key): (u32, String) = action.body().deserialize().context("read the action")?;
+        ensure_eq("the number of the token", &told, &id)?;
+        Ok((id, key, token))
     }
 
     async fn bus(&self) -> Outcome<DBusProxy<'static>> {

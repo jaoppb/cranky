@@ -1,5 +1,5 @@
 //! What the bus is told of an action that is run.
-use cranky_events::state::notifications::Invocation;
+use cranky_events::state::notifications::{ActivationToken, Invocation};
 
 use cranky_test_utils::block_on;
 
@@ -34,6 +34,7 @@ fn heard(session: &FakeSessionHandle) -> Vec<(u32, String)> {
     let said = |told| match told {
         Told::Invoked(id, key) => (id, key),
         Told::Closed(close) => (close.id(), format!("closed {}", close.reason().number())),
+        Told::Token(id, token) => (id, format!("token {token}")),
     };
     session.told().into_iter().map(said).collect()
 }
@@ -57,6 +58,29 @@ async fn runs_and_closes() {
 #[test]
 fn test_an_action_is_told_before_the_close_it_causes() {
     block_on(runs_and_closes());
+}
+
+async fn carries_its_token() {
+    let started = owning(Config::default()).await;
+    let id = started.arrive(offering()).await;
+    let token = ActivationToken::new("t0".to_owned());
+    let invocation = Invocation::new(id, "reply".to_owned()).with_token(token);
+    started.ask(NotificationRequest::Invoke(invocation));
+    handled(&started).await;
+    assert_eq!(
+        heard(&started.session),
+        [
+            (id, "token t0".to_owned()),
+            ran(id),
+            (id, "closed 2".to_owned())
+        ]
+    );
+    started.stop().await;
+}
+
+#[test]
+fn test_the_token_is_told_before_its_action() {
+    block_on(carries_its_token());
 }
 
 async fn stays() {

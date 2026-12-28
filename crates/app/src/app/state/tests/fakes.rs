@@ -1,6 +1,7 @@
 //! A display server and a systray host that write down what the app asks of them.
 
 use async_trait::async_trait;
+use cranky_events::state::notifications::ActivationToken;
 use cranky_events::state::systray::{SystrayActionCall, SystrayId};
 use cranky_module_runtime::ports::LayoutSender;
 use cranky_primitives::ModuleId;
@@ -10,6 +11,7 @@ use cranky_wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort}
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tokio::sync::oneshot;
 
 /// How long `RecordingDisplay::wait_for_events` waits before it ends `run`: long enough for the
 /// loop to drain whatever a test queued, since every queued wakeup is ready at once.
@@ -25,6 +27,18 @@ enum Answer {
 /// What a `RecordingDisplay` was asked, in order.
 pub(super) type CallLog = Arc<Mutex<Vec<String>>>;
 
+/// What a `RecordingDisplay` does with a request for an activation token.
+#[derive(Default)]
+pub(super) enum Tokens {
+    /// The compositor offers none.
+    #[default]
+    Missing,
+    /// Answers each request with this token.
+    Issued(&'static str),
+    /// Never answers; the requests are kept here so their receivers stay open.
+    Silent(Vec<oneshot::Sender<ActivationToken>>),
+}
+
 /// A display server that writes down every floating-surface request, flush, dispatch and render it
 /// gets, in order. Its `wait_for_events` fails once the loop has been idle for `IDLE`, which
 /// ends `CrankyApp::run`; built `failing`, its floating-surface requests and its dispatch fail,
@@ -32,14 +46,24 @@ pub(super) type CallLog = Arc<Mutex<Vec<String>>>;
 pub(super) struct RecordingDisplay {
     calls: CallLog,
     answer: Answer,
+    tokens: Tokens,
 }
 
 impl RecordingDisplay {
+    /// A display server that treats token requests as `tokens` says.
+    pub(super) fn with_tokens(tokens: Tokens) -> Self {
+        Self {
+            tokens,
+            ..Self::new()
+        }
+    }
+
     /// A display server whose every request succeeds.
     pub(super) fn new() -> Self {
         Self {
             calls: Arc::default(),
             answer: Answer::Grants,
+            tokens: Tokens::Missing,
         }
     }
 
@@ -48,6 +72,7 @@ impl RecordingDisplay {
         Self {
             calls: Arc::default(),
             answer: Answer::Refuses,
+            tokens: Tokens::Missing,
         }
     }
 
@@ -106,6 +131,19 @@ impl DisplayServerPort for RecordingDisplay {
     fn hide_floating_surface(&mut self, kind: &FloatingKind) -> Result<(), DisplayServerError> {
         self.record(format!("hide {kind:?}"));
         self.outcome()
+    }
+
+    fn request_activation_token(&mut self) -> oneshot::Receiver<ActivationToken> {
+        self.record("token".to_string());
+        let (answer, answered) = oneshot::channel();
+        match &mut self.tokens {
+            Tokens::Missing => {}
+            Tokens::Issued(token) => {
+                let _ = answer.send(ActivationToken::new((*token).to_string()));
+            }
+            Tokens::Silent(kept) => kept.push(answer),
+        }
+        answered
     }
 
     fn set_cursor(&mut self, request: &CursorRequest) -> Result<(), DisplayServerError> {

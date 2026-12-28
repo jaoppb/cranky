@@ -1,10 +1,10 @@
 //! No line of the log holds what a notification says.
-use cranky_events::state::notifications::Invocation;
+use cranky_events::state::notifications::{ActivationToken, Invocation};
 use cranky_test_utils::{block_on, capture_logs};
 
 use super::*;
 
-const SECRETS: [&str; 7] = [
+const SECRETS: [&str; 8] = [
     "zq-other",
     "zq-app",
     "zq-summary",
@@ -12,6 +12,7 @@ const SECRETS: [&str; 7] = [
     "zq-tag",
     "zq-key",
     "zq-label",
+    "zq-token",
 ];
 
 fn secret() -> Incoming {
@@ -50,10 +51,9 @@ async fn invoked(started: &Started) {
         started.session.answer(answering);
         let id = started.arrive(secret()).await;
         started.holding(1).await;
-        started.ask(NotificationRequest::Invoke(Invocation::new(
-            id,
-            key.to_owned(),
-        )));
+        let token = ActivationToken::new("zq-token".to_owned());
+        let invocation = Invocation::new(id, key.to_owned()).with_token(token);
+        started.ask(NotificationRequest::Invoke(invocation));
         started.ask(NotificationRequest::Clear);
         started.holding(0).await;
     }

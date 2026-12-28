@@ -1,3 +1,4 @@
+use super::activation::request_token;
 use super::adapter::{WaylandAdapter, connection_failed};
 use super::command::SurfaceCommand;
 use super::cursor::request_cursor;
@@ -6,6 +7,7 @@ use super::render::render_outputs;
 use super::surface_handler::handle_cmd;
 use crate::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
 use async_trait::async_trait;
+use cranky_events::state::notifications::ActivationToken;
 use cranky_module_runtime::ports::LayoutSender;
 use cranky_primitives::ModuleId;
 use cranky_render::layout_engine::domain::{CursorRequest, FloatingKind};
@@ -13,6 +15,7 @@ use std::collections::HashMap;
 use std::time::Instant;
 use tokio::io::Interest;
 use tokio::net::UnixStream;
+use tokio::sync::oneshot;
 use wayland_client::backend::{ReadEventsGuard, WaylandError};
 
 #[async_trait]
@@ -77,6 +80,12 @@ impl DisplayServerPort for WaylandAdapter {
     fn hide_floating_surface(&mut self, kind: &FloatingKind) -> Result<(), DisplayServerError> {
         hide_floating(&mut self.state, kind);
         Ok(())
+    }
+
+    fn request_activation_token(&mut self) -> oneshot::Receiver<ActivationToken> {
+        let answered = request_token(&self.state, &self.event_queue.handle());
+        let _ = self.connection.flush();
+        answered
     }
 
     fn set_cursor(&mut self, request: &CursorRequest) -> Result<(), DisplayServerError> {

@@ -48,9 +48,10 @@ const METHODS: [Method; 4] = [
 type Signal = (&'static str, [(&'static str, &'static str); 2]);
 
 /// Every signal, as the introspection declares them.
-const SIGNALS: [Signal; 2] = [
+const SIGNALS: [Signal; 3] = [
     ("NotificationClosed", [("id", "u"), ("reason", "u")]),
     ("ActionInvoked", [("id", "u"), ("action_key", "s")]),
+    ("ActivationToken", [("id", "u"), ("activation_token", "s")]),
 ];
 
 /// An argument of a member: its name, type and, for a method, direction.

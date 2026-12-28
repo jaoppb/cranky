@@ -3,6 +3,7 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use async_trait::async_trait;
+use cranky_events::state::notifications::Invocation;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
 
@@ -32,6 +33,8 @@ pub enum Told {
     Closed(Close),
     /// That the action of this key ran, on the notification of this number.
     Invoked(u32, String),
+    /// The activation token, ahead of that action.
+    Token(u32, String),
 }
 
 /// What a session was asked to do.
@@ -140,7 +143,7 @@ impl FakeSessionHandle {
     pub fn closes(&self) -> Vec<Close> {
         let close = |told: &Told| match told {
             Told::Closed(close) => Some(*close),
-            Told::Invoked(..) => None,
+            Told::Invoked(..) | Told::Token(..) => None,
         };
         lock(&self.record).told.iter().filter_map(close).collect()
     }
@@ -203,11 +206,17 @@ impl NotificationSession for FakeSession {
         Ok(())
     }
 
-    async fn invoked(&mut self, id: u32, key: &str) -> Result<(), BusError> {
+    async fn invoked(&mut self, invocation: &Invocation) -> Result<(), BusError> {
         let answering = lock(&self.record).answering;
         answer(answering).await?;
-        let told = Told::Invoked(id, key.to_owned());
-        lock(&self.record).told.push(told);
+        let id = invocation.id();
+        let token = invocation.token().map(|token| token.as_str().to_owned());
+        let mut notices: Vec<Told> = token
+            .map(|token| Told::Token(id, token))
+            .into_iter()
+            .collect();
+        notices.push(Told::Invoked(id, invocation.key().to_owned()));
+        lock(&self.record).told.extend(notices);
         Ok(())
     }
 

@@ -330,14 +330,14 @@ fn test_a_config_reload_keeps_what_the_bars_were_told_even_when_visible_changed(
 /// states left on the hub.
 fn hide_at(sites: &[BarSite]) -> (BarStatesMap, bool) {
     cranky_test_utils::block_on(async {
-        let (app, hub) = app_over(config(), bar_and_clock());
+        let (mut app, hub) = app_over(config(), bar_and_clock());
         hub.monitor_scales_tx().send(scales()).unwrap();
         app.reconcile_bar_states();
         let mut changes = hub.bars_rx();
         changes.borrow_and_update();
 
         let hides = sites.iter().cloned().map(UiCommand::HideBar).collect();
-        app.run_bar_commands(hides, &mut RecordingDisplay::new());
+        app.run_display_commands(hides, &mut RecordingDisplay::new());
 
         let published = changes.has_changed().unwrap();
         (hub.bars_rx().borrow().clone(), published)
@@ -373,7 +373,7 @@ fn run_module_command(
         let mut registry = bar_and_clock();
         let clock_key = super::fixtures::key("clock");
         registry.module_keys = HashMap::from([(ModuleId::new(7), clock_key)]);
-        let (app, hub) = app_over(config(), registry);
+        let (mut app, hub) = app_over(config(), registry);
         hub.monitor_scales_tx().send(scales()).unwrap();
         if let Some(name) = focused {
             focus(&hub, name);
@@ -383,7 +383,7 @@ fn run_module_command(
             command,
             origin: ModuleId::new(7),
         };
-        app.run_bar_commands(vec![request], &mut RecordingDisplay::new());
+        app.run_display_commands(vec![request], &mut RecordingDisplay::new());
         let states = hub.bars_rx().borrow().clone();
         let errors = hub.module_errors_rx().borrow().clone();
         (states, errors)
@@ -591,12 +591,12 @@ fn aimed_at_focus(
     let mut after = before;
     let logs = capture_logs(|| {
         after = cranky_test_utils::block_on(async {
-            let (app, hub) = app_aiming_at(before, focused);
+            let (mut app, hub) = app_aiming_at(before, focused);
             let request = UiCommand::Bar {
                 command: bar_command(verb, "drawer", None),
                 origin: ModuleId::new(7),
             };
-            app.run_bar_commands(vec![request], &mut RecordingDisplay::new());
+            app.run_display_commands(vec![request], &mut RecordingDisplay::new());
             let states = hub.bars_rx().borrow().clone();
             assert!(!states.contains_key(&site("drawer", "DP-1")));
             drawer_sites().map(|placed| states[&placed].visibility())
@@ -673,7 +673,7 @@ fn test_a_focused_command_on_an_unknown_bar_is_an_error_even_with_no_focused_out
 fn test_a_focused_command_on_a_bar_placed_on_no_output_is_silent() {
     let logs = capture_logs(|| {
         cranky_test_utils::block_on(async {
-            let (app, hub) = app_over(fallback_config(), bar_and_clock());
+            let (mut app, hub) = app_over(fallback_config(), bar_and_clock());
             hub.monitor_scales_tx().send(scales()).unwrap();
             app.reconcile_bar_states();
             let before = hub.bars_rx().borrow().clone();
@@ -682,7 +682,7 @@ fn test_a_focused_command_on_a_bar_placed_on_no_output_is_silent() {
                 origin: ModuleId::new(7),
             };
 
-            app.run_bar_commands(vec![request], &mut RecordingDisplay::new());
+            app.run_display_commands(vec![request], &mut RecordingDisplay::new());
 
             assert_eq!(*hub.bars_rx().borrow(), before);
             assert!(hub.module_errors_rx().borrow().is_empty());
