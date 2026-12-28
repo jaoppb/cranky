@@ -81,11 +81,11 @@ All of them take `--assets <dir>`, copied over the configuration directory, for 
 
 [Cranky in Figma](https://www.figma.com/design/b0g7xJzMHDk0mgPkMXhjep) (view-only; the maintainer edits) is a **design surface** for exploring layouts, **not the source of truth**: `assets/styles/base.css` and the golden images are what `just check` enforces, and no sheet or script is generated from the file.
 
-It holds the tokens of `base.css` as variables, the shared components, and an editable rebuild of each built-in module. A built-in module that is new, or whose look changes, is drawn there first and approved by the maintainer before its code is written (see "Design before code" in `AGENTS.md`). If you cannot edit the file, put a picture of the proposed look in the issue instead. The pull request carries the `just golden-update` either way.
+It holds the tokens of `base.css` as variables, with one mode per theme (Blunt block and Rusted machine), the shared components, and an editable rebuild of each built-in module. A built-in module that is new, or whose look changes, is drawn there first and approved by the maintainer before its code is written (see "Design before code" in `AGENTS.md`). If you cannot edit the file, put a picture of the proposed look in the issue instead. The pull request carries the `just golden-update` either way.
 
 Frames are approximations of what Cranky draws:
 
-- **Font:** Figma's server has Martian Mono, not MartianMono Nerd Font Mono, so icons are vectors taken from the Nerd Font. Rebuilds made while FiraCode was the default are still in Fira Code, and their glyph widths differ.
+- **Font:** Figma's server has Martian Mono, not MartianMono Nerd Font Mono, so icons are vectors taken from the Nerd Font.
 - **Layout:** taffy and Figma's auto layout do not treat flex and rounding alike.
 - **Weight:** a rebuild sets each text in the Martian Mono style of the weight its sheet declares with `font-weight`, Regular where it declares none.
 
