@@ -11,7 +11,7 @@ const PIXELS: &str = "(iiibiiay)";
 type Sent<'data> = (i32, i32, i32, bool, i32, i32, &'data [u8]);
 
 /// A hint as far as Cranky reads it.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(PartialEq, Eq)]
 pub(in crate::adapters::dbus) enum Hint {
     Integer(i64),
     Switch(bool),
@@ -19,6 +19,19 @@ pub(in crate::adapters::dbus) enum Hint {
     Pixels(RawPixels),
     /// Of a type Cranky reads nothing of.
     Other,
+}
+
+/// Names the type alone: a text may be a path or a tag.
+impl std::fmt::Debug for Hint {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(match self {
+            Self::Integer(_) => "Integer",
+            Self::Switch(_) => "Switch",
+            Self::Text(_) => "Text",
+            Self::Pixels(_) => "Pixels",
+            Self::Other => "Other",
+        })
+    }
 }
 
 impl Type for Hint {

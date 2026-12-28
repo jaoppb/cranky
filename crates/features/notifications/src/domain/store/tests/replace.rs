@@ -1,5 +1,9 @@
 //! Replacing by id and by tag.
 use super::*;
+use crate::domain::pictures::Pictures;
+use cranky_images::domain::picture::Picture;
+use cranky_images::domain::shelf::PictureShelf;
+use cranky_primitives::{BinaryData, Size};
 
 #[test]
 fn test_a_replace_by_id_keeps_the_id_and_the_place() {
@@ -95,4 +99,29 @@ fn test_30_replaces_of_one_entry_count_as_one_unread() {
         bench.send(tagged(&number.to_string(), "t"));
     }
     assert_eq!(bench.state().unread(), 1);
+}
+
+#[test]
+fn test_a_replace_takes_the_new_pictures_or_none_and_lets_the_old_go() {
+    let shelf = PictureShelf::default();
+    let mut bench = Bench::new();
+    let id = bench.send(note("a").with_pictures(pictured(&shelf, 1)));
+    let first = bench.item(id).image().map(str::to_owned);
+    bench.send(
+        note("b")
+            .with_replaces_id(id)
+            .with_pictures(pictured(&shelf, 2)),
+    );
+    assert_ne!(bench.item(id).image().map(str::to_owned), first);
+    assert_eq!(shelf.len(), 1);
+    bench.send(note("c").with_replaces_id(id));
+    assert_eq!(bench.item(id).image(), None);
+    assert!(shelf.is_empty());
+}
+
+/// A content picture of one pixel of `shade`, held in `shelf`.
+fn pictured(shelf: &PictureShelf, shade: u8) -> Pictures {
+    let data = BinaryData::new(vec![shade; 4]);
+    let held = shelf.hold(Picture::new(data, Size::new(1, 1)));
+    Pictures::new(Some(held), None)
 }

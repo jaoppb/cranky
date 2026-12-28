@@ -25,8 +25,7 @@ const LOOKUP: u16 = 64;
 /// How long a picture may take to load before its notification goes without it.
 const DEADLINE: Duration = Duration::from_millis(500);
 
-/// Where one picture may come from.
-#[derive(Debug)]
+/// Where one picture may come from. It has no `Debug`: paths and names are never printed.
 pub(super) enum Source {
     /// Pixels the app sent.
     Pixels(RawPixels),

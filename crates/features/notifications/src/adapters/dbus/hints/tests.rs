@@ -221,3 +221,10 @@ fn test_a_hint_of_a_type_cranky_does_not_read_is_taken_and_ignored() {
     assert_eq!(hints.get("image-data"), Some(&Hint::Other));
     assert_eq!(hints.get("urgency"), Some(&Hint::Integer(2)));
 }
+
+#[test]
+fn test_no_debug_output_of_a_hint_prints_what_it_holds() {
+    let hints = map(vec![("image-path", Variant::from("/home/zzz/secret.png"))]);
+    let printed = format!("{hints:?}");
+    assert!(!printed.contains("secret"), "{printed}");
+}
