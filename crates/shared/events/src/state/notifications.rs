@@ -140,6 +140,8 @@ pub struct NotificationItem {
     actions: Vec<NotificationAction>,
     value: Option<u8>,
     count: u32,
+    image: Option<String>,
+    icon: Option<String>,
 }
 
 impl NotificationItem {
@@ -159,6 +161,8 @@ impl NotificationItem {
             actions: Vec::new(),
             value: None,
             count: 1,
+            image: None,
+            icon: None,
         }
     }
 
@@ -194,6 +198,20 @@ impl NotificationItem {
     #[must_use]
     pub const fn with_count(mut self, count: u32) -> Self {
         self.count = count;
+        self
+    }
+
+    /// This entry showing the content picture that `ui.image` paints from `image`.
+    #[must_use]
+    pub fn with_image(mut self, image: String) -> Self {
+        self.image = Some(image);
+        self
+    }
+
+    /// This entry showing the app's icon that `ui.image` paints from `icon`.
+    #[must_use]
+    pub fn with_icon(mut self, icon: String) -> Self {
+        self.icon = Some(icon);
         self
     }
 
@@ -256,6 +274,18 @@ impl NotificationItem {
     pub const fn count(&self) -> u32 {
         self.count
     }
+
+    /// The source of the content picture, for `ui.image`.
+    #[must_use]
+    pub fn image(&self) -> Option<&str> {
+        self.image.as_deref()
+    }
+
+    /// The source of the app's icon, for `ui.image`.
+    #[must_use]
+    pub fn icon(&self) -> Option<&str> {
+        self.icon.as_deref()
+    }
 }
 
 impl fmt::Debug for NotificationItem {
@@ -268,6 +298,8 @@ impl fmt::Debug for NotificationItem {
             .field("toast", &self.toast)
             .field("value", &self.value)
             .field("count", &self.count)
+            .field("image", &self.image.is_some())
+            .field("icon", &self.icon.is_some())
             .field("actions", &self.actions.len())
             .field("app_bytes", &self.app.len())
             .field("summary_bytes", &self.summary.len())
@@ -416,12 +448,13 @@ mod tests {
     }
 
     #[test]
-    fn test_an_item_serialises_with_exactly_its_ten_keys() {
+    fn test_an_item_serialises_with_exactly_its_twelve_keys() {
         assert_eq!(
             to_json(&item()),
             json!({
                 "id": 7, "app": "mail", "summary": "Hi", "body": "There", "urgency": "normal",
-                "time": 1_795_000_000, "toast": false, "actions": [], "value": null, "count": 1
+                "time": 1_795_000_000, "toast": false, "actions": [], "value": null, "count": 1,
+                "image": null, "icon": null
             })
         );
     }
@@ -436,8 +469,12 @@ mod tests {
             .with_toast(Toast::Shown)
             .with_actions(actions)
             .with_value(40)
-            .with_count(2);
+            .with_count(2)
+            .with_image("notification:1".into())
+            .with_icon("notification:2".into());
         let value = to_json(&full);
+        assert_eq!(value["image"], "notification:1");
+        assert_eq!(value["icon"], "notification:2");
         assert_eq!(value["toast"], true);
         assert_eq!(value["value"], 40);
         assert_eq!(value["count"], 2);

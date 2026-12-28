@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use cranky_events::state::notifications::Invocation;
+use cranky_images::domain::shelf::PictureShelf;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use zbus::Connection;
@@ -15,6 +16,7 @@ use zbus::connection::Builder;
 use zbus::fdo::DBusProxy;
 use zbus::names::WellKnownName;
 
+use crate::adapters::pictures::PictureLoader;
 use crate::domain::close::Close;
 use crate::ports::{BusError, BusEvent, NotificationBus, NotificationSession};
 use interface::Notifications;
@@ -33,14 +35,26 @@ const SAYING: Duration = Duration::from_secs(1);
 const BACKLOG: usize = 64;
 
 /// The session bus named by `DBUS_SESSION_BUS_ADDRESS`, read at each connection.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct ZbusNotificationBus;
+#[derive(Debug, Clone)]
+pub struct ZbusNotificationBus {
+    pictures: PictureLoader,
+}
+
+impl ZbusNotificationBus {
+    /// The bus whose notifications keep their pictures in `shelf`.
+    #[must_use]
+    pub fn new(shelf: PictureShelf) -> Self {
+        Self {
+            pictures: PictureLoader::new(shelf),
+        }
+    }
+}
 
 #[async_trait]
 impl NotificationBus for ZbusNotificationBus {
     async fn connect(&self) -> Result<Box<dyn NotificationSession>, BusError> {
         let (events_tx, events) = mpsc::channel(BACKLOG);
-        let connection = serve(events_tx.clone())
+        let connection = serve(events_tx.clone(), self.pictures.clone())
             .await
             .map_err(|error| failed(&error))?;
         let follower = name::claim(&connection, events_tx)
@@ -55,9 +69,12 @@ impl NotificationBus for ZbusNotificationBus {
 }
 
 /// A connection to the session bus that serves the notification object.
-async fn serve(events: mpsc::Sender<BusEvent>) -> zbus::Result<Connection> {
+async fn serve(
+    events: mpsc::Sender<BusEvent>,
+    pictures: PictureLoader,
+) -> zbus::Result<Connection> {
     Builder::session()
-        .serve_at(PATH, Notifications::new(events))
+        .serve_at(PATH, Notifications::new(events, pictures))
         .build()
         .await
 }

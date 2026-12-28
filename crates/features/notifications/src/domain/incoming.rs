@@ -1,4 +1,5 @@
 //! One notification as an app sent it, cleaned on the way in.
+use super::pictures::Pictures;
 use super::{actions, text};
 use cranky_events::state::notifications::{NotificationAction, NotificationItem, Urgency};
 use std::fmt;
@@ -40,6 +41,7 @@ pub struct Incoming {
     residency: Residency,
     tag: Option<String>,
     value: Option<u8>,
+    pictures: Pictures,
 }
 
 impl Incoming {
@@ -59,6 +61,7 @@ impl Incoming {
             residency: Residency::Passing,
             tag: None,
             value: None,
+            pictures: Pictures::default(),
         }
     }
 
@@ -120,6 +123,13 @@ impl Incoming {
         self
     }
 
+    /// This notification showing `pictures`.
+    #[must_use]
+    pub fn with_pictures(mut self, pictures: Pictures) -> Self {
+        self.pictures = pictures;
+        self
+    }
+
     /// The number of the notification it replaces, or 0.
     pub(super) const fn replaces_id(&self) -> u32 {
         self.replaces_id
@@ -169,6 +179,7 @@ impl Incoming {
         let item = NotificationItem::new(id, text, time)
             .with_urgency(self.urgency)
             .with_actions(self.actions.clone());
+        let item = self.pictures.named_on(item);
         match self.value {
             Some(value) => item.with_value(value),
             None => item,
@@ -187,6 +198,7 @@ impl fmt::Debug for Incoming {
             .field("residency", &self.residency)
             .field("value", &self.value)
             .field("actions", &self.actions.len())
+            .field("pictures", &self.pictures)
             .field("app_bytes", &self.app.len())
             .field("summary_bytes", &self.summary.len())
             .field("body_bytes", &self.body.len())

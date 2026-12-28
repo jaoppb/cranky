@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use cranky_config::domain::{Config, Reception};
 use cranky_events::signals::SignalHub;
+use cranky_images::domain::shelf::PictureShelf;
 use cranky_notifications::adapters::{
     NotificationService, NotificationThread, ZbusNotificationBus,
 };
@@ -24,11 +25,13 @@ pub(super) struct Switch<T, S> {
 /// publishes to `hub`.
 pub(super) fn of_session(
     hub: &Arc<SignalHub>,
+    shelf: PictureShelf,
 ) -> Switch<NotificationThread, impl FnMut() -> std::io::Result<NotificationThread> + use<>> {
     let config_rx = hub.config_rx();
     let hub = Arc::clone(hub);
     Switch::new(config_rx, move || {
-        let service = NotificationService::new(Box::new(ZbusNotificationBus), &hub);
+        let bus = ZbusNotificationBus::new(shelf.clone());
+        let service = NotificationService::new(Box::new(bus), &hub);
         NotificationThread::spawn(service)
     })
 }

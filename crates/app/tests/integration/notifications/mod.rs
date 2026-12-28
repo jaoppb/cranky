@@ -13,6 +13,7 @@ use client::Client;
 use cranky_config::domain::Config;
 use cranky_events::signals::SignalHub;
 use cranky_events::state::notifications::{NotificationsState, Service};
+use cranky_images::domain::shelf::PictureShelf;
 use cranky_notifications::adapters::{
     NotificationService, NotificationThread, ZbusNotificationBus,
 };
@@ -30,6 +31,7 @@ pub(crate) fn cases() -> Vec<Case> {
 pub(crate) struct Served {
     pub(crate) hub: Arc<SignalHub>,
     pub(crate) client: Client,
+    pub(crate) shelf: PictureShelf,
     _thread: NotificationThread,
 }
 
@@ -38,11 +40,14 @@ impl Served {
     pub(crate) async fn start() -> Outcome<Self> {
         let client = Client::connect().await?;
         let hub = Arc::new(SignalHub::new(Config::default()));
-        let service = NotificationService::new(Box::new(ZbusNotificationBus), &hub);
+        let shelf = PictureShelf::default();
+        let bus = ZbusNotificationBus::new(shelf.clone());
+        let service = NotificationService::new(Box::new(bus), &hub);
         let thread = NotificationThread::spawn(service).context("start the service")?;
         Ok(Self {
             hub,
             client,
+            shelf,
             _thread: thread,
         })
     }

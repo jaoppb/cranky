@@ -4,5 +4,6 @@ mod actions;
 pub mod close;
 pub mod incoming;
 pub mod moment;
+pub mod pictures;
 pub mod store;
 mod text;

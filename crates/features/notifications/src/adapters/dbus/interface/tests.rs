@@ -3,11 +3,14 @@ use tokio::sync::mpsc;
 use zbus::object_server::Interface;
 
 use super::{CAPABILITIES, Method, Notifications};
+use crate::adapters::pictures::PictureLoader;
+use cranky_images::domain::shelf::PictureShelf;
 
 fn introspection() -> String {
     let (events, _received) = mpsc::channel(1);
     let mut xml = String::new();
-    Notifications::new(events).introspect_to_writer(&mut xml, 0);
+    let pictures = PictureLoader::new(PictureShelf::default());
+    Notifications::new(events, pictures).introspect_to_writer(&mut xml, 0);
     xml
 }
 
@@ -78,6 +81,7 @@ fn test_action_invoked_carries_the_number_and_the_key() {
 #[test]
 fn test_actions_are_advertised() {
     assert!(CAPABILITIES.contains(&"actions"));
+    assert!(CAPABILITIES.contains(&"icon-static"));
 }
 
 #[test]
