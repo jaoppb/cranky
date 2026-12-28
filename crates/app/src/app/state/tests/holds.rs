@@ -1,0 +1,425 @@
+//! A show is published only once a round of "render and answer" over the surface's modules
+//! changed nothing, or its time ran out.
+
+use super::fakes::{RecordingDisplay, RecordingSni};
+use super::fixtures::{TestApp, app_over, clock_laid_out_on, key};
+use super::reload::bar_and_clock;
+use crate::app::registry::WatchLayoutSender;
+use crate::app::state::run_loop::{LoopPorts, SignalReceivers, Wakeup};
+use cranky_config::adapters::dto::ConfigDto;
+use cranky_config::domain::{Config, Visibility};
+use cranky_config::ports::FontValidatorPort;
+use cranky_control::domain::{BarSelector, BarVerb, ControlCommand, ControlRequest};
+use cranky_control::messages::ControlEvent;
+use cranky_events::signals::{BarSite, SignalHub};
+use cranky_module_runtime::ports::{LayoutEvent, ModulePanic};
+use cranky_primitives::geometry::{Scale, Size};
+use cranky_primitives::{BarName, ModuleId, ModuleName, MonitorId};
+use cranky_render::vdom::domain::{BarCommand, BarVerb as ScriptVerb, UiCommand};
+use cranky_test_utils::capture_logs;
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use tokio::sync::{broadcast, oneshot, watch};
+
+struct AnyFont;
+
+impl FontValidatorPort for AnyFont {
+    fn is_valid_family(&self, _family: &str) -> bool {
+        true
+    }
+}
+
+const BAR: ModuleId = ModuleId::new(0);
+const CLOCK: ModuleId = ModuleId::new(1);
+
+fn config(visible: &str) -> Config {
+    let toml = format!("[bar.main]\nmodule = \"bar\"\nvisible = {visible}\n");
+    toml::from_str::<ConfigDto>(&toml)
+        .unwrap()
+        .into_domain(&AnyFont)
+        .unwrap()
+}
+
+/// An app whose surface `main` runs `bar` and `clock`, with what each was asked.
+struct World {
+    app: TestApp,
+    hub: Arc<SignalHub>,
+    requests: [watch::Receiver<u64>; 2],
+    events: broadcast::Receiver<ControlEvent>,
+}
+
+impl World {
+    /// The world of a surface configured `visible`, on DP-1, before it is reconciled.
+    fn new(visible: &str) -> Self {
+        let mut registry = bar_and_clock();
+        registry.module_ids = vec![BAR, CLOCK];
+        registry.module_keys = HashMap::from([(BAR, key("bar")), (CLOCK, key("clock"))]);
+        registry.resolve_site = Box::new(|_, _| Some(CLOCK));
+        let (bar, bar_requests) = WatchLayoutSender::observed();
+        let (clock, clock_requests) = WatchLayoutSender::observed();
+        registry.senders = HashMap::from([(BAR, bar), (CLOCK, clock)]);
+        let (mut app, hub) = app_over(config(visible), registry);
+        let (events_tx, events) = broadcast::channel(16);
+        app.set_control_events(events_tx);
+        let scales = HashMap::from([(MonitorId::new("DP-1"), Scale::new(1.0))]);
+        hub.monitor_scales_tx().send(scales).unwrap();
+        Self {
+            app,
+            hub,
+            requests: [bar_requests, clock_requests],
+            events,
+        }
+    }
+
+    /// The world once the surface was first published.
+    fn started(visible: &str) -> Self {
+        let mut world = Self::new(visible);
+        world.app.reconcile_bar_states();
+        world.advance();
+        world
+    }
+
+    fn advance(&mut self) {
+        self.app.advance_holds(&mut RecordingDisplay::new());
+    }
+
+    fn visibility(&self) -> Visibility {
+        let site = BarSite::new(BarName::main(), MonitorId::new("DP-1"));
+        self.hub.bars_rx().borrow()[&site].visibility()
+    }
+
+    /// The number of the round in progress.
+    fn round(&self) -> u64 {
+        self.app.holds.waiting_on("main").expect("a round").0
+    }
+
+    fn receive(&mut self, event: LayoutEvent) {
+        let mut display = RecordingDisplay::new();
+        cranky_test_utils::block_on(self.app.handle_layout_events(event, &mut display));
+        self.advance();
+    }
+
+    fn answer(&mut self, module: ModuleId) {
+        let number = self.round();
+        self.receive(LayoutEvent::Rendered {
+            module_id: module,
+            number,
+        });
+    }
+
+    fn answer_both(&mut self) {
+        self.answer(BAR);
+        self.answer(CLOCK);
+    }
+
+    fn command(&mut self, verb: ScriptVerb) {
+        let command = BarCommand::new(verb, "main".to_string(), None);
+        let request = UiCommand::Bar {
+            command,
+            origin: BAR,
+        };
+        self.app
+            .run_display_commands(vec![request], &mut RecordingDisplay::new());
+        self.advance();
+    }
+
+    fn announced(&mut self) -> Vec<bool> {
+        std::iter::from_fn(|| self.events.try_recv().ok())
+            .map(|ControlEvent::BarVisibility { visible, .. }| visible)
+            .collect()
+    }
+}
+
+fn size_of(module: ModuleId) -> LayoutEvent {
+    LayoutEvent::ModuleSizeChanged {
+        monitor_id: MonitorId::new("DP-1"),
+        module_id: module,
+        size: Size::new(10, 40),
+        settled_width: None,
+    }
+}
+
+/// A surface the config shows is first published hidden, every module of it is asked, and it is
+/// shown once all of them answered.
+#[test]
+fn a_first_map_waits_for_every_module_of_the_surface() {
+    let mut world = World::started("true");
+    assert_eq!(world.visibility(), Visibility::Hidden);
+    let number = world.round();
+    assert_eq!(
+        world.requests.each_ref().map(|asked| *asked.borrow()),
+        [number; 2]
+    );
+
+    world.answer(BAR);
+    assert_eq!(world.visibility(), Visibility::Hidden);
+    world.answer(CLOCK);
+
+    assert_eq!(world.visibility(), Visibility::Shown);
+    assert!(world.app.holds.waiting_on("main").is_none());
+}
+
+/// A script's show publishes and announces nothing until the round is over.
+#[test]
+fn a_scripts_show_is_announced_at_release() {
+    let mut world = World::started("false");
+
+    world.command(ScriptVerb::Show);
+    assert_eq!(world.visibility(), Visibility::Hidden);
+    assert_eq!(world.announced(), Vec::<bool>::new());
+    world.answer_both();
+
+    assert_eq!(world.visibility(), Visibility::Shown);
+    assert_eq!(world.announced(), vec![true]);
+}
+
+/// The client of a `bar show` is answered at once, and the surface is held all the same.
+#[test]
+fn a_control_show_replies_at_once_and_is_held() {
+    let mut world = World::started("false");
+    let (reply_tx, mut reply_rx) = oneshot::channel();
+    let selector = BarSelector::new(vec!["main".to_string()], Vec::new());
+    let command = ControlCommand::Bar(BarVerb::Show, selector);
+
+    let request = ControlRequest::new(command, reply_tx);
+    world
+        .app
+        .handle_control_request(request, &mut RecordingDisplay::new());
+    world.advance();
+
+    assert!(reply_rx.try_recv().expect("replied").is_ok());
+    assert_eq!(world.visibility(), Visibility::Hidden);
+    world.answer_both();
+    assert_eq!(world.visibility(), Visibility::Shown);
+}
+
+/// A size reported in a round asks every module again; a round that changes nothing releases.
+#[test]
+fn a_size_report_causes_another_round() {
+    let mut world = World::started("true");
+    let first = world.round();
+
+    world.receive(size_of(CLOCK));
+    world.answer_both();
+
+    assert!(world.round() > first);
+    assert_eq!(world.visibility(), Visibility::Hidden);
+    world.answer_both();
+    assert_eq!(world.visibility(), Visibility::Shown);
+}
+
+/// Child bounds that moved ask again, and the same bounds sent once more do not.
+#[test]
+fn only_child_bounds_that_changed_cause_another_round() {
+    let mut world = World::started("true");
+    world.receive(clock_laid_out_on("DP-1", 0));
+    world.answer_both();
+    let second = world.round();
+
+    world.receive(clock_laid_out_on("DP-1", 0));
+    world.answer_both();
+
+    assert_eq!(
+        world.visibility(),
+        Visibility::Shown,
+        "round {second} was quiet"
+    );
+}
+
+/// The answer to an older request does not count.
+#[test]
+fn an_answer_with_an_older_number_is_ignored() {
+    let mut world = World::started("true");
+    let old = world.round();
+    world.receive(size_of(BAR));
+    world.answer_both();
+
+    world.receive(LayoutEvent::Rendered {
+        module_id: BAR,
+        number: old,
+    });
+
+    let waiting = world.app.holds.waiting_on("main").expect("a round").1;
+    assert_eq!(waiting, vec![BAR, CLOCK]);
+}
+
+/// Past 250 ms the surface is shown as it is, and the warning names it and who did not answer.
+#[test]
+fn a_silent_module_holds_the_show_for_at_most_250_ms() {
+    let mut world = World::started("true");
+    world.answer(BAR);
+    let logs = capture_logs(|| {
+        let late = Instant::now() + Duration::from_millis(251);
+        world.app.holds.set_clock(move || late);
+        world.advance();
+    });
+
+    assert_eq!(world.visibility(), Visibility::Shown);
+    let warning = logs
+        .lines()
+        .find(|line| line.trim_start().starts_with("WARN"));
+    let warning = warning.unwrap_or_else(|| panic!("no warning in {logs:?}"));
+    assert!(
+        warning.contains("main") && warning.contains("clock"),
+        "{warning}"
+    );
+    assert!(!warning.contains("\"bar\""), "{warning}");
+    assert!(logs.contains("reason=\"timed out\""), "{logs}");
+}
+
+/// A hide, or a toggle, of a held surface cancels the show: nothing is published or announced,
+/// and nothing more is asked.
+#[test]
+fn a_hide_or_a_toggle_cancels_a_held_show() {
+    for verb in [ScriptVerb::Hide, ScriptVerb::Toggle] {
+        let mut world = World::started("false");
+        world.command(ScriptVerb::Show);
+
+        let logs = capture_logs(|| world.command(verb));
+
+        assert!(world.app.holds.waiting_on("main").is_none());
+        assert_eq!(world.visibility(), Visibility::Hidden);
+        assert_eq!(world.announced(), Vec::<bool>::new());
+        assert!(logs.contains("reason=\"cancelled\""), "{logs}");
+    }
+}
+
+/// A second show of a held surface changes nothing.
+#[test]
+fn a_second_show_joins_the_hold() {
+    let mut world = World::started("false");
+    world.command(ScriptVerb::Show);
+    let number = world.round();
+
+    world.command(ScriptVerb::Show);
+
+    assert_eq!(world.round(), number);
+}
+
+/// The hold is logged with its surface, rounds and reason.
+#[test]
+fn a_released_hold_logs_its_rounds_and_reason() {
+    let mut world = World::started("true");
+
+    let logs = capture_logs(|| world.answer_both());
+
+    let line = logs
+        .lines()
+        .find(|line| line.contains("show held"))
+        .unwrap();
+    for field in [
+        "surface=\"main\"",
+        "rounds=1",
+        "reason=\"settled\"",
+        "held_micros=",
+    ] {
+        assert!(line.contains(field), "{line}");
+    }
+}
+
+/// A module lost in a round is not waited for, and the others are asked again.
+#[test]
+fn a_lost_module_is_not_awaited() {
+    let mut world = World::started("true");
+    let first = world.round();
+
+    world
+        .app
+        .handle_module_panic(&ModulePanic::new(CLOCK, "boom".to_string()));
+    world.answer(BAR);
+
+    assert!(world.round() > first);
+    assert_eq!(world.app.holds.waiting_on("main").unwrap().1, vec![BAR]);
+    world.answer(BAR);
+    assert_eq!(world.visibility(), Visibility::Shown);
+}
+
+/// A reloaded module's new actor is asked, not the one that is gone.
+#[test]
+fn a_module_reloaded_in_a_round_is_asked_again() {
+    let mut world = World::started("true");
+    let first = world.round();
+    let deps = world.app.deps.clone();
+
+    world
+        .app
+        .reload_module(&ModuleName::new("clock"), &deps)
+        .unwrap();
+    world.answer(BAR);
+
+    assert!(world.round() > first);
+}
+
+/// A configuration reload makes every surface anew: one shown is hidden and held again.
+#[test]
+fn a_config_reload_holds_the_shown_surfaces_again() {
+    let mut world = World::started("true");
+    world.answer_both();
+
+    let senders = [BAR, CLOCK].map(|id| (id, WatchLayoutSender::observed().0));
+    world.app.registry.senders = HashMap::from(senders);
+    world.app.handle_config_changed(config("true"));
+    world.advance();
+
+    assert_eq!(world.visibility(), Visibility::Hidden);
+    assert!(!world.app.holds.is_empty());
+}
+
+/// A new output's surface is held like a first one.
+#[test]
+fn a_new_output_is_held() {
+    let mut world = World::started("true");
+    world.answer_both();
+
+    let scales = ["DP-1", "DP-2"].map(|name| (MonitorId::new(name), Scale::new(1.0)));
+    world
+        .hub
+        .monitor_scales_tx()
+        .send(HashMap::from(scales))
+        .unwrap();
+    world.app.reconcile_bar_states();
+    world.advance();
+
+    let site = BarSite::new(BarName::main(), MonitorId::new("DP-2"));
+    assert_eq!(
+        world.hub.bars_rx().borrow()[&site].visibility(),
+        Visibility::Hidden
+    );
+    assert_eq!(world.visibility(), Visibility::Shown);
+}
+
+/// A world whose show was asked 300 ms ago.
+fn overdue() -> World {
+    let mut world = World::new("true");
+    let past = Instant::now()
+        .checked_sub(Duration::from_millis(300))
+        .unwrap();
+    world.app.holds.set_clock(move || past);
+    world.app.reconcile_bar_states();
+    world.app.holds.set_clock(Instant::now);
+    world
+}
+
+/// With no other wakeup, the run loop wakes at the deadline and shows the surface.
+#[test]
+fn the_run_loop_wakes_at_the_deadline() {
+    cranky_test_utils::block_on(async {
+        let mut world = overdue();
+        let mut signals = SignalReceivers::new(&world.hub);
+        let mut ports = LoopPorts {
+            display: RecordingDisplay::new(),
+            sni: RecordingSni::new(),
+        };
+
+        // The signals the hub had already changed wake the loop as well, in any order.
+        let mut wakeup = Wakeup::DisplayEvents(Ok(()));
+        while !matches!(wakeup, Wakeup::Deadline) {
+            let next = world.app.next_wakeup(&mut ports.display, &mut signals);
+            wakeup = next.await;
+        }
+        world.app.handle_wakeup(wakeup, &mut ports).await.unwrap();
+
+        assert_eq!(world.visibility(), Visibility::Shown);
+    });
+}

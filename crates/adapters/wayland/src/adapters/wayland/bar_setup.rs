@@ -11,7 +11,7 @@ use super::bar_resize::ResizeState;
 use super::bar_sizing::BarSizing;
 use super::focus::monitor_focus;
 use super::input_region::BarInput;
-use super::state::{WaylandState, allocate_buffer, bound_global};
+use super::state::{WaylandState, blank_buffer, bound_global};
 use super::types::{ConfigureGate, Resume, WaylandBar, WaylandOutputInfo};
 use crate::adapters::shm::ShmSource;
 use crate::ports::DisplayServerError;
@@ -203,7 +203,7 @@ impl BarGlobals<'_> {
             output_name: spec.name.clone(),
             surface,
             layer_surface,
-            shm_buffer: allocate_buffer(self.shm, physical_size(size, spec.scale), queue_handle)?,
+            shm_buffer: blank_buffer(self.shm, physical_size(size, spec.scale), queue_handle)?,
             width: size.width(),
             height: size.height(),
             geometry: spec.geometry,

@@ -16,6 +16,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::watch;
 
+/// Where a module actor reads the bounds its parent gives it on each monitor.
+pub(crate) type LayoutWatch = watch::Receiver<HashMap<MonitorId, ChildBounds>>;
+
 /// Everything a module actor talks to the rest of the app through: its identity, its handles and its inboxes.
 pub struct ModuleContext<
     LS: LayoutEventSender + 'static,
@@ -26,6 +29,8 @@ pub struct ModuleContext<
     handles: ModuleHandles<LS, DS, US>,
     layout_rx: watch::Receiver<HashMap<MonitorId, ChildBounds>>,
     pointer_rx: cranky_events::core::PointerInbox,
+    /// The numbers of the app's requests to render and answer; `None` for a context nobody asks.
+    requests_rx: Option<watch::Receiver<u64>>,
     stats: Arc<ModuleStats>,
 }
 
@@ -62,8 +67,16 @@ impl<
             handles,
             layout_rx,
             pointer_rx,
+            requests_rx: None,
             stats: Arc::new(ModuleStats::new()),
         }
+    }
+
+    /// This context for a module that renders and answers each number `requests` carries.
+    #[must_use]
+    pub fn with_requests(mut self, requests: watch::Receiver<u64>) -> Self {
+        self.requests_rx = Some(requests);
+        self
     }
 
     /// This context for the module at the site `key`: its render stats are the entry of the
@@ -181,6 +194,21 @@ impl<
         &mut cranky_events::core::PointerInbox,
     ) {
         (&mut self.layout_rx, &mut self.pointer_rx)
+    }
+
+    /// [`Self::rxs_mut`] with the receiver of the app's render requests.
+    pub(crate) const fn inboxes_mut(
+        &mut self,
+    ) -> (
+        &mut LayoutWatch,
+        &mut cranky_events::core::PointerInbox,
+        &mut Option<watch::Receiver<u64>>,
+    ) {
+        (
+            &mut self.layout_rx,
+            &mut self.pointer_rx,
+            &mut self.requests_rx,
+        )
     }
 }
 
@@ -739,7 +767,7 @@ mod tests {
                 monitor_id,
                 layouts,
             } => Some((parent_id, monitor_id, layouts)),
-            LayoutEvent::ModuleSizeChanged { .. } => None,
+            LayoutEvent::ModuleSizeChanged { .. } | LayoutEvent::Rendered { .. } => None,
         })
     }
 

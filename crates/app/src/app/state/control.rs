@@ -90,7 +90,7 @@ impl<
 
     /// Hides the bar at `site`, as `cranky bar hide` would have: a key a bar's `dismiss` lists
     /// asked for it. A site the config or the outputs no longer have changes nothing.
-    pub(super) fn hide_bar_at(&self, site: &BarSite, display: &mut impl DisplayServerPort) {
+    pub(super) fn hide_bar_at(&mut self, site: &BarSite, display: &mut impl DisplayServerPort) {
         let selector = BarSelector::new(
             vec![site.bar().as_str().to_string()],
             vec![site.output().as_str().to_string()],
@@ -115,7 +115,7 @@ impl<
 
     /// Publishes `states` and lets the display server map and unmap the bars at once.
     pub(super) fn apply_bar_states(
-        &self,
+        &mut self,
         states: BarStatesMap,
         display: &mut impl DisplayServerPort,
     ) {
@@ -144,22 +144,37 @@ impl<
         selector: &BarSelector,
     ) -> Result<BarStatesMap, ErrorReply> {
         let outputs = self.known_outputs();
-        let current = self.hub().bars_rx().borrow().clone();
+        let current = self.planned_states();
         BarWorld::new(self.read_model.config(), &outputs, &current).plan(verb, selector)
     }
 
     /// Brings the published bar states in line with the config and the outputs that exist.
-    pub(super) fn reconcile_bar_states(&self) {
+    pub(super) fn reconcile_bar_states(&mut self) {
         let outputs = self.known_outputs();
-        let current = self.hub().bars_rx().borrow().clone();
+        let current = self.planned_states();
         let states = BarWorld::new(self.read_model.config(), &outputs, &current).reconcile();
         self.publish_bar_states(states);
     }
 
-    /// Publishes `states` as the state of every bar, waking the readers only when it changed.
+    /// The published states with the held shows laid over them: what a command is planned
+    /// against.
+    fn planned_states(&self) -> BarStatesMap {
+        let published = self.hub().bars_rx().borrow().clone();
+        self.holds.overlaid(published)
+    }
+
+    /// Publishes `states`, holding every surface they would show: it stays hidden until its
+    /// content is measured (see [`Self::advance_holds`]).
     ///
     /// Every change to which bars are shown goes through here.
-    fn publish_bar_states(&self, states: BarStatesMap) {
+    pub(super) fn publish_bar_states(&mut self, mut states: BarStatesMap) {
+        let published = self.hub().bars_rx().borrow().clone();
+        self.holds.admit(&mut states, &published);
+        self.send_bar_states(states);
+    }
+
+    /// Publishes `states` as the state of every bar, waking the readers only when it changed.
+    pub(super) fn send_bar_states(&self, states: BarStatesMap) {
         let mut changes = Vec::new();
         self.hub().bars_tx().send_if_modified(|published| {
             changes = visibility_events(published, &states);

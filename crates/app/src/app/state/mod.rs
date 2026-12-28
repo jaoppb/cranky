@@ -24,6 +24,7 @@ use tokio::sync::{broadcast, mpsc};
 
 mod bars;
 mod control;
+mod holds;
 mod invocations;
 mod run_loop;
 mod script_bars;
@@ -113,6 +114,8 @@ pub(super) struct CrankyApp<
     stats_view: Arc<stats::StatsView>,
     /// Keeps the notification requests of modules in order while an action waits for its token.
     forwarder: invocations::Forwarder,
+    /// The shows waiting for their content to be measured.
+    holds: holds::Holds,
 }
 
 /// The receiving ends of the three channels module actors send through: the
@@ -194,8 +197,7 @@ impl<
         channels: StateChannels,
         mut registry: Box<R>,
     ) -> Result<Self, AppError> {
-        let config = deps.handles().hub().config_rx().borrow().clone();
-        registry.load(&config).map_err(AppError::Module)?;
+        let config = Self::load_modules(&deps, &mut registry)?;
 
         let mut app = Self {
             stats_view: Arc::new(stats::StatsView::from_handles(deps.handles())),
@@ -216,10 +218,21 @@ impl<
             dead: std::collections::HashSet::new(),
             crashes: process_crash_list(),
             forwarder: invocations::Forwarder::default(),
+            holds: holds::Holds::default(),
         };
         app.layout_senders = app.registry.spawn_all(&app.deps);
         app.publish_stats_view();
         Ok(app)
+    }
+
+    /// Loads the modules of the configuration the hub holds, and returns that configuration.
+    fn load_modules(
+        deps: &ModuleRuntimeDependencies<F, LS, DS, US>,
+        registry: &mut R,
+    ) -> Result<Config, AppError> {
+        let config = deps.handles().hub().config_rx().borrow().clone();
+        registry.load(&config).map_err(AppError::Module)?;
+        Ok(config)
     }
 
     /// The read model of the modules `registry` just loaded from `config`, with no size reported
@@ -362,11 +375,7 @@ impl<
             module: child_id,
             monitor: monitor_id,
         } = child;
-        self.read_model
-            .computed_layouts_mut()
-            .entry(monitor_id.clone())
-            .or_default()
-            .insert(child_id, bounds);
+        self.record_bounds(child, bounds);
 
         tracing::trace!(
             child = %child_id,
@@ -375,6 +384,15 @@ impl<
             "Updating computed_layouts for child module"
         );
         self.resend_child_bounds(child_id);
+    }
+
+    /// Keeps `bounds` as where `child` is laid out on its monitor, noting one that moved it.
+    fn record_bounds(&mut self, child: ModuleOnMonitor<'_>, bounds: ChildBounds) {
+        let layouts = self.read_model.computed_layouts_mut();
+        let on_monitor = layouts.entry(child.monitor.clone()).or_default();
+        if on_monitor.insert(child.module, bounds) != Some(bounds) {
+            self.note_change(child.module);
+        }
     }
 
     /// The site to lazily spawn for a child `parent_id` laid out at a key no module resolves:
@@ -444,6 +462,7 @@ impl<
         if let Some(mod_map) = self.read_model.computed_layouts_mut().get_mut(monitor_id) {
             mod_map.remove(&child_id);
         }
+        self.note_change(child_id);
         log_child_withdrawn(child_id, monitor_id);
         self.resend_child_bounds(child_id);
     }
@@ -581,7 +600,18 @@ impl<
             } => {
                 let module = ModuleOnMonitor::new(module_id, &monitor_id);
                 self.handle_size_changed(module, ChildReport::new(size, settled_width));
+                self.note_change(module_id);
             }
+            LayoutEvent::Rendered { module_id, number } => {
+                self.holds.answered(module_id, number);
+            }
+        }
+    }
+
+    /// Notes that `module` changed size or place, for the round its surface may be in.
+    fn note_change(&mut self, module: ModuleId) {
+        if let Some(key) = self.read_model.module_keys().get(&module) {
+            self.holds.note_change(key.bar());
         }
     }
 
@@ -770,6 +800,8 @@ impl<
         let setup = ModuleSetup::new(self.read_model.config(), deps);
         let new_senders = self.registry.reload_module(name, setup)?;
         self.forget_panics_of(name);
+        self.holds
+            .replaced(&new_senders.keys().copied().collect::<Vec<_>>());
         for (id, sender) in new_senders {
             self.layout_senders.insert(id, sender);
         }
@@ -820,7 +852,10 @@ impl<
         log_config_reloading();
         crate::app::crash::follow_wording(new_config.wording().remarks());
         self.read_model.set_config(new_config);
+        self.holds.restart();
         self.reconcile_bar_states();
+        // Every surface is made anew, so each one shown waits for its new content again.
+        self.hold_shown_surfaces();
         self.read_model.module_sizes_mut().clear();
         self.failed_variants.clear();
         self.forget_all_panics();

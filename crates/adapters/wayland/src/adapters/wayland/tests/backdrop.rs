@@ -37,6 +37,9 @@ fn state_with(fake: &Fake, bar: BarConfig) -> WaylandState {
     state.outputs.push(fake.output_info(7, "DP-1"));
     let config = Config::default().with_bars(BarsConfig::new(vec![bar]));
     state.hub.config_tx().send(config).expect("config");
+    let site = BarSite::new(BarName::main(), MonitorId::new("DP-1"));
+    let shown = BarStatesMap::from([(site, BarState::new(Visibility::Shown))]);
+    state.hub.bars_tx().send(shown).expect("states");
     state
 }
 

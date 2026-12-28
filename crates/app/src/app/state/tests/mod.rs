@@ -6,6 +6,7 @@ mod control;
 mod display;
 mod fakes;
 mod fixtures;
+mod holds;
 mod interface;
 mod invocations;
 mod layout;

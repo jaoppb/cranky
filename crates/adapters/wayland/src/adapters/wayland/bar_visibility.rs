@@ -10,7 +10,7 @@ use super::state::WaylandState;
 use super::surface_handler::handle_cmd;
 use super::types::{ConfigureGate, Resume, WaylandBar};
 use crate::adapters::shm::Front;
-use cranky_config::domain::{BarConfig, Config, Visibility};
+use cranky_config::domain::{BarConfig, Visibility};
 use cranky_events::signals::{BarSite, BarState, BarStatesMap};
 use cranky_primitives::geometry::Size;
 use cranky_primitives::{BarName, MonitorId};
@@ -19,14 +19,16 @@ use tracing::debug;
 use wayland_client::QueueHandle;
 
 impl WaylandState {
-    /// What the bar `bar` should be doing on output `output`: what the published states say,
-    /// else what its config says.
+    /// What a new surface of the bar `bar` on output `output` starts as: what the published
+    /// states say, else hidden, since the app publishes every surface and shows it once its
+    /// content is measured.
     pub(super) fn desired_visibility(&self, bar: &BarConfig, output: &str) -> Visibility {
         let site = BarSite::new(bar.name().clone(), MonitorId::new(output));
-        self.hub.bars_rx().borrow().get(&site).map_or_else(
-            || bar.visible(),
-            cranky_events::signals::BarState::visibility,
-        )
+        self.hub
+            .bars_rx()
+            .borrow()
+            .get(&site)
+            .map_or(Visibility::Hidden, BarState::visibility)
     }
 
     /// Maps or unmaps every bar whose surface differs from what `states` say.
@@ -40,13 +42,12 @@ impl WaylandState {
 
     /// [`Self::apply_bar_states`] with the clock `now` reads, for a slide that starts here.
     pub(super) fn apply_bar_states_at(&mut self, states: &BarStatesMap, clock: &SlideClock<'_>) {
-        let config = self.hub.config_rx().borrow().clone();
         let changes: Vec<(usize, Visibility)> = self
             .bars
             .iter()
             .enumerate()
             .filter_map(|(index, bar)| {
-                let desired = desired_in(bar, states, &config)?;
+                let desired = desired_in(bar, states)?;
                 (desired != bar.visibility).then_some((index, desired))
             })
             .collect();
@@ -55,6 +56,16 @@ impl WaylandState {
                 Visibility::Hidden => self.hide_bar(index, clock),
                 Visibility::Shown => self.show_bar(index, clock),
             }
+        }
+    }
+
+    /// Takes every surface, none of which has a buffer yet, as hidden.
+    pub(super) fn hide_new_bars(&mut self) {
+        for index in 0..self.bars.len() {
+            self.unmap_backdrop(index);
+        }
+        for bar in &mut self.bars {
+            bar.visibility = Visibility::Hidden;
         }
     }
 
@@ -218,14 +229,10 @@ impl WaylandState {
     }
 }
 
-/// What `states` say `bar` should be doing, else what its config says; `None` for a bar the
-/// config no longer has.
-fn desired_in(bar: &WaylandBar, states: &BarStatesMap, config: &Config) -> Option<Visibility> {
+/// What `states` say `bar` should be doing; `None` for a bar they do not name.
+fn desired_in(bar: &WaylandBar, states: &BarStatesMap) -> Option<Visibility> {
     let site = BarSite::new(bar.bar_name.clone(), MonitorId::new(&bar.output_name));
-    states
-        .get(&site)
-        .map(BarState::visibility)
-        .or_else(|| config.bars().get(&bar.bar_name).map(BarConfig::visible))
+    states.get(&site).map(BarState::visibility)
 }
 
 /// Whether `bar` is being shown and has nothing of the configured size to map with: neither the
