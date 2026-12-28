@@ -46,7 +46,10 @@ pub(super) fn painted_texts(laid_out: &RenderNode) -> Vec<(String, TextAlignment
             CanvasCall::Text {
                 text, alignment, ..
             } => Some((text.clone(), *alignment)),
-            CanvasCall::Rect { .. } | CanvasCall::Border { .. } | CanvasCall::Image { .. } => None,
+            CanvasCall::Rect { .. }
+            | CanvasCall::Border { .. }
+            | CanvasCall::Sides { .. }
+            | CanvasCall::Image { .. } => None,
         })
         .collect()
 }

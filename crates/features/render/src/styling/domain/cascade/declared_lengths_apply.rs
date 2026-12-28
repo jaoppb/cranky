@@ -1,6 +1,7 @@
 //! Resolves the declared lengths against the element's font size and writes them as pixels
 //! onto a computed style.
 use super::super::CssLength;
+use super::super::box_model::Side;
 use super::super::computed_style::ComputedStyle;
 use super::declared_length::DeclaredLength;
 use super::declared_lengths::DeclaredLengths;
@@ -110,9 +111,7 @@ impl DeclaredLengths {
     }
 
     fn apply_scalars(&self, computed: &mut ComputedStyle, bases: FontSizeBases) {
-        if let Some(pixels) = bases.resolve_scalar(self.border_size) {
-            computed.set_border_size(BorderSize::new(pixels));
-        }
+        self.apply_border_widths(computed, bases);
         if let Some(pixels) = bases.resolve_scalar(self.border_radius) {
             computed.set_border_radius(BorderRadius::new(pixels));
         }
@@ -124,6 +123,16 @@ impl DeclaredLengths {
         }
         if let Some(pixels) = bases.resolve_scalar(self.row_gap) {
             computed.set_row_gap(Gap::new(f64::from(pixels)));
+        }
+    }
+
+    fn apply_border_widths(&self, computed: &mut ComputedStyle, bases: FontSizeBases) {
+        let declared = Side::ALL.into_iter().filter_map(|side| {
+            let pixels = bases.resolve_scalar(*self.border_widths.get(side))?;
+            Some((side, BorderSize::new(pixels)))
+        });
+        for (side, width) in declared {
+            computed.set_border_width(side, width);
         }
     }
 
@@ -172,14 +181,17 @@ mod tests {
     fn test_apply_leaves_unset_targets_untouched() {
         let lengths = DeclaredLengths::default();
         let mut computed = ComputedStyle::default();
-        computed.set_border_size(BorderSize::new(3.0));
+        computed.set_border_width(Side::Top, BorderSize::new(3.0));
 
         lengths.apply(
             &mut computed,
             FontSizeBases::new(FontSize::new(14.0), FontSize::new(14.0)),
         );
 
-        assert_eq!(computed.border_size().map(BorderSize::value), Some(3.0));
+        assert_eq!(
+            computed.border_width(Side::Top).map(BorderSize::value),
+            Some(3.0)
+        );
     }
 
     /// The bases most tests resolve against: an 8px element font size and a 14px root one.
@@ -217,7 +229,7 @@ mod tests {
     #[test]
     fn test_apply_resolves_scalars_against_em_and_rem_bases() {
         let mut lengths = DeclaredLengths::default();
-        lengths.set_border_size(DeclaredLength::Ems(0.25));
+        lengths.set_border_width(Side::Top, DeclaredLength::Ems(0.25));
         lengths.set_border_radius(DeclaredLength::Rem(0.5));
         lengths.set_gap(DeclaredLength::Ems(1.5));
         lengths.set_column_gap(DeclaredLength::Rem(2.0));
@@ -226,7 +238,10 @@ mod tests {
         let mut computed = ComputedStyle::default();
         lengths.apply(&mut computed, em8_rem14());
 
-        assert_eq!(computed.border_size().map(BorderSize::value), Some(2.0));
+        assert_eq!(
+            computed.border_width(Side::Top).map(BorderSize::value),
+            Some(2.0)
+        );
         assert_eq!(computed.border_radius().map(BorderRadius::value), Some(7.0));
         assert_eq!(computed.gap().map(Gap::value), Some(12.0));
         assert_eq!(computed.column_gap().map(Gap::value), Some(28.0));

@@ -1,4 +1,5 @@
 //! Layout passes of `TaffyLayoutAdapter`, grouped by what they lay out.
+mod box_sizing;
 mod calc;
 mod carried;
 mod children;

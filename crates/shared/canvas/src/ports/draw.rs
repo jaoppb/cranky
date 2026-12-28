@@ -155,28 +155,67 @@ impl ImagePlacement {
     }
 }
 
-/// How a border is stroked: its color and its width in logical pixels.
+/// One side of a border: its width in logical pixels and its paint.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BorderSide {
+    width: LogicalPx,
+    color: Option<DrawingColor>,
+}
+
+impl BorderSide {
+    /// A side of `width`; with no `color` it keeps its room at the corners and draws nothing.
+    #[must_use]
+    pub const fn new(width: LogicalPx, color: Option<DrawingColor>) -> Self {
+        Self { width, color }
+    }
+
+    /// The width of the side in logical pixels.
+    #[must_use]
+    pub const fn width(&self) -> LogicalPx {
+        self.width
+    }
+
+    /// The paint of the side, if it has one.
+    #[must_use]
+    pub const fn color(&self) -> Option<&DrawingColor> {
+        self.color.as_ref()
+    }
+}
+
+/// How a border is drawn: a width and a paint for each of its four sides.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BorderStroke {
-    color: DrawingColor,
-    width: LogicalPx,
+    sides: [BorderSide; 4],
 }
 
 impl BorderStroke {
-    /// A stroke of `width` in `color`.
+    /// A border of `width` in `color` on every side.
     #[must_use]
-    pub const fn new(color: DrawingColor, width: LogicalPx) -> Self {
-        Self { color, width }
+    pub fn new(color: DrawingColor, width: LogicalPx) -> Self {
+        let side = BorderSide::new(width, Some(color));
+        Self::from_sides([side.clone(), side.clone(), side.clone(), side])
     }
 
+    /// A border of the `sides` given as top, right, bottom and left.
     #[must_use]
-    pub(crate) const fn color(&self) -> &DrawingColor {
-        &self.color
+    pub const fn from_sides(sides: [BorderSide; 4]) -> Self {
+        Self { sides }
     }
 
+    /// The sides as top, right, bottom and left.
     #[must_use]
-    pub(crate) const fn width(&self) -> LogicalPx {
-        self.width
+    pub const fn sides(&self) -> &[BorderSide; 4] {
+        &self.sides
+    }
+
+    /// The paint and width all four sides share, or `None` when they differ or are unpainted.
+    #[must_use]
+    pub(crate) fn even(&self) -> Option<(&DrawingColor, LogicalPx)> {
+        let [top, rest @ ..] = &self.sides;
+        let color = top.color()?;
+        rest.iter()
+            .all(|side| side == top)
+            .then_some((color, top.width()))
     }
 }
 

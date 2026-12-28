@@ -4,6 +4,7 @@ use crate::layout_engine::domain::LayoutRoot;
 use crate::layout_engine::domain::{AlignItems, RenderNode, StyledNode};
 use crate::layout_engine::ports::LayoutEnginePort;
 use crate::styling::adapters::fs_loader::CompositeStyleResolver;
+use crate::styling::domain::Side;
 use crate::styling::domain::{ClassNameList, CssLength, Orientation, ProgressValue};
 use crate::vdom::domain::{
     ElementSelectors, ImageContent, Interactions, ProgressBar, TextContent, VNode,
@@ -126,5 +127,5 @@ fn test_advanced_css_properties_parsing_and_layout() {
     assert_eq!(style.align_self(), Some(AlignItems::Center));
     assert!((style.padding().unwrap().left() - 12.0).abs() < f64::EPSILON);
     assert!((style.padding().unwrap().right() - 8.0).abs() < f64::EPSILON);
-    assert!((style.border_size().unwrap().value() - 2.0).abs() < f32::EPSILON);
+    assert!((style.border_width(Side::Top).unwrap().value() - 2.0).abs() < f32::EPSILON);
 }

@@ -3,8 +3,9 @@
 
 use super::support::{parse, resolve};
 use crate::layout_engine::domain::{BoxMargin, Gap};
+use crate::styling::domain::Side;
 use crate::styling::domain::{
-    ClassName, ComputedStyle, CssLength, ElementIdentity, ElementQuery, GridPlacement,
+    BoxSizing, ClassName, ComputedStyle, CssLength, ElementIdentity, ElementQuery, GridPlacement,
     InheritedStyle,
 };
 use cranky_config::domain::{BorderSize, FontSize};
@@ -177,8 +178,8 @@ fn test_unresolved_var_resets_other_properties_too() {
         "background-color: var(--typo); border: var(--typo); gap: var(--typo); opacity: var(--typo);",
     );
     assert_eq!(style.background(), None);
-    assert_eq!(style.border_color(), None);
-    assert_eq!(style.border_size().map(BorderSize::value), None);
+    assert_eq!(style.border_color(Side::Top), None);
+    assert_eq!(style.border_width(Side::Top).map(BorderSize::value), None);
     assert_eq!(style.gap().map(Gap::value), None);
     assert!(style.opacity().is_none());
 }
@@ -207,8 +208,11 @@ fn test_border_var_keeps_beside_a_higher_border_image_source() {
         "border-image-source: var(--typo);",
     );
     // A failed gradient only drops the gradient: the border keeps its colour.
-    assert_eq!(style.border_color(), Some(&red()));
-    assert_eq!(style.border_size().map(BorderSize::value), Some(2.0));
+    assert_eq!(style.border_color(Side::Top), Some(&red()));
+    assert_eq!(
+        style.border_width(Side::Top).map(BorderSize::value),
+        Some(2.0)
+    );
 }
 
 #[test]
@@ -217,7 +221,7 @@ fn test_higher_border_beats_a_lower_var_gradient() {
         "* { --ring: linear-gradient(45deg, #000000, #ffffff); } \
          .item { border-image-source: var(--ring); } flex.item { border: 1px solid #ff0000; }",
     );
-    assert_eq!(style.border_color(), Some(&red()));
+    assert_eq!(style.border_color(Side::Top), Some(&red()));
 }
 
 #[test]
@@ -357,4 +361,67 @@ fn test_css_wide_keyword_beats_a_lower_value() {
         "color: initial; accent-color: inherit; text-align: initial;",
     );
     assert_eq!(style, ComputedStyle::default());
+}
+
+/// The width of each side of `style`, top first and clockwise.
+fn border_widths(style: &ComputedStyle) -> [Option<f32>; 4] {
+    Side::ALL.map(|side| style.border_width(side).map(BorderSize::value))
+}
+
+#[test]
+fn test_a_side_overrides_that_side_of_the_shorthand_alone() {
+    let style = layered(
+        "border: 1px solid #000000;",
+        "border-bottom: 2em solid var(--red);",
+    );
+    assert_eq!(
+        border_widths(&style),
+        [Some(1.0), Some(1.0), Some(28.0), Some(1.0)]
+    );
+    assert_eq!(style.border_color(Side::Bottom), Some(&red()));
+    assert_ne!(style.border_color(Side::Top), Some(&red()));
+}
+
+#[test]
+fn test_a_side_color_can_change_while_its_width_stays() {
+    let style = layered(
+        "border-bottom: 2px solid transparent;",
+        "border-bottom-color: var(--red);",
+    );
+    assert_eq!(border_widths(&style), [None, None, Some(2.0), None]);
+    assert_eq!(style.border_color(Side::Bottom), Some(&red()));
+}
+
+#[test]
+fn test_a_transparent_border_keeps_its_width() {
+    let style = item(".item { border-left: 2px solid transparent; }");
+    assert_eq!(
+        style.border_color(Side::Left),
+        Some(&DrawingColor::Solid(Color::rgb(0, 0, 0).with_alpha(0)))
+    );
+    assert_eq!(border_widths(&style), [None, None, None, Some(2.0)]);
+}
+
+#[test]
+fn test_an_unresolved_var_on_a_side_unsets_that_side_alone() {
+    let style = layered(
+        "border: 2px solid #ff0000;",
+        "border-bottom: var(--typo); border-left-color: var(--typo); \
+         border-top-width: var(--typo);",
+    );
+    assert_eq!(border_widths(&style), [None, Some(2.0), None, Some(2.0)]);
+    assert_eq!(
+        Side::ALL.map(|side| style.border_color(side).is_some()),
+        [true, true, false, false]
+    );
+}
+
+#[test]
+fn test_box_sizing_follows_the_cascade_and_an_unresolved_var_unsets_it() {
+    let style = layered("box-sizing: content-box;", "color: #ff0000;");
+    assert_eq!(style.box_sizing(), Some(BoxSizing::ContentBox));
+    let style = layered("box-sizing: content-box;", "box-sizing: border-box;");
+    assert_eq!(style.box_sizing(), Some(BoxSizing::BorderBox));
+    let style = layered("box-sizing: content-box;", "box-sizing: var(--typo);");
+    assert_eq!(style.box_sizing(), None);
 }

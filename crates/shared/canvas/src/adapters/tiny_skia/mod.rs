@@ -6,6 +6,7 @@ mod halve;
 pub mod measurer;
 mod paint;
 mod physical_box;
+mod sides;
 #[cfg(test)]
 mod tests;
 mod weight;

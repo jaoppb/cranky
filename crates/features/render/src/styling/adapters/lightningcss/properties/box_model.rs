@@ -6,12 +6,13 @@
 use super::color_font::convert_color;
 use super::gradient::gradient_from_image;
 use crate::layout_engine::domain::BoxMargin;
-use crate::styling::domain::{ComputedStyle, CssLength};
+use crate::styling::domain::{BoxSizing, ComputedStyle, CssLength, Side};
 use cranky_config::domain::AxisMargins;
 use cranky_config::domain::{BorderRadius, BorderSize};
 use cranky_primitives::color::DrawingColor;
 use lightningcss::properties::Property;
-use lightningcss::properties::border::Border;
+use lightningcss::properties::border::{GenericBorder, LineStyle};
+use lightningcss::properties::size::BoxSizing as CssBoxSizing;
 use lightningcss::stylesheet::PrinterOptions;
 use lightningcss::traits::ToCss;
 use lightningcss::values::color::CssColor;
@@ -61,43 +62,102 @@ pub(crate) fn length_to_f64(len: &LengthPercentageOrAuto) -> f64 {
 
 pub(crate) fn apply_border_properties(style: &mut ComputedStyle, prop: &Property<'_>) -> bool {
     match prop {
-        Property::Border(border) => apply_border(style, border),
+        Property::Border(border) => apply_border(style, &Side::ALL, border),
         Property::BorderRadius(radius, _) => {
             style.set_border_radius(BorderRadius::new(css_pixels(&radius.top_left.0)));
         }
-        Property::BorderWidth(width) => {
-            style.set_border_size(BorderSize::new(css_pixels(&width.top)));
-        }
-        // A real `border-color` value is always one to four `<color>`s,
-        // never a gradient — no string round-trip needed.
-        Property::BorderColor(color) => apply_border_color(style, &color.top),
-        Property::BorderImageSource(image) => apply_border_image(style, image),
+        Property::BoxSizing(sizing, _) => style.set_box_sizing(box_sizing(*sizing)),
         // Only the `source` longhand is implemented — `slice`/`width`/
         // `outset`/`repeat` (9-slice image compositing) have no
         // equivalent in this renderer and are silently left at their
         // defaults rather than attempted.
+        Property::BorderImageSource(image) => apply_border_image(style, image),
         Property::BorderImage(border_image, _) => apply_border_image(style, &border_image.source),
+        _ => return apply_border_widths(style, prop) || apply_border_sides(style, prop),
+    }
+    true
+}
+
+/// `border-width` and its per-side longhands.
+fn apply_border_widths(style: &mut ComputedStyle, prop: &Property<'_>) -> bool {
+    let (side, width) = match prop {
+        Property::BorderWidth(width) => {
+            let sides = [&width.top, &width.right, &width.bottom, &width.left];
+            for (side, width) in Side::ALL.into_iter().zip(sides) {
+                set_width(style, side, width);
+            }
+            return true;
+        }
+        Property::BorderTopWidth(width) => (Side::Top, width),
+        Property::BorderRightWidth(width) => (Side::Right, width),
+        Property::BorderBottomWidth(width) => (Side::Bottom, width),
+        Property::BorderLeftWidth(width) => (Side::Left, width),
+        _ => return false,
+    };
+    set_width(style, side, width);
+    true
+}
+
+/// The `border-<side>` shorthands, and `border-color` with its per-side longhands.
+fn apply_border_sides(style: &mut ComputedStyle, prop: &Property<'_>) -> bool {
+    match prop {
+        Property::BorderTop(border) => apply_border(style, &[Side::Top], border),
+        Property::BorderRight(border) => apply_border(style, &[Side::Right], border),
+        Property::BorderBottom(border) => apply_border(style, &[Side::Bottom], border),
+        Property::BorderLeft(border) => apply_border(style, &[Side::Left], border),
+        // A real `border-color` value is always one to four `<color>`s,
+        // never a gradient — no string round-trip needed.
+        Property::BorderColor(color) => {
+            let sides = [&color.top, &color.right, &color.bottom, &color.left];
+            for (side, color) in Side::ALL.into_iter().zip(sides) {
+                apply_border_color(style, side, color);
+            }
+        }
+        Property::BorderTopColor(color) => apply_border_color(style, Side::Top, color),
+        Property::BorderRightColor(color) => apply_border_color(style, Side::Right, color),
+        Property::BorderBottomColor(color) => apply_border_color(style, Side::Bottom, color),
+        Property::BorderLeftColor(color) => apply_border_color(style, Side::Left, color),
         _ => return false,
     }
     true
 }
 
-pub(crate) fn apply_border(style: &mut ComputedStyle, border: &Border) {
-    style.set_border_size(BorderSize::new(css_pixels(&border.width)));
-    apply_border_color(style, &border.color);
+/// Sets the width and colour a `border` shorthand, or one of its sides, gives `sides`.
+fn apply_border<const PROPERTY: u8>(
+    style: &mut ComputedStyle,
+    sides: &[Side],
+    border: &GenericBorder<LineStyle, PROPERTY>,
+) {
+    for &side in sides {
+        set_width(style, side, &border.width);
+        apply_border_color(style, side, &border.color);
+    }
+}
+
+fn set_width(style: &mut ComputedStyle, side: Side, width: &impl ToCss) {
+    style.set_border_width(side, BorderSize::new(css_pixels(width)));
+}
+
+const fn box_sizing(declared: CssBoxSizing) -> BoxSizing {
+    match declared {
+        CssBoxSizing::BorderBox => BoxSizing::BorderBox,
+        CssBoxSizing::ContentBox => BoxSizing::ContentBox,
+    }
 }
 
 /// Sets a solid border colour when `color` converts to one, and leaves the declared one otherwise.
-fn apply_border_color(style: &mut ComputedStyle, color: &CssColor) {
+fn apply_border_color(style: &mut ComputedStyle, side: Side, color: &CssColor) {
     if let Some(solid) = convert_color(color) {
-        style.set_border_color(DrawingColor::Solid(solid));
+        style.set_border_color(side, DrawingColor::Solid(solid));
     }
 }
 
 /// Sets the border colour from a gradient image, and leaves the declared one for any other image.
 fn apply_border_image(style: &mut ComputedStyle, image: &Image<'_>) {
     if let Some(gradient) = gradient_from_image(image) {
-        style.set_border_color(gradient);
+        for side in Side::ALL {
+            style.set_border_color(side, gradient.clone());
+        }
     }
 }
 
@@ -166,19 +226,6 @@ pub(crate) fn apply_margin_properties(style: &mut ComputedStyle, prop: &Property
     };
     style.set_margin(margin);
     true
-}
-
-/// The side of a box a longhand such as `padding-top` writes.
-#[derive(Debug, Clone, Copy)]
-enum Side {
-    /// `*-top`.
-    Top,
-    /// `*-right`.
-    Right,
-    /// `*-bottom`.
-    Bottom,
-    /// `*-left`.
-    Left,
 }
 
 /// The box a four-side shorthand declares, its sides in CSS order: top, right, bottom, left.

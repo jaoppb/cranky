@@ -1,8 +1,9 @@
-//! The cascaded, still unresolved lengths of the twenty length-bearing properties.
+//! The cascaded, still unresolved lengths of the twenty-three length-bearing properties.
+use super::super::box_model::{BorderPart, Side, Sides, border_property};
 use super::declared_length::DeclaredLength;
 use super::declared_parts::Cascade;
 
-/// The twenty length-bearing properties that can carry `em`/`rem`.
+/// The twenty-three length-bearing properties that can carry `em`/`rem`.
 ///
 /// Besides `font-size`, resolved separately since other lengths need its
 /// result as their `em` base — tracked as `Cascade<DeclaredLength>` instead
@@ -22,7 +23,7 @@ pub(crate) struct DeclaredLengths {
     pub(super) max_width: Cascade<DeclaredLength>,
     pub(super) max_height: Cascade<DeclaredLength>,
     pub(super) flex_basis: Cascade<DeclaredLength>,
-    pub(super) border_size: Cascade<DeclaredLength>,
+    pub(super) border_widths: Sides<Cascade<DeclaredLength>>,
     pub(super) border_radius: Cascade<DeclaredLength>,
     pub(super) gap: Cascade<DeclaredLength>,
     pub(super) column_gap: Cascade<DeclaredLength>,
@@ -53,7 +54,6 @@ impl DeclaredLengths {
     setter!(max_width, set_max_width);
     setter!(max_height, set_max_height);
     setter!(flex_basis, set_flex_basis);
-    setter!(border_size, set_border_size);
     setter!(border_radius, set_border_radius);
     setter!(gap, set_gap);
     setter!(column_gap, set_column_gap);
@@ -66,6 +66,10 @@ impl DeclaredLengths {
     setter!(margin_right, set_margin_right);
     setter!(margin_bottom, set_margin_bottom);
     setter!(margin_left, set_margin_left);
+
+    pub(crate) const fn set_border_width(&mut self, side: Side, value: DeclaredLength) {
+        *self.border_widths.get_mut(side) = Cascade::Value(value);
+    }
 
     /// Resets every length `property` names, so that it has no value.
     pub(crate) fn unset(&mut self, property: &str) {
@@ -118,8 +122,10 @@ impl DeclaredLengths {
     }
 
     fn unset_border_and_gap(&mut self, property: &str) {
+        if let Some((sides, part)) = border_property(property) {
+            return self.unset_border_widths(sides, part);
+        }
         let fields = match property {
-            "border" | "border-width" => vec![&mut self.border_size],
             "border-radius" => vec![&mut self.border_radius],
             "gap" => vec![&mut self.gap, &mut self.row_gap, &mut self.column_gap],
             "row-gap" => vec![&mut self.row_gap],
@@ -127,6 +133,15 @@ impl DeclaredLengths {
             _ => return,
         };
         reset(fields);
+    }
+
+    fn unset_border_widths(&mut self, sides: &[Side], part: BorderPart) {
+        if part == BorderPart::Color {
+            return;
+        }
+        for &side in sides {
+            *self.border_widths.get_mut(side) = Cascade::Initial;
+        }
     }
 
     pub(crate) fn merge_with(&mut self, other: &Self) {
@@ -137,7 +152,11 @@ impl DeclaredLengths {
         self.max_width.override_with(&other.max_width);
         self.max_height.override_with(&other.max_height);
         self.flex_basis.override_with(&other.flex_basis);
-        self.border_size.override_with(&other.border_size);
+        for side in Side::ALL {
+            self.border_widths
+                .get_mut(side)
+                .override_with(other.border_widths.get(side));
+        }
         self.border_radius.override_with(&other.border_radius);
         self.gap.override_with(&other.gap);
         self.column_gap.override_with(&other.column_gap);
@@ -199,8 +218,8 @@ mod tests {
         );
     }
 
-    /// The twenty fields in declaration order, to compare two `DeclaredLengths` whole.
-    fn fields(lengths: &DeclaredLengths) -> [Cascade<DeclaredLength>; 20] {
+    /// The twenty-three fields in declaration order, to compare two `DeclaredLengths` whole.
+    fn fields(lengths: &DeclaredLengths) -> [Cascade<DeclaredLength>; 23] {
         [
             lengths.width,
             lengths.height,
@@ -209,7 +228,10 @@ mod tests {
             lengths.max_width,
             lengths.max_height,
             lengths.flex_basis,
-            lengths.border_size,
+            *lengths.border_widths.get(Side::Top),
+            *lengths.border_widths.get(Side::Right),
+            *lengths.border_widths.get(Side::Bottom),
+            *lengths.border_widths.get(Side::Left),
             lengths.border_radius,
             lengths.gap,
             lengths.column_gap,
@@ -225,8 +247,8 @@ mod tests {
         ]
     }
 
-    /// The twenty setters, in declaration order.
-    fn setters() -> [fn(&mut DeclaredLengths, DeclaredLength); 20] {
+    /// The twenty-three setters, in declaration order.
+    fn setters() -> [fn(&mut DeclaredLengths, DeclaredLength); 23] {
         [
             DeclaredLengths::set_width,
             DeclaredLengths::set_height,
@@ -235,7 +257,10 @@ mod tests {
             DeclaredLengths::set_max_width,
             DeclaredLengths::set_max_height,
             DeclaredLengths::set_flex_basis,
-            DeclaredLengths::set_border_size,
+            |lengths, value| lengths.set_border_width(Side::Top, value),
+            |lengths, value| lengths.set_border_width(Side::Right, value),
+            |lengths, value| lengths.set_border_width(Side::Bottom, value),
+            |lengths, value| lengths.set_border_width(Side::Left, value),
             DeclaredLengths::set_border_radius,
             DeclaredLengths::set_gap,
             DeclaredLengths::set_column_gap,

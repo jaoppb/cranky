@@ -9,14 +9,14 @@ use super::tree_builder::apply_node_dimensions;
 use crate::layout_engine::domain::{
     AlignItems, BoxMargin, FlexDirection, Gap, JustifyContent, PositionType, StyledNode,
 };
-use crate::styling::domain::{ComputedStyle, CssLength, DisplayMode};
+use crate::styling::domain::{BoxSizing, ComputedStyle, CssLength, DisplayMode, Side};
 use cranky_canvas::ports::text::TextMeasurer;
 use cranky_config::domain::BorderSize;
 use cranky_primitives::numeric::f64_to_f32;
 use taffy::geometry::Size as TaffySize;
 use taffy::style::{
-    AlignItems as TaffyAlignItems, FlexDirection as TaffyFlexDirection,
-    JustifyContent as TaffyJustifyContent,
+    AlignItems as TaffyAlignItems, BoxSizing as TaffyBoxSizing,
+    FlexDirection as TaffyFlexDirection, JustifyContent as TaffyJustifyContent,
 };
 use taffy::style::{Dimension, LengthPercentage, LengthPercentageAuto, Style};
 
@@ -141,14 +141,23 @@ fn apply_flex_item(style: &mut Style, computed: &ComputedStyle) {
     }
 }
 
-/// The border width taffy reserves on every side, so content is laid out inside it.
+/// The border widths taffy reserves, so content is laid out inside them.
 fn border_of(computed: &ComputedStyle) -> taffy::geometry::Rect<LengthPercentage> {
-    let width = LengthPercentage::length(computed.border_size().map_or(0.0, BorderSize::value));
+    let width =
+        |side| LengthPercentage::length(computed.border_width(side).map_or(0.0, BorderSize::value));
     taffy::geometry::Rect {
-        left: width,
-        right: width,
-        top: width,
-        bottom: width,
+        left: width(Side::Left),
+        right: width(Side::Right),
+        top: width(Side::Top),
+        bottom: width(Side::Bottom),
+    }
+}
+
+/// What taffy measures a declared size by; a border box unless the style says otherwise.
+fn box_sizing_of(computed: &ComputedStyle) -> TaffyBoxSizing {
+    match computed.box_sizing().unwrap_or_default() {
+        BoxSizing::BorderBox => TaffyBoxSizing::BorderBox,
+        BoxSizing::ContentBox => TaffyBoxSizing::ContentBox,
     }
 }
 
@@ -178,6 +187,7 @@ pub(super) fn node_to_style(node: &StyledNode, measurer: &mut dyn TextMeasurer) 
             .margin()
             .map_or_else(taffy::geometry::Rect::zero, Into::into),
         border: border_of(computed),
+        box_sizing: box_sizing_of(computed),
         gap: gaps_of(computed),
         justify_content: computed
             .justify_content()

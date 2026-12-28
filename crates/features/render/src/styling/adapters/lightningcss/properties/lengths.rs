@@ -3,7 +3,7 @@
 
 use super::box_model::{parse_length_str, parse_size_str};
 use super::calc::{calc_from_length_percentage_or_auto, calc_from_max_size, calc_from_size};
-use crate::styling::domain::{CssLength, DeclaredLength, DeclaredLengths};
+use crate::styling::domain::{CssLength, DeclaredLength, DeclaredLengths, Side};
 use lightningcss::properties::Property;
 use lightningcss::properties::font::FontSize as LightningFontSize;
 use lightningcss::properties::size::{MaxSize, Size};
@@ -144,10 +144,35 @@ fn apply_border(lengths: &mut DeclaredLengths, prop: &Property<'_>) {
         Property::BorderRadius(radius, _) => {
             lengths.set_border_radius(scalar(&radius.top_left.0));
         }
-        Property::BorderWidth(width) => lengths.set_border_size(scalar(&width.top)),
-        Property::Border(border) => lengths.set_border_size(scalar(&border.width)),
-        _ => {}
+        Property::BorderWidth(width) => {
+            let sides = [&width.top, &width.right, &width.bottom, &width.left];
+            for (side, width) in Side::ALL.into_iter().zip(sides) {
+                lengths.set_border_width(side, scalar(width));
+            }
+        }
+        Property::Border(border) => {
+            for side in Side::ALL {
+                lengths.set_border_width(side, scalar(&border.width));
+            }
+        }
+        _ => apply_border_side(lengths, prop),
     }
+}
+
+/// The width a `border-<side>` shorthand or `border-<side>-width` longhand declares.
+fn apply_border_side(lengths: &mut DeclaredLengths, prop: &Property<'_>) {
+    let (side, width) = match prop {
+        Property::BorderTop(border) => (Side::Top, &border.width),
+        Property::BorderRight(border) => (Side::Right, &border.width),
+        Property::BorderBottom(border) => (Side::Bottom, &border.width),
+        Property::BorderLeft(border) => (Side::Left, &border.width),
+        Property::BorderTopWidth(width) => (Side::Top, width),
+        Property::BorderRightWidth(width) => (Side::Right, width),
+        Property::BorderBottomWidth(width) => (Side::Bottom, width),
+        Property::BorderLeftWidth(width) => (Side::Left, width),
+        _ => return,
+    };
+    lengths.set_border_width(side, scalar(width));
 }
 
 fn apply_flex(lengths: &mut DeclaredLengths, prop: &Property<'_>) {

@@ -4,6 +4,7 @@ use crate::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use crate::layout_engine::domain::{BoxMargin, LayoutRoot};
 use crate::layout_engine::ports::LayoutEnginePort;
 use crate::styling::domain::ComputedStyle;
+use crate::styling::domain::Side;
 use crate::styling::domain::StyleWeight;
 use cranky_canvas::ports::text::TextFont;
 use cranky_canvas::ports::text::TextMeasurer;
@@ -43,7 +44,9 @@ fn test_leaf_padding_grows_the_box_instead_of_eating_the_glyph() {
 #[test]
 fn a_border_is_reserved_around_the_padding_and_the_content() {
     let mut style = ComputedStyle::default();
-    style.set_border_size(BorderSize::new(3.0));
+    for side in Side::ALL {
+        style.set_border_width(side, BorderSize::new(3.0));
+    }
     style.set_padding(BoxMargin::new(
         AxisMargins::new(4.0, 4.0),
         AxisMargins::new(2.0, 2.0),

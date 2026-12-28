@@ -1,5 +1,6 @@
 //! Write accessors on [`ComputedStyle`], used by the CSS adapter and the cascade to declare
 //! property values.
+use super::super::box_model::{BoxSizing, Side};
 use super::super::values::WhiteSpace;
 use super::struct_def::ComputedStyle;
 use crate::layout_engine::domain::{
@@ -44,11 +45,14 @@ impl ComputedStyle {
     pub(crate) const fn set_font_weight(&mut self, font_weight: StyleWeight) {
         self.font_weight = Some(font_weight);
     }
-    pub(crate) const fn set_border_size(&mut self, border_size: BorderSize) {
-        self.border_size = Some(border_size);
+    pub(crate) const fn set_border_width(&mut self, side: Side, width: BorderSize) {
+        *self.border_widths.get_mut(side) = Some(width);
     }
-    pub(crate) fn set_border_color(&mut self, border_color: DrawingColor) {
-        self.border_color = Some(border_color);
+    pub(crate) fn set_border_color(&mut self, side: Side, color: DrawingColor) {
+        *self.border_colors.get_mut(side) = Some(color);
+    }
+    pub(crate) const fn set_box_sizing(&mut self, box_sizing: BoxSizing) {
+        self.box_sizing = Some(box_sizing);
     }
     pub(crate) const fn set_border_radius(&mut self, border_radius: BorderRadius) {
         self.border_radius = Some(border_radius);

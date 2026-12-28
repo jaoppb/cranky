@@ -4,7 +4,7 @@ use super::diff::diff;
 use super::reconciler::{LayoutState, apply_patch, build_layout_state};
 use super::render_tree::{TaffyNode, build_render_tree};
 use super::tree_builder::TaffyTreeBuilder;
-use super::tree_builder::size_to_dimension;
+use super::tree_builder::outer_dimension;
 use super::wrapped::{LeafMeasure, Settled, WrappedLeaves};
 use crate::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode, StyledNode};
 use cranky_canvas::ports::text::TextMeasurer;
@@ -32,15 +32,19 @@ impl TaffyLayoutAdapter {
     /// which the child fills (the Shadow DOM split): the root takes the
     /// pinned size itself, not merely the room to grow into, so `1fr`
     /// tracks and `space-between` have a definite box to distribute.
-    fn pin_root(&mut self, root: NodeId, constraint: SizeConstraint) -> Result<Style, LayoutError> {
+    fn pin_root(
+        &mut self,
+        root: NodeId,
+        (constraint, outside): (SizeConstraint, (f32, f32)),
+    ) -> Result<Style, LayoutError> {
         let engine_err = |error: taffy::TaffyError| LayoutError::EngineError(error.to_string());
         let original = self.taffy.style(root).map_err(engine_err)?.clone();
         let mut pinned = original.clone();
         if let Some(width) = constraint.width() {
-            pinned.size.width = size_to_dimension(width);
+            pinned.size.width = outer_dimension(width, outside.0);
         }
         if let Some(height) = constraint.height() {
-            pinned.size.height = size_to_dimension(height);
+            pinned.size.height = outer_dimension(height, outside.1);
         }
         self.taffy.set_style(root, pinned).map_err(engine_err)?;
         Ok(original)
@@ -61,7 +65,8 @@ impl TaffyLayoutAdapter {
         };
         let leaves = WrappedLeaves::collect(&new_state);
         let mut pass = LeafMeasure::new(&leaves, measurer);
-        let unpinned_root = self.measure_and_pin(&mut pass, constraint)?;
+        let outside = new_state.layout.style().outside_declared_size();
+        let unpinned_root = self.measure_and_pin(&mut pass, (constraint, outside))?;
         let settled = self.compute_settled(&mut pass, (&new_state, available_space))?;
         self.report_wrapped_height(&leaves, constraint)?;
         let render_tree = build_render_tree(
@@ -124,7 +129,7 @@ impl TaffyLayoutAdapter {
     fn measure_and_pin(
         &mut self,
         pass: &mut LeafMeasure<'_>,
-        constraint: SizeConstraint,
+        (constraint, outside): (SizeConstraint, (f32, f32)),
     ) -> Result<Option<Style>, LayoutError> {
         let root_node_id = pass.root();
         self.intrinsic = None;
@@ -142,7 +147,7 @@ impl TaffyLayoutAdapter {
             .map_err(|error| LayoutError::EngineError(error.to_string()))?
             .size;
         self.intrinsic = Some(Size::new(f32_to_u32(size.width), f32_to_u32(size.height)));
-        Ok(Some(self.pin_root(root_node_id, constraint)?))
+        Ok(Some(self.pin_root(root_node_id, (constraint, outside))?))
     }
 
     /// Lays the tree of `pass` out in `available_space`, its wrapping texts measured at the

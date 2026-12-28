@@ -67,26 +67,34 @@ impl<'a> TaffyTreeBuilder<'a> {
     }
 }
 
-pub(super) fn size_to_dimension(val: u32) -> Dimension {
-    Dimension::length(f32::from(u16::try_from(val).unwrap_or(u16::MAX)))
+/// The declared size of a box `border_box` long on an axis where `outside` of it is not part of
+/// what a declared size measures (`box-sizing`).
+fn declared_dimension(border_box: f32, outside: f32) -> Dimension {
+    Dimension::length((border_box - outside).max(0.0))
 }
 
-/// A leaf's intrinsic size is its content *plus* its padding and border. Taffy sizes boxes
-/// border-box, so handing it the bare content size would let them eat into the glyph instead of
-/// growing the box.
-fn outer_dimension(content: u32, before: f64, after: f64) -> Dimension {
-    let insets = f64_to_f32(before + after);
-    let content = f32::from(u16::try_from(content).unwrap_or(u16::MAX));
-    Dimension::length(content + insets)
+/// The declared size that makes a border box `border_box` pixels long.
+pub(super) fn outer_dimension(border_box: u32, outside: f32) -> Dimension {
+    let length = f32::from(u16::try_from(border_box).unwrap_or(u16::MAX));
+    declared_dimension(length, outside)
+}
+
+/// A leaf's intrinsic size is its content *plus* its padding and border: handing a border box
+/// the bare content size would let them eat into the glyph instead of growing the box.
+fn outer_length(content: u32, before: f64, after: f64) -> f32 {
+    f32::from(u16::try_from(content).unwrap_or(u16::MAX)) + f64_to_f32(before + after)
 }
 
 fn apply_intrinsic(style: &mut Style, computed: &ComputedStyle, intrinsic: Size) {
     let insets = computed.content_insets();
+    let (across, down) = computed.outside_declared_size();
     if computed.declared_width().is_none() {
-        style.size.width = outer_dimension(intrinsic.width(), insets.left(), insets.right());
+        let width = outer_length(intrinsic.width(), insets.left(), insets.right());
+        style.size.width = declared_dimension(width, across);
     }
     if computed.declared_height().is_none() {
-        style.size.height = outer_dimension(intrinsic.height(), insets.top(), insets.bottom());
+        let height = outer_length(intrinsic.height(), insets.top(), insets.bottom());
+        style.size.height = declared_dimension(height, down);
     }
 }
 
@@ -137,11 +145,12 @@ fn leaf_intrinsic_size(node: &StyledNode, measurer: &mut dyn TextMeasurer) -> Op
 /// Sizes an embedded module's node to the `size` the module reported, on each axis its style
 /// leaves unset or `auto`.
 fn apply_module_size(style: &mut Style, computed: &ComputedStyle, size: Size) {
+    let (across, down) = computed.outside_declared_size();
     if computed.declared_width().is_none() {
-        style.size.width = size_to_dimension(size.width());
+        style.size.width = outer_dimension(size.width(), across);
     }
     if computed.declared_height().is_none() {
-        style.size.height = size_to_dimension(size.height());
+        style.size.height = outer_dimension(size.height(), down);
     }
 }
 
