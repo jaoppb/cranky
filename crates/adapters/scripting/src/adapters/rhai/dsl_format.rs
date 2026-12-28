@@ -17,7 +17,7 @@ type OneRule = fn(&FormatValue) -> Result<String, FormatError>;
 /// A rule that writes a value as text with one more argument.
 type TwoRules = fn(&FormatValue, &FormatValue) -> Result<String, FormatError>;
 
-/// Registers `bytes`, `number`, `pad`, `truncate`, `slug` and `time` for the `sys.format` map,
+/// Registers `bytes`, `number`, `pad`, `truncate`, `slug`, `upper` and `time` for the `sys.format` map,
 /// which write a value as text by the rules both engines share (`time` writes the time `time`
 /// holds), `level`, which picks the item of a list for a value, and `remark`, which follows a fact
 /// with its remark when `wording` shows them.
@@ -28,6 +28,7 @@ pub(super) fn register_rhai_format(
 ) {
     register_one(engine, ("bytes", format::bytes));
     register_one(engine, ("slug", format::slug));
+    register_one(engine, ("upper", format::upper));
     register_two(engine, ("number", format::number));
     register_two(engine, ("pad", format::pad));
     register_truncate(engine);

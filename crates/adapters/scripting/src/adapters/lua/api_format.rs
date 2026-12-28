@@ -11,7 +11,7 @@ type OneRule = fn(&FormatValue) -> Result<String, FormatError>;
 /// A rule that writes a value as text with one more argument.
 type TwoRules = fn(&FormatValue, &FormatValue) -> Result<String, FormatError>;
 
-/// Adds `sys.format.bytes`, `number`, `pad`, `truncate`, `slug` and `time`, which write a value
+/// Adds `sys.format.bytes`, `number`, `pad`, `truncate`, `slug`, `upper` and `time`, which write a value
 /// as text by the rules both engines share (`time` writes the time `time` holds), and `level`,
 /// which picks the item of a list for a value, and `remark`, which follows a fact with its remark
 /// when `wording` shows them.
@@ -27,6 +27,7 @@ pub(super) fn register_sys_format(
     let table = lua.create_table()?;
     set_one(&table, lua, ("bytes", format::bytes))?;
     set_one(&table, lua, ("slug", format::slug))?;
+    set_one(&table, lua, ("upper", format::upper))?;
     set_two(&table, lua, ("number", format::number))?;
     set_two(&table, lua, ("pad", format::pad))?;
     set_truncate(&table, lua)?;

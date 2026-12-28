@@ -7,6 +7,8 @@ local entry = {}
 
 local DEFAULT_LIMIT = 5
 local APP_CHARS = 20
+-- How many actions are drawn as buttons; the rest are only counted.
+local BUTTONS = 3
 
 -- The `limit` and the `time_format` rules of `options`, and what to warn about them.
 function entry.settings(module_name, options)
@@ -36,6 +38,37 @@ function entry.default_action(item)
 	end
 end
 
+-- The button that runs `action` of the notification `id`. The spaces of its label do not break,
+-- so that it is cut where the button ends and not after a word.
+local function button(id, action)
+	local label = sys.format.upper(action.label):gsub(" ", "\u{a0}")
+	return ui.flex({
+		class = "button text action",
+		on_click = { left = ui.action.notifications("invoke", id, action.key) },
+		children = { ui.text(label) },
+	})
+end
+
+-- The row of `item`'s actions but the default one, or nothing when none has a label.
+local function actions(item)
+	local children, more = {}, 0
+	for _, action in ipairs(item.actions) do
+		if action.key ~= "default" and action.label ~= "" then
+			if #children < BUTTONS then
+				children[#children + 1] = button(item.id, action)
+			else
+				more = more + 1
+			end
+		end
+	end
+	if more > 0 then
+		children[#children + 1] = ui.flex({ class = "button text disabled", children = { ui.text("+" .. more) } })
+	end
+	if #children > 0 then
+		return ui.flex({ class = "actions", children = children })
+	end
+end
+
 -- The heading band of `item`: the app, how often it came, `time`, and the nodes of `extra`.
 function entry.band(item, time, extra)
 	local app = item.app ~= "" and item.app or "notification"
@@ -53,7 +86,7 @@ function entry.band(item, time, extra)
 	return parts.band(title, trailing)
 end
 
--- The body of `item`: its title, its text and its progress.
+-- The body of `item`: its title, its text, its progress and its buttons.
 function entry.content(item)
 	local children = { ui.text({ class = "summary", text = item.summary }) }
 	if item.body ~= "" then
@@ -61,6 +94,10 @@ function entry.content(item)
 	end
 	if item.value then
 		children[#children + 1] = ui.progress({ value = item.value / 100 })
+	end
+	local row = actions(item)
+	if row then
+		children[#children + 1] = row
 	end
 	return ui.flex({ class = "body", children = children })
 end

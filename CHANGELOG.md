@@ -8,6 +8,8 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Added
 
+- Notification toasts and the list draw the actions an app sent as buttons (three, then `+N`), and an entry with a default action is lighter under the pointer. The libraries' `entry.content` takes `sys` in Rhai, as `content(ui, sys, item)` (#747).
+- `sys.format.upper(text)`, in Lua and Rhai, writes every letter in capitals, accented ones too (#747).
 - Apps' notification actions work: a left click on a toast or on a row of the list runs the notification's default action (a toast without one is still dismissed, and a right click always dismisses), `ui.action.notifications("invoke", id, key?)` and `sys.notifications.invoke(id, key?)` run any action, the `resident` hint keeps a notification after its action, and `actions` is advertised (#673).
 - The `quick_actions` panel has a `notifications` section, last in the default `sections`: the notification list with the newest 3 entries (`notifications_limit`), left out while Cranky is not receiving notifications. A configuration that lists `sections` adds `"notifications"` to it. With every section the default panel no longer fits a 720p screen: [`docs/bars.md`](docs/bars.md) says how to make it fit (#672).
 - The built-in `notifications` module, a bar item with the unread count, a do-not-disturb mark and a popup with the list, and `notifications_list`, the list as a module of its own, with do not disturb, clear-all and dismiss. The default `config.toml` has the item in its bar; an existing configuration adds `"notifications"` to a slot (#671).

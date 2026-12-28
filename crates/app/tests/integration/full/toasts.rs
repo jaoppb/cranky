@@ -51,6 +51,7 @@ pub(super) fn cases() -> Vec<Case> {
         case!(toasts::a_notification_maps_the_surface_and_running_out_unmaps_it),
         case!(toasts::a_click_dismisses_a_toast_and_passes_through_the_gap),
         case!(toasts::a_click_runs_the_default_action_of_a_toast),
+        case!(toasts::a_click_on_a_button_runs_its_action),
         case!(toasts::a_burst_grows_and_shrinks_the_stack),
     ]
 }
@@ -139,7 +140,11 @@ fn gap(shot: &Screenshot) -> Option<usize> {
 
 /// Clicks the column left of the middle of the stack at `row`.
 fn click(devices: &mut Devices, row: usize) -> Outcome {
-    devices.move_pointer(1100, u32::try_from(row).context("row")?)?;
+    click_at(devices, (1100, row))
+}
+
+fn click_at(devices: &mut Devices, (column, row): (u32, usize)) -> Outcome {
+    devices.move_pointer(column, u32::try_from(row).context("row")?)?;
     devices.click()
 }
 
@@ -183,6 +188,31 @@ async fn a_click_runs_the_default_action_of_a_toast() -> Outcome {
     click(&mut devices, top.saturating_add(4))?;
     let told = client.invoked().await?;
     ensure_eq("the action", &told, &(id, "default".to_owned()))?;
+    ensure_eq("the close", &client.closed().await?, &(id, 2))?;
+    until_bands(&app, 0).await?;
+    app.stop_cleanly().await
+}
+
+/// The column of the second of two buttons, and its row under the top of the band: past the band,
+/// the padding and the text.
+const SECOND_BUTTON: (u32, usize) = (1180, 72);
+
+async fn a_click_on_a_button_runs_its_action() -> Outcome {
+    let mut devices = Devices::connect(OUTPUT_WIDTH, OUTPUT_HEIGHT)?;
+    let (_config, app, mut client) = started().await?;
+    let note = Note::new("answer me").offering(&["default", "reply", "read"]);
+    let id = client.notify(note.lasting(LASTING)).await?;
+    let shot = until_bands(&app, 1).await?;
+    let (top, _) = *bands(&shot).first().context("the toast")?;
+    click_at(
+        &mut devices,
+        (SECOND_BUTTON.0, top.saturating_add(SECOND_BUTTON.1)),
+    )?;
+    ensure_eq(
+        "the action",
+        &client.invoked().await?,
+        &(id, "read".to_owned()),
+    )?;
     ensure_eq("the close", &client.closed().await?, &(id, 2))?;
     until_bands(&app, 0).await?;
     app.stop_cleanly().await

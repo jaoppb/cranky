@@ -19,8 +19,31 @@
     background-color: var(--surface-card);
 }
 
+/* Nothing of its own, so that the band of a hovered row lightens with it. */
 .entry .band {
-    background-color: var(--surface-card);
+    background-color: transparent;
+}
+
+/* A row with a default action says so under the pointer. */
+.entry.actionable:hover {
+    background-color: var(--surface-hover);
+}
+
+/* The buttons of the actions an app sent, equally wide, each label on one line. */
+.actions {
+    display: flex;
+    gap: var(--space-1);
+}
+
+.actions .action {
+    flex: 1 1 0%;
+    min-width: 0;
+}
+
+.actions .action text {
+    white-space: pre-wrap;
+    line-clamp: 1;
+    text-align: center;
 }
 
 .entry .band text {

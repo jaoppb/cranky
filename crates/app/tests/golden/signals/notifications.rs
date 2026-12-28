@@ -3,7 +3,7 @@
 use super::NOW;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_events::state::notifications::{
-    DoNotDisturb, NotificationItem, NotificationsState, Service, Toast, Urgency,
+    DoNotDisturb, NotificationAction, NotificationItem, NotificationsState, Service, Toast, Urgency,
 };
 
 /// A toast `id` from `app` saying `summary` and `body`, that arrived a minute per `id` ago.
@@ -29,12 +29,46 @@ fn playing() -> NotificationItem {
     item(2, ("music", "Now playing", "A song by somebody")).with_urgency(Urgency::Low)
 }
 
+/// `item` offering `actions`, each a key and its label.
+fn offering(item: NotificationItem, actions: &[(&str, &str)]) -> NotificationItem {
+    let actions = actions
+        .iter()
+        .map(|(key, label)| NotificationAction::new((*key).to_string(), (*label).to_string()))
+        .collect();
+    item.with_actions(actions)
+}
+
+/// Two buttons beside a default action, five actions with long labels, and a critical one.
+pub(crate) fn with_actions(hub: &SignalHub) -> Vec<SignalKind> {
+    let chat = offering(
+        item(1, ("chat", "Ana: are we still on?", "see you there")),
+        &[
+            ("default", "Open"),
+            ("reply", "Reply"),
+            ("read", "Mark as read"),
+        ],
+    );
+    let mail = offering(
+        item(2, ("mail", "3 new messages", "")),
+        &[
+            ("default", "Open"),
+            ("read", "Mark as read"),
+            ("all", "Reply to everyone"),
+            ("archive", "Move to archive"),
+            ("mute", "Mute"),
+            ("spam", "Spam"),
+        ],
+    );
+    let power = item(3, ("power", "Battery at 5%", "plug in now.")).with_urgency(Urgency::Critical);
+    let power = offering(power, &[("suspend", "Suspend"), ("hibernate", "Hibernate")]);
+    publish(hub, vec![chat, mail, power])
+}
+
 /// One with a title and a body.
 pub(crate) fn one_listed(hub: &SignalHub) -> Vec<SignalKind> {
-    publish(
-        hub,
-        vec![item(1, ("chat", "A new message", "see you there"))],
-    )
+    let chat = item(1, ("chat", "A new message", "see you there"));
+    let actions = [("reply", "Reply"), ("read", "Mark as read")];
+    publish(hub, vec![offering(chat, &actions)])
 }
 
 /// A progress with a count, a low one and one with a title alone.

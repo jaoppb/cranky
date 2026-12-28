@@ -27,6 +27,28 @@
     color: var(--fg);
 }
 
+/* A toast with a default action says so under the pointer; the band keeps its colour. */
+.toast.actionable:hover {
+    background-color: var(--surface-hover);
+}
+
+/* The buttons of the actions an app sent, equally wide, each label on one line. */
+.actions {
+    display: flex;
+    gap: var(--space-1);
+}
+
+.actions .action {
+    flex: 1 1 0%;
+    min-width: 0;
+}
+
+.actions .action text {
+    white-space: pre-wrap;
+    line-clamp: 1;
+    text-align: center;
+}
+
 .summary {
     white-space: pre-wrap;
     line-clamp: 2;
