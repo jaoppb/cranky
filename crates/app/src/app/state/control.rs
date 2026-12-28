@@ -10,6 +10,7 @@ use cranky_control::domain::{
 use cranky_control::instances::{Answer, ModuleInstance, ModuleRole};
 use cranky_control::messages::ControlEvent;
 use cranky_events::signals::{BarSite, BarStatesMap};
+use cranky_events::state::notification_command::NotificationCommand;
 use cranky_primitives::MonitorId;
 use cranky_primitives::{ModuleId, ModuleKey, ModuleName};
 use cranky_render::styling::domain::StyleSheetName;
@@ -62,14 +63,17 @@ impl<
     ) {
         let (command, reply) = request.into_parts();
         match &command {
+            ControlCommand::Notifications(NotificationCommand::Invoke(order)) => {
+                self.order_in_turn((order.clone(), reply), display);
+            }
             ControlCommand::ModuleInstances => {
                 let _ = reply.send(Ok(Answer::Instances(self.module_instances())));
             }
             ControlCommand::ModuleStats(name) => {
                 let _ = reply.send(self.module_stats(name.as_deref()));
             }
-            // The control thread orders these of the notification service itself; one that got
-            // here is dropped, which tells the client.
+            // The control thread orders the other ones of the notification service itself; one
+            // that got here is dropped, which tells the client.
             ControlCommand::Notifications(_) => {}
             ControlCommand::Surface(verb, selector) | ControlCommand::Bar(verb, selector) => {
                 let planned = self.plan_bars(*verb, selector);

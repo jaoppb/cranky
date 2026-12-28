@@ -324,19 +324,21 @@ An app's hints do this: `urgency` sets `urgency`; `transient` closes the entry w
 
 Cranky advertises `actions` and tells the app of an action with the `ActionInvoked` signal, followed by `NotificationClosed` (reason 2) unless the entry is resident; while it does not have the name, an action does nothing. The toasts and the list run the default action on a click and draw the others as buttons (see "Notifications" in [`modules.md`](modules.md)).
 
-With the action of a click or of a script, Cranky sends every activation token it can get: it asks the compositor for one (`xdg_activation_v1`), waits at most 200 ms and tells the app in the `ActivationToken` signal, right before `ActionInvoked`, so the app can ask for its window to be raised. Without one the action is sent all the same. The command line sends no token yet. Raising the window is the compositor's choice: Hyprland does it only with `misc:focus_on_activate` on, which is off by default (`hl.config({ misc = { focus_on_activate = true } })` in a Lua configuration, `misc { focus_on_activate = true }` in `hyprland.conf`), and otherwise leaves the window where it is. A compositor may also raise nothing for a script's invoke that no click led to: Hyprland 0.57 does not, whereas a click on a toast raises the window.
+With the action of a click or of a script, Cranky sends every activation token it can get: it asks the compositor for one (`xdg_activation_v1`), waits at most 200 ms and tells the app in the `ActivationToken` signal, right before `ActionInvoked`, so the app can ask for its window to be raised. Without one the action is sent all the same. An action run with `cranky notifications invoke` gets one too, asked for the same way. Raising the window is the compositor's choice: Hyprland does it only with `misc:focus_on_activate` on, which is off by default (`hl.config({ misc = { focus_on_activate = true } })` in a Lua configuration, `misc { focus_on_activate = true }` in `hyprland.conf`), and otherwise leaves the window where it is. A compositor may also raise nothing for an invoke that no click led to, from a script or the command line: Hyprland 0.57 does not, whereas a click on a toast raises the window.
 
 **Notifications from the command line.** `cranky notifications` does what `dunstctl` and `makoctl` do, on a running bar:
 
 ```sh
 cranky notifications dnd on|off|toggle|status
 cranky notifications dismiss [<id>]
+cranky notifications invoke [<id> [<key>]]
 cranky notifications clear
 cranky notifications list [--json]
 ```
 
 - Every `dnd` command prints do not disturb as it now is, `on` or `off`.
 - `dismiss` with no id removes the newest notification showing as a toast, else the newest of the list. `dismiss <id>` removes that one, and exits 1 when no open notification has the id. `clear` removes every one. With an empty list, `dismiss` and `clear` do nothing and exit 0.
+- `invoke <id> <key>` runs the action of that key; without a key it runs the default action, the one keyed `default`. With no id it takes the notification `dismiss` would take, and never an older one because that has no default action; with an empty list it does nothing and exits 0. It exits 1 when no open notification has the id, or the notification has no such action or no default action. It prints nothing when the action ran; the notification is then closed unless its app marked it `resident`. `list --json` shows each notification's actions, `{"key", "label"}`, under `actions`. On Hyprland 0.57.2, an action run this way with no click before it got an activation token and raised no window, even with `misc:focus_on_activate` on.
 - `list` prints a line per notification, newest first: `ID`, `APP`, `URGENCY` and `SUMMARY`, with `(x3)` for one that was repeated three times. `--json` prints the object `{"available", "dnd", "unread", "urgent", "items"}`, with the items as `signals.notifications` has them, bodies included. Listing does not mark them as read.
 - While Cranky is not receiving notifications (`enabled` is off, another daemon has the name, or there is no session bus), every command exits 1 and says why. It also exits 1 if the service does not answer within 3 seconds.
 
@@ -346,6 +348,7 @@ In place of `bind = SUPER, N, exec, dunstctl set-paused toggle`:
 # hyprland.conf
 bind = SUPER, N, exec, cranky notifications dnd toggle
 bind = SUPER SHIFT, N, exec, cranky notifications dismiss
+bind = SUPER CTRL, N, exec, cranky notifications invoke
 ```
 
 **`signals.surfaces`**: a module that lists `"surfaces"` in `metadata().subscriptions` is woken on every change, whoever made it (the CLI, a script, Escape), and reads `signals.surfaces[<name>][<output>].visible`. `visible` changes when a transition starts.

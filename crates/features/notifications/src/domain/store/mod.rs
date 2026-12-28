@@ -103,6 +103,12 @@ impl Store {
         Some(Close::new(id, reason))
     }
 
+    /// Whether an entry with the number `id` is open.
+    #[must_use]
+    pub fn holds(&self, id: u32) -> bool {
+        self.entries.iter().any(|entry| entry.id() == id)
+    }
+
     /// Runs the action `key` of the entry `id`, which closes it as dismissed unless its app
     /// marked it resident.
     pub fn invoke(&mut self, id: u32, key: &str) -> Invoked {

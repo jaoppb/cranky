@@ -51,6 +51,26 @@ fn every_command_sends_its_own_control_message() {
 }
 
 #[test]
+fn invoke_sends_the_id_and_the_key_it_was_given() {
+    for (line, args) in [
+        ("invoke", json!({})),
+        ("invoke 7", json!({"id": 7})),
+        ("invoke 7 reply", json!({"id": 7, "key": "reply"})),
+        ("invoke 7 default", json!({"id": 7, "key": "default"})),
+    ] {
+        let sent = sent(line);
+        assert_eq!(sent["cmd"], "notifications.invoke", "{line}");
+        assert_eq!(sent["args"], args, "{line}");
+    }
+}
+
+#[test]
+fn a_parsed_invoke_prints_no_key() {
+    let printed = format!("{:?}", parsed("invoke 7 zebrakey"));
+    assert!(!printed.contains("zebrakey"), "{printed}");
+}
+
+#[test]
 fn only_list_takes_json() {
     let list = |format| Command::Notifications(NotificationCommand::List, format);
     assert_eq!(parsed("list"), list(Format::Text));

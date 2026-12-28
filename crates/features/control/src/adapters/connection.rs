@@ -6,6 +6,7 @@ use crate::instances::Answer;
 use crate::messages::{ControlEvent, Request, Topic, decode_message, encode_reply_to};
 use crate::stats::StatsSource;
 use cranky_events::signals::SignalHub;
+use cranky_events::state::notification_command::NotificationCommand;
 use std::ops::ControlFlow;
 use std::sync::Arc;
 use std::time::Duration;
@@ -184,8 +185,10 @@ impl Conversation {
         if let (ControlCommand::ModuleStats(name), Some(stats)) = (&command, &self.channels.stats) {
             return stats.stats(name.as_deref());
         }
-        if let (ControlCommand::Notifications(asked), Some(hub)) = (&command, &self.channels.hub) {
-            return notifications::ask(hub, *asked).await;
+        if let (ControlCommand::Notifications(asked), Some(hub)) = (&command, &self.channels.hub)
+            && !matches!(asked, NotificationCommand::Invoke(_))
+        {
+            return notifications::ask(hub, asked.clone()).await;
         }
         self.forward(command).await
     }

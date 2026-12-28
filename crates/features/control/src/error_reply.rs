@@ -29,6 +29,8 @@ pub enum ErrorCode {
     NotificationsUnavailable,
     /// No open notification has the id.
     UnknownNotification,
+    /// The notification has no such action.
+    UnknownAction,
 }
 
 impl ErrorCode {
@@ -47,6 +49,7 @@ impl ErrorCode {
             Self::ReplyTooLarge => "reply_too_large",
             Self::NotificationsUnavailable => "notifications_unavailable",
             Self::UnknownNotification => "unknown_notification",
+            Self::UnknownAction => "unknown_action",
         }
     }
 }

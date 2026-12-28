@@ -17,6 +17,8 @@ pub(crate) fn cases() -> Vec<Case> {
         case!(command_line::do_not_disturb_is_set_flipped_and_read),
         case!(command_line::dismiss_takes_the_newest_or_the_id_and_clear_takes_all),
         case!(command_line::list_prints_a_table_or_the_state_and_logs_no_text),
+        case!(command_line::invoke_runs_the_default_action_or_the_named_one),
+        case!(command_line::invoke_refuses_what_is_not_there_and_logs_no_key),
         case!(command_line::every_command_fails_while_notifications_are_off),
         case!(command_line::every_command_names_the_daemon_that_has_the_name),
     ]
@@ -189,8 +191,71 @@ async fn list_prints_a_table_or_the_state_and_logs_no_text() -> Outcome {
     no_text_logged(&app)
 }
 
+/// Fails unless the client hears `key` of `id` run, with a token before it, and then the close.
+async fn ran_action(client: &mut Client, id: u32, key: &str) -> Outcome {
+    let (told, ran, token) = client.invoked_with_token().await?;
+    ensure_eq("the action", &(told, ran.as_str()), &(id, key))?;
+    ensure(|| !token.is_empty(), || "an empty token".to_owned())?;
+    dismissed(client, id).await
+}
+
+/// Sends two notifications that offer `default` and `reply`.
+async fn two_offering(client: &Client) -> Outcome<[u32; 2]> {
+    let keys = ["default", "reply"];
+    let first = client.notify(Note::new("first").offering(&keys)).await?;
+    let second = client.notify(Note::new("second").offering(&keys)).await?;
+    Ok([first, second])
+}
+
+/// Runs the default action of the newest entry, `second`, and then `reply` of `first`.
+async fn runs_both(app: &RunningApp, client: &mut Client, [first, second]: [u32; 2]) -> Outcome {
+    prints(app, &["invoke"], "").await?;
+    ran_action(client, second, "default").await?;
+    prints(app, &["invoke", &first.to_string(), "reply"], "").await?;
+    ran_action(client, first, "reply").await
+}
+
+async fn invoke_runs_the_default_action_or_the_named_one() -> Outcome {
+    let mut client = Client::connect().await?;
+    let (_config, app) = bar_on(ENABLED, QUIET_PROBE).await?;
+    serving(&app).await?;
+    prints(&app, &["invoke"], "").await?;
+    let sent = two_offering(&client).await?;
+    runs_both(&app, &mut client, sent).await?;
+    app.stop_cleanly().await
+}
+
+/// A key that only a command of the case holds.
+const KEY: &str = "narwhalkey";
+
+/// Fails unless each thing `id`, which offers `reply` alone, does not have is refused.
+async fn refuses_what_it_lacks(app: &RunningApp, id: u32) -> Outcome {
+    let id = id.to_string();
+    let no_default = format!("notification {id} has no default action");
+    let no_such = format!("notification {id} has no such action");
+    refused(app, &["invoke"], &no_default).await?;
+    refused(app, &["invoke", &id], &no_default).await?;
+    refused(app, &["invoke", &id, KEY], &no_such).await?;
+    let unknown = "no open notification has the id 999";
+    refused(app, &["invoke", "999"], unknown).await?;
+    refused(app, &["invoke", "999", KEY], unknown).await
+}
+
+async fn invoke_refuses_what_is_not_there_and_logs_no_key() -> Outcome {
+    let client = Client::connect().await?;
+    let (_config, mut app) = bar_on(ENABLED, QUIET_PROBE).await?;
+    serving(&app).await?;
+    let id = client.notify(Note::new("a").offering(&["reply"])).await?;
+    refuses_what_it_lacks(&app, id).await?;
+    ensure_eq("still listed", &ids(&app).await?, &vec![u64::from(id)])?;
+    let status = app.stop().await?;
+    ensure(|| status.success(), || format!("the stop: {status}"))?;
+    let logged = app.logged() + &app.logged_on_disk();
+    ensure(|| !logged.contains(KEY), || "a key in the log".to_owned())
+}
+
 /// Every command there is, as `cranky notifications` takes them.
-const COMMANDS: [&[&str]; 7] = [
+const COMMANDS: [&[&str]; 9] = [
     &["dnd", "on"],
     &["dnd", "off"],
     &["dnd", "toggle"],
@@ -198,6 +263,8 @@ const COMMANDS: [&[&str]; 7] = [
     &["dismiss"],
     &["clear"],
     &["list"],
+    &["invoke"],
+    &["invoke", "7", "reply"],
 ];
 
 async fn every_command_fails_while_notifications_are_off() -> Outcome {

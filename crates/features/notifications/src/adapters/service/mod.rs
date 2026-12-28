@@ -158,7 +158,9 @@ impl Running {
     fn requested(&mut self, request: NotificationRequest) {
         log_request(&request);
         match request {
-            NotificationRequest::Invoke(invocation) => self.invoke(invocation),
+            NotificationRequest::Invoke(invocation) => {
+                let _ = self.invoke(invocation);
+            }
             other => {
                 let closes = self.store.apply(other);
                 self.queue(closes);
@@ -166,16 +168,22 @@ impl Running {
         }
     }
 
-    /// Runs an action, which only the holder of the name can tell the app of.
-    fn invoke(&mut self, invocation: Invocation) {
+    /// Runs an action, which only the holder of the name can tell the app of; `None` when
+    /// nothing ran.
+    fn invoke(&mut self, invocation: Invocation) -> Option<()> {
         if self.available() == Service::Unavailable {
-            return log_not_ours(invocation.id());
+            log_not_ours(invocation.id());
+            return None;
         }
         match self.store.invoke(invocation.id(), invocation.key()) {
-            Invoked::Unknown => log_no_action(invocation.id()),
+            Invoked::Unknown => {
+                log_no_action(invocation.id());
+                None
+            }
             Invoked::Ran(close) => {
                 self.outbox.push(Notice::Invoked(invocation));
                 self.queue(close.into_iter().collect());
+                Some(())
             }
         }
     }
