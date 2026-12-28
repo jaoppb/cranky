@@ -72,6 +72,9 @@ impl DisplayServerPort for WaylandAdapter {
         &mut self,
         floating: cranky_render::layout_engine::domain::ShowFloating,
     ) -> Result<(), DisplayServerError> {
+        let Some(floating) = self.state.keep_for_debut(floating) else {
+            return Ok(());
+        };
         let queue_handle = self.event_queue.handle();
         show_floating(&mut self.state, &queue_handle, floating)
     }

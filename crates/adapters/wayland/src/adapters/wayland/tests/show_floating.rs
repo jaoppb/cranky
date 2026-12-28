@@ -1,15 +1,17 @@
 //! `show_floating`: anchoring, nesting, conflicts and the offset a floating
 //! surface is shown with, asserted on the state and on the positioner.
 
-use crate::adapters::wayland::floating_surface::show_floating;
+use crate::adapters::wayland::bar_debut::Debut;
+use crate::adapters::wayland::floating_surface::{hide_floating, show_floating};
 use crate::adapters::wayland::state::WaylandState;
 use crate::adapters::wayland::tests::fixture::positioner::{
     SET_OFFSET, SET_SIZE, positioner_requests,
 };
 use crate::adapters::wayland::tests::fixture::{Fake, popup_kind, show_request as request, solid};
-use cranky_config::domain::Paint;
+use cranky_config::domain::{Paint, Visibility};
+use cranky_events::signals::{BarSite, BarState, BarStatesMap};
 use cranky_primitives::geometry::Size;
-use cranky_primitives::{ModuleId, MonitorId, PopupOffset};
+use cranky_primitives::{BarName, ModuleId, MonitorId, PopupOffset};
 use cranky_render::layout_engine::domain::{FloatingKind, PopupTarget, ShowFloating};
 
 fn show(fake: &Fake, state: &mut WaylandState, request: ShowFloating) {
@@ -159,4 +161,29 @@ fn positioner_gets_the_logical_size_and_the_surface_the_buffer_size() {
     let floating = &state.floating_surfaces[&popup_kind()];
     let shm_size = (floating.shm_buffer.width(), floating.shm_buffer.height());
     assert_eq!((floating.size, shm_size), (Size::new(4, 2), (4, 2)));
+}
+
+/// What is asked of a surface awaiting its first map opens with its first buffer, unless its
+/// owner closed it meanwhile.
+#[test]
+fn a_panel_asked_before_the_first_map_opens_with_it() {
+    let fake = Fake::new();
+    let mut state = with_bar(&fake);
+    state.bars[0].visibility = Visibility::Hidden;
+    state.bars[0].canvas.debut = Debut::awaited();
+    let panel = FloatingKind::Panel(PopupTarget::new(ModuleId::new(2), MonitorId::new("DP-1")));
+    for kind in [popup_kind(), panel.clone()] {
+        let kept = state.keep_for_debut(request(kind, solid(1, 1, [1; 4]), None));
+        assert!(kept.is_none(), "kept for the first map");
+    }
+    hide_floating(&mut state, &popup_kind());
+    assert!(state.floating_surfaces.is_empty(), "nothing to open over");
+
+    let site = BarSite::new(BarName::main(), MonitorId::new("DP-1"));
+    let shown = BarStatesMap::from([(site, BarState::new(Visibility::Shown))]);
+    state.apply_bar_states(&shown, &fake.queue_handle);
+    fake.configure_bar(&mut state, Size::new(0, 0));
+
+    let open: Vec<&FloatingKind> = state.floating_surfaces.keys().collect();
+    assert_eq!(open, vec![&panel]);
 }

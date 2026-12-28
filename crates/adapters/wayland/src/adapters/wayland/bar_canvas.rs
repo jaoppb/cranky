@@ -2,6 +2,7 @@
 //! and, while the children are composited, the blend of both with what each shm slot still misses,
 //! so a commit copies and damages only what changed.
 use super::bar_overhang::Overhang;
+use super::bar_debut::Debut;
 use super::children::Children;
 use super::input_region::{BarInput, Drawing, InputShape};
 use super::unmap_barrier::LayerContent;
@@ -75,6 +76,8 @@ pub(super) struct BarCanvas {
     blend: BarBlend,
     /// Whether the bar's layer surface has a buffer, and the configures its last unmap discarded.
     pub(super) content: LayerContent,
+    /// The popups and panels waiting for the surface's first map.
+    pub(super) debut: Debut,
     /// The bar's `input`, and what the bar's own surface was last told of it.
     pub(super) input: BarInput,
     pub(super) input_sent: InputShape,
@@ -90,6 +93,7 @@ impl BarCanvas {
             root: None,
             blend: BarBlend::default(),
             content: LayerContent::default(),
+            debut: Debut::default(),
             input,
             input_sent: InputShape::default(),
             overhang: Overhang::default(),

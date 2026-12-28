@@ -1,6 +1,7 @@
 //! Mapping and unmapping bars to follow the bar states: what hiding and showing a bar do to its
 //! surface, its popups and the frames its modules keep painting.
 
+use super::bar_debut::Debut;
 use super::bar_geometry::physical_size;
 use super::bar_resize::SizeChange;
 use super::bar_slide::{SlideClock, SlideRequest};
@@ -59,6 +60,17 @@ impl WaylandState {
         }
     }
 
+    /// What the surface of `bar` on `output` is to be once the app has published it: what the
+    /// states say of the site, else what its config says.
+    pub(super) fn first_visibility(&self, bar: &BarConfig, output: &str) -> Visibility {
+        let site = BarSite::new(bar.name().clone(), MonitorId::new(output));
+        self.hub
+            .bars_rx()
+            .borrow()
+            .get(&site)
+            .map_or_else(|| bar.visible(), BarState::visibility)
+    }
+
     /// Takes every surface, none of which has a buffer yet, as hidden.
     pub(super) fn hide_new_bars(&mut self) {
         for index in 0..self.bars.len() {
@@ -89,6 +101,7 @@ impl WaylandState {
         };
         log_bar_change("hiding", &bar.bar_name, &bar.output_name);
         bar.visibility = Visibility::Hidden;
+        bar.canvas.debut = Debut::Over;
         // A bar still waiting for its first buffer has nothing to take off the screen.
         let entering = bar.resume == Resume::LastFrameEntering;
         if entering {
@@ -224,6 +237,9 @@ impl WaylandState {
         held.sort_by_key(|command| command.parent().is_some());
         for command in &held {
             let _ = handle_cmd(self, clock.queue(), command);
+        }
+        if resume.is_some_and(|resume| resume != Resume::Nothing) {
+            self.open_debut(index, clock.queue());
         }
         self.step_slide(index, clock);
     }

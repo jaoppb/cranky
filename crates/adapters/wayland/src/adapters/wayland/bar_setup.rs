@@ -38,6 +38,8 @@ struct BarSpec {
     layer: Layer,
     geometry: BarGeometry,
     visibility: Visibility,
+    /// Whether the surface is to be shown from the start.
+    first: Visibility,
     /// Whether the bar, or a rule of it, lists `click_outside`: asked of the unresolved bar.
     backdrop: BackdropNeed,
 }
@@ -122,6 +124,7 @@ impl WaylandState {
         let version = self.layer_shell.as_ref().map_or(0, Proxy::version);
         let mut spec = BarSpec::new(bar, info, version);
         spec.visibility = self.desired_visibility(bar, &info.name);
+        spec.first = self.first_visibility(bar, &info.name);
         spec
     }
 
@@ -161,6 +164,7 @@ impl BarSpec {
             layer: layer_of(bar.layer()),
             geometry: BarGeometry::from_bar_sized(bar, shell_version, &sizing_on(info)),
             visibility: bar.visible(),
+            first: bar.visible(),
             backdrop: BackdropNeed::None,
         }
     }
@@ -227,7 +231,7 @@ impl BarGlobals<'_> {
     fn canvas_of(&self, spec: &BarSpec, queue_handle: &QueueHandle<WaylandState>) -> BarCanvas {
         let compositor = self.compositor.clone();
         let input = BarInput::new(spec.bar.input(), compositor, queue_handle.clone());
-        BarCanvas::new(spec.bar.paint(), input)
+        BarCanvas::new(spec.bar.paint(), input).expecting(spec.first)
     }
 
     /// The backdrop `spec`'s bar gets, whether or not it lists `click_outside` now, so a later
