@@ -69,7 +69,8 @@ local function actions(item)
 	end
 end
 
--- The heading band of `item`: the app, how often it came, `time`, and the nodes of `extra`.
+-- The heading band of `item`: the app, how often it came, `time`, and the nodes of `extra`. The
+-- app's icon goes before its name when the large picture is taken by the content.
 function entry.band(item, time, extra)
 	local app = item.app ~= "" and item.app or "notification"
 	local title = sys.format.truncate(app, APP_CHARS):upper()
@@ -83,15 +84,29 @@ function entry.band(item, time, extra)
 	for _, node in ipairs(extra) do
 		trailing[#trailing + 1] = node
 	end
-	return parts.band(title, trailing)
+	local icon = item.image and item.icon and ui.image({ class = "app-icon", src = item.icon })
+	return parts.band(title, trailing, icon)
 end
 
--- The body of `item`: its title, its text, its progress and its buttons.
-function entry.content(item)
-	local children = { ui.text({ class = "summary", text = item.summary }) }
+-- The title and the text of `item`, beside its picture when it has one: the content picture,
+-- else the app's icon.
+local function words(item)
+	local lines = { ui.text({ class = "summary", text = item.summary }) }
 	if item.body ~= "" then
-		children[#children + 1] = ui.text({ class = "message", text = item.body })
+		lines[#lines + 1] = ui.text({ class = "message", text = item.body })
 	end
+	local picture = item.image or item.icon
+	if not picture then
+		return lines
+	end
+	local image = ui.image({ class = "picture", src = picture })
+	local column = ui.flex({ class = "words", children = lines })
+	return { ui.flex({ class = "picture-row", children = { image, column } }) }
+end
+
+-- The body of `item`: its picture, title and text, its progress and its buttons.
+function entry.content(item)
+	local children = words(item)
 	if item.value then
 		children[#children + 1] = ui.progress({ value = item.value / 100 })
 	end

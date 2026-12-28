@@ -3,9 +3,13 @@
 local parts = {}
 
 -- A heading band: `title` on the left and, on the right, the nodes of the list `trailing`, when
--- there is one.
-function parts.band(title, trailing)
-	local children = { ui.text({ class = "title", text = title }) }
+-- there is one. The node `lead`, when there is one, goes before the title.
+function parts.band(title, trailing, lead)
+	local heading = ui.text({ class = "title", text = title })
+	if lead then
+		heading = ui.flex({ class = "lead", children = { lead, heading } })
+	end
+	local children = { heading }
 	if trailing then
 		children[2] = ui.flex({ class = "trailing", children = trailing })
 	end

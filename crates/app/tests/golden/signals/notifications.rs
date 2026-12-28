@@ -1,6 +1,12 @@
 //! The toasts of the notification service.
 
 use super::NOW;
+
+/// The sources of the pictures the golden store holds: a square one, a wide one and an app's
+/// icon.
+pub(crate) const FACE: &str = "notification:face";
+pub(crate) const WIDE: &str = "notification:wide";
+pub(crate) const APP: &str = "notification:app";
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_events::state::notifications::{
     DoNotDisturb, NotificationAction, NotificationItem, NotificationsState, Service, Toast, Urgency,
@@ -62,6 +68,45 @@ pub(crate) fn with_actions(hub: &SignalHub) -> Vec<SignalKind> {
     let power = item(3, ("power", "Battery at 5%", "plug in now.")).with_urgency(Urgency::Critical);
     let power = offering(power, &[("suspend", "Suspend"), ("hibernate", "Hibernate")]);
     publish(hub, vec![chat, mail, power])
+}
+
+/// `item` showing the pictures `image` and `icon`, each a source the golden store holds.
+fn pictured(item: NotificationItem, (image, icon): (&str, &str)) -> NotificationItem {
+    let item = match image {
+        "" => item,
+        image => item.with_image(image.to_string()),
+    };
+    match icon {
+        "" => item,
+        icon => item.with_icon(icon.to_string()),
+    }
+}
+
+/// A critical one with both pictures, a long one with both, one with the app's icon alone, a
+/// wide picture alone over a progress, and a low one with both.
+pub(crate) fn with_pictures(hub: &SignalHub) -> Vec<SignalKind> {
+    let power = item(1, ("power", "Battery at 5%", "plug in now.")).with_urgency(Urgency::Critical);
+    let power = offering(power, &[("suspend", "Suspend"), ("hibernate", "Hibernate")]);
+    let chat = item(
+        2,
+        (
+            "chat",
+            "Ana: are we still on for tonight? I can book the table if you say so",
+            "the place on the corner closes at ten, so we should be there by eight. tell me \
+             how many are coming and I will sort the rest of it out.",
+        ),
+    );
+    let chat = offering(chat, &[("reply", "Reply"), ("read", "Mark as read")]);
+    let mail = item(3, ("mail", "3 new messages", ""));
+    let shot = item(4, ("screenshot", "Screenshot saved", "")).with_value(40);
+    let items = vec![
+        pictured(power, (FACE, APP)),
+        pictured(chat, (FACE, APP)),
+        pictured(mail, ("", APP)),
+        pictured(shot, (WIDE, "")),
+        pictured(playing(), (FACE, APP)),
+    ];
+    publish(hub, items)
 }
 
 /// One with a title and a body.

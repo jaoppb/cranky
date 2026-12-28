@@ -75,6 +75,41 @@
     font-weight: 400;
 }
 
+/* The content picture of a notification, or its app's icon, left of the title and the text. */
+.picture-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+}
+
+.picture {
+    flex: 0 0 auto;
+    width: 64px;
+    height: 64px;
+    object-fit: contain;
+}
+
+.words {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+/* The app's icon before its name, when the content has the large place. */
+.lead {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.app-icon {
+    width: 14px;
+    height: 14px;
+    object-fit: contain;
+}
+
 .summary {
     white-space: pre-wrap;
     line-clamp: 2;
