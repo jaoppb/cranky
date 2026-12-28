@@ -26,6 +26,8 @@ use tokio::sync::watch::error::RecvError;
 #[derive(Debug, PartialEq, Clone)]
 pub(crate) enum EventLoopEvent {
     Signals(Vec<SignalKind>),
+    /// A slider held after a drag or a scroll is due to show its data again.
+    SliderHoldExpired,
     ModuleSizesChanged,
     SurfaceSizesChanged,
     MonitorSizesChanged,
@@ -188,6 +190,7 @@ impl<
             EventLoopEvent::Signals(sigs) => self.refresh_for(&sigs),
             EventLoopEvent::ModuleSizesChanged => self.child_sizes_changed(),
             EventLoopEvent::SurfaceSizesChanged => self.surface_size_changed(),
+            EventLoopEvent::SliderHoldExpired => self.expire_slider_holds(),
             EventLoopEvent::ImagesSettled => self.render_pipeline.waits_for_images(),
             EventLoopEvent::LayoutChanged => {
                 self.refresh_port(subs);
@@ -201,12 +204,19 @@ impl<
     }
 
     /// Refreshes the script for `sigs`, if there are any, and tells whether it did.
-    fn refresh_for(&mut self, sigs: &[SignalKind]) -> bool {
+    pub(super) fn refresh_for(&mut self, sigs: &[SignalKind]) -> bool {
         if sigs.is_empty() {
             return false;
         }
+        self.pointer_handler.sliders.holds_mut().release_all();
         self.refresh_port(sigs);
         true
+    }
+
+    /// Lets go of the sliders held too long, and tells whether there was one.
+    fn expire_slider_holds(&mut self) -> bool {
+        let now = std::time::Instant::now();
+        self.pointer_handler.sliders.holds_mut().expire(now)
     }
 
     /// Refreshes the script for `sigs`, then sends the bar commands it queued.
@@ -309,6 +319,7 @@ impl<
         watches: &mut Watches,
     ) -> EventLoopEvent {
         let ctx_id = self.ctx.id();
+        let expiry = self.pointer_handler.sliders.holds().next_expiry();
         let (layout_rx, input_rx) = self.ctx.rxs_mut();
 
         tokio::select! {
@@ -316,9 +327,18 @@ impl<
                 drain_signals(sig, events_stream)
             }
             event = watches.next() => event,
+            () = wait_until(expiry) => EventLoopEvent::SliderHoldExpired,
             res = layout_rx.changed() => watch_event(res, EventLoopEvent::LayoutChanged),
             res = input_rx.recv() => input_event(ctx_id, res),
         }
+    }
+}
+
+/// Waits until `instant`, forever when there is none.
+async fn wait_until(instant: Option<std::time::Instant>) {
+    match instant {
+        Some(instant) => tokio::time::sleep_until(instant.into()).await,
+        None => std::future::pending().await,
     }
 }
 

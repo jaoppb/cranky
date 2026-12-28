@@ -3,7 +3,10 @@
 //! A press sets its value where it lands, moving with the button held drags it, release ends the
 //! drag, and the wheel steps it. Each change reaches the slider's `on_change` function as a
 //! `SliderCall`.
-use super::pointer_handler::{PointerAction, PointerHandler, PointerOutcome, PointerTarget};
+use super::pointer_handler::{
+    PointerAction, PointerHandler, PointerOutcome, PointerTarget, capture_node_ref,
+};
+use super::slider_hold::SliderHolds;
 use crate::domain::Change;
 use crate::ports::{ScriptArgs, ScriptCtx};
 use cranky_events::core::{PointerButton, ScrollAxis, ScrollDelta};
@@ -12,7 +15,7 @@ use cranky_primitives::numeric::{f64_to_f32, f64_to_i64};
 use cranky_primitives::{FunctionName, MonitorId};
 use cranky_render::layout_engine::domain::SliderView;
 use cranky_render::styling::domain::Orientation;
-use cranky_render::vdom::domain::{NodePath, ScriptCall, SliderRange, UiAction};
+use cranky_render::vdom::domain::{NodePath, NodeRef, ScriptCall, SliderRange, UiAction};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -73,6 +76,7 @@ impl SliderCall {
 /// A slider the pointer is dragging: where it was pressed and what it was pressed at.
 #[derive(Debug, Clone)]
 struct Drag {
+    node: Option<NodeRef>,
     call: ScriptCall,
     range: SliderRange,
     track: Rect,
@@ -127,6 +131,7 @@ pub(crate) struct WheelMove {
 pub(crate) struct SliderState {
     drags: HashMap<MonitorId, Drag>,
     scrolls: HashMap<MonitorId, ScrollSum>,
+    holds: SliderHolds,
 }
 
 /// How far along `track` the pointer at `pos` is, 0 to 1 and held inside that; a track with no
@@ -167,6 +172,16 @@ impl SliderState {
     pub(crate) fn retain_monitors(&mut self, live: &std::collections::HashSet<MonitorId>) {
         self.drags.retain(|id, _| live.contains(id));
         self.scrolls.retain(|id, _| live.contains(id));
+        self.holds.retain_monitors(live);
+    }
+
+    /// The sliders still showing what they were released or scrolled to.
+    pub(crate) const fn holds(&self) -> &SliderHolds {
+        &self.holds
+    }
+
+    pub(crate) const fn holds_mut(&mut self) -> &mut SliderHolds {
+        &mut self.holds
     }
 
     /// A press at `touch` on a slider with an `on_change`: starts dragging it and sets its value to
@@ -179,6 +194,7 @@ impl SliderState {
         let track = view.rect();
         let value = range.value_at(fraction_at(track, view.orientation(), touch.pos));
         let drag = Drag {
+            node: capture_node_ref(&touch.target.tree().hit_test(touch.pos)),
             call: function.clone(),
             range,
             track,
@@ -188,6 +204,7 @@ impl SliderState {
         };
         let monitor = touch.target.monitor_id().clone();
         let call = call_of(&drag, &monitor, SliderPhase::Drag);
+        self.holds.release(&monitor);
         self.drags.insert(monitor, drag);
         vec![call]
     }
@@ -224,6 +241,10 @@ impl SliderState {
         let Some(drag) = self.drags.remove(monitor) else {
             return Vec::new();
         };
+        if let Some(node) = drag.node.clone() {
+            let held = (node, drag.range.fraction(drag.value), Instant::now());
+            self.holds.hold(monitor.clone(), held);
+        }
         vec![call_of(&drag, monitor, SliderPhase::End)]
     }
 
@@ -252,14 +273,17 @@ impl SliderState {
         if notches == 0 || (stepped - current).abs() <= f32::EPSILON {
             return Some(PointerOutcome::empty());
         }
-        let call = SliderCall {
-            call: function.clone(),
-            monitor: monitor.clone(),
-            value: stepped,
-            phase: SliderPhase::Scroll,
+        self.hold_stepped(touch, range.fraction(stepped));
+        Some(scrolled(function, monitor, stepped))
+    }
+
+    /// Keeps the slider at `touch` at `fraction` of its range until its data is refreshed.
+    fn hold_stepped(&mut self, touch: SliderTouch<'_>, fraction: f32) {
+        let Some(node) = capture_node_ref(&touch.target.tree().hit_test(touch.pos)) else {
+            return;
         };
-        let actions = vec![PointerAction::SliderCall(call)];
-        Some(PointerOutcome::new(actions, Change::Unchanged))
+        let monitor = touch.target.monitor_id().clone();
+        self.holds.hold(monitor, (node, fraction, Instant::now()));
     }
 
     /// Adds `raise`, the wheel distance that raises the value of the slider at `node`, to what the
@@ -283,6 +307,17 @@ impl SliderState {
         sum.units = steps.mul_add(-UNITS_PER_STEP, sum.units);
         i16::try_from(f64_to_i64(steps)).unwrap_or(if steps < 0.0 { i16::MIN } else { i16::MAX })
     }
+}
+
+/// The outcome of a wheel step that took the slider of `function` on `monitor` to `value`.
+fn scrolled(function: &ScriptCall, monitor: &MonitorId, value: f32) -> PointerOutcome {
+    let call = SliderCall {
+        call: function.clone(),
+        monitor: monitor.clone(),
+        value,
+        phase: SliderPhase::Scroll,
+    };
+    PointerOutcome::new(vec![PointerAction::SliderCall(call)], Change::Unchanged)
 }
 
 /// The distance of `wheel` that raises the value of a slider that runs along `orientation`: up

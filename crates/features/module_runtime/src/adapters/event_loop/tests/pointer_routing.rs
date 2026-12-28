@@ -262,7 +262,7 @@ fn shown_fraction(event_loop: &ChannelEventLoop) -> f32 {
 
 /// A press on a slider calls its function with the monitor, the value under the pointer and
 /// `drag`; the slider then shows the dragged value, not the script's, and the release calls it
-/// again with `end`, after which the script's value shows again.
+/// again with `end`, after which the released value stays until the data is refreshed.
 #[test]
 fn a_slider_press_drag_and_release_call_the_script_and_show_the_dragged_value() {
     let port = slider_port();
@@ -279,7 +279,7 @@ fn a_slider_press_drag_and_release_call_the_script_and_show_the_dragged_value() 
 
     event_loop.handle_pointer_event(&dp1(), &slider_event(release_at, 20));
     event_loop.render_all_monitors(&mut engines);
-    assert!((shown_fraction(&event_loop) - 0.1).abs() < 1e-4);
+    assert!((shown_fraction(&event_loop) - 0.5).abs() < 1e-4);
 
     let calls = log.lock().unwrap().take_calls();
     let drag = ["event=slider,monitor=DP-1,phase=drag,value=50"]
@@ -292,4 +292,54 @@ fn a_slider_press_drag_and_release_call_the_script_and_show_the_dragged_value() 
         calls,
         [("changed".to_string(), drag), ("changed".to_string(), end)]
     );
+}
+
+/// A slider released at 50 % of an event loop that rendered it on DP-1.
+fn released_at_half() -> (
+    ChannelEventLoop,
+    Wiring,
+    HashMap<MonitorId, TaffyLayoutAdapter>,
+) {
+    let (mut event_loop, wiring) = wired_event_loop(slider_port(), hub_with_dp1(1.0));
+    let mut engines = HashMap::new();
+    event_loop.render_all_monitors(&mut engines);
+    event_loop.handle_pointer_event(&dp1(), &slider_event(press_at, 20));
+    event_loop.render_all_monitors(&mut engines);
+    event_loop.handle_pointer_event(&dp1(), &slider_event(release_at, 20));
+    event_loop.render_all_monitors(&mut engines);
+    (event_loop, wiring, engines)
+}
+
+#[test]
+fn a_refresh_of_the_data_lets_go_of_a_released_slider() {
+    let (mut event_loop, _wiring, mut engines) = released_at_half();
+    assert!((shown_fraction(&event_loop) - 0.5).abs() < 1e-4);
+    assert!(event_loop.refresh_for(&[SignalKind::Mpris]));
+    event_loop.render_all_monitors(&mut engines);
+    assert!((shown_fraction(&event_loop) - 0.1).abs() < 1e-4);
+}
+
+/// Each notch steps from what the slider shows, not from the value the script still has.
+#[test]
+fn wheel_notches_before_a_refresh_add_up() {
+    let (mut event_loop, _wiring) = wired_event_loop(slider_port(), hub_with_dp1(1.0));
+    let mut engines = HashMap::<MonitorId, TaffyLayoutAdapter>::new();
+    event_loop.render_all_monitors(&mut engines);
+    event_loop.handle_pointer_event(
+        &dp1(),
+        &PointerEvent::PointerMotion {
+            surface: SurfaceKind::Bar,
+            pos: Position::new(20, 4),
+        },
+    );
+    let notch = PointerEvent::Scroll {
+        surface: SurfaceKind::Bar,
+        axis: ScrollAxis::Vertical,
+        amount: ScrollDelta::new(-15.0),
+    };
+    for shown in [0.11, 0.12, 0.13] {
+        event_loop.handle_pointer_event(&dp1(), &notch);
+        event_loop.render_all_monitors(&mut engines);
+        assert!((shown_fraction(&event_loop) - shown).abs() < 1e-4);
+    }
 }
