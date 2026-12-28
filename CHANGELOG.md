@@ -6,6 +6,8 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-28
+
 ### Added
 
 - `cranky notifications invoke [<id> [<key>]]` runs an action of a notification, for key bindings and scripts, as `dunstctl action`: the default one without a key, and of the notification `dismiss` would take without an id. Cranky asks for an activation token for it too, but Hyprland 0.57 raises no window for an action no click led to (#749).
@@ -675,7 +677,8 @@ Release-process changes only; no user-visible changes (fixes AUR package publish
 
 - Initial release of the Cranky Wayland bar for Hyprland, with a workspace module that styles the focused monitor.
 
-[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/jaoppb/cranky/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/jaoppb/cranky/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/jaoppb/cranky/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/jaoppb/cranky/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/jaoppb/cranky/compare/v0.20.0...v0.21.0
