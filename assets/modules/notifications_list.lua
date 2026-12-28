@@ -74,8 +74,9 @@ local function card(item)
 	})
 end
 
+-- A row of one line under the entries, keyed like them; an entry's key is a number, never a class.
 local function line(class, text)
-	return ui.flex({ class = class, children = { ui.text(text) } })
+	return ui.flex({ class = class, key = class, children = { ui.text(text) } })
 end
 
 function render(monitor)

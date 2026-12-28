@@ -76,8 +76,9 @@ fn card(ui, sys, item, time) {
     })
 }
 
+// A row of one line under the entries, keyed like them; an entry's key is a number, never a class.
 fn line(ui, class, text) {
-    ui.flex(#{ class: class, children: [ui.text(text)] })
+    ui.flex(#{ class: class, key: class, children: [ui.text(text)] })
 }
 
 fn render(monitor) {
