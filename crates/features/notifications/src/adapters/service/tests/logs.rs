@@ -1,4 +1,7 @@
 //! No line of the log holds what a notification says.
+use cranky_events::state::notification_command::{
+    ActionOrder, ActionTarget, NotificationCommand, NotificationOrder,
+};
 use cranky_events::state::notifications::{ActivationToken, Invocation};
 use cranky_test_utils::{block_on, capture_logs};
 
@@ -59,6 +62,30 @@ async fn invoked(started: &Started) {
     }
 }
 
+/// An action the command line runs, and one it is refused.
+async fn ordered(started: &Started) {
+    started.session.answer(Answering::Normally);
+    for key in ["zq-other", "zq-key"] {
+        let id = started.arrive(secret()).await;
+        let invocation = Invocation::new(id, key.to_owned());
+        let order = ActionOrder::new(ActionTarget::Named(invocation));
+        let order = order.with_token(ActivationToken::new("zq-token".to_owned()));
+        let (answer_tx, answer_rx) = oneshot::channel();
+        let command = NotificationCommand::Invoke(order);
+        let order = NotificationOrder::new(command, answer_tx);
+        started.hub.order_notifications(order);
+        answered(answer_rx).await;
+        started.ask(NotificationRequest::Clear);
+        started.holding(0).await;
+    }
+}
+
+/// The actions modules run, then those of the command line.
+async fn run_actions(started: &Started) {
+    invoked(started).await;
+    ordered(started).await;
+}
+
 /// Every path of a notification with text, through an outage and a stop.
 async fn every_path() {
     let started = start(Config::default());
@@ -66,7 +93,7 @@ async fn every_path() {
     started.session.name(Ownership::Ours);
     replaced_repeated_and_closed(&started).await;
     dismissed_twice(&started).await;
-    invoked(&started).await;
+    run_actions(&started).await;
     started.arrive(secret()).await;
     started.session.end();
     started.until(unavailable).await;
@@ -81,6 +108,7 @@ fn test_no_log_line_holds_notification_text() {
     assert!(logs.contains("Notification 1 arrived"), "{logs}");
     assert!(logs.contains("retrying"), "{logs}");
     assert!(logs.contains("offers no such action"), "{logs}");
+    assert!(logs.contains("Ordered to Invoke"), "{logs}");
     assert!(logs.contains("was not sent"), "{logs}");
     for secret in SECRETS {
         assert!(!logs.contains(secret), "{secret} in {logs}");

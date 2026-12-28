@@ -6,9 +6,9 @@ use super::{Command, format_of, group, internal_error, json_command, unknown_sub
 use clap::builder::RangedU64ValueParser;
 use clap::{Arg, ArgMatches, Command as ClapCommand};
 use cranky_control::instances::Answer;
-use cranky_events::state::notification_command::NotificationCommand;
+use cranky_events::state::notification_command::{ActionOrder, ActionTarget, NotificationCommand};
 use cranky_events::state::notifications::{
-    DoNotDisturb, NotificationItem, NotificationsState, Urgency,
+    DoNotDisturb, Invocation, NotificationItem, NotificationsState, Urgency,
 };
 use serde_json::json;
 
@@ -17,6 +17,8 @@ const DND: &str = "dnd";
 const DISMISS: &str = "dismiss";
 const CLEAR: &str = "clear";
 const LIST: &str = "list";
+const INVOKE: &str = "invoke";
+const ACTION_KEY: &str = "key";
 const NOTIFICATION_ID: &str = "id";
 
 /// The verbs of `dnd`, what each asks and what it says in `--help`.
@@ -47,22 +49,35 @@ const DND_VERBS: [(&str, NotificationCommand, &str); 4] = [
 pub(super) fn notifications_group() -> ClapCommand {
     let dismiss = ClapCommand::new(DISMISS)
         .about("Dismisses a notification; with no id, the newest toast, else the newest entry")
-        .arg(
-            Arg::new(NOTIFICATION_ID)
-                .value_name("ID")
-                .value_parser(RangedU64ValueParser::<u32>::new())
-                .help("The id `notifications list` shows"),
-        );
+        .arg(id_arg());
     group(
         NOTIFICATIONS,
         "Controls the notifications of the running bar",
         [
             dnd_group(),
             dismiss,
+            invoke_command(),
             ClapCommand::new(CLEAR).about("Dismisses every notification"),
             json_command(LIST, "Lists the notifications, newest first"),
         ],
     )
+}
+
+fn id_arg() -> Arg {
+    Arg::new(NOTIFICATION_ID)
+        .value_name("ID")
+        .value_parser(RangedU64ValueParser::<u32>::new())
+        .help("The id `notifications list` shows")
+}
+
+fn invoke_command() -> ClapCommand {
+    let key = Arg::new(ACTION_KEY).value_name("KEY").help(
+        "The key of the action, as `notifications list --json` shows it; without one, `default`",
+    );
+    ClapCommand::new(INVOKE)
+        .about("Runs an action of a notification; with no id, the default one of the newest")
+        .arg(id_arg())
+        .arg(key)
 }
 
 fn dnd_group() -> ClapCommand {
@@ -82,6 +97,7 @@ pub(super) fn parse_notifications(matches: &ArgMatches) -> Result<Command, clap:
         DND => dnd_of(leaf)?,
         DISMISS => NotificationCommand::Dismiss(id_of(leaf)?),
         CLEAR => NotificationCommand::Clear,
+        INVOKE => invoke_of(leaf)?,
         LIST => {
             return Ok(Command::Notifications(
                 NotificationCommand::List,
@@ -100,8 +116,20 @@ fn dnd_of(matches: &ArgMatches) -> Result<NotificationCommand, clap::Error> {
     DND_VERBS
         .iter()
         .find(|(name, ..)| *name == verb)
-        .map(|(_name, command, _about)| *command)
+        .map(|(_name, command, _about)| command.clone())
         .ok_or_else(|| unknown_subcommand(verb))
+}
+
+fn invoke_of(leaf: &ArgMatches) -> Result<NotificationCommand, clap::Error> {
+    let key = leaf
+        .try_get_one::<String>(ACTION_KEY)
+        .map_err(internal_error)?;
+    let target = match (id_of(leaf)?, key) {
+        (None, _) => ActionTarget::Newest,
+        (Some(id), None) => ActionTarget::Default(id),
+        (Some(id), Some(key)) => ActionTarget::Named(Invocation::new(id, key.clone())),
+    };
+    Ok(NotificationCommand::Invoke(ActionOrder::new(target)))
 }
 
 fn id_of(leaf: &ArgMatches) -> Result<Option<u32>, clap::Error> {

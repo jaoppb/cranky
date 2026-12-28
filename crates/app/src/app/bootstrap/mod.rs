@@ -78,7 +78,9 @@ pub fn run() -> Result<(), BootError> {
         Command::Events(topics) => run_events(&cli, topics),
         Command::Instances(format) => run_instances(&cli, *format),
         Command::Stats(name, format) => run_stats(&cli, name.as_deref(), *format),
-        Command::Notifications(command, format) => run_notifications(&cli, *command, *format),
+        Command::Notifications(command, format) => {
+            run_notifications(&cli, command.clone(), *format)
+        }
         Command::Inspect(inspect) => run_inspect(&cli, *inspect),
         Command::Eject(eject) => run_eject(&cli, eject),
         Command::Check(format) => run_check(&cli, *format),

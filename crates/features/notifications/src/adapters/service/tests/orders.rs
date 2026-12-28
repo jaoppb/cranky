@@ -1,10 +1,13 @@
 //! The orders of the command line, answered after they are done.
 use cranky_events::state::notification_command::{
-    Absence, NotificationAnswer, NotificationCommand, NotificationOrder,
+    Absence, ActionOrder, ActionTarget, NotificationAnswer, NotificationCommand, NotificationOrder,
 };
+use cranky_events::state::notifications::{ActivationToken, Invocation};
 use cranky_test_utils::{block_on, capture_logs};
 
 use super::*;
+use crate::domain::incoming::Residency;
+use crate::test_support::Told;
 
 impl Started {
     /// Orders `command` and waits for the answer.
@@ -95,7 +98,7 @@ fn test_do_not_disturb_is_answered_with_what_it_now_is() {
             (NotificationCommand::DndStatus, DoNotDisturb::Active),
         ];
         for (command, dnd) in answers {
-            let answer = started.order(command).await;
+            let answer = started.order(command.clone()).await;
             assert_eq!(answer, NotificationAnswer::Dnd(dnd), "{command:?}");
         }
         started
@@ -121,7 +124,9 @@ fn test_without_the_name_every_order_says_why_and_does_nothing() {
         started.until(unavailable).await;
         let held = started.order(NotificationCommand::ToggleDnd).await;
         let owner = Absence::HeldBy(":1.9".to_owned());
-        assert_eq!(held, NotificationAnswer::Unavailable(owner));
+        assert_eq!(held, NotificationAnswer::Unavailable(owner.clone()));
+        let run = started.order(run(ActionTarget::Newest)).await;
+        assert_eq!(run, NotificationAnswer::Unavailable(owner));
         started.session.name(Ownership::Ours);
         started.until(available).await;
         let status = started.order(NotificationCommand::DndStatus).await;
@@ -142,6 +147,146 @@ fn test_an_order_nobody_waits_for_is_left_undone() {
         assert_eq!(status, NotificationAnswer::Dnd(DoNotDisturb::Inactive));
         started.stop().await;
     });
+}
+
+fn run(target: ActionTarget) -> NotificationCommand {
+    NotificationCommand::Invoke(ActionOrder::new(target))
+}
+
+fn named(id: u32, key: &str) -> NotificationCommand {
+    run(ActionTarget::Named(Invocation::new(id, key.to_owned())))
+}
+
+/// A notification offering the actions of `keys`.
+fn offering(keys: &[&str]) -> Incoming {
+    let actions = keys.iter().flat_map(|key| [*key, *key]);
+    note("offer").with_actions(actions.map(str::to_owned).collect())
+}
+
+/// Fails unless `command` is answered with `answer`.
+async fn answers(started: &Started, command: NotificationCommand, answer: NotificationAnswer) {
+    assert_eq!(started.order(command).await, answer);
+}
+
+/// Fails unless the list holds `ids` and the bus was told of the actions of `ran`.
+async fn holds_and_ran(started: &Started, ids: &[u32], ran: &[(u32, &str)]) {
+    assert_eq!(listed(started).await, ids);
+    let ran = ran.iter().map(|&(id, key)| (id, key.to_owned()));
+    assert_eq!(invoked(&started.session), ran.collect::<Vec<_>>());
+}
+
+/// The keys the bus was told of, with their numbers.
+fn invoked(session: &FakeSessionHandle) -> Vec<(u32, String)> {
+    let ran = |told| match told {
+        Told::Invoked(id, key) => Some((id, key)),
+        Told::Closed(_) | Told::Token(..) => None,
+    };
+    session.told().into_iter().filter_map(ran).collect()
+}
+
+async fn newest_is_run() {
+    let started = owning(Config::default()).await;
+    let older = started.arrive(offering(&["default"])).await;
+    let newer = started.arrive(offering(&["default"])).await;
+    let newest = run(ActionTarget::Newest);
+    answers(&started, newest, NotificationAnswer::Done).await;
+    holds_and_ran(&started, &[older], &[(newer, "default")]).await;
+    started.stop().await;
+}
+
+#[test]
+fn test_an_action_with_no_number_runs_the_default_of_the_newest_entry() {
+    block_on(newest_is_run());
+}
+
+async fn no_looking_back() {
+    let started = owning(Config::default()).await;
+    let older = started.arrive(offering(&["default"])).await;
+    let newer = started.arrive(offering(&["reply"])).await;
+    let newest = run(ActionTarget::Newest);
+    let refused = NotificationAnswer::NoDefaultAction(newer);
+    answers(&started, newest, refused).await;
+    holds_and_ran(&started, &[newer, older], &[]).await;
+    started.stop().await;
+}
+
+#[test]
+fn test_an_older_default_action_is_never_reached_with_no_number() {
+    block_on(no_looking_back());
+}
+
+/// Each thing that is not there, with its refusal; `id` offers `reply` alone.
+fn refused_orders(id: u32) -> [(NotificationCommand, NotificationAnswer); 5] {
+    let no_default = NotificationAnswer::NoDefaultAction(id);
+    [
+        (named(id, "open"), NotificationAnswer::NoAction(id)),
+        (named(id, "default"), NotificationAnswer::NoAction(id)),
+        (run(ActionTarget::Default(id)), no_default),
+        (named(9, "reply"), NotificationAnswer::Unknown(9)),
+        (
+            run(ActionTarget::Default(9)),
+            NotificationAnswer::Unknown(9),
+        ),
+    ]
+}
+
+async fn refusals() {
+    let started = owning(Config::default()).await;
+    let id = started.arrive(offering(&["reply"])).await;
+    for (command, answer) in refused_orders(id) {
+        answers(&started, command, answer).await;
+    }
+    holds_and_ran(&started, &[id], &[]).await;
+    started.stop().await;
+}
+
+#[test]
+fn test_what_the_entry_does_not_offer_is_refused_and_runs_nothing() {
+    block_on(refusals());
+}
+
+/// Runs `reply` of the entry `id` with a token.
+fn reply_with_token(id: u32) -> NotificationCommand {
+    let invocation = Invocation::new(id, "reply".to_owned());
+    let order = ActionOrder::new(ActionTarget::Named(invocation));
+    let order = order.with_token(ActivationToken::new("t0".to_owned()));
+    NotificationCommand::Invoke(order)
+}
+
+/// Fails unless the bus was told the token `t0` and then an action.
+fn token_came_first(session: &FakeSessionHandle) {
+    let told = session.told();
+    let in_order = matches!(&told[..], [Told::Token(_, token), Told::Invoked(..)] if token == "t0");
+    assert!(in_order, "{told:?}");
+}
+
+async fn resident_with_a_token() {
+    let started = owning(Config::default()).await;
+    let resident = offering(&["reply"]).with_residency(Residency::Resident);
+    let id = started.arrive(resident).await;
+    let command = reply_with_token(id);
+    answers(&started, command, NotificationAnswer::Done).await;
+    holds_and_ran(&started, &[id], &[(id, "reply")]).await;
+    token_came_first(&started.session);
+    started.stop().await;
+}
+
+#[test]
+fn test_a_resident_entry_stays_and_the_token_goes_first() {
+    block_on(resident_with_a_token());
+}
+
+async fn nothing_to_run() {
+    let started = owning(Config::default()).await;
+    let done = started.order(run(ActionTarget::Newest)).await;
+    assert_eq!(done, NotificationAnswer::Done);
+    assert_eq!(invoked(&started.session), []);
+    started.stop().await;
+}
+
+#[test]
+fn test_an_action_with_an_empty_list_is_done() {
+    block_on(nothing_to_run());
 }
 
 #[test]

@@ -5,8 +5,8 @@
 //! `{"ok":false,"error":{"code":"...","message":"..."}}`.
 pub use crate::error_reply::{ErrorCode, ErrorReply};
 use crate::instances::Answer;
-use cranky_events::state::notification_command::NotificationCommand;
-use cranky_events::state::notifications::DoNotDisturb;
+use cranky_events::state::notification_command::{ActionOrder, ActionTarget, NotificationCommand};
+use cranky_events::state::notifications::{DoNotDisturb, Invocation};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
@@ -101,7 +101,7 @@ impl ControlCommand {
             Self::Bar(BarVerb::Hide, _) => "bar.hide",
             Self::Bar(BarVerb::Show, _) => "bar.show",
             Self::Bar(BarVerb::Toggle, _) => "bar.toggle",
-            Self::Notifications(command) => notification_wire_name(*command),
+            Self::Notifications(command) => notification_wire_name(command),
         }
     }
 
@@ -139,8 +139,11 @@ impl ControlCommand {
     }
 }
 
+/// The wire name of the command that runs an action.
+const INVOKE: &str = "notifications.invoke";
+
 /// The wire name of a notification command.
-const fn notification_wire_name(command: NotificationCommand) -> &'static str {
+const fn notification_wire_name(command: &NotificationCommand) -> &'static str {
     match command {
         NotificationCommand::SetDnd(DoNotDisturb::Active) => "notifications.dnd_on",
         NotificationCommand::SetDnd(DoNotDisturb::Inactive) => "notifications.dnd_off",
@@ -149,6 +152,7 @@ const fn notification_wire_name(command: NotificationCommand) -> &'static str {
         NotificationCommand::Dismiss(_) => "notifications.dismiss",
         NotificationCommand::Clear => "notifications.clear",
         NotificationCommand::List => "notifications.list",
+        NotificationCommand::Invoke(_) => INVOKE,
     }
 }
 
@@ -164,7 +168,35 @@ fn notification_of(cmd: &str, id: Option<u32>) -> Option<NotificationCommand> {
         NotificationCommand::List,
     ]
     .into_iter()
-    .find(|command| notification_wire_name(*command) == cmd)
+    .find(|command| notification_wire_name(command) == cmd)
+}
+
+/// The order to run the action the arguments `id` and `key` name; a key alone names nothing.
+fn invoke_of(id: Option<u32>, key: Option<String>) -> Result<NotificationCommand, ErrorReply> {
+    let target = match (id, key) {
+        (None, None) => ActionTarget::Newest,
+        (Some(id), None) => ActionTarget::Default(id),
+        (Some(id), Some(key)) => ActionTarget::Named(Invocation::new(id, key)),
+        (None, Some(_)) => {
+            return Err(ErrorReply::new(
+                ErrorCode::BadRequest,
+                "a key needs the id of its notification",
+            ));
+        }
+    };
+    Ok(NotificationCommand::Invoke(ActionOrder::new(target)))
+}
+
+/// The arguments of `order`: the id and the key that were given.
+fn invoke_args(order: &ActionOrder) -> Value {
+    let mut args = serde_json::Map::new();
+    if let Some(id) = order.id() {
+        args.insert("id".to_owned(), json!(id));
+    }
+    if let Some(key) = order.key() {
+        args.insert("key".to_owned(), json!(key));
+    }
+    Value::Object(args)
 }
 
 /// A command received on the socket, with where the bar answers it.
@@ -226,6 +258,7 @@ struct RawArgs {
     #[serde(default)]
     monitors: Vec<String>,
     id: Option<u32>,
+    key: Option<String>,
 }
 
 /// The request line for `command`, newline included.
@@ -243,6 +276,7 @@ pub(crate) fn request_value(command: &ControlCommand) -> Value {
         ControlCommand::Notifications(NotificationCommand::Dismiss(Some(id))) => {
             json!({ "id": id })
         }
+        ControlCommand::Notifications(NotificationCommand::Invoke(order)) => invoke_args(order),
         _ => command
             .name()
             .map_or_else(|| json!({}), |name| json!({ "name": name })),
@@ -293,6 +327,10 @@ pub(crate) fn parse_line(line: &[u8]) -> Result<Value, ErrorReply> {
 pub(crate) fn command_of(value: Value) -> Result<ControlCommand, ErrorReply> {
     let request = RawRequest::deserialize(value)
         .map_err(|error| ErrorReply::new(ErrorCode::BadRequest, format!("bad request: {error}")))?;
+    if request.cmd == INVOKE {
+        let invoke = invoke_of(request.args.id, request.args.key)?;
+        return Ok(ControlCommand::Notifications(invoke));
+    }
     let selector = BarSelector::new(request.args.names, request.args.monitors);
     let notification = notification_of(&request.cmd, request.args.id);
     let command = notification.map(ControlCommand::Notifications);
@@ -611,6 +649,30 @@ mod wire_tests {
         }
         let bad = br#"{"v":1,"cmd":"notifications.dismiss","args":{"id":-1}}"#;
         assert_eq!(decode_request(bad).unwrap_err().code(), "bad_request");
+    }
+
+    #[test]
+    fn test_an_action_to_run_round_trips_with_what_was_given() {
+        let targets = [
+            ActionTarget::Newest,
+            ActionTarget::Default(7),
+            ActionTarget::Named(Invocation::new(7, "zebrakey".to_owned())),
+        ];
+        for target in targets {
+            let order = ActionOrder::new(target);
+            let command = ControlCommand::Notifications(NotificationCommand::Invoke(order));
+            let line = encode_request(&command);
+            assert!(!format!("{command:?}").contains("zebrakey"));
+            assert_eq!(decode_request(line.trim_end().as_bytes()), Ok(command));
+        }
+    }
+
+    #[test]
+    fn test_a_key_with_no_id_is_a_bad_request_that_does_not_name_it() {
+        let line = br#"{"v":1,"cmd":"notifications.invoke","args":{"key":"zebrakey"}}"#;
+        let refused = decode_request(line).unwrap_err();
+        assert_eq!(refused.code(), "bad_request");
+        assert!(!refused.message().contains("zebrakey"), "{refused:?}");
     }
 
     #[test]

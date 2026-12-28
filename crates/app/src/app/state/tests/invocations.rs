@@ -2,11 +2,18 @@
 
 use std::time::{Duration, Instant};
 
+use tokio::sync::oneshot;
+
 use super::fakes::{RecordingDisplay, RecordingSni, Tokens};
 use super::fixtures::{TestApp, app_over, drain};
 use crate::app::test_fakes::FakeRegistry;
 use cranky_config::domain::Config;
+use cranky_control::domain::{ControlCommand, ControlRequest, Reply};
+use cranky_control::instances::Answer;
 use cranky_events::signals::RequestLoan;
+use cranky_events::state::notification_command::{
+    ActionOrder, ActionTarget, NotificationAnswer, NotificationCommand, NotificationOrder,
+};
 use cranky_events::state::notifications::{ActivationToken, Invocation, NotificationRequest};
 use cranky_render::vdom::domain::UiCommand;
 use cranky_test_utils::block_on;
@@ -104,5 +111,50 @@ fn test_a_dismissal_with_nothing_waiting_asks_for_no_token() {
         assert_eq!(next(&mut loan).await, NotificationRequest::Dismiss(3));
         assert!(asked.elapsed() < Duration::from_millis(150));
         assert_eq!(drain(&calls), Vec::<String>::new());
+    });
+}
+
+fn run_newest() -> ActionOrder {
+    ActionOrder::new(ActionTarget::Newest)
+}
+
+/// Sends the app the command line's action and answers the order it makes as done.
+async fn commanded(display: &mut RecordingDisplay) -> (NotificationCommand, Reply) {
+    let (mut app, hub) = app_over(Config::default(), FakeRegistry::default());
+    let mut orders: RequestLoan<NotificationOrder> = hub.notification_orders().borrow().await;
+    let (reply_tx, reply_rx) = oneshot::channel();
+    let command = ControlCommand::Notifications(NotificationCommand::Invoke(run_newest()));
+    app.handle_control_request(ControlRequest::new(command, reply_tx), display);
+    let order = tokio::time::timeout(Duration::from_secs(5), orders.recv()).await;
+    drop(orders);
+    let (command, answer) = order.unwrap().unwrap().into_parts();
+    answer.send(NotificationAnswer::Done).unwrap();
+    (command, reply_rx.await.unwrap())
+}
+
+#[test]
+fn test_a_commanded_action_is_ordered_with_a_token_and_answered() {
+    block_on(async {
+        let mut display = RecordingDisplay::with_tokens(Tokens::Issued("t0"));
+
+        let (command, reply) = commanded(&mut display).await;
+
+        let order = run_newest().with_token(ActivationToken::new("t0".into()));
+        assert_eq!(command, NotificationCommand::Invoke(order));
+        assert_eq!(reply, Ok(Answer::Done));
+    });
+}
+
+#[test]
+fn test_a_commanded_action_with_no_token_in_time_is_ordered_without_one() {
+    block_on(async {
+        let mut display = RecordingDisplay::with_tokens(Tokens::Silent(Vec::new()));
+        let asked = Instant::now();
+
+        let (command, reply) = commanded(&mut display).await;
+
+        assert!(asked.elapsed() >= Duration::from_millis(200));
+        assert_eq!(command, NotificationCommand::Invoke(run_newest()));
+        assert_eq!(reply, Ok(Answer::Done));
     });
 }

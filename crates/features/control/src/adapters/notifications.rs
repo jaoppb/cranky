@@ -20,6 +20,16 @@ const ANSWER_TIMEOUT: Duration = if cfg!(test) {
 pub(super) async fn ask(hub: &SignalHub, command: NotificationCommand) -> Reply {
     let (answer_tx, answer_rx) = oneshot::channel();
     hub.order_notifications(NotificationOrder::new(command, answer_tx));
+    answered(hub, answer_rx).await
+}
+
+/// The reply to an order given to the service of `hub`, waited for on `answer_rx` for only so
+/// long; a dropped order says why no service took it.
+///
+/// # Errors
+///
+/// The refusal to send the client: the service did not do it, or did not answer.
+pub async fn answered(hub: &SignalHub, answer_rx: oneshot::Receiver<NotificationAnswer>) -> Reply {
     match tokio::time::timeout(ANSWER_TIMEOUT, answer_rx).await {
         Ok(Ok(answer)) => reply_of(answer),
         Ok(Err(_dropped)) => Err(unavailable(nothing_runs(hub))),
@@ -47,6 +57,11 @@ fn unavailable(reason: impl std::fmt::Display) -> ErrorReply {
     )
 }
 
+/// The refusal of an action the entry does not have, which never names the key.
+fn no_action(message: impl std::fmt::Display) -> ErrorReply {
+    ErrorReply::new(ErrorCode::UnknownAction, message.to_string())
+}
+
 /// The reply that says what the service answered.
 fn reply_of(answer: NotificationAnswer) -> Reply {
     match answer {
@@ -57,6 +72,12 @@ fn reply_of(answer: NotificationAnswer) -> Reply {
             ErrorCode::UnknownNotification,
             format!("no open notification has the id {id}"),
         )),
+        NotificationAnswer::NoAction(id) => Err(no_action(format_args!(
+            "notification {id} has no such action"
+        ))),
+        NotificationAnswer::NoDefaultAction(id) => Err(no_action(format_args!(
+            "notification {id} has no default action"
+        ))),
         NotificationAnswer::Unavailable(Absence::HeldBy(owner)) => {
             Err(unavailable(format_args!("{owner} receives them")))
         }
@@ -120,6 +141,22 @@ mod tests {
                 message.contains(":1.9 (pid 7, dunst) receives them"),
                 "{message}"
             );
+        });
+    }
+
+    /// Fails unless `answer` is refused as an unknown action saying `said`.
+    async fn refused_as(answer: NotificationAnswer, said: &str) {
+        let (code, message) = refusal(told(Some(answer)).await);
+        assert_eq!((code.as_str(), message.as_str()), ("unknown_action", said));
+    }
+
+    #[test]
+    fn test_an_action_the_entry_lacks_is_refused_by_what_was_asked() {
+        block_on(async {
+            let lacking = NotificationAnswer::NoAction(7);
+            refused_as(lacking, "notification 7 has no such action").await;
+            let lacking = NotificationAnswer::NoDefaultAction(7);
+            refused_as(lacking, "notification 7 has no default action").await;
         });
     }
 
