@@ -630,6 +630,20 @@ fn test_the_popup_follows_a_cycle_lua_and_rhai() {
     }
 }
 
+/// An open popup moves with the active player while its monitor has picked none.
+#[test]
+fn test_the_popup_follows_the_active_player_lua_and_rhai() {
+    let top = top_bar();
+    for engine in ["lua", "rhai"] {
+        let hub = hub_with_players(&["a", "b"], Some("a"));
+        let mut module = mpris_over(engine, &top, &hub);
+        click_function(module.as_mut(), "toggle_popup", "DP-1");
+        player_after_refresh(module.as_mut(), &top, (&["a", "b"], Some("b")));
+        let open = popup_player(module.as_ref(), &top, "DP-1");
+        assert_eq!(open.as_deref(), Some("org.b"), "{engine}");
+    }
+}
+
 /// Dismissing the popup closes it on that monitor only.
 #[test]
 fn test_dismissing_the_popup_closes_it_on_that_monitor_lua_and_rhai() {
