@@ -171,6 +171,11 @@ impl PlayerState {
     pub const fn set_status(&mut self, status: PlaybackStatus) {
         self.status = status;
     }
+    /// What the player is doing.
+    #[must_use]
+    pub const fn status(&self) -> &PlaybackStatus {
+        &self.status
+    }
     /// Records the title of the track the player is on.
     pub fn set_track_name(&mut self, track_name: Option<TrackName>) {
         self.track_name = track_name;

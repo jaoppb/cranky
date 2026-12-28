@@ -16,6 +16,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+cranky-config = { path = "../../shared/config" }
 cranky-dbus = { path = "../../shared/dbus" }
 cranky-events = { path = "../../shared/events" }
 cranky-primitives = { path = "../../shared/primitives" }
@@ -27,5 +28,5 @@ async-trait.workspace = true
 tokio-stream.workspace = true
 
 [dev-dependencies]
-cranky-config = { path = "../../shared/config" }
+toml.workspace = true
 cranky-test-utils = { path = "../../shared/test-utils" }

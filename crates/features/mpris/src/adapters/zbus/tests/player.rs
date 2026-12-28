@@ -8,6 +8,8 @@ use super::fake_bus::{
     FakeBus, let_tasks_run, metadata, mpris_name, player_read, player_watch, props, reaches, text,
 };
 use crate::adapters::zbus::player::add_player;
+use crate::adapters::zbus::publisher::Publisher;
+use cranky_config::domain::Config;
 use cranky_dbus::domain::{Destination, Interface, PropertiesMap};
 use cranky_dbus::ports::DbusConnectionPort;
 use cranky_events::state::mpris::{MprisState, PlaybackStatus, PlayerName, PlayerState, TrackName};
@@ -41,8 +43,10 @@ async fn added(bus: FakeBus, names: &[&str]) -> Added {
     let bus = Arc::new(bus);
     let conn: Arc<dyn DbusConnectionPort> = bus.clone();
     let (tx, rx) = watch::channel(MprisState::default());
+    let (_config_tx, config) = watch::channel(Config::default());
+    let publisher = Publisher::new(tx.clone(), config);
     for name in names {
-        add_player(&conn, &tx, Destination::new(*name)).await;
+        add_player(&conn, &publisher, Destination::new(*name)).await;
     }
     let_tasks_run().await;
     Added { bus, tx, rx }
@@ -82,7 +86,7 @@ fn test_add_player_reads_the_player_interface_and_publishes_it_as_active() {
 }
 
 #[test]
-fn test_a_second_player_does_not_take_over_the_active_one() {
+fn test_an_equal_second_player_does_not_take_over_the_active_one() {
     cranky_test_utils::block_on(async {
         let mut bus = FakeBus::default();
         let _vlc = bus.with_player(&mpris_name("vlc"), playing("Song"));

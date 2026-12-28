@@ -4,10 +4,10 @@ use std::sync::Arc;
 
 use tokio::sync::mpsc;
 
-use super::fake_bus::{FakeBus, mpris_name, player_read, props, reaches, text};
+use super::fake_bus::{Change, FakeBus, mpris_name, player_read, props, reaches, text};
 use crate::adapters::zbus::ZbusMprisAdapter;
 use cranky_config::domain::Config;
-use cranky_dbus::domain::{BusType, Destination, NameOwnerChanged};
+use cranky_dbus::domain::{BusType, Destination, Interface, NameOwnerChanged, PropertiesMap};
 use cranky_dbus::ports::{DbusConnectionError, DbusConnectionPort};
 use cranky_events::signals::SignalHub;
 use cranky_events::state::mpris::{MprisState, PlayerName};
@@ -149,15 +149,73 @@ fn test_a_gone_inactive_player_keeps_the_active_one() {
     cranky_test_utils::block_on(async {
         let (bus, events) = bus_listing(&[&mpris_name("vlc"), &mpris_name("mpv")]);
         let (_bus, hub, _result) = started(bus).await;
-        let elsewhere = Some(PlayerName::new("elsewhere"));
-        hub.mpris_tx()
-            .send_modify(|state| state.set_active_player(elsewhere.clone()));
         let mut rx = hub.mpris_rx();
 
         events.send(event(&mpris_name("mpv"), "gone")).unwrap();
 
         assert!(reaches(&mut rx, |state| state.players().len() == 1).await);
-        assert_eq!(summary(&rx.borrow()), expect(&["vlc"], Some("elsewhere")));
+        assert_eq!(summary(&rx.borrow()), expect(&["vlc"], Some("vlc")));
+    });
+}
+
+/// `vlc` paused and `mpv` playing on a bus, both loaded, with the senders of their changes and
+/// of the names.
+fn paused_and_playing() -> (
+    FakeBus,
+    mpsc::UnboundedSender<Change>,
+    mpsc::UnboundedSender<Change>,
+) {
+    let mut bus = FakeBus {
+        names: Some(vec![
+            Destination::new(mpris_name("vlc")),
+            Destination::new(mpris_name("mpv")),
+        ]),
+        ..FakeBus::default()
+    };
+    let vlc = bus.with_player(&mpris_name("vlc"), status("Paused"));
+    let mpv = bus.with_player(&mpris_name("mpv"), status("Playing"));
+    let _names = bus.with_name_changes();
+    (bus, vlc, mpv)
+}
+
+fn status(status: &str) -> PropertiesMap {
+    props(vec![("PlaybackStatus", text(status))])
+}
+
+fn active_is(name: &str) -> impl Fn(&MprisState) -> bool + Sync {
+    let name = PlayerName::new(name);
+    move |state| state.active_player() == Some(&name)
+}
+
+#[test]
+fn test_the_playing_player_is_active_and_a_change_of_status_moves_it() {
+    cranky_test_utils::block_on(async {
+        let (bus, vlc, mpv) = paused_and_playing();
+        let (_bus, hub, _result) = started(bus).await;
+        let mut rx = hub.mpris_rx();
+        assert!(reaches(&mut rx, active_is("mpv")).await);
+
+        let player = Interface::new("org.mpris.MediaPlayer2.Player");
+        vlc.send((player.clone(), status("Playing"))).unwrap();
+        mpv.send((player, status("Paused"))).unwrap();
+
+        assert!(reaches(&mut rx, active_is("vlc")).await);
+    });
+}
+
+#[test]
+fn test_a_reloaded_mpris_table_chooses_again_without_a_change_of_the_players() {
+    cranky_test_utils::block_on(async {
+        let (bus, _vlc, _mpv) = paused_and_playing();
+        let (_bus, hub, _result) = started(bus).await;
+        let mut rx = hub.mpris_rx();
+        assert!(reaches(&mut rx, active_is("mpv")).await);
+
+        let table = "preferred = [\"vlc\"]\npreferred_mode = \"always\"";
+        let config = Config::default().with_mpris(toml::from_str(table).unwrap());
+        hub.config_tx().send(config).unwrap();
+
+        assert!(reaches(&mut rx, active_is("vlc")).await);
     });
 }
 

@@ -1,6 +1,7 @@
 //! The whole parsed configuration, as published on the hub's config channel.
 use super::bars::BarsConfig;
 use super::module::ModulesConfig;
+use super::mpris::MprisConfig;
 use super::notifications::NotificationsConfig;
 use super::resolution::ResolutionConfig;
 use super::stats::StatsConfig;
@@ -22,6 +23,7 @@ pub struct Config {
     stats: StatsConfig,
     wording: Wording,
     notifications: NotificationsConfig,
+    mpris: MprisConfig,
 }
 
 impl Config {
@@ -93,6 +95,19 @@ impl Config {
     pub const fn with_notifications(mut self, notifications: NotificationsConfig) -> Self {
         self.notifications = notifications;
         self
+    }
+
+    /// This configuration with its `[mpris]` table replaced.
+    #[must_use]
+    pub fn with_mpris(mut self, mpris: MprisConfig) -> Self {
+        self.mpris = mpris;
+        self
+    }
+
+    /// Which media player is the active one, from the `[mpris]` table.
+    #[must_use]
+    pub const fn mpris(&self) -> &MprisConfig {
+        &self.mpris
     }
 
     /// Whether notifications are received and for how long they show, from the
