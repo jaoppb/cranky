@@ -11,7 +11,10 @@ use cranky_events::state::notifications::{
 };
 use cranky_module_runtime::ports::AnyModulePort;
 use cranky_primitives::{BarName, DynamicValue, ModuleOptions, MonitorId};
+use cranky_render::vdom::adapters::differ::DefaultVdomDiffAdapter;
 use cranky_render::vdom::domain::{UiAction, VNode};
+use cranky_render::vdom::ports::VdomDiffPort;
+use cranky_test_utils::capture_logs;
 use std::collections::HashMap;
 
 const ENGINES: [&str; 2] = ["lua", "rhai"];
@@ -175,6 +178,37 @@ fn test_fifty_entries_show_the_limit_and_count_the_rest() {
             let closes = drawn.iter().filter(|text| *text == CLOSE).count();
             assert_eq!(closes, shown, "{engine}");
             assert_eq!(drawn.last().map(String::as_str), Some(more), "{engine}");
+        }
+    }
+}
+
+/// What the differ logs when `old` is redrawn as `new`.
+fn redraw_logs(old: &VNode, new: &VNode) -> String {
+    capture_logs(|| {
+        DefaultVdomDiffAdapter::new().diff(Some(old), new);
+    })
+}
+
+#[test]
+fn test_a_redraw_over_the_limit_logs_no_warning() {
+    for engine in ENGINES {
+        let mut list = module(engine, &[("limit", DynamicValue::Number(2.0))]);
+        let old = show(list.as_mut(), available((1..=3).map(item).collect()));
+        let new = show(list.as_mut(), available((1..=4).map(item).collect()));
+        let logs = redraw_logs(&old, &new);
+        assert!(!logs.contains("WARN"), "{engine}: {logs}");
+    }
+}
+
+#[test]
+fn test_emptying_and_filling_the_list_logs_no_warning() {
+    for engine in ENGINES {
+        let mut list = module(engine, &[]);
+        let full = show(list.as_mut(), available((1..=2).map(item).collect()));
+        let empty = show(list.as_mut(), available(Vec::new()));
+        for (old, new) in [(&full, &empty), (&empty, &full)] {
+            let logs = redraw_logs(old, new);
+            assert!(!logs.contains("WARN"), "{engine}: {logs}");
         }
     }
 }

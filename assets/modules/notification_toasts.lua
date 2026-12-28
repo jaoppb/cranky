@@ -157,6 +157,7 @@ function render(monitor)
 	if waiting > 0 then
 		children[#children + 1] = ui.flex({
 			class = "more",
+			key = "more",
 			children = { ui.text("+" .. waiting .. " more") },
 		})
 	end

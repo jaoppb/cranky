@@ -12,7 +12,10 @@ use cranky_events::state::notifications::{
 use cranky_events::state::workspaces::{Monitor, MonitorName, WorkspaceId};
 use cranky_module_runtime::ports::AnyModulePort;
 use cranky_primitives::{BarName, DynamicValue, ModuleOptions, MonitorId, Scale};
+use cranky_render::vdom::adapters::differ::DefaultVdomDiffAdapter;
 use cranky_render::vdom::domain::{BarCommand, BarMonitors, BarVerb, UiAction, VNode};
+use cranky_render::vdom::ports::VdomDiffPort;
+use cranky_test_utils::capture_logs;
 use std::collections::{BTreeMap, HashMap};
 
 const ENGINES: [&str; 2] = ["lua", "rhai"];
@@ -163,6 +166,19 @@ fn test_the_stack_holds_five_and_says_how_many_wait() {
             texts(&tree(toasts.as_ref())).contains(&"+2 more".to_string()),
             "{engine}"
         );
+    }
+}
+
+#[test]
+fn test_a_redraw_over_the_limit_logs_no_warning() {
+    for engine in ENGINES {
+        let mut toasts = module(engine, &[]);
+        Given::items((1..=7).map(normal).collect()).refresh(toasts.as_mut());
+        let (old, new) = (tree(toasts.as_ref()), tree(toasts.as_ref()));
+        let logs = capture_logs(|| {
+            DefaultVdomDiffAdapter::new().diff(Some(&old), &new);
+        });
+        assert!(!logs.contains("WARN"), "{engine}: {logs}");
     }
 }
 

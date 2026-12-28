@@ -140,7 +140,7 @@ fn render(monitor) {
         children.push(toast(ui, sys, item, when::label(sys, settings.rules, item.time, now)));
     }
     if waiting > 0 {
-        children.push(ui.flex(#{ class: "more", children: [ui.text("+" + waiting + " more")] }));
+        children.push(ui.flex(#{ class: "more", key: "more", children: [ui.text("+" + waiting + " more")] }));
     }
     ui.flex(#{ class: "root", children: children })
 }
