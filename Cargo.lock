@@ -673,6 +673,7 @@ dependencies = [
  "cranky-primitives",
  "cranky-render",
  "cranky-scripting",
+ "cranky-store",
  "cranky-systray",
  "cranky-test-utils",
  "cranky-time",
@@ -1005,6 +1006,19 @@ dependencies = [
  "mlua",
  "rhai",
  "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "cranky-store"
+version = "0.24.0"
+dependencies = [
+ "cranky-env",
+ "cranky-fs",
+ "cranky-test-utils",
  "serde_json",
  "thiserror 2.0.21",
  "tokio",

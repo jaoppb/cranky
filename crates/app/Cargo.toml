@@ -48,6 +48,7 @@ zbus.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 cranky-fs = { path = "../shared/fs" }
+cranky-store = { path = "../shared/store" }
 cranky-time = { path = "../shared/time" }
 notify.workspace = true
 tracing.workspace = true

@@ -10,6 +10,7 @@ Everything an instance writes goes to `$XDG_STATE_HOME/cranky/<instance>/` (`~/.
 | --- | --- | --- |
 | `cranky.log.<date>` | The log, one file per day. | The newest 30. |
 | `stats-<YYYY-MM-DD>.jsonl` | The recorded stats, only with `[stats] record = true`. See [Recording the stats over days](#recording-the-stats-over-days). | The newest 30. |
+| `data/<owner>.json` | What an owner saved to be read after a restart, one file each, in plain text (mode `0600`). `<owner>.json.bad` is a file that could not be read, kept aside. | Until cleared or deleted by you. |
 | `crash-<unix seconds>-<pid>-<counter>.txt` | A crash report. See [Reporting a bug](#reporting-a-bug). | The newest 10, trimmed at startup. |
 
 Only files named exactly like these are ever deleted. The log used to live in `$XDG_CACHE_HOME/cranky` (`~/.cache/cranky`); those old files are not touched, and you can delete them.

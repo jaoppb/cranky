@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 default-members = ["crates/app"]
-members = ["crates/app", "crates/shared/test-utils", "crates/shared/time", "crates/shared/unsafe", "crates/shared/env", "crates/shared/fs", "crates/shared/primitives", "crates/shared/embedded", "crates/shared/assets", "crates/shared/images", "crates/shared/dbus", "crates/shared/config", "crates/shared/canvas", "crates/shared/events", "crates/features/render", "crates/features/control", "crates/features/metrics", "crates/features/mpris", "crates/features/audio", "crates/features/battery", "crates/features/brightness", "crates/features/notifications", "crates/features/systray", "crates/features/workspaces", "crates/features/module_runtime", "crates/adapters/scripting", "crates/adapters/wayland"]
+members = ["crates/app", "crates/shared/test-utils", "crates/shared/time", "crates/shared/unsafe", "crates/shared/env", "crates/shared/fs", "crates/shared/store", "crates/shared/primitives", "crates/shared/embedded", "crates/shared/assets", "crates/shared/images", "crates/shared/dbus", "crates/shared/config", "crates/shared/canvas", "crates/shared/events", "crates/features/render", "crates/features/control", "crates/features/metrics", "crates/features/mpris", "crates/features/audio", "crates/features/battery", "crates/features/brightness", "crates/features/notifications", "crates/features/systray", "crates/features/workspaces", "crates/features/module_runtime", "crates/adapters/scripting", "crates/adapters/wayland"]
 
 [workspace.package]
 version = "0.24.0"
@@ -58,7 +58,8 @@ cosmic-text = "0.19"
 # System Integration
 zbus = { version = "6.9", features = ["tokio"] }
 sysinfo = "0.40"
-serde_json = "1.0"
+# float_roundtrip: a float cranky-store saved reads back exactly after a restart (#777).
+serde_json = { version = "1.0", features = ["float_roundtrip"] }
 notify = "8.2"
 # DDC/CI over /dev/i2c-* for the brightness of external monitors (#345).
 ddc = "0.2"

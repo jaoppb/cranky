@@ -33,6 +33,7 @@ use cranky_module_runtime::ports::LayoutEvent;
 use cranky_render::layout_engine::domain::DisplayCommand;
 use cranky_render::styling::domain::StylingError;
 use cranky_render::vdom::domain::UiCommand;
+use cranky_store::adapters::FileStore;
 use cranky_wayland::adapters::wayland::WaylandAdapter;
 pub use error::BootError;
 use secondary::init_secondary_adapters;
@@ -198,12 +199,17 @@ fn run_until_stopped(cli: &Cli, stop: oneshot::Receiver<StopSignal>) -> BootFutu
 
         info!("Starting Cranky bar (Hexagonal + Reactive)...");
 
+        // Held outside `boot`, which a signal drops, so what is pending is still written.
+        // Nothing opens an owner yet: the script engines and the notification service will.
+        let store = Arc::new(FileStore::new(&app_env.state_dir()));
+
         // What fails from here on is logged, so `cranky.log` keeps it when stderr goes nowhere.
         // The recorder is a task of its own that `boot` puts here, because a signal drops `boot`
         // and the app with it, and the last interval of the stats is still to be written.
         let mut recorder = None;
         let outcome = until_stopped(boot(&app_env, &mut recorder), stop).await;
         finish_recorder(recorder).await;
+        store.stop();
         shutdown_point(&outcome, guard);
         outcome
     })
