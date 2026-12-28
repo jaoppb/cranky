@@ -16,7 +16,7 @@ use cranky_render::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode, 
 use cranky_render::layout_engine::ports::LayoutEnginePort;
 use cranky_render::vdom::domain::styling_bridge::StylePass;
 use cranky_render::vdom::domain::{
-    VNode, has_image_sources, resolve_image_sources, substitute_failed_modules,
+    VNode, image_sources, resolve_image_sources, substitute_failed_modules,
 };
 
 /// Records what this layout reports to its embedder and returns the change,
@@ -81,16 +81,23 @@ fn record_layout_inputs<F: CanvasFactory, E: LayoutEnginePort>(
 }
 
 /// `vdom` with its `ui.image` sources replaced by the pixels the store has now, recording what
-/// the store answered for the monitor; `None` when the tree names no source.
+/// the store answered for the monitor and holding the sources; `None` when the tree names none.
 fn resolve_images<F: CanvasFactory, E: LayoutEnginePort>(
     pipeline: &mut RenderPipeline,
     vdom: &VNode,
     ctx: &LayoutContext<'_, F, E>,
 ) -> Option<VNode> {
-    if !has_image_sources(vdom) {
+    let sources = image_sources(vdom);
+    if sources.is_empty() {
         pipeline.image_uses_mut().remove(ctx.monitor_id);
+        pipeline.image_holds_mut().remove(ctx.monitor_id);
         return None;
     }
+    // Held before any is looked up, so loading one of them cannot evict another.
+    let hold = ctx.images.hold(sources);
+    pipeline
+        .image_holds_mut()
+        .insert(ctx.monitor_id.clone(), hold);
     let (resolved, uses) = resolve_image_sources(vdom, ctx.images);
     pipeline
         .image_uses_mut()

@@ -12,6 +12,7 @@ use crate::domain::stats::{ModuleStats, PassEnd, PassTimings, Segment, Stage};
 use crate::ports::AnyModulePort;
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_images::domain::picture::Status;
+use cranky_images::ports::SourceHold;
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::{ChildSizesMap, MonitorId};
@@ -34,6 +35,8 @@ pub struct RenderPipeline {
     last_interactions: HashMap<MonitorId, Option<InteractionContext>>,
     /// The sources of the last tree laid out on each monitor and what the store had for them.
     image_uses: HashMap<MonitorId, ImageUses>,
+    /// Keeps the sources of the last tree of each monitor in the store.
+    image_holds: HashMap<MonitorId, SourceHold>,
     /// Last `(StyledNode, RenderNode)` per floating kind — lets
     /// `layout_floating` skip re-laying-out unchanged floating content.
     popup_content_cache: FloatingCache,
@@ -145,6 +148,10 @@ impl RenderPipeline {
         &mut self.image_uses
     }
 
+    pub(crate) const fn image_holds_mut(&mut self) -> &mut HashMap<MonitorId, SourceHold> {
+        &mut self.image_holds
+    }
+
     /// Whether a picture the last layout of any monitor asked for is still loading.
     #[must_use]
     pub(crate) fn waits_for_images(&self) -> bool {
@@ -175,6 +182,7 @@ impl RenderPipeline {
         self.last_child_sizes.retain(|id, _| live.contains(id));
         self.last_interactions.retain(|id, _| live.contains(id));
         self.image_uses.retain(|id, _| live.contains(id));
+        self.image_holds.retain(|id, _| live.contains(id));
         self.popup_content_cache.retain(|id, _| live.contains(id));
         self.panel_content_cache.retain(|id, _| live.contains(id));
         self.tooltip_content_cache.retain(|id, _| live.contains(id));

@@ -1,17 +1,12 @@
 //! The cache of decoded pictures and its limits.
 
+use super::limits::ImageLimits;
 use super::picture::{Lookup, Picture, Status};
 use super::source::ImageSrc;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// The largest source, in bytes, that is read: 16 MiB.
-pub const MAX_SOURCE_BYTES: u64 = 16 * 1024 * 1024;
-/// The longest side, in pixels, a decoded picture keeps.
-pub const MAX_SIDE: u32 = 512;
-/// How many sources the cache keeps.
-pub(crate) const CAPACITY: usize = 32;
 /// How long a failed source is left alone before it is tried again.
 pub(crate) const RETRY_AFTER: Duration = Duration::from_secs(60);
 
@@ -29,14 +24,82 @@ struct Entry {
 }
 
 /// The most recently used sources and what became of them; it keeps no clock, every method that
-/// needs the time takes it.
+/// needs the time takes it. A source that is held is never evicted, however many there are.
 #[derive(Debug, Default)]
 pub(crate) struct Cache {
     entries: HashMap<ImageSrc, Entry>,
     counter: u64,
+    limits: ImageLimits,
+    /// Changes each time the limits do, so a load started under others is told apart.
+    generation: u64,
+    /// How many holds each source has.
+    holds: HashMap<ImageSrc, usize>,
+    overflow: Overflow,
+}
+
+/// Whether more sources are held than the cache is meant to keep.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum Overflow {
+    #[default]
+    Within,
+    Over,
 }
 
 impl Cache {
+    /// Takes `limits` as the ones in force, dropping every source loaded under others.
+    pub(crate) fn follow(&mut self, limits: ImageLimits) {
+        if limits == self.limits {
+            return;
+        }
+        self.limits = limits;
+        self.generation = self.generation.wrapping_add(1);
+        self.entries.clear();
+    }
+
+    /// The limits in force and the generation a load started now belongs to.
+    pub(crate) const fn limits(&self) -> (ImageLimits, u64) {
+        (self.limits, self.generation)
+    }
+
+    /// Keeps every source of `sources` until [`Cache::release`] is given them; `true` when this
+    /// is what took the held sources past the number the cache keeps.
+    pub(crate) fn hold(&mut self, sources: &[ImageSrc]) -> bool {
+        for src in sources {
+            let count = self.holds.entry(src.clone()).or_default();
+            *count = count.saturating_add(1);
+        }
+        let now = self.overflow_now();
+        let before = std::mem::replace(&mut self.overflow, now);
+        before == Overflow::Within && self.overflow == Overflow::Over
+    }
+
+    /// Lets go of one hold of every source of `sources`.
+    pub(crate) fn release(&mut self, sources: &[ImageSrc]) {
+        for src in sources {
+            self.release_one(src);
+        }
+        self.overflow = self.overflow_now();
+        self.trim();
+    }
+
+    fn release_one(&mut self, src: &ImageSrc) {
+        let Some(count) = self.holds.get_mut(src) else {
+            return;
+        };
+        *count = count.saturating_sub(1);
+        if *count == 0 {
+            self.holds.remove(src);
+        }
+    }
+
+    fn overflow_now(&self) -> Overflow {
+        if self.holds.len() > self.limits.cache_entries() {
+            Overflow::Over
+        } else {
+            Overflow::Within
+        }
+    }
+
     /// What the cache has for `src` at `now`, changing nothing.
     pub(crate) fn status(&self, src: &ImageSrc, now: Instant) -> Status {
         match self.entries.get(src).map(|entry| &entry.state) {
@@ -93,7 +156,11 @@ impl Cache {
     fn insert(&mut self, src: &ImageSrc, state: State) {
         let used = self.next_use();
         self.entries.insert(src.clone(), Entry { state, used });
-        while self.entries.len() > CAPACITY && self.evict_oldest() {}
+        self.trim();
+    }
+
+    fn trim(&mut self) {
+        while self.entries.len() > self.limits.cache_entries() && self.evict_oldest() {}
     }
 
     const fn next_use(&mut self) -> u64 {
@@ -101,12 +168,14 @@ impl Cache {
         self.counter
     }
 
-    /// Drops the least recently used source that is not loading; whether there was one.
+    /// Drops the least recently used source that is neither loading nor held; whether there was one.
     fn evict_oldest(&mut self) -> bool {
         let oldest = self
             .entries
             .iter()
-            .filter(|(_, entry)| !matches!(entry.state, State::Pending))
+            .filter(|(src, entry)| {
+                !matches!(entry.state, State::Pending) && !self.holds.contains_key(*src)
+            })
             .min_by_key(|(_, entry)| entry.used)
             .map(|(src, _)| src.clone());
         oldest.is_some_and(|src| self.entries.remove(&src).is_some())
@@ -124,6 +193,65 @@ mod tests {
 
     fn src(name: &str) -> ImageSrc {
         ImageSrc::new(format!("/{name}.png"))
+    }
+
+    fn capacity() -> usize {
+        ImageLimits::default().cache_entries()
+    }
+
+    fn all_ready(cache: &mut Cache, names: &[&str]) {
+        for name in names {
+            ready(cache, name);
+        }
+    }
+
+    fn fill(cache: &mut Cache, count: usize) {
+        for index in 0..count {
+            ready(cache, &index.to_string());
+        }
+    }
+
+    #[test]
+    fn a_held_source_is_never_evicted_and_is_again_once_released() {
+        let mut cache = Cache::default();
+        cache.follow(ImageLimits::new(512, 1, 2));
+        let now = Instant::now();
+        let held = [src("a"), src("b"), src("c")];
+        assert!(cache.hold(&held), "the third source is one too many");
+        assert!(!cache.hold(&held), "it is said once");
+        all_ready(&mut cache, &["a", "b", "c", "d"]);
+        assert_eq!(cache.len(), 3);
+        assert_eq!(cache.status(&src("d"), now), Status::Absent);
+
+        cache.release(&held);
+        assert_eq!(cache.len(), 3, "one hold is left");
+        cache.release(&held);
+        assert_eq!(cache.len(), 2);
+        assert_eq!(cache.status(&src("a"), now), Status::Absent);
+    }
+
+    #[test]
+    fn other_limits_drop_every_source_and_start_a_generation() {
+        let mut cache = Cache::default();
+        let now = Instant::now();
+        ready(&mut cache, "a");
+        cache.follow(ImageLimits::default());
+        assert_eq!(cache.status(&src("a"), now), Status::Ready);
+        let (_, before) = cache.limits();
+
+        cache.follow(ImageLimits::new(1024, 1, 8));
+
+        assert_eq!(cache.status(&src("a"), now), Status::Absent);
+        assert_eq!(cache.limits().0.max_side(), 1024);
+        assert_ne!(cache.limits().1, before);
+    }
+
+    #[test]
+    fn the_cache_keeps_as_many_sources_as_the_limits_say() {
+        let mut cache = Cache::default();
+        cache.follow(ImageLimits::new(512, 1, 8));
+        fill(&mut cache, 20);
+        assert_eq!(cache.len(), 8);
     }
 
     fn picture() -> Picture {
@@ -185,12 +313,12 @@ mod tests {
     fn the_least_recently_used_source_is_evicted() {
         let mut cache = Cache::default();
         let now = Instant::now();
-        for index in 0..CAPACITY {
+        for index in 0..capacity() {
             ready(&mut cache, &index.to_string());
         }
         assert!(cache.lookup(&src("0"), now).is_some());
         ready(&mut cache, "new");
-        assert_eq!(cache.len(), CAPACITY);
+        assert_eq!(cache.len(), capacity());
         assert_eq!(cache.status(&src("0"), now), Status::Ready);
         assert_eq!(cache.status(&src("1"), now), Status::Absent);
         assert_eq!(cache.status(&src("new"), now), Status::Ready);
@@ -201,11 +329,11 @@ mod tests {
         let mut cache = Cache::default();
         let now = Instant::now();
         cache.start(&src("loading"));
-        for index in 0..=CAPACITY {
+        for index in 0..=capacity() {
             ready(&mut cache, &index.to_string());
         }
         assert_eq!(cache.status(&src("loading"), now), Status::Pending);
-        assert_eq!(cache.len(), CAPACITY);
+        assert_eq!(cache.len(), capacity());
     }
 
     #[test]

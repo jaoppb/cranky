@@ -1,5 +1,4 @@
 use super::*;
-use crate::domain::cache::MAX_SIDE;
 
 const RED: [u8; 4] = [255, 0, 0, 255];
 const CLEAR: [u8; 4] = [0, 0, 0, 0];
@@ -9,7 +8,7 @@ fn document(body: &str) -> String {
 }
 
 fn drawn(body: &str) -> Picture {
-    rasterize(document(body).as_bytes(), MAX_SIDE).unwrap()
+    rasterize(document(body).as_bytes(), 512).unwrap()
 }
 
 fn pixel(picture: &Picture, x: u32, y: u32) -> [u8; 4] {

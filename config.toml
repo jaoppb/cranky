@@ -171,6 +171,13 @@ enabled = true
 # preferred = []             # player names, the most preferred first, such as ["spotify"]
 # preferred_mode = "ties"    # or "always": a preferred player beats the status
 
+# How large a picture may be and how many are kept (docs/bars.md, "Picture limits"). These are
+# the defaults.
+# [images]
+# max_side = 512             # the longer side a picture keeps, in pixels, from 128 to 2048
+# max_source_mib = 16        # the largest source that is read, from 1 to 64
+# cache_entries = 32         # how many ui.image sources are kept, from 8 to 128
+
 [metrics]
 # How often the sampler reads the system, in milliseconds.
 update_interval_ms = 1000

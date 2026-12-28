@@ -1,5 +1,4 @@
 use super::svg;
-use crate::domain::cache::MAX_SIDE;
 use crate::domain::errors::ImageError;
 use crate::domain::picture::Picture;
 use crate::domain::raw::MAX_DECODED_SIDE;
@@ -12,16 +11,16 @@ use std::io::Cursor;
 /// decompression bomb.
 const MAX_ALLOC: u64 = 256 * 1024 * 1024;
 
-/// The picture `bytes` hold, as straight RGBA with its longer side at most [`MAX_SIDE`]; an SVG
+/// The picture `bytes` hold, as straight RGBA with its longer side at most `max_side`; an SVG
 /// document is drawn with its longer side exactly that long.
-pub(super) fn decode(bytes: &[u8]) -> Result<Picture, ImageError> {
+pub(super) fn decode(bytes: &[u8], max_side: u32) -> Result<Picture, ImageError> {
     if svg::is_markup(bytes) {
-        return svg::rasterize(bytes, MAX_SIDE);
+        return svg::rasterize(bytes, max_side);
     }
     let decoded = read_bitmap(bytes)?;
     Ok(picture_of(
-        &if decoded.width().max(decoded.height()) > MAX_SIDE {
-            decoded.resize(MAX_SIDE, MAX_SIDE, FilterType::Triangle)
+        &if decoded.width().max(decoded.height()) > max_side {
+            decoded.resize(max_side, max_side, FilterType::Triangle)
         } else {
             decoded
         },
@@ -104,7 +103,7 @@ mod tests {
 
     #[test]
     fn a_png_decodes_to_straight_rgba() {
-        let picture = decode(&encoded(4, 2, ImageFormat::Png)).unwrap();
+        let picture = decode(&encoded(4, 2, ImageFormat::Png), 512).unwrap();
         assert_eq!(picture.size(), Size::new(4, 2));
         assert_eq!(picture.data().len(), 4 * 2 * 4);
         assert_eq!(
@@ -115,7 +114,7 @@ mod tests {
 
     #[test]
     fn a_jpeg_decodes_to_the_right_size_and_colour() {
-        let picture = decode(&encoded(8, 8, ImageFormat::Jpeg)).unwrap();
+        let picture = decode(&encoded(8, 8, ImageFormat::Jpeg), 512).unwrap();
         assert_eq!(picture.size(), Size::new(8, 8));
         let pixel = picture.data().as_slice().get(..4).unwrap();
         assert!(pixel.first().is_some_and(|red| red.abs_diff(200) < 10));
@@ -124,15 +123,23 @@ mod tests {
 
     #[test]
     fn a_large_picture_is_downscaled_keeping_its_ratio() {
-        let picture = decode(&encoded(1024, 256, ImageFormat::Png)).unwrap();
+        let picture = decode(&encoded(1024, 256, ImageFormat::Png), 512).unwrap();
         assert_eq!(picture.size(), Size::new(512, 128));
         assert_eq!(picture.data().len(), 512 * 128 * 4);
     }
 
     #[test]
+    fn the_side_given_is_the_one_a_picture_is_shrunk_to() {
+        let picture = decode(&encoded(1024, 256, ImageFormat::Png), 1024).unwrap();
+        assert_eq!(picture.size(), Size::new(1024, 256));
+        let picture = decode(&encoded(1024, 256, ImageFormat::Png), 128).unwrap();
+        assert_eq!(picture.size(), Size::new(128, 32));
+    }
+
+    #[test]
     fn markup_is_drawn_as_svg_whatever_the_source_is_called() {
         let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>"#;
-        assert_eq!(decode(svg).unwrap().size(), Size::new(512, 512));
+        assert_eq!(decode(svg, 512).unwrap().size(), Size::new(512, 512));
     }
 
     #[test]
@@ -159,7 +166,7 @@ mod tests {
     #[test]
     fn garbage_is_a_decode_error() {
         assert!(matches!(
-            decode(b"not a picture"),
+            decode(b"not a picture", 512),
             Err(ImageError::Decode(_))
         ));
     }

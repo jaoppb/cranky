@@ -8,6 +8,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Added
 
+- The `[images]` table of `config.toml` sets the limits of pictures: `max_side` (512), `max_source_mib` (16) and `cache_entries` (32). A reload applies them. See "Picture limits" in [`docs/bars.md`](docs/bars.md) (#468).
 - The `[mpris]` table of `config.toml` chooses the active media player: `priority`, `on_pause`, `preferred` and `preferred_mode`. See "The active media player" in [`docs/bars.md`](docs/bars.md) (#547).
 
 ### Changed
@@ -16,6 +17,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Fixed
 
+- Showing more `ui.image` sources at once than the cache keeps no longer makes them evict and load each other without end; a picture a module shows is never dropped (#468).
 - Editing a library reloads a module that first imports it after `init()` too: a `require` in Lua or an `import` in Rhai inside a function, one that failed included (#555).
 
 ## [0.24.0] - 2026-12-28

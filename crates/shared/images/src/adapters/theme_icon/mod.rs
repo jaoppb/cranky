@@ -3,6 +3,7 @@
 use super::decode::decode_to_side;
 use super::fetch_file::read_file;
 use crate::domain::icon_cache::{CachedIcon, IconCache};
+use crate::domain::limits::{ImageLimits, SharedLimits};
 use crate::domain::picture::Picture;
 use crate::domain::theme_icon::IconRequest;
 use freedesktop_icons::lookup;
@@ -11,9 +12,16 @@ use std::sync::{Arc, Mutex};
 
 /// Loads theme icons on the blocking pool and remembers the most recently used ones, lookups
 /// that found nothing included. Clones share the cache.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct ThemeIconLoader {
     cache: Arc<Mutex<IconCache>>,
+    limits: SharedLimits,
+}
+
+impl Default for ThemeIconLoader {
+    fn default() -> Self {
+        Self::following(SharedLimits::process())
+    }
 }
 
 impl ThemeIconLoader {
@@ -23,6 +31,15 @@ impl ThemeIconLoader {
         Self::default()
     }
 
+    /// A loader with an empty cache that loads under `limits`, whatever they are at each load.
+    #[must_use]
+    pub fn following(limits: SharedLimits) -> Self {
+        Self {
+            cache: Arc::default(),
+            limits,
+        }
+    }
+
     /// The icon `request` names, its longer side [`IconRequest::size`] pixels long and its
     /// proportions kept, or `None` when there is none that can be loaded.
     ///
@@ -30,15 +47,16 @@ impl ThemeIconLoader {
     /// theme directory and then in the icon themes; any other name with a `/` or `..` is
     /// refused. Must be awaited inside the Tokio runtime.
     pub async fn load(&self, request: IconRequest) -> Option<Arc<Picture>> {
-        if let Some(cached) = self.cached(&request) {
+        let limits = self.limits.get();
+        if let Some(cached) = self.cached(&request, limits) {
             return cached.into_icon();
         }
         let wanted = request.clone();
-        let icon = tokio::task::spawn_blocking(move || read_icon(&wanted))
+        let icon = tokio::task::spawn_blocking(move || read_icon(&wanted, limits))
             .await
             .ok()
             .flatten();
-        self.remember(request, icon.clone());
+        self.remember(request, (icon.clone(), limits));
         icon
     }
 
@@ -46,20 +64,26 @@ impl ThemeIconLoader {
     /// thread of its own to wait on a slow disk.
     #[must_use]
     pub fn load_blocking(&self, request: IconRequest) -> Option<Arc<Picture>> {
-        if let Some(cached) = self.cached(&request) {
+        let limits = self.limits.get();
+        if let Some(cached) = self.cached(&request, limits) {
             return cached.into_icon();
         }
-        let icon = read_icon(&request);
-        self.remember(request, icon.clone());
+        let icon = read_icon(&request, limits);
+        self.remember(request, (icon.clone(), limits));
         icon
     }
 
-    fn cached(&self, request: &IconRequest) -> Option<CachedIcon> {
-        self.cache.lock().ok()?.get(request)
+    fn cached(&self, request: &IconRequest, limits: ImageLimits) -> Option<CachedIcon> {
+        let mut cache = self.cache.lock().ok()?;
+        cache.follow(limits);
+        cache.get(request)
     }
 
-    fn remember(&self, request: IconRequest, icon: Option<Arc<Picture>>) {
-        if let Ok(mut cache) = self.cache.lock() {
+    /// Caches `icon`, unless the limits changed while it loaded.
+    fn remember(&self, request: IconRequest, (icon, limits): (Option<Arc<Picture>>, ImageLimits)) {
+        if limits == self.limits.get()
+            && let Ok(mut cache) = self.cache.lock()
+        {
             cache.insert(request, CachedIcon::from(icon));
         }
     }
@@ -76,9 +100,10 @@ impl std::fmt::Debug for ThemeIconLoader {
 }
 
 /// Finds and decodes the icon; blocking, as it reads the disk.
-fn read_icon(request: &IconRequest) -> Option<Arc<Picture>> {
-    let bytes = read_file(&find_icon(request)?).ok()?;
-    let picture = decode_to_side(&bytes, request.size().pixels()).ok()?;
+fn read_icon(request: &IconRequest, limits: ImageLimits) -> Option<Arc<Picture>> {
+    let bytes = read_file(&find_icon(request)?, limits.max_source_bytes()).ok()?;
+    let side = request.size().pixels().min(limits.max_side());
+    let picture = decode_to_side(&bytes, side).ok()?;
     Some(Arc::new(picture))
 }
 

@@ -43,6 +43,8 @@ pub struct ConfigDto {
     #[serde(default)]
     mpris: domain::MprisConfig,
     #[serde(default)]
+    images: domain::ImagesConfig,
+    #[serde(default)]
     animation: HashMap<String, serde_json::Value>,
 }
 
@@ -78,7 +80,8 @@ impl ConfigDto {
             .with_stats(self.stats)
             .with_wording(self.wording)
             .with_notifications(self.notifications)
-            .with_mpris(self.mpris))
+            .with_mpris(self.mpris)
+            .with_images(self.images))
     }
 }
 

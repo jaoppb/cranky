@@ -135,6 +135,33 @@ fn a_failure_that_expired_is_retried() {
     assert!(diff.vdom_dirty());
 }
 
+/// Every source of the tree, a fallback's and a closed popup's too, is held until the tree no
+/// longer names it or its monitor goes.
+#[test]
+fn the_sources_of_the_latest_tree_are_held() {
+    let mut pipeline = RenderPipeline::new();
+    let mut fixture = PipelineFixture::<RecordingEngine>::default();
+    let mon = MonitorId::new("DP-1");
+    let image = |name: &str| {
+        VNode::new_image(
+            ImageContent::from_src(ImageSrc::new(name)),
+            ElementSelectors::default(),
+            None,
+        )
+    };
+    let tooltip = image("/a.png").with_tooltip(Box::new(image("/b.png")));
+    let port = TestModulePort::new(tooltip);
+    assert!(process_monitor(&mut pipeline, &port, fixture.ctx(&mon)).is_some());
+    assert_eq!(fixture.images().held(), ["/a.png", "/b.png"]);
+
+    let next = TestModulePort::new(image("/c.png"));
+    assert!(process_monitor(&mut pipeline, &next, fixture.ctx(&mon)).is_some());
+    assert_eq!(fixture.images().held(), ["/c.png"]);
+
+    pipeline.retain_monitors(&std::collections::HashSet::new());
+    assert_eq!(fixture.images().held(), [""; 0]);
+}
+
 /// A tree that names no source records no use and waits for nothing.
 #[test]
 fn a_tree_without_sources_records_no_images() {
