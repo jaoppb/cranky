@@ -5,6 +5,7 @@ use super::command::SurfaceCommand;
 use super::floating_anchor::to_i32;
 use super::floating_surface::repaint;
 use super::state::{WaylandState, allocate_buffer};
+use super::types::Resume;
 use crate::adapters::shm::{ShmBuffer, ShmSource};
 use crate::ports::DisplayServerError;
 use bar_paint::{handle_bar_layer, handle_composite_root};
@@ -56,7 +57,7 @@ pub(super) fn handle_cmd(
     let Some(index) = bar_index(state, cmd) else {
         return Ok(());
     };
-    if hold_for_later(state, index, cmd) {
+    if hold_for_later(state, queue_handle, (index, cmd)) {
         return Ok(());
     }
 
@@ -101,17 +102,26 @@ fn handle_floating_child(
 }
 
 /// Keeps `cmd`, the bar's own or a bar-embedded module's frame, when the bar at `index` cannot
-/// take it yet because it is hidden or has not been configured; says whether `cmd` was
-/// consumed. A frame for a popup of such a bar is dropped: its popups are closed.
-fn hold_for_later(state: &mut WaylandState, index: usize, cmd: &SurfaceCommand) -> bool {
+/// take it yet because it is hidden, has not been configured or waits for its first buffer; says
+/// whether `cmd` was consumed. A frame for a popup of such a bar is dropped: its popups are
+/// closed. The root's frame a shown bar waited for maps it.
+fn hold_for_later(
+    state: &mut WaylandState,
+    queue_handle: &QueueHandle<WaylandState>,
+    (index, cmd): (usize, &SurfaceCommand),
+) -> bool {
     let Some(bar) = state.bars.get_mut(index) else {
         return false;
     };
-    if bar.visibility == Visibility::Shown && bar.configure.is_configured() {
+    let mapped = bar.resume == Resume::Nothing;
+    if bar.visibility == Visibility::Shown && bar.configure.is_configured() && mapped {
         return false;
     }
     if matches!(cmd.parent(), None | Some(SurfaceParent::Bar)) {
         bar.held.insert(cmd.module_id(), cmd.clone());
+    }
+    if cmd.parent().is_none() && state.awaits_first_buffer(index) {
+        state.attach_held_frames(index, queue_handle);
     }
     true
 }

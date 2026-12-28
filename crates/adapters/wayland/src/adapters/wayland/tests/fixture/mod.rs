@@ -18,7 +18,7 @@ use crate::adapters::shm::{ShmBuffer, ShmSource};
 use crate::adapters::wayland::bar_canvas::BarCanvas;
 use crate::adapters::wayland::bar_fade::BarFade;
 use crate::adapters::wayland::bar_geometry::BarGeometry;
-use crate::adapters::wayland::bar_resize::ResizeBudget;
+use crate::adapters::wayland::bar_resize::ResizeState;
 use crate::adapters::wayland::children::Children;
 use crate::adapters::wayland::input_region::BarInput;
 use crate::adapters::wayland::state::WaylandState;
@@ -240,7 +240,7 @@ impl Fake {
             held: HashMap::new(),
             resume: Resume::Nothing,
             slide: None,
-            budget: ResizeBudget::default(),
+            resize: ResizeState::default(),
             pending_resize: None,
             backdrop: None,
             fade: BarFade::default(),

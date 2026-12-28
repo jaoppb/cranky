@@ -29,7 +29,17 @@ impl<'a> ShmSource<'a> {
     }
 }
 
+/// What the front slot of a buffer holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Front {
+    /// The frame attached last, or a buffer not yet marked as holding none.
+    Frame,
+    /// Nothing: the buffer replaced one and has not been drawn into.
+    Blank,
+}
+
 pub(crate) struct ShmBuffer {
+    front: Front,
     shm: SharedMapping,
     pool: WlShmPool,
     width: u32,
@@ -80,6 +90,7 @@ impl ShmBuffer {
             height,
             slots,
             back_index: 0,
+            front: Front::Frame,
         })
     }
 
@@ -140,6 +151,17 @@ impl ShmBuffer {
             slot.mark_busy();
         }
         self.back_index = 1usize.saturating_sub(self.back_index);
+        self.front = Front::Frame;
+    }
+
+    /// Records that nothing has been drawn into this buffer, which replaced another.
+    pub(crate) const fn blank(&mut self) {
+        self.front = Front::Blank;
+    }
+
+    /// What the front slot holds.
+    pub(crate) const fn front(&self) -> Front {
+        self.front
     }
 }
 

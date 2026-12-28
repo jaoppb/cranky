@@ -51,7 +51,7 @@ fn reply(fake: &Fake, state: &mut WaylandState, callback: &WlCallback) {
 }
 
 fn paint(fake: &Fake, state: &mut WaylandState) {
-    let buffer = PlacedBuffer::new(Position::new(0, 0), solid(3, 2, [1; 4]));
+    let buffer = PlacedBuffer::new(Position::new(0, 0), solid(1, 1, [1; 4]));
     let frame = ModuleFrame::new(ModuleId::new(1), MonitorId::new("DP-1"), buffer);
     let command = SurfaceCommand::new(frame, None);
     handle_cmd(state, &fake.queue_handle, &command).expect("painted");

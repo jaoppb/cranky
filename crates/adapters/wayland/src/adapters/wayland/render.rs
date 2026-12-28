@@ -1,12 +1,11 @@
 use super::bar_geometry::BarGeometry;
-use super::bar_resize::adopt_geometry;
-use super::bar_setup::layer_of;
+use super::bar_resize::{Wanted, adopt_geometry};
 use super::bar_sizing::{BarSizing, is_runtime_sized};
 use super::focus::monitor_focus;
 use super::state::WaylandState;
 use super::types::{WaylandBar, WaylandOutputInfo};
 use crate::ports::AppReadModel;
-use cranky_config::domain::{BarConfig, BarLayer, Extent, ResolvedBar};
+use cranky_config::domain::{BarConfig, Extent, ResolvedBar, Visibility};
 use cranky_events::signals::SignalHub;
 use cranky_module_runtime::ports::LayoutSender;
 use cranky_primitives::geometry::{Position, Rect, Size};
@@ -101,10 +100,10 @@ impl RenderInputs<'_> {
 }
 
 /// Brings `bar` to its own config as its output's focus shows it, hot-reloading its geometry and
-/// layer when they differ, and returns the bounds its root lays out in; `None`, leaving the bar
-/// as is, while it is not configured or the config no longer has it.
+/// layer when they differ, and returns the bounds its root lays out in; `None` while it is not
+/// configured or the config no longer has it. A hidden bar records them for its show instead.
 fn fit_bar_to_config(bar: &mut WaylandBar, inputs: &RenderInputs<'_>) -> Option<ChildBounds> {
-    if !bar.configure.is_configured() {
+    if bar.visibility == Visibility::Shown && !bar.configure.is_configured() {
         log_unconfigured_bar(bar);
         return None;
     }
@@ -117,15 +116,16 @@ fn fit_bar_to_config(bar: &mut WaylandBar, inputs: &RenderInputs<'_>) -> Option<
     let geometry = BarGeometry::from_bar_sized(resolved.bar(), version, &sizing);
     let basis = is_runtime_sized(resolved.bar())
         .then(|| BarGeometry::from_bar_sized(resolved.bar(), version, &sizing.unmeasured()));
-    adopt_geometry(bar, geometry, basis);
-    if bar.layer != resolved.bar().layer() {
-        move_bar_to_layer(bar, resolved.bar().layer());
+    let wanted = Wanted::new(geometry, resolved.bar().layer());
+    adopt_geometry(bar, wanted, basis);
+    if bar.visibility == Visibility::Shown {
+        bar.move_to_layer(wanted.layer());
     }
     bar.set_input(resolved.bar().input());
-    Some(root_bounds(
-        Size::new(bar.width, bar.height),
-        resolved.bar(),
-    ))
+    let size = Size::new(bar.width, bar.height);
+    bar.configure
+        .is_configured()
+        .then(|| root_bounds(size, resolved.bar()))
 }
 
 /// Logs the rules `resolved` left out of `bar` when they differ from the ones last reported, so
@@ -155,18 +155,6 @@ fn log_skipped_rules(bar: &WaylandBar) {
         bar.output_name,
         places.join(", ")
     );
-}
-
-/// Moves `bar` to `layer`.
-fn move_bar_to_layer(bar: &mut WaylandBar, layer: BarLayer) {
-    debug!(
-        "Moving bar on output {} to layer {layer:?}",
-        bar.output_name
-    );
-    bar.layer = layer;
-    bar.move_backdrop_to(layer_of(layer));
-    bar.layer_surface.set_layer(layer_of(layer));
-    bar.surface.commit();
 }
 
 /// The root module's bounds on a bar of `size`: the whole bar, pinned on both axes, except an

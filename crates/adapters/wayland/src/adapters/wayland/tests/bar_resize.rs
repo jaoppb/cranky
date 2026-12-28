@@ -46,7 +46,7 @@ fn auto_bar(edge: Edge) -> BarConfig {
 }
 
 /// A state with `bar` open and configured on DP-1, an output 1000×800 logical pixels large.
-fn with_bar(fake: &Fake, bar: &BarConfig) -> (WaylandState, Config) {
+pub(super) fn with_bar(fake: &Fake, bar: &BarConfig) -> (WaylandState, Config) {
     let mut state = fake.state(Paint::Composite);
     let mut info = fake.output_info(7, "DP-1");
     info.extent.set_logical(Size::new(1000, 800));
@@ -60,7 +60,7 @@ fn with_bar(fake: &Fake, bar: &BarConfig) -> (WaylandState, Config) {
 }
 
 /// One render pass of `state`, the root having measured `measured`; the layouts the root got.
-fn pass(
+pub(super) fn pass(
     (state, config): (&mut WaylandState, &Config),
     measured: Option<Size>,
 ) -> Vec<HashMap<MonitorId, ChildBounds>> {
