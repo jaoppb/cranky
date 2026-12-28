@@ -69,7 +69,24 @@ fn test_stuck_loads_are_given_up_and_no_more_than_four_hold_a_thread() {
         let in_memory = loader.load(image_of(vec![pixels()])).await;
         assert!(in_memory.image().is_some(), "pixels still load");
     });
-    assert_eq!(entries.try_iter().count(), DISK_LOADS);
+    assert_eq!(entries.try_iter().count(), workers::WORKERS);
     *gate.open.lock().unwrap() = true;
     gate.opened.notify_all();
+}
+
+#[test]
+fn test_one_thread_reads_load_after_load() {
+    let (entered, entries) = mpsc::channel();
+    let read: Read = Arc::new(move |_| {
+        entered.send(std::thread::current().id()).unwrap();
+        Some(Picture::new(BinaryData::new(vec![0; 4]), Size::new(1, 1)))
+    });
+    let loader = PictureLoader::reading(PictureShelf::default(), read);
+    block_on(async {
+        for _ in 0..5 {
+            loader.load(image_of(vec![pixels()])).await;
+        }
+    });
+    let threads: std::collections::HashSet<_> = entries.try_iter().collect();
+    assert_eq!(threads.len(), 1);
 }

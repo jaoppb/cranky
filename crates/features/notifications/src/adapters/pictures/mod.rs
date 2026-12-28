@@ -1,8 +1,9 @@
 //! Loads the pictures a notification names, on threads of their own and within a time, so
 //! neither a slow disk nor a hostile file holds up the service for long.
+mod workers;
+
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use cranky_images::adapters::{ThemeIconLoader, picture_of_file, picture_of_pixels};
@@ -11,8 +12,10 @@ use cranky_images::domain::raw::RawPixels;
 use cranky_images::domain::shelf::{HeldPicture, PictureShelf};
 use cranky_images::domain::theme_icon::{IconRequest, IconSize};
 use tokio::sync::oneshot;
+use tokio::time::Instant;
 
 use crate::domain::pictures::Pictures;
+use workers::{Worker, Workers};
 
 /// The longer side a held picture has at most: the size it is drawn at, at scale 2.
 const SIDE: u32 = 128;
@@ -22,10 +25,6 @@ const LOOKUP: u16 = 64;
 
 /// How long a picture may take to load before its notification goes without it.
 const DEADLINE: Duration = Duration::from_millis(500);
-
-/// How many loads from the disk may run at once, the given-up ones included: a path that never
-/// answers takes a thread for good, and apps can name it again and again.
-const DISK_LOADS: usize = 4;
 
 /// Where one picture may come from.
 #[derive(Debug)]
@@ -47,12 +46,12 @@ pub(super) struct Sources {
 
 type Read = Arc<dyn Fn(&Source) -> Option<Picture> + Send + Sync>;
 
-/// Loads pictures into a shelf. Clones share the shelf and the limit on loads.
+/// Loads pictures into a shelf. Clones share the shelf and the threads that read.
 #[derive(Clone)]
 pub(super) struct PictureLoader {
     shelf: PictureShelf,
     read: Read,
-    busy: Arc<AtomicUsize>,
+    workers: Workers,
 }
 
 impl PictureLoader {
@@ -64,39 +63,45 @@ impl PictureLoader {
     fn reading(shelf: PictureShelf, read: Read) -> Self {
         Self {
             shelf,
+            workers: Workers::default(),
             read,
-            busy: Arc::default(),
         }
     }
 
-    /// The pictures of `sources`, each given up after [`DEADLINE`].
+    /// The pictures of `sources`, those not loaded within [`DEADLINE`] left out.
     pub(super) async fn load(&self, sources: Sources) -> Pictures {
-        let (image, icon) = tokio::join!(self.first(sources.image), self.first(sources.icon));
+        let deadline = Instant::now().checked_add(DEADLINE);
+        let image = self.first(sources.image, deadline).await;
+        let icon = self.first(sources.icon, deadline).await;
         Pictures::new(image, icon)
     }
 
-    /// The first of `sources` that loads, held.
-    async fn first(&self, mut sources: Vec<Source>) -> Option<HeldPicture> {
+    /// The first of `sources` that loads before `deadline`, held.
+    async fn first(&self, sources: Vec<Source>, deadline: Option<Instant>) -> Option<HeldPicture> {
         if sources.is_empty() {
             return None;
         }
-        let slot = Slot::take(&self.busy);
-        if slot.is_none() {
-            // Only what cannot get stuck is still read.
-            sources.retain(|source| matches!(source, Source::Pixels(_)));
-        }
-        let (loaded, waiting) = oneshot::channel();
-        let read = Arc::clone(&self.read);
-        let spawned = std::thread::Builder::new()
-            .name("cranky-picture".to_owned())
-            .spawn(move || {
-                let picture = sources.iter().find_map(|source| read(source));
-                drop(slot);
-                let _ = loaded.send(picture);
-            });
-        spawned.ok()?;
-        let picture = tokio::time::timeout(DEADLINE, waiting).await.ok()?.ok()??;
+        let picture = match self.workers.free() {
+            Some(worker) => self.on(worker, sources, deadline?).await?,
+            None => self.in_memory(sources)?,
+        };
         Some(self.shelf.hold(picture))
+    }
+
+    /// Reads `sources` on `worker`, which is given up at `deadline`.
+    async fn on(&self, worker: Worker, sources: Vec<Source>, deadline: Instant) -> Option<Picture> {
+        let (loaded, waiting) = oneshot::channel();
+        worker.run(sources, (Arc::clone(&self.read), loaded))?;
+        tokio::time::timeout_at(deadline, waiting)
+            .await
+            .ok()?
+            .ok()?
+    }
+
+    /// With every thread stuck, only what cannot get stuck is still read.
+    fn in_memory(&self, mut sources: Vec<Source>) -> Option<Picture> {
+        sources.retain(|source| matches!(source, Source::Pixels(_)));
+        sources.iter().find_map(|source| (self.read)(source))
     }
 }
 
@@ -105,26 +110,8 @@ impl std::fmt::Debug for PictureLoader {
         formatter
             .debug_struct("PictureLoader")
             .field("shelf", &self.shelf)
-            .field("busy", &self.busy)
+            .field("workers", &self.workers)
             .finish_non_exhaustive()
-    }
-}
-
-/// One of the [`DISK_LOADS`], free again when dropped.
-struct Slot(Arc<AtomicUsize>);
-
-impl Slot {
-    fn take(busy: &Arc<AtomicUsize>) -> Option<Self> {
-        let more = |taken: usize| (taken < DISK_LOADS).then(|| taken.saturating_add(1));
-        busy.try_update(Ordering::SeqCst, Ordering::SeqCst, more)
-            .ok()?;
-        Some(Self(Arc::clone(busy)))
-    }
-}
-
-impl Drop for Slot {
-    fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
