@@ -26,6 +26,13 @@ const COLUMN: usize = 1274;
 /// How far down the stack can reach on the output of the sandbox.
 const ROWS: usize = 720;
 
+/// The rows from the top of the output that what is under covers.
+const UNDER_ROWS: usize = 700;
+
+/// The first row below the frame the toasts' surface can map with before it takes the height its
+/// content measured: the top margin of [`CONFIG`], then the 30 rows an `auto` surface starts at.
+const FIRST_FRAME_END: usize = 40;
+
 /// Longer than any case runs.
 const LASTING: i32 = 60_000;
 
@@ -119,6 +126,34 @@ async fn until_bands(app: &RunningApp, count: usize) -> Outcome<Screenshot> {
         })
 }
 
+/// The last row where something is over what is under.
+fn bottom_edge(shot: &Screenshot) -> Option<usize> {
+    (0..UNDER_ROWS).rfind(|&row| shot.pixel(COLUMN, row) != Some(UNDER))
+}
+
+/// Waits for `count` toasts at their full height, which a case does before it clicks: the stack
+/// ends below the first frame, on the same row in two screenshots in a row. Before that, a spot of
+/// a toast can still be what is under, which then takes the click.
+async fn until_settled(app: &RunningApp, count: usize) -> Outcome<Screenshot> {
+    within("the toasts to settle", settled(count))
+        .await
+        .and_then(|found| found)
+        .map_err(|failure| Failure::new(format!("{failure}\n{}", app.logged())))
+}
+
+async fn settled(count: usize) -> Outcome<Screenshot> {
+    let mut before = None;
+    loop {
+        let shot = screenshot_that(|shot| bands(shot).len() == count).await?;
+        let edge = bottom_edge(&shot).filter(|&row| row >= FIRST_FRAME_END);
+        if edge.is_some() && edge == before {
+            return Ok(shot);
+        }
+        before = edge;
+        tokio::time::sleep(LOOK).await;
+    }
+}
+
 async fn a_notification_maps_the_surface_and_running_out_unmaps_it() -> Outcome {
     let (_config, app, client) = started().await?;
     client.notify(Note::new("short").lasting(1500)).await?;
@@ -156,7 +191,7 @@ async fn a_click_dismisses_a_toast_and_passes_through_the_gap() -> Outcome {
     let mut devices = Devices::connect(OUTPUT_WIDTH, OUTPUT_HEIGHT)?;
     let (config, app, mut client) = started().await?;
     let older = two_toasts(&client).await?;
-    let shot = until_bands(&app, 2).await?;
+    let shot = until_settled(&app, 2).await?;
     click_the_gap(&mut devices, &config, &shot).await?;
     let (second, _) = *bands(&shot).get(1).context("the second toast")?;
     click(&mut devices, second.saturating_add(4))?;
@@ -187,7 +222,7 @@ async fn a_click_runs_the_default_action_of_a_toast() -> Outcome {
     let (_config, app, mut client) = started().await?;
     let note = Note::new("open me").offering(&["default"]);
     let id = client.notify(note.lasting(LASTING)).await?;
-    let shot = until_bands(&app, 1).await?;
+    let shot = until_settled(&app, 1).await?;
     let (top, _) = *bands(&shot).first().context("the toast")?;
     click(&mut devices, top.saturating_add(4))?;
     let (told, key, token) = client.invoked_with_token().await?;
@@ -207,7 +242,7 @@ async fn a_click_on_a_button_runs_its_action() -> Outcome {
     let (_config, app, mut client) = started().await?;
     let note = Note::new("answer me").offering(&["default", "reply", "read"]);
     let id = client.notify(note.lasting(LASTING)).await?;
-    let shot = until_bands(&app, 1).await?;
+    let shot = until_settled(&app, 1).await?;
     let (top, _) = *bands(&shot).first().context("the toast")?;
     click_at(
         &mut devices,
