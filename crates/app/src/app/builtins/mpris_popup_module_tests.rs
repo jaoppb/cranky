@@ -154,6 +154,24 @@ fn the_transport_buttons_send_previous_play_pause_and_next() {
 }
 
 #[test]
+fn the_play_pause_glyph_follows_the_status() {
+    let cases = [
+        (PlaybackStatus::Playing, "󰏤"),
+        (PlaybackStatus::Paused, "󰐊"),
+        (PlaybackStatus::Stopped, "󰐊"),
+    ];
+    for engine in ENGINES {
+        for (status, glyph) in cases.clone() {
+            let mut player = able_player();
+            player.set_status(status);
+            let module = popup_with(engine, Some(player));
+            let shown = texts(&transport(&rows(module.as_ref()))[1]);
+            assert_eq!(shown, [glyph], "{engine} {glyph}");
+        }
+    }
+}
+
+#[test]
 fn the_volume_buttons_step_by_five_percent() {
     for engine in ENGINES {
         let module = popup_with(engine, Some(able_player()));
