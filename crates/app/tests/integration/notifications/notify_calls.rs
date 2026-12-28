@@ -261,21 +261,24 @@ fn arguments_of_notify(xml: &str) -> usize {
     body.map_or(0, |(body, _)| body.matches("direction=\"in\"").count())
 }
 
+/// What `GetCapabilities` answers, in order.
+const CAPABILITIES: [&str; 6] = [
+    "actions",
+    "body",
+    "icon-static",
+    "persistence",
+    "x-canonical-private-synchronous",
+    "x-dunst-stack-tag",
+];
+
 async fn capabilities_information_and_introspection_answer() -> Outcome {
     let served = Served::owning().await?;
     let capabilities = strings(&served.client, "GetCapabilities").await?;
     let capabilities: Vec<String> = capabilities.body().deserialize().context("read them")?;
-    let expected = [
-        "actions",
-        "body",
-        "persistence",
-        "x-canonical-private-synchronous",
-        "x-dunst-stack-tag",
-    ];
     ensure_eq(
         "capabilities",
         &capabilities,
-        &expected.map(String::from).to_vec(),
+        &CAPABILITIES.map(String::from).to_vec(),
     )?;
     let information = strings(&served.client, "GetServerInformation").await?;
     let information: (String, String, String, String) =
