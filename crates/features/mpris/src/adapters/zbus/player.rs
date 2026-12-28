@@ -3,7 +3,8 @@ use tokio_stream::StreamExt;
 use tracing::warn;
 
 use cranky_dbus::domain::{
-    BusObject, BusType, DBusValue, Destination, Interface, Path, PropertiesMap, PropertyName,
+    BusObject, BusType, DBusSubscription, DBusValue, Destination, Interface, Member, Path,
+    PropertiesMap, PropertyName,
 };
 use cranky_dbus::ports::{DbusConnectionError, DbusConnectionPort};
 use cranky_events::state::mpris::{
@@ -13,6 +14,8 @@ use cranky_events::state::mpris::{
 use cranky_primitives::numeric::i64_to_f64;
 
 use super::publisher::{Publisher, Update};
+use super::requests::{MprisRequests, show};
+use crate::domain::requested::Quantity;
 
 pub(super) async fn add_player(
     conn: &Arc<dyn DbusConnectionPort>,
@@ -30,7 +33,8 @@ pub(super) async fn add_player(
 
     update_state_from_props(&mut state, &props);
 
-    spawn_property_listener(conn.clone(), publisher.clone(), object);
+    spawn_property_listener(conn.clone(), publisher.clone(), object.clone());
+    spawn_seek_listener(conn.clone(), publisher.clone(), object);
 
     publish_player(publisher, &player_name, state);
 }
@@ -92,22 +96,89 @@ fn spawn_property_listener(
     });
 }
 
+/// Publishes the position each `Seeked` signal of `object` carries, until the stream ends.
+fn spawn_seek_listener(conn: Arc<dyn DbusConnectionPort>, publisher: Publisher, object: BusObject) {
+    tokio::spawn(async move {
+        let Ok(mut seeks) = conn.subscribe_signal(seeked_of(&object)).await else {
+            return;
+        };
+        while let Some((_, _, value)) = seeks.next().await {
+            apply_seek(&publisher, object.destination(), micros_of(Some(&value)));
+        }
+    });
+}
+
+/// The `Seeked` signals of the player at `object`.
+fn seeked_of(object: &BusObject) -> DBusSubscription {
+    DBusSubscription::new(object.bus())
+        .with_destination(Some(object.destination().clone()))
+        .with_path(Some(object.path().clone()))
+        .with_interface(Some(Interface::new("org.mpris.MediaPlayer2.Player")))
+        .with_member(Some(Member::new("Seeked")))
+}
+
+/// Moves the published position of the player at `dest` to `position`, which it is at whatever
+/// was asked of it; one with no position published keeps none.
+fn apply_seek(publisher: &Publisher, dest: &Destination, position: Option<MprisNumber>) {
+    let name = player_name_of(dest);
+    let requests = publisher.requests();
+    requests.tx().send_if_modified(|state| {
+        let watched = state
+            .players()
+            .get(name)
+            .is_some_and(|player| player.position().is_some());
+        if !watched || position.is_none() {
+            return false;
+        }
+        requests.drop_position(name);
+        show(
+            state,
+            name,
+            (Quantity::Position, position.map(MprisNumber::value)),
+        )
+    });
+}
+
+/// The name the player at `dest` is published under.
+fn player_name_of(dest: &Destination) -> &str {
+    dest.as_str()
+        .strip_prefix("org.mpris.MediaPlayer2.")
+        .unwrap_or(dest.as_str())
+}
+
 /// Applies a change of the player interface at `dest` to its published player and publishes
 /// the result; a player no longer published is left out.
 fn apply_player_change(publisher: &Publisher, dest: &Destination, changed_props: &PropertiesMap) {
-    let p_name = dest
-        .as_str()
-        .strip_prefix("org.mpris.MediaPlayer2.")
-        .unwrap_or(dest.as_str());
+    let p_name = player_name_of(dest);
     publisher.update(|mpris_state| {
         let Some(mut player) = mpris_state.players().get(p_name).cloned() else {
             return Update::Unchanged;
         };
         log_player_changed(p_name);
+        let track = player.track_id().cloned();
         update_state_from_props(&mut player, changed_props);
+        hold_requests(publisher.requests(), &mut player, changed_props);
+        if track.is_some() && player.track_id() != track.as_ref() {
+            drop_seek(publisher.requests(), &mut player);
+        }
         mpris_state.insert_player(p_name.to_string(), player);
         Update::Changed
     });
+}
+
+/// Keeps showing the volume asked of `player` while `changed` reports another.
+fn hold_requests(requests: &MprisRequests, player: &mut PlayerState, changed: &PropertiesMap) {
+    if let Some(volume) = float_of(changed, "Volume") {
+        let shown = requests.reported(player, (Quantity::Volume, MprisNumber::new(volume)));
+        player.set_volume(Some(shown));
+    }
+}
+
+/// Stops showing a position asked of `player` for the track it left.
+fn drop_seek(requests: &MprisRequests, player: &mut PlayerState) {
+    if let Some(last) = requests.drop_position(player.name().as_str()) {
+        player.set_position(Some(last));
+    }
 }
 
 /// Logs that the properties of the player `name` changed.

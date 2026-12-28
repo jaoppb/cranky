@@ -73,6 +73,7 @@ impl PointerHandler {
             monitor_focus,
         )
         .with_dragged_fraction(self.sliders.dragged_fraction(monitor_id))
+        .with_held_slider(self.sliders.holds().held_on(monitor_id))
     }
 
     /// Drops hover/active/focus state for any monitor no longer in `live`,

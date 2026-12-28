@@ -12,6 +12,8 @@ use cranky_events::state::mpris::{MprisNumber, MprisState};
 use cranky_primitives::ModuleId;
 
 use super::player::micros_of;
+use super::requests::{MprisRequests, show};
+use crate::domain::requested::Quantity;
 
 /// When the positions are read: every `every`, while `watchers` is not empty.
 #[derive(Debug)]
@@ -49,15 +51,15 @@ impl Schedule {
 /// and forgets every position when it stops being, until the hub is gone.
 pub(super) async fn follow_position_demand(
     conn: Arc<dyn DbusConnectionPort>,
-    mpris_tx: watch::Sender<MprisState>,
+    requests: MprisRequests,
     mut schedule: Schedule,
 ) {
     loop {
         let alive = if schedule.wanted() {
-            poll_positions(&conn, &mpris_tx).await;
+            poll_positions(&conn, &requests).await;
             schedule.wait_a_round().await
         } else {
-            clear_positions(&mpris_tx);
+            clear_positions(&requests);
             schedule.wait_for_demand().await
         };
         if !alive {
@@ -67,14 +69,16 @@ pub(super) async fn follow_position_demand(
 }
 
 /// Publishes the position of each player that has one now and that changed.
-async fn poll_positions(conn: &Arc<dyn DbusConnectionPort>, mpris_tx: &watch::Sender<MprisState>) {
-    let names: Vec<String> = mpris_tx.borrow().players().keys().cloned().collect();
+async fn poll_positions(conn: &Arc<dyn DbusConnectionPort>, requests: &MprisRequests) {
+    let names: Vec<String> = requests.tx().borrow().players().keys().cloned().collect();
     for name in names {
         // A failed read is skipped: the player is probably leaving, and the watcher removes it.
         let Some(position) = read_position(conn, &name).await else {
             continue;
         };
-        mpris_tx.send_if_modified(|state| store_position(state, &name, Some(position)));
+        requests
+            .tx()
+            .send_if_modified(|state| store_position(state, requests, (&name, position)));
     }
 }
 
@@ -90,26 +94,29 @@ async fn read_position(conn: &Arc<dyn DbusConnectionPort>, player: &str) -> Opti
 }
 
 /// Forgets every position, publishing only if one was known.
-fn clear_positions(mpris_tx: &watch::Sender<MprisState>) {
-    mpris_tx.send_if_modified(|state| {
+fn clear_positions(requests: &MprisRequests) {
+    requests.tx().send_if_modified(|state| {
         let names: Vec<String> = state.players().keys().cloned().collect();
         // Every player is cleared, so this does not stop at the first one.
-        let cleared = names
-            .iter()
-            .filter(|name| store_position(state, name, None));
+        let cleared = names.iter().filter(|name| {
+            requests.drop_position(name);
+            show(state, name, (Quantity::Position, None))
+        });
         cleared.count() > 0
     });
 }
 
-/// Sets the position of the player `name`; `true` when that changed it.
-fn store_position(state: &mut MprisState, name: &str, position: Option<MprisNumber>) -> bool {
-    let Some(mut player) = state.players().get(name).cloned() else {
+/// Sets the position of a player to the one it reports, or the one still asked of it; `true` when
+/// that changed it.
+fn store_position(
+    state: &mut MprisState,
+    requests: &MprisRequests,
+    report: (&str, MprisNumber),
+) -> bool {
+    let (name, position) = report;
+    let Some(player) = state.players().get(name) else {
         return false;
     };
-    if player.position() == position {
-        return false;
-    }
-    player.set_position(position);
-    state.insert_player(name.to_string(), player);
-    true
+    let shown = requests.reported(player, (Quantity::Position, position));
+    show(state, name, (Quantity::Position, Some(shown.value())))
 }

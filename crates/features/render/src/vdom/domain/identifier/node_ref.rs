@@ -126,6 +126,7 @@ pub struct InteractionContext {
     bar_edge: Option<Edge>,
     bar_orientation: Option<Orientation>,
     dragged_fraction: Option<f32>,
+    held_slider: Option<(NodeRef, f32)>,
 }
 
 impl InteractionContext {
@@ -138,6 +139,7 @@ impl InteractionContext {
             bar_edge: None,
             bar_orientation: None,
             dragged_fraction: None,
+            held_slider: None,
         }
     }
 
@@ -147,6 +149,20 @@ impl InteractionContext {
     pub const fn with_dragged_fraction(mut self, fraction: Option<f32>) -> Self {
         self.dragged_fraction = fraction;
         self
+    }
+
+    /// This context while the slider `node` keeps showing `fraction` of its range after a drag or
+    /// a scroll, instead of the value its script gave.
+    #[must_use]
+    pub fn with_held_slider(mut self, held: Option<(NodeRef, f32)>) -> Self {
+        self.held_slider = held;
+        self
+    }
+
+    /// The slider kept at a fraction of its range after it was dragged or scrolled, if any.
+    #[must_use]
+    pub const fn held_slider(&self) -> Option<&(NodeRef, f32)> {
+        self.held_slider.as_ref()
     }
 
     /// How far along its range the dragged slider is, 0 to 1, while one is dragged.

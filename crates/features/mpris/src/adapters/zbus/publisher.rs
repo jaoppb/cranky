@@ -7,12 +7,14 @@ use tokio::sync::watch;
 use cranky_config::domain::Config;
 use cranky_events::state::mpris::MprisState;
 
+use super::requests::MprisRequests;
 use crate::domain::selection::Selection;
 
 /// Publishes changes of the players; its clones share what the choice remembers.
 #[derive(Debug, Clone)]
 pub(super) struct Publisher {
     tx: watch::Sender<MprisState>,
+    requests: MprisRequests,
     config: watch::Receiver<Config>,
     selection: Arc<Mutex<Selection>>,
 }
@@ -21,15 +23,22 @@ impl Publisher {
     /// A publisher to `tx` that chooses as the `[mpris]` table of `config` says.
     pub(super) fn new(tx: watch::Sender<MprisState>, config: watch::Receiver<Config>) -> Self {
         Self {
+            requests: MprisRequests::new(tx.clone()),
             tx,
             config,
             selection: Arc::default(),
         }
     }
 
-    /// The channel of the state, for what changes no choice.
-    pub(super) const fn tx(&self) -> &watch::Sender<MprisState> {
-        &self.tx
+    /// The requests the reports of the players are checked against.
+    pub(super) const fn requests(&self) -> &MprisRequests {
+        &self.requests
+    }
+
+    /// This publisher checking reports against `requests` instead of its own.
+    pub(super) fn with_requests(mut self, requests: MprisRequests) -> Self {
+        self.requests = requests;
+        self
     }
 
     /// Applies `change` to the state, chooses the active player and publishes both at once,

@@ -11,6 +11,7 @@ use cranky_events::state::mpris::{
     PlayerName, PlayerState, TrackArtist, TrackName,
 };
 use cranky_module_runtime::ports::{AnyModulePort, ScriptArgs, ScriptCtx};
+use cranky_mpris::adapters::zbus::MprisRequests;
 use cranky_primitives::{BarName, ModuleOptions, MonitorId};
 use cranky_render::vdom::domain::{NodeTag, ScriptCall, UiAction, VNode, VNodeKind};
 use std::collections::HashMap;
@@ -358,5 +359,21 @@ fn test_the_slider_seeks_on_release_and_scroll_but_not_while_dragged() {
             let expected = [control("vlc", position)];
             assert_eq!(module.take_mpris_controls(), expected, "{engine} {phase}");
         }
+    }
+}
+
+/// The card shows the time a seek asked for as soon as it is published, before any report.
+#[test]
+fn a_requested_position_shows_before_the_player_reports_it() {
+    for engine in ENGINES {
+        let hub = hub_of(vec![("vlc", able_player("vlc"))]);
+        let mut module = card(engine, &hub);
+        cranky_test_utils::block_on(async {
+            let seek = control("vlc", MprisCommand::Seek(MprisNumber::new(25.0)));
+            assert!(MprisRequests::new(hub.mpris_tx()).publish(&seek).is_some());
+        });
+        refresh(module.as_mut(), &hub);
+        let [_, progress, _] = rows(module.as_ref(), "DP-1");
+        assert_eq!(texts(&progress), ["1:40", "1:02:05"], "{engine}");
     }
 }
