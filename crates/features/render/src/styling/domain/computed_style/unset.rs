@@ -1,4 +1,5 @@
 //! Clears what a property that does not inherit set on a [`ComputedStyle`].
+use super::super::box_model::{BorderPart, Side, border_property};
 use super::struct_def::ComputedStyle;
 
 impl ComputedStyle {
@@ -7,19 +8,32 @@ impl ComputedStyle {
     pub(crate) fn unset(&mut self, property: &str) {
         match property {
             "background" | "background-color" => self.background = None,
-            "border" => {
-                self.border_size = None;
-                self.border_color = None;
-            }
-            "border-width" => self.border_size = None,
-            "border-color" => self.border_color = None,
+            "box-sizing" => self.box_sizing = None,
             "border-radius" => self.border_radius = None,
             "opacity" => self.opacity = None,
             "object-fit" => self.object_fit = None,
             "line-clamp" => self.line_clamp = None,
             "display" => self.display = None,
             "position" => self.position = None,
-            _ => self.unset_box(property),
+            _ => match border_property(property) {
+                Some((sides, part)) => self.unset_border(sides, part),
+                None => self.unset_box(property),
+            },
+        }
+    }
+
+    fn unset_border(&mut self, sides: &[Side], part: BorderPart) {
+        for &side in sides {
+            self.unset_border_side(side, part);
+        }
+    }
+
+    fn unset_border_side(&mut self, side: Side, part: BorderPart) {
+        if part != BorderPart::Color {
+            *self.border_widths.get_mut(side) = None;
+        }
+        if part != BorderPart::Width {
+            *self.border_colors.get_mut(side) = None;
         }
     }
 

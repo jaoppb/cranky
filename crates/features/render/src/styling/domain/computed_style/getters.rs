@@ -1,4 +1,5 @@
 //! Read accessors on [`ComputedStyle`], used by layout and paint.
+use super::super::box_model::{BoxSizing, Side};
 use super::super::values::WhiteSpace;
 use super::struct_def::ComputedStyle;
 use crate::layout_engine::domain::{
@@ -14,7 +15,7 @@ use cranky_config::domain::{
 };
 use cranky_primitives::TextAlign;
 use cranky_primitives::color::DrawingColor;
-use cranky_primitives::numeric::f64_to_i64;
+use cranky_primitives::numeric::{f64_to_f32, f64_to_i64};
 
 impl ComputedStyle {
     /// The background paint, if the style sets one.
@@ -81,12 +82,29 @@ impl ComputedStyle {
         TextFont::new(self.font_family(), self.font_size()).with_weight(self.font_weight())
     }
     #[must_use]
-    pub(crate) const fn border_size(&self) -> Option<BorderSize> {
-        self.border_size
+    pub(crate) const fn border_width(&self, side: Side) -> Option<BorderSize> {
+        *self.border_widths.get(side)
     }
     #[must_use]
-    pub(crate) const fn border_color(&self) -> Option<&DrawingColor> {
-        self.border_color.as_ref()
+    pub(crate) const fn border_color(&self, side: Side) -> Option<&DrawingColor> {
+        self.border_colors.get(side).as_ref()
+    }
+    /// How much of the border box a declared width and height leave out, as (across, down):
+    /// the padding and border under `box-sizing: content-box`, and nothing otherwise.
+    #[must_use]
+    pub(crate) fn outside_declared_size(&self) -> (f32, f32) {
+        if self.box_sizing.unwrap_or_default() == BoxSizing::BorderBox {
+            return (0.0, 0.0);
+        }
+        let insets = self.content_insets();
+        (
+            f64_to_f32(insets.left() + insets.right()),
+            f64_to_f32(insets.top() + insets.bottom()),
+        )
+    }
+    #[must_use]
+    pub(crate) const fn box_sizing(&self) -> Option<BoxSizing> {
+        self.box_sizing
     }
     #[must_use]
     pub(crate) const fn border_radius(&self) -> Option<BorderRadius> {
@@ -135,14 +153,21 @@ impl ComputedStyle {
     /// negative, plus the border width.
     #[must_use]
     pub fn content_insets(&self) -> BoxMargin {
-        let border = self
-            .border_size
-            .map_or(0.0, |size| f64::from(size.value()).max(0.0));
+        let border = |side| {
+            self.border_width(side)
+                .map_or(0.0, |size| f64::from(size.value()).max(0.0))
+        };
         let padding = self.padding.clone().unwrap_or_default();
-        let inset = |edge: f64| edge.max(0.0) + border;
+        let inset = |edge: f64, side| edge.max(0.0) + border(side);
         BoxMargin::new(
-            AxisMargins::new(inset(padding.top()), inset(padding.bottom())),
-            AxisMargins::new(inset(padding.left()), inset(padding.right())),
+            AxisMargins::new(
+                inset(padding.top(), Side::Top),
+                inset(padding.bottom(), Side::Bottom),
+            ),
+            AxisMargins::new(
+                inset(padding.left(), Side::Left),
+                inset(padding.right(), Side::Right),
+            ),
         )
     }
     #[must_use]

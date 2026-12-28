@@ -1,7 +1,7 @@
 //! Wrapping texts: the leaves whose size depends on the width layout gives them, so taffy asks
 //! for it while it lays the tree out instead of being told beforehand.
 use super::reconciler::LayoutState;
-use super::tree_builder::size_to_dimension;
+use super::tree_builder::outer_dimension;
 use crate::layout_engine::domain::{LayoutError, StyledNode};
 use crate::styling::domain::CssLength;
 use cranky_canvas::ports::text::{TextMeasurer, WrappedText};
@@ -26,7 +26,9 @@ impl<'a> WrappedLeaves<'a> {
         insert_wrapping(state, &mut by_node);
         let root = state.layout.style();
         let root_bound = match (root.width(), root.max_width()) {
-            (None | Some(CssLength::Auto), Some(CssLength::Pixels(bound))) => Some(bound),
+            (None | Some(CssLength::Auto), Some(CssLength::Pixels(bound))) => {
+                Some(bound + root.outside_declared_size().0)
+            }
             _ => None,
         };
         Self {
@@ -172,16 +174,16 @@ impl<'a> LeafMeasure<'a> {
         let edges = f64_to_f32(insets.top() + insets.bottom());
         Ok(heights
             .filter(|(before, after)| before.height > after.height)
-            .map(|(_, after)| f32_to_u32(after.height + edges)))
+            .map(|(_, after)| f32_to_u32(after.height + edges - style.outside_declared_size().1)))
     }
 }
 
-/// Gives `node_id` a border box `height` high and returns the style it had.
+/// Gives `node_id` a declared height of `height` and returns the style it had.
 fn fix_height(taffy: &mut TaffyTree, node_id: NodeId, height: u32) -> Result<Style, LayoutError> {
     let engine = |error: taffy::TaffyError| LayoutError::EngineError(error.to_string());
     let original = taffy.style(node_id).map_err(engine)?.clone();
     let mut fixed = original.clone();
-    fixed.size.height = size_to_dimension(height);
+    fixed.size.height = outer_dimension(height, 0.0);
     taffy.set_style(node_id, fixed).map_err(engine)?;
     Ok(original)
 }

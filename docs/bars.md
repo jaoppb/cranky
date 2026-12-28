@@ -454,6 +454,13 @@ The `cursor` property overrides this. It takes every CSS keyword: `none` hides t
 .label { cursor: default; }  /* no hand, although its row is clickable */
 ```
 
+**CSS borders and `box-sizing`**: a border has a width and a colour for each side, set with `border`, `border-width` and `border-color` (one to four values, as in CSS), the shorthands `border-top`, `border-right`, `border-bottom` and `border-left`, and their `-width` and `-color` longhands. Sides that differ meet on the diagonal of their corner, and `border-radius` curves them; a `border-image` gradient spans the whole box. A side is drawn when it has a width and a colour, and takes its room even when the colour is `transparent`; `border-style` is not read. `box-sizing: content-box` makes `width`, `height` and their minimum and maximum measure the content, so that padding and border are added around it. Unlike in a browser the default is `border-box`, and neither property is inherited.
+
+```css
+.tab { border-bottom: 2px solid transparent; }
+.tab.active { border-bottom-color: var(--accent); }
+```
+
 **CSS on images**: a `ui.image` node takes `object-fit`, with `fill` (the default, the picture stretched over its box), `contain` (all of it, keeping its proportions), `cover` (the whole box, keeping its proportions and cropping what overflows), `none` (its own size, one image pixel per logical pixel) and `scale-down` (`none`, or `contain` when the picture is larger than the box); the picture is always centred, and `object-fit` is not inherited. `border-radius` rounds the corners of the image, clipping the picture to its box. An image with neither paints as before.
 
 ```css

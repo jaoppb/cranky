@@ -4,11 +4,12 @@ use super::support::{
 };
 use crate::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use crate::layout_engine::domain::{
-    FlexDirection, LayoutRoot, NodePath, RenderNode, StyledNode, SurfaceSpace,
+    BoxMargin, FlexDirection, LayoutRoot, NodePath, RenderNode, StyledNode, SurfaceSpace,
 };
 use crate::layout_engine::ports::LayoutEnginePort;
-use crate::styling::domain::{ComputedStyle, CssLength, WhiteSpace};
+use crate::styling::domain::{BoxSizing, ComputedStyle, CssLength, WhiteSpace};
 use cranky_canvas::ports::text::{TextFont, TextMeasurer, WrappedText};
+use cranky_config::domain::AxisMargins;
 use cranky_primitives::geometry::Size;
 
 /// Ten pixels a character and twenty a line, broken at any character.
@@ -186,4 +187,27 @@ fn a_box_rounded_wider_than_it_was_measured_is_no_taller_than_its_lines() {
     let columns = usize::try_from(found.width().div_euclid(10)).unwrap();
     let lines = u32::try_from(LONG.len().div_ceil(columns)).unwrap();
     assert_eq!(found.height(), lines.saturating_mul(20));
+}
+
+/// A wrapping text declaring no height is sized by its lines, and its padding is added once
+/// under either `box-sizing`.
+#[test]
+fn a_content_box_wrapping_text_is_as_tall_as_its_lines_and_padding() {
+    let tall = |sizing| {
+        let mut style = wrapping();
+        style.set_box_sizing(sizing);
+        style.set_padding(BoxMargin::new(
+            AxisMargins::new(5.0, 5.0),
+            AxisMargins::new(0.0, 0.0),
+        ));
+        let path = NodePath::new(SurfaceSpace::Bar, vec![0]);
+        let text = text_node(path, LONG, style);
+        let width = column(Some(CssLength::Pixels(100.0)));
+        let root = flex_node(root_path(), vec![text], width);
+        let tree = lay_out(&mut TaffyLayoutAdapter::new(), unpinned(root));
+        sizes(tree)[0].height()
+    };
+
+    assert_eq!(tall(BoxSizing::BorderBox), 70);
+    assert_eq!(tall(BoxSizing::ContentBox), 70);
 }

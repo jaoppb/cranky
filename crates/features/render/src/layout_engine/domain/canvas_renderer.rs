@@ -3,11 +3,13 @@
 use super::image_fit::fitted_area;
 use super::render_node::RenderNode;
 use super::slider_painter::{SliderTrack, render_slider};
-use crate::styling::domain::{ComputedStyle, DisplayMode, Orientation};
+use crate::styling::domain::{ComputedStyle, DisplayMode, Orientation, Side};
 use cranky_canvas::ports::canvas::Canvas;
-use cranky_canvas::ports::draw::{BorderStroke, ImagePlacement, RgbaImage, RoundedRect};
+use cranky_canvas::ports::draw::{
+    BorderSide, BorderStroke, ImagePlacement, RgbaImage, RoundedRect,
+};
 use cranky_canvas::ports::text::{TextPlacement, TextRun};
-use cranky_config::domain::BorderRadius;
+use cranky_config::domain::{BorderRadius, BorderSize};
 use cranky_primitives::TextAlignment;
 use cranky_primitives::color::DrawingColor;
 use cranky_primitives::geometry::{LogicalPx, Position, Rect};
@@ -73,12 +75,22 @@ pub(super) fn draw_bg_and_border(
     if let Some(color) = background {
         canvas.draw_rect(shape, color.clone());
     }
-    if let (Some(size), Some(color)) = (style.border_size(), style.border_color()) {
-        canvas.draw_border(
-            shape,
-            BorderStroke::new(color.clone(), LogicalPx::new(size.value())),
-        );
+    if let Some(stroke) = border_of(style) {
+        canvas.draw_border(shape, stroke);
     }
+}
+
+/// The border `style` draws, when a side of it has both a width and a colour.
+fn border_of(style: &ComputedStyle) -> Option<BorderStroke> {
+    let painted = |side| style.border_width(side).is_some() && style.border_color(side).is_some();
+    let side = |side| {
+        let width = style.border_width(side).map_or(0.0, BorderSize::value);
+        BorderSide::new(LogicalPx::new(width), style.border_color(side).cloned())
+    };
+    Side::ALL
+        .into_iter()
+        .any(painted)
+        .then(|| BorderStroke::from_sides(Side::ALL.map(side)))
 }
 
 fn render_progress(canvas: &mut dyn Canvas, styled: StyledBox<'_>, fill: ProgressFill) {
@@ -263,17 +275,20 @@ fn text_alignment(rect: &Rect, style: &ComputedStyle) -> TextAlignment {
 mod tests {
     use super::super::render_node::RenderNode;
     use super::super::style::BoxMargin;
+    use crate::styling::domain::Side;
     use crate::styling::domain::StyleWeight;
     use crate::styling::domain::{
         ComputedStyle, DisplayMode, ObjectFit, Orientation, ProgressValue,
     };
     use crate::vdom::domain::{NodePath, SurfaceSpace, TextContent};
     use cranky_canvas::ports::canvas::{CanvasCall, RecordingCanvas};
+    use cranky_canvas::ports::draw::BorderSide;
     use cranky_config::domain::{
         AxisMargins, BorderRadius, BorderSize, FontFamily, FontSize, FontWeight,
     };
     use cranky_primitives::BinaryData;
     use cranky_primitives::color::{Color, DrawingColor};
+    use cranky_primitives::geometry::LogicalPx;
     use cranky_primitives::geometry::{Position, Rect, Size};
     use cranky_primitives::{ModuleKey, ModuleName, ModuleOptions};
     use cranky_primitives::{TextAlign, TextAlignment};
@@ -488,7 +503,9 @@ mod tests {
     #[test]
     fn test_text_is_drawn_inside_its_border() {
         let mut bordered = ComputedStyle::default();
-        bordered.set_border_size(BorderSize::new(3.0));
+        for side in Side::ALL {
+            bordered.set_border_width(side, BorderSize::new(3.0));
+        }
         bordered.set_padding(BoxMargin::new(
             AxisMargins::new(4.0, 4.0),
             AxisMargins::new(2.0, 2.0),
@@ -551,9 +568,11 @@ mod tests {
     fn test_background_and_border_fill_and_stroke_the_node_rect() {
         let mut style = ComputedStyle::default();
         style.set_background(solid(10, 20, 30));
-        style.set_border_color(solid(40, 50, 60));
+        for side in Side::ALL {
+            style.set_border_color(side, solid(40, 50, 60));
+            style.set_border_width(side, BorderSize::new(2.0));
+        }
         style.set_border_radius(BorderRadius::new(4.0));
-        style.set_border_size(BorderSize::new(2.0));
         let node = flex_node(Rect::new(Position::new(3, 5), Size::new(40, 20)), style);
         assert_eq!(
             painted(&node).calls(),
@@ -570,6 +589,31 @@ mod tests {
                     color: solid(40, 50, 60),
                 },
             ]
+        );
+    }
+
+    #[test]
+    fn test_a_side_is_stroked_only_with_a_width_and_a_colour() {
+        let mut style = ComputedStyle::default();
+        style.set_border_width(Side::Bottom, BorderSize::new(2.0));
+        style.set_border_color(Side::Top, solid(40, 50, 60));
+        let rect = Rect::new(Position::new(0, 0), Size::new(40, 20));
+        assert_eq!(painted(&flex_node(rect, style.clone())).calls(), []);
+
+        style.set_border_color(Side::Bottom, solid(1, 2, 3));
+        let side = |width, color| BorderSide::new(LogicalPx::new(width), color);
+        assert_eq!(
+            painted(&flex_node(rect, style)).calls(),
+            [CanvasCall::Sides {
+                area: [0.0, 0.0, 40.0, 20.0],
+                radius: 0.0,
+                sides: [
+                    side(0.0, Some(solid(40, 50, 60))),
+                    side(0.0, None),
+                    side(2.0, Some(solid(1, 2, 3))),
+                    side(0.0, None),
+                ],
+            }]
         );
     }
 

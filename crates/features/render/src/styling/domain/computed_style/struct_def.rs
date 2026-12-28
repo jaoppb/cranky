@@ -1,4 +1,5 @@
 //! The [`ComputedStyle`] struct, its flex and grid defaults, and the merge used by the cascade.
+use super::super::box_model::{BoxSizing, Side, Sides};
 use super::super::grid_types::{DisplayMode, GridAutoFlow, GridLinePlacement, GridTrack};
 use super::super::values::{
     CssLength, FlexGrow, FlexShrink, ObjectFit, Opacity, StyleWeight, WhiteSpace,
@@ -26,8 +27,9 @@ pub struct ComputedStyle {
     pub(crate) text_align: Option<TextAlign>,
     pub(crate) white_space: Option<WhiteSpace>,
     pub(crate) line_clamp: Option<LineLimit>,
-    pub(crate) border_size: Option<BorderSize>,
-    pub(crate) border_color: Option<DrawingColor>,
+    pub(crate) border_widths: Sides<Option<BorderSize>>,
+    pub(crate) border_colors: Sides<Option<DrawingColor>>,
+    pub(crate) box_sizing: Option<BoxSizing>,
     pub(crate) border_radius: Option<BorderRadius>,
     pub(crate) width: Option<CssLength>,
     pub(crate) height: Option<CssLength>,
@@ -105,13 +107,26 @@ impl ComputedStyle {
         override_if_set(&mut self.white_space, other.white_space.as_ref());
         override_if_set(&mut self.line_clamp, other.line_clamp.as_ref());
         override_if_set(&mut self.cursor, other.cursor.as_ref());
-        override_if_set(&mut self.border_size, other.border_size.as_ref());
-        override_if_set(&mut self.border_color, other.border_color.as_ref());
+        self.merge_border_sides(other);
         override_if_set(&mut self.border_radius, other.border_radius.as_ref());
+    }
+
+    fn merge_border_sides(&mut self, other: &Self) {
+        for side in Side::ALL {
+            override_if_set(
+                self.border_widths.get_mut(side),
+                other.border_widths.get(side).as_ref(),
+            );
+            override_if_set(
+                self.border_colors.get_mut(side),
+                other.border_colors.get(side).as_ref(),
+            );
+        }
     }
 
     /// Merges the width and height with their bounds, the padding and margin, and the gaps.
     fn merge_sizes_and_spacing(&mut self, other: &Self) {
+        override_if_set(&mut self.box_sizing, other.box_sizing.as_ref());
         override_if_set(&mut self.width, other.width.as_ref());
         override_if_set(&mut self.height, other.height.as_ref());
         override_if_set(&mut self.min_width, other.min_width.as_ref());
@@ -260,7 +275,7 @@ mod tests {
         }
     }
 
-    /// A style with all forty-two properties set, each to a value no other property of the same
+    /// A style with all forty-nine properties set, each to a value no other property of the same
     /// type shares, so a dropped or crossed field in the merge shows up as a difference.
     fn every_property(seed: u8) -> ComputedStyle {
         let seed = Seed(seed);
@@ -288,8 +303,12 @@ mod tests {
                 LineLimit::Lines(std::num::NonZeroUsize::MIN),
             ][seed.flip()],
         );
-        style.border_size = Some(BorderSize::new(seed.number(5.0)));
-        style.border_color = Some(seed.color(6));
+        for (side, index) in Side::ALL.into_iter().zip([29_u8, 30, 31, 32]) {
+            let width = BorderSize::new(seed.number(f32::from(index)));
+            *style.border_widths.get_mut(side) = Some(width);
+            *style.border_colors.get_mut(side) = Some(seed.color(index));
+        }
+        style.box_sizing = Some([BoxSizing::BorderBox, BoxSizing::ContentBox][seed.flip()]);
         style.border_radius = Some(BorderRadius::new(seed.number(7.0)));
         style.cursor = Some([CursorShape::Pointer, CursorShape::Grab][seed.flip()]);
     }

@@ -1,5 +1,6 @@
 use super::support::{class_style, parse, resolve};
 use crate::styling::adapters::lightningcss::LightningCssAdapter;
+use crate::styling::domain::Side;
 use crate::styling::domain::{
     ClassName, ElementId, ElementIdentity, ElementQuery, InheritedStyle, PseudoClass,
     StyleSheetName,
@@ -114,7 +115,7 @@ fn test_gradient_border_color_resolution() {
     // 1. Unfocused bar -> Solid #565f89
     let style_unfocused = resolve(&*parsed, &ElementQuery::new(bar, &[], None));
     assert_eq!(
-        style_unfocused.border_color(),
+        style_unfocused.border_color(Side::Top),
         Some(&DrawingColor::Solid(Color::rgb(86, 95, 137)))
     );
 
@@ -123,7 +124,7 @@ fn test_gradient_border_color_resolution() {
         &*parsed,
         &ElementQuery::new(bar, &[PseudoClass::Focused], None),
     );
-    let Some(DrawingColor::Gradient(colors, angle)) = style_focused.border_color() else {
+    let Some(DrawingColor::Gradient(colors, angle)) = style_focused.border_color(Side::Top) else {
         panic!("Expected gradient border color on focused bar");
     };
     assert_eq!(colors.len(), 2);
