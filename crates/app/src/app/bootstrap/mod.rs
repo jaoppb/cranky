@@ -200,7 +200,8 @@ fn run_until_stopped(cli: &Cli, stop: oneshot::Receiver<StopSignal>) -> BootFutu
         info!("Starting Cranky bar (Hexagonal + Reactive)...");
 
         // Held outside `boot`, which a signal drops, so what is pending is still written.
-        // The script engines open the owners, at each module's first `sys.store` call.
+        // The script engines open the owners at each module's first `sys.store` call, the
+        // notification service its own when it starts.
         let store = Arc::new(FileStore::new(&app_env.state_dir()));
 
         // What fails from here on is logged, so `cranky.log` keeps it when stderr goes nowhere.
@@ -257,7 +258,7 @@ async fn stop_requested(stop: oneshot::Receiver<StopSignal>) -> StopSignal {
 }
 
 /// Loads the configuration, builds the core, which starts the stats recorder into `recorder`, and
-/// runs the application loop. The scripts save in `store`.
+/// runs the application loop. The scripts and the notification service save in `store`.
 fn boot<'a>(
     app_env: &'a Arc<AppEnvironment>,
     recorder: &'a mut Option<RecorderHandle>,
@@ -275,7 +276,7 @@ fn boot<'a>(
         // 2. Initialize Wayland and Core App
         let shelf = PictureShelf::default();
         let (wayland_adapter, mut app, reload) =
-            build_core((&hub, &shelf, store), app_env, recorder)?;
+            build_core((&hub, &shelf, Arc::clone(&store)), app_env, recorder)?;
 
         // The socket is served before anything yields to the runtime, so a module whose first
         // render never returns still leaves the stats answered, by the thread that serves it.
@@ -287,7 +288,7 @@ fn boot<'a>(
         let bus = wire_secondary(&mut app, &hub, app_env).await;
 
         // Started by the configuration alone, on a thread of its own, and stopped with `boot`.
-        let notifications = notifications::of_session(&hub, shelf);
+        let notifications = notifications::of_session(&hub, shelf, store);
 
         let _config_watcher = config_adapter.watch(hub.config_tx())?;
         let _file_watchers = start_file_watchers(app_env, reload)?;

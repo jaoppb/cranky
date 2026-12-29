@@ -18,6 +18,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 - Style sheets take `background-clip: padding-box` (#770).
 - A surface on an edge whose top element is `box-sizing: content-box` grows by that element's padding and border across the edge, without reserving more space (#770).
+- Do not disturb is remembered across restarts, so one left on is still on after a reboot (#779).
 - **Breaking:** `border-width` and `border-color` with more than one value now set each side by its own, as CSS does; before, the first value set all four sides (#770).
 - With no player picked, the active media player is now a playing one before a paused one before a stopped one, instead of the first one found, and it moves when the playing player changes. `signals.mpris.active_player` and the built-in media modules follow. `priority = "discovery"` in `[mpris]` keeps the first one found (#547).
 

@@ -9,6 +9,7 @@ use cranky_images::domain::shelf::PictureShelf;
 use cranky_notifications::adapters::{
     NotificationService, NotificationThread, ZbusNotificationBus,
 };
+use cranky_store::adapters::FileStore;
 use tokio::sync::watch;
 use tracing::error;
 
@@ -22,16 +23,17 @@ pub(super) struct Switch<T, S> {
 }
 
 /// The switch of the bar, which runs the service of the session bus on a thread of its own and
-/// publishes to `hub`.
+/// publishes to `hub`, and keeps do not disturb in `store`.
 pub(super) fn of_session(
     hub: &Arc<SignalHub>,
     shelf: PictureShelf,
+    store: Arc<FileStore>,
 ) -> Switch<NotificationThread, impl FnMut() -> std::io::Result<NotificationThread> + use<>> {
     let config_rx = hub.config_rx();
     let hub = Arc::clone(hub);
     Switch::new(config_rx, move || {
         let bus = ZbusNotificationBus::new(shelf.clone());
-        let service = NotificationService::new(Box::new(bus), &hub);
+        let service = NotificationService::new(Box::new(bus), &hub, store.as_ref());
         NotificationThread::spawn(service)
     })
 }

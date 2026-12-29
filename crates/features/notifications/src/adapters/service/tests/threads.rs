@@ -1,4 +1,5 @@
 //! The service on a thread of its own, reached through the hub and the bus alone.
+use cranky_store::adapters::MemoryStore;
 use cranky_test_utils::block_on;
 
 use super::*;
@@ -9,7 +10,7 @@ fn test_the_service_runs_on_a_thread_of_its_own() {
     let bus = FakeBus::default();
     let session = bus.accept();
     session.name(Ownership::Ours);
-    let service = NotificationService::new(Box::new(bus), &hub);
+    let service = NotificationService::new(Box::new(bus), &hub, &MemoryStore::default());
     let (stop, stopped) = oneshot::channel::<()>();
     let thread = std::thread::spawn(move || {
         block_on(service.run(async move {

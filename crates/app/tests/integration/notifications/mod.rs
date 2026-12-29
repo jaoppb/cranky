@@ -6,6 +6,7 @@ pub mod command_line;
 pub mod notify_bar;
 pub mod notify_calls;
 pub mod notify_names;
+pub mod remembered;
 
 use crate::cases::Case;
 use crate::support::{Context, Outcome, within};
@@ -17,6 +18,7 @@ use cranky_images::domain::shelf::PictureShelf;
 use cranky_notifications::adapters::{
     NotificationService, NotificationThread, ZbusNotificationBus,
 };
+use cranky_store::adapters::MemoryStore;
 use std::sync::Arc;
 
 pub(crate) fn cases() -> Vec<Case> {
@@ -24,6 +26,7 @@ pub(crate) fn cases() -> Vec<Case> {
     cases.extend(notify_names::cases());
     cases.extend(notify_bar::cases());
     cases.extend(command_line::cases());
+    cases.extend(remembered::cases());
     cases
 }
 
@@ -42,7 +45,7 @@ impl Served {
         let hub = Arc::new(SignalHub::new(Config::default()));
         let shelf = PictureShelf::default();
         let bus = ZbusNotificationBus::new(shelf.clone());
-        let service = NotificationService::new(Box::new(bus), &hub);
+        let service = NotificationService::new(Box::new(bus), &hub, &MemoryStore::default());
         let thread = NotificationThread::spawn(service).context("start the service")?;
         Ok(Self {
             hub,
