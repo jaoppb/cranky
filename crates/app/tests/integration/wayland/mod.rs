@@ -243,13 +243,20 @@ async fn plugged_output_lifecycle(
     )
 }
 
+/// Paints the root of the bar on `output` at that output's width: a surface maps with a frame of
+/// its own size only.
+fn paint_root_on(bar: &Bar, output: &str) -> Outcome {
+    let width = bar.size_on(output).context("the output's size")?.width();
+    let root = Frame::root_on(BarName::main(), ModuleId::new(1), output);
+    bar.paint_frame(&root, (RED, Size::new(width, Bar::height())))
+}
+
 /// Unplugs `plugged` with a popup open on it: its bars go, and the module that owns the popup is
 /// told it closed.
 async fn unplug_tells_the_popup_owner(bar: &mut Bar, plugged: &str) -> Outcome {
     // A module's popup is open on the output that goes away, over a bar sway has mapped.
     let owner = ModuleId::new(7);
-    let root = Frame::root_on(BarName::main(), ModuleId::new(1), plugged);
-    bar.paint_frame(&root, (RED, Size::new(bar::OUTPUT_WIDTH, Bar::height())))?;
+    paint_root_on(bar, plugged)?;
     bar.settle().await?;
     bar.open_popup(owner, plugged)?;
     // Let the popup be configured while its bar still exists.

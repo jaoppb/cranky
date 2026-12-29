@@ -27,7 +27,7 @@ fn test_module_error_display() {
 #[test]
 fn test_watch_layout_sender() {
     let (tx, rx) = tokio::sync::watch::channel(HashMap::new());
-    let sender = WatchLayoutSender { tx };
+    let sender = WatchLayoutSender::new(tx);
 
     let mut layout = HashMap::new();
     layout.insert(

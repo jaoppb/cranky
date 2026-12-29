@@ -238,6 +238,17 @@ pub(super) fn bound_global<'a, T>(
     })
 }
 
+/// [`allocate_buffer`] for a surface that has nothing to map with yet.
+pub(super) fn blank_buffer(
+    source: ShmSource<'_>,
+    size: Size,
+    queue_handle: &QueueHandle<WaylandState>,
+) -> Result<ShmBuffer, DisplayServerError> {
+    let mut buffer = allocate_buffer(source, size, queue_handle)?;
+    buffer.blank();
+    Ok(buffer)
+}
+
 /// Two `size` slots from `source`, or the internal error allocating them
 /// failed with.
 pub(super) fn allocate_buffer(

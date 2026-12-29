@@ -315,6 +315,8 @@ mod resolution_tests;
 #[cfg(test)]
 mod shared_library_tests;
 #[cfg(test)]
+mod show_order_tests;
+#[cfg(test)]
 mod stats_tests;
 #[cfg(test)]
 mod status_pinned_width_tests;

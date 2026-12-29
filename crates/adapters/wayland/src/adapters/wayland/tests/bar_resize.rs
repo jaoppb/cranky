@@ -37,6 +37,8 @@ impl LayoutSender for RecordingSender {
     fn send_layout(&self, layout: HashMap<MonitorId, ChildBounds>) {
         self.sent.lock().unwrap().push(layout);
     }
+
+    fn request_render(&self, _number: u64) {}
 }
 
 fn auto_bar(edge: Edge) -> BarConfig {

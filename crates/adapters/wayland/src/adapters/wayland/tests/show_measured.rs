@@ -371,3 +371,32 @@ fn a_turn_around_takes_the_recorded_layer() {
 
     assert_eq!(sent(&fake.requests(), layer_surface, SET_LAYER).len(), 1);
 }
+
+/// A fixed bar at its first map, whose root draws 2 px past it, maps once: the surface that holds
+/// the strip is asked for, and nothing is attached until it is configured.
+#[test]
+fn a_fixed_bar_with_an_overhang_maps_once_at_the_surface_size() {
+    let fake = Fake::new();
+    let (mut state, _) = started_hidden(&fake, &BarConfig::named(BarName::main()));
+    let sizing = BarSizing::new(None, Some(Size::new(WIDTH, 800)));
+    let fixed = BarConfig::named(BarName::main());
+    state.bars[0].geometry = BarGeometry::from_bar_sized(&fixed, 5, &sizing);
+    configure(&fake, &mut state, 30);
+    let buffer = PlacedBuffer::new(Position::new(0, 0), solid(WIDTH, 32, [1; 4]));
+    let frame = ModuleFrame::new(ModuleId::new(1), MonitorId::new("DP-1"), buffer);
+    let command = SurfaceCommand::new(frame.with_overhang(2), None);
+    let (surface, layer_surface) = objects(&state);
+    fake.requests();
+
+    shows(&fake, &mut state);
+    handle_cmd(&mut state, &fake.queue_handle, &command).expect("handled");
+
+    let asked = fake.requests();
+    assert_eq!(sizes(&asked, layer_surface), vec![[0, 32]]);
+    assert_eq!(attaches(&asked, surface), 0, "not on the 30 high surface");
+
+    configure(&fake, &mut state, 32);
+
+    assert_eq!(attaches(&fake.requests(), surface), 1);
+    assert_eq!(buffer_size(&state), (WIDTH, 32));
+}

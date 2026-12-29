@@ -531,7 +531,7 @@ impl ModuleRegistry {
         cranky_module_runtime::application::ModuleContext<LS, DS, US>,
         WatchLayoutSender,
     ) {
-        let (layout_tx, layout_rx) = tokio::sync::watch::channel(HashMap::new());
+        let (sender, layout_rx, requests_rx) = WatchLayoutSender::channels();
         let site = self.sites.get(&id);
         let parent_id = site.and_then(ModuleSiteInfo::parent);
         let surface = site.map_or(cranky_primitives::LayoutSurface::Bar, |site_info| {
@@ -552,12 +552,9 @@ impl ModuleRegistry {
         .with_parent(parent_id)
         .with_surface(surface)
         .with_bar(bar)
-        .with_monitors(monitors);
-        let ctx = match site {
-            Some(site_info) => ctx.with_key(site_info.key.clone()),
-            None => ctx,
-        };
-        (ctx, WatchLayoutSender { tx: layout_tx })
+        .with_monitors(monitors)
+        .with_requests(requests_rx);
+        (keyed(ctx, site), sender)
     }
 
     /// Loads `scope`'s bar: its root, then the modules it places, as the sites of that bar.
@@ -660,10 +657,41 @@ fn log_style_dependencies(config: &ModuleConfig, id: ModuleId, mod_styles: &[Sty
     );
 }
 
+/// `ctx` with the key of its `site`, when it has one.
+fn keyed<
+    LS: cranky_module_runtime::ports::LayoutEventSender + 'static,
+    DS: cranky_render::layout_engine::domain::DisplayCommandSender + 'static,
+    US: cranky_render::vdom::domain::UiCommandSender + 'static,
+>(
+    ctx: cranky_module_runtime::application::ModuleContext<LS, DS, US>,
+    site: Option<&ModuleSiteInfo>,
+) -> cranky_module_runtime::application::ModuleContext<LS, DS, US> {
+    match site {
+        Some(site_info) => ctx.with_key(site_info.key.clone()),
+        None => ctx,
+    }
+}
+
+/// The bounds a module reads, one entry per monitor.
+type BoundsReceiver = tokio::sync::watch::Receiver<
+    std::collections::HashMap<cranky_primitives::MonitorId, cranky_primitives::ChildBounds>,
+>;
+
+impl WatchLayoutSender {
+    /// A sender for one module, with what that module reads: its bounds and the numbers of the
+    /// renders it is asked for.
+    fn channels() -> (Self, BoundsReceiver, tokio::sync::watch::Receiver<u64>) {
+        let (tx, layout_rx) = tokio::sync::watch::channel(HashMap::new());
+        let (requests, requests_rx) = tokio::sync::watch::channel(0);
+        (Self { tx, requests }, layout_rx, requests_rx)
+    }
+}
+
 pub(super) struct WatchLayoutSender {
     tx: tokio::sync::watch::Sender<
         std::collections::HashMap<cranky_primitives::MonitorId, cranky_primitives::ChildBounds>,
     >,
+    requests: tokio::sync::watch::Sender<u64>,
 }
 
 impl cranky_module_runtime::ports::LayoutSender for WatchLayoutSender {
@@ -675,6 +703,10 @@ impl cranky_module_runtime::ports::LayoutSender for WatchLayoutSender {
         >,
     ) {
         let _ = self.tx.send(layout);
+    }
+
+    fn request_render(&self, number: u64) {
+        let _ = self.requests.send(number);
     }
 }
 
@@ -867,6 +899,14 @@ mod test_accessors {
     use super::*;
 
     impl WatchLayoutSender {
+        /// A sender with the requests it is asked, for a test that answers them.
+        #[must_use]
+        pub(crate) fn observed() -> (Self, tokio::sync::watch::Receiver<u64>) {
+            let (requests, asked) = tokio::sync::watch::channel(0);
+            let tx = tokio::sync::watch::channel(std::collections::HashMap::new()).0;
+            (Self { tx, requests }, asked)
+        }
+
         #[must_use]
         pub(crate) fn new(
             tx: tokio::sync::watch::Sender<
@@ -876,7 +916,8 @@ mod test_accessors {
                 >,
             >,
         ) -> Self {
-            Self { tx }
+            let requests = tokio::sync::watch::channel(0).0;
+            Self { tx, requests }
         }
     }
 

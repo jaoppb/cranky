@@ -47,8 +47,7 @@ impl DisplayServerPort for WaylandAdapter {
             .dispatch_pending(&mut self.state)
             .map_err(|error| connection_failed(&error))?;
         self.create_bars_or_defer();
-        self.apply_bar_states_if_changed();
-        Ok(())
+        self.apply_bar_states_if_changed()
     }
 
     fn flush(&mut self) -> Result<(), DisplayServerError> {
@@ -73,6 +72,9 @@ impl DisplayServerPort for WaylandAdapter {
         &mut self,
         floating: cranky_render::layout_engine::domain::ShowFloating,
     ) -> Result<(), DisplayServerError> {
+        let Some(floating) = self.state.keep_for_debut(floating) else {
+            return Ok(());
+        };
         let queue_handle = self.event_queue.handle();
         show_floating(&mut self.state, &queue_handle, floating)
     }
@@ -153,14 +155,17 @@ impl WaylandAdapter {
         self.recreate_bars();
     }
 
-    /// Maps or unmaps the bars when the published bar states changed since the last look.
-    fn apply_bar_states_if_changed(&mut self) {
+    /// Maps or unmaps the bars when the published bar states changed since the last look, after
+    /// taking the frames already queued: a surface is shown once its modules submitted them.
+    fn apply_bar_states_if_changed(&mut self) -> Result<(), DisplayServerError> {
         let Ok(true) = self.state.bars_rx.has_changed() else {
-            return;
+            return Ok(());
         };
+        self.apply_pending_surfaces()?;
         let states = self.state.bars_rx.borrow_and_update().clone();
         let queue_handle = self.event_queue.handle();
         self.state.apply_bar_states(&states, &queue_handle);
+        Ok(())
     }
 
     /// Drops every bar and pointer route, then creates every bar of the new config on each output
@@ -169,6 +174,9 @@ impl WaylandAdapter {
         self.state.destroy_all_bars();
         self.state.surface_to_id.clear();
         self.create_bars_or_defer();
+        // The states still say what the old surfaces did; the app publishes each new one as
+        // hidden and shows it once its new content is measured.
+        self.state.hide_new_bars();
     }
 
     /// Creates the bars the outputs are missing, or logs why they have to wait.
@@ -188,12 +196,13 @@ mod tests {
     use crate::adapters::wayland::surface_handler::handle_cmd;
     use crate::adapters::wayland::tests::fixture::{Fake, solid};
     use crate::ports::DisplayServerPort;
-    use cranky_config::domain::{BarConfig, BarSize, BarsConfig, Config, Paint};
+    use cranky_config::domain::{BarConfig, BarSize, BarsConfig, Config, Paint, Visibility};
     use cranky_events::core::SurfaceKind;
+    use cranky_events::signals::{BarSite, BarState, BarStatesMap};
     use cranky_module_runtime::ports::SurfaceParent;
     use cranky_primitives::geometry::Position;
     use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
-    use cranky_primitives::{ModuleId, MonitorId};
+    use cranky_primitives::{BarName, ModuleId, MonitorId};
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
     use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::ZwlrLayerSurfaceV1;
@@ -284,6 +293,8 @@ mod tests {
         let bar = &mut adapter.state.bars[0];
         assert_ne!(bar.layer_surface, old_layer);
         assert_eq!(bar.canvas.children.paint(), paint);
+        assert_eq!(bar.visibility, Visibility::Hidden, "the app shows it");
+        bar.visibility = Visibility::Shown;
         bar.configure.mark_configured();
         show_root_and_module(fake, &mut adapter.state);
         adapter
@@ -319,6 +330,39 @@ mod tests {
             let command = SurfaceCommand::new(frame, parent);
             handle_cmd(state, &fake.queue_handle, &command).expect("handled");
         }
+    }
+
+    /// A reload recreates every surface hidden, whatever the states said of the old one, and the
+    /// queued frames are taken before a surface is shown.
+    #[test]
+    fn a_surface_is_mapped_only_once_the_states_show_it() {
+        cranky_test_utils::block_on(async {
+            let fake = Fake::new();
+            let mut state = fake.state(Paint::Composite);
+            state.outputs.push(fake.output_info(7, "DP-1"));
+            let bars_tx = state.hub.bars_tx();
+            let mut adapter = adapter_over(&fake, state);
+            adapter.dispatch_pending().expect("created");
+            assert_eq!(adapter.state.bars[0].visibility, Visibility::Hidden);
+
+            let frame = ModuleFrame::new(
+                ModuleId::new(1),
+                MonitorId::new("DP-1"),
+                PlacedBuffer::new(Position::new(0, 0), solid(8, 2, [9; 4])),
+            );
+            let queued = SurfaceCommand::new(frame, None);
+            let key = (ModuleId::new(1), MonitorId::new("DP-1"));
+            adapter.pending_surfaces.lock().unwrap().insert(key, queued);
+            let site = BarSite::new(BarName::main(), MonitorId::new("DP-1"));
+            let shown = BarState::new(Visibility::Shown);
+            bars_tx
+                .send(BarStatesMap::from([(site, shown)]))
+                .expect("states");
+            adapter.dispatch_pending().expect("shown");
+
+            assert!(adapter.pending_surfaces.lock().unwrap().is_empty());
+            assert!(adapter.state.bars[0].held.contains_key(&ModuleId::new(1)));
+        });
     }
 
     /// Each named output without a bar gets one; an unnamed one waits, and a

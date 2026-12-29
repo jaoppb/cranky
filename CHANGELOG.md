@@ -28,7 +28,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 - Showing more `ui.image` sources at once than the cache keeps no longer makes them evict and load each other without end; a picture a module shows is never dropped (#468).
 - The seek slider of the media modules no longer jumps back after a seek. A position or volume asked of a player shows at once in `signals.mpris` and gives way to the player's report, or after two seconds; a seek made in the player (`Seeked`) shows without waiting for the next read; and a released or scrolled slider, any of them, keeps its value until the next refresh, so wheel steps add up (#602).
 - Editing a library reloads a module that first imports it after `init()` too: a `require` in Lua or an `import` in Rhai inside a function, one that failed included (#555).
-- A bar or surface with an `auto` size whose content changed while it was hidden is shown at the new size when that size is known at the show, instead of at the size it had before and then growing. Its transition in starts once it is on screen (#759).
+- A hidden bar or surface is shown only once its content is measured, so an `auto` one appears at its size instead of at the one it had before and then growing. The same holds for an `auto` one at start-up, after a reload and on a new output. Scripts and `cranky surface` subscribers read it as hidden until then, at most 250 ms, and its transition in starts once it is on screen: an animated surface now slides or fades in at start-up, after a config reload and on a new output too (#759).
 - In Rhai, `set` with a number on an ordinary map stores it; before, `map.set("a", 2)` did nothing (#778).
 
 ## [0.24.0] - 2026-12-28

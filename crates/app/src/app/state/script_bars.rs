@@ -46,7 +46,7 @@ impl<
 
     /// Plans `command` and applies it, or records why it names nothing as an error of `origin`.
     fn run_module_bar_command(
-        &self,
+        &mut self,
         (command, origin): (&BarCommand, ModuleId),
         display: &mut impl DisplayServerPort,
     ) {
@@ -95,7 +95,7 @@ impl<
     /// The names of the existing outputs the bar `name` is placed on.
     fn bar_outputs(&self, name: &str) -> Vec<String> {
         let outputs = self.known_outputs();
-        let current = self.hub().bars_rx().borrow().clone();
+        let current = self.holds.overlaid(self.hub().bars_rx().borrow().clone());
         BarWorld::new(self.read_model.config(), &outputs, &current).outputs_of(name)
     }
 

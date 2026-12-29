@@ -29,8 +29,8 @@ const ROWS: usize = 720;
 /// The rows from the top of the output that what is under covers.
 const UNDER_ROWS: usize = 700;
 
-/// The first row below the frame the toasts' surface can map with before it takes the height its
-/// content measured: the top margin of [`CONFIG`], then the 30 rows an `auto` surface starts at.
+/// The first row below the height an `auto` surface has before anything is measured: the top
+/// margin of [`CONFIG`], then 30 rows.
 const FIRST_FRAME_END: usize = 40;
 
 /// Longer than any case runs.
@@ -131,9 +131,10 @@ fn bottom_edge(shot: &Screenshot) -> Option<usize> {
     (0..UNDER_ROWS).rfind(|&row| shot.pixel(COLUMN, row) != Some(UNDER))
 }
 
-/// Waits for `count` toasts at their full height, which a case does before it clicks: the stack
-/// ends below the first frame, on the same row in two screenshots in a row. Before that, a spot of
-/// a toast can still be what is under, which then takes the click.
+/// Waits for a stack of `count` toasts that grew while shown to reach its full height, which a
+/// case does before it clicks: it ends on the same row in two screenshots in a row. Before that, a
+/// spot of a toast can still be what is under, which then takes the click. A stack that is mapped
+/// with its toast needs none of this: it maps at the height that was measured.
 async fn until_settled(app: &RunningApp, count: usize) -> Outcome<Screenshot> {
     within("the toasts to settle", settled(count))
         .await
@@ -222,7 +223,7 @@ async fn a_click_runs_the_default_action_of_a_toast() -> Outcome {
     let (_config, app, mut client) = started().await?;
     let note = Note::new("open me").offering(&["default"]);
     let id = client.notify(note.lasting(LASTING)).await?;
-    let shot = until_settled(&app, 1).await?;
+    let shot = until_bands(&app, 1).await?;
     let (top, _) = *bands(&shot).first().context("the toast")?;
     click(&mut devices, top.saturating_add(4))?;
     let (told, key, token) = client.invoked_with_token().await?;
@@ -242,7 +243,7 @@ async fn a_click_on_a_button_runs_its_action() -> Outcome {
     let (_config, app, mut client) = started().await?;
     let note = Note::new("answer me").offering(&["default", "reply", "read"]);
     let id = client.notify(note.lasting(LASTING)).await?;
-    let shot = until_settled(&app, 1).await?;
+    let shot = until_bands(&app, 1).await?;
     let (top, _) = *bands(&shot).first().context("the toast")?;
     click_at(
         &mut devices,

@@ -3,12 +3,12 @@
 
 use super::sway::{Rgb, Screenshot};
 use crate::support::{Context, Outcome, within};
-use cranky_config::domain::Config;
+use cranky_config::domain::{Config, Visibility};
 use cranky_env::domain::{
     AppEnvironment, BaseDirectories, CrankyConfigDir, RustLog, XdgDirs, XdgRuntimeDir, XdgStateHome,
 };
 use cranky_events::core::PointerMessage;
-use cranky_events::signals::SignalHub;
+use cranky_events::signals::{BarSite, BarState, BarStatesMap, SignalHub};
 use cranky_module_runtime::ports::SurfaceManagerPort;
 use cranky_primitives::geometry::{Position, Rect, Scale, Size};
 use cranky_primitives::render::{ModuleFrame, PlacedBuffer, RenderBuffer};
@@ -133,10 +133,15 @@ impl Bar {
 
     /// The logical size the adapter published for the output, once it knows it.
     pub(crate) fn size(&self) -> Option<Size> {
+        self.size_on(OUTPUT)
+    }
+
+    /// The logical size the adapter published for `output`, once it knows it.
+    pub(crate) fn size_on(&self, output: &str) -> Option<Size> {
         self.hub
             .monitor_sizes_rx()
             .borrow()
-            .get(&MonitorId::new(OUTPUT))
+            .get(&MonitorId::new(output))
             .copied()
     }
 
@@ -170,6 +175,7 @@ impl Bar {
     /// One turn of the app's loop: flush, then either socket events or a
     /// command the adapter sent back.
     async fn turn(&mut self) -> Outcome {
+        self.show_surfaces()?;
         self.adapter.flush().context("flush")?;
         tokio::select! {
             waited = self.adapter.wait_for_events() => {
@@ -183,6 +189,34 @@ impl Bar {
             }
         }
         Ok(())
+    }
+
+    /// Publishes every surface on every output as shown, as the app does once their content is
+    /// measured, and lets the adapter map them.
+    fn show_surfaces(&mut self) -> Outcome {
+        let states = self.all_shown();
+        let changed = self.hub.bars_tx().send_if_modified(|published| {
+            let differs = *published != states;
+            published.clone_from(&states);
+            differs
+        });
+        if changed {
+            self.adapter
+                .dispatch_pending()
+                .context("dispatch_pending")?;
+        }
+        Ok(())
+    }
+
+    fn all_shown(&self) -> BarStatesMap {
+        let scales = self.hub.monitor_scales_rx().borrow().clone();
+        let config = self.hub.config_rx().borrow().clone();
+        let shown = BarState::new(Visibility::Shown);
+        let sites = config.bars().iter().flat_map(|bar| {
+            let site = |output: &MonitorId| BarSite::new(bar.name().clone(), output.clone());
+            scales.keys().map(site)
+        });
+        sites.map(|site| (site, shown)).collect()
     }
 
     /// Runs the loop until `done` holds, or fails at the deadline.

@@ -225,6 +225,8 @@ mod tests {
         fn send_layout(&self, layout: HashMap<MonitorId, ChildBounds>) {
             self.sent.lock().unwrap().push(layout);
         }
+
+        fn request_render(&self, _number: u64) {}
     }
 
     /// Renders one bar on DP-1, configured or not, and returns how many

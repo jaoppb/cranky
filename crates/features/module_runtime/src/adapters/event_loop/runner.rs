@@ -1,6 +1,8 @@
 //! The per-module actor: the event loop that waits on signal, layout and pointer events, and
 //! the events that wake it, merged from those channels.
+use super::answer::next_from_app;
 use super::dispatch::{Embedding, discover_monitors};
+pub(crate) use super::events::{EventLoopEvent, RenderRequest, Watches};
 use super::monitor_sizes::{MonitorSizes, Redraw};
 use super::process_watch::WatchRelease;
 use crate::application::ModuleContext;
@@ -9,7 +11,7 @@ use crate::domain::{PointerHandler, RenderPipeline, RenderServices};
 use crate::ports::{AnyModulePort, LayoutEventSender, OnScreenSize};
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_events::core::InboxMessage;
-use cranky_events::signals::{BarSite, SignalKind, SurfaceSizesMap};
+use cranky_events::signals::{BarSite, SignalKind};
 use cranky_events::state::notifications::NotificationRequest;
 use cranky_primitives::geometry::Rect;
 use cranky_primitives::{ModuleId, MonitorId};
@@ -22,49 +24,6 @@ use std::collections::{HashMap, HashSet};
 use std::ops::ControlFlow;
 use std::sync::Arc;
 use tokio::sync::watch::error::RecvError;
-
-#[derive(Debug, PartialEq, Clone)]
-pub(crate) enum EventLoopEvent {
-    Signals(Vec<SignalKind>),
-    /// A slider held after a drag or a scroll is due to show its data again.
-    SliderHoldExpired,
-    ModuleSizesChanged,
-    SurfaceSizesChanged,
-    MonitorSizesChanged,
-    ImagesSettled,
-    LayoutChanged,
-    Interaction(MonitorId, cranky_events::core::InteractionEvent),
-    Shutdown,
-}
-
-/// The watch channels the loop listens to besides the signals and its inbox.
-pub(crate) struct Watches {
-    /// The sizes the embedded child modules report.
-    pub(crate) module_sizes:
-        tokio::sync::watch::Receiver<HashMap<MonitorId, cranky_primitives::ChildSizesMap>>,
-    /// The counter of the image store, which changes each time a load ends.
-    pub(crate) images: tokio::sync::watch::Receiver<u64>,
-    /// The size the compositor configured each surface to.
-    pub(crate) surface_sizes: tokio::sync::watch::Receiver<SurfaceSizesMap>,
-    /// The logical size of each monitor.
-    pub(crate) monitor_sizes: tokio::sync::watch::Receiver<MonitorSizes>,
-}
-
-impl Watches {
-    /// The event of the first of these channels to change.
-    async fn next(&mut self) -> EventLoopEvent {
-        tokio::select! {
-            res = self.module_sizes.changed() => watch_event(res, EventLoopEvent::ModuleSizesChanged),
-            res = self.images.changed() => watch_event(res, EventLoopEvent::ImagesSettled),
-            res = self.surface_sizes.changed() => {
-                watch_event(res, EventLoopEvent::SurfaceSizesChanged)
-            }
-            res = self.monitor_sizes.changed() => {
-                watch_event(res, EventLoopEvent::MonitorSizesChanged)
-            }
-        }
-    }
-}
 
 pub(crate) struct EventLoop<
     F: CanvasFactory + 'static,
@@ -166,13 +125,26 @@ impl<
             monitor_sizes: self.ctx.hub().monitor_sizes_rx(),
         };
 
-        loop {
+        let mut flow = ControlFlow::Continue(());
+        while flow.is_continue() {
             let event = self.poll_next_event(&mut events_stream, &mut watches).await;
-            match self.apply_event(event, &subs) {
-                ControlFlow::Break(()) => break,
-                ControlFlow::Continue(redraw) => self.redraw(&mut layout_engines, &redraw),
-            }
+            flow = self.handle_event(&mut layout_engines, (event, &subs));
         }
+    }
+
+    /// Carries out one event: answers a request, else applies it and renders where it asks.
+    fn handle_event(
+        &mut self,
+        layout_engines: &mut HashMap<MonitorId, TaffyLayoutAdapter>,
+        (event, subs): (EventLoopEvent, &[SignalKind]),
+    ) -> ControlFlow<()> {
+        if let EventLoopEvent::RenderRequested(request) = &event {
+            self.answer(layout_engines, (request, subs));
+            return ControlFlow::Continue(());
+        }
+        let redraw = self.apply_event(event, subs)?;
+        self.redraw(layout_engines, &redraw);
+        ControlFlow::Continue(())
     }
 
     /// Applies one polled event to the module: breaks on shutdown, and otherwise continues with
@@ -184,6 +156,8 @@ impl<
     ) -> ControlFlow<(), Redraw> {
         let should_render = match event {
             EventLoopEvent::Shutdown => return ControlFlow::Break(()),
+            // `run` answers these itself, once per event.
+            EventLoopEvent::RenderRequested(_) => false,
             EventLoopEvent::MonitorSizesChanged => {
                 return ControlFlow::Continue(self.follow_monitor_sizes());
             }
@@ -329,7 +303,7 @@ impl<
     ) -> EventLoopEvent {
         let ctx_id = self.ctx.id();
         let expiry = self.pointer_handler.sliders.holds().next_expiry();
-        let (layout_rx, input_rx) = self.ctx.rxs_mut();
+        let (layout_rx, input_rx, requests) = self.ctx.inboxes_mut();
 
         tokio::select! {
             Some(sig) = events_stream.next(), if !events_stream.is_empty() => {
@@ -337,7 +311,7 @@ impl<
             }
             event = watches.next() => event,
             () = wait_until(expiry) => EventLoopEvent::SliderHoldExpired,
-            res = layout_rx.changed() => watch_event(res, EventLoopEvent::LayoutChanged),
+            sent = next_from_app(layout_rx, requests) => sent.into_event(events_stream),
             res = input_rx.recv() => input_event(ctx_id, res),
         }
     }
@@ -356,16 +330,24 @@ fn drain_signals(
     first: SignalKind,
     events_stream: &mut SelectAll<BoxStream<'static, SignalKind>>,
 ) -> EventLoopEvent {
-    let mut changed_signals = HashSet::new();
+    let mut changed_signals = ready_signals(events_stream);
     changed_signals.insert(first);
-    while let Some(Some(sig2)) = futures_util::FutureExt::now_or_never(events_stream.next()) {
-        changed_signals.insert(sig2);
-    }
     EventLoopEvent::Signals(changed_signals.into_iter().collect())
 }
 
+/// Every signal `events_stream` already has ready.
+pub(super) fn ready_signals(
+    events_stream: &mut SelectAll<BoxStream<'static, SignalKind>>,
+) -> HashSet<SignalKind> {
+    let mut ready = HashSet::new();
+    while let Some(Some(signal)) = futures_util::FutureExt::now_or_never(events_stream.next()) {
+        ready.insert(signal);
+    }
+    ready
+}
+
 /// `event` when a watch reported a change, shutdown when its sender is gone.
-fn watch_event(res: Result<(), RecvError>, event: EventLoopEvent) -> EventLoopEvent {
+pub(super) fn watch_event(res: Result<(), RecvError>, event: EventLoopEvent) -> EventLoopEvent {
     res.map_or(EventLoopEvent::Shutdown, |()| event)
 }
 

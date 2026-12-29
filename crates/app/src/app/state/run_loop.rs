@@ -22,6 +22,8 @@ pub(super) enum Wakeup {
     DisplayEvents(Result<(), DisplayServerError>),
     Queued(Queued),
     Signal(SignalChange),
+    /// A held show ran out of time.
+    Deadline,
 }
 
 /// The first of a run of commands or layout events queued on one of the app's channels.
@@ -74,6 +76,14 @@ async fn next_panic(
 ) -> Option<ModulePanic> {
     let receiver = panics.as_mut()?;
     receiver.recv().await
+}
+
+/// Waits until `deadline`, for ever when there is none.
+async fn wait_until(deadline: Option<std::time::Instant>) {
+    match deadline {
+        Some(deadline) => tokio::time::sleep_until(deadline.into()).await,
+        None => std::future::pending().await,
+    }
 }
 
 /// The display server and the systray host the run loop drives.
@@ -132,7 +142,9 @@ impl<
         display: &mut impl DisplayServerPort,
         signals: &mut SignalReceivers,
     ) -> Wakeup {
+        let deadline = self.holds.next_deadline();
         tokio::select! {
+            () = wait_until(deadline) => Wakeup::Deadline,
             res = display.wait_for_events() => Wakeup::DisplayEvents(res),
             queued = self.next_queued() => Wakeup::Queued(queued),
             change = signals.next_change() => Wakeup::Signal(change),
@@ -167,7 +179,9 @@ impl<
             Wakeup::DisplayEvents(res) => Self::dispatch_display_events(res, &mut ports.display)?,
             Wakeup::Queued(queued) => self.handle_queued(queued, ports).await,
             Wakeup::Signal(change) => self.handle_signal_change(change, &mut ports.display).await,
+            Wakeup::Deadline => {}
         }
+        self.advance_holds(&mut ports.display);
         if may_change_modules {
             self.publish_stats_view();
         }
@@ -209,6 +223,9 @@ impl<
         match change {
             SignalChange::Config(new_config) => {
                 self.handle_config_changed(*new_config);
+                // The adapter makes its surfaces anew now, while every one is published hidden.
+                let _ = display.dispatch_pending();
+                let _ = display.flush();
                 self.ensure_active_adapters().await;
             }
             SignalChange::Hyprland(state) => self.handle_hyprland_changed(&state, display),

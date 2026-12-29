@@ -37,6 +37,7 @@ impl<
         let report = self.crashes.note_for(panic.id());
         log_module_panicked(&key, panic.message(), &report);
         self.dead.insert(StatsKey::from(&key));
+        self.holds.lose(panic.id());
         let site = ModuleSite::new(self.registry.parent_of(panic.id()), key);
         self.record_module_error(site, format!("panicked: {}", panic.message()));
     }

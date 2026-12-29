@@ -86,7 +86,9 @@ async fn start(
     devices.move_pointer(640, 400)?;
     let config = ConfigDir::create_painted(toml, css)?;
     let app = RunningApp::start_with(&config, envs)?;
-    until("the embedded module to be painted", INNER, GREEN).await?;
+    // A bar with an animation makes it on its first map too, which `FADE` makes 5 s long.
+    let mapped = wait_for_colour(INNER, GREEN);
+    within_for(MID_FADE, "the embedded module to be painted", mapped).await??;
     until("the root to be painted", ROOT, BLUE).await?;
     Ok((devices, config, app))
 }

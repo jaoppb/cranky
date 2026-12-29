@@ -26,6 +26,13 @@ pub enum LayoutEvent {
         /// The layout of each embedded child.
         layouts: Vec<ChildModuleLayout>,
     },
+    /// A module rendered for the request numbered `number`, after the size events of that render.
+    Rendered {
+        /// The module that answers.
+        module_id: ModuleId,
+        /// The number of the request it answers.
+        number: u64,
+    },
 }
 
 /// Where a module actor sends its layout events.
@@ -77,6 +84,10 @@ fn log_std_send_failed(error: &std::sync::mpsc::SendError<LayoutEvent>) {
 pub trait LayoutSender: Send + Sync {
     /// Replaces the module's bounds with `layout`, one entry per monitor it is shown on.
     fn send_layout(&self, layout: std::collections::HashMap<MonitorId, ChildBounds>);
+
+    /// Asks the module to render and answer with `number`, which replaces a request it has not
+    /// read yet.
+    fn request_render(&self, number: u64);
 }
 
 #[cfg(test)]

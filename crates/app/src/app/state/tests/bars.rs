@@ -243,6 +243,7 @@ fn send(command: ControlCommand) -> (Reply, BarStatesMap, bool) {
         let hub = app.hub().clone();
         hub.monitor_scales_tx().send(scales()).unwrap();
         app.reconcile_bar_states();
+        app.advance_holds(&mut RecordingDisplay::new());
         let mut changes = hub.bars_rx();
         changes.borrow_and_update();
         let (reply_tx, mut reply_rx) = oneshot::channel();
@@ -251,6 +252,7 @@ fn send(command: ControlCommand) -> (Reply, BarStatesMap, bool) {
             ControlRequest::new(command, reply_tx),
             &mut RecordingDisplay::new(),
         );
+        app.advance_holds(&mut RecordingDisplay::new());
 
         let published = changes.has_changed().unwrap();
         let states = hub.bars_rx().borrow().clone();
@@ -295,10 +297,12 @@ fn app_with_drawer_shown() -> (TestApp, Arc<SignalHub>) {
     let (mut app, hub) = app_over(config(), bar_and_clock());
     hub.monitor_scales_tx().send(scales()).unwrap();
     app.reconcile_bar_states();
+    app.advance_holds(&mut RecordingDisplay::new());
     let (reply_tx, _reply_rx) = oneshot::channel();
     let command = ControlCommand::Bar(BarVerb::Show, selector(&["drawer"], &[]));
     let request = ControlRequest::new(command, reply_tx);
     app.handle_control_request(request, &mut RecordingDisplay::new());
+    app.advance_holds(&mut RecordingDisplay::new());
     (app, hub)
 }
 
@@ -316,6 +320,7 @@ fn test_a_config_reload_keeps_what_the_bars_were_told_even_when_visible_changed(
         let reloaded = toml::from_str::<ConfigDto>(toml).unwrap();
 
         app.handle_config_changed(reloaded.into_domain(&AnyFont).unwrap());
+        app.advance_holds(&mut RecordingDisplay::new());
 
         let states = hub.bars_rx().borrow().clone();
         assert_eq!(states[&site("drawer", "DP-1")], state(Visibility::Shown));
@@ -333,11 +338,13 @@ fn hide_at(sites: &[BarSite]) -> (BarStatesMap, bool) {
         let (mut app, hub) = app_over(config(), bar_and_clock());
         hub.monitor_scales_tx().send(scales()).unwrap();
         app.reconcile_bar_states();
+        app.advance_holds(&mut RecordingDisplay::new());
         let mut changes = hub.bars_rx();
         changes.borrow_and_update();
 
         let hides = sites.iter().cloned().map(UiCommand::HideBar).collect();
         app.run_display_commands(hides, &mut RecordingDisplay::new());
+        app.advance_holds(&mut RecordingDisplay::new());
 
         let published = changes.has_changed().unwrap();
         (hub.bars_rx().borrow().clone(), published)
@@ -379,11 +386,13 @@ fn run_module_command(
             focus(&hub, name);
         }
         app.reconcile_bar_states();
+        app.advance_holds(&mut RecordingDisplay::new());
         let request = UiCommand::Bar {
             command,
             origin: ModuleId::new(7),
         };
         app.run_display_commands(vec![request], &mut RecordingDisplay::new());
+        app.advance_holds(&mut RecordingDisplay::new());
         let states = hub.bars_rx().borrow().clone();
         let errors = hub.module_errors_rx().borrow().clone();
         (states, errors)
@@ -474,6 +483,7 @@ fn announced_by(command: ControlCommand) -> Vec<ControlEvent> {
         let mut app = harness(config(), bar_and_clock()).app;
         app.hub().monitor_scales_tx().send(scales()).unwrap();
         app.reconcile_bar_states();
+        app.advance_holds(&mut RecordingDisplay::new());
         let (events_tx, mut events_rx) = tokio::sync::broadcast::channel(16);
         app.set_control_events(events_tx);
         let (reply_tx, _reply_rx) = oneshot::channel();
@@ -482,6 +492,7 @@ fn announced_by(command: ControlCommand) -> Vec<ControlEvent> {
             ControlRequest::new(command, reply_tx),
             &mut RecordingDisplay::new(),
         );
+        app.advance_holds(&mut RecordingDisplay::new());
 
         let mut events = Vec::new();
         while let Ok(event) = events_rx.try_recv() {
@@ -597,6 +608,7 @@ fn aimed_at_focus(
                 origin: ModuleId::new(7),
             };
             app.run_display_commands(vec![request], &mut RecordingDisplay::new());
+            app.advance_holds(&mut RecordingDisplay::new());
             let states = hub.bars_rx().borrow().clone();
             assert!(!states.contains_key(&site("drawer", "DP-1")));
             drawer_sites().map(|placed| states[&placed].visibility())
@@ -676,6 +688,7 @@ fn test_a_focused_command_on_a_bar_placed_on_no_output_is_silent() {
             let (mut app, hub) = app_over(fallback_config(), bar_and_clock());
             hub.monitor_scales_tx().send(scales()).unwrap();
             app.reconcile_bar_states();
+            app.advance_holds(&mut RecordingDisplay::new());
             let before = hub.bars_rx().borrow().clone();
             let request = UiCommand::Bar {
                 command: bar_command(BarVerbForScript::Toggle, "nowhere", None),
@@ -683,6 +696,7 @@ fn test_a_focused_command_on_a_bar_placed_on_no_output_is_silent() {
             };
 
             app.run_display_commands(vec![request], &mut RecordingDisplay::new());
+            app.advance_holds(&mut RecordingDisplay::new());
 
             assert_eq!(*hub.bars_rx().borrow(), before);
             assert!(hub.module_errors_rx().borrow().is_empty());

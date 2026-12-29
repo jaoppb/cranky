@@ -123,6 +123,9 @@ fn floating_placement(
 }
 
 pub(super) fn hide_floating(state: &mut WaylandState, kind: &FloatingKind) {
+    for bar in &mut state.bars {
+        bar.canvas.debut.forget(kind);
+    }
     // The module closed its own popup/panel — it already knows, so its own
     // owner gets no dismissal notice; any nested descendant still does
     // (decision 7), the same as every other teardown path.

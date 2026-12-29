@@ -4,6 +4,7 @@ mod activation;
 mod adapter;
 mod bar_backdrop;
 mod bar_canvas;
+mod bar_debut;
 mod bar_dismiss;
 mod bar_dismiss_other;
 mod bar_fade;

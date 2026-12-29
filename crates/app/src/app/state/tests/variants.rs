@@ -239,6 +239,16 @@ fn toggle_main(harness: &mut Harness) {
     harness
         .app
         .handle_control_request(request, &mut RecordingDisplay::new());
+    release_at_once(harness);
+}
+
+/// Ends every held show as its time limit would: the fake modules never answer.
+fn release_at_once(harness: &mut Harness) {
+    let second = std::time::Duration::from_secs(1);
+    let late = std::time::Instant::now().checked_add(second).unwrap();
+    harness.app.holds.set_clock(move || late);
+    harness.app.advance_holds(&mut RecordingDisplay::new());
+    harness.app.holds.set_clock(std::time::Instant::now);
 }
 
 #[test]
@@ -247,6 +257,7 @@ fn one_toggle_hides_and_shows_the_bar_on_the_outputs_of_every_variant() {
         let mut app = harness(config(), registry());
         replug(&mut app, &["DP-1", "DP-2"]).await;
         app.app.reconcile_bar_states();
+        release_at_once(&mut app);
         let roots = app.app.read_model.root_modules().len();
         assert_eq!(roots, 2, "one root per variant");
         let both = |visibility| {
