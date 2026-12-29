@@ -2,6 +2,7 @@
 
 use crate::case::Orientation;
 use crate::composed::{self, Composition, Zoom};
+use crate::render::Look;
 use crate::render::Painter;
 use cranky_primitives::geometry::Size;
 
@@ -41,8 +42,8 @@ fn assert_placed(found: &Composition) {
 fn the_composed_bar_places_the_modules_of_the_default_slots_along_the_whole_edge() {
     let painter = painter();
     for (orientation, size) in [
-        (Orientation::Horizontal, Size::new(1920, 40)),
-        (Orientation::Vertical, Size::new(40, 1920)),
+        (Orientation::Horizontal, Size::new(1920, 42)),
+        (Orientation::Vertical, Size::new(42, 1920)),
     ] {
         let found = composed::bar(&painter, orientation, Zoom::One).expect("composed");
         assert_eq!(*found.tree().rect().size(), size);
@@ -62,8 +63,8 @@ fn the_composed_bar_places_the_modules_of_the_default_slots_along_the_whole_edge
 fn a_scale_of_two_doubles_the_image_and_not_the_layout() {
     let found = composed::bar(&painter(), Orientation::Horizontal, Zoom::Two).expect("composed");
 
-    assert_eq!((found.image().width(), found.image().height()), (3840, 80));
-    assert_eq!(*found.tree().rect().size(), Size::new(1920, 40));
+    assert_eq!((found.image().width(), found.image().height()), (3840, 84));
+    assert_eq!(*found.tree().rect().size(), Size::new(1920, 42));
 }
 
 #[test]
@@ -83,15 +84,15 @@ fn the_composed_panel_draws_every_section() {
     assert_placed(&found);
 }
 
-/// The bar is 40px and the monitor focused, so its 2px ring leaves 36px for the content.
+/// The bar is 40px thick, and the focus rule lies outside it, so its content has all 40px.
 #[test]
 fn a_built_in_module_is_as_thick_as_the_bar_and_a_user_one_keeps_its_size_centred() {
     const SLOTS: &str =
         "[surface.main.options]\nleft = [\"clock\"]\ncenter = []\nright = [\"mine\"]";
     let painter = painter();
     for (orientation, filled, kept) in [
-        (Orientation::Horizontal, (2, 36), (13, 14)),
-        (Orientation::Vertical, (2, 36), (10, 20)),
+        (Orientation::Horizontal, (0, 40), (13, 14)),
+        (Orientation::Vertical, (0, 40), (10, 20)),
     ] {
         let found = composed::slot_bounds(&painter, orientation, (SLOTS, Size::new(20, 14), None))
             .expect("composed");
@@ -130,4 +131,17 @@ fn a_height_of_auto_in_ones_own_bar_sheet_gives_a_module_its_own_size_back() {
         .map(|rect| (rect.y(), rect.height()))
         .collect();
     assert_eq!(across, [(13, 14)]);
+}
+
+/// The focused monitor's mark takes no room from the bar: every box is where it is without it.
+#[test]
+fn nothing_in_the_bar_moves_or_changes_size_with_the_focus() {
+    let painter = painter();
+    for orientation in Orientation::BOTH {
+        let boxes = |look| composed::bar_boxes(&painter, orientation, &look).expect("laid out");
+        let focused = boxes(Look::at_rest());
+
+        assert!(focused.len() > 5, "{orientation:?}: {focused:?}");
+        assert_eq!(focused, boxes(Look::unfocused()), "{orientation:?}");
+    }
 }

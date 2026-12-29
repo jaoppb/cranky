@@ -71,6 +71,7 @@ pub struct ModuleFrame {
     module_id: ModuleId,
     monitor_id: MonitorId,
     placed: PlacedBuffer,
+    overhang: u32,
 }
 
 impl ModuleFrame {
@@ -83,7 +84,22 @@ impl ModuleFrame {
             module_id,
             monitor_id,
             placed,
+            overhang: 0,
         }
+    }
+
+    /// The buffer of a bar's root reaches `overhang` logical pixels past the bar across its
+    /// edge, which the bar's surface takes without reserving it.
+    #[must_use]
+    pub const fn with_overhang(mut self, overhang: u32) -> Self {
+        self.overhang = overhang;
+        self
+    }
+
+    /// How far the buffer reaches past the bar, in logical pixels.
+    #[must_use]
+    pub const fn overhang(&self) -> u32 {
+        self.overhang
     }
 
     /// Names the bar the module belongs to, whose surface on the monitor the frame is shown on.

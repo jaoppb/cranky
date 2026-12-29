@@ -110,6 +110,7 @@ pub struct RenderOutcome {
     layout: PipelineLayout,
     buffer: Option<(RenderBuffer, Position)>,
     scale: Scale,
+    overhang: u32,
 }
 
 impl RenderOutcome {
@@ -123,7 +124,20 @@ impl RenderOutcome {
             layout,
             buffer,
             scale,
+            overhang: 0,
         }
+    }
+
+    /// The buffer reaches `overhang` logical pixels past the bar across its edge.
+    #[must_use]
+    pub(crate) const fn with_overhang(mut self, overhang: u32) -> Self {
+        self.overhang = overhang;
+        self
+    }
+
+    #[must_use]
+    pub(crate) const fn overhang(&self) -> u32 {
+        self.overhang
     }
 
     /// The open popup this render laid out, if the module has one open.

@@ -6,11 +6,12 @@
 use super::color_font::convert_color;
 use super::gradient::gradient_from_image;
 use crate::layout_engine::domain::BoxMargin;
-use crate::styling::domain::{BoxSizing, ComputedStyle, CssLength, Side};
+use crate::styling::domain::{BackgroundClip, BoxSizing, ComputedStyle, CssLength, Side};
 use cranky_config::domain::AxisMargins;
 use cranky_config::domain::{BorderRadius, BorderSize};
 use cranky_primitives::color::DrawingColor;
 use lightningcss::properties::Property;
+use lightningcss::properties::background::BackgroundClip as CssBackgroundClip;
 use lightningcss::properties::border::{GenericBorder, LineStyle};
 use lightningcss::properties::size::BoxSizing as CssBoxSizing;
 use lightningcss::stylesheet::PrinterOptions;
@@ -67,6 +68,7 @@ pub(crate) fn apply_border_properties(style: &mut ComputedStyle, prop: &Property
             style.set_border_radius(BorderRadius::new(css_pixels(&radius.top_left.0)));
         }
         Property::BoxSizing(sizing, _) => style.set_box_sizing(box_sizing(*sizing)),
+        Property::BackgroundClip(clips, _) => apply_background_clip(style, clips),
         // Only the `source` longhand is implemented — `slice`/`width`/
         // `outset`/`repeat` (9-slice image compositing) have no
         // equivalent in this renderer and are silently left at their
@@ -136,6 +138,20 @@ fn apply_border<const PROPERTY: u8>(
 
 fn set_width(style: &mut ComputedStyle, side: Side, width: &impl ToCss) {
     style.set_border_width(side, BorderSize::new(css_pixels(width)));
+}
+
+/// Takes the first layer's clip: there is one background. `content-box` and `text` are not
+/// drawn and leave the clip as it was.
+const fn apply_background_clip(style: &mut ComputedStyle, clips: &[CssBackgroundClip]) {
+    match clips.first() {
+        Some(CssBackgroundClip::BorderBox) => {
+            style.set_background_clip(BackgroundClip::BorderBox);
+        }
+        Some(CssBackgroundClip::PaddingBox) => {
+            style.set_background_clip(BackgroundClip::PaddingBox);
+        }
+        _ => {}
+    }
 }
 
 const fn box_sizing(declared: CssBoxSizing) -> BoxSizing {

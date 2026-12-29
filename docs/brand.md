@@ -74,7 +74,7 @@ Capitals are typed by the script, not transformed. ExtraBold appears only in the
 - A block is a fill. Nothing inside a surface has a border; the only lines are the outline of a panel and the rule of focus. A toast is a panel of its own, and a critical one has its outline in `--danger`; a critical entry of the notification list has none.
 - **Active:** a solid rust block with dark text.
 - **Hover:** one surface step lighter, text inverted.
-- **Focus:** a solid rust rule.
+- **Focus:** a solid rust rule. The focused monitor's bar has it outside the bar, on the side facing the windows, so nothing in the bar moves.
 - **Disabled:** muted, and the value reads `off`.
 - **Readings:** a number behind a small capital label. A value gets colour only when it is wrong.
 - **Cards:** a bone heading band, no border.

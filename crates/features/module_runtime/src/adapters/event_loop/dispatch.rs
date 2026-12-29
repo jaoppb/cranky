@@ -160,7 +160,8 @@ impl<
                     monitor_id.clone(),
                     PlacedBuffer::new(position, buffer),
                 )
-                .with_bar(self.ctx.bar().clone()),
+                .with_bar(self.ctx.bar().clone())
+                .with_overhang(outcome.overhang()),
                 parent,
             );
         }

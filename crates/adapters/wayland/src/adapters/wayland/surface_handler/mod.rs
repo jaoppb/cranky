@@ -54,7 +54,7 @@ pub(super) fn handle_cmd(
     if state.shm.is_none() {
         return Ok(());
     }
-    let Some(index) = bar_index(state, cmd) else {
+    let Some(index) = bar_taking(state, cmd) else {
         return Ok(());
     };
     if hold_for_later(state, queue_handle, (index, cmd)) {
@@ -129,6 +129,19 @@ fn hold_for_later(
 /// The index of `cmd`'s bar on its monitor, if that monitor has it.
 fn bar_index(state: &WaylandState, cmd: &SurfaceCommand) -> Option<usize> {
     state.bar_position(cmd.bar(), cmd.monitor_id().as_str())
+}
+
+/// The index of `cmd`'s bar, which first takes from a root frame how far it reaches past the
+/// bar, so that the surface that holds it is asked for before the frame is attached.
+fn bar_taking(state: &mut WaylandState, cmd: &SurfaceCommand) -> Option<usize> {
+    let index = bar_index(state, cmd)?;
+    if cmd.parent().is_none() {
+        state
+            .bars
+            .get_mut(index)?
+            .take_overhang(cmd.frame().overhang());
+    }
+    Some(index)
 }
 
 /// The root module paints its own layer-surface buffer directly — no

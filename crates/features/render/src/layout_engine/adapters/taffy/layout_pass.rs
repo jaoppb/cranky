@@ -6,7 +6,8 @@ use super::render_tree::{TaffyNode, build_render_tree};
 use super::tree_builder::TaffyTreeBuilder;
 use super::tree_builder::outer_dimension;
 use super::wrapped::{LeafMeasure, Settled, WrappedLeaves};
-use crate::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode, StyledNode};
+use crate::layout_engine::domain::{GrowthAxis, LayoutError, LayoutRoot, RenderNode, StyledNode};
+use crate::styling::domain::ComputedStyle;
 use cranky_canvas::ports::text::TextMeasurer;
 use cranky_primitives::SizeConstraint;
 use cranky_primitives::geometry::Size;
@@ -65,7 +66,7 @@ impl TaffyLayoutAdapter {
         };
         let leaves = WrappedLeaves::collect(&new_state);
         let mut pass = LeafMeasure::new(&leaves, measurer);
-        let outside = new_state.layout.style().outside_declared_size();
+        let outside = pinned_outside(new_state.layout.style(), root.growth());
         let unpinned_root = self.measure_and_pin(&mut pass, (constraint, outside))?;
         let settled = self.compute_settled(&mut pass, (&new_state, available_space))?;
         self.report_wrapped_height(&leaves, constraint)?;
@@ -207,6 +208,17 @@ impl TaffyLayoutAdapter {
                 .map_err(|error| LayoutError::EngineError(error.to_string()))?;
         }
         Ok(())
+    }
+}
+
+/// What a pinned size leaves out of the root's box on each axis: nothing along the axis it grows
+/// on, where the pin is its declared size.
+fn pinned_outside(style: &ComputedStyle, growth: Option<GrowthAxis>) -> (f32, f32) {
+    let (across, down) = style.outside_declared_size();
+    match growth {
+        Some(GrowthAxis::Width) => (0.0, down),
+        Some(GrowthAxis::Height) => (across, 0.0),
+        None => (across, down),
     }
 }
 

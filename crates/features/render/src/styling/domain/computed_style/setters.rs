@@ -1,6 +1,6 @@
 //! Write accessors on [`ComputedStyle`], used by the CSS adapter and the cascade to declare
 //! property values.
-use super::super::box_model::{BoxSizing, Side};
+use super::super::box_model::{BackgroundClip, BoxSizing, Side};
 use super::super::values::WhiteSpace;
 use super::struct_def::ComputedStyle;
 use crate::layout_engine::domain::{
@@ -50,6 +50,9 @@ impl ComputedStyle {
     }
     pub(crate) fn set_border_color(&mut self, side: Side, color: DrawingColor) {
         *self.border_colors.get_mut(side) = Some(color);
+    }
+    pub(crate) const fn set_background_clip(&mut self, clip: BackgroundClip) {
+        self.background_clip = Some(clip);
     }
     pub(crate) const fn set_box_sizing(&mut self, box_sizing: BoxSizing) {
         self.box_sizing = Some(box_sizing);

@@ -72,9 +72,16 @@ pub(super) struct ResizeState {
     budget: ResizeBudget,
     /// What the last render pass asked of the hidden bar, applied when it is shown.
     wanted: Option<Wanted>,
+    /// How many logical pixels the root's last frame draws past the bar.
+    overhang: u32,
 }
 
 impl ResizeState {
+    /// How many logical pixels the root's last frame draws past the bar.
+    pub(super) const fn overhang(&self) -> u32 {
+        self.overhang
+    }
+
     /// Takes what was recorded while the bar was hidden.
     pub(super) const fn take_wanted(&mut self) -> Option<Wanted> {
         self.wanted.take()
@@ -110,6 +117,7 @@ pub(super) fn adopt_geometry(bar: &mut WaylandBar, wanted: Wanted, basis: Option
         bar.resize = ResizeState {
             budget: ResizeBudget::default(),
             wanted: Some(wanted),
+            ..bar.resize
         };
         return;
     }
@@ -138,6 +146,28 @@ fn size_change(current: BarGeometry, wanted: BarGeometry) -> SizeChange {
 }
 
 impl WaylandBar {
+    /// Takes `thickness` as what the bar's root draws past it, which its last frame says: a
+    /// shown bar asks for the surface that holds it at once, so that no frame waits for a
+    /// render pass to be shown, and a hidden one records it for its show.
+    pub(super) fn take_overhang(&mut self, thickness: u32) {
+        if self.resize.overhang == thickness {
+            return;
+        }
+        self.resize.overhang = thickness;
+        self.canvas
+            .set_overhang(self.geometry.overhang_of(thickness));
+        if self.visibility == Visibility::Shown {
+            reload_bar_geometry(self, self.geometry.with_overhang(thickness));
+            return;
+        }
+        let recorded = self
+            .resize
+            .wanted
+            .unwrap_or_else(|| Wanted::new(self.geometry, self.layer));
+        let geometry = recorded.geometry.with_overhang(thickness);
+        self.resize.wanted = Some(Wanted::new(geometry, recorded.layer));
+    }
+
     /// Applies what was recorded while the bar was hidden, its layer and its geometry, and says
     /// whether the size asked of the compositor changed, so a configure is owed before a buffer.
     pub(super) fn adopt_recorded(&mut self) -> SizeChange {

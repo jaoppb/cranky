@@ -1,9 +1,10 @@
 //! Where a bar's layer surface sits on its output and what it reserves there, worked out from the
 //! bar's config alone so every edge, length and alignment is testable without a compositor.
+use super::bar_overhang::Overhang;
 use super::bar_sizing::{Axis, BarSizing, edge_axis};
 use super::slide_path::{Resting, SlidePath, SlideRoute};
 use cranky_config::domain::{BarConfig, Edge, Exclusivity, KeyboardMode, MarginConfig};
-use cranky_primitives::geometry::Size;
+use cranky_primitives::geometry::{Rect, Size};
 use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::{
     Anchor, KeyboardInteractivity, ZwlrLayerSurfaceV1,
 };
@@ -50,6 +51,7 @@ pub(super) struct BarGeometry {
     exclusive_edge: ExclusiveEdge,
     keyboard: KeyboardMode,
     shell_version: u32,
+    overhang: Overhang,
 }
 
 impl BarGeometry {
@@ -73,7 +75,38 @@ impl BarGeometry {
             exclusive_edge: exclusive_edge(bar, (anchor, zone), shell_version),
             keyboard: effective_keyboard(bar.keyboard(), shell_version),
             shell_version,
+            overhang: Overhang::new(0, bar.edge()),
         }
+    }
+
+    /// This geometry with a surface `thickness` pixels thicker than the bar, which the zone
+    /// does not reserve.
+    pub(super) const fn with_overhang(mut self, thickness: u32) -> Self {
+        self.overhang = self.overhang.with_thickness(thickness);
+        self
+    }
+
+    /// The strip `thickness` thick past this geometry's bar.
+    pub(super) const fn overhang_of(&self, thickness: u32) -> Overhang {
+        self.overhang.with_thickness(thickness)
+    }
+
+    /// Where the bar lies on a surface configured as `configured`: all of it until the
+    /// compositor has sized it as asked, overhang included.
+    pub(super) fn body(&self, configured: Size) -> Rect {
+        let asked = self.requested_size();
+        let answered = [
+            (asked.width(), configured.width()),
+            (asked.height(), configured.height()),
+        ]
+        .iter()
+        .all(|&(asked, configured)| asked == 0 || asked == configured);
+        let thickness = if answered {
+            self.overhang.thickness()
+        } else {
+            0
+        };
+        self.overhang.with_thickness(thickness).body(configured)
     }
 
     /// The layer-shell version this geometry was worked out for.
@@ -92,20 +125,22 @@ impl BarGeometry {
     }
 
     /// The size the layer surface is asked for, 0 on an axis the compositor sizes.
-    pub(super) const fn requested_size(&self) -> Size {
-        Size::new(self.width, self.height)
+    pub(super) fn requested_size(&self) -> Size {
+        self.overhang.around(Size::new(self.width, self.height))
     }
 
     /// The size a new buffer starts at: the requested size, with the axis the compositor sizes
     /// at its initial length.
-    pub(super) const fn initial_size(&self) -> Size {
-        Size::new(initial(self.width), initial(self.height))
+    pub(super) fn initial_size(&self) -> Size {
+        let asked = self.requested_size();
+        Size::new(initial(asked.width()), initial(asked.height()))
     }
 
     /// Anchors `layer_surface` and sizes it, with its margins and exclusive zone.
     pub(super) fn apply(&self, layer_surface: &ZwlrLayerSurfaceV1) {
         layer_surface.set_anchor(self.anchor);
-        layer_surface.set_size(self.width, self.height);
+        let asked = self.requested_size();
+        layer_surface.set_size(asked.width(), asked.height());
         layer_surface.set_margin(
             self.margin.top().value(),
             self.margin.right().value(),
@@ -132,9 +167,10 @@ impl BarGeometry {
             0 => configured,
             requested => requested,
         };
+        let asked = self.requested_size();
         let size = Size::new(
-            or_configured(self.width, configured.width()),
-            or_configured(self.height, configured.height()),
+            or_configured(asked.width(), configured.width()),
+            or_configured(asked.height(), configured.height()),
         );
         Resting::new(self.anchor, self.rest_margin()).path(route, size)
     }
@@ -152,7 +188,8 @@ impl BarGeometry {
     /// Puts back the anchors and the size a slide changed.
     pub(super) fn reanchor(&self, layer_surface: &ZwlrLayerSurfaceV1) {
         layer_surface.set_anchor(self.anchor);
-        layer_surface.set_size(self.width, self.height);
+        let asked = self.requested_size();
+        layer_surface.set_size(asked.width(), asked.height());
     }
 
     /// Takes the exclusive zone away, as a hide starts: a bar that reserved space reserves none,

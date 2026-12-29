@@ -9,7 +9,8 @@ use crate::ports::BarView;
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_images::ports::{ImageStorePort, NoImages};
 use cranky_primitives::geometry::{Rect, Scale};
-use cranky_primitives::{ChildSizesMap, ModuleKey, MonitorId, SizeConstraint};
+use cranky_primitives::{ChildSizesMap, Edge, ModuleKey, MonitorId, SizeConstraint};
+use cranky_render::layout_engine::domain::GrowthAxis;
 use cranky_render::layout_engine::ports::LayoutEnginePort;
 use cranky_render::styling::ports::StyleResolverPort;
 use cranky_render::vdom::domain::styling_bridge::TreeRole;
@@ -88,6 +89,20 @@ impl<F: CanvasFactory, E: LayoutEnginePort> std::fmt::Debug for LayoutContext<'_
 }
 
 impl<F: CanvasFactory, E: LayoutEnginePort> LayoutContext<'_, F, E> {
+    /// The axis a surface's root may outgrow its bounds on: across the edge its bar is on, so
+    /// that a `content-box` border there is drawn outside the bar. `None` for an embedded module
+    /// and for a bar on no edge.
+    #[must_use]
+    pub(crate) fn growth(&self) -> Option<GrowthAxis> {
+        if self.tree_role != TreeRole::BarRoot {
+            return None;
+        }
+        Some(match self.bar_view.edge()? {
+            Edge::Top | Edge::Bottom => GrowthAxis::Height,
+            Edge::Left | Edge::Right => GrowthAxis::Width,
+        })
+    }
+
     /// The monitor, bounds, child sizes and pointer state of this render, for the diff phase to
     /// compare with `vdom_diff` against the last render on that monitor.
     #[must_use]

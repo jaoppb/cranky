@@ -126,15 +126,18 @@ fn calculate_bar_layout<F: CanvasFactory, E: LayoutEnginePort>(
     styled_node: StyledNode,
     ctx: &mut LayoutContext<'_, F, E>,
 ) -> Option<RenderNode> {
+    let growth = ctx.growth();
     let measurer_inner = ctx
         .canvas_factory
         .create_text_measurer(ctx.scale, Font::fallback());
     let mut measurer = ModuleSizeMeasurer::new(measurer_inner, ctx.current_child_sizes);
 
-    let render_node_res = ctx.layout_engine.calculate_layout(
-        LayoutRoot::new(styled_node, Position::new(0, 0), ctx.current_constraint),
-        &mut measurer,
-    );
+    let root = LayoutRoot::new(styled_node, Position::new(0, 0), ctx.current_constraint);
+    let root = match growth {
+        Some(axis) => root.growing(axis),
+        None => root,
+    };
+    let render_node_res = ctx.layout_engine.calculate_layout(root, &mut measurer);
 
     match render_node_res {
         Ok(node) => Some(node),

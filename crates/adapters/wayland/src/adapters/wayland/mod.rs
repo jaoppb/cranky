@@ -8,6 +8,7 @@ mod bar_dismiss;
 mod bar_dismiss_other;
 mod bar_fade;
 mod bar_geometry;
+mod bar_overhang;
 mod bar_resize;
 mod bar_setup;
 mod bar_sizing;

@@ -1,5 +1,5 @@
 //! Read accessors on [`ComputedStyle`], used by layout and paint.
-use super::super::box_model::{BoxSizing, Side};
+use super::super::box_model::{BackgroundClip, BoxSizing, Side};
 use super::super::values::WhiteSpace;
 use super::struct_def::ComputedStyle;
 use crate::layout_engine::domain::{
@@ -101,6 +101,10 @@ impl ComputedStyle {
             f64_to_f32(insets.left() + insets.right()),
             f64_to_f32(insets.top() + insets.bottom()),
         )
+    }
+    #[must_use]
+    pub(crate) const fn background_clip(&self) -> Option<BackgroundClip> {
+        self.background_clip
     }
     #[must_use]
     pub(crate) const fn box_sizing(&self) -> Option<BoxSizing> {

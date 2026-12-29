@@ -16,11 +16,31 @@ use cranky_images::ports::SourceHold;
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::render::RenderBuffer;
 use cranky_primitives::{ChildSizesMap, MonitorId};
-use cranky_render::layout_engine::domain::RenderNode;
+use cranky_render::layout_engine::domain::{GrowthAxis, RenderNode};
 use cranky_render::layout_engine::ports::LayoutEnginePort;
 use cranky_render::vdom::domain::{ImageUses, InteractionContext, VNode};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+
+/// `bounds`, when the root grows on `axis`, made as much longer there as the root's box reaches
+/// past them; bounds with no area stay without one.
+fn grown(bounds: Option<Rect>, axis: Option<GrowthAxis>, render_node: &RenderNode) -> Option<Rect> {
+    let bounds = bounds?;
+    let Some(axis) = axis else {
+        return Some(bounds);
+    };
+    let overhang = render_node.overhang(axis);
+    let grow = |length: u32| match length {
+        0 => 0,
+        length => length.saturating_add(overhang),
+    };
+    let (width, height) = (bounds.width(), bounds.height());
+    let size = match axis {
+        GrowthAxis::Width => Size::new(grow(width), height),
+        GrowthAxis::Height => Size::new(width, grow(height)),
+    };
+    Some(Rect::new(Position::new(bounds.x(), bounds.y()), size))
+}
 
 /// Per-monitor state one module keeps between renders (its last VDOM and render trees, reported
 /// sizes, painted bounds, floating caches) so a render whose inputs did not change skips work.
@@ -216,10 +236,11 @@ impl RenderPipeline {
         ctx: &mut LayoutContext<'_, F, E>,
     ) -> Option<(RenderBuffer, Position)> {
         let current_bounds = ctx.current_bounds;
+        let painted_bounds = grown(current_bounds, ctx.growth(), render_node);
         let canvases = ScaledCanvasFactory::new(ctx.canvas_factory, ctx.scale);
         let painted = {
             let _stage = self.stats.enter(Stage::Paint);
-            paint_timed(render_node, current_bounds, canvases)
+            paint_timed(render_node, painted_bounds, canvases)
         };
         if let Some(bounds) = current_bounds.filter(|rect| rect.width() > 0 && rect.height() > 0) {
             self.rendered_bounds.insert(ctx.monitor_id.clone(), bounds);
@@ -256,6 +277,9 @@ impl RenderPipeline {
         self.pass.set(Segment::Layout, took);
         let layout = layout?;
         let buffer = self.paint(layout.render_tree(), ctx);
-        Some(RenderOutcome::new(layout, buffer, ctx.scale))
+        let overhang = ctx
+            .growth()
+            .map_or(0, |axis| layout.render_tree().overhang(axis));
+        Some(RenderOutcome::new(layout, buffer, ctx.scale).with_overhang(overhang))
     }
 }

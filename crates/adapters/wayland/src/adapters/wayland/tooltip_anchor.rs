@@ -51,6 +51,8 @@ struct TooltipParent {
     bar_scale: i32,
     bar_width: u32,
     bar_height: u32,
+    /// Where the bar lies on its surface, which its root can draw past.
+    bar_origin: Position,
     child_x: i32,
     child_y: i32,
     placement: PopupPlacement,
@@ -67,7 +69,9 @@ impl TooltipParent {
         };
         let along = i32::try_from(cranky_primitives::numeric::f64_to_i64(along)).unwrap_or(0);
         let bar = (to_i32(self.bar_width), to_i32(self.bar_height));
-        self.placement.tooltip_rect(along, bar)
+        self.placement
+            .tooltip_rect(along, bar)
+            .moved(self.bar_origin)
     }
 }
 
@@ -84,12 +88,14 @@ fn bar_tooltip_parent(
         bar.canvas.children.origin_of(hovered)?
     };
     let (child_x, child_y) = (origin.x(), origin.y());
+    let body = bar.body();
     Some(TooltipParent {
         role: FloatingParentRole::Layer(bar.layer_surface.clone()),
         monitor_id: MonitorId::new(&bar.output_name),
         bar_scale: bar.scale,
-        bar_width: bar.width,
-        bar_height: bar.height,
+        bar_width: body.width(),
+        bar_height: body.height(),
+        bar_origin: *body.position(),
         child_x,
         child_y,
         placement: PopupPlacement::new(
@@ -125,6 +131,7 @@ fn floating_tooltip_parent(
         bar_scale: bar.map_or(1, |bar| bar.scale),
         bar_width: bar.map_or(0, |bar| bar.width),
         bar_height: bar.map_or(0, |bar| bar.height),
+        bar_origin: Position::new(0, 0),
         child_x,
         child_y: 0,
         placement: PopupPlacement::top(),

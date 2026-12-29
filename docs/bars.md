@@ -429,7 +429,7 @@ A text wraps only where something limits its width: a `width` or `max-width` on 
 | `--icon-size` | 24px | tray icons |
 | `--card-width` | 240px | the calendar's minimum width |
 | `--popup-width` | 360px | the quick actions panel |
-| `--border-width` | 2px | the border of the bar and of the metrics and media popups |
+| `--border-width` | 2px | the focus rule of the bar, the borders of popups and toasts and the focus ring of cards and buttons |
 | `--slider-track`, `--slider-handle` | 6, 12px | sliders |
 | `--progress-size` | 8px | the thickness of a progress bar |
 | `--cover-size` | 64px | the media cover |
@@ -468,12 +468,25 @@ The `cursor` property overrides this. It takes every CSS keyword: `none` hides t
 .label { cursor: default; }  /* no hand, although its row is clickable */
 ```
 
-**CSS borders and `box-sizing`**: a border has a width and a colour for each side, set with `border`, `border-width` and `border-color` (one to four values, as in CSS), the shorthands `border-top`, `border-right`, `border-bottom` and `border-left`, and their `-width` and `-color` longhands. Sides that differ meet on the diagonal of their corner, and `border-radius` curves them; a `border-image` gradient spans the whole box. A side is drawn when it has a width and a colour, and takes its room even when the colour is `transparent`; `border-style` is not read. `box-sizing: content-box` makes `width`, `height` and their minimum and maximum measure the content, so that padding and border are added around it. Unlike in a browser the default is `border-box`, and neither property is inherited.
+**CSS borders and `box-sizing`**: a border has a width and a colour for each side, set with `border`, `border-width` and `border-color` (one to four values, as in CSS), the shorthands `border-top`, `border-right`, `border-bottom` and `border-left`, and their `-width` and `-color` longhands. Sides that differ meet on the diagonal of their corner, and `border-radius` curves them; a `border-image` gradient spans the whole box. A side is drawn when it has a width and a colour, and takes its room even when the colour is `transparent`; `border-style` is not read. `background-clip: padding-box` keeps the background out from under the border (the default is `border-box`). `box-sizing: content-box` makes `width`, `height` and their minimum and maximum measure the content, so that padding and border are added around it. Unlike in a browser the default is `border-box`, and neither property is inherited.
 
 ```css
 .tab { border-bottom: 2px solid transparent; }
 .tab.active { border-bottom-color: var(--accent); }
 ```
+
+**Drawing outside a surface**: when a surface's top element is `box-sizing: content-box` and the surface is on an edge, the element's padding and border across that edge are added to the surface's thickness and not taken from it. The surface grows by them on the side facing the windows, the reserved space stays that of the `height` (or, on a left or right edge, the `width`), and that strip takes no pointer. The built-in `bar.css` draws the focused monitor's rule there:
+
+```css
+.root:edge(top) {
+  box-sizing: content-box;
+  background-clip: padding-box;
+  border-bottom: var(--border-width) solid transparent;
+}
+.root:focus { border-color: var(--accent); }
+```
+
+The rule then lies over the gap, or over the top of a window where there is none. To have windows make room for it instead, raise `height` by the rule's thickness and set `box-sizing: border-box` on `.root` in your own `bar.css`. A `bar.css` of your own that keeps the older `.root:focus { border: ... }` ring still moves the bar's content.
 
 **CSS on images**: a `ui.image` node takes `object-fit`, with `fill` (the default, the picture stretched over its box), `contain` (all of it, keeping its proportions), `cover` (the whole box, keeping its proportions and cropping what overflows), `none` (its own size, one image pixel per logical pixel) and `scale-down` (`none`, or `contain` when the picture is larger than the box); the picture is always centred, and `object-fit` is not inherited. `border-radius` rounds the corners of the image, clipping the picture to its box. An image with neither paints as before.
 

@@ -1,11 +1,13 @@
 //! The laid-out node tree that painting and pointer hit-testing work on.
 
+use super::layout_root::GrowthAxis;
 use super::popup::{StyledPanel, StyledPopup};
 use super::styled_node::StyledNode;
 use super::styled_slider::StyledSlider;
 use crate::styling::domain::{ComputedStyle, Orientation, ProgressValue};
 use crate::vdom::domain::{ClickHandlers, KeyedTree, NodeKey, NodePath, TextContent, UiAction};
 use cranky_primitives::geometry::{Rect, Size};
+use cranky_primitives::numeric::f32_to_u32;
 use cranky_primitives::{BinaryData, ModuleKey, ModuleOptions};
 
 /// A laid-out node: a `StyledNode` with its position and size resolved, ready to paint and
@@ -207,6 +209,18 @@ impl RenderNode {
             | Self::Image { node_key, .. }
             | Self::Module { node_key, .. } => node_key.as_ref(),
         }
+    }
+
+    /// How far this root's box reaches past its pinned size on `axis` when it grows there, in
+    /// whole pixels: its border and padding under `box-sizing: content-box`, else nothing.
+    #[must_use]
+    pub fn overhang(&self, axis: GrowthAxis) -> u32 {
+        let (across, down) = self.style().outside_declared_size();
+        let outside = match axis {
+            GrowthAxis::Width => across,
+            GrowthAxis::Height => down,
+        };
+        f32_to_u32(outside.ceil())
     }
 
     /// The resolved style of the node.

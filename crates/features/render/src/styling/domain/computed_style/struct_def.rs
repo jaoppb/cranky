@@ -1,5 +1,5 @@
 //! The [`ComputedStyle`] struct, its flex and grid defaults, and the merge used by the cascade.
-use super::super::box_model::{BoxSizing, Side, Sides};
+use super::super::box_model::{BackgroundClip, BoxSizing, Side, Sides};
 use super::super::grid_types::{DisplayMode, GridAutoFlow, GridLinePlacement, GridTrack};
 use super::super::values::{
     CssLength, FlexGrow, FlexShrink, ObjectFit, Opacity, StyleWeight, WhiteSpace,
@@ -30,6 +30,7 @@ pub struct ComputedStyle {
     pub(crate) border_widths: Sides<Option<BorderSize>>,
     pub(crate) border_colors: Sides<Option<DrawingColor>>,
     pub(crate) box_sizing: Option<BoxSizing>,
+    pub(crate) background_clip: Option<BackgroundClip>,
     pub(crate) border_radius: Option<BorderRadius>,
     pub(crate) width: Option<CssLength>,
     pub(crate) height: Option<CssLength>,
@@ -98,6 +99,7 @@ impl ComputedStyle {
     /// Merges the colors, the font and text alignment, and the border.
     fn merge_text_and_border(&mut self, other: &Self) {
         override_if_set(&mut self.background, other.background.as_ref());
+        override_if_set(&mut self.background_clip, other.background_clip.as_ref());
         override_if_set(&mut self.color, other.color.as_ref());
         override_if_set(&mut self.accent_color, other.accent_color.as_ref());
         override_if_set(&mut self.font_family, other.font_family.as_ref());
@@ -275,7 +277,7 @@ mod tests {
         }
     }
 
-    /// A style with all forty-nine properties set, each to a value no other property of the same
+    /// A style with all fifty properties set, each to a value no other property of the same
     /// type shares, so a dropped or crossed field in the merge shows up as a difference.
     fn every_property(seed: u8) -> ComputedStyle {
         let seed = Seed(seed);
@@ -290,6 +292,8 @@ mod tests {
 
     fn set_text_and_border(style: &mut ComputedStyle, seed: Seed) {
         style.background = Some(seed.color(1));
+        style.background_clip =
+            Some([BackgroundClip::BorderBox, BackgroundClip::PaddingBox][seed.flip()]);
         style.color = Some(seed.color(2));
         style.accent_color = Some(seed.color(3));
         style.font_family = Some(FontFamily::new(format!("family {}", seed.0)));
