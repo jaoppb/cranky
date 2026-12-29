@@ -23,6 +23,7 @@ cranky-events = { path = "../../shared/events" }
 cranky-module-runtime = { path = "../../features/module_runtime" }
 cranky-primitives = { path = "../../shared/primitives" }
 cranky-render = { path = "../../features/render" }
+cranky-store = { path = "../../shared/store" }
 cranky-time = { path = "../../shared/time" }
 tokio.workspace = true
 thiserror.workspace = true

@@ -200,14 +200,14 @@ fn run_until_stopped(cli: &Cli, stop: oneshot::Receiver<StopSignal>) -> BootFutu
         info!("Starting Cranky bar (Hexagonal + Reactive)...");
 
         // Held outside `boot`, which a signal drops, so what is pending is still written.
-        // Nothing opens an owner yet: the script engines and the notification service will.
+        // The script engines open the owners, at each module's first `sys.store` call.
         let store = Arc::new(FileStore::new(&app_env.state_dir()));
 
         // What fails from here on is logged, so `cranky.log` keeps it when stderr goes nowhere.
         // The recorder is a task of its own that `boot` puts here, because a signal drops `boot`
         // and the app with it, and the last interval of the stats is still to be written.
         let mut recorder = None;
-        let outcome = until_stopped(boot(&app_env, &mut recorder), stop).await;
+        let outcome = until_stopped(boot(&app_env, &mut recorder, store.clone()), stop).await;
         finish_recorder(recorder).await;
         store.stop();
         shutdown_point(&outcome, guard);
@@ -257,10 +257,11 @@ async fn stop_requested(stop: oneshot::Receiver<StopSignal>) -> StopSignal {
 }
 
 /// Loads the configuration, builds the core, which starts the stats recorder into `recorder`, and
-/// runs the application loop.
+/// runs the application loop. The scripts save in `store`.
 fn boot<'a>(
     app_env: &'a Arc<AppEnvironment>,
     recorder: &'a mut Option<RecorderHandle>,
+    store: Arc<FileStore>,
 ) -> BootFuture<'a> {
     Box::pin(async move {
         // 1. Initial configuration and Core Hub
@@ -273,7 +274,8 @@ fn boot<'a>(
 
         // 2. Initialize Wayland and Core App
         let shelf = PictureShelf::default();
-        let (wayland_adapter, mut app, reload) = build_core((&hub, &shelf), app_env, recorder)?;
+        let (wayland_adapter, mut app, reload) =
+            build_core((&hub, &shelf, store), app_env, recorder)?;
 
         // The socket is served before anything yields to the runtime, so a module whose first
         // render never returns still leaves the stats answered, by the thread that serves it.
@@ -490,7 +492,7 @@ fn load_config(
 /// Returns a [`BootError`] when Wayland cannot be reached or the application cannot load its
 /// modules.
 fn build_core(
-    (hub, shelf): (&Arc<SignalHub>, &PictureShelf),
+    (hub, shelf, store): (&Arc<SignalHub>, &PictureShelf, Arc<FileStore>),
     app_env: &Arc<AppEnvironment>,
     recorder: &mut Option<RecorderHandle>,
 ) -> Result<(WaylandAdapter, BarApp, ReloadTargets), BootError> {
@@ -508,7 +510,8 @@ fn build_core(
         crate::app::registry::ModuleRegistry::new(app_env.clone())
             .with_images(Arc::new(images.clone()))
             .with_font_validator(CosmicFontValidatorAdapter::new())
-            .with_stats(Arc::clone(&stats)),
+            .with_stats(Arc::clone(&stats))
+            .with_store(store),
     );
     // The app starts from the configuration the hub holds, the initial one: it must be built
     // before the config watcher starts.

@@ -1,6 +1,8 @@
 use cranky_config::domain::{EngineSelection, PreferredEngine, ResolutionConfig, ResolutionOrder};
 use cranky_module_runtime::ports::AnyModulePort;
 use cranky_render::styling::adapters::late_watcher::LateWatcher;
+use cranky_store::adapters::MemoryStore;
+use cranky_store::ports::Store;
 use notify::Watcher;
 use std::path::Path;
 use thiserror::Error;
@@ -44,18 +46,20 @@ pub(super) struct BuiltinModules;
 impl BuiltinModules {
     /// The registered engines, `prefer` first (Lua then Rhai otherwise): the order the loader
     /// tries them when no engine is pinned.
-    /// Their modules import from `libraries`.
+    /// Their modules import from `libraries` and save with `sys.store` in `store`.
     fn registered_engines(
         prefer: PreferredEngine,
         libraries: AssetLibraries,
+        store: std::sync::Arc<dyn Store>,
     ) -> Vec<Box<dyn cranky_scripting::ports::ScriptEnginePort>> {
         let libraries = std::sync::Arc::new(libraries);
         let mut engines: Vec<Box<dyn cranky_scripting::ports::ScriptEnginePort>> = vec![
             Box::new(cranky_scripting::adapters::LuaEngineAdapter::new(
                 libraries.clone(),
+                store.clone(),
             )),
             Box::new(cranky_scripting::adapters::RhaiEngineAdapter::new(
-                libraries,
+                libraries, store,
             )),
         ];
         engines.sort_by_key(|engine| engine.id().as_str() != prefer.as_str());
@@ -68,7 +72,8 @@ impl BuiltinModules {
         selection: &EngineSelection,
         prefer: PreferredEngine,
     ) -> Vec<String> {
-        Self::registered_engines(prefer, AssetLibraries::default())
+        let store = std::sync::Arc::new(MemoryStore::default());
+        Self::registered_engines(prefer, AssetLibraries::default(), store)
             .iter()
             .filter(|engine| selection.as_explicit().is_none_or(|id| &engine.id() == id))
             .map(|engine| engine.file_extension().as_str().to_owned())
@@ -86,11 +91,15 @@ impl BuiltinModules {
     pub(crate) fn find_module_resolved(
         name: &cranky_primitives::ModuleName,
         selection: &cranky_config::domain::EngineSelection,
-        lookup: (&cranky_env::domain::AppEnvironment, &ResolutionConfig),
+        lookup: (
+            &cranky_env::domain::AppEnvironment,
+            &ResolutionConfig,
+            std::sync::Arc<dyn Store>,
+        ),
     ) -> Result<Box<dyn AnyModulePort>, BuiltinError> {
-        let (app_env, resolution) = lookup;
+        let (app_env, resolution, store) = lookup;
         let libraries = AssetLibraries::from_env(app_env);
-        let engines = Self::registered_engines(resolution.prefer_engine(), libraries);
+        let engines = Self::registered_engines(resolution.prefer_engine(), libraries, store);
         let target_engines = select_engines(&engines, selection, name)?;
 
         load_first_found(app_env, &target_engines, (name, resolution.order()))
@@ -342,7 +351,10 @@ mod test_accessors {
             selection: &cranky_config::domain::EngineSelection,
             app_env: &cranky_env::domain::AppEnvironment,
         ) -> Result<Box<dyn AnyModulePort>, BuiltinError> {
-            Self::find_module_resolved(name, selection, (app_env, &ResolutionConfig::default()))
+            let store: std::sync::Arc<dyn cranky_store::ports::Store> =
+                std::sync::Arc::new(cranky_store::adapters::MemoryStore::default());
+            let lookup = (app_env, &ResolutionConfig::default(), store);
+            Self::find_module_resolved(name, selection, lookup)
         }
     }
 }

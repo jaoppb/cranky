@@ -12,10 +12,13 @@ use cranky_render::styling::domain::StyleSheetName;
 use cranky_render::styling::ports::{
     CssParserPort, ParsedStyleSheetPort, StyleLoaderPort, StyleResolverPort,
 };
+use cranky_store::adapters::MemoryStore;
 use std::sync::Arc;
 
 /// Loads the module `name` in the engine `engine` names, looking where the bar looks under
-/// `app_env` with the default `[resolution]`. The module is not yet initialised.
+/// `app_env` with the default `[resolution]`.
+///
+/// The module is not yet initialised, and what it saves with `sys.store` stays in memory.
 ///
 /// # Errors
 ///
@@ -26,7 +29,9 @@ pub fn load_module(
     engine: &EngineSelection,
     app_env: &AppEnvironment,
 ) -> Result<Box<dyn AnyModulePort>, BuiltinError> {
-    BuiltinModules::find_module_resolved(name, engine, (app_env, &ResolutionConfig::default()))
+    let resolution = ResolutionConfig::default();
+    let store = Arc::new(MemoryStore::default());
+    BuiltinModules::find_module_resolved(name, engine, (app_env, &resolution, store))
 }
 
 /// The style resolver a module that declares `styles` is styled with under `app_env`: `base.css`

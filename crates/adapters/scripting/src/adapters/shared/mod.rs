@@ -15,6 +15,7 @@ pub(in crate::adapters) mod process_watch;
 pub(in crate::adapters) mod render;
 pub(in crate::adapters) mod script_time;
 pub(in crate::adapters) mod signals;
+pub(in crate::adapters) mod store;
 pub(in crate::adapters) mod subscriptions;
 pub(in crate::adapters) mod sys;
 pub(in crate::adapters) mod systray_menu;

@@ -450,6 +450,15 @@ impl ConfigDir {
         Ok(config)
     }
 
+    /// Puts `script`, in the engine of `extension`, in the place of the probe's script.
+    pub(crate) fn replace_probe(&self, extension: &str, script: &str) -> Outcome {
+        let modules = self.cranky_dir().join("modules");
+        std::fs::remove_file(modules.join(format!("{PROBE}.lua")))
+            .context("remove the probe's script")?;
+        std::fs::write(modules.join(format!("{PROBE}.{extension}")), script)
+            .context("write the probe's new script")
+    }
+
     /// Writes `toml`, the probe's `script` and a style sheet painting it `colour`.
     fn write(colour: Rgb, toml: &str, script: &str) -> Outcome<Self> {
         let runtime = std::env::var_os("XDG_RUNTIME_DIR").context("XDG_RUNTIME_DIR is not set")?;

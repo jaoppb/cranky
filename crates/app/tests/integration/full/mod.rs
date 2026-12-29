@@ -18,6 +18,7 @@ mod quick_actions;
 mod show_hide;
 mod shutdown;
 mod stats;
+mod store;
 mod surface_input;
 mod surfaces;
 mod toasts;
@@ -75,6 +76,7 @@ fn submodule_cases() -> Vec<Case> {
     cases.extend(instance::cases());
     cases.extend(shutdown::cases());
     cases.extend(stats::cases());
+    cases.extend(store::cases());
     cases.extend(surface_input::cases());
     cases.extend(surfaces::cases());
     cases.extend(toasts::cases());

@@ -444,3 +444,20 @@ fn test_module_registry_load_puts_the_image_limits_in_force() {
     TestRegistryPort::load(&mut registry, &config_from("")).unwrap();
     assert_eq!(limits.get(), ImageLimits::default());
 }
+
+#[test]
+fn a_loaded_module_saves_in_the_store_the_registry_was_given() {
+    use cranky_store::domain::{OwnerName, Value};
+    use cranky_store::ports::Store;
+    let home = cranky_test_utils::TestHome::new("registry");
+    let script = r#"function init() sys.store.set("saved", true) end"#;
+    write_user_module(home.path(), "saver.lua", script);
+    let store = std::sync::Arc::new(cranky_store::adapters::MemoryStore::default());
+    let mut registry = ModuleRegistry::new(home.env()).with_store(store.clone());
+    let toml = "[bar.main.options]\nleft = [\"saver\"]";
+
+    TestRegistryPort::load(&mut registry, &config_from(toml)).unwrap();
+
+    let owner = store.open(&OwnerName::parse("saver").unwrap());
+    assert_eq!(owner.get("saved"), Some(Value::Bool(true)));
+}

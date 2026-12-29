@@ -6,6 +6,7 @@ use super::api::{
 use super::api_audio::register_sys_audio;
 use super::api_format::register_sys_format;
 use super::api_notifications::register_sys_notifications;
+use super::api_store::register_sys_store;
 use super::api_systray::register_sys_systray;
 use super::bar::set_bar;
 use super::library::register_libraries;
@@ -18,13 +19,16 @@ use crate::adapters::shared::notifications::NotificationOutbox;
 use crate::adapters::shared::popup::PopupState;
 use crate::adapters::shared::process_watch::ProcessWatchOutbox;
 use crate::adapters::shared::script_time::ScriptTime;
+use crate::adapters::shared::store::ScriptStore;
 use crate::adapters::shared::systray_menu::MenuOutbox;
 use crate::adapters::shared::wording::ScriptWording;
 use cranky_dbus::domain::DBusSubscription;
 use cranky_events::signals::SignalKind;
 use cranky_module_runtime::ports::BarView;
+use cranky_store::adapters::MemoryStore;
+use cranky_store::ports::Store;
 use mlua::Lua;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 /// A module backed by one Lua state, running a script source as an `AnyModulePort`.
 ///
@@ -104,11 +108,13 @@ fn register_sys_format_and_popup(lua: &Lua) -> (ScriptTime, PopupState, ScriptWo
     state
 }
 
-/// A Lua state with `ui` and `sys` set and `require` finding the libraries of `libraries`.
-fn state_with_api(libraries: &Libraries) -> Lua {
+/// A Lua state with `ui` and `sys` set, `require` finding the libraries of `libraries` and
+/// `sys.store` reaching the data of `store`.
+fn state_with_api(libraries: &Libraries, store: &ScriptStore) -> Lua {
     let lua = Lua::new();
     let _ = register_libraries(&lua, libraries);
     let _ = register_vdom_dsl(&lua);
+    let _ = register_sys_store(&lua, store);
     lua
 }
 
@@ -121,20 +127,23 @@ fn base_bar(lua: &Lua) -> BarView {
 
 impl LuaModule {
     /// Prepares a Lua state with the module API for `source` without running it, so script errors
-    /// surface from `init`. `require` finds no cranky library.
+    /// surface from `init`. `require` finds no cranky library, and what `sys.store` saves is
+    /// forgotten with the module.
     #[must_use]
     pub fn new(name: String, source: String) -> Self {
-        Self::with_libraries(name, source, Libraries::none("lua"))
+        let store = Arc::new(MemoryStore::default());
+        Self::with_libraries(name, source, (Libraries::none("lua"), store))
     }
 
-    /// The same as [`new`](Self::new), with `require` finding the libraries of `libraries`.
+    /// The same as [`new`](Self::new), with `require` finding the libraries of `libraries` and
+    /// `sys.store` saving in `store`.
     pub(in crate::adapters) fn with_libraries(
         name: String,
         source: String,
-        libraries: Libraries,
+        (libraries, store): (Libraries, Arc<dyn Store>),
     ) -> Self {
         libraries.note_script(&source);
-        let lua = state_with_api(&libraries);
+        let lua = state_with_api(&libraries, &ScriptStore::new(store, &name));
         let outboxes = register_sys_outboxes(&lua);
         let (time, popups, wording) = register_sys_format_and_popup(&lua);
         let bar = base_bar(&lua);
@@ -198,8 +207,9 @@ mod test_accessors {
         #[must_use]
         pub(crate) fn built_in(name: &str) -> Option<Self> {
             let libraries = crate::adapters::test_support::shipped_libraries("lua");
+            let host: (_, Arc<dyn Store>) = (libraries, Arc::new(MemoryStore::default()));
             LuaScriptLoader::load_built_in(name)
-                .map(|source| Self::with_libraries(name.to_string(), source, libraries))
+                .map(|source| Self::with_libraries(name.to_string(), source, host))
         }
     }
 }
