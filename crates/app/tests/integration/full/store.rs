@@ -74,8 +74,8 @@ async fn check_writes_nothing(config: &ConfigDir) -> Outcome {
         .context("run cranky config check")?;
     ensure_eq("the exit code", &output.status.code(), &Some(0))?;
     ensure(
-        || !state.join("cranky/default/data").exists(),
-        || "config check created saved data".to_string(),
+        || !state.exists(),
+        || "config check created the state directory".to_string(),
     )
 }
 
