@@ -46,3 +46,42 @@ async fn entry_of(read: ParsedEntry, theme_path: Option<String>) -> MenuEntry {
     };
     read.entry.with_icon(icon).with_children(children)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::icon_of;
+    use crate::adapters::menu_layout::IconSource;
+    use crate::adapters::tests::fixtures::{TempIconDir, first_pixel};
+    use cranky_events::state::systray::IconImage;
+    use std::io::Cursor;
+
+    /// A red PNG of 4 by 4 pixels.
+    fn png() -> Vec<u8> {
+        let image = image::RgbaImage::from_pixel(4, 4, image::Rgba([255, 0, 0, 255]));
+        let mut bytes = Cursor::new(Vec::new());
+        image.write_to(&mut bytes, image::ImageFormat::Png).unwrap();
+        bytes.into_inner()
+    }
+
+    /// The icon of an entry sending `data` and `name`, with a blue `name` in the item's theme.
+    fn icon(data: Option<Vec<u8>>, name: Option<&str>) -> Option<IconImage> {
+        let theme = TempIconDir::new("menu-icons");
+        theme.svg("cranky-menu-named", "#0000ff");
+        let source = IconSource {
+            data,
+            name: name.map(str::to_owned),
+        };
+        cranky_test_utils::block_on(icon_of(source, Some(theme.theme_path())))
+    }
+
+    #[test]
+    fn test_icon_data_wins_and_what_is_no_picture_falls_back_to_the_name() {
+        let named = Some("cranky-menu-named");
+        let from_data = icon(Some(png()), named).unwrap();
+        assert_eq!(first_pixel(&from_data), [255, 0, 0, 255]);
+        let from_name = icon(Some(b"no picture".to_vec()), named).unwrap();
+        assert_eq!(first_pixel(&from_name), [0, 0, 255, 255]);
+        assert_eq!(icon(None, None), None);
+        assert_eq!(icon(Some(b"no picture".to_vec()), None), None);
+    }
+}
