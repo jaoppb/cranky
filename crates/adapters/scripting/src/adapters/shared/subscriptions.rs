@@ -16,6 +16,7 @@ pub(in crate::adapters) fn signal_kind_named(name: &str) -> Option<SignalKind> {
         "time" => Some(SignalKind::Time),
         "hyprland" => Some(SignalKind::Hyprland),
         "systray" => Some(SignalKind::Systray),
+        "systray_menu" => Some(SignalKind::SystrayMenu),
         "metrics" | "processes" => Some(SignalKind::Metrics),
         "mpris" => Some(SignalKind::Mpris),
         "battery" => Some(SignalKind::Battery),
@@ -228,6 +229,14 @@ mod tests {
         assert_eq!(
             signal_kind_named("notifications"),
             Some(SignalKind::Notifications)
+        );
+    }
+
+    #[test]
+    fn test_systray_menu_is_a_signal_of_its_own() {
+        assert_eq!(
+            signal_kind_named("systray_menu"),
+            Some(SignalKind::SystrayMenu)
         );
     }
 

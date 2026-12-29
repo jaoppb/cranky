@@ -15,6 +15,7 @@ mod dsl_mpris;
 mod dsl_notifications;
 mod dsl_popup;
 mod dsl_sys;
+mod dsl_systray;
 mod helpers;
 mod library;
 mod metadata;

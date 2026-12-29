@@ -8,10 +8,11 @@ use tokio::sync::watch;
 
 /// The signals a refresh can publish, in the order it publishes them; each one changed is
 /// published once, however often `changed` repeats it.
-const PUBLISHED_SIGNALS: [SignalKind; 11] = [
+const PUBLISHED_SIGNALS: [SignalKind; 12] = [
     SignalKind::Time,
     SignalKind::Hyprland,
     SignalKind::Systray,
+    SignalKind::SystrayMenu,
     SignalKind::Metrics,
     SignalKind::Mpris,
     SignalKind::Battery,
@@ -71,6 +72,7 @@ fn publish<S: SignalSink>(
             let systray = snapshot(&hub.systray_rx());
             sink.set("systray", &systray.items().values().collect::<Vec<_>>())
         }
+        SignalKind::SystrayMenu => sink.set("systray_menu", &snapshot(&hub.systray_menu_rx())),
         SignalKind::Metrics => sink.set("metrics", &snapshot(&hub.metrics_rx())),
         SignalKind::Mpris => sink.set("mpris", &snapshot(&hub.mpris_rx())),
         SignalKind::Battery => sink.set("battery", &snapshot(&hub.battery_rx())),
@@ -116,7 +118,7 @@ mod tests {
     }
 
     /// Every kind, in no particular order.
-    const ALL_KINDS: [SignalKind; 11] = [
+    const ALL_KINDS: [SignalKind; 12] = [
         SignalKind::Bars,
         SignalKind::Notifications,
         SignalKind::DBus,
@@ -126,6 +128,7 @@ mod tests {
         SignalKind::Audio,
         SignalKind::Metrics,
         SignalKind::Systray,
+        SignalKind::SystrayMenu,
         SignalKind::Hyprland,
         SignalKind::Time,
     ];
@@ -142,6 +145,7 @@ mod tests {
                 "time",
                 "hyprland",
                 "systray",
+                "systray_menu",
                 "metrics",
                 "mpris",
                 "battery",

@@ -5,6 +5,7 @@ pub mod follow;
 pub mod foreign;
 pub mod host;
 pub mod item;
+pub mod menu;
 pub mod race;
 pub mod takeover;
 pub mod themes;
@@ -53,6 +54,7 @@ pub(crate) fn cases() -> Vec<Case> {
 fn submodule_cases() -> Vec<Case> {
     let groups = [
         follow::cases(),
+        menu::cases(),
         host::cases(),
         takeover::cases(),
         race::cases(),

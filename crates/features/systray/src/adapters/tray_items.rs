@@ -4,7 +4,7 @@ use cranky_events::signals::SignalHub;
 use cranky_events::state::systray::{SystrayId, SystrayItem, SystrayState};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
-use tokio::sync::RwLock;
+use tokio::sync::{RwLock, watch};
 
 /// The registry of tracked items together with the hub that publishes it: whoever changes the
 /// items publishes the new state through the same value.
@@ -26,6 +26,11 @@ impl TrayItems {
     #[must_use]
     pub(super) const fn items(&self) -> &Arc<RwLock<BTreeMap<SystrayId, SystrayItem>>> {
         &self.items
+    }
+
+    /// A receiver of what [`Self::publish`] sends.
+    pub(super) fn subscribe(&self) -> watch::Receiver<SystrayState> {
+        self.hub.systray_rx()
     }
 
     /// Sends a snapshot of the tracked items on the hub's systray channel.

@@ -22,6 +22,8 @@ pub enum SignalKind {
     DBus,
     /// Status notifier (tray) items.
     Systray,
+    /// The open menu of a tray item.
+    SystrayMenu,
     /// System metrics such as CPU, memory and disks.
     Metrics,
     /// Media players over MPRIS.
@@ -52,6 +54,7 @@ impl SignalHub {
             SignalKind::Time => changes_of(self.time_rx(), kind),
             SignalKind::Hyprland => changes_of(self.hyprland_rx(), kind),
             SignalKind::Systray => changes_of(self.systray_rx(), kind),
+            SignalKind::SystrayMenu => changes_of(self.systray_menu_rx(), kind),
             SignalKind::Metrics => changes_of(self.metrics_rx(), kind),
             SignalKind::Mpris => changes_of(self.mpris_rx(), kind),
             SignalKind::Battery => changes_of(self.battery_rx(), kind),

@@ -5,6 +5,7 @@ mod api_audio;
 mod api_elements;
 mod api_format;
 mod api_notifications;
+mod api_systray;
 mod bar;
 mod bound_value;
 pub mod convert;

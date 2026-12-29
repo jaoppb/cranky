@@ -2,16 +2,20 @@
 //! follows the bus's name-owner changes, and routes actions back to the item they target.
 use super::action_invoker::invoke_action;
 use super::host::HostMode;
+use super::menu_controller::MenuController;
 use super::owner_changes::follow_name_owners;
+use super::sni_menu::Target;
 use super::tray_items::TrayItems;
 use super::watcher::Watcher;
 use crate::ports::{SniPort, SniPortError};
 use async_trait::async_trait;
 use cranky_events::signals::SignalHub;
-use cranky_events::state::systray::{SystrayActionCall, SystrayId, SystrayItem};
+use cranky_events::state::systray::{
+    MenuRequest, SystrayActionCall, SystrayActionName, SystrayId, SystrayItem, SystrayState,
+};
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use tokio::sync::RwLock;
+use tokio::sync::{RwLock, watch};
 use tokio_stream::{Stream, StreamExt};
 use tracing::{Instrument, debug, error, info, warn};
 use zbus::Connection;
@@ -25,6 +29,7 @@ use zbus::fdo::{DBusProxy, RequestNameFlags, RequestNameReply};
 #[derive(Debug, Clone)]
 pub struct SniAdapter {
     tray: TrayItems,
+    pub(super) menus: MenuController,
     conn: Arc<tokio::sync::Mutex<Option<Connection>>>,
     host: Arc<tokio::sync::Mutex<Option<HostMode>>>,
 }
@@ -35,6 +40,7 @@ impl SniAdapter {
     #[must_use]
     pub fn new(hub: Arc<SignalHub>) -> Self {
         Self {
+            menus: MenuController::new(Arc::clone(&hub)),
             tray: TrayItems::new(Arc::new(RwLock::new(BTreeMap::new())), hub),
             conn: Arc::new(tokio::sync::Mutex::new(None)),
             host: Arc::new(tokio::sync::Mutex::new(None)),
@@ -47,6 +53,10 @@ impl SniPort for SniAdapter {
     async fn start(&mut self) -> Result<(), SniPortError> {
         let conn = session().await?;
         self.start_on(conn).await
+    }
+
+    async fn menu_request(&self, request: MenuRequest) {
+        self.menus.request(request);
     }
 
     async fn trigger_action(
@@ -80,6 +90,20 @@ impl SniAdapter {
         Ok(())
     }
 
+    /// Carries out `call` on `target`: `"Menu"` opens its published menu, every other name is a
+    /// call on the item itself.
+    async fn dispatch(&self, target: Target, call: &SystrayActionCall) {
+        if *call.name() == SystrayActionName::Menu {
+            self.open_menu(target, call);
+        } else {
+            invoke_action(&target.proxy, &target.item, call).await;
+        }
+    }
+
+    pub(super) fn items_rx(&self) -> watch::Receiver<SystrayState> {
+        self.tray.subscribe()
+    }
+
     /// The connection, when started, and the item `id`, when tracked.
     async fn lookup(&self, id: &SystrayId) -> (Option<Connection>, Option<SystrayItem>) {
         let lock = self.conn.lock().await;
@@ -96,7 +120,12 @@ impl SniAdapter {
         if let (Some(conn), Some(item)) = (conn_opt.as_ref(), item_opt.as_ref()) {
             log_routing(id, item, call);
             let proxy = item_proxy(conn, item, id).await?;
-            invoke_action(&proxy, item, call).await;
+            let target = Target {
+                conn: conn.clone(),
+                proxy,
+                item: item.clone(),
+            };
+            self.dispatch(target, call).await;
             return Ok(());
         }
         if conn_opt.is_none() {
@@ -165,11 +194,11 @@ fn start_failed(error: &zbus::Error) -> SniPortError {
 
 /// A proxy on the item's `org.kde.StatusNotifierItem` interface; a failure is logged and becomes
 /// [`SniPortError::ActionFailed`].
-async fn item_proxy<'conn>(
-    conn: &'conn Connection,
+async fn item_proxy(
+    conn: &Connection,
     item: &SystrayItem,
     id: &SystrayId,
-) -> Result<zbus::Proxy<'conn>, SniPortError> {
+) -> Result<zbus::Proxy<'static>, SniPortError> {
     zbus::Proxy::new(
         conn,
         item.destination().as_str().to_string(),

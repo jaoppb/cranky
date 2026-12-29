@@ -158,6 +158,10 @@ impl AnyModulePort for RhaiModule {
         self.mpris.take_controls()
     }
 
+    fn take_menu_request(&mut self) -> Option<cranky_events::state::systray::MenuRequest> {
+        self.menu.take()
+    }
+
     fn take_position_watch(&mut self) -> Option<cranky_events::signals::PositionWatch> {
         self.mpris.take_watch()
     }

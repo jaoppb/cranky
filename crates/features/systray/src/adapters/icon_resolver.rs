@@ -12,6 +12,9 @@ const ICON_SIZE: u16 = 24;
 /// The scale icons are resolved at, so they stay sharp on any screen.
 const MAX_SCALE: f32 = 3.0;
 
+/// Edge of the tray icons in pixels, at the scale they are resolved at.
+pub(super) const ICON_PIXELS: u32 = 72;
+
 /// The pixmap whose width is closest to `target_size`; the first of equally close ones. A pixmap
 /// with a negative width or height is never ranked.
 fn closest_pixmap(

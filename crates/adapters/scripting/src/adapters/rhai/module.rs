@@ -8,6 +8,7 @@ use super::dsl_metrics::register_rhai_metrics;
 use super::dsl_mpris::register_rhai_mpris;
 use super::dsl_notifications::register_rhai_notifications;
 use super::dsl_popup::register_rhai_popup;
+use super::dsl_systray::register_rhai_systray_menu;
 use super::helpers::create_initial_scope;
 use super::library::install_libraries;
 use crate::adapters::shared::audio::AudioOutbox;
@@ -19,6 +20,7 @@ use crate::adapters::shared::notifications::NotificationOutbox;
 use crate::adapters::shared::popup::PopupState;
 use crate::adapters::shared::process_watch::ProcessWatchOutbox;
 use crate::adapters::shared::script_time::ScriptTime;
+use crate::adapters::shared::systray_menu::MenuOutbox;
 use crate::adapters::shared::wording::ScriptWording;
 use crate::ports::ModuleError;
 use cranky_events::signals::SignalKind;
@@ -49,6 +51,8 @@ pub struct RhaiModule {
     pub(super) mpris: MprisOutbox,
     /// The requests `sys.notifications` queued and the actor has not taken yet.
     pub(super) notifications: NotificationOutbox,
+    /// The request `sys.systray` queued and the actor has not taken yet.
+    pub(super) menu: MenuOutbox,
     /// The time `sys.format.time` writes.
     pub(super) time: ScriptTime,
     /// The wording `sys.format.remark` follows.
@@ -72,6 +76,7 @@ struct Outboxes {
     process_watch: ProcessWatchOutbox,
     mpris: MprisOutbox,
     notifications: NotificationOutbox,
+    menu: MenuOutbox,
     time: ScriptTime,
     wording: ScriptWording,
     popup: PopupState,
@@ -91,6 +96,7 @@ fn engine_with_api(outboxes: &Outboxes, libraries: &Libraries) -> Engine {
     register_rhai_format(&mut engine, &outboxes.time, &outboxes.wording);
     register_rhai_popup(&mut engine, &outboxes.popup);
     register_rhai_notifications(&mut engine, &outboxes.notifications);
+    register_rhai_systray_menu(&mut engine, &outboxes.menu);
     install_libraries(&mut engine, libraries);
     engine
 }
@@ -124,6 +130,17 @@ fn top_level_scope(
     Ok(scope)
 }
 
+/// The script `name` compiled by `engine`, and the scope its top level left.
+fn loaded(
+    engine: &Engine,
+    (name, libraries): (&str, &Libraries),
+    source: &str,
+) -> Result<(rhai::AST, rhai::Scope<'static>), ModuleError> {
+    let ast = compiled(engine, (name, libraries), source)?;
+    let scope = top_level_scope(engine, &ast, name)?;
+    Ok((ast, scope))
+}
+
 impl RhaiModule {
     /// Compiles `source` and runs its top level once, so compile and top-level errors surface here
     /// rather than from `init`.
@@ -144,8 +161,7 @@ impl RhaiModule {
         let outboxes = Outboxes::default();
         let engine = engine_with_api(&outboxes, &libraries);
 
-        let ast = compiled(&engine, (&name, &libraries), source)?;
-        let scope = top_level_scope(&engine, &ast, &name)?;
+        let (ast, scope) = loaded(&engine, (&name, &libraries), source)?;
 
         Ok(Self {
             engine: Mutex::new(engine),
@@ -159,6 +175,7 @@ impl RhaiModule {
             process_watch: outboxes.process_watch,
             mpris: outboxes.mpris,
             notifications: outboxes.notifications,
+            menu: outboxes.menu,
             time: outboxes.time,
             wording: outboxes.wording,
             popups: outboxes.popup,

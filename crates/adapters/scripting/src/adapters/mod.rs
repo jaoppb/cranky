@@ -46,6 +46,8 @@ mod slider_parity_tests;
 #[cfg(test)]
 mod surface_name_parity_tests;
 #[cfg(test)]
+mod systray_menu_parity_tests;
+#[cfg(test)]
 mod test_support;
 
 use crate::ports::{LibrarySourcePort, ModuleError, ScriptEnginePort};

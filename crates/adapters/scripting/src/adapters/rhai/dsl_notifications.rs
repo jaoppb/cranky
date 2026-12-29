@@ -117,7 +117,7 @@ fn namespace(target: &rhai::Map) -> Option<String> {
 }
 
 /// What `value` is to the verbs; a string is not read as a number.
-fn argument(value: &Dynamic) -> Argument {
+pub(super) fn argument(value: &Dynamic) -> Argument {
     if value.is_unit() {
         return Argument::Nothing;
     }

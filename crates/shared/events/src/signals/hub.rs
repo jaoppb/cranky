@@ -14,7 +14,7 @@ use crate::state::metrics::MetricsState;
 use crate::state::mpris::MprisState;
 use crate::state::notification_command::NotificationOrder;
 use crate::state::notifications::{NotificationRequest, NotificationsState};
-use crate::state::systray::SystrayState;
+use crate::state::systray::{SystrayMenu, SystrayState};
 use cranky_config::domain::Config;
 use cranky_dbus::domain::DBusState;
 use cranky_primitives::geometry::{Scale, Size};
@@ -45,6 +45,7 @@ pub struct SignalHub {
     time: (watch::Sender<LocalTime>, watch::Receiver<LocalTime>),
     dbus: (watch::Sender<DBusState>, watch::Receiver<DBusState>),
     systray: (watch::Sender<SystrayState>, watch::Receiver<SystrayState>),
+    pub(super) systray_menu: watch::Sender<Option<SystrayMenu>>,
     metrics: (watch::Sender<MetricsState>, watch::Receiver<MetricsState>),
     process_demand: Demand,
     position_demand: Demand,
@@ -93,6 +94,7 @@ impl SignalHub {
             time: watch::channel(Clock::new().now()),
             dbus: watch::channel(DBusState::default()),
             systray: watch::channel(SystrayState::default()),
+            systray_menu: watch::Sender::new(None),
             metrics: watch::channel(MetricsState::default()),
             process_demand: Demand::new(),
             position_demand: Demand::new(),

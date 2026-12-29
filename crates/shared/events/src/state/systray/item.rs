@@ -121,6 +121,12 @@ impl SystrayItem {
         &self.path
     }
 
+    /// Where the item publishes its menu, when it names one.
+    #[must_use]
+    pub const fn menu_path(&self) -> Option<&ObjectPath> {
+        self.menu_path.as_ref()
+    }
+
     /// Whether the item only offers its context menu.
     #[must_use]
     pub const fn item_is_menu(&self) -> ItemIsMenu {
@@ -147,11 +153,6 @@ mod test_accessors {
         #[must_use]
         pub(crate) const fn icon(&self) -> Option<&SystrayIcon> {
             self.icon.as_ref()
-        }
-
-        #[must_use]
-        pub(crate) const fn menu_path(&self) -> Option<&ObjectPath> {
-            self.menu_path.as_ref()
         }
 
         #[must_use]

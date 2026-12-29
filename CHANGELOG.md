@@ -9,6 +9,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 ### Added
 
 - Style sheets can give each side of a box its own border (`border-top`, `border-right`, `border-bottom`, `border-left` and their `-width` and `-color` longhands), with diagonal corners between sides that differ, and take `box-sizing: content-box`. The default stays `border-box`. See "CSS borders and `box-sizing`" in [`docs/bars.md`](docs/bars.md) (#770).
+- Scripts can draw the menu a tray item publishes over `com.canonical.dbusmenu`: the `"Menu"` action of `ui.action.systray`, the `systray_menu` subscription and `signals.systray_menu`, `ui.action.systray_menu` and `sys.systray.close_menu()`. No built-in module draws it yet. See "Tray menus" in [`docs/bars.md`](docs/bars.md) (#665).
 - The `[images]` table of `config.toml` sets the limits of pictures: `max_side` (512), `max_source_mib` (16) and `cache_entries` (32). A reload applies them. See "Picture limits" in [`docs/bars.md`](docs/bars.md) (#468).
 - The `[mpris]` table of `config.toml` chooses the active media player: `priority`, `on_pause`, `preferred` and `preferred_mode`. See "The active media player" in [`docs/bars.md`](docs/bars.md) (#547).
 

@@ -158,6 +158,7 @@ pub(super) fn systray_action(id: &str, action: &str) -> UiCommand {
         id: id.into(),
         action: action.into(),
         pos: None,
+        monitor: cranky_primitives::MonitorId::new("DP-1"),
     }
 }
 

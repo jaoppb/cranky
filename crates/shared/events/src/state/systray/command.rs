@@ -5,6 +5,7 @@ use super::icon::{SystrayIcon, SystrayTooltip};
 use super::identifiers::{
     Destination, ItemId, ItemIsMenu, ObjectPath, SystrayAddress, SystrayId, Title, WindowId,
 };
+use cranky_primitives::MonitorId;
 use cranky_primitives::geometry::Position;
 
 #[derive(Debug)]
@@ -183,13 +184,18 @@ impl CreateSystrayItemCommand {
 pub struct SystrayActionCall {
     name: SystrayActionName,
     position: Option<Position>,
+    monitor: Option<MonitorId>,
 }
 
 impl SystrayActionCall {
     /// `name` triggered at `position`, when the trigger had one.
     #[must_use]
     pub const fn new(name: SystrayActionName, position: Option<Position>) -> Self {
-        Self { name, position }
+        Self {
+            name,
+            position,
+            monitor: None,
+        }
     }
 
     /// The action's name.
@@ -202,6 +208,19 @@ impl SystrayActionCall {
     #[must_use]
     pub const fn position(&self) -> Option<Position> {
         self.position
+    }
+
+    /// This call made from a click on the output `monitor`, which `"Menu"` opens on.
+    #[must_use]
+    pub fn on_monitor(mut self, monitor: MonitorId) -> Self {
+        self.monitor = Some(monitor);
+        self
+    }
+
+    /// The output of the click, when the action came from one.
+    #[must_use]
+    pub const fn monitor(&self) -> Option<&MonitorId> {
+        self.monitor.as_ref()
     }
 }
 

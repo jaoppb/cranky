@@ -617,9 +617,16 @@ impl<
             | UiCommand::Hyprland(_)
             | UiCommand::Mpris(_)
             | UiCommand::Notifications(_) => {}
-            UiCommand::SystrayAction { id, action, pos } => {
+            UiCommand::SystrayMenu(request) => sni.menu_request(request).await,
+            UiCommand::SystrayAction {
+                id,
+                action,
+                pos,
+                monitor,
+            } => {
                 log_systray_requested(&id, &action, pos);
-                let call = cranky_events::state::systray::SystrayActionCall::new(action, pos);
+                let call = cranky_events::state::systray::SystrayActionCall::new(action, pos)
+                    .on_monitor(monitor);
                 Self::trigger_systray_action(sni, &id, &call).await;
             }
         }

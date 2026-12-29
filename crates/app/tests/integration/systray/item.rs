@@ -323,6 +323,11 @@ impl ItemService {
             .context("item: emit NewMenu")
     }
 
+    /// The item's bus connection, which serves its menu too.
+    pub(crate) const fn connection(&self) -> &zbus::Connection {
+        &self.connection
+    }
+
     /// The next method the tray called on the item.
     pub(crate) async fn next_call(&mut self) -> Option<Call> {
         self.calls.recv().await
