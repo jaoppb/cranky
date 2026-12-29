@@ -25,6 +25,12 @@ impl OwnerName {
             .map_err(|_| OwnerNameError::Invalid(name.to_string()))
     }
 
+    /// The owner of what the notification service saves, a name no script may use.
+    #[must_use]
+    pub fn notifications() -> Self {
+        Self("cranky.notifications".to_string())
+    }
+
     /// The name as text.
     #[must_use]
     pub fn as_str(&self) -> &str {
@@ -41,6 +47,13 @@ mod tests {
         for name in ["clock", "cranky.notifications", "a-b_c.9", &"a".repeat(64)] {
             assert_eq!(OwnerName::parse(name).unwrap().as_str(), name);
         }
+    }
+
+    #[test]
+    fn test_the_notification_owner_is_a_reserved_name_that_parses() {
+        let parsed = OwnerName::parse("cranky.notifications").unwrap();
+
+        assert_eq!(OwnerName::notifications(), parsed);
     }
 
     #[test]
