@@ -31,8 +31,20 @@ fn engines(
 ) -> [(Box<dyn ScriptEnginePort>, &'static str); 2] {
     let fake = Arc::new(Fake(files.iter().copied().collect()));
     [
-        (Box::new(LuaEngineAdapter::new(fake.clone())), lua),
-        (Box::new(RhaiEngineAdapter::new(fake)), rhai),
+        (
+            Box::new(LuaEngineAdapter::new(
+                fake.clone(),
+                std::sync::Arc::new(cranky_store::adapters::MemoryStore::default()),
+            )),
+            lua,
+        ),
+        (
+            Box::new(RhaiEngineAdapter::new(
+                fake,
+                std::sync::Arc::new(cranky_store::adapters::MemoryStore::default()),
+            )),
+            rhai,
+        ),
     ]
 }
 

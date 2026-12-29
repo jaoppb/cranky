@@ -9,6 +9,8 @@ use cranky_env::domain::AppEnvironment;
 use cranky_module_runtime::ports::AnyModulePort;
 use cranky_primitives::ModuleName;
 use cranky_scripting::ports::{ModuleError, ScriptEnginePort};
+use cranky_store::adapters::MemoryStore;
+use std::sync::Arc;
 
 /// One script of a module and what loading it gave.
 pub(in crate::app) struct Trial {
@@ -82,7 +84,9 @@ impl BuiltinModules {
     ) -> Result<Vec<Trial>, BuiltinError> {
         let (env, resolution) = lookup;
         let libraries = AssetLibraries::from_env(env);
-        let engines = Self::registered_engines(resolution.prefer_engine(), libraries);
+        // In memory: a check runs scripts and must not touch the user's data.
+        let store = Arc::new(MemoryStore::default());
+        let engines = Self::registered_engines(resolution.prefer_engine(), libraries, store);
         let allowed = select_engines(&engines, selection, name)?;
         let extensions = extensions_of(&allowed);
         let extensions: Vec<&str> = extensions.iter().map(FileExtension::as_str).collect();

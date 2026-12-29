@@ -1001,6 +1001,7 @@ dependencies = [
  "cranky-module-runtime",
  "cranky-primitives",
  "cranky-render",
+ "cranky-store",
  "cranky-test-utils",
  "cranky-time",
  "mlua",

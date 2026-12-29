@@ -8,6 +8,7 @@ use super::dsl_metrics::register_rhai_metrics;
 use super::dsl_mpris::register_rhai_mpris;
 use super::dsl_notifications::register_rhai_notifications;
 use super::dsl_popup::register_rhai_popup;
+use super::dsl_store::register_rhai_store;
 use super::dsl_systray::register_rhai_systray_menu;
 use super::helpers::create_initial_scope;
 use super::library::install_libraries;
@@ -20,14 +21,17 @@ use crate::adapters::shared::notifications::NotificationOutbox;
 use crate::adapters::shared::popup::PopupState;
 use crate::adapters::shared::process_watch::ProcessWatchOutbox;
 use crate::adapters::shared::script_time::ScriptTime;
+use crate::adapters::shared::store::ScriptStore;
 use crate::adapters::shared::systray_menu::MenuOutbox;
 use crate::adapters::shared::wording::ScriptWording;
 use crate::ports::ModuleError;
 use cranky_events::signals::SignalKind;
 use cranky_module_runtime::ports::BarView;
 use cranky_primitives::ScriptMonitorInfo;
+use cranky_store::adapters::MemoryStore;
+use cranky_store::ports::Store;
 use rhai::{AST, Engine, Scope};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 /// A module backed by a compiled Rhai script and the scope it keeps between calls, running as an
 /// `AnyModulePort`.
@@ -82,9 +86,9 @@ struct Outboxes {
     popup: PopupState,
 }
 
-/// An engine with the module API registered, each `sys` call filling its outbox and `import`
-/// finding the libraries of `libraries`.
-fn engine_with_api(outboxes: &Outboxes, libraries: &Libraries) -> Engine {
+/// An engine with the module API registered, each `sys` call filling its outbox, `import`
+/// finding the libraries of `libraries` and `sys.store` reaching the data of `store`.
+fn engine_with_api(outboxes: &Outboxes, libraries: &Libraries, store: &ScriptStore) -> Engine {
     let mut engine = Engine::new();
     engine.set_max_expr_depths(0, 0);
     register_rhai_cranky_api(&mut engine);
@@ -97,6 +101,7 @@ fn engine_with_api(outboxes: &Outboxes, libraries: &Libraries) -> Engine {
     register_rhai_popup(&mut engine, &outboxes.popup);
     register_rhai_notifications(&mut engine, &outboxes.notifications);
     register_rhai_systray_menu(&mut engine, &outboxes.menu);
+    register_rhai_store(&mut engine, store, &outboxes.brightness);
     install_libraries(&mut engine, libraries);
     engine
 }
@@ -143,23 +148,25 @@ fn loaded(
 
 impl RhaiModule {
     /// Compiles `source` and runs its top level once, so compile and top-level errors surface here
-    /// rather than from `init`.
+    /// rather than from `init`. What `sys.store` saves is forgotten with the module.
     ///
     /// # Errors
     ///
     /// Returns `ModuleError::Internal` if compiling or evaluating the script fails.
     pub fn new(name: String, source: &str) -> Result<Self, ModuleError> {
-        Self::with_libraries(name, source, Libraries::none("rhai"))
+        let store = Arc::new(MemoryStore::default());
+        Self::with_libraries(name, source, (Libraries::none("rhai"), store))
     }
 
-    /// The same as [`new`](Self::new), with `import` finding the libraries of `libraries`.
+    /// The same as [`new`](Self::new), with `import` finding the libraries of `libraries` and
+    /// `sys.store` saving in `store`.
     pub(in crate::adapters) fn with_libraries(
         name: String,
         source: &str,
-        libraries: Libraries,
+        (libraries, store): (Libraries, Arc<dyn Store>),
     ) -> Result<Self, ModuleError> {
         let outboxes = Outboxes::default();
-        let engine = engine_with_api(&outboxes, &libraries);
+        let engine = engine_with_api(&outboxes, &libraries, &ScriptStore::new(store, &name));
 
         let (ast, scope) = loaded(&engine, (&name, &libraries), source)?;
 

@@ -43,9 +43,16 @@ fn clock_text(
     resolution: ResolutionConfig,
 ) -> String {
     let name = ModuleName::new("clock");
-    let mut module =
-        BuiltinModules::find_module_resolved(&name, selection, (&home.assets_env(), &resolution))
-            .unwrap();
+    let mut module = BuiltinModules::find_module_resolved(
+        &name,
+        selection,
+        (
+            &home.assets_env(),
+            &resolution,
+            std::sync::Arc::new(cranky_store::adapters::MemoryStore::default()),
+        ),
+    )
+    .unwrap();
     module
         .init_in_main_bar(
             &ModuleConfig::new(name, ModuleOptions::default()),

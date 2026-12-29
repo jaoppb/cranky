@@ -77,7 +77,15 @@ struct LoadedModule {
     module: Box<dyn AnyModulePort>,
 }
 
+/// The channel on which the module actors report a panic.
+type PanicChannel = (
+    tokio::sync::mpsc::UnboundedSender<cranky_module_runtime::ports::ModulePanic>,
+    tokio::sync::mpsc::UnboundedReceiver<cranky_module_runtime::ports::ModulePanic>,
+);
+
 pub(super) struct ModuleRegistry {
+    /// Where the scripts keep what they save with `sys.store`.
+    store: std::sync::Arc<dyn cranky_store::ports::Store>,
     modules: HashMap<ModuleId, Box<dyn AnyModulePort>>,
     module_configs: HashMap<ModuleId, ModuleConfig>,
     /// The root of every content variant of every bar, by bar name and variant.
@@ -146,6 +154,13 @@ impl ModuleRegistry {
         self
     }
 
+    /// This registry, whose modules save with `sys.store` in `store` instead of in memory.
+    #[must_use]
+    pub(crate) fn with_store(mut self, store: Arc<dyn cranky_store::ports::Store>) -> Self {
+        self.store = store;
+        self
+    }
+
     /// This registry, with its modules reading the pictures of `ui.image` sources from `images`
     /// instead of an empty store.
     #[must_use]
@@ -179,8 +194,16 @@ impl ModuleRegistry {
 
     #[must_use]
     pub(crate) fn new(app_env: std::sync::Arc<cranky_env::domain::AppEnvironment>) -> Self {
-        let (panic_tx, panic_rx) = tokio::sync::mpsc::unbounded_channel();
+        Self::reporting_to(app_env, tokio::sync::mpsc::unbounded_channel())
+    }
+
+    /// An empty registry whose actors report their panics on `panic_tx`, heard on `panic_rx`.
+    fn reporting_to(
+        app_env: std::sync::Arc<cranky_env::domain::AppEnvironment>,
+        (panic_tx, panic_rx): PanicChannel,
+    ) -> Self {
         Self {
+            store: std::sync::Arc::new(cranky_store::adapters::MemoryStore::default()),
             modules: HashMap::new(),
             module_configs: HashMap::new(),
             root_modules: std::collections::BTreeMap::new(),
@@ -318,7 +341,7 @@ impl ModuleRegistry {
         let mut module = builtins::BuiltinModules::find_module_resolved(
             config.name(),
             config.engine(),
-            (&self.app_env, home.0.resolution()),
+            (&self.app_env, home.0.resolution(), self.store.clone()),
         )
         .map_err(registry_load_error)?;
 

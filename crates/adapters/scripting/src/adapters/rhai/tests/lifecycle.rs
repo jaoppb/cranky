@@ -110,7 +110,14 @@ const BUILTINS: [(&str, &str); 7] = [
 fn test_rhai_all_builtins() {
     for (name, source) in BUILTINS {
         let libraries = crate::adapters::test_support::shipped_libraries("rhai");
-        let res = RhaiModule::with_libraries(name.into(), source, libraries);
+        let res = RhaiModule::with_libraries(
+            name.into(),
+            source,
+            (
+                libraries,
+                std::sync::Arc::new(cranky_store::adapters::MemoryStore::default()),
+            ),
+        );
         if let Err(error) = &res {
             eprintln!("ERROR for {name}: {error:?}");
         }
