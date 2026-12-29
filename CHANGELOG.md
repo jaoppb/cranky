@@ -8,6 +8,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Added
 
+- `sys.store.get`, `set` and `delete` let a Lua or a Rhai module save data that is still there after a restart. See "Script API" in [`docs/bars.md`](docs/bars.md) (#778).
 - Style sheets can give each side of a box its own border (`border-top`, `border-right`, `border-bottom`, `border-left` and their `-width` and `-color` longhands), with diagonal corners between sides that differ, and take `box-sizing: content-box`. The default stays `border-box`. See "CSS borders and `box-sizing`" in [`docs/bars.md`](docs/bars.md) (#770).
 - Scripts can draw the menu a tray item publishes over `com.canonical.dbusmenu`: the `"Menu"` action of `ui.action.systray`, the `systray_menu` subscription and `signals.systray_menu`, `ui.action.systray_menu` and `sys.systray.close_menu()`. No built-in module draws it yet. See "Tray menus" in [`docs/bars.md`](docs/bars.md) (#665).
 - The `[images]` table of `config.toml` sets the limits of pictures: `max_side` (512), `max_source_mib` (16) and `cache_entries` (32). A reload applies them. See "Picture limits" in [`docs/bars.md`](docs/bars.md) (#468).
@@ -24,6 +25,7 @@ Entries are written by hand and list only what a user or a script author sees; a
 - The seek slider of the media modules no longer jumps back after a seek. A position or volume asked of a player shows at once in `signals.mpris` and gives way to the player's report, or after two seconds; a seek made in the player (`Seeked`) shows without waiting for the next read; and a released or scrolled slider, any of them, keeps its value until the next refresh, so wheel steps add up (#602).
 - Editing a library reloads a module that first imports it after `init()` too: a `require` in Lua or an `import` in Rhai inside a function, one that failed included (#555).
 - A bar or surface with an `auto` size whose content changed while it was hidden is shown at the new size when that size is known at the show, instead of at the size it had before and then growing. Its transition in starts once it is on screen (#759).
+- In Rhai, `set` with a number on an ordinary map stores it; before, `map.set("a", 2)` did nothing (#778).
 
 ## [0.24.0] - 2026-12-28
 

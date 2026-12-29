@@ -512,6 +512,52 @@ end
 if sys.popup.is_open(monitor) then node.popup = ui.popup({ content = ui.module({ name = "calendar" }) }) end
 ```
 
+**`sys.store`** saves data that is still there after Cranky restarts, the same in Lua and Rhai, in `init`, `refresh`, `render` and callbacks.
+
+```lua
+local month = sys.store.get("month")  -- the value, or nil when nothing was saved
+sys.store.set("month", 3)             -- saved; sys.store.set("month", nil) removes it
+sys.store.delete("month")             -- removes it; a key that is not there is no error
+```
+
+```rhai
+let month = sys.store.get("month");   // the value, or () when nothing was saved
+sys.store.set("month", 3);            // sys.store.set("month", ()) removes it
+sys.store.delete("month");
+```
+
+- **Whose data.** It belongs to the module's script name (`clock`): every copy of that module, on any surface, variant or embedding, reads and writes the same keys, and no module reaches another's. For a value per surface or per monitor, put `surface.name` or the monitor id in the key. Your own `clock` in `modules/` has the same name as the built-in one, and so the same data. A module whose name is not 1 to 64 of `A-Z`, `a-z`, `0-9`, `.`, `_` and `-`, or starts with `cranky.`, gets a script error from every call.
+- **Values** are `nil` / `()`, booleans, integers, floats, text, lists and maps, and 1 stays apart from 1.0. `get` returns a copy: changing it saves nothing until you `set` it. A copy of the module is not told when another one changes a key; it reads the new value at its next call.
+- **Lua tables.** A table whose keys are all whole numbers from 1 up is a list as long as the largest, its gaps saved as `nil`, so `{1, nil, 3}` and `{[5] = "x"}` come back as they were; an empty table is a list too. Any other table is a map, whose keys must be text. Lua drops trailing `nil`s by itself (`{1, nil}` is `{1}`), so they are not saved.
+- **A refused call** is a script error that names the key and the reason, and changes nothing: a function or userdata, a number that is not finite, text that is not UTF-8, a map key that is not text, lists and maps nested over 16 deep, a key that is empty or over 128 bytes, or more than 64 KiB for everything the module saved.
+- **Where it is.** One file per module, `$XDG_STATE_HOME/cranky/<instance>/data/<name>.json` (see [`observability.md`](observability.md)), in plain text: **do not save secrets**. No call waits for the disk: a change is written a second after the last one, within five seconds at most, and when Cranky stops. `cranky config check` saves nothing.
+- **In Rhai**, do not name a script function `get`, `set` or `delete`: a call on `sys.store` would reach it instead.
+
+Cranky does not know the shape of what a module saves. A module that changes it keeps a `version` key and upgrades in `init()`:
+
+```lua
+function init()
+	if (sys.store.get("version") or 1) < 2 then
+		local city = sys.store.get("city") -- version 1 saved one city
+		sys.store.set("cities", city and { city } or {})
+		sys.store.delete("city")
+		sys.store.set("version", 2)
+	end
+end
+```
+
+```rhai
+fn init() {
+    let version = sys.store.get("version");
+    if version == () || version < 2 {
+        let city = sys.store.get("city"); // version 1 saved one city
+        sys.store.set("cities", if city == () { [] } else { [city] });
+        sys.store.delete("city");
+        sys.store.set("version", 2);
+    }
+}
+```
+
 An `:edge()` that names no edge matches nothing and is logged. [`modules.md`](modules.md) lists the options each built-in module reads. The built-in `bar`, `clock`, `workspace`, `metrics`, `systray`, `mpris`, `battery` and `brightness` modules already lay themselves out for a left or right bar (the clock stacks its time, with a `vertical_format` option; mpris shows one play/pause icon; the battery and the brightness show their icon, with the percentage as a tooltip). The calendar only opens from the clock's popup, the metrics dashboard only from the metrics module's, and the `mpris_popup` only from the mpris module's.
 
 ## Recipes
