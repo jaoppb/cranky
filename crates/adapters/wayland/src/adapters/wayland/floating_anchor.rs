@@ -6,7 +6,7 @@ use super::state::WaylandState;
 use super::tooltip_anchor::resolve_tooltip_anchor;
 use super::types::WaylandBar;
 use cranky_config::domain::Visibility;
-use cranky_primitives::geometry::{Rect, Size};
+use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::{ModuleId, MonitorId};
 use cranky_render::layout_engine::domain::{
     FloatingKind, OpeningPopup, PopupExclusivity, PopupTarget, ShowFloating,
@@ -95,13 +95,8 @@ fn module_anchor(
         None => bar_parent(bar, target.module_id()),
         Some(parent_kind) => floating_parent(state, parent_kind, target.module_id())?,
     };
-    let (bar_width, bar_height) = (to_i32(bar.width), to_i32(bar.height));
     let popup_placement = popup_placement(state, request, target);
-    let bounds = compute_module_bounds(placement, request.anchor_rect(), bar_height);
-    let bounds = match anchor_extent(request) {
-        AnchorExtent::Exact => bounds,
-        AnchorExtent::BarColumn => popup_placement.column(bounds, (bar_width, bar_height)),
-    };
+    let bounds = anchored_bounds(request, (bar.body(), placement), popup_placement);
     Some(AnchorInfo {
         bar_scale: bar.scale,
         parent_role,
@@ -112,6 +107,23 @@ fn module_anchor(
         target_monitor_id: monitor.clone(),
         placement: popup_placement,
     })
+}
+
+/// What `request`'s surface anchors on: the module at `placement` in the bar that lies at
+/// `body` on its surface, or the bar's column there for a popup of a module of the bar.
+fn anchored_bounds(
+    request: &ShowFloating,
+    (body, placement): (Rect, Option<ChildPlacement>),
+    popup_placement: PopupPlacement,
+) -> ModuleAnchorBounds {
+    let (bar_width, bar_height) = (to_i32(body.width()), to_i32(body.height()));
+    let bounds = compute_module_bounds(placement, request.anchor_rect(), bar_height);
+    match anchor_extent(request) {
+        AnchorExtent::Exact => bounds,
+        AnchorExtent::BarColumn => popup_placement
+            .column(bounds, (bar_width, bar_height))
+            .moved(*body.position()),
+    }
 }
 
 /// How `request`'s surface opens from its bar: away from the bar's edge for a popup owned by a
@@ -192,6 +204,17 @@ pub(super) struct ModuleAnchorBounds {
     pub(super) y: i32,
     pub(super) width: i32,
     pub(super) height: i32,
+}
+
+impl ModuleAnchorBounds {
+    /// These bounds with the bar at `origin` on its surface, not at its corner.
+    pub(super) const fn moved(self, origin: Position) -> Self {
+        Self {
+            x: self.x.saturating_add(origin.x()),
+            y: self.y.saturating_add(origin.y()),
+            ..self
+        }
+    }
 }
 
 /// How much of its parent a floating surface's anchor covers vertically.

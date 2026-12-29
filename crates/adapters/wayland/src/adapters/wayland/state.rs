@@ -188,7 +188,7 @@ impl WaylandState {
             return;
         };
         let placed = BarSite::new(bar.bar_name.clone(), MonitorId::new(&bar.output_name));
-        let configured = Size::new(bar.width, bar.height);
+        let configured = *bar.body().size();
         self.hub
             .surface_sizes_tx()
             .send_if_modified(|sizes| sizes.insert(placed, configured) != Some(configured));

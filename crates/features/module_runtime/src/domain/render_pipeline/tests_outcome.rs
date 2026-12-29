@@ -5,10 +5,14 @@ use super::pipeline::RenderPipeline;
 use crate::test_support::{MockCanvasFactory, PipelineFixture, TestModulePort, process_monitor};
 use cranky_primitives::MonitorId;
 use cranky_primitives::geometry::{Position, Rect, Scale, Size};
-use cranky_primitives::{ModuleName, ModuleOptions, MonitorFocus};
+use cranky_primitives::{ModuleName, ModuleOptions, MonitorFocus, SizeConstraint};
 use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use cranky_render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
+use cranky_render::styling::adapters::lightningcss::LightningCssAdapter;
 use cranky_render::styling::domain::ComputedStyle;
+use cranky_render::styling::domain::{ElementQuery, InheritedStyle, StyleSheetName};
+use cranky_render::styling::ports::{CssParserPort, ParsedStyleSheetPort, StyleResolverPort};
+use cranky_render::vdom::domain::styling_bridge::TreeRole;
 use cranky_render::vdom::domain::{
     ElementSelectors, InteractedNodes, InteractionContext, Interactions, ModuleParams, NodeRef,
     PopupSpec, TextContent, VNode,
@@ -121,4 +125,54 @@ fn an_embedded_module_is_listed_with_where_it_was_placed() {
         .map(|layout| layout.key().name().as_str())
         .collect();
     assert_eq!(names, ["clock"]);
+}
+
+/// The `.root` rule of a sheet, as a resolver.
+struct Sheet(Box<dyn ParsedStyleSheetPort>);
+
+impl StyleResolverPort for Sheet {
+    fn resolve_style(
+        &self,
+        query: &ElementQuery<'_>,
+        inherited: &InheritedStyle,
+    ) -> (ComputedStyle, InheritedStyle) {
+        self.0.resolve_style(query, inherited)
+    }
+}
+
+/// The overhang and buffer size of a root with a 2px bottom border outside its content, drawn
+/// in a 30x20 space under `role`.
+fn underlined_root(role: TreeRole) -> (u32, Size) {
+    const CSS: &str = "flex { box-sizing: content-box; border-bottom: 2px solid #ff0000; }";
+    let name = StyleSheetName::new("bar").expect("a name");
+    let sheet = LightningCssAdapter::new().parse_stylesheet(name, CSS);
+    let resolver = Sheet(sheet.expect("a sheet"));
+    let root = VNode::new_flex(
+        Vec::new(),
+        ElementSelectors::default(),
+        Interactions::default(),
+    );
+    let mut fixture = PipelineFixture::<TaffyLayoutAdapter>::default();
+    let mon = MonitorId::new("DP-1");
+    let mut ctx = fixture.ctx(&mon);
+    ctx.style_resolver = &resolver;
+    ctx.tree_role = role;
+    ctx.current_bounds = Some(Rect::new(Position::new(0, 0), Size::new(30, 20)));
+    ctx.current_constraint = SizeConstraint::new(Some(30), Some(20));
+
+    let port = TestModulePort::new(root);
+    let outcome = process_monitor(&mut RenderPipeline::new(), &port, ctx).expect("rendered");
+
+    let (buffer, _) = outcome.buffer().expect("painted");
+    (outcome.overhang(), *buffer.size())
+}
+
+#[test]
+fn a_bar_root_grows_past_its_bounds_by_the_border_outside_them() {
+    assert_eq!(underlined_root(TreeRole::BarRoot), (2, Size::new(30, 22)));
+}
+
+#[test]
+fn an_embedded_module_keeps_to_its_bounds() {
+    assert_eq!(underlined_root(TreeRole::Placed), (0, Size::new(30, 20)));
 }

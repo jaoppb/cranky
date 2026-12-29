@@ -2,6 +2,7 @@
 mod adapter;
 mod backdrop;
 mod bar_fade;
+mod bar_overhang;
 mod bar_prune;
 mod bar_resize;
 mod bar_slide;

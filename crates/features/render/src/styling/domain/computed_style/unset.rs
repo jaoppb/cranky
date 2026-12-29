@@ -9,6 +9,7 @@ impl ComputedStyle {
         match property {
             "background" | "background-color" => self.background = None,
             "box-sizing" => self.box_sizing = None,
+            "background-clip" => self.background_clip = None,
             "border-radius" => self.border_radius = None,
             "opacity" => self.opacity = None,
             "object-fit" => self.object_fit = None,

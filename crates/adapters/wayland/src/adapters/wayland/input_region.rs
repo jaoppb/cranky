@@ -9,6 +9,7 @@
 //! popup it belongs to. Giving those surfaces an empty input region makes the
 //! compositor route the pointer to whatever lies beneath instead.
 
+use super::bar_overhang::Overhang;
 use super::floating_anchor::to_i32;
 use super::state::WaylandState;
 use super::types::WaylandBar;
@@ -55,6 +56,53 @@ pub(super) struct Drawing<'a> {
     pub(super) pixels: &'a [u8],
     pub(super) width: u32,
     pub(super) scale: i32,
+    /// The only part that takes the pointer, when not all of it does.
+    pub(super) body: Option<Rect>,
+}
+
+impl Drawing<'_> {
+    /// This drawing with the strip `overhang` past a bar left out of where it takes the pointer.
+    pub(super) fn within(self, overhang: Overhang) -> Self {
+        if overhang.thickness() == 0 || self.width == 0 {
+            return self;
+        }
+        let scale = u32::try_from(self.scale).unwrap_or(1).max(1);
+        let pixels = u32::try_from(self.pixels.len() / 4).unwrap_or(u32::MAX);
+        let logical = |length: u32| length.checked_div(scale).unwrap_or(0);
+        let height = pixels.checked_div(self.width).unwrap_or(0);
+        let surface = Size::new(logical(self.width), logical(height));
+        Self {
+            body: Some(overhang.body(surface)),
+            ..self
+        }
+    }
+
+    /// Where this drawing takes the pointer under `mode`.
+    fn takes(self, mode: InputMode) -> InputShape {
+        match (mode, self.body) {
+            (InputMode::Surface, None) => InputShape::Whole,
+            (InputMode::Surface, Some(body)) => InputShape::Rects(vec![body]),
+            (InputMode::Drawn, body) => {
+                let drawn = drawn_rects(self).into_iter();
+                let kept =
+                    drawn.filter_map(|rect| body.map_or(Some(rect), |body| overlap(rect, body)));
+                InputShape::Rects(kept.collect())
+            }
+            (InputMode::None, _) => InputShape::Rects(Vec::new()),
+        }
+    }
+}
+
+/// The part of `rect` inside `body`, when there is one.
+fn overlap(rect: Rect, body: Rect) -> Option<Rect> {
+    let end = |start: i32, length: u32| start.saturating_add(to_i32(length));
+    let left = rect.x().max(body.x());
+    let top = rect.y().max(body.y());
+    let right = end(rect.x(), rect.width()).min(end(body.x(), body.width()));
+    let bottom = end(rect.y(), rect.height()).min(end(body.y(), body.height()));
+    let width = u32::try_from(right.saturating_sub(left)).ok()?;
+    let height = u32::try_from(bottom.saturating_sub(top)).ok()?;
+    (width > 0 && height > 0).then(|| Rect::new(Position::new(left, top), Size::new(width, height)))
 }
 
 /// A bar's `input` as its surfaces are told it, with what makes their regions.
@@ -85,11 +133,7 @@ impl BarInput {
         (surface, sent): (&WlSurface, &mut InputShape),
         drawing: Drawing<'_>,
     ) {
-        let wanted = match self.mode {
-            InputMode::Surface => InputShape::Whole,
-            InputMode::Drawn => InputShape::Rects(drawn_rects(drawing)),
-            InputMode::None => InputShape::Rects(Vec::new()),
-        };
+        let wanted = drawing.takes(self.mode);
         if *sent != wanted {
             self.send(surface, &wanted);
             *sent = wanted;
@@ -278,6 +322,7 @@ mod tests {
             pixels: &pixels,
             width,
             scale,
+            body: None,
         };
         drawn_rects(drawing)
             .iter()
@@ -316,6 +361,7 @@ mod tests {
             pixels: &[],
             width: 0,
             scale: 1,
+            body: None,
         };
         assert_eq!(drawn_rects(nothing), []);
     }

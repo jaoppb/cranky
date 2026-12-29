@@ -256,6 +256,7 @@ impl ModuleSurface {
             pixels: buffer.data(),
             width: buffer.width(),
             scale,
+            body: None,
         };
         input.follow((&self.surface, &mut self.input_sent), drawing);
     }

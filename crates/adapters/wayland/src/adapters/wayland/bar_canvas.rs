@@ -1,6 +1,7 @@
 //! What a bar holds of its modules' pixels: the children it embeds, the root module's last frame
 //! and, while the children are composited, the blend of both with what each shm slot still misses,
 //! so a commit copies and damages only what changed.
+use super::bar_overhang::Overhang;
 use super::children::Children;
 use super::input_region::{BarInput, Drawing, InputShape};
 use super::unmap_barrier::LayerContent;
@@ -77,6 +78,8 @@ pub(super) struct BarCanvas {
     /// The bar's `input`, and what the bar's own surface was last told of it.
     pub(super) input: BarInput,
     pub(super) input_sent: InputShape,
+    /// What the root draws past the bar, which takes no pointer.
+    overhang: Overhang,
 }
 
 impl BarCanvas {
@@ -89,7 +92,13 @@ impl BarCanvas {
             content: LayerContent::default(),
             input,
             input_sent: InputShape::default(),
+            overhang: Overhang::default(),
         }
+    }
+
+    /// Takes `overhang` as the strip of the bar's surface past the bar.
+    pub(super) const fn set_overhang(&mut self, overhang: Overhang) {
+        self.overhang = overhang;
     }
 
     /// Records `frame` as the root module's last.
@@ -142,7 +151,9 @@ impl BarCanvas {
             pixels,
             width,
             scale,
+            body: None,
         };
+        let drawing = drawing.within(self.overhang);
         self.input.follow((surface, &mut self.input_sent), drawing);
     }
 

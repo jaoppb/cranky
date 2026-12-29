@@ -4,7 +4,7 @@ use super::support::{
     flex_children, flex_node, lay_out, lay_out_root, module_node, root_path, text_leaf,
 };
 use crate::layout_engine::adapters::taffy::TaffyLayoutAdapter;
-use crate::layout_engine::domain::{BoxMargin, LayoutRoot};
+use crate::layout_engine::domain::{BoxMargin, GrowthAxis, LayoutRoot};
 use crate::styling::domain::{BoxSizing, ComputedStyle, CssLength, Side};
 use cranky_config::domain::{AxisMargins, BorderSize};
 use cranky_primitives::SizeConstraint;
@@ -93,4 +93,22 @@ fn a_pinned_root_fills_its_host_box_under_content_box() {
     let tree = lay_out_root(&mut TaffyLayoutAdapter::new(), root);
 
     assert_eq!((tree.rect().width(), tree.rect().height()), (200, 40));
+}
+
+#[test]
+fn a_growing_root_takes_its_pin_as_its_declared_size_on_that_axis_alone() {
+    let laid_out = |sizing| {
+        let root = LayoutRoot::new(
+            flex_node(root_path(), Vec::new(), underlined(sizing)),
+            Position::new(0, 0),
+            SizeConstraint::new(Some(200), Some(40)),
+        )
+        .growing(GrowthAxis::Height);
+        let tree = lay_out_root(&mut TaffyLayoutAdapter::new(), root);
+        let size = (tree.rect().width(), tree.rect().height());
+        (size, tree.overhang(GrowthAxis::Height))
+    };
+
+    assert_eq!(laid_out(BoxSizing::ContentBox), ((200, 48), 8));
+    assert_eq!(laid_out(BoxSizing::BorderBox), ((200, 40), 0));
 }

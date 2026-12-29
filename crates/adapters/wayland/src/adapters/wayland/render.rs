@@ -94,7 +94,8 @@ impl RenderInputs<'_> {
             .map(|size| match config.placement().extents().width() {
                 Extent::Auto => size.width(),
                 _ => size.height(),
-            });
+            })
+            .map(|measured| measured.saturating_sub(bar.resize.overhang()));
         BarSizing::new(measured, output)
     }
 }
@@ -113,7 +114,8 @@ fn fit_bar_to_config(bar: &mut WaylandBar, inputs: &RenderInputs<'_>) -> Option<
     report_skipped_rules(bar, &resolved);
     let sizing = inputs.sizing_of(bar, resolved.bar());
     let version = bar.geometry.shell_version();
-    let geometry = BarGeometry::from_bar_sized(resolved.bar(), version, &sizing);
+    let geometry = BarGeometry::from_bar_sized(resolved.bar(), version, &sizing)
+        .with_overhang(bar.resize.overhang());
     let basis = is_runtime_sized(resolved.bar())
         .then(|| BarGeometry::from_bar_sized(resolved.bar(), version, &sizing.unmeasured()));
     let wanted = Wanted::new(geometry, resolved.bar().layer());
@@ -122,7 +124,7 @@ fn fit_bar_to_config(bar: &mut WaylandBar, inputs: &RenderInputs<'_>) -> Option<
         bar.move_to_layer(wanted.layer());
     }
     bar.set_input(resolved.bar().input());
-    let size = Size::new(bar.width, bar.height);
+    let size = *bar.body().size();
     bar.configure
         .is_configured()
         .then(|| root_bounds(size, resolved.bar()))

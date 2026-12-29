@@ -3,7 +3,7 @@
 use super::image_fit::fitted_area;
 use super::render_node::RenderNode;
 use super::slider_painter::{SliderTrack, render_slider};
-use crate::styling::domain::{ComputedStyle, DisplayMode, Orientation, Side};
+use crate::styling::domain::{BackgroundClip, ComputedStyle, DisplayMode, Orientation, Side};
 use cranky_canvas::ports::canvas::Canvas;
 use cranky_canvas::ports::draw::{
     BorderSide, BorderStroke, ImagePlacement, RgbaImage, RoundedRect,
@@ -12,8 +12,8 @@ use cranky_canvas::ports::text::{TextPlacement, TextRun};
 use cranky_config::domain::{BorderRadius, BorderSize};
 use cranky_primitives::TextAlignment;
 use cranky_primitives::color::DrawingColor;
-use cranky_primitives::geometry::{LogicalPx, Position, Rect};
-use cranky_primitives::numeric::f64_to_i64;
+use cranky_primitives::geometry::{LogicalPx, Position, Rect, Size};
+use cranky_primitives::numeric::{f32_to_u32, f64_to_i64};
 
 /// A laid-out box and the computed style it is painted with.
 #[derive(Debug, Clone, Copy)]
@@ -73,11 +73,34 @@ pub(super) fn draw_bg_and_border(
 
     let background = bg_override.or_else(|| style.background());
     if let Some(color) = background {
-        canvas.draw_rect(shape, color.clone());
+        let painted = RoundedRect::new(background_area(*rect, style), radius);
+        canvas.draw_rect(painted, color.clone());
     }
     if let Some(stroke) = border_of(style) {
         canvas.draw_border(shape, stroke);
     }
+}
+
+/// The part of `rect` the background of `style` covers: all of it, or what its border leaves
+/// under `background-clip: padding-box`, in whole pixels.
+fn background_area(rect: Rect, style: &ComputedStyle) -> Rect {
+    if style.background_clip().unwrap_or_default() == BackgroundClip::BorderBox {
+        return rect;
+    }
+    let width = |side| {
+        let width = style.border_width(side).map_or(0.0, BorderSize::value);
+        f32_to_u32(width.max(0.0).round())
+    };
+    let (left, top) = (width(Side::Left), width(Side::Top));
+    let size = Size::new(
+        rect.width()
+            .saturating_sub(left.saturating_add(width(Side::Right))),
+        rect.height()
+            .saturating_sub(top.saturating_add(width(Side::Bottom))),
+    );
+    let inward = |edge: i32, inset: u32| edge.saturating_add(i32::try_from(inset).unwrap_or(0));
+    let origin = Position::new(inward(rect.x(), left), inward(rect.y(), top));
+    Rect::new(origin, size)
 }
 
 /// The border `style` draws, when a side of it has both a width and a colour.
@@ -275,6 +298,7 @@ fn text_alignment(rect: &Rect, style: &ComputedStyle) -> TextAlignment {
 mod tests {
     use super::super::render_node::RenderNode;
     use super::super::style::BoxMargin;
+    use crate::styling::domain::BackgroundClip;
     use crate::styling::domain::Side;
     use crate::styling::domain::StyleWeight;
     use crate::styling::domain::{
@@ -615,6 +639,22 @@ mod tests {
                 ],
             }]
         );
+    }
+
+    #[test]
+    fn test_a_padding_box_background_stops_at_the_border() {
+        let mut style = ComputedStyle::default();
+        style.set_background(solid(10, 20, 30));
+        style.set_border_width(Side::Bottom, BorderSize::new(2.0));
+        let rect = Rect::new(Position::new(0, 0), Size::new(40, 20));
+        let painted_area = |style| match painted(&flex_node(rect, style)).calls() {
+            [CanvasCall::Rect { area, .. }] => *area,
+            calls => panic!("expected one rect: {calls:?}"),
+        };
+        assert_eq!(painted_area(style.clone()), [0.0, 0.0, 40.0, 20.0]);
+
+        style.set_background_clip(BackgroundClip::PaddingBox);
+        assert_eq!(painted_area(style), [0.0, 0.0, 40.0, 18.0]);
     }
 
     #[test]

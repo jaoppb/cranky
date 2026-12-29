@@ -58,6 +58,16 @@ pub(crate) enum BoxSizing {
     ContentBox,
 }
 
+/// How far out a background is painted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum BackgroundClip {
+    /// Under the border too; the default.
+    #[default]
+    BorderBox,
+    /// Inside the border only.
+    PaddingBox,
+}
+
 /// Which of a border's values a property sets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum BorderPart {
