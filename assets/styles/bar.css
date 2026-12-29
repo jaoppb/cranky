@@ -8,9 +8,38 @@
 	color: var(--fg);
 }
 
-/* The bar of the focused monitor: the ring takes its room, so the content moves in. */
+/* The focused monitor's bar has a rule on the side facing the windows, outside the bar: under
+   `content-box` the border is added to it and the surface grows to hold it, without reserving
+   more space. It is there at rest too, unpainted and with no background under it, so nothing moves when the
+   focus does. To have
+   windows make room instead, raise the surface's `height` by 2 and set `box-sizing: border-box`
+   here. */
+.root:edge(top) {
+	box-sizing: content-box;
+	background-clip: padding-box;
+	border-bottom: var(--border-width) solid transparent;
+}
+
+.root:edge(bottom) {
+	box-sizing: content-box;
+	background-clip: padding-box;
+	border-top: var(--border-width) solid transparent;
+}
+
+.root:edge(left) {
+	box-sizing: content-box;
+	background-clip: padding-box;
+	border-right: var(--border-width) solid transparent;
+}
+
+.root:edge(right) {
+	box-sizing: content-box;
+	background-clip: padding-box;
+	border-left: var(--border-width) solid transparent;
+}
+
 .root:focus {
-	border: var(--border-width) solid var(--accent);
+	border-color: var(--accent);
 	border-image-source: var(--focus-ring);
 }
 

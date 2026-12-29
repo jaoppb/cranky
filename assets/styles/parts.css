@@ -76,6 +76,7 @@
     height: var(--button-height);
     background-color: var(--surface-button);
     color: var(--fg);
+    border-color: transparent;
 }
 
 .button text {
@@ -122,7 +123,10 @@
 .button.text {
     width: auto;
     height: var(--text-button-height);
-    padding: 0 var(--space-2);
+    /* The room of the focus ring comes out of the padding, so that the button neither moves nor
+       changes size when it takes the focus. */
+    border-width: var(--border-width);
+    padding: 0 calc(var(--space-2) - var(--border-width));
 }
 
 .button.text text {

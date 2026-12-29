@@ -137,7 +137,7 @@ A module opts in by listing a shared sheet before its own, and keeps in its own 
 
 | Sheet | What it draws |
 | --- | --- |
-| `card` | `.card`, a box on `--surface-card` that pads its content; `.card.banded`, with a `.band` (title left, `.trailing` right) over a padded `.body`; a 2 px accent border on `.card:focus` |
+| `card` | `.card`, a box on `--surface-card` that pads its content; `.card.banded`, with a `.band` (title left, `.trailing` right) over a padded `.body`; a 2 px accent border on `.card:focus`, whose room a card that is not the top of its tree keeps at rest |
 | `parts` | `.label` (a label plate, on a text) with `.warning`, `.critical` and `.bone`; `.icon` (an icon plate, around a glyph) with `.muted`, `.ok`, `.warning` and `.critical`; `.button` (around a glyph) with `.primary`, `.disabled` and `.text` (around a word, as wide as it); `.chip` (on a text); `progress` with `.warning` and `.critical`; `.frame`, the frame of a popup or panel |
 | `slider` | the `.row` of `sliders.row` and its `.slider`, with `.muted` and `.disabled` |
 

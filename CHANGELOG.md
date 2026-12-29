@@ -16,11 +16,14 @@ Entries are written by hand and list only what a user or a script author sees; a
 
 ### Changed
 
+- Style sheets take `background-clip: padding-box` (#770).
+- A surface on an edge whose top element is `box-sizing: content-box` grows by that element's padding and border across the edge, without reserving more space (#770).
 - **Breaking:** `border-width` and `border-color` with more than one value now set each side by its own, as CSS does; before, the first value set all four sides (#770).
 - With no player picked, the active media player is now a playing one before a paused one before a stopped one, instead of the first one found, and it moves when the playing player changes. `signals.mpris.active_player` and the built-in media modules follow. `priority = "discovery"` in `[mpris]` keeps the first one found (#547).
 
 ### Fixed
 
+- The bar's content no longer moves when its monitor gains or loses the focus. The ring around the focused bar is now a 2px rule outside it, on the side facing the windows, which takes no reserved space; a `bar.css` of your own that keeps the old ring still moves. Clicking a card or a word button no longer moves it either (#770).
 - Showing more `ui.image` sources at once than the cache keeps no longer makes them evict and load each other without end; a picture a module shows is never dropped (#468).
 - The seek slider of the media modules no longer jumps back after a seek. A position or volume asked of a player shows at once in `signals.mpris` and gives way to the player's report, or after two seconds; a seek made in the player (`Seeked`) shows without waiting for the next read; and a released or scrolled slider, any of them, keeps its value until the next refresh, so wheel steps add up (#602).
 - Editing a library reloads a module that first imports it after `init()` too: a `require` in Lua or an `import` in Rhai inside a function, one that failed included (#555).

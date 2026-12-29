@@ -116,6 +116,39 @@ pub(crate) fn slot_bounds(
         .to_vec())
 }
 
+/// Every box of the default bar's own tree in `orientation` under `look`, parents before
+/// children, its slots holding modules of one size.
+pub(crate) fn bar_boxes(
+    painter: &Painter,
+    orientation: Orientation,
+    look: &Look,
+) -> Outcome<Vec<Rect>> {
+    let case = case_of("bar", "default")?;
+    let root = Scene::set_up(&case, orientation, "lua")?;
+    let mut stage = Stage::new(&root, look);
+    let first = painter.run(&mut stage, Pass::measure(SizeConstraint::none()))?;
+    let mut sizes = ChildSizesMap::new();
+    for layout in first.child_layouts() {
+        sizes.insert(layout.key().clone(), Size::new(20, 14));
+    }
+    let plan = Plan {
+        orientation,
+        zoom: Zoom::One,
+        area: Some(bar_area(orientation.edge())),
+    };
+    let outcome = painted_parent(painter, &mut stage, (&plan, &sizes))?;
+    let mut boxes = Vec::new();
+    collect_boxes(outcome.render_tree(), &mut boxes);
+    Ok(boxes)
+}
+
+fn collect_boxes(node: &RenderNode, boxes: &mut Vec<Rect>) {
+    boxes.push(node.rect());
+    for child in node.children() {
+        collect_boxes(child, boxes);
+    }
+}
+
 /// The default bar in `orientation`, each module of its slots on its own default case.
 pub(crate) fn bar(painter: &Painter, orientation: Orientation, zoom: Zoom) -> Outcome<Composition> {
     let case = case_of("bar", "default")?;

@@ -31,12 +31,13 @@
     min-width: var(--metrics-popup-card-width);
 }
 
+/* Less the room a card keeps for its focus ring, so that it is as wide as its rows were. */
 .body {
-    padding: var(--space-2) var(--space-1);
+    padding: var(--space-2) calc(var(--space-1) - var(--border-width));
 }
 
 .body.cpu {
-    padding-right: var(--space-2);
+    padding-right: calc(var(--space-2) - var(--border-width));
 }
 
 .row,

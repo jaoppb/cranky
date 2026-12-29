@@ -12,6 +12,8 @@
     padding: var(--space-2) var(--space-3);
     background-color: var(--surface-card);
     border-radius: var(--radius-sm);
+    /* The room of the focus ring, always kept, so that a click moves nothing. */
+    border: var(--border-width) solid transparent;
 }
 
 .card.banded {
@@ -19,7 +21,12 @@
     padding: 0;
 }
 
-/* Not the card at the top of a tree: that one is `:focus` whenever its monitor is. */
+/* Not the card at the top of a tree: that one is `:focus` whenever its monitor is, so it has no
+   ring and no room for one. */
+.card:root {
+    border-width: 0;
+}
+
 .card:focus:not(:root) {
     border: var(--border-width) solid var(--accent);
 }
