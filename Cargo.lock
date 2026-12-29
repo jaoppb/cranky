@@ -942,6 +942,7 @@ dependencies = [
  "cranky-events",
  "cranky-images",
  "cranky-primitives",
+ "cranky-store",
  "cranky-test-utils",
  "serde",
  "thiserror 2.0.21",

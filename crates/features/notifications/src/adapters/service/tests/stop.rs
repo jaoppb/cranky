@@ -85,9 +85,11 @@ fn test_do_not_disturb_survives_from_one_service_to_the_next() {
         first
             .until(|state| state.dnd() == DoNotDisturb::Active)
             .await;
-        let hub = Arc::clone(&first.hub);
+        let saved = Arc::clone(&first.saved);
         first.stop().await;
-        let second = start_on(hub);
+        let second = start_keeping(Arc::new(SignalHub::new(Config::default())), saved);
+        second.session.name(Ownership::Ours);
+        second.until(available).await;
         let id = second.arrive(note("a")).await;
         let state = second.holding(1).await;
         assert_eq!(toast_of(&state, id), Some(Toast::Hidden));

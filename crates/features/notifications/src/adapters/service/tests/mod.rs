@@ -6,6 +6,7 @@ mod name;
 mod orders;
 mod outage;
 mod publishing;
+mod remembered;
 mod stop;
 mod threads;
 
@@ -20,6 +21,7 @@ use cranky_events::signals::SignalHub;
 use cranky_events::state::notifications::{
     DoNotDisturb, NotificationItem, NotificationRequest, NotificationsState, Service, Toast,
 };
+use cranky_store::adapters::MemoryStore;
 
 use super::NotificationService;
 use super::publisher::WINDOW;
@@ -45,6 +47,7 @@ fn note(summary: &str) -> Incoming {
 struct Started {
     hub: Arc<SignalHub>,
     bus: FakeBus,
+    saved: Arc<MemoryStore>,
     session: FakeSessionHandle,
     stop: oneshot::Sender<()>,
     task: JoinHandle<()>,
@@ -52,9 +55,14 @@ struct Started {
 
 /// A service on `hub` whose first connection opens a session.
 fn start_on(hub: Arc<SignalHub>) -> Started {
+    start_keeping(hub, Arc::new(MemoryStore::default()))
+}
+
+/// A service on `hub` that keeps its data in `saved`.
+fn start_keeping(hub: Arc<SignalHub>, saved: Arc<MemoryStore>) -> Started {
     let bus = FakeBus::default();
     let session = bus.accept();
-    let service = NotificationService::new(Box::new(bus.clone()), &hub);
+    let service = NotificationService::new(Box::new(bus.clone()), &hub, saved.as_ref());
     let (stop, stopped) = oneshot::channel();
     let task = tokio::spawn(service.run(async move {
         let _ = stopped.await;
@@ -62,6 +70,7 @@ fn start_on(hub: Arc<SignalHub>) -> Started {
     Started {
         hub,
         bus,
+        saved,
         session,
         stop,
         task,

@@ -19,6 +19,7 @@ workspace = true
 cranky-config = { path = "../../shared/config" }
 cranky-events = { path = "../../shared/events" }
 cranky-images = { path = "../../shared/images" }
+cranky-store = { path = "../../shared/store" }
 async-trait.workspace = true
 serde.workspace = true
 thiserror.workspace = true

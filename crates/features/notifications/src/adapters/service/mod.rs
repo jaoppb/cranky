@@ -1,5 +1,6 @@
 //! The notification service: one loop that owns the store, fed by the session bus, the requests
 //! of the modules, its own timers and the configuration.
+mod dnd;
 mod link;
 mod orders;
 mod outbox;
@@ -17,11 +18,13 @@ use cranky_config::domain::Config;
 use cranky_events::signals::{RequestLender, RequestLoan, SignalHub};
 use cranky_events::state::notification_command::NotificationOrder;
 use cranky_events::state::notifications::{Invocation, NotificationRequest, Service};
+use cranky_store::ports::Store as SavedData;
 
 use crate::domain::close::{Close, CloseReason};
 use crate::domain::moment::Moment;
 use crate::domain::store::{Invoked, Store};
 use crate::ports::{Arrival, BusEvent, CloseAnswer, CloseAsked, NotificationBus, Owner, Ownership};
+use dnd::SavedDnd;
 use link::{Link, News};
 use outbox::{Notice, Outbox};
 use publisher::Publisher;
@@ -33,6 +36,7 @@ const GOODBYE: Duration = Duration::from_millis(200);
 pub struct NotificationService {
     bus: Arc<dyn NotificationBus>,
     store: Store,
+    saved: SavedDnd,
     publisher: Publisher,
     config_rx: watch::Receiver<Config>,
     lender: RequestLender<NotificationRequest>,
@@ -50,17 +54,18 @@ impl std::fmt::Debug for NotificationService {
 }
 
 impl NotificationService {
-    /// A service that receives from `bus` and publishes to `hub`, with do not disturb as the
-    /// hub has it.
+    /// A service that receives from `bus` and publishes to `hub`, with do not disturb as `data`
+    /// has it saved; every change of it is saved there.
     #[must_use]
-    pub fn new(bus: Box<dyn NotificationBus>, hub: &SignalHub) -> Self {
+    pub fn new(bus: Box<dyn NotificationBus>, hub: &SignalHub, data: &dyn SavedData) -> Self {
         let mut config_rx = hub.config_rx();
         let mut store = Store::new(configured_timeout(&mut config_rx));
-        let dnd = hub.notifications_rx().borrow().dnd();
-        store.apply(NotificationRequest::SetDnd(dnd));
+        let mut saved = SavedDnd::open(data);
+        store.apply(NotificationRequest::SetDnd(saved.read()));
         Self {
             bus: Arc::from(bus),
             store,
+            saved,
             publisher: Publisher::new(hub.notifications_tx()),
             config_rx,
             lender: hub.notification_requests(),
@@ -76,6 +81,7 @@ impl NotificationService {
             orders: self.orders.borrow().await,
             link: Link::new(self.bus),
             store: self.store,
+            saved: self.saved,
             publisher: self.publisher,
             config_rx: self.config_rx,
             name: None,
@@ -98,6 +104,7 @@ enum Wake {
     Request(NotificationRequest),
     Order(NotificationOrder),
     Config,
+    Cleared,
     Deadline,
     Publish,
 }
@@ -108,6 +115,7 @@ struct Running {
     orders: RequestLoan<NotificationOrder>,
     link: Link,
     store: Store,
+    saved: SavedDnd,
     publisher: Publisher,
     config_rx: watch::Receiver<Config>,
     /// Who has the name, `None` while there is no session or it has not said.
@@ -119,7 +127,9 @@ impl Running {
     async fn serve(&mut self) -> Infallible {
         loop {
             let wake = self.wait().await;
+            self.take_up_a_clear();
             self.handle(wake);
+            self.saved.save(self.store.dnd());
             self.outbox.send(&mut self.link).await;
             let available = self.available();
             let store = &self.store;
@@ -134,6 +144,7 @@ impl Running {
             news = self.link.next() => Wake::Bus(news),
             wake = asked(&mut self.requests, &mut self.config_rx) => wake,
             Some(order) = self.orders.recv() => Wake::Order(order),
+            () = self.saved.cleared() => Wake::Cleared,
             wake = timer(deadline, publish) => wake,
         }
     }
@@ -151,6 +162,7 @@ impl Running {
                 let closes = self.store.expire(Instant::now().into_std());
                 self.queue(closes);
             }
+            Wake::Cleared => self.read_again(),
             Wake::Publish => {}
         }
     }

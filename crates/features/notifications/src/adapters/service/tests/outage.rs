@@ -41,7 +41,7 @@ async fn waits_grow_over_three_failures() {
     bus.refuse();
     let session = bus.accept();
     session.name(Ownership::Ours);
-    let service = NotificationService::new(Box::new(bus.clone()), &hub);
+    let service = NotificationService::new(Box::new(bus.clone()), &hub, &MemoryStore::default());
     let (stop, stopping) = oneshot::channel();
     let task = tokio::spawn(service.run(async move {
         let _ = stopping.await;
