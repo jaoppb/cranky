@@ -854,8 +854,8 @@ impl<
         self.read_model.set_config(new_config);
         self.holds.restart();
         self.reconcile_bar_states();
-        // Every surface is made anew, so each one shown waits for its new content again.
-        self.hold_shown_surfaces();
+        // Every surface is made anew, so each one its content sizes waits for it again.
+        self.hold_measured_surfaces();
         self.read_model.module_sizes_mut().clear();
         self.failed_variants.clear();
         self.forget_all_panics();

@@ -1,8 +1,8 @@
 //! What a bar holds of its modules' pixels: the children it embeds, the root module's last frame
 //! and, while the children are composited, the blend of both with what each shm slot still misses,
 //! so a commit copies and damages only what changed.
-use super::bar_overhang::Overhang;
 use super::bar_debut::Debut;
+use super::bar_overhang::Overhang;
 use super::children::Children;
 use super::input_region::{BarInput, Drawing, InputShape};
 use super::unmap_barrier::LayerContent;

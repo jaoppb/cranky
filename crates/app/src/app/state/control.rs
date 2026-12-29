@@ -2,6 +2,7 @@
 
 use super::CrankyApp;
 use super::bars::BarWorld;
+use super::holds::is_measured;
 use crate::app::commands::SystemCommand;
 use cranky_config::domain::Visibility;
 use cranky_control::domain::{
@@ -163,13 +164,15 @@ impl<
         self.holds.overlaid(published)
     }
 
-    /// Publishes `states`, holding every surface they would show: it stays hidden until its
-    /// content is measured (see [`Self::advance_holds`]).
+    /// Publishes `states`, holding the surfaces that need their content measured before they are
+    /// shown: they stay hidden until it is (see [`Self::advance_holds`]).
     ///
     /// Every change to which bars are shown goes through here.
     pub(super) fn publish_bar_states(&mut self, mut states: BarStatesMap) {
         let published = self.hub().bars_rx().borrow().clone();
-        self.holds.admit(&mut states, &published);
+        let (config, hub) = (self.read_model.config(), self.deps.handles().hub());
+        let measured = |site: &BarSite| is_measured((config, hub), site);
+        self.holds.admit(&mut states, (&published, measured));
         self.send_bar_states(states);
     }
 

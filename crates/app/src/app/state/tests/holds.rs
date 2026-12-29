@@ -33,8 +33,15 @@ impl FontValidatorPort for AnyFont {
 const BAR: ModuleId = ModuleId::new(0);
 const CLOCK: ModuleId = ModuleId::new(1);
 
+/// `main`, sized by its content, configured `visible`.
 fn config(visible: &str) -> Config {
-    let toml = format!("[bar.main]\nmodule = \"bar\"\nvisible = {visible}\n");
+    sized_config(visible, "\"auto\"")
+}
+
+/// `main`, `height` high, configured `visible`.
+fn sized_config(visible: &str, height: &str) -> Config {
+    let toml =
+        format!("[surface.main]\nmodule = \"bar\"\nvisible = {visible}\nheight = {height}\n");
     toml::from_str::<ConfigDto>(&toml)
         .unwrap()
         .into_domain(&AnyFont)
@@ -52,6 +59,11 @@ struct World {
 impl World {
     /// The world of a surface configured `visible`, on DP-1, before it is reconciled.
     fn new(visible: &str) -> Self {
+        Self::with_config(config(visible))
+    }
+
+    /// The world of `config`, on DP-1, before it is reconciled.
+    fn with_config(config: Config) -> Self {
         let mut registry = bar_and_clock();
         registry.module_ids = vec![BAR, CLOCK];
         registry.module_keys = HashMap::from([(BAR, key("bar")), (CLOCK, key("clock"))]);
@@ -59,7 +71,7 @@ impl World {
         let (bar, bar_requests) = WatchLayoutSender::observed();
         let (clock, clock_requests) = WatchLayoutSender::observed();
         registry.senders = HashMap::from([(BAR, bar), (CLOCK, clock)]);
-        let (mut app, hub) = app_over(config(visible), registry);
+        let (mut app, hub) = app_over(config, registry);
         let (events_tx, events) = broadcast::channel(16);
         app.set_control_events(events_tx);
         let scales = HashMap::from([(MonitorId::new("DP-1"), Scale::new(1.0))]);
@@ -74,7 +86,11 @@ impl World {
 
     /// The world once the surface was first published.
     fn started(visible: &str) -> Self {
-        let mut world = Self::new(visible);
+        Self::started_on(config(visible))
+    }
+
+    fn started_on(config: Config) -> Self {
+        let mut world = Self::with_config(config);
         world.app.reconcile_bar_states();
         world.advance();
         world
@@ -422,4 +438,77 @@ fn the_run_loop_wakes_at_the_deadline() {
 
         assert_eq!(world.visibility(), Visibility::Shown);
     });
+}
+
+/// A surface with a fixed size is shown at its first map as soon as it is published: nothing is
+/// asked of its modules.
+#[test]
+fn a_fixed_surface_is_not_held_at_its_first_map() {
+    let mut world = World::started_on(sized_config("true", "30"));
+
+    assert_eq!(world.visibility(), Visibility::Shown);
+    assert!(world.app.holds.is_empty());
+    assert_eq!(
+        world.requests.each_ref().map(|asked| *asked.borrow()),
+        [0; 2]
+    );
+    assert_eq!(world.announced(), Vec::<bool>::new());
+}
+
+/// An automatic width is measured like an automatic height.
+#[test]
+fn a_surface_with_an_automatic_width_is_held_at_its_first_map() {
+    let toml = "[surface.main]\nmodule = \"bar\"\nanchor = \"left\"\nwidth = \"auto\"\n";
+    let dto = toml::from_str::<ConfigDto>(toml).unwrap();
+    let world = World::started_on(dto.into_domain(&AnyFont).unwrap());
+
+    assert_eq!(world.visibility(), Visibility::Hidden);
+}
+
+/// A show from hidden is held whatever sizes the surface.
+#[test]
+fn a_fixed_surface_shown_from_hidden_is_held() {
+    let mut world = World::started_on(sized_config("false", "30"));
+
+    world.command(ScriptVerb::Show);
+
+    assert_eq!(world.visibility(), Visibility::Hidden);
+    world.answer_both();
+    assert_eq!(world.visibility(), Visibility::Shown);
+}
+
+/// A new output's surface with a fixed size is shown at once.
+#[test]
+fn a_fixed_surface_is_not_held_on_a_new_output() {
+    let mut world = World::started_on(sized_config("true", "30"));
+    let scales = ["DP-1", "DP-2"].map(|name| (MonitorId::new(name), Scale::new(1.0)));
+    world
+        .hub
+        .monitor_scales_tx()
+        .send(HashMap::from(scales))
+        .unwrap();
+
+    world.app.reconcile_bar_states();
+
+    let site = BarSite::new(BarName::main(), MonitorId::new("DP-2"));
+    assert_eq!(
+        world.hub.bars_rx().borrow()[&site].visibility(),
+        Visibility::Shown
+    );
+}
+
+/// A reload leaves a fixed surface published shown, announces nothing, and still has the display
+/// server read the states again for its new surface.
+#[test]
+fn a_config_reload_republishes_a_fixed_surface_without_holding_it() {
+    let mut world = World::started_on(sized_config("true", "30"));
+    let mut states = world.hub.bars_rx();
+    states.borrow_and_update();
+
+    world.app.handle_config_changed(sized_config("true", "30"));
+    world.advance();
+
+    assert_eq!(world.visibility(), Visibility::Shown);
+    assert!(states.has_changed().unwrap());
+    assert_eq!(world.announced(), Vec::<bool>::new());
 }

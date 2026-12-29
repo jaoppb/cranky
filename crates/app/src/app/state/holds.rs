@@ -1,10 +1,11 @@
 //! Shows held until their content is measured. A surface asked to be shown stays published as
 //! hidden while every module of it renders and answers; rounds repeat until one changes nothing,
-//! and only then is it published as shown, so "shown" keeps meaning "on screen".
+//! and only then is it published as shown, so "shown" keeps meaning "on screen". At a first map
+//! only a surface sized by its content is held: measuring cannot change the size of another.
 
 use super::CrankyApp;
-use cranky_config::domain::Visibility;
-use cranky_events::signals::{BarSite, BarState, BarStatesMap};
+use cranky_config::domain::{Config, Extent, Visibility};
+use cranky_events::signals::{BarSite, BarState, BarStatesMap, SignalHub};
 use cranky_primitives::{BarName, ModuleId, MonitorId};
 use cranky_wayland::ports::DisplayServerPort;
 use std::collections::{BTreeMap, HashSet};
@@ -138,14 +139,19 @@ impl Holds {
         states
     }
 
-    /// Turns `planned` into what may be published now: a site that would go from hidden or
-    /// absent to shown is held and stays hidden, and a held site planned hidden or gone is
-    /// cancelled.
-    pub(super) fn admit(&mut self, planned: &mut BarStatesMap, published: &BarStatesMap) {
+    /// Turns `planned` into what may be published now: a site that would go from hidden to shown
+    /// is held and stays hidden, as is one published for the first time when `is_measured` says
+    /// its content sizes it, and a held site planned hidden or gone is cancelled.
+    pub(super) fn admit(
+        &mut self,
+        planned: &mut BarStatesMap,
+        (published, is_measured): (&BarStatesMap, impl Fn(&BarSite) -> bool),
+    ) {
         self.cancel_dropped(planned);
         let appearing: Vec<BarSite> = planned
             .iter()
             .filter(|(site, state)| is_shown(Some(state)) && !is_shown(published.get(site)))
+            .filter(|(site, _)| published.contains_key(site) || is_measured(site))
             .map(|(site, _)| site.clone())
             .collect();
         for site in appearing {
@@ -374,18 +380,36 @@ impl<
             .collect()
     }
 
-    /// Holds every surface published as shown once more, as when each of them is about to be
-    /// mapped anew.
-    pub(super) fn hold_shown_surfaces(&mut self) {
+    /// Holds again every surface published as shown that its content sizes, as when every
+    /// surface is about to be mapped anew, and has the display server read the states again:
+    /// it takes each new surface as hidden until it does.
+    pub(super) fn hold_measured_surfaces(&mut self) {
         let states = self.hub().bars_rx().borrow().clone();
-        let hidden = states
-            .keys()
-            .map(|site| (site.clone(), BarState::new(Visibility::Hidden)))
-            .collect();
+        let mut hidden = states.clone();
+        let (config, hub) = (self.read_model.config(), self.deps.handles().hub());
+        let measured = hidden
+            .iter_mut()
+            .filter(|(site, _)| is_measured((config, hub), site));
+        for (_, state) in measured {
+            *state = BarState::new(Visibility::Hidden);
+        }
         let planned = self.holds.overlaid(states);
         self.send_bar_states(hidden);
         self.publish_bar_states(planned);
+        self.hub().bars_tx().send_modify(|_| {});
     }
+}
+
+/// Whether the content of the surface at `site` sizes it: its width or height is `"auto"`
+/// there, as the rules of `config` resolve it with the focus `hub` knows.
+pub(super) fn is_measured((config, hub): (&Config, &SignalHub), site: &BarSite) -> bool {
+    let output = site.output().as_str();
+    let focus = hub.hyprland_rx().borrow().focus_of(output);
+    config.bars().get(site.bar()).is_some_and(|bar| {
+        let resolved = bar.resolve(output, focus);
+        let extents = resolved.bar().placement().extents();
+        [extents.width(), extents.height()].contains(&Extent::Auto)
+    })
 }
 
 /// Logs that the hold of `bar` ended, how long it took, in how many rounds and why. Kept out of
