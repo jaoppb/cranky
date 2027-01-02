@@ -110,6 +110,17 @@ fn parse_styles_array(styles_arr: rhai::Array) -> Vec<StyleSheetName> {
         .collect()
 }
 
+/// The sheets a library, compiled as `ast`, declares through its `metadata` function.
+pub(super) fn declared_styles(engine: &rhai::Engine, ast: &rhai::AST) -> Vec<StyleSheetName> {
+    let options = rhai::CallFnOptions::new().eval_ast(false);
+    let mut scope = rhai::Scope::new();
+    engine
+        .call_fn_with_options::<rhai::Map>(options, &mut scope, ast, "metadata", ())
+        .ok()
+        .and_then(|metadata| array_field(&metadata, "styles"))
+        .map_or_default(parse_styles_array)
+}
+
 pub(super) fn evaluate_metadata(
     script: &mut RhaiScript<'_>,
     (module_name, libraries): (&str, &Libraries),

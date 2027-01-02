@@ -52,6 +52,8 @@ pub struct RenderPipeline {
     render_trees: HashMap<MonitorId, RenderNode>,
     vdom_trees: HashMap<MonitorId, VNode>,
     last_child_sizes: HashMap<MonitorId, Option<ChildSizesMap>>,
+    /// [`PipelineDiff::declared_sheets`] of each monitor's last layout.
+    styled_sheets: HashMap<MonitorId, usize>,
     last_interactions: HashMap<MonitorId, Option<InteractionContext>>,
     /// The sources of the last tree laid out on each monitor and what the store had for them.
     image_uses: HashMap<MonitorId, ImageUses>,
@@ -147,6 +149,24 @@ impl RenderPipeline {
     }
 
     #[must_use]
+    pub(crate) fn styled_sheets(&self, monitor_id: &MonitorId) -> usize {
+        self.styled_sheets.get(monitor_id).copied().unwrap_or(0)
+    }
+
+    /// Records the sheets the monitor is styled with now. When they grew, floating content laid
+    /// out with the earlier ones is dropped, since it may be unchanged but styled anew.
+    pub(crate) fn restyle(&mut self, monitor_id: &MonitorId, declared_sheets: usize) {
+        if self.styled_sheets(monitor_id) == declared_sheets {
+            return;
+        }
+        self.styled_sheets
+            .insert(monitor_id.clone(), declared_sheets);
+        self.popup_content_cache.remove(monitor_id);
+        self.panel_content_cache.remove(monitor_id);
+        self.tooltip_content_cache.remove(monitor_id);
+    }
+
+    #[must_use]
     pub(crate) const fn last_interactions(
         &self,
     ) -> &HashMap<MonitorId, Option<InteractionContext>> {
@@ -200,6 +220,7 @@ impl RenderPipeline {
         self.render_trees.retain(|id, _| live.contains(id));
         self.vdom_trees.retain(|id, _| live.contains(id));
         self.last_child_sizes.retain(|id, _| live.contains(id));
+        self.styled_sheets.retain(|id, _| live.contains(id));
         self.last_interactions.retain(|id, _| live.contains(id));
         self.image_uses.retain(|id, _| live.contains(id));
         self.image_holds.retain(|id, _| live.contains(id));

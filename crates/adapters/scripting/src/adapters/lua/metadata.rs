@@ -106,9 +106,16 @@ pub(super) fn evaluate_metadata(
     (subs, dbus_subs, with_default_style(styles, module_name))
 }
 
-/// The table the global function `name` returns, if the script defines it and it returns one.
-fn call_for_table(globals: &mlua::Table, name: &str) -> Option<mlua::Table> {
-    let function = globals.get::<Function>(name).ok()?;
+/// The sheets the table a library returned declares through its `metadata` function.
+pub(super) fn declared_styles(library: &mlua::Table) -> Vec<StyleSheetName> {
+    call_for_table(library, "metadata")
+        .and_then(|metadata| table_field(&metadata, "styles"))
+        .map_or_default(|styles| parse_styles_table(&styles))
+}
+
+/// The table the function `name` of `table` returns, if there is one and it returns a table.
+fn call_for_table(table: &mlua::Table, name: &str) -> Option<mlua::Table> {
+    let function = table.get::<Function>(name).ok()?;
     match function.call::<mlua::Value>(()) {
         Ok(mlua::Value::Table(table)) => Some(table),
         _ => None,

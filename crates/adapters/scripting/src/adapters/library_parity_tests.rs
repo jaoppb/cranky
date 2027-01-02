@@ -241,6 +241,108 @@ fn a_late_import_that_fails_is_still_recorded_in_both_engines() {
     }
 }
 
+/// The names of the sheets `module` is styled with, in cascade order.
+fn sheets(module: &dyn AnyModulePort) -> Vec<String> {
+    let names = module.style_sheets();
+    names.iter().map(|name| name.as_str().to_owned()).collect()
+}
+
+/// `outer` imports `inner` and both declare sheets; `words` declares none and `other` repeats one.
+const STYLED: [((&str, &str), &str); 6] = [
+    (
+        ("outer", "lua"),
+        r#"local inner = require("inner")
+return { metadata = function() return { styles = { "outer", "shared" } } end }"#,
+    ),
+    (
+        ("inner", "lua"),
+        r#"return { metadata = function() return { styles = { "inner", "shared" } } end }"#,
+    ),
+    (
+        ("other", "lua"),
+        r#"return { metadata = function() return { styles = { "inner", "other" } } end }"#,
+    ),
+    (
+        ("outer", "rhai"),
+        r#"import "inner" as inner;
+fn metadata() { #{ styles: ["outer", "shared"] } }"#,
+    ),
+    (
+        ("inner", "rhai"),
+        r#"fn metadata() { #{ styles: ["inner", "shared"] } }"#,
+    ),
+    (
+        ("other", "rhai"),
+        r#"fn metadata() { #{ styles: ["inner", "other"] } }"#,
+    ),
+];
+
+#[test]
+fn a_module_gets_the_sheets_of_its_libraries_before_its_own_in_both_engines() {
+    let lua = r#"
+local outer = require("outer")
+local other = require("other")
+function render(monitor) return ui.text({ text = "x" }) end
+"#;
+    let rhai = r#"
+import "outer" as outer;
+import "other" as other;
+fn render(monitor) { ui.text(#{ text: "x" }) }
+"#;
+    for (engine, script) in engines(&STYLED, lua, rhai) {
+        let module = started(engine.as_ref(), script).unwrap();
+
+        assert_eq!(
+            sheets(module.as_ref()),
+            ["inner", "shared", "outer", "other", "probe"]
+        );
+    }
+}
+
+#[test]
+fn a_sheet_the_module_lists_stays_where_the_module_put_it_in_both_engines() {
+    let lua = r#"
+local inner = require("inner")
+function metadata() return { styles = { "probe", "inner" } } end
+function render(monitor) return ui.text({ text = "x" }) end
+"#;
+    let rhai = r#"
+import "inner" as inner;
+fn metadata() { #{ styles: ["probe", "inner"] } }
+fn render(monitor) { ui.text(#{ text: "x" }) }
+"#;
+    for (engine, script) in engines(&STYLED, lua, rhai) {
+        let module = started(engine.as_ref(), script).unwrap();
+
+        assert_eq!(sheets(module.as_ref()), ["shared", "probe", "inner"]);
+    }
+}
+
+#[test]
+fn a_late_import_brings_its_sheets_to_the_running_module_in_both_engines() {
+    let lua = r#"
+function render(monitor)
+    local inner = require("inner")
+    return ui.text({ text = "x" })
+end
+"#;
+    let rhai = r#"
+fn render(monitor) {
+    import "inner" as inner;
+    ui.text(#{ text: "x" })
+}
+"#;
+    for (engine, script) in engines(&STYLED, lua, rhai) {
+        let module = started(engine.as_ref(), script).unwrap();
+        assert_eq!(sheets(module.as_ref()), ["probe"]);
+
+        shown(module.as_ref());
+        shown(module.as_ref());
+
+        assert_eq!(sheets(module.as_ref()), ["inner", "shared", "probe"]);
+    }
+}
+
 /// A script that uses nothing old itself, beside a library and a subscription that do.
 const LUA_QUIET: &str = r#"
 local old = require("old")

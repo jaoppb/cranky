@@ -55,6 +55,7 @@ fn a_failed_layout_is_logged_after_its_inputs_are_recorded() {
 /// A diff of a new text that finds nothing dirty.
 fn clean_diff() -> PipelineDiff {
     PipelineDiff {
+        declared_sheets: 0,
         new_vdom: VNode::new_text(
             TextContent::new("new".to_string()),
             ElementSelectors::default(),
