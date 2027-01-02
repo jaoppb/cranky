@@ -123,7 +123,7 @@ Nothing in CI moves the cards. The maintainer runs, locally:
 - `just project-cards-sync`, which writes the moves.
 - `just project-settings-check` and `just project-settings-sync`, which compare and apply the Project's title, visibility and fields (Status, Priority, Effort) declared in `tools.toml`.
 
-The branch ruleset `main` (the 11 required checks) is declared under `[github.rulesets]` and applied by the maintainer with `tools repo rulesets sync`; `just repo-check` reports drift. `just actions-check` audits the pins of the workflows and runs as part of `just workflows-check`.
+The branch ruleset `main` (the 11 required checks) is declared under `[github.rulesets]` and applied by the maintainer with `tools repo rulesets sync`; `just repo-check` reports drift. `just actions-check` audits the pins of the workflows and runs as part of `just workflows-check`. Every external `uses:` is pinned as `<commit sha> # vX.Y.Z`: the commit the version tag points to, not the SHA of an annotated tag object.
 
 A local `just issues-check` also reports an issue missing from the board. CI's run skips that rule, because nothing in CI adds cards.
 

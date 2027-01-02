@@ -1,14 +1,14 @@
 name: Tools
 
-# Audits GitHub itself (issues, labels, milestones) against tools.toml; the
-# merge settings, the Project title and Project membership are audited only
-# locally, see the matrix. The drift it finds comes from GitHub state, not
-# from commits, so it runs when an issue changes and when the declaration
-# does, and it is not part of ci.yml: an ordinary pull request must not go
-# red because of an issue someone else filed. Only one that changes the
-# declaration or the pinned `tools` runs it. A change to the labels blocks of
-# the docs or to the issue forms, which repo-check also compares with
-# tools.toml, runs only repo-check, in tools-docs.yml.
+# Audits GitHub itself (issues, labels, milestones, merge settings, rulesets)
+# against tools.toml; the Project title and Project membership are audited only
+# locally. The drift it finds comes from GitHub state, not from
+# commits, so it runs when an issue changes and when the declaration does, and it
+# is not part of ci.yml: an ordinary pull request must not go red because of an
+# issue someone else filed. Only one that changes the declaration or the pinned
+# `tools` runs it. A change to the labels blocks of the docs or to the issue
+# forms, which repo-check also compares with tools.toml, runs only repo-check,
+# in tools-docs.yml.
 on:
   issues:
     # Closing or deleting an issue can clear a finding: most rules look at open issues.
@@ -37,11 +37,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # One job per recipe, each inside the flake devShell like the jobs of
-  # ci.yml, so the `tools` that runs here is the one flake.lock pins and a
-  # local `just` uses.
-  audit:
-    name: ${{ matrix.recipe }}
+  # Inside the flake devShell like the jobs of ci.yml, so the `tools` that runs
+  # here is the one flake.lock pins and a local `just` uses.
+  issues-check:
+    name: issues-check
     # tools.toml names this repository: a fork would audit it, not itself.
     if: github.repository == 'jaoppb/cranky'
     runs-on: ubuntu-latest
@@ -52,37 +51,37 @@ jobs:
       issues: read
       # The issue audit also reads the open pull requests.
       pull-requests: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # The audit reads the board, which the workflow token can do only
-          # while the board is public; an issue that is not a card of it
-          # (`not-in-project`) fails the job until `just project-cards-sync`
-          # or the board's own workflow adds it.
-          - recipe: issues-check
-          # GitHub hides the merge settings from a read-only token, and
-          # `tools` then assumes its defaults, which are the values
-          # tools.toml declares: here that part would pass without checking
-          # anything. A bare `just repo-check`, run locally by someone who
-          # may push, audits the settings and the Project title as well; the
-          # title stays local by choice, with the rest of the board.
-          - recipe: repo-labels-check
-          - recipe: repo-milestones-check
+    # The audit reads the board, which the workflow token can do only while the
+    # board is public; an issue that is not a card of it (`not-in-project`) fails
+    # the job until `just project-cards-sync` or the board's own workflow adds it.
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Nix
-        uses: nixbuild/nix-quick-install-action@v36
+        uses: nixbuild/nix-quick-install-action@e0ea8f6061c766e5c1d927cea8be769a1c5108a9 # v36
 
       # Read-only: the cache is the devShell's store, saved by ci.yml on `main`.
       - name: Restore the Nix store
-        uses: nix-community/cache-nix-action@v7
+        uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
         with:
           primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'rust-toolchain.toml') }}
           save: false
 
-      - name: Run just ${{ matrix.recipe }}
-        run: nix develop -c just ${{ matrix.recipe }}
+      - name: Run just issues-check
+        run: nix develop -c just issues-check
         env:
           GH_TOKEN: ${{ github.token }}
+
+  # The shared audit of jaoppb/tools, which installs the `tools` release its
+  # workflow names, not the one flake.lock pins. GitHub hides the merge settings
+  # and the ruleset bypass actors from a read-only token, so only a push to
+  # `main` audits them, with a GitHub App token from the `repo-audit`
+  # environment; every other event checks labels and milestones.
+  repo-check:
+    name: repo-check
+    # tools.toml names this repository: a fork would audit it, not itself.
+    if: github.repository == 'jaoppb/cranky'
+    permissions:
+      contents: read
+      issues: read
+    uses: jaoppb/tools/.github/workflows/audit-repo.yml@ba71923ea32b7854eac5c6c9050a66146c0ccef2 # v0.8.1

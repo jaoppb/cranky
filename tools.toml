@@ -138,7 +138,8 @@ required_status_checks = { strict = false, checks = ["fmt", "lint", "arch", "loc
 # `tools actions check` (`just actions-check`) audits the `uses:` references of the workflows.
 [actions]
 latest_major = true
-pin_format = "tag"
+pin_format = "sha-with-comment"
+sha_matches_comment = true
 allow = ["actions/*", "nixbuild/nix-quick-install-action", "nix-community/cache-nix-action", "Swatinem/rust-cache", "jaoppb/tools", "KSXGitHub/github-actions-deploy-aur"]
 
 # The release: `tools release issue` (`just release-issue`) files the bump issue, `tools release bump` opens the bump pull request (`just release-bump`) and

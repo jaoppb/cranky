@@ -27,32 +27,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Inside the flake devShell like the jobs of tools.yml, with the same `tools`
-  # and the same arguments as its repo-check (see the matrix there for why the
-  # merge settings and the Project title are left out).
+  # The shared audit of jaoppb/tools, as in tools.yml.
   repo-check:
     name: repo-check
     # tools.toml names this repository: a fork would audit it, not itself.
     if: github.repository == 'jaoppb/cranky'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
     permissions:
       contents: read
       issues: read
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Install Nix
-        uses: nixbuild/nix-quick-install-action@v36
-
-      # Read-only: the cache is the devShell's store, saved by ci.yml on `main`.
-      - name: Restore the Nix store
-        uses: nix-community/cache-nix-action@v7
-        with:
-          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'rust-toolchain.toml') }}
-          save: false
-
-      - name: Run just repo-labels-check and repo-milestones-check
-        run: nix develop -c just repo-labels-check && nix develop -c just repo-milestones-check
-        env:
-          GH_TOKEN: ${{ github.token }}
+    uses: jaoppb/tools/.github/workflows/audit-repo.yml@ba71923ea32b7854eac5c6c9050a66146c0ccef2 # v0.8.1
