@@ -113,6 +113,16 @@ fn point(event_loop: &mut ChannelEventLoop, surface: SurfaceKind) -> bool {
     event_loop.handle_pointer_event(&dp1(), &motion)
 }
 
+/// The pointer leaves the bar and comes back to (5, 5), with no motion after.
+fn enter_again(event_loop: &mut ChannelEventLoop) {
+    let surface = SurfaceKind::Bar;
+    let leave = PointerEvent::PointerLeave { surface };
+    event_loop.handle_pointer_event(&dp1(), &leave);
+    let pos = Position::new(5, 5);
+    let enter = PointerEvent::PointerEnter { surface, pos };
+    event_loop.handle_pointer_event(&dp1(), &enter);
+}
+
 fn turn(event_loop: &mut ChannelEventLoop, turned: (ScrollSource, f64)) -> bool {
     let scroll = PointerEvent::Scroll {
         surface: SurfaceKind::Bar,
@@ -281,6 +291,34 @@ fn a_slider_in_a_box_takes_the_wheel() {
 
     assert_eq!(called(&log), ["changed"]);
     assert_eq!(offset(&event_loop), 0);
+}
+
+#[test]
+fn a_box_scrolls_for_a_pointer_that_entered_and_has_not_moved() {
+    let (mut event_loop, _wiring, _log) = showing(boxed("list", rows(20)));
+    enter_again(&mut event_loop);
+
+    let hovers = wheel(&mut event_loop, 15.0);
+
+    assert_eq!(offset(&event_loop), 60);
+    assert!(hovers, "the scroll, not the entry, hovers what is under it");
+}
+
+#[test]
+fn a_slider_takes_the_wheel_of_a_pointer_that_entered_and_has_not_moved() {
+    let (fraction, spec) = SliderSpec::from_script(SliderParams {
+        value: Some(10.0),
+        on_change: Some(call("changed")),
+        ..SliderParams::default()
+    });
+    let bar = ProgressBar::new(fraction, Orientation::Horizontal).into_slider(spec);
+    let slider = VNode::new_progress(bar, classed("row"), Interactions::default());
+    let (mut event_loop, _wiring, log) = showing(boxed("list", vec![slider]));
+    enter_again(&mut event_loop);
+
+    wheel(&mut event_loop, -15.0);
+
+    assert_eq!(called(&log), ["changed"]);
 }
 
 #[test]
