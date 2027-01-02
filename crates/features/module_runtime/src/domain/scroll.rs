@@ -64,10 +64,12 @@ fn taker<'a>(hit: &[&'a RenderNode], axis: ScrollAxis) -> Option<Taker<'a>> {
 }
 
 impl PointerHandler {
-    /// Keeps where the pointer is on a surface as `event` moves it, and forgets it when it leaves.
+    /// Keeps where the pointer is on a surface as `event` brings it there or moves it, and forgets
+    /// it when it leaves. Hover and press are not touched.
     pub(crate) fn track_position(&mut self, monitor_id: &MonitorId, event: &PointerEvent) {
         match event {
-            PointerEvent::PointerMotion { surface, pos } => {
+            PointerEvent::PointerEnter { surface, pos }
+            | PointerEvent::PointerMotion { surface, pos } => {
                 self.remember_position((monitor_id, *surface), *pos);
             }
             PointerEvent::PointerLeave { surface } => {
@@ -247,6 +249,28 @@ mod tests {
         let outcome = run(&tree, &events);
         assert_eq!(outcome.actions(), [scroll_call("inner", -15.0)]);
         assert!(!outcome.has_state_changed());
+    }
+
+    /// The pointer entering a surface is enough for a scroll to find its target, and entering by
+    /// itself neither hovers nor presses anything.
+    #[test]
+    fn a_scroll_after_entering_without_motion_reaches_the_element_under_the_entry() {
+        let tree = tree(Some(call("outer")), Some(call("inner")));
+        let monitor = dp1();
+        let target = PointerTarget::new(&monitor, &tree);
+        let mut handler = PointerHandler::new();
+        let enter = PointerEvent::PointerEnter {
+            surface: SurfaceKind::Bar,
+            pos: Position::new(8, 8),
+        };
+
+        let entered = handler.handle_event(&enter, target);
+        assert!(!entered.has_state_changed());
+        assert_eq!(handler.hovered_node(&monitor), None);
+        assert!(!handler.active.contains_key(&monitor));
+
+        let outcome = handler.handle_event(&scroll(SurfaceKind::Bar, -15.0), target);
+        assert_eq!(outcome.actions(), [scroll_call("inner", -15.0)]);
     }
 
     /// An element without a handler passes the scroll to the nearest ancestor that has one, and
