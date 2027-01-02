@@ -56,19 +56,6 @@ fn rules(value) {
     #{ rules: rules + defaults(), taken: taken }
 }
 
-// The number of the local day of `unix`, counted so that two days differ by their distance.
-fn day_number(sys, unix) {
-    let parts = sys.format.time("%Y %m %d", unix).split(" ");
-    let year = parse_int(parts[0]);
-    let month = parse_int(parts[1]);
-    let day = parse_int(parts[2]);
-    if month <= 2 {
-        year -= 1;
-        month += 12;
-    }
-    365 * year + year / 4 - year / 100 + year / 400 + (153 * (month - 3) + 2) / 5 + day
-}
-
 fn age(elapsed) {
     if elapsed < 60 {
         "now"
@@ -84,7 +71,7 @@ fn age(elapsed) {
 // The text of the instant `unix`, seen at `now` (both in seconds since the Unix epoch).
 fn label(sys, rules, unix, now) {
     let elapsed = if now > unix { now.to_int() - unix.to_int() } else { 0 };
-    let days = day_number(sys, now) - day_number(sys, unix);
+    let days = sys.time.days_between(sys.time.date(unix), sys.time.date(now));
     for rule in rules {
         if (!("under" in rule) || elapsed < rule.under) && (!("days" in rule) || days <= rule.days) {
             if rule.format == "age" { return age(elapsed); }

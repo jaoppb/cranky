@@ -58,16 +58,6 @@ function when.rules(value)
 	return rules, taken
 end
 
--- The number of the local day of `unix`, counted so that two days differ by their distance.
-local function day_number(unix)
-	local year, month, day = string.match(sys.format.time("%Y %m %d", unix), "(%d+) (%d+) (%d+)")
-	year, month, day = tonumber(year), tonumber(month), tonumber(day)
-	if month <= 2 then
-		year, month = year - 1, month + 12
-	end
-	return 365 * year + year // 4 - year // 100 + year // 400 + (153 * (month - 3) + 2) // 5 + day
-end
-
 local function age(elapsed)
 	if elapsed < 60 then
 		return "now"
@@ -82,7 +72,7 @@ end
 -- The text of the instant `unix`, seen at `now` (both in seconds since the Unix epoch).
 function when.label(rules, unix, now)
 	local elapsed = math.max(0, now - unix)
-	local days = day_number(now) - day_number(unix)
+	local days = sys.time.days_between(sys.time.date(unix), sys.time.date(now))
 	for _, rule in ipairs(rules) do
 		if (not rule.under or elapsed < rule.under) and (not rule.days or days <= rule.days) then
 			if rule.format == "age" then

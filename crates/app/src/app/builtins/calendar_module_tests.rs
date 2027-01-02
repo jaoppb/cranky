@@ -636,6 +636,23 @@ fn test_calendar_pages_each_monitor_on_its_own_lua_and_rhai() {
     }
 }
 
+/// Paging goes across the ends of a year, in both script engines.
+#[test]
+fn test_calendar_pages_across_the_years_lua_and_rhai() {
+    let env = get_test_env();
+    for engine_name in ["lua", "rhai"] {
+        let mut cal = init_builtin(&env, ("calendar", engine_name), ModuleOptions::default());
+        // 2027-01-02T12:00:00Z
+        refresh_time(cal.as_mut(), 1_798_891_200);
+        call_on(cal.as_mut(), "prev_month", Some("DP-1"));
+        let before = title_of(&render_on(cal.as_ref(), "DP-1"));
+        assert_eq!(before, "DECEMBER 2026", "{engine_name}");
+        call_on(cal.as_mut(), "next_month", Some("DP-1"));
+        let back = title_of(&render_on(cal.as_ref(), "DP-1"));
+        assert_eq!(back, "JANUARY 2027", "{engine_name}");
+    }
+}
+
 /// A click that names no monitor pages nothing, and a monitor that never paged follows the
 /// time signal.
 #[test]
