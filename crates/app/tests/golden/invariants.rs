@@ -1,7 +1,10 @@
-//! The layout invariants (#551): what every laid-out tree of the built-in modules must hold,
-//! whatever its design. They read the tree the pipeline lays out, never its pixels.
+//! The layout invariants (#551) of every laid-out tree of the built-in modules.
+//!
+//! They hold whatever the design, and read the tree the pipeline lays out; only the rule of a box
+//! that clips also reads its pixels.
 
 use crate::case::{BAR_SIZE, Orientation};
+use crate::clipping::painted_outside;
 use crate::composed::Zoom;
 use crate::render::Painter;
 use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
@@ -44,6 +47,17 @@ impl Edges {
             top: outer.top + insets.top(),
             right: outer.right - insets.right(),
             bottom: outer.bottom - insets.bottom(),
+        }
+    }
+
+    /// Where the children of `node` must be: its content box, or for a box that clips, that box
+    /// down to the end of everything it scrolls.
+    fn room_of(node: &RenderNode) -> Self {
+        let content = Self::content_of(node);
+        let hidden = node.hidden_below().unwrap_or(0).max(0);
+        Self {
+            bottom: content.bottom + f64::from(hidden),
+            ..content
         }
     }
 
@@ -118,6 +132,12 @@ impl Inspector {
 
     /// Checks `tree` and everything under it, naming its nodes from `label`.
     pub(crate) fn inspect(&mut self, tree: &RenderNode, label: &str) {
+        let paint = (&mut self.canvases, self.scale);
+        self.found.extend(painted_outside(tree, paint, label));
+        self.walk(tree, label);
+    }
+
+    fn walk(&mut self, tree: &RenderNode, label: &str) {
         self.text_fit(tree, label);
         let parent = Parent {
             node: tree,
@@ -127,7 +147,7 @@ impl Inspector {
         self.containment(&parent);
         self.alignment(&parent);
         for (index, child) in parent.children.into_iter().enumerate() {
-            self.inspect(child, &format!("{label}/{}[{index}]", named(child)));
+            self.walk(child, &format!("{label}/{}[{index}]", named(child)));
         }
     }
 
@@ -141,10 +161,10 @@ impl Inspector {
             children,
             label,
         } = parent;
-        let content = Edges::content_of(node);
+        let room = Edges::room_of(node);
         let outside = children
             .iter()
-            .filter(|child| !content.holds(Edges::from_rect(child.rect())))
+            .filter(|child| !room.holds(Edges::from_rect(child.rect())))
             .map(|child| {
                 format!(
                     "containment: {label}: {} at {:?} leaves the content box of {:?}",
