@@ -138,6 +138,10 @@ impl PopupRenderLayout {
         self.anchor_rect
     }
 
+    pub(super) const fn node_mut(&mut self) -> &mut RenderNode {
+        &mut self.node
+    }
+
     /// The popup's content as laid out, positioned from the popup's own origin.
     #[must_use]
     pub const fn node(&self) -> &RenderNode {

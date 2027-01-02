@@ -4,11 +4,13 @@ mod answer;
 mod cursor;
 mod dispatch;
 pub mod events;
+mod floating;
 mod monitor_sizes;
 mod pointer;
 mod process_watch;
 mod renderer;
 pub mod runner;
+mod scrolling;
 #[cfg(test)]
 mod tests;
 

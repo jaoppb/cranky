@@ -3,7 +3,7 @@
 //! it.
 use super::render_node::RenderNode;
 use crate::styling::domain::OverflowY;
-use crate::vdom::domain::NodePath;
+use crate::vdom::domain::{NodePath, NodeRef, resolve_segment};
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::numeric::f64_to_i64;
 
@@ -80,11 +80,25 @@ impl RenderNode {
         }
     }
 
-    /// The node at `path` below this one, to change it.
-    pub fn node_mut(&mut self, path: &NodePath) -> Option<&mut Self> {
-        path.as_slice()
+    /// The scrolling box `node_ref` names in the tree below this root, to scroll it: `None` when
+    /// nothing is there any more, it does not scroll, or it is a box with another `key`.
+    pub fn scroll_box_mut(&mut self, node_ref: &NodeRef) -> Option<&mut Self> {
+        let path = self.resolve(node_ref)?;
+        let keyed = node_ref.relative_path().is_root() && !node_ref.anchor().is_empty();
+        let node = path
+            .as_slice()
             .iter()
-            .try_fold(self, |node, &index| node.children_mut().get_mut(index))
+            .try_fold(self, |node, &index| node.children_mut().get_mut(index))?;
+        (node.is_scroll_box() && node.node_key().is_some() == keyed).then_some(node)
+    }
+
+    fn resolve(&self, node_ref: &NodeRef) -> Option<NodePath> {
+        let mut node = self;
+        let mut path = NodePath::root_in(node_ref.relative_path().surface());
+        for segment in node_ref.anchor() {
+            (node, path) = resolve_segment(node, path, segment)?;
+        }
+        Some(path.extend(node_ref.relative_path()))
     }
 
     fn move_up(&mut self, distance: i32) {

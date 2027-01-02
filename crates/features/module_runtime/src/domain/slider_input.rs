@@ -782,6 +782,7 @@ mod tests {
             surface: SurfaceKind::Bar,
             axis: ScrollAxis::Vertical,
             amount: ScrollDelta::new(-15.0),
+            source: cranky_events::core::ScrollSource::Wheel,
         };
         let outcome = handle(&mut handler, &tree, &scrolled);
         assert_eq!(outcome.actions(), [call(41.0, SliderPhase::Scroll)]);

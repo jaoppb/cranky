@@ -10,11 +10,12 @@ use super::bar_dismiss::dismiss_bar_of;
 use super::cursor::entered_with;
 use super::dispatch_pointer::{
     handle_pointer_axis, handle_pointer_button, handle_pointer_leave, handle_pointer_motion,
-    record_button_serial,
+    record_button_serial, scroll_source,
 };
 use super::floating_lifecycle::{TeardownCause, teardown_floating};
 use super::keyboard::KeymapSource;
 use super::state::WaylandState;
+use cranky_events::core::ScrollSource;
 use cranky_render::layout_engine::domain::FloatingKind;
 use wayland_client::protocol::wl_keyboard::{KeyState, WlKeyboard};
 use wayland_client::protocol::wl_pointer::WlPointer;
@@ -94,9 +95,20 @@ impl Dispatch<WlPointer, ()> for WaylandState {
                 record_button_serial(state, serial);
                 handle_pointer_button(state, button, btn_state);
             }
-            wl_pointer::Event::Axis { axis, value, .. } => handle_pointer_axis(state, axis, value),
-            _ => {}
+            other => handle_scroll_event(state, &other),
         }
+    }
+}
+
+/// Handles the events of a pointer's scroll: what turned it, how far, and the end of its frame.
+fn handle_scroll_event(state: &mut WaylandState, event: &wl_pointer::Event) {
+    match *event {
+        wl_pointer::Event::Axis { axis, value, .. } => handle_pointer_axis(state, axis, value),
+        wl_pointer::Event::AxisSource { axis_source } => {
+            state.pointer.scroll_source = scroll_source(axis_source);
+        }
+        wl_pointer::Event::Frame => state.pointer.scroll_source = ScrollSource::default(),
+        _ => {}
     }
 }
 
@@ -166,13 +178,13 @@ mod dispatch_seat_tests {
     use crate::adapters::wayland::state::WaylandState;
     use crate::adapters::wayland::tests::fixture::Fake;
     use crate::adapters::wayland::tests::fixture::pointer::{
-        LEFT, PRESSED, RELEASED, child, clicks, drain, enter, leave, motion, popup,
+        Event, LEFT, PRESSED, RELEASED, child, clicks, drain, enter, leave, motion, popup,
     };
     use cranky_config::domain::Paint;
-    use cranky_events::core::PointerEvent;
+    use cranky_events::core::{InteractionEvent, PointerEvent, ScrollSource};
     use cranky_events::core::{PointerSerial, ScrollAxis, ScrollDelta, SurfaceKind};
     use wayland_client::WEnum;
-    use wayland_client::protocol::wl_pointer::{self, Axis};
+    use wayland_client::protocol::wl_pointer::{self, Axis, AxisSource};
     use wayland_client::protocol::wl_seat::Capability;
     use wayland_client::protocol::wl_surface::WlSurface;
 
@@ -233,6 +245,33 @@ mod dispatch_seat_tests {
         [enter, leave]
     }
 
+    fn vertical_axis() -> wl_pointer::Event {
+        wl_pointer::Event::Axis {
+            time: 0,
+            axis: WEnum::Value(Axis::VerticalScroll),
+            value: 2.5,
+        }
+    }
+
+    /// A scroll turned by `source`, the end of its frame and a scroll of a frame with no source.
+    fn framed_scrolls(source: AxisSource) -> [wl_pointer::Event; 4] {
+        let axis_source = WEnum::Value(source);
+        [
+            wl_pointer::Event::AxisSource { axis_source },
+            vertical_axis(),
+            wl_pointer::Event::Frame,
+            vertical_axis(),
+        ]
+    }
+
+    /// The source of `event` when it is a scroll.
+    fn scroll_source_of(event: &Event) -> Option<ScrollSource> {
+        match event.2 {
+            InteractionEvent::Pointer(PointerEvent::Scroll { source, .. }) => Some(source),
+            _ => None,
+        }
+    }
+
     /// Enter on `surface` at (11, 3), motion to (12, 3), a left click with
     /// serials 7 and 8, a vertical scroll, a frame and the leave.
     fn pointer_session(surface: &WlSurface) -> Vec<wl_pointer::Event> {
@@ -242,11 +281,7 @@ mod dispatch_seat_tests {
             surface_x: 12.0,
             surface_y: 3.0,
         };
-        let axis = wl_pointer::Event::Axis {
-            time: 0,
-            axis: WEnum::Value(Axis::VerticalScroll),
-            value: 2.5,
-        };
+        let axis = vertical_axis();
         let (pressed, released) = (left_button(7, PRESSED), left_button(8, RELEASED));
         vec![
             enter,
@@ -278,11 +313,36 @@ mod dispatch_seat_tests {
             surface: SurfaceKind::Bar,
             axis: ScrollAxis::Vertical,
             amount: ScrollDelta::new(2.5),
+            source: cranky_events::core::ScrollSource::Wheel,
         }));
         expected.push(child(leave(SurfaceKind::Bar)));
         assert_eq!(drain(&mut rx), expected);
         assert_eq!(state.last_button_serial, Some(PointerSerial::new(8)));
         assert!(state.pointer_surface.is_none());
+    }
+
+    /// The source holds for the scrolls of its pointer frame, and the next frame is a wheel's
+    /// until it says otherwise.
+    #[test]
+    fn a_scroll_carries_the_source_of_its_frame() {
+        let fake = Fake::new();
+        let (mut state, surface) = popup(&fake, 1);
+        let [enter, _] = crossing(&surface);
+        deliver(&fake, &mut state, enter);
+        let mut rx = state.hub.pointer_router().tap();
+        let turned = [
+            AxisSource::Finger,
+            AxisSource::Continuous,
+            AxisSource::WheelTilt,
+        ];
+        for event in turned.into_iter().flat_map(framed_scrolls) {
+            deliver(&fake, &mut state, event);
+        }
+
+        let sources: Vec<ScrollSource> =
+            drain(&mut rx).iter().filter_map(scroll_source_of).collect();
+        let (finger, wheel) = (ScrollSource::Finger, ScrollSource::Wheel);
+        assert_eq!(sources, [finger, wheel, finger, wheel, wheel, wheel]);
     }
 }
 

@@ -208,6 +208,7 @@ fn a_scroll_calls_the_script_with_the_monitor_the_axis_and_the_amount() {
         surface: SurfaceKind::Bar,
         axis: ScrollAxis::Horizontal,
         amount: ScrollDelta::new(-2.5),
+        source: cranky_events::core::ScrollSource::Wheel,
     };
     assert!(event_loop.handle_pointer_event(&dp1(), &scroll));
     let calls = log.lock().unwrap().take_calls();
@@ -336,6 +337,7 @@ fn wheel_notches_before_a_refresh_add_up() {
         surface: SurfaceKind::Bar,
         axis: ScrollAxis::Vertical,
         amount: ScrollDelta::new(-15.0),
+        source: cranky_events::core::ScrollSource::Wheel,
     };
     for shown in [0.11, 0.12, 0.13] {
         event_loop.handle_pointer_event(&dp1(), &notch);

@@ -4,6 +4,7 @@
 //! result the diff phase passes to the layout phase,
 //! the adapters injected when the actor is built, and the embedded-child settle state.
 use crate::domain::Change;
+use crate::domain::ScrollPositions;
 use crate::domain::stats::PassTimings;
 use crate::ports::BarView;
 use cranky_canvas::ports::canvas::CanvasFactory;
@@ -58,6 +59,9 @@ pub struct LayoutContext<'a, F: CanvasFactory, E: LayoutEnginePort> {
     pub current_child_sizes: Option<&'a ChildSizesMap>,
     /// The hovered, pressed and focused nodes on this monitor, which drive pseudo-class styles.
     pub interaction_context: Option<InteractionContext>,
+    /// Where the scrolling boxes of this module are scrolled to, which a fresh layout is placed
+    /// at.
+    pub scroll_positions: &'a mut ScrollPositions,
     /// Makes the text measurer layout uses and the canvas the paint phase draws into.
     pub canvas_factory: &'a mut F,
     /// Incremental layout engine for the module's own bar tree.
@@ -89,18 +93,10 @@ impl<F: CanvasFactory, E: LayoutEnginePort> std::fmt::Debug for LayoutContext<'_
 }
 
 impl<F: CanvasFactory, E: LayoutEnginePort> LayoutContext<'_, F, E> {
-    /// The axis a surface's root may outgrow its bounds on: across the edge its bar is on, so
-    /// that a `content-box` border there is drawn outside the bar. `None` for an embedded module
-    /// and for a bar on no edge.
+    /// The axis this render's root may outgrow its bounds on, as [`root_growth`] finds it.
     #[must_use]
     pub(crate) fn growth(&self) -> Option<GrowthAxis> {
-        if self.tree_role != TreeRole::BarRoot {
-            return None;
-        }
-        Some(match self.bar_view.edge()? {
-            Edge::Top | Edge::Bottom => GrowthAxis::Height,
-            Edge::Left | Edge::Right => GrowthAxis::Width,
-        })
+        root_growth(self.tree_role, self.bar_view)
     }
 
     /// The monitor, bounds, child sizes and pointer state of this render, for the diff phase to
@@ -117,6 +113,20 @@ impl<F: CanvasFactory, E: LayoutEnginePort> LayoutContext<'_, F, E> {
             interaction: self.interaction_context.as_ref(),
         }
     }
+}
+
+/// The axis a surface's root may outgrow its bounds on: across the edge its bar is on, so that a
+/// `content-box` border there is drawn outside the bar. `None` for an embedded module and for a
+/// bar on no edge.
+#[must_use]
+pub(crate) fn root_growth(tree_role: TreeRole, bar_view: &BarView) -> Option<GrowthAxis> {
+    if tree_role != TreeRole::BarRoot {
+        return None;
+    }
+    Some(match bar_view.edge()? {
+        Edge::Top | Edge::Bottom => GrowthAxis::Height,
+        Edge::Left | Edge::Right => GrowthAxis::Width,
+    })
 }
 
 /// What the diff phase compares with the last render on one monitor.

@@ -2,6 +2,7 @@
 //! state to keep, per monitor.
 use super::cursor::CursorTracker;
 use super::scroll::ScrollCall;
+use super::scroll_positions::{BoxScroll, ScrollPositions};
 use super::slider_input::{SliderCall, SliderState, SliderTouch};
 use crate::domain::Change;
 use cranky_events::core::{PointerButton, PointerEvent, SurfaceKind};
@@ -50,6 +51,8 @@ pub(crate) struct PointerHandler {
     pub(crate) sliders: SliderState,
     /// Where the pointer is and the cursor last asked for there.
     pub(crate) cursor: CursorTracker,
+    /// Where the scrolling boxes are scrolled to.
+    pub(crate) scrolls: ScrollPositions,
 }
 
 impl PointerHandler {
@@ -87,6 +90,7 @@ impl PointerHandler {
         self.last_positions.retain(|(id, _), _| live.contains(id));
         self.sliders.retain_monitors(live);
         self.cursor.retain_monitors(live);
+        self.scrolls.retain_monitors(live);
     }
 }
 
@@ -157,6 +161,7 @@ impl PointerAction {
 pub(crate) struct PointerOutcome {
     actions: Vec<PointerAction>,
     state_change: Change,
+    box_scroll: Option<BoxScroll>,
 }
 
 impl PointerOutcome {
@@ -165,6 +170,7 @@ impl PointerOutcome {
         Self {
             actions,
             state_change,
+            box_scroll: None,
         }
     }
 
@@ -173,7 +179,24 @@ impl PointerOutcome {
         Self {
             actions: Vec::new(),
             state_change: Change::Unchanged,
+            box_scroll: None,
         }
+    }
+
+    /// An outcome that only scrolls a box.
+    #[must_use]
+    pub(crate) const fn scrolling(box_scroll: BoxScroll) -> Self {
+        Self {
+            actions: Vec::new(),
+            state_change: Change::Unchanged,
+            box_scroll: Some(box_scroll),
+        }
+    }
+
+    /// The box the event scrolls.
+    #[must_use]
+    pub(crate) const fn box_scroll(&self) -> Option<&BoxScroll> {
+        self.box_scroll.as_ref()
     }
 
     #[must_use]
@@ -616,6 +639,7 @@ mod tests_actions {
             surface: SurfaceKind::Bar,
             axis: ScrollAxis::Vertical,
             amount: ScrollDelta::new(-1.0),
+            source: cranky_events::core::ScrollSource::Wheel,
         };
         for event in [enter, scroll] {
             let outcome = handler.handle_event(&event, PointerTarget::new(&mon, &node));

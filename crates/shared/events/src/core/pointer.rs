@@ -69,6 +69,16 @@ pub enum ScrollAxis {
     Vertical,
 }
 
+/// What turned a scroll.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum ScrollSource {
+    /// A wheel, which moves in notches; also what a compositor that names no source means.
+    #[default]
+    Wheel,
+    /// A finger on a touchpad or screen, or another device that moves continuously.
+    Finger,
+}
+
 /// How far a scroll moved along its axis, in the compositor's units.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
 pub struct ScrollDelta(f64);
@@ -158,6 +168,8 @@ pub enum PointerEvent {
         axis: ScrollAxis,
         /// How far it scrolled.
         amount: ScrollDelta,
+        /// What turned it.
+        source: ScrollSource,
     },
 }
 

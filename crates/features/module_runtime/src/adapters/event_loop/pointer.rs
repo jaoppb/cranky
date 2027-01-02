@@ -5,7 +5,7 @@ use crate::domain::stats::{ScriptErrorKind, Stage};
 use crate::domain::{PointerAction, PointerHandler};
 use crate::ports::{LayoutEventSender, ModuleInitError, ScriptArgs, ScriptCtx};
 use cranky_canvas::ports::canvas::CanvasFactory;
-use cranky_events::core::{InteractionEvent, PointerEvent, SurfaceLifecycleEvent};
+use cranky_events::core::{InteractionEvent, PointerEvent, SurfaceKind, SurfaceLifecycleEvent};
 use cranky_primitives::{FunctionName, ModuleId, MonitorId};
 use cranky_render::layout_engine::domain::DisplayCommandSender;
 use cranky_render::vdom::domain::{ScriptCall, UiCommand, UiCommandSender};
@@ -59,7 +59,10 @@ impl<
     /// Runs what a pointer event asked for, and then asks for its cursor unless a render follows,
     /// which asks itself, against the tree it lays out.
     fn apply_outcome(&mut self, outcome: &PointerOutcome) -> bool {
-        let renders = self.execute_outcome(outcome);
+        let mut renders = self.execute_outcome(outcome);
+        if let Some(wheel) = outcome.box_scroll() {
+            renders |= self.scroll_box(wheel);
+        }
         if !renders {
             self.refresh_cursor();
         }
@@ -103,10 +106,16 @@ impl<
 
     /// Forgets the tree of the floating surface `event` dismissed on `monitor_id`.
     fn forget_dismissed_tree(&mut self, monitor_id: &MonitorId, event: SurfaceLifecycleEvent) {
-        match event {
-            SurfaceLifecycleEvent::PopupDismissed => self.popup_render_trees.remove(monitor_id),
-            SurfaceLifecycleEvent::PanelDismissed => self.panel_render_trees.remove(monitor_id),
+        let (trees, surface) = match event {
+            SurfaceLifecycleEvent::PopupDismissed => {
+                (&mut self.popup_render_trees, SurfaceKind::Popup)
+            }
+            SurfaceLifecycleEvent::PanelDismissed => {
+                (&mut self.panel_render_trees, SurfaceKind::Panel)
+            }
         };
+        trees.remove(monitor_id);
+        self.pointer_handler.scrolls.forget((monitor_id, surface));
     }
 
     /// Runs `outcome`'s actions in order, refreshes the script once if any call ran, and tells

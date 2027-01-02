@@ -7,6 +7,7 @@ pub mod identity;
 pub mod pointer_handler;
 pub mod render_pipeline;
 pub mod scroll;
+pub mod scroll_positions;
 pub mod slider_hold;
 pub mod slider_input;
 pub mod stats;
@@ -18,6 +19,7 @@ pub(crate) use pointer_handler::{PointerAction, PointerHandler};
 pub use render_pipeline::{
     LayoutContext, PopupRenderLayout, RenderOutcome, RenderPipeline, RenderServices, paint_floating,
 };
+pub use scroll_positions::ScrollPositions;
 pub use stats::{
     ModuleStats, MonitorStats, PassEnd, PassTimings, ScriptErrorKind, Segment, SegmentStats,
     StatsKey, StatsTable,

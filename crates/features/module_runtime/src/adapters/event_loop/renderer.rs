@@ -158,19 +158,19 @@ impl<
             current_constraint: constraint_of(current),
             current_child_sizes: module_sizes_guard.get(monitor_id),
             interaction_context: Some(self.interaction_on(monitor_id, &bar_view)),
+            scroll_positions: &mut self.pointer_handler.scrolls,
             canvas_factory: &mut self.services.canvas_factory,
             layout_engine: pass.layout_engines.entry(monitor_id.clone()).or_default(),
             popup_layout_engine: &mut popup_engine,
             panel_layout_engine: &mut panel_engine,
             tooltip_layout_engine: &mut tooltip_engine,
         };
-        let input = layout_ctx.diff_input(self.services.vdom_diff.as_ref());
-        let diff = self.render_pipeline.diff(self.port.as_ref(), input)?;
-        self.render_pipeline.layout_and_paint(diff, layout_ctx)
+        self.render_pipeline
+            .render((&*self.port, &*self.services.vdom_diff), layout_ctx)
     }
 
     /// A module no other module places or embeds is its bar's root.
-    const fn tree_role(&self) -> TreeRole {
+    pub(super) const fn tree_role(&self) -> TreeRole {
         if self.ctx.parent_id().is_some() {
             TreeRole::Placed
         } else {
@@ -189,7 +189,7 @@ impl<
     /// The bar this module sits in as `monitor_id` shows it now: the configuration's bar with the
     /// rules that match the monitor and its focus merged over it, which the script's `bar`
     /// describes while it renders.
-    fn bar_view_on(&self, monitor_id: &MonitorId) -> BarView {
+    pub(super) fn bar_view_on(&self, monitor_id: &MonitorId) -> BarView {
         let hub = self.ctx.hub();
         let focus = hub.hyprland_rx().borrow().focus_of(monitor_id.as_str());
         let config_rx = hub.config_rx();
@@ -226,7 +226,7 @@ impl<
     }
 
     /// The scale Wayland reports for `monitor_id`, 1 when it reports none.
-    fn monitor_scale(&self, monitor_id: &MonitorId) -> Scale {
+    pub(super) fn monitor_scale(&self, monitor_id: &MonitorId) -> Scale {
         self.ctx
             .hub()
             .monitor_scales_rx()

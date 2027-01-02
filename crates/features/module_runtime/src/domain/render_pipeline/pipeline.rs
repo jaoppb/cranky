@@ -19,6 +19,7 @@ use cranky_primitives::{ChildSizesMap, MonitorId};
 use cranky_render::layout_engine::domain::{GrowthAxis, RenderNode};
 use cranky_render::layout_engine::ports::LayoutEnginePort;
 use cranky_render::vdom::domain::{ImageUses, InteractionContext, VNode};
+use cranky_render::vdom::ports::VdomDiffPort;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -251,6 +252,21 @@ impl RenderPipeline {
         layout_pipeline(self, diff, ctx)
     }
 
+    /// Paints the bar tree of `monitor_id` again as it stands, at the bounds it was last painted
+    /// at, for a change that needs no layout: the buffer, where it goes and how far it grew on
+    /// `growth`. `None` when it was never painted.
+    pub(crate) fn repaint<F: CanvasFactory>(
+        &self,
+        (monitor_id, growth): (&MonitorId, Option<GrowthAxis>),
+        canvases: ScaledCanvasFactory<'_, F>,
+    ) -> Option<(RenderBuffer, Position, u32)> {
+        let tree = self.render_trees.get(monitor_id)?;
+        let bounds = self.rendered_bounds.get(monitor_id).copied();
+        let (buffer, position, _) = paint_timed(tree, grown(bounds, growth, tree), canvases)?;
+        let overhang = growth.map_or(0, |axis| tree.overhang(axis));
+        Some((buffer, position, overhang))
+    }
+
     pub(crate) fn paint<F: CanvasFactory, E: LayoutEnginePort>(
         &mut self,
         render_node: &RenderNode,
@@ -270,6 +286,17 @@ impl RenderPipeline {
         self.pass.set(Segment::Paint, took);
         self.pass.set(Segment::PaintBar, took);
         Some((buffer, position))
+    }
+
+    /// Runs every phase of one render on the context's monitor: asks `port` for its tree, which
+    /// `differ` compares with the last one, then lays out and paints what changed.
+    pub(crate) fn render<F: CanvasFactory, E: LayoutEnginePort>(
+        &mut self,
+        (port, differ): (&dyn AnyModulePort, &dyn VdomDiffPort),
+        ctx: LayoutContext<'_, F, E>,
+    ) -> Option<RenderOutcome> {
+        let diff = self.diff(port, ctx.diff_input(differ))?;
+        self.layout_and_paint(diff, ctx)
     }
 
     /// Lays out and paints what the diff phase found on the context's monitor, or `None` when the

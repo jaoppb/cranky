@@ -7,7 +7,10 @@ use crate::styling::adapters::lightningcss::LightningCssAdapter;
 use crate::styling::domain::{ClassNameList, ComputedStyle, StyleSheetName};
 use crate::styling::ports::CssParserPort;
 use crate::vdom::domain::styling_bridge::StylePass;
-use crate::vdom::domain::{ElementSelectors, Interactions, SurfaceSpace, TextContent, VNode};
+use crate::vdom::domain::{
+    AnchorSegment, ElementSelectors, Interactions, NodeKey, NodeRef, SurfaceSpace, TextContent,
+    VNode,
+};
 use cranky_canvas::ports::canvas::{CanvasCall, RecordingCanvas};
 use cranky_canvas::ports::text::{TextFont, TextMeasurer};
 use cranky_primitives::geometry::{Position, Rect, Size};
@@ -156,15 +159,38 @@ fn a_scrolled_row_is_hit_where_it_now_is() {
     assert_eq!(hit.last().unwrap().path().as_slice(), [2]);
 }
 
+fn keyed_ref(key: &str) -> NodeRef {
+    let segment = AnchorSegment::new(
+        NodePath::new(SurfaceSpace::Bar, vec![]),
+        NodeKey::new(key).unwrap(),
+    );
+    NodeRef::new(vec![segment], NodePath::root_in(SurfaceSpace::Bar))
+}
+
+fn keyed(mut node: RenderNode, key: &str) -> RenderNode {
+    if let RenderNode::Flex { node_key, .. } = &mut node {
+        *node_key = Some(NodeKey::new(key).unwrap());
+    }
+    node
+}
+
 #[test]
-fn a_node_below_is_found_by_its_path() {
-    let mut node = list(BOX_CSS, 2);
+fn a_scrolling_box_is_found_by_its_place_and_by_its_key() {
+    let place = NodeRef::default();
+    let mut unkeyed = list(BOX_CSS, 2);
+    assert!(unkeyed.scroll_box_mut(&place).is_some());
 
-    let second = NodePath::new(SurfaceSpace::Bar, vec![1]);
-    let missing = NodePath::new(SurfaceSpace::Bar, vec![2]);
+    let mut node = keyed(list(BOX_CSS, 2), "a");
+    assert!(node.scroll_box_mut(&keyed_ref("a")).is_some());
+    assert!(node.scroll_box_mut(&keyed_ref("b")).is_none());
+    assert!(node.scroll_box_mut(&place).is_none());
+}
 
-    assert_eq!(node.node_mut(&second).unwrap().rect().y(), 22);
-    assert!(node.node_mut(&missing).is_none());
+#[test]
+fn a_box_that_only_clips_is_not_one_to_scroll() {
+    let mut node = list(&BOX_CSS.replace("scroll", "hidden"), 2);
+
+    assert!(node.scroll_box_mut(&NodeRef::default()).is_none());
 }
 
 fn module(name: &str) -> RenderNode {

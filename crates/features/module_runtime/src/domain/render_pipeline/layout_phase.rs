@@ -10,6 +10,7 @@ use super::pipeline::RenderPipeline;
 use crate::domain::stats::Segment;
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_canvas::ports::text::Font;
+use cranky_events::core::SurfaceKind;
 use cranky_primitives::geometry::{Position, Size};
 use cranky_primitives::{ChildModuleLayout, ChildReport, MonitorId};
 use cranky_render::layout_engine::domain::{LayoutError, LayoutRoot, RenderNode, StyledNode};
@@ -190,7 +191,9 @@ fn relayout<F: CanvasFactory, E: LayoutEnginePort>(
     let styled_node = styled_tree(pipeline, diff, ctx);
     let (render_node, took) = timed(|| calculate_bar_layout(styled_node, ctx));
     pipeline.pass.set(Segment::LayoutTree, took);
-    let render_node = render_node?;
+    let mut render_node = render_node?;
+    let spot = (monitor_id, SurfaceKind::Bar);
+    ctx.scroll_positions.apply(spot, &mut render_node);
     let child_layouts = render_node.collect_module_layouts();
 
     pipeline
@@ -262,6 +265,7 @@ pub(super) fn floating_layouts<F: CanvasFactory, E: LayoutEnginePort>(
         popup: FloatingEngine::new(ctx.popup_layout_engine, caches.popup),
         panel: FloatingEngine::new(ctx.panel_layout_engine, caches.panel),
         tooltip: FloatingEngine::new(ctx.tooltip_layout_engine, caches.tooltip),
+        scrolls: ctx.scroll_positions,
     };
     layout_floating(
         render_node,
