@@ -7,7 +7,7 @@ use cranky_canvas::ports::draw::{
 use cranky_canvas::ports::text::Font;
 use cranky_canvas::ports::text::TextMeasurer;
 use cranky_canvas::ports::text::{TextFont, TextPlacement, TextRun};
-use cranky_primitives::geometry::{Scale, Size};
+use cranky_primitives::geometry::{Rect, Scale, Size};
 
 /// A canvas factory whose canvases draw nothing and whose measurer sizes every text 10 by 10.
 #[derive(Debug, Default, Clone)]
@@ -35,6 +35,10 @@ impl Canvas for MockCanvas {
     fn draw_text(&mut self, _run: TextRun<'_>, _placement: TextPlacement) {}
 
     fn draw_image(&mut self, _image: RgbaImage<'_>, _placement: ImagePlacement) {}
+
+    fn push_clip(&mut self, _area: Rect) {}
+
+    fn pop_clip(&mut self) {}
 }
 
 /// A text measurer that reports every text as ten by ten pixels.

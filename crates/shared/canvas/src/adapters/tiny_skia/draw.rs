@@ -21,23 +21,18 @@ impl TinySkiaCosmicCanvas<'_> {
             return;
         };
         let paint = get_paint(color, physical_rect);
-        let clamped_radius = shape
-            .radius()
-            .apply_scale(self.scale)
-            .value()
-            .min(physical_rect.width() / 2.0)
-            .min(physical_rect.height() / 2.0);
+        let radius = corner_radius(&shape, physical_rect, self.scale);
+        let mask = self.clips.mask();
 
-        if clamped_radius <= 0.0 {
-            pixmap.fill_rect(physical_rect, &paint, Transform::identity(), None);
-        } else if let Some(path) = PhysicalBox::covering(physical_rect).rounded_path(clamped_radius)
-        {
+        if radius <= 0.0 {
+            pixmap.fill_rect(physical_rect, &paint, Transform::identity(), mask);
+        } else if let Some(path) = PhysicalBox::covering(physical_rect).rounded_path(radius) {
             pixmap.fill_path(
                 &path,
                 &paint,
                 FillRule::Winding,
                 Transform::identity(),
-                None,
+                mask,
             );
         }
     }
@@ -74,9 +69,20 @@ impl TinySkiaCosmicCanvas<'_> {
         };
         if let Some(path) = path {
             let stroke = border_stroke(stroke_w);
-            pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
+            let mask = self.clips.mask();
+            pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), mask);
         }
     }
+}
+
+/// The corner radius of `shape` in physical pixels, as far as `physical` holds it.
+fn corner_radius(shape: &RoundedRect, physical: Rect, scale: Scale) -> f32 {
+    shape
+        .radius()
+        .apply_scale(scale)
+        .value()
+        .min(physical.width() / 2.0)
+        .min(physical.height() / 2.0)
 }
 
 /// The rectangle of `shape` in physical pixels at `scale`, or `None` when it is not a valid one.
@@ -139,17 +145,13 @@ impl TinySkiaCosmicCanvas<'_> {
         let lines = LinePlacement::new(run, placement, self.scale).over(&buffer);
         let physical_y = scaled_coordinate(placement.origin().y(), self.scale);
 
-        let glyphs = buffer.layout_runs().flat_map(|line| {
-            let left = lines.left_of(line.line_w);
-            line.glyphs
-                .iter()
-                .map(move |glyph| glyph.physical((left, physical_y + line.line_y), 1.0))
-        });
+        let glyphs = placed_glyphs(&buffer, lines, physical_y);
         let Some(run_box) = run_box(&buffer, lines, physical_y) else {
             return;
         };
         let paint = get_paint(run.color(), run_box);
-        for_each_mask_glyph(self.fonts, glyphs, |glyph| glyph.draw(pixmap, &paint));
+        let ink = (&paint, self.clips.mask());
+        for_each_mask_glyph(self.fonts, glyphs, |glyph| glyph.draw(pixmap, ink));
     }
 
     pub(crate) fn draw_image_impl(&mut self, image: RgbaImage<'_>, placement: ImagePlacement) {
@@ -173,10 +175,26 @@ impl TinySkiaCosmicCanvas<'_> {
                 ..tiny_skia::PixmapPaint::default()
             };
             let transform = image_transform(area, size, scale);
-            let mask = clip_mask(&placement, scale, (pixmap.width(), pixmap.height()));
-            pixmap.draw_pixmap(0, 0, image_pixmap, &paint, transform, mask.as_ref());
+            let own = clip_mask(&placement, scale, (pixmap.width(), pixmap.height()));
+            let own = self.clips.narrowed(own);
+            let mask = own.as_ref().or_else(|| self.clips.mask());
+            pixmap.draw_pixmap(0, 0, image_pixmap, &paint, transform, mask);
         }
     }
+}
+
+/// The glyphs of `buffer` in physical pixels, its lines placed as `lines` says from `top` down.
+fn placed_glyphs(
+    buffer: &Buffer,
+    lines: LinePlacement,
+    top: f32,
+) -> impl Iterator<Item = PhysicalGlyph> {
+    buffer.layout_runs().flat_map(move |line| {
+        let left = lines.left_of(line.line_w);
+        line.glyphs
+            .iter()
+            .map(move |glyph| glyph.physical((left, top + line.line_y), 1.0))
+    })
 }
 
 /// The box the lines of `buffer` fill, placed as `lines` says from `top` down, which a text
@@ -274,13 +292,13 @@ impl LinePlacement {
 }
 
 /// A logical `coordinate` (0 when it does not fit an `i16`) in physical pixels at `scale`.
-fn scaled_coordinate(coordinate: i32, scale: Scale) -> f32 {
+pub(super) fn scaled_coordinate(coordinate: i32, scale: Scale) -> f32 {
     let logical = f32::from(i16::try_from(coordinate).unwrap_or(0));
     LogicalPx::new(logical).apply_scale(scale).value()
 }
 
 /// A logical `length` (0 when it does not fit a `u16`) in physical pixels at `scale`.
-fn scaled_length(length: u32, scale: Scale) -> f32 {
+pub(super) fn scaled_length(length: u32, scale: Scale) -> f32 {
     let logical = f32::from(u16::try_from(length).unwrap_or(0));
     LogicalPx::new(logical).apply_scale(scale).value()
 }

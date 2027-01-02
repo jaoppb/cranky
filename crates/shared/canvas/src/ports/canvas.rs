@@ -6,7 +6,7 @@ use cranky_config::domain::{FontFamily, FontSize, FontWeight};
 use cranky_primitives::TextAlignment;
 use cranky_primitives::color::DrawingColor;
 use cranky_primitives::geometry::Scale;
-use cranky_primitives::geometry::{Position, Size};
+use cranky_primitives::geometry::{LogicalPx, Position, Rect, Size};
 
 /// Makes the canvas and text measurer a render pipeline needs, from shared font state so text
 /// measures as it draws.
@@ -41,6 +41,13 @@ pub trait Canvas: Send + Sync {
     /// Draw `image` stretched over `placement.area()`, keeping only what falls inside
     /// `placement.clip()`.
     fn draw_image(&mut self, image: RgbaImage<'_>, placement: ImagePlacement);
+
+    /// Keep every draw until the matching [`Self::pop_clip`] inside `area` and inside the clips
+    /// already in force.
+    fn push_clip(&mut self, area: Rect);
+
+    /// End the clip of the last [`Self::push_clip`].
+    fn pop_clip(&mut self);
 }
 
 /// One request a [`RecordingCanvas`] received, with the values it was given; areas are
@@ -106,6 +113,13 @@ pub enum CanvasCall {
         /// The corner radius of that clip box in logical pixels.
         radius: f32,
     },
+    /// The start of a clip.
+    PushClip {
+        /// The visible box as `[x, y, width, height]` in logical pixels.
+        area: [f32; 4],
+    },
+    /// The end of the last clip.
+    PopClip,
 }
 
 impl CanvasCall {
@@ -118,6 +132,8 @@ impl CanvasCall {
             Self::Border { .. } => "border",
             Self::Text { .. } => "text",
             Self::Image { .. } => "image",
+            Self::PushClip { .. } => "clip",
+            Self::PopClip => "unclip",
         }
     }
 }
@@ -191,6 +207,17 @@ impl Canvas for RecordingCanvas {
             clip: area_of(&clip),
             radius: clip.radius().value(),
         });
+    }
+
+    fn push_clip(&mut self, area: Rect) {
+        let shape = RoundedRect::new(area, LogicalPx::new(0.0));
+        self.calls.push(CanvasCall::PushClip {
+            area: area_of(&shape),
+        });
+    }
+
+    fn pop_clip(&mut self) {
+        self.calls.push(CanvasCall::PopClip);
     }
 }
 

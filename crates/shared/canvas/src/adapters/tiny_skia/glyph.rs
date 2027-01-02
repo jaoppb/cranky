@@ -10,7 +10,7 @@ use cosmic_text::{
 };
 use cranky_config::domain::FontWeight;
 use cranky_primitives::geometry::{LogicalPx, Scale};
-use tiny_skia::{Paint, Pixmap, PixmapMut, PixmapPaint, Rect, Transform};
+use tiny_skia::{Mask, Paint, Pixmap, PixmapMut, PixmapPaint, Rect, Transform};
 
 /// A glyph's coverage image and the canvas pixel its top-left corner lands on.
 pub(super) struct PlacedGlyph<'image> {
@@ -31,8 +31,12 @@ impl<'image> PlacedGlyph<'image> {
 
     /// Composites the glyph onto `pixmap`, painted with `paint`, which is laid out in canvas
     /// coordinates for the whole text run: it is moved here into the glyph pixmap's own space,
-    /// so a gradient reads the same wherever the glyph lands.
-    pub(super) fn draw(&self, pixmap: &mut PixmapMut<'_>, paint: &Paint<'_>) {
+    /// so a gradient reads the same wherever the glyph lands. Only what `mask` leaves is drawn.
+    pub(super) fn draw(
+        &self,
+        pixmap: &mut PixmapMut<'_>,
+        (paint, mask): (&Paint<'_>, Option<&Mask>),
+    ) {
         let mut local = paint.clone();
         let shift_x = f32::from(i16::try_from(self.x).unwrap_or(0));
         let shift_y = f32::from(i16::try_from(self.y).unwrap_or(0));
@@ -46,7 +50,7 @@ impl<'image> PlacedGlyph<'image> {
                 glyph_pixmap.as_ref(),
                 &PixmapPaint::default(),
                 Transform::identity(),
-                None,
+                mask,
             );
         }
     }

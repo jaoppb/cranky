@@ -1,5 +1,6 @@
 //! The production renderer: tiny-skia paints shapes and images, cosmic-text shapes and draws text.
 pub mod canvas;
+mod clip;
 mod draw;
 mod glyph;
 mod halve;

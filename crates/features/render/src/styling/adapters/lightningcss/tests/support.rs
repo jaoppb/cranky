@@ -49,7 +49,9 @@ pub(super) fn painted_texts(laid_out: &RenderNode) -> Vec<(String, TextAlignment
             CanvasCall::Rect { .. }
             | CanvasCall::Border { .. }
             | CanvasCall::Sides { .. }
-            | CanvasCall::Image { .. } => None,
+            | CanvasCall::Image { .. }
+            | CanvasCall::PushClip { .. }
+            | CanvasCall::PopClip => None,
         })
         .collect()
 }

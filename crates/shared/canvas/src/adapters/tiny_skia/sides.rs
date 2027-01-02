@@ -1,6 +1,7 @@
 //! Borders whose four sides differ: the ring between the box and its content box, shared out
 //! among the sides along the diagonals of its corners, as a browser draws them.
 use super::canvas::TinySkiaCosmicCanvas;
+use super::clip::ClipStack;
 use super::draw::scaled_rect;
 use super::paint::get_paint;
 use crate::ports::draw::{BorderSide, BorderStroke, RoundedRect};
@@ -221,7 +222,11 @@ fn outer_outline(area: Rect, radius: f32) -> Outline {
 
 /// Fills the ring `path` side by side, each paint through a mask of the shares painted it, or
 /// with none when every side with a width has the one paint.
-fn paint_sides(pixmap: &mut PixmapMut<'_>, (path, area): (&Path, Rect), shares: &[Share<'_>]) {
+fn paint_sides(
+    (pixmap, clips): (&mut PixmapMut<'_>, &ClipStack),
+    (path, area): (&Path, Rect),
+    shares: &[Share<'_>],
+) {
     let colors = paints(shares);
     let whole = colors.len() == 1
         && shares
@@ -229,8 +234,9 @@ fn paint_sides(pixmap: &mut PixmapMut<'_>, (path, area): (&Path, Rect), shares: 
             .all(|share| share.color == colors.first().copied());
     let surface = (pixmap.width(), pixmap.height());
     for color in colors {
-        let mask = (!whole).then(|| mask_of(shares, color, surface)).flatten();
-        fill_ring(pixmap, (path, &get_paint(color, area)), mask.as_ref());
+        let own = clips.narrowed((!whole).then(|| mask_of(shares, color, surface)).flatten());
+        let mask = own.as_ref().or_else(|| clips.mask());
+        fill_ring(pixmap, (path, &get_paint(color, area)), mask);
     }
 }
 
@@ -248,7 +254,8 @@ impl TinySkiaCosmicCanvas<'_> {
         let widths = Widths::fitted(border.sides(), scale, area);
         let outer = outer_outline(area, shape.radius().apply_scale(scale).value());
         if let Some(path) = ring(outer, widths) {
-            paint_sides(pixmap, (&path, area), &shares(border, area, widths));
+            let drawn = shares(border, area, widths);
+            paint_sides((pixmap, &self.clips), (&path, area), &drawn);
         }
     }
 }
