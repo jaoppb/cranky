@@ -5,6 +5,7 @@ use async_trait::async_trait;
 use cranky_canvas::adapters::tiny_skia::TinySkiaCanvasFactory;
 use cranky_config::domain::Config;
 use cranky_dbus::subscription_manager::DbusSubscriptionManager;
+use cranky_events::signals::BarSite;
 use cranky_events::signals::SignalKind;
 use cranky_events::state::notifications::ActivationToken;
 use cranky_events::state::systray::{MenuRequest, SystrayActionCall, SystrayId};
@@ -19,7 +20,7 @@ use cranky_render::layout_engine::domain::{
 use cranky_render::styling::domain::StyleSheetName;
 use cranky_render::vdom::domain::UiCommand;
 use cranky_systray::ports::{SniPort, SniPortError};
-use cranky_wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
+use cranky_wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort, SurfaceWait};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::pin::Pin;
@@ -326,6 +327,14 @@ impl DisplayServerPort for FakeDisplayServer {
         _layout_senders: &HashMap<ModuleId, Snd>,
     ) -> Result<(), DisplayServerError> {
         self.renders.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    }
+
+    fn waiting_surfaces(&self) -> Vec<SurfaceWait> {
+        Vec::new()
+    }
+
+    fn release_surfaces(&mut self, _sites: &[BarSite]) -> Result<(), DisplayServerError> {
         Ok(())
     }
 

@@ -45,6 +45,37 @@ pub(super) fn handle_composite_root(
     Ok(())
 }
 
+/// Takes the frames `held` for the bar at `index` as one: its modules' layers and the root's
+/// base, blended whole and committed once.
+pub(super) fn commit_layers(
+    state: &mut WaylandState,
+    queue_handle: &QueueHandle<WaylandState>,
+    (index, held): (usize, &[SurfaceCommand]),
+) -> Result<(), DisplayServerError> {
+    let (Some(shm), Some(bar)) = (state.shm.clone(), state.bars.get_mut(index)) else {
+        return Ok(());
+    };
+    for child in held.iter().filter(|command| command.parent().is_some()) {
+        bar.canvas.children.remember(child.frame().clone());
+    }
+    if let Some(root) = held.iter().find(|command| command.parent().is_none()) {
+        let source = ShmSource::new(&shm, state.app_env.xdg_runtime_dir().as_path());
+        fit_buffer(bar, (source, *root.buffer().size()), queue_handle)?;
+        bar.canvas.set_root(root.frame().clone());
+        state.surface_to_id.insert(
+            bar.surface.clone(),
+            (
+                root.module_id(),
+                root.monitor_id().clone(),
+                SurfaceKind::Bar,
+            ),
+        );
+    }
+    let size = Size::new(bar.shm_buffer.width(), bar.shm_buffer.height());
+    commit_blend(bar, Area::of_size(size));
+    Ok(())
+}
+
 /// Gives `bar` a buffer of `size` when it has another, which makes both its slots new and its
 /// blend stale.
 fn fit_buffer(

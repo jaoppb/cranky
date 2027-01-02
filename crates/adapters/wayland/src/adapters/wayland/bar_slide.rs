@@ -203,7 +203,7 @@ impl WaylandState {
                 bar.surface.attach(None, 0, 0);
                 restore_opacity(bar);
                 bar.surface.commit();
-                bar.canvas.content.unmapped();
+                bar.unmapped();
             }
             Target::Shown if bar.configure.is_configured() => {
                 restore_opacity(bar);
@@ -281,7 +281,7 @@ fn advance(bar: &mut WaylandBar, clock: &SlideClock<'_>, alpha: Option<&WpAlphaM
 
 /// Notes the step of `bar`'s transition at `now`, and moves the bar to where its slide has it
 /// when it slides.
-fn place(bar: &mut WaylandBar, now: Instant) {
+pub(super) fn place(bar: &mut WaylandBar, now: Instant) {
     let Some(slide) = bar.slide.as_mut() else {
         return;
     };

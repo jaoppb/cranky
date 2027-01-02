@@ -19,6 +19,7 @@ use crate::adapters::wayland::bar_canvas::BarCanvas;
 use crate::adapters::wayland::bar_fade::BarFade;
 use crate::adapters::wayland::bar_geometry::BarGeometry;
 use crate::adapters::wayland::bar_resize::ResizeState;
+use crate::adapters::wayland::bar_wait::Unconfirmed;
 use crate::adapters::wayland::children::Children;
 use crate::adapters::wayland::input_region::BarInput;
 use crate::adapters::wayland::state::WaylandState;
@@ -241,7 +242,7 @@ impl Fake {
             resume: Resume::Nothing,
             slide: None,
             resize: ResizeState::default(),
-            pending_resize: None,
+            unconfirmed: Unconfirmed::default(),
             backdrop: None,
             fade: BarFade::default(),
         }

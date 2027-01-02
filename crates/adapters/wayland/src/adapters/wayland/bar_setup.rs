@@ -221,7 +221,7 @@ impl BarGlobals<'_> {
             resume: Resume::Nothing,
             slide: None,
             resize: ResizeState::default(),
-            pending_resize: None,
+            unconfirmed: super::bar_wait::Unconfirmed::default(),
             backdrop,
             fade: BarFade::default(),
         })

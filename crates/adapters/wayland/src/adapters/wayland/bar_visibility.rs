@@ -3,12 +3,13 @@
 
 use super::bar_debut::Debut;
 use super::bar_geometry::physical_size;
-use super::bar_resize::SizeChange;
+use super::bar_resize::{SizeChange, Wanted};
 use super::bar_slide::{SlideClock, SlideRequest};
 use super::bar_transition::Target;
+use super::bar_wait::Waiting;
 use super::command::SurfaceCommand;
 use super::state::WaylandState;
-use super::surface_handler::handle_cmd;
+use super::surface_handler::place_cmd;
 use super::types::{ConfigureGate, Resume, WaylandBar};
 use crate::adapters::shm::Front;
 use cranky_config::domain::{BarConfig, Visibility};
@@ -102,6 +103,7 @@ impl WaylandState {
         log_bar_change("hiding", &bar.bar_name, &bar.output_name);
         bar.visibility = Visibility::Hidden;
         bar.canvas.debut = Debut::Over;
+        record_waited(bar);
         // A bar still waiting for its first buffer has nothing to take off the screen.
         let entering = bar.resume == Resume::LastFrameEntering;
         if entering {
@@ -115,7 +117,7 @@ impl WaylandState {
         bar.slide = None;
         bar.surface.attach(None, 0, 0);
         bar.surface.commit();
-        bar.canvas.content.unmapped();
+        bar.unmapped();
     }
 
     /// Shows the bar at `index` again. A bar still in its hide transition turns around where it
@@ -127,7 +129,7 @@ impl WaylandState {
         let mapped = self.bars.get(index).is_some_and(|bar| bar.slide.is_some());
         self.apply_recorded(index);
         self.map_backdrop(index);
-        let animated = self.animates(index);
+        let resume = self.resume_on_map(index);
         let Some(bar) = self.bars.get_mut(index) else {
             return;
         };
@@ -135,20 +137,31 @@ impl WaylandState {
         bar.visibility = Visibility::Shown;
         self.restore_bar(index);
         if mapped {
+            self.await_kept_frames(index);
             self.begin_slide(SlideRequest::new(index, Target::Shown), clock);
             self.attach_held_frames_at(index, clock);
             return;
         }
-        let Some(bar) = self.bars.get_mut(index) else {
-            return;
-        };
-        bar.configure = ConfigureGate::Pending;
-        bar.resume = if animated {
+        self.await_configure(index, resume);
+        self.map_again(index, clock);
+    }
+
+    /// What the first buffer of the bar at `index` does when it is mapped again.
+    fn resume_on_map(&mut self, index: usize) -> Resume {
+        if self.animates(index) {
             Resume::LastFrameEntering
         } else {
             Resume::LastFrame
-        };
-        self.map_again(index, clock);
+        }
+    }
+
+    /// Has the unmapped bar at `index` attach its last frames on the compositor's next configure,
+    /// as `resume` says.
+    fn await_configure(&mut self, index: usize, resume: Resume) {
+        if let Some(bar) = self.bars.get_mut(index) {
+            bar.configure = ConfigureGate::Pending;
+            bar.resume = resume;
+        }
     }
 
     /// Applies what the render passes recorded on the hidden bar at `index`. A bar still mapped
@@ -160,7 +173,7 @@ impl WaylandState {
             return;
         };
         match (bar.slide.is_some(), bar.canvas.content.was_configured()) {
-            (true, _) => bar.move_to_recorded_layer(),
+            (true, _) => wait_for_recorded(bar),
             (false, true) => {
                 let _: SizeChange = bar.adopt_recorded();
             }
@@ -179,7 +192,7 @@ impl WaylandState {
             bar.surface.commit();
             return;
         }
-        if bar.pending_resize.is_some() {
+        if !bar.unconfirmed.is_empty() {
             return;
         }
         bar.configure.mark_configured();
@@ -236,12 +249,31 @@ impl WaylandState {
         // The root first: it sizes the buffer the modules are blended into.
         held.sort_by_key(|command| command.parent().is_some());
         for command in &held {
-            let _ = handle_cmd(self, clock.queue(), command);
+            let _ = place_cmd(self, clock.queue(), command);
         }
         if resume.is_some_and(|resume| resume != Resume::Nothing) {
             self.open_debut(index, clock.queue());
         }
         self.step_slide(index, clock);
+    }
+}
+
+/// Turns the wait of `bar`, now hidden, into the record a hidden bar keeps.
+const fn record_waited(bar: &mut WaylandBar) {
+    if let Some(Waiting::Size(geometry)) = bar.resize.take_waiting() {
+        bar.resize.record(Wanted::new(geometry, bar.layer));
+    }
+}
+
+/// Takes the record of a bar turned around while still mapped: its layer at once, and a size
+/// once its frames are in.
+fn wait_for_recorded(bar: &mut WaylandBar) {
+    let Some(wanted) = bar.resize.take_wanted() else {
+        return;
+    };
+    bar.move_to_layer(wanted.layer());
+    if wanted.geometry().requested_size() != bar.geometry.requested_size() {
+        bar.resize.wait_for(Waiting::Size(wanted.geometry()));
     }
 }
 

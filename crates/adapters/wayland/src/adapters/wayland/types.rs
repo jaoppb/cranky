@@ -5,6 +5,7 @@ use super::bar_fade::BarFade;
 use super::bar_geometry::BarGeometry;
 use super::bar_resize::ResizeState;
 use super::bar_transition::BarSlide;
+use super::bar_wait::Unconfirmed;
 use super::children::Children;
 use super::command::SurfaceCommand;
 use super::floating_anchor::ChildPlacement;
@@ -213,9 +214,8 @@ pub(crate) struct WaylandBar {
     pub(super) slide: Option<BarSlide>,
     /// The bound on size changes in a row, and what the bar was asked for while hidden.
     pub(super) resize: ResizeState,
-    /// The size last asked of the compositor that its configure has not confirmed, a zero axis
-    /// being one the compositor sizes; a newer resize replaces it.
-    pub(super) pending_resize: Option<Size>,
+    /// The sizes asked of the compositor that no configure has confirmed.
+    pub(super) unconfirmed: Unconfirmed,
     /// The surface that takes a press outside the bar, mapped only while the bar lists
     /// `click_outside`; none when the compositor has no `wp_viewporter`.
     pub(super) backdrop: Option<Backdrop>,

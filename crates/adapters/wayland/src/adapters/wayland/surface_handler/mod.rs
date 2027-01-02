@@ -8,7 +8,7 @@ use super::state::{WaylandState, allocate_buffer};
 use super::types::Resume;
 use crate::adapters::shm::{ShmBuffer, ShmSource};
 use crate::ports::DisplayServerError;
-use bar_paint::{handle_bar_layer, handle_composite_root};
+use bar_paint::{commit_layers, handle_bar_layer, handle_composite_root};
 pub(super) use convert::{Conversion, convert_floating, floating_embed, show_subsurfaces};
 use cranky_config::domain::{Paint, Visibility};
 use cranky_events::core::SurfaceKind;
@@ -16,6 +16,7 @@ use cranky_module_runtime::ports::SurfaceParent;
 use cranky_render::layout_engine::domain::FloatingKind;
 use subsurface::SubsurfaceFrame;
 use wayland_client::QueueHandle;
+use wayland_client::protocol::wl_subsurface::WlSubsurface;
 use wayland_client::protocol::wl_surface::WlSurface;
 
 mod bar_paint;
@@ -57,6 +58,31 @@ pub(super) fn handle_cmd(
     let Some(index) = bar_taking(state, cmd) else {
         return Ok(());
     };
+    state.await_early_frame(index, cmd);
+    place(state, queue_handle, (index, cmd))
+}
+
+/// Keeps or shows a frame kept earlier, which starts no wait.
+pub(super) fn place_cmd(
+    state: &mut WaylandState,
+    queue_handle: &QueueHandle<WaylandState>,
+    cmd: &SurfaceCommand,
+) -> Result<(), DisplayServerError> {
+    if state.shm.is_none() {
+        return Ok(());
+    }
+    let Some(index) = bar_taking(state, cmd) else {
+        return Ok(());
+    };
+    place(state, queue_handle, (index, cmd))
+}
+
+/// Keeps `cmd` for later when its bar at `index` cannot take it, else shows it.
+fn place(
+    state: &mut WaylandState,
+    queue_handle: &QueueHandle<WaylandState>,
+    (index, cmd): (usize, &SurfaceCommand),
+) -> Result<(), DisplayServerError> {
     if hold_for_later(state, queue_handle, (index, cmd)) {
         return Ok(());
     }
@@ -77,6 +103,58 @@ pub(super) fn handle_cmd(
         }
         Some(SurfaceParent::Bar) => handle_module_surface(state, queue_handle, cmd),
     }
+}
+
+/// Who commits the parent of a module's subsurface once the module's frame is attached.
+#[derive(Debug, Clone, Copy)]
+enum ParentCommit {
+    /// The frame's own showing does.
+    Now,
+    /// The caller does, after every frame that goes out with this one.
+    Later,
+}
+
+/// Attaches `held`, the frames the bar at `index` kept, so that they and what was already asked
+/// of its layer surface take effect in one commit of that surface.
+pub(super) fn commit_tree(
+    state: &mut WaylandState,
+    queue_handle: &QueueHandle<WaylandState>,
+    (index, held): (usize, &[SurfaceCommand]),
+) -> Result<(), DisplayServerError> {
+    let composited = state
+        .bars
+        .get(index)
+        .is_some_and(|bar| bar.canvas.children.paint() == Paint::Composite);
+    if composited {
+        return commit_layers(state, queue_handle, (index, held));
+    }
+    commit_subsurfaces(state, queue_handle, (index, held))
+}
+
+/// [`commit_tree`] with each module on a subsurface, synchronized until the parent's commit.
+fn commit_subsurfaces(
+    state: &mut WaylandState,
+    queue_handle: &QueueHandle<WaylandState>,
+    (index, held): (usize, &[SurfaceCommand]),
+) -> Result<(), DisplayServerError> {
+    let mut synced = Vec::new();
+    for child in held.iter().filter(|command| command.parent().is_some()) {
+        synced.extend(show_module(
+            state,
+            queue_handle,
+            (child, ParentCommit::Later),
+        )?);
+    }
+    match held.iter().find(|command| command.parent().is_none()) {
+        Some(root) => handle_bar_surface(state, queue_handle, root)?,
+        None => state
+            .bars
+            .get(index)
+            .into_iter()
+            .for_each(|bar| bar.surface.commit()),
+    }
+    synced.iter().for_each(WlSubsurface::set_desync);
+    Ok(())
 }
 
 /// A frame of a module embedded in the floating surface `kind`, in the form that surface holds its
@@ -102,7 +180,8 @@ fn handle_floating_child(
 }
 
 /// Keeps `cmd`, the bar's own or a bar-embedded module's frame, when the bar at `index` cannot
-/// take it yet because it is hidden, has not been configured or waits for its first buffer; says
+/// take it yet because it is hidden, has not been configured, waits for its first buffer or waits
+/// to resize; says
 /// whether `cmd` was consumed. A frame for a popup of such a bar is dropped: its popups are
 /// closed. The root's frame a shown bar waited for maps it.
 fn hold_for_later(
@@ -114,7 +193,13 @@ fn hold_for_later(
         return false;
     };
     let mapped = bar.resume == Resume::Nothing;
-    if bar.visibility == Visibility::Shown && bar.configure.is_configured() && mapped {
+    let kept_for_resize =
+        bar.is_waiting() && !matches!(cmd.parent(), Some(SurfaceParent::Floating(_)));
+    if bar.visibility == Visibility::Shown
+        && bar.configure.is_configured()
+        && mapped
+        && !kept_for_resize
+    {
         return false;
     }
     if matches!(cmd.parent(), None | Some(SurfaceParent::Bar)) {
@@ -191,8 +276,18 @@ fn handle_module_surface(
     queue_handle: &QueueHandle<WaylandState>,
     cmd: &SurfaceCommand,
 ) -> Result<(), DisplayServerError> {
+    show_module(state, queue_handle, (cmd, ParentCommit::Now)).map(|_| ())
+}
+
+/// [`handle_module_surface`], the parent's commit made now or left to the caller, which then gets
+/// the subsurface back to desynchronize after it.
+fn show_module(
+    state: &mut WaylandState,
+    queue_handle: &QueueHandle<WaylandState>,
+    (cmd, commit): (&SurfaceCommand, ParentCommit),
+) -> Result<Option<WlSubsurface>, DisplayServerError> {
     let Some(frame) = SubsurfaceFrame::for_command(state, queue_handle, cmd)? else {
-        return Ok(());
+        return Ok(None);
     };
     // The parent surface not existing yet (a popup whose child rendered
     // before `ShowFloatingSurface` was processed) or not existing any more
@@ -200,18 +295,24 @@ fn handle_module_surface(
     // parent against this frame. Drop it — the child resubmits on its own
     // next signal tick or bounds change.
     let Some((parent_surface, surface_kind)) = frame.parent_surface(state) else {
-        return Ok(());
+        return Ok(None);
     };
     let Some(module_surface) = frame.module_surface(state, &parent_surface)? else {
-        return Ok(());
+        return Ok(None);
     };
-    frame.present(module_surface, &parent_surface)?;
+    let synced = match commit {
+        ParentCommit::Now => {
+            frame.present(module_surface, &parent_surface)?;
+            None
+        }
+        ParentCommit::Later => Some(frame.cache(module_surface)?),
+    };
     let ms_surface = module_surface.surface.clone();
     frame.remember(state);
     if let Some(kind) = surface_kind {
         state.surface_to_id.insert(ms_surface, frame.route(kind));
     }
-    Ok(())
+    Ok(synced)
 }
 
 /// Records `cmd`'s pixels as a layer of the floating surface `kind` and

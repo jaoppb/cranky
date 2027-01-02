@@ -2,7 +2,9 @@
 pub use crate::domain::AppReadModel;
 pub use crate::domain::{ModuleLayout, MonitorBar};
 use async_trait::async_trait;
+use cranky_events::signals::BarSite;
 use cranky_events::state::notifications::ActivationToken;
+use cranky_primitives::geometry::Size;
 use tokio::sync::oneshot;
 
 use thiserror::Error;
@@ -28,8 +30,41 @@ pub enum DisplayServerError {
     Internal(String),
 }
 
+/// A surface that keeps its size on screen until the frames of a new one are in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SurfaceWait {
+    site: BarSite,
+    size: Option<Size>,
+}
+
+impl SurfaceWait {
+    /// A wait of the surface of `site` for `size`, `None` while only a frame has said that a size
+    /// is coming.
+    #[must_use]
+    pub const fn new(site: BarSite, awaited: Option<Size>) -> Self {
+        Self {
+            site,
+            size: awaited,
+        }
+    }
+
+    /// The bar and output whose surface waits.
+    #[must_use]
+    pub const fn site(&self) -> &BarSite {
+        &self.site
+    }
+
+    /// The size waited for as it will be asked of the compositor, a zero axis being one the
+    /// compositor sizes.
+    #[must_use]
+    pub const fn size(&self) -> Option<Size> {
+        self.size
+    }
+}
+
 /// What the app's event loop drives the display server through: waiting for and dispatching events,
-/// flushing, rendering, and showing or hiding floating surfaces.
+/// flushing, rendering, releasing surfaces
+/// that wait to resize, and showing or hiding floating surfaces.
 #[async_trait]
 pub trait DisplayServerPort: Send + Sync {
     /// # Errors
@@ -55,6 +90,17 @@ pub trait DisplayServerPort: Send + Sync {
         read_model: &AppReadModel,
         layout_senders: &std::collections::HashMap<cranky_primitives::ModuleId, Snd>,
     ) -> Result<(), DisplayServerError>;
+
+    /// The surfaces that wait to resize, for the app to release once their modules have painted.
+    fn waiting_surfaces(&self) -> Vec<SurfaceWait>;
+
+    /// Sends each waiting surface of `sites` its new size together with the frames painted for
+    /// it, taking the frames already queued first. A site that does not wait is left as it is.
+    ///
+    /// # Errors
+    ///
+    /// Returns `DisplayServerError` if a queued frame cannot be applied.
+    fn release_surfaces(&mut self, sites: &[BarSite]) -> Result<(), DisplayServerError>;
 
     /// # Errors
     ///

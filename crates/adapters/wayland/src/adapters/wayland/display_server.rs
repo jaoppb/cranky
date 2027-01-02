@@ -1,12 +1,14 @@
 use super::activation::request_token;
 use super::adapter::{WaylandAdapter, connection_failed};
+use super::bar_slide::SlideClock;
 use super::command::SurfaceCommand;
 use super::cursor::request_cursor;
 use super::floating_surface::{hide_floating, show_floating};
 use super::render::render_outputs;
 use super::surface_handler::handle_cmd;
-use crate::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
+use crate::ports::{AppReadModel, DisplayServerError, DisplayServerPort, SurfaceWait};
 use async_trait::async_trait;
+use cranky_events::signals::BarSite;
 use cranky_events::state::notifications::ActivationToken;
 use cranky_module_runtime::ports::LayoutSender;
 use cranky_primitives::ModuleId;
@@ -65,6 +67,22 @@ impl DisplayServerPort for WaylandAdapter {
         if !self.state.bars.is_empty() {
             let _ = self.connection.flush();
         }
+        Ok(())
+    }
+
+    fn waiting_surfaces(&self) -> Vec<SurfaceWait> {
+        self.state.waiting_bars()
+    }
+
+    fn release_surfaces(&mut self, sites: &[BarSite]) -> Result<(), DisplayServerError> {
+        // The frames queued before the release are of the size being released.
+        self.apply_pending_surfaces()?;
+        let queue_handle = self.event_queue.handle();
+        let clock = SlideClock::new(Instant::now(), &queue_handle);
+        for site in sites {
+            self.state.release_site_wait(site, &clock);
+        }
+        let _ = self.connection.flush();
         Ok(())
     }
 

@@ -63,6 +63,7 @@ pub(super) fn cases() -> Vec<Case> {
         case!(toasts::a_click_runs_the_default_action_of_a_toast),
         case!(toasts::a_click_on_a_button_runs_its_action),
         case!(toasts::a_burst_grows_and_shrinks_the_stack),
+        case!(toasts::a_stack_ends_at_the_size_of_the_toasts_it_holds),
         case!(toasts::do_not_disturb_hides_the_next_toast),
     ]
 }
@@ -286,6 +287,33 @@ async fn a_burst_grows_and_shrinks_the_stack() -> Outcome {
     closed_at_once(&client).await?;
     until_bands(&app, 1).await?;
     app.stop_cleanly().await
+}
+
+/// Waits for `count` toasts whose stack ends on `edge`, the row its size puts it on.
+async fn until_ends_on(app: &RunningApp, count: usize, edge: Option<usize>) -> Outcome {
+    let sized = |shot: &Screenshot| bands(shot).len() == count && bottom_edge(shot) == edge;
+    until("the stack at its size", sized)
+        .await
+        .map_err(|failure| Failure::new(format!("{failure}\n{}", app.logged())))?;
+    Ok(())
+}
+
+async fn a_stack_ends_at_the_size_of_the_toasts_it_holds() -> Outcome {
+    let (_config, app, client) = started().await?;
+    client.notify(Note::new("first").lasting(LASTING)).await?;
+    let one = bottom_edge(&until_bands(&app, 1).await?);
+    let id = joins_below(&app, &client, one).await?;
+    client.close(id).await.context("close")?;
+    until_ends_on(&app, 1, one).await?;
+    app.stop_cleanly().await
+}
+
+/// Sends a second toast, waits for the stack to end below `one`, and returns its number.
+async fn joins_below(app: &RunningApp, client: &Client, one: Option<usize>) -> Outcome<u32> {
+    let id = client.notify(Note::new("second").lasting(LASTING)).await?;
+    let two = bottom_edge(&until_settled(app, 2).await?);
+    ensure(|| two > one, || "the stack did not grow".to_string())?;
+    Ok(id)
 }
 
 /// Sends one that is closed as soon as it has arrived, then one that stays: the app must still be
