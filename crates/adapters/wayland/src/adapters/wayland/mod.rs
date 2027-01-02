@@ -17,6 +17,7 @@ mod bar_slide;
 mod bar_teardown;
 mod bar_transition;
 mod bar_visibility;
+mod bar_wait;
 mod children;
 pub mod command;
 pub mod cursor;

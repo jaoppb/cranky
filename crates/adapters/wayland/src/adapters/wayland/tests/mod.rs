@@ -7,6 +7,7 @@ mod bar_prune;
 mod bar_resize;
 mod bar_slide;
 mod bar_visibility;
+mod bar_wait;
 mod click_other_bar;
 mod composite_bar;
 mod composite_pointer;

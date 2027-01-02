@@ -17,6 +17,7 @@ use cranky_primitives::geometry::{Scale, Size};
 use cranky_primitives::{BarName, ModuleId, ModuleName, MonitorId};
 use cranky_render::vdom::domain::{BarCommand, BarVerb as ScriptVerb, UiCommand};
 use cranky_test_utils::capture_logs;
+use cranky_wayland::ports::SurfaceWait;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -54,6 +55,7 @@ struct World {
     hub: Arc<SignalHub>,
     requests: [watch::Receiver<u64>; 2],
     events: broadcast::Receiver<ControlEvent>,
+    display: RecordingDisplay,
 }
 
 impl World {
@@ -81,6 +83,7 @@ impl World {
             hub,
             requests: [bar_requests, clock_requests],
             events,
+            display: RecordingDisplay::new(),
         }
     }
 
@@ -97,7 +100,7 @@ impl World {
     }
 
     fn advance(&mut self) {
-        self.app.advance_holds(&mut RecordingDisplay::new());
+        self.app.advance_holds(&mut self.display);
     }
 
     fn visibility(&self) -> Visibility {
@@ -511,4 +514,171 @@ fn a_config_reload_republishes_a_fixed_surface_without_holding_it() {
     assert_eq!(world.visibility(), Visibility::Shown);
     assert!(states.has_changed().unwrap());
     assert_eq!(world.announced(), Vec::<bool>::new());
+}
+
+fn later(start: Instant, millis: u64) -> Instant {
+    start.checked_add(Duration::from_millis(millis)).unwrap()
+}
+
+fn waiting(height: u32) -> SurfaceWait {
+    let site = BarSite::new(BarName::main(), MonitorId::new("DP-1"));
+    SurfaceWait::new(site, Some(Size::new(1920, height)))
+}
+
+impl World {
+    /// A shown surface of a fixed size that the display server says waits for `height`.
+    fn resizing(height: u32) -> Self {
+        let mut world = Self::started_on(sized_config("true", "30"));
+        world.report(height);
+        world
+    }
+
+    fn report(&mut self, height: u32) {
+        self.display.report_waiting(vec![waiting(height)]);
+        self.advance();
+    }
+
+    fn releases(&self) -> usize {
+        let calls = self.display.calls();
+        let calls = calls.lock().unwrap();
+        calls.iter().filter(|call| *call == "release main").count()
+    }
+
+    /// Moves the clock of the holds `millis` past `start`, and advances them.
+    fn advance_at(&mut self, start: Instant, millis: u64) {
+        let now = later(start, millis);
+        self.app.holds.set_clock(move || now);
+        self.advance();
+    }
+}
+
+/// A resize is asked of every module and released once a round changed nothing.
+#[test]
+fn a_resize_is_released_once_every_module_answered_a_quiet_round() {
+    let mut world = World::resizing(40);
+    let number = world.round();
+    assert_eq!(
+        world.requests.each_ref().map(|asked| *asked.borrow()),
+        [number; 2]
+    );
+
+    world.answer(BAR);
+    assert_eq!(world.releases(), 0);
+    world.answer(CLOCK);
+
+    assert_eq!(world.releases(), 1);
+    assert!(world.app.holds.is_empty());
+    assert_eq!(world.visibility(), Visibility::Shown);
+    assert_eq!(world.announced(), Vec::<bool>::new());
+}
+
+/// A size a child reports in the round of a resize asks every module again.
+#[test]
+fn a_size_report_causes_another_round_of_a_resize() {
+    let mut world = World::resizing(40);
+    let first = world.round();
+
+    world.receive(size_of(CLOCK));
+    world.answer_both();
+
+    assert!(world.round() > first);
+    assert_eq!(world.releases(), 0);
+    world.answer_both();
+    assert_eq!(world.releases(), 1);
+}
+
+/// Another size asked during a resize hold is another round, and the 250 ms run from the first.
+#[test]
+fn another_size_causes_another_round_and_leaves_the_deadline() {
+    let start = Instant::now();
+    let mut world = World::started_on(sized_config("true", "30"));
+    world.app.holds.set_clock(move || start);
+    world.report(40);
+    let first = world.round();
+
+    world.app.holds.set_clock(move || later(start, 200));
+    world.report(50);
+    world.answer_both();
+    assert!(world.round() > first);
+    assert_eq!(world.releases(), 0);
+
+    let logs = capture_logs(|| world.advance_at(start, 251));
+
+    assert_eq!(world.releases(), 1);
+    assert!(logs.contains("reason=\"timed out\""), "{logs}");
+}
+
+/// A resize a module stays silent through goes out after 250 ms, naming the surface and it.
+#[test]
+fn a_silent_module_holds_a_resize_for_at_most_250_ms() {
+    let start = Instant::now();
+    let mut world = World::started_on(sized_config("true", "30"));
+    world.app.holds.set_clock(move || start);
+    world.report(40);
+    world.answer(BAR);
+
+    let logs = capture_logs(|| world.advance_at(start, 251));
+
+    assert_eq!(world.releases(), 1);
+    let warning = logs
+        .lines()
+        .find(|line| line.trim_start().starts_with("WARN"));
+    let warning = warning.unwrap_or_else(|| panic!("no warning in {logs:?}"));
+    for part in [
+        "main",
+        "clock",
+        "Surface resized: its content did not settle",
+    ] {
+        assert!(warning.contains(part), "{warning}");
+    }
+    assert!(!warning.contains("\"bar\""), "{warning}");
+}
+
+/// A hide cancels a resize hold: nothing is released, and the wait the display server still
+/// reports does not start another.
+#[test]
+fn a_hide_cancels_a_resize_hold() {
+    let mut world = World::resizing(40);
+
+    let logs = capture_logs(|| world.command(ScriptVerb::Hide));
+
+    assert!(world.app.holds.is_empty());
+    assert_eq!(world.releases(), 0);
+    let line = logs.lines().find(|line| line.contains("resize held"));
+    let line = line.unwrap_or_else(|| panic!("no hold logged in {logs:?}"));
+    assert!(line.contains("reason=\"cancelled\""), "{line}");
+}
+
+/// With no module alive there is nothing to wait for, and the resize goes out at once.
+#[test]
+fn a_resize_with_no_module_alive_is_released_at_once() {
+    let mut world = World::started_on(sized_config("true", "30"));
+    for module in [BAR, CLOCK] {
+        world
+            .app
+            .handle_module_panic(&ModulePanic::new(module, "boom".to_string()));
+    }
+
+    world.report(40);
+
+    assert_eq!(world.releases(), 1);
+}
+
+/// A released resize is logged with its surface, rounds and reason.
+#[test]
+fn a_released_resize_logs_its_rounds_and_reason() {
+    let mut world = World::resizing(40);
+
+    let logs = capture_logs(|| world.answer_both());
+
+    let line = logs.lines().find(|line| line.contains("resize held"));
+    let line = line.unwrap_or_else(|| panic!("no hold logged in {logs:?}"));
+    for field in [
+        "surface=\"main\"",
+        "rounds=1",
+        "reason=\"settled\"",
+        "held_micros=",
+    ] {
+        assert!(line.contains(field), "{line}");
+    }
 }

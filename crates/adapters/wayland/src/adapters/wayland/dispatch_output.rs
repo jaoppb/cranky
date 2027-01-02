@@ -1,6 +1,7 @@
 use super::bar_backdrop::on_backdrop_configure;
 use super::bar_geometry::physical_size;
 use super::bar_resize::SizeChange;
+use super::bar_wait::Answer;
 use super::state::WaylandState;
 use super::types::{ModeAxes, WaylandBar, WaylandOutputInfo};
 use super::unmap_barrier::SyncSource;
@@ -166,7 +167,7 @@ fn open_gate(
         .iter()
         .position(|bar| &bar.layer_surface == configure.layer_surface)?;
     let bar = state.bars.get_mut(index)?;
-    if !answers_the_bar(bar) {
+    if !answers_the_bar(bar, configure.size) {
         return None;
     }
     let (width, height) = (configure.size.width(), configure.size.height());
@@ -187,11 +188,16 @@ fn open_gate(
     Some(index)
 }
 
-/// Opens the gate of `bar` to a configure just read, unless a show found the surface's creation
-/// configure still unread: the size recorded for it goes out now, and its own configure is owed.
-fn answers_the_bar(bar: &mut WaylandBar) -> bool {
-    bar.pending_resize = None;
+/// Opens the gate of `bar` to a configure of `configured` just read, unless a later request
+/// replaced the size it answers, or a show found the surface's creation configure still unread:
+/// the size recorded for it goes out now, and its own configure is owed.
+fn answers_the_bar(bar: &mut WaylandBar, configured: Size) -> bool {
+    let current = Size::new(bar.width, bar.height);
+    let answer = bar.unconfirmed.answer(configured, current);
     if bar.visibility == Visibility::Shown && bar.adopt_recorded() == SizeChange::Changed {
+        return false;
+    }
+    if answer == Answer::Older {
         return false;
     }
     bar.configure.mark_configured();

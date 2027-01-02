@@ -68,6 +68,11 @@ impl LayerContent {
         self.content = Content::Buffer;
     }
 
+    /// Whether the surface has a buffer.
+    pub(super) fn has_buffer(&self) -> bool {
+        self.content == Content::Buffer
+    }
+
     /// Whether a buffer may be attached now, on a configure already acknowledged.
     pub(super) const fn holds_configure(&self) -> bool {
         self.configure.is_configured()

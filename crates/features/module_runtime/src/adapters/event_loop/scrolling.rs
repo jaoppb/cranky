@@ -11,7 +11,7 @@ use crate::ports::LayoutEventSender;
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_events::core::SurfaceKind;
 use cranky_primitives::MonitorId;
-use cranky_primitives::render::PlacedBuffer;
+use cranky_primitives::render::{Measure, PlacedBuffer};
 use cranky_render::layout_engine::domain::{DisplayCommandSender, RenderNode};
 use cranky_render::vdom::domain::UiCommandSender;
 
@@ -63,7 +63,7 @@ impl<
         let painted = self.render_pipeline.repaint((monitor_id, growth), canvases);
         if let Some((buffer, position, overhang)) = painted {
             let placed = PlacedBuffer::new(position, buffer);
-            self.submit_buffer(monitor_id, (placed, overhang));
+            self.submit_buffer(monitor_id, (placed, overhang, Measure::Kept));
         }
     }
 

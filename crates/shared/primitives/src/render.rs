@@ -63,6 +63,17 @@ impl PlacedBuffer {
     }
 }
 
+/// Whether the render behind a frame changed the size its module measures.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum Measure {
+    /// The module measures what it did before the render.
+    #[default]
+    Kept,
+    /// The module measures another size, which it reports after sending the frame, so the
+    /// surface the frame is shown on may be about to change size.
+    Changed,
+}
+
 /// One frame a module painted for one monitor, with where it goes: the surface manager keeps the
 /// latest one per module and monitor, and a popup composites one per embedded child.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -72,6 +83,7 @@ pub struct ModuleFrame {
     monitor_id: MonitorId,
     placed: PlacedBuffer,
     overhang: u32,
+    measure: Measure,
 }
 
 impl ModuleFrame {
@@ -85,6 +97,7 @@ impl ModuleFrame {
             monitor_id,
             placed,
             overhang: 0,
+            measure: Measure::Kept,
         }
     }
 
@@ -100,6 +113,19 @@ impl ModuleFrame {
     #[must_use]
     pub const fn overhang(&self) -> u32 {
         self.overhang
+    }
+
+    /// Marks whether the render that painted the frame changed its module's measure.
+    #[must_use]
+    pub const fn with_measure(mut self, measure: Measure) -> Self {
+        self.measure = measure;
+        self
+    }
+
+    /// Whether the module's measure changed in the render that painted the frame.
+    #[must_use]
+    pub const fn measure(&self) -> Measure {
+        self.measure
     }
 
     /// Names the bar the module belongs to, whose surface on the monitor the frame is shown on.

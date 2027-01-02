@@ -3,6 +3,7 @@
 //! it goes out once per render pass, and a bar that keeps resizing keeps its last size.
 use super::bar_geometry::BarGeometry;
 use super::bar_setup::layer_of;
+use super::bar_wait::{Waiting, follow_geometry};
 use super::types::WaylandBar;
 use cranky_config::domain::{BarLayer, Visibility};
 use tracing::{debug, warn};
@@ -74,12 +75,56 @@ pub(super) struct ResizeState {
     wanted: Option<Wanted>,
     /// How many logical pixels the root's last frame draws past the bar.
     overhang: u32,
+    /// What the bar waits for before it changes size.
+    waiting: Option<Waiting>,
 }
 
 impl ResizeState {
     /// How many logical pixels the root's last frame draws past the bar.
     pub(super) const fn overhang(&self) -> u32 {
         self.overhang
+    }
+
+    /// What the bar waits for, if it waits.
+    pub(super) const fn waiting(&self) -> Option<Waiting> {
+        self.waiting
+    }
+
+    /// Ends the wait, handing over what the bar waited for.
+    pub(super) const fn take_waiting(&mut self) -> Option<Waiting> {
+        self.waiting.take()
+    }
+
+    /// Makes the bar wait for `waiting`, in place of what it waited for.
+    pub(super) const fn wait_for(&mut self, waiting: Waiting) {
+        self.waiting = Some(waiting);
+    }
+
+    /// Makes the bar wait, keeping the size it already waits for.
+    pub(super) const fn wait_for_frame(&mut self) {
+        if self.waiting.is_none() {
+            self.waiting = Some(Waiting::Frame);
+        }
+    }
+
+    /// Drops the size waited for, the bar still keeping its frames until it is released.
+    pub(super) const fn forget_waited_size(&mut self) {
+        if self.waiting.is_some() {
+            self.waiting = Some(Waiting::Frame);
+        }
+    }
+
+    /// The geometry the bar is on its way to: the one it waits for, else `current`.
+    const fn target(&self, current: BarGeometry) -> BarGeometry {
+        match self.waiting {
+            Some(Waiting::Size(geometry)) => geometry,
+            _ => current,
+        }
+    }
+
+    /// Records a hidden bar's `wanted`, which its show applies.
+    pub(super) const fn record(&mut self, wanted: Wanted) {
+        self.wanted = Some(wanted);
     }
 
     /// Takes what was recorded while the bar was hidden.
@@ -99,6 +144,11 @@ impl Wanted {
     /// A surface placed and sized as `geometry` on `layer`.
     pub(super) const fn new(geometry: BarGeometry, layer: BarLayer) -> Self {
         Self { geometry, layer }
+    }
+
+    /// The geometry asked for.
+    pub(super) const fn geometry(&self) -> BarGeometry {
+        self.geometry
     }
 
     /// The layer asked for.
@@ -121,18 +171,19 @@ pub(super) fn adopt_geometry(bar: &mut WaylandBar, wanted: Wanted, basis: Option
         };
         return;
     }
-    let change = size_change(bar.geometry, wanted.geometry);
-    let state = match basis {
-        Some(basis) => {
-            bar.resize.budget.rebase(basis);
-            bar.resize.budget.record(change)
-        }
-        None => BudgetState::Within,
-    };
+    if let Some(basis) = basis {
+        bar.resize.budget.rebase(basis);
+    }
+    // The same size still waited for is not a new change.
+    if bar.resize.waiting == Some(Waiting::Size(wanted.geometry)) {
+        return;
+    }
+    let change = size_change(bar.resize.target(bar.geometry), wanted.geometry);
+    let state = basis.map_or(BudgetState::Within, |_| bar.resize.budget.record(change));
     match (change, state) {
         (SizeChange::Unchanged, _) | (_, BudgetState::Held) => {}
         (SizeChange::Changed, BudgetState::Exhausted) => log_resize_bound(bar),
-        (SizeChange::Changed, BudgetState::Within) => reload_bar_geometry(bar, wanted.geometry),
+        (SizeChange::Changed, BudgetState::Within) => follow_geometry(bar, wanted.geometry),
     }
 }
 
@@ -157,7 +208,8 @@ impl WaylandBar {
         self.canvas
             .set_overhang(self.geometry.overhang_of(thickness));
         if self.visibility == Visibility::Shown {
-            reload_bar_geometry(self, self.geometry.with_overhang(thickness));
+            let target = self.resize.target(self.geometry);
+            follow_geometry(self, target.with_overhang(thickness));
             return;
         }
         let recorded = self
@@ -187,13 +239,6 @@ impl WaylandBar {
         }
     }
 
-    /// Takes the recorded layer alone and drops the rest of the record.
-    pub(super) fn move_to_recorded_layer(&mut self) {
-        if let Some(wanted) = self.resize.take_wanted() {
-            self.move_to_layer(wanted.layer);
-        }
-    }
-
     /// Moves the bar and its backdrop to `layer`, unless they are on it.
     pub(super) fn move_to_layer(&mut self, layer: BarLayer) {
         if self.layer == layer {
@@ -218,12 +263,11 @@ fn log_moving(bar: &WaylandBar, layer: BarLayer) {
 }
 
 /// Hot-reloads `bar` to `geometry`: its anchors, size, margins and zone go out together with one
-/// commit, and the size asked for waits for the compositor's configure, which a newer resize
-/// replaces.
+/// commit, and the size asked for is noted until a configure confirms it.
 pub(super) fn reload_bar_geometry(bar: &mut WaylandBar, geometry: BarGeometry) {
     log_reloading(bar);
     if bar.geometry.requested_size() != geometry.requested_size() {
-        bar.pending_resize = Some(geometry.requested_size());
+        bar.unconfirmed.push(geometry.requested_size());
     }
     bar.geometry = geometry;
     geometry.apply(&bar.layer_surface);

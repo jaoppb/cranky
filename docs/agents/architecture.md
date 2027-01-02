@@ -28,7 +28,7 @@ State kept per `MonitorId`, so multi-monitor is a first-class dimension througho
 
 `RenderingMode` (`[rendering]` in config) is either `Immediate { fps_limit }` or `Timebased { duration_ms }`.
 
-## Showing a surface (`crates/app/src/app/state/holds.rs`)
+## Showing a surface (`crates/app/src/app/state/holds/mod.rs`)
 
 A show of a hidden surface waits until its content is measured. So does a first map (start-up, a config reload, a new output, a new content variant) of a surface whose width or height is `"auto"`; a surface of fixed size maps at once, since measuring cannot change it. Every change to which surfaces are shown goes through `publish_bar_states`: a site that would go from hidden to shown, or is published for the first time with an `auto` size, is **held** and stays published as hidden, so `signals.surfaces` and the visibility events of the control socket say "shown" only of what is on screen. A `cranky surface` client is answered at once; a hide or a toggle of a held surface cancels the hold. The adapter takes a surface nothing has published yet as hidden, so none appears before the app says so.
 
@@ -36,6 +36,14 @@ A show of a hidden surface waits until its content is measured. So does a first 
 2. The module applies the signals and bounds it has waiting, renders every monitor, and answers with `LayoutEvent::Rendered` on the queue its size reports went through, so the app has read those sizes when it reads the answer.
 3. A round in which a size, the bounds of a child or the set of modules changed is followed by another. The first quiet round releases the surface, and so does 250 ms (`HOLD_LIMIT`), with a warning that names the modules that did not answer. Each release is logged at debug with its time, rounds and reason.
 4. The app publishes the surface as shown. The Wayland adapter takes the frames already queued, asks for the size it recorded while the surface was hidden, and attaches nothing until it has a frame of the configured size. A transition in starts with that first buffer.
+
+### Resizing a surface (`holds/resize.rs`)
+
+A surface on screen that wants another size keeps its old one until the content of the new one is painted, so the compositor never stretches the old picture into it. Only a new size waits, and so does a frame marked as measuring differently on a surface with an `auto` side; margins, anchors, the exclusive zone and the layer go out at once.
+
+1. The Wayland adapter keeps the size it wants, and the frames of that surface, and gives the modules the new bounds to paint. The app reads the waiting surfaces after each wakeup (`DisplayServerPort::waiting_surfaces`) and holds each one.
+2. The rounds, the 250 ms limit and the logging are those of a show (`resize held`). A size other than the one already held is a change in its round, and does not move the deadline. A hide cancels the hold, and the adapter keeps the waited size for the next show.
+3. On release (`DisplayServerPort::release_surfaces`) the adapter commits the new size together with the frames painted for it. With no frame of that size it sends the size alone. A configure that answers a size a later request replaced is only acknowledged.
 
 ## Styling
 

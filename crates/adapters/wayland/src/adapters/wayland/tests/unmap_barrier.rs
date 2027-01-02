@@ -39,7 +39,7 @@ fn configure(fake: &Fake, state: &mut WaylandState, (surface, serial): (&ZwlrLay
 }
 
 /// The compositor's reply to the sync `callback`.
-fn reply(fake: &Fake, state: &mut WaylandState, callback: &WlCallback) {
+pub(super) fn reply(fake: &Fake, state: &mut WaylandState, callback: &WlCallback) {
     <WaylandState as Dispatch<WlCallback, UnmapSync>>::event(
         state,
         callback,

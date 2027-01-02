@@ -1,13 +1,14 @@
 //! A display server and a systray host that write down what the app asks of them.
 
 use async_trait::async_trait;
+use cranky_events::signals::BarSite;
 use cranky_events::state::notifications::ActivationToken;
 use cranky_events::state::systray::{MenuRequest, SystrayActionCall, SystrayId};
 use cranky_module_runtime::ports::LayoutSender;
 use cranky_primitives::ModuleId;
 use cranky_render::layout_engine::domain::{CursorRequest, FloatingKind, ShowFloating};
 use cranky_systray::ports::{SniPort, SniPortError};
-use cranky_wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort};
+use cranky_wayland::ports::{AppReadModel, DisplayServerError, DisplayServerPort, SurfaceWait};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -47,6 +48,7 @@ pub(super) struct RecordingDisplay {
     calls: CallLog,
     answer: Answer,
     tokens: Tokens,
+    waits: Vec<SurfaceWait>,
 }
 
 impl RecordingDisplay {
@@ -64,6 +66,7 @@ impl RecordingDisplay {
             calls: Arc::default(),
             answer: Answer::Grants,
             tokens: Tokens::Missing,
+            waits: Vec::new(),
         }
     }
 
@@ -73,12 +76,18 @@ impl RecordingDisplay {
             calls: Arc::default(),
             answer: Answer::Refuses,
             tokens: Tokens::Missing,
+            waits: Vec::new(),
         }
     }
 
     /// A handle on the requests this server records.
     pub(super) fn calls(&self) -> CallLog {
         self.calls.clone()
+    }
+
+    /// Reports the surfaces of `waits` as waiting to resize, until they are released.
+    pub(super) fn report_waiting(&mut self, waits: Vec<SurfaceWait>) {
+        self.waits = waits;
     }
 
     fn record(&self, call: String) {
@@ -121,6 +130,20 @@ impl DisplayServerPort for RecordingDisplay {
     ) -> Result<(), DisplayServerError> {
         self.record("render".to_string());
         Ok(())
+    }
+
+    fn waiting_surfaces(&self) -> Vec<SurfaceWait> {
+        self.waits.clone()
+    }
+
+    fn release_surfaces(&mut self, sites: &[BarSite]) -> Result<(), DisplayServerError> {
+        let released = sites
+            .iter()
+            .map(|site| site.bar().as_str())
+            .collect::<Vec<_>>();
+        self.record(format!("release {}", released.join(" ")));
+        self.waits.retain(|wait| !sites.contains(wait.site()));
+        self.outcome()
     }
 
     fn show_floating_surface(&mut self, floating: ShowFloating) -> Result<(), DisplayServerError> {

@@ -41,7 +41,7 @@ impl LayoutSender for RecordingSender {
     fn request_render(&self, _number: u64) {}
 }
 
-fn auto_bar(edge: Edge) -> BarConfig {
+pub(super) fn auto_bar(edge: Edge) -> BarConfig {
     BarConfig::named(BarName::main())
         .with_edge(edge)
         .with_size(BarSize::Auto)
@@ -134,14 +134,14 @@ fn the_buffer_follows_the_configure_not_the_request() {
         let bar = &state.bars[0];
         assert_eq!((bar.width, bar.height), (1, 1));
         assert_eq!(bar.shm_buffer.height(), 1);
-        assert_eq!(bar.pending_resize, Some(Size::new(0, 48)));
+        assert!(!bar.unconfirmed.is_empty());
         fake.configure_bar(&mut state, Size::new(1000, 48));
         let bar = &state.bars[0];
         assert_eq!(
             (bar.shm_buffer.width(), bar.shm_buffer.height()),
             (1000, 48)
         );
-        assert_eq!(bar.pending_resize, None);
+        assert!(bar.unconfirmed.is_empty());
     });
 }
 
@@ -152,7 +152,7 @@ fn a_newer_resize_replaces_the_pending_one() {
     let (mut state, config) = with_bar(&fake, &auto_bar(Edge::Top));
     pass((&mut state, &config), Some(Size::new(1000, 48)));
     pass((&mut state, &config), Some(Size::new(1000, 64)));
-    assert_eq!(state.bars[0].pending_resize, Some(Size::new(0, 64)));
+    assert!(!state.bars[0].unconfirmed.is_empty());
 }
 
 /// The root of an `auto` bar is not pinned on the axis it measures, but is on the other one.

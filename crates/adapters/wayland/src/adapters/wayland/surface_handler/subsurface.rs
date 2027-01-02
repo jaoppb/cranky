@@ -22,6 +22,7 @@ use wayland_client::QueueHandle;
 use wayland_client::protocol::wl_compositor::WlCompositor;
 use wayland_client::protocol::wl_shm::WlShm;
 use wayland_client::protocol::wl_subcompositor::WlSubcompositor;
+use wayland_client::protocol::wl_subsurface::WlSubsurface;
 use wayland_client::protocol::wl_surface::WlSurface;
 use wayland_protocols::wp::alpha_modifier::v1::client::wp_alpha_modifier_v1::WpAlphaModifierV1;
 
@@ -149,6 +150,24 @@ impl<'a> SubsurfaceFrame<'a> {
         module_surface: &mut ModuleSurface,
         parent_surface: &WlSurface,
     ) -> Result<(), DisplayServerError> {
+        self.attach(module_surface)?;
+        parent_surface.commit();
+        Ok(())
+    }
+
+    /// Commits the frame on `module_surface` synchronized to its parent, whose next commit shows
+    /// it; the subsurface is returned to be desynchronized after that commit.
+    pub(super) fn cache(
+        &self,
+        module_surface: &mut ModuleSurface,
+    ) -> Result<WlSubsurface, DisplayServerError> {
+        module_surface.subsurface.set_sync();
+        self.attach(module_surface)?;
+        Ok(module_surface.subsurface.clone())
+    }
+
+    /// Puts the frame on `module_surface`, resized and moved to it, and commits that surface.
+    fn attach(&self, module_surface: &mut ModuleSurface) -> Result<(), DisplayServerError> {
         if module_surface.size != self.size() {
             module_surface.shm_buffer = self.buffer()?;
             module_surface.size = self.size();
@@ -166,7 +185,6 @@ impl<'a> SubsurfaceFrame<'a> {
             &module_surface.shm_buffer,
             self.bar_scale,
         );
-        parent_surface.commit();
         module_surface.shm_buffer.swap_buffers();
         Ok(())
     }
