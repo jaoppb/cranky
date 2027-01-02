@@ -31,6 +31,10 @@ Entries are written by hand and list only what a user or a script author sees; a
 - A hidden bar or surface is shown only once its content is measured, so an `auto` one appears at its size instead of at the one it had before and then growing. The same holds for an `auto` one at start-up, after a reload and on a new output. Scripts and `cranky surface` subscribers read it as hidden until then, at most 250 ms, and its transition in starts once it is on screen: an animated surface now slides or fades in at start-up, after a config reload and on a new output too (#759).
 - In Rhai, `set` with a number on an ordinary map stores it; before, `map.set("a", 2)` did nothing (#778).
 
+### Security
+
+- zbus is updated to 6.12.0, which fixes [RUSTSEC-2026-0740](https://rustsec.org/advisories/RUSTSEC-2026-0740), where one message could cut Cranky off from D-Bus or use up its memory, and [RUSTSEC-2026-0752](https://rustsec.org/advisories/RUSTSEC-2026-0752), where a deadlock could stop its D-Bus services from answering calls (#803).
+
 ## [0.24.0] - 2026-12-28
 
 ### Added
