@@ -33,7 +33,7 @@ fn init() {
 fn metadata() {
     #{
         subscriptions: ["brightness"],
-        styles: ["parts", "slider", "brightness"]
+        styles: ["slider", "brightness"]
     }
 }
 

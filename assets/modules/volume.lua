@@ -46,7 +46,7 @@ end
 function metadata()
 	return {
 		subscriptions = { "audio" },
-		styles = { "parts", "volume" },
+		styles = { "volume" },
 	}
 end
 

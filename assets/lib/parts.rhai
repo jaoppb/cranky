@@ -1,5 +1,9 @@
 // The shared parts of the built-in modules that are more than a class: the heading band, the
-// card under it and the icon plate. The `card` and `parts` style sheets draw them.
+// card under it and the icon plate. It declares the `card` and `parts` style sheets that draw them.
+
+fn metadata() {
+    #{ styles: ["card", "parts"] }
+}
 
 // A heading band holding `title` alone.
 fn band(ui, title) {

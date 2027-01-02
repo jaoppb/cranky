@@ -7,7 +7,7 @@ function init() end
 function metadata()
 	return {
 		subscriptions = { "metrics" },
-		styles = { "card", "parts", "metrics_popup" },
+		styles = { "metrics_popup" },
 	}
 end
 

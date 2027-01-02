@@ -14,7 +14,7 @@ function init() end
 function metadata()
 	return {
 		subscriptions = { "mpris", "surfaces" },
-		styles = { "card", "parts", "slider", "mpris_card" },
+		styles = { "slider", "mpris_card" },
 	}
 end
 

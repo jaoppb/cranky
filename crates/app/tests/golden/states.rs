@@ -127,7 +127,7 @@ fn selectors_of(case: &Case) -> Outcome<BTreeSet<Selector>> {
     let scene = Scene::set_up(case, Orientation::Horizontal, "lua")?;
     let mut found = BTreeSet::new();
     // The shared sheets are drawn state by state by the parts fixture.
-    let own = scene.module().styles().iter();
+    let own = scene.module().style_sheets().into_iter();
     for style in own.filter(|style| !SHEETS.contains(&style.as_str())) {
         let sheet = cranky_embedded::styles::source(style.as_str())
             .ok_or_else(|| format!("no sheet {}", style.as_str()))?;
