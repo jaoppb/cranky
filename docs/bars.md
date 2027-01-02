@@ -550,7 +550,7 @@ In Rhai a script function named `bytes`, `number`, `pad`, `truncate`, `slug`, `u
 | `in_leap_year` | `true` when its year has a February 29. |
 | `week_of_year`, `year_of_week` | The ISO 8601 week, and the year that week belongs to, which differs from `year` for a few days around January 1. |
 
-A bad value is a script error, never clamped: a value of the wrong type, a missing field, a day that does not exist (month 13, April 31), an unknown key in a duration, or a year outside 1 to 9999, given or computed. The message is the same in both engines (`sys.time.date: expected value.day to be from 1 to 30`).
+A bad value is a script error, never clamped: a value of the wrong type, a missing field, a day that does not exist (month 13, April 31), an unknown key in a duration, or a year outside 1 to 9999, given or computed. The message is the same in both engines (`sys.time.date: expected value.day to be from 1 to 30`). The limit on the years also holds for dates a script only passes through: the built-in calendar cannot draw January of year 1, nor, with `week_numbers`, December 9999.
 
 ```lua
 local first = sys.time.date({ year = 2027, month = 2, day = 1 })
