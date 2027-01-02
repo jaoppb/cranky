@@ -102,7 +102,7 @@ fn read(path: &Path) -> Result<Document, BadFile> {
 }
 
 /// Whether `error` says there is no file there, also because `data` is not a folder.
-fn is_missing(error: &io::Error) -> bool {
+pub(super) fn is_missing(error: &io::Error) -> bool {
     matches!(
         error.kind(),
         io::ErrorKind::NotFound | io::ErrorKind::NotADirectory

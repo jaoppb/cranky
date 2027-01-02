@@ -38,6 +38,7 @@ pub(super) fn cases() -> Vec<Case> {
     vec![
         case!(store::keeps_what_a_lua_module_saved_over_a_restart),
         case!(store::keeps_what_a_rhai_module_saved_over_a_restart),
+        case!(store::clears_what_a_module_saved_with_and_without_a_bar),
     ]
 }
 
@@ -47,6 +48,52 @@ async fn keeps_what_a_lua_module_saved_over_a_restart() -> Outcome {
 
 async fn keeps_what_a_rhai_module_saved_over_a_restart() -> Outcome {
     keeps_over_a_restart("rhai", RHAI).await
+}
+
+/// `store clear` empties a running bar's data and reloads the module, and deletes the file itself
+/// once the bar is gone.
+async fn clears_what_a_module_saved_with_and_without_a_bar() -> Outcome {
+    let config = ConfigDir::create(super::PROBE, super::PROBE_HEIGHT)?;
+    config.replace_probe("lua", LUA)?;
+    let app = RunningApp::start(&config)?;
+    within(
+        "the probe to run",
+        logged(&app, "the probe has run 1 times"),
+    )
+    .await?;
+    store_prints(&config, &["clear", "probe"], "probe\n").await?;
+    // The reloaded module counts from nothing again.
+    within("the probe to be reloaded", logged_twice(&app)).await?;
+    app.stop_cleanly().await?;
+    store_prints(&config, &["clear", "--all"], "probe\n").await?;
+    store_prints(&config, &["list"], "").await
+}
+
+/// Runs `cranky store <args>` on the state of the app on `config` and fails unless it prints
+/// `printed`.
+async fn store_prints(config: &ConfigDir, args: &[&str], printed: &str) -> Outcome {
+    let ran = Command::new(env!("CARGO_BIN_EXE_cranky"))
+        .arg("store")
+        .args(args)
+        .env("XDG_STATE_HOME", config.home().join("state"))
+        .stdin(Stdio::null())
+        .kill_on_drop(true)
+        .output();
+    let output = within("cranky store to end", ran)
+        .await?
+        .context("run cranky store")?;
+    ensure_eq("the exit code", &output.status.code(), &Some(0))?;
+    ensure_eq(
+        "what it printed",
+        &String::from_utf8_lossy(&output.stdout).as_ref(),
+        &printed,
+    )
+}
+
+async fn logged_twice(app: &RunningApp) {
+    while app.logged().matches("the probe has run 1 times").count() < 2 {
+        tokio::time::sleep(super::LOOK).await;
+    }
 }
 
 /// Checks the configuration, which must create no state, then runs the bar twice, stopping it

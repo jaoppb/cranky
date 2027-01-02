@@ -1,6 +1,6 @@
 //! The dry remarks of the command line: a line of its own on stderr, after the fact, for a person
 //! at a terminal and never for a program.
-use super::{Cli, Command, Format, Inspect};
+use super::{Cli, Command, Format, Inspect, StoreCommand};
 use cranky_config::adapters::ConfigAdapter;
 use cranky_config::domain::{RemarkSeed, Wording};
 use cranky_config::ports::FontValidatorPort;
@@ -90,6 +90,7 @@ impl Command {
             Self::Instances(format)
             | Self::Stats(_, format)
             | Self::Notifications(_, format)
+            | Self::Store(StoreCommand::List(format))
             | Self::Check(format)
             | Self::Inspect(
                 Inspect::ModuleList(format)
@@ -98,9 +99,12 @@ impl Command {
                 | Inspect::ImageList(format)
                 | Inspect::ConfigPaths(format),
             ) => Some(*format),
-            Self::Run | Self::Control(_) | Self::Events(_) | Self::Eject(_) | Self::Migrate(_) => {
-                None
-            }
+            Self::Run
+            | Self::Control(_)
+            | Self::Events(_)
+            | Self::Eject(_)
+            | Self::Migrate(_)
+            | Self::Store(StoreCommand::Clear(_)) => None,
         }
     }
 }

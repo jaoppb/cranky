@@ -1,8 +1,8 @@
 //! The store that never touches the disk.
 use super::{lock, tell_cleared};
-use crate::domain::{Document, OwnerName, StoreError, Value};
+use crate::domain::{Document, ListError, OwnerName, StoreError, Value};
 use crate::ports::{OwnerStore, Store};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 use tokio::sync::watch;
 
@@ -19,6 +19,17 @@ impl Store for MemoryStore {
         let handle = Arc::clone(owners.entry(owner.clone()).or_default());
         drop(owners);
         handle
+    }
+
+    fn owners(&self) -> Result<BTreeSet<OwnerName>, ListError> {
+        let owners = lock(&self.owners);
+        let holding = owners
+            .iter()
+            .filter(|(_name, owner)| !lock(&owner.document).is_empty())
+            .map(|(name, _owner)| name.clone())
+            .collect();
+        drop(owners);
+        Ok(holding)
     }
 }
 

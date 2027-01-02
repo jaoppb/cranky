@@ -82,6 +82,14 @@ On the command line the remark is a line of its own on stderr, written only when
 - **`mpris`**: it shows, per monitor, the player picked with its arrows, else the active one (see "The active media player" in [`bars.md`](bars.md)). In a horizontal bar, blocks for previous, play/pause (`.button.primary`) and next, with the cycle buttons around them when there are two players or more, then the track (`.track-info`, cut at 30 characters, also `.paused` while the player is not playing). A vertical bar has the play/pause block alone, with the track as its tooltip and a right click for the popup. The tooltips of the track (title, artist, and `playing on <player>.`, `paused on` or `stopped on`) and of the buttons carry a remark while remarks are on; a track with no title is `unknown track`.
 - **`mpris` and `mpris_popup`**: the popup is one `mpris_popup` instance per player, with previous, play/pause and next beside the cover (previous and next disabled when the player refuses them), a seek row and a volume row that reads `off` when the player cannot set it. A seek or a volume change shows at once, in the popup and in `mpris_card`, and gives way to what the player reports (see "The position and volume asked for show at once" in [`bars.md`](bars.md)). The popup's cover has the same placeholder as the card's (`.cover.placeholder` and `.glyph` in the module's style sheet).
 
+## Saved data
+
+What a module saves with `sys.store` is in the `data/` folder of the instance's state directory (`cranky config paths` prints it, usually `~/.local/state/cranky/default/`), one file per owner: `<owner>.json`, where the owner is the module's script name, or `cranky.notifications` for do not disturb. The files are plain text, so do not save secrets in them. Nothing there is deleted by itself, not even when a module is removed from the config. A file Cranky could not read is kept beside it as `<owner>.json.bad`.
+
+`cranky store list` lists the files with their size and whether each is `saved` or `bad, kept aside`; `--json` prints `{"files":[{"owner":…,"bytes":…,"bad":…}]}` on one line. It reads the folder itself, and a running bar writes a change up to 5 seconds later, so the list can be that far behind it.
+
+`cranky store clear <owner>…` deletes what those owners saved, `.bad` and unfinished files included, and `cranky store clear --all` does so for every owner with something saved. A running bar is asked to do it: it also empties the data it holds in memory and reloads the modules of the named owners (with `--all`, of the cleared ones), and do not disturb turns off at once. With no bar running, the command deletes the files itself. It prints each cleared owner on a line of its own; an owner with nothing saved is not an error. A file that cannot be deleted does not stop the others: the command names it and exits 1. Both commands take `--instance`.
+
 ## Sharing code between modules
 
 There are two ways to share, for two kinds of code:

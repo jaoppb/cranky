@@ -33,6 +33,9 @@ use notifications::{NOTIFICATIONS, notifications_group, parse_notifications};
 pub(in crate::app) use stats::render as render_stats;
 use std::ffi::OsString;
 use std::path::PathBuf;
+pub(in crate::app) use store::StoreCommand;
+use store::{STORE, parse_store, store_group};
+pub(in crate::app) use store::{render_cleared, render_files as render_saved_files};
 use thiserror::Error;
 
 mod aside;
@@ -45,6 +48,7 @@ mod instances;
 mod migrate;
 mod notifications;
 mod stats;
+mod store;
 
 const ASSETS_DIR: &str = "assets-dir";
 const CONFIG: &str = "config";
@@ -96,6 +100,8 @@ pub(super) enum Command {
     Stats(Option<String>, Format),
     /// Asks the notification service of the running bar, and prints what it answers.
     Notifications(NotificationCommand, Format),
+    /// Lists or clears the saved data; needs no running bar.
+    Store(StoreCommand),
     /// Prints what the bar would load and exits; needs no Wayland session.
     Inspect(Inspect),
     /// Copies builtins into the config directory; needs no Wayland session.
@@ -136,6 +142,7 @@ fn parser() -> ClapCommand {
         .subcommand(surface_group())
         .subcommand(bar_group())
         .subcommand(notifications_group())
+        .subcommand(store_group())
         .subcommand(events_command())
         .subcommand(style_group())
         .subcommand(lib_group())
@@ -509,6 +516,7 @@ fn command_of(matches: &ArgMatches) -> Result<Command, clap::Error> {
         EVENTS => return parse_events(matches),
         SURFACE | BAR => return parse_surface(group, matches),
         NOTIFICATIONS => return parse_notifications(matches),
+        STORE => return parse_store(matches),
         _ => {}
     }
     let Some((verb, leaf)) = matches.subcommand() else {

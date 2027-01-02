@@ -146,7 +146,9 @@ pub(in crate::app) fn render(answer: &Answer, format: Format) -> String {
         Answer::Dnd(DoNotDisturb::Active) => "on\n".to_owned(),
         Answer::Dnd(DoNotDisturb::Inactive) => "off\n".to_owned(),
         Answer::Notifications(state) => list(state, format),
-        Answer::Done | Answer::Instances(_) | Answer::Stats(_) => String::new(),
+        Answer::Done | Answer::Instances(_) | Answer::Stats(_) | Answer::Cleared(_) => {
+            String::new()
+        }
     }
 }
 

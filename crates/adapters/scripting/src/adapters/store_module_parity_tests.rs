@@ -11,11 +11,13 @@ use cranky_module_runtime::ports::RenderContext;
 use cranky_primitives::MonitorId;
 use cranky_store::adapters::FileStore;
 use cranky_store::adapters::MemoryStore;
+use cranky_store::domain::ListError;
 use cranky_store::domain::OwnerName;
 use cranky_store::domain::Value;
 use cranky_store::ports::OwnerStore;
 use cranky_store::ports::Store;
 use cranky_test_utils::TestHome;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::PoisonError;
@@ -78,6 +80,10 @@ impl Store for Opened {
         names.push(owner.as_str().to_string());
         drop(names);
         self.store.open(owner)
+    }
+
+    fn owners(&self) -> Result<BTreeSet<OwnerName>, ListError> {
+        Ok(BTreeSet::new())
     }
 }
 

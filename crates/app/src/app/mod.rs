@@ -9,6 +9,7 @@ mod commands;
 mod crash;
 mod deprecations;
 mod registry;
+mod saved_data;
 pub mod state;
 mod stats_recorder;
 mod time_adapter;

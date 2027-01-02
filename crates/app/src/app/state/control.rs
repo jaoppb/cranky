@@ -4,9 +4,10 @@ use super::CrankyApp;
 use super::bars::BarWorld;
 use super::holds::is_measured;
 use crate::app::commands::SystemCommand;
+use crate::app::saved_data;
 use cranky_config::domain::Visibility;
 use cranky_control::domain::{
-    BarSelector, BarVerb, ControlCommand, ControlRequest, ErrorCode, ErrorReply, Reply,
+    BarSelector, BarVerb, ClearTarget, ControlCommand, ControlRequest, ErrorCode, ErrorReply, Reply,
 };
 use cranky_control::instances::{Answer, ModuleInstance, ModuleRole};
 use cranky_control::messages::ControlEvent;
@@ -15,8 +16,11 @@ use cranky_events::state::notification_command::NotificationCommand;
 use cranky_primitives::MonitorId;
 use cranky_primitives::{ModuleId, ModuleKey, ModuleName};
 use cranky_render::styling::domain::StyleSheetName;
+use cranky_store::domain::OwnerName;
+use cranky_store::ports::Store;
 use cranky_wayland::ports::DisplayServerPort;
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
+use std::sync::Arc;
 use tokio::sync::{broadcast, mpsc, oneshot};
 
 /// The style sheet every module depends on; reloading it reloads every module.
@@ -31,6 +35,11 @@ impl<
     Snd: cranky_module_runtime::ports::LayoutSender + 'static,
 > CrankyApp<R, F, LS, DS, US, Snd>
 {
+    /// Clears the saved data of `store`, the one the modules and services write to.
+    pub(crate) fn set_store(&mut self, store: Arc<dyn Store>) {
+        self.store = store;
+    }
+
     /// Takes the commands clients send over the control socket from `requests`.
     pub(crate) fn set_control_requests(&mut self, requests: mpsc::Receiver<ControlRequest>) {
         self.control_rx = Some(requests);
@@ -76,6 +85,7 @@ impl<
             // The control thread orders the other ones of the notification service itself; one
             // that got here is dropped, which tells the client.
             ControlCommand::Notifications(_) => {}
+            ControlCommand::StoreClear(target) => self.store_clear((target, reply), display),
             ControlCommand::Surface(verb, selector) | ControlCommand::Bar(verb, selector) => {
                 let planned = self.plan_bars(*verb, selector);
                 answer(reply, &planned);
@@ -123,6 +133,38 @@ impl<
         self.publish_bar_states(states);
         let _ = display.dispatch_pending();
         let _ = display.flush();
+    }
+
+    /// Clears the saved data of `target`, answers, then reloads the modules of the owners
+    /// emptied. A client that was told `busy` has dropped its end, so nothing is deleted for it.
+    fn store_clear(
+        &mut self,
+        (target, reply): (&ClearTarget, oneshot::Sender<Reply>),
+        display: &mut impl DisplayServerPort,
+    ) {
+        if reply.is_closed() {
+            return;
+        }
+        match saved_data::clear(self.store.as_ref(), target) {
+            Ok(clearing) => {
+                let commands = self.reloads_of(clearing.emptied());
+                let _ = reply.send(Ok(Answer::Cleared(clearing.into_report())));
+                self.carry_out(commands, display);
+            }
+            Err(error) => {
+                let refused = ErrorReply::new(ErrorCode::BadRequest, error.to_string());
+                let _ = reply.send(Err(refused));
+            }
+        }
+    }
+
+    /// The reloads of the loaded modules called like one of `owners`.
+    fn reloads_of(&self, owners: &BTreeSet<OwnerName>) -> Vec<SystemCommand> {
+        owners
+            .iter()
+            .filter_map(|owner| self.reload_module_commands(owner.as_str()).ok())
+            .flatten()
+            .collect()
     }
 
     /// The outputs Wayland announced, sorted so a plan does not depend on the map order.
@@ -199,7 +241,8 @@ impl<
             | ControlCommand::ModuleStats(_)
             | ControlCommand::Surface(..)
             | ControlCommand::Bar(..)
-            | ControlCommand::Notifications(_) => Ok(Vec::new()),
+            | ControlCommand::Notifications(_)
+            | ControlCommand::StoreClear(_) => Ok(Vec::new()),
             ControlCommand::ModuleReload(None) => Ok(self.reload_every_module_commands()),
             ControlCommand::ModuleReload(Some(name)) => self.reload_module_commands(name),
             ControlCommand::StyleReload(None) => self.reload_style_commands(BASE_SHEET),

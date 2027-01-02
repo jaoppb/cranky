@@ -17,6 +17,8 @@ use cranky_render::layout_engine::domain::{
     CursorRequest, DisplayCommand, FloatingKind, ShowFloating,
 };
 use cranky_render::vdom::domain::UiCommand;
+use cranky_store::adapters::MemoryStore;
+use cranky_store::ports::Store;
 use cranky_wayland::ports::{DisplayServerError, DisplayServerPort};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -102,6 +104,8 @@ pub(super) struct CrankyApp<
     /// Where events for the clients subscribed over the control socket are sent; `None` until
     /// `bootstrap` opens the socket, and in tests that do not listen for them.
     control_events: Option<broadcast::Sender<ControlEvent>>,
+    /// The saved data `cranky store clear` empties; the modules' own until the bar sets it.
+    store: Arc<dyn Store>,
     /// The module tasks the registry reports as panicked; `None` once taken by nobody, as when a
     /// registry has none.
     panic_rx: Option<mpsc::UnboundedReceiver<cranky_module_runtime::ports::ModulePanic>>,
@@ -199,7 +203,7 @@ impl<
     ) -> Result<Self, AppError> {
         let config = Self::load_modules(&deps, &mut registry)?;
 
-        let mut app = Self {
+        let app = Self {
             stats_view: Arc::new(stats::StatsView::from_handles(deps.handles())),
             deps,
             read_model: Self::read_model_of(&registry, config),
@@ -215,14 +219,20 @@ impl<
             adapter_supervisor: None,
             control_rx: None,
             control_events: None,
+            store: Arc::new(MemoryStore::default()),
             dead: std::collections::HashSet::new(),
             crashes: process_crash_list(),
             forwarder: invocations::Forwarder::default(),
             holds: holds::Holds::default(),
         };
-        app.layout_senders = app.registry.spawn_all(&app.deps);
-        app.publish_stats_view();
-        Ok(app)
+        Ok(app.started())
+    }
+
+    /// The app with its loaded modules running and their stats published.
+    fn started(mut self) -> Self {
+        self.layout_senders = self.registry.spawn_all(&self.deps);
+        self.publish_stats_view();
+        self
     }
 
     /// Loads the modules of the configuration the hub holds, and returns that configuration.

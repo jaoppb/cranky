@@ -9,6 +9,7 @@ mod log_queue;
 mod notifications;
 mod secondary;
 mod shutdown;
+mod store;
 mod tracing_setup;
 mod watchers;
 
@@ -83,6 +84,7 @@ pub fn run() -> Result<(), BootError> {
         Command::Notifications(command, format) => {
             run_notifications(&cli, command.clone(), *format)
         }
+        Command::Store(command) => store::run(&cli, command),
         Command::Inspect(inspect) => run_inspect(&cli, *inspect),
         Command::Eject(eject) => run_eject(&cli, eject),
         Command::Check(format) => run_check(&cli, *format),
@@ -283,6 +285,7 @@ fn boot<'a>(
         let (channels, _control_thread) =
             control::serve(control_endpoint, (app.stats_source(), Arc::clone(&hub)))?;
         app.set_control(channels);
+        app.set_store(Arc::<FileStore>::clone(&store));
 
         // 3. Secondary adapters and the supervisor.
         let bus = wire_secondary(&mut app, &hub, app_env).await;

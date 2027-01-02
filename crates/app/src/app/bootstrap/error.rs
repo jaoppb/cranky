@@ -1,10 +1,12 @@
 use crate::app::builtins::ScriptWatchError;
 use crate::app::cli::{CliError, EjectError, MigrateError};
+use crate::app::saved_data::ClearError;
 use crate::app::state::AppError;
 use cranky_config::adapters::ConfigAdapterError;
 use cranky_control::adapters::{ClientError, EndpointError};
 use cranky_control::domain::ErrorCode;
 use cranky_env::ports::EnvironmentError;
+use cranky_store::domain::ListError;
 use cranky_wayland::ports::DisplayServerError;
 use std::error::Error;
 use std::process::ExitCode;
@@ -67,6 +69,18 @@ pub enum BootError {
         "the running bar is older than this client and has no notification commands; restart it"
     )]
     OlderBarWithoutNotifications,
+    /// The running bar does not know `store clear`.
+    #[error("the running bar is older than this client and cannot clear saved data; restart it")]
+    OlderBarWithoutStore,
+    /// The folder of saved data could not be listed.
+    #[error(transparent)]
+    SavedFiles(#[from] ListError),
+    /// `store clear` with no bar running refused its target.
+    #[error(transparent)]
+    Clear(#[from] ClearError),
+    /// A file of saved data stayed.
+    #[error("not every file was deleted: {0}")]
+    NotCleared(String),
     /// The application failed to load its modules or its loop stopped on an error.
     #[error(transparent)]
     App(#[from] AppError),
@@ -107,6 +121,14 @@ pub(super) fn older_bar(error: BootError) -> BootError {
 pub(super) fn older_bar_without_notifications(error: BootError) -> BootError {
     match older_bar(error) {
         BootError::OlderBar => BootError::OlderBarWithoutNotifications,
+        other => other,
+    }
+}
+
+/// [`older_bar`] for `store clear`.
+pub(super) fn older_bar_without_store(error: BootError) -> BootError {
+    match older_bar(error) {
+        BootError::OlderBar => BootError::OlderBarWithoutStore,
         other => other,
     }
 }

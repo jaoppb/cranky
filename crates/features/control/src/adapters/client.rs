@@ -71,7 +71,8 @@ fn connect(paths: &ControlPaths) -> Result<UnixStream, ClientError> {
 /// The longest reply line `command` is answered with.
 const fn reply_limit(command: &ControlCommand) -> usize {
     match command {
-        ControlCommand::Notifications(NotificationCommand::List) => MAX_LIST_REPLY_BYTES,
+        ControlCommand::Notifications(NotificationCommand::List)
+        | ControlCommand::StoreClear(_) => MAX_LIST_REPLY_BYTES,
         _ => MAX_LINE_BYTES,
     }
 }
