@@ -47,7 +47,7 @@ async fn a_read_only_state_home_keeps_it_for_the_run_only() -> Outcome {
 }
 
 async fn clearing_its_saved_data_turns_do_not_disturb_off_at_once() -> Outcome {
-    let (_config, app) = bar_on(ENABLED, QUIET_PROBE).await?;
+    let (config, app) = bar_on(ENABLED, QUIET_PROBE).await?;
     serving(&app).await?;
     prints(&app, &["dnd", "on"], "on\n").await?;
     let cleared = app
@@ -59,7 +59,8 @@ async fn clearing_its_saved_data_turns_do_not_disturb_off_at_once() -> Outcome {
         &"cranky.notifications\n",
     )?;
     prints(&app, &["dnd", "status"], "off\n").await?;
-    app.stop_cleanly().await
+    app.stop_cleanly().await?;
+    restarted_prints(&config, "off\n").await
 }
 
 /// Makes the state home of `config`, the folder above `cranky/`, before the bar first starts, and
