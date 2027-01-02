@@ -306,6 +306,48 @@ fn test_a_declared_style_sheet_that_does_not_exist_names_its_module() {
     );
 }
 
+/// For each engine, a library that declares the missing sheet `nope` and a module importing it.
+const MISSING_LIBRARY_SHEET: [(&str, &str, &str); 2] = [
+    (
+        "lua",
+        "local words = {}\n\
+         function words.metadata() return { styles = { \"nope\" } } end\n\
+         return words\n",
+        "local words = require(\"words\")\n\
+         function init() end\nfunction refresh() end\n\
+         function metadata() return { subscriptions = {} } end\n\
+         function render(monitor) return ui.text(\"x\") end\n",
+    ),
+    (
+        "rhai",
+        "fn metadata() { #{ styles: [\"nope\"] } }\n",
+        "import \"words\" as words;\n\
+         fn init() {}\nfn refresh() {}\n\
+         fn metadata() { #{ subscriptions: [] } }\n\
+         fn render(monitor) { ui.text(\"x\") }\n",
+    ),
+];
+
+#[test]
+fn test_a_missing_sheet_of_a_library_names_the_library() {
+    for (engine, library, module) in MISSING_LIBRARY_SHEET {
+        let home = TestHome::new(&format!("check-library-sheet-{engine}"));
+        write(&user_file(&home, &format!("lib/words.{engine}")), library);
+        write(&user_file(&home, &format!("modules/mine.{engine}")), module);
+        let config = "[bar.main.options]\nleft = [\"mine\"]\n";
+        write(&user_file(&home, "config.toml"), config);
+        // The module lists no sheet, so it gets the one named after it.
+        write(&user_file(&home, "styles/mine.css"), "");
+
+        let problems = problems(&home, &[]);
+
+        assert_eq!(subjects(&problems), [("style", "nope")], "{engine}");
+        let message = problems[0]["message"].as_str().unwrap();
+        let expected = "declared by the `words` library";
+        assert!(message.ends_with(expected), "{engine}: {message}");
+    }
+}
+
 #[test]
 fn test_every_problem_is_reported_not_just_the_first() {
     let home = TestHome::new("check-all");

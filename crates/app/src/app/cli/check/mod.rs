@@ -135,6 +135,7 @@ fn check_setup(config: &Config, env: &AppEnvironment, outputs: Option<&[String]>
         let outcome = modules::check(&placed, config, env);
         problems.extend(outcome.problems);
         declared.push((placed.subject().to_owned(), outcome.declared.styles));
+        declared.extend(styles::by_library(outcome.declared.brought));
         signals.extend(outcome.declared.signals);
         deprecations.extend(outcome.declared.deprecation);
     }

@@ -1,10 +1,12 @@
 //! The style resolver a module's actor gets: `base` first, in the base layer, then the
 //! module's own sheets in order, skipping any sheet that cannot be read or parsed.
 use super::super::ModuleRegistry;
+use cranky_module_runtime::ports::LibraryRecord;
 use cranky_primitives::color::{Color, DrawingColor};
 use cranky_render::styling::domain::{
     ElementIdentity, ElementQuery, InheritedStyle, StyleSheetName,
 };
+use cranky_render::styling::ports::StyleResolverPort;
 
 const BASE_RED: &str = "probe { background-color: #ff0000; }";
 const PROBE_BLUE: &str = "probe { background-color: #0000ff; }";
@@ -33,7 +35,12 @@ fn probe_background(registry: &ModuleRegistry, styles: &[&str]) -> Option<Color>
         .iter()
         .map(|name| StyleSheetName::new(*name).unwrap())
         .collect();
-    let resolver = registry.create_style_resolver_for_module(&names);
+    let resolver = registry.create_style_resolver_for_module(&names, LibraryRecord::default());
+    background_of(resolver.as_ref())
+}
+
+/// The solid background `resolver` gives a bare `probe` element, if any.
+fn background_of(resolver: &dyn StyleResolverPort) -> Option<Color> {
     let query = ElementQuery::new(ElementIdentity::new("probe", None, &[]), &[], None);
     match resolver
         .resolve_style(&query, &InheritedStyle::default())
@@ -98,4 +105,24 @@ fn an_unparseable_base_sheet_is_skipped_and_the_module_sheets_still_load() {
         registry_with_user_styles(&home, &[("base", UNPARSEABLE), ("probe", PROBE_BLUE)]);
     assert_eq!(probe_background(&registry, &[]), None);
     assert_eq!(probe_background(&registry, &["probe"]), Some(BLUE));
+}
+
+/// A library loaded after the module started restyles the resolver the module already has, its
+/// sheet coming before the module's own.
+#[test]
+fn a_sheet_a_library_declares_later_joins_the_resolver_before_the_module_sheets() {
+    let home = cranky_test_utils::TestHome::new("registry-styles");
+    let sheets = [("brought", BASE_RED), ("probe", PROBE_BLUE)];
+    let registry = registry_with_user_styles(&home, &sheets);
+    let record = LibraryRecord::default();
+    let own = [StyleSheetName::new("unrelated").unwrap()];
+    let bare = registry.create_style_resolver_for_module(&own, record.clone());
+    let probe = [StyleSheetName::new("probe").unwrap()];
+    let styled = registry.create_style_resolver_for_module(&probe, record.clone());
+    assert_eq!(background_of(bare.as_ref()), None);
+
+    record.declare("words", &[StyleSheetName::new("brought").unwrap()]);
+
+    assert_eq!(background_of(bare.as_ref()), Some(RED));
+    assert_eq!(background_of(styled.as_ref()), Some(BLUE));
 }

@@ -1,6 +1,7 @@
 //! The warning for the fonts the loaded sheets name and no installed font provides.
 use super::super::ModuleRegistry;
 use cranky_config::ports::FontValidatorPort;
+use cranky_module_runtime::ports::LibraryRecord;
 use cranky_render::styling::domain::StyleSheetName;
 
 /// Finds only the family `Installed`.
@@ -28,7 +29,8 @@ fn logs_of_loading(sheets: &[(&str, &str)], styles: &[&str]) -> String {
         .collect();
     cranky_test_utils::capture_logs(|| {
         for _ in 0..2 {
-            let _resolver = registry.create_style_resolver_for_module(&names);
+            let _resolver =
+                registry.create_style_resolver_for_module(&names, LibraryRecord::default());
         }
     })
 }
