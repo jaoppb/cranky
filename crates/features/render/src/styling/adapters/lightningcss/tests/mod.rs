@@ -9,6 +9,7 @@ mod font_weight;
 mod grid_selectors;
 mod inheritance;
 mod layout_integration;
+mod overflow;
 mod property_appliers;
 mod property_box_model;
 mod property_color_font;

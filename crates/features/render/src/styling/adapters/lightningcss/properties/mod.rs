@@ -11,6 +11,7 @@ pub mod grid;
 pub mod lengths;
 pub mod named_fonts;
 pub mod object_fit;
+pub mod overflow;
 pub mod wrapping;
 
 use box_model::{
@@ -32,6 +33,7 @@ use grid::{
 pub(crate) use lengths::{detect_lengths, detect_relative_font_size};
 pub(crate) use named_fonts::named_families;
 use object_fit::apply_object_fit;
+use overflow::apply_overflow;
 use wrapping::apply_wrapping;
 
 use crate::styling::domain::{ComputedStyle, Declarations, DeclaredValues, SubDeclarations};
@@ -56,6 +58,7 @@ pub(crate) fn parse_property_list(props: &[Property<'_>]) -> ComputedStyle {
             || apply_grid_container_properties(&mut style, prop)
             || apply_grid_item_properties(&mut style, prop)
             || apply_object_fit(&mut style, prop)
+            || apply_overflow(&mut style, prop)
             || apply_cursor(&mut style, prop)
             || apply_wrapping(&mut style, prop);
     }

@@ -205,6 +205,16 @@ impl ObjectFit {
     }
 }
 
+/// What a box does with content taller than itself, as CSS `overflow-y` says; either way it
+/// paints nothing outside its content box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum OverflowY {
+    /// The content scrolls; `scroll` and `auto` both say so.
+    Scroll,
+    /// The content is clipped and never moves.
+    Hidden,
+}
+
 /// How full a progress element is, as a fraction within `0.0..=1.0`.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize, Default)]
 pub struct ProgressValue(f32);

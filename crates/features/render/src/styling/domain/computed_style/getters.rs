@@ -7,7 +7,7 @@ use crate::layout_engine::domain::{
 };
 use crate::styling::domain::grid_types::{DisplayMode, GridAutoFlow, GridLinePlacement, GridTrack};
 use crate::styling::domain::values::StyleWeight;
-use crate::styling::domain::values::{CssLength, FlexGrow, FlexShrink, ObjectFit};
+use crate::styling::domain::values::{CssLength, FlexGrow, FlexShrink, ObjectFit, OverflowY};
 use cranky_canvas::ports::text::LineLimit;
 use cranky_canvas::ports::text::TextFont;
 use cranky_config::domain::{
@@ -249,6 +249,11 @@ impl ComputedStyle {
     pub(crate) const fn grid_row(&self) -> Option<&GridLinePlacement> {
         self.grid_row.as_ref()
     }
+    #[must_use]
+    pub(crate) const fn overflow_y(&self) -> Option<OverflowY> {
+        self.overflow_y
+    }
+
     #[must_use]
     pub(crate) const fn object_fit(&self) -> Option<ObjectFit> {
         self.object_fit

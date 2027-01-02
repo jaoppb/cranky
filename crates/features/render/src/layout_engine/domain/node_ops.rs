@@ -2,11 +2,24 @@
 //! collecting embedded module layouts.
 use super::popup::{ActivePanel, AnchoredPopup};
 use super::render_node::RenderNode;
+use super::scroll_box::contains;
 use super::styled_node::StyledNode;
 use crate::styling::domain::ComputedStyle;
 use crate::vdom::domain::{NodePath, SurfaceSpace};
 use cranky_primitives::geometry::{Position, Rect};
-use cranky_primitives::{ChildBounds, ChildModuleLayout, LayoutSurface, SizeConstraint};
+use cranky_primitives::{ChildBounds, ChildModuleLayout, LayoutSurface, ModuleKey, SizeConstraint};
+use std::collections::HashSet;
+use std::sync::{LazyLock, Mutex, PoisonError};
+
+/// The modules already warned about for sitting in a clipping box.
+static CLIPPED: LazyLock<Mutex<HashSet<ModuleKey>>> = LazyLock::new(Mutex::default);
+
+/// Whether a node is inside a clipping box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Within {
+    Open,
+    Clipped,
+}
 
 const fn layout_surface_of(surface: SurfaceSpace) -> LayoutSurface {
     match surface {
@@ -30,20 +43,25 @@ fn module_constraint(rect: Rect, style: &ComputedStyle) -> SizeConstraint {
 }
 
 impl RenderNode {
-    /// The layout of every embedded child module in this tree, in tree order.
+    /// The layout of every embedded child module in this tree, in tree order. A module inside
+    /// a box that clips or scrolls has none, as nothing would cut it to that box: it is logged
+    /// once and draws nothing.
     #[must_use]
     pub fn collect_module_layouts(&self) -> Vec<ChildModuleLayout> {
         let mut layouts = Vec::new();
-        self.collect_module_layouts_recursive(&mut layouts);
+        self.collect_module_layouts_recursive(Within::Open, &mut layouts);
         layouts
     }
 
-    fn collect_module_layouts_recursive(&self, out: &mut Vec<ChildModuleLayout>) {
-        if let Some(layout) = self.module_layout() {
-            out.push(layout);
+    fn collect_module_layouts_recursive(&self, within: Within, out: &mut Vec<ChildModuleLayout>) {
+        match (within, self.module_layout()) {
+            (Within::Open, Some(layout)) => out.push(layout),
+            (Within::Clipped, Some(layout)) => warn_clipped_module(layout.key()),
+            (_, None) => {}
         }
+        let inner = self.clip_box().map_or(within, |_| Within::Clipped);
         for child in self.children() {
-            child.collect_module_layouts_recursive(out);
+            child.collect_module_layouts_recursive(inner, out);
         }
     }
 
@@ -79,17 +97,13 @@ impl RenderNode {
     /// Calls `visit` with every node under `pos`, in the order of [`Self::hit_test`], without
     /// allocating.
     pub fn for_each_hit<'a>(&'a self, pos: Position, visit: &mut dyn FnMut(&'a Self)) {
-        let rect = self.rect();
-        let width_i32 = i32::try_from(rect.width()).unwrap_or(i32::MAX);
-        let height_i32 = i32::try_from(rect.height()).unwrap_or(i32::MAX);
-        let max_x = rect.x().saturating_add(width_i32);
-        let max_y = rect.y().saturating_add(height_i32);
-        let inside =
-            pos.x() >= rect.x() && pos.x() < max_x && pos.y() >= rect.y() && pos.y() < max_y;
-        if !inside {
+        if !contains(self.rect(), pos) {
             return;
         }
         visit(self);
+        if self.clip_box().is_some_and(|area| !contains(area, pos)) {
+            return;
+        }
         for child in self.children() {
             child.for_each_hit(pos, visit);
         }
@@ -139,6 +153,23 @@ impl RenderNode {
             .last()
             .or_else(|| self.tooltip())
     }
+}
+
+fn warn_clipped_module(key: &ModuleKey) {
+    let mut warned = CLIPPED.lock().unwrap_or_else(PoisonError::into_inner);
+    if warned.insert(key.clone()) {
+        log_clipped_module(key);
+    }
+}
+
+/// Warns that the embedded module `key` is not drawn where it is.
+///
+/// Kept out of line to keep its caller under `cognitive_complexity`.
+fn log_clipped_module(key: &ModuleKey) {
+    tracing::warn!(
+        module = %key,
+        "ui.module inside a box with overflow-y is not supported yet; it draws nothing"
+    );
 }
 
 #[cfg(test)]

@@ -175,6 +175,14 @@ fn gaps_of(computed: &ComputedStyle) -> TaffySize<LengthPercentage> {
     }
 }
 
+/// Lets a container with `overflow-y` be shorter than its content, which it clips.
+const fn apply_overflow(style: &mut Style, node: &StyledNode) {
+    let container = matches!(node, StyledNode::Flex { .. } | StyledNode::Grid { .. });
+    if container && node.style().overflow_y().is_some() {
+        style.overflow.y = taffy::style::Overflow::Hidden;
+    }
+}
+
 #[must_use]
 pub(super) fn node_to_style(node: &StyledNode, measurer: &mut dyn TextMeasurer) -> Style {
     let computed = node.style();
@@ -199,6 +207,7 @@ pub(super) fn node_to_style(node: &StyledNode, measurer: &mut dyn TextMeasurer) 
     };
 
     apply_display_mode(&mut style, computed, node);
+    apply_overflow(&mut style, node);
     apply_sizing_and_flex(&mut style, computed);
     apply_node_dimensions(&mut style, node, measurer);
 
