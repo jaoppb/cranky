@@ -325,6 +325,19 @@ fn test_a_waiter_that_starts_waiting_after_the_clear_is_woken() {
 }
 
 #[test]
+fn test_the_owners_include_one_whose_data_is_not_written_yet() {
+    let bench = Bench::new();
+    bench.plant("weather.json", "{}");
+
+    bench.open("clock").set("city", Value::Integer(1)).unwrap();
+
+    assert_eq!(bench.text("clock.json"), None);
+    let owners = bench.store.owners().unwrap();
+    let names: Vec<&str> = owners.iter().map(OwnerName::as_str).collect();
+    assert_eq!(names, ["clock", "weather"]);
+}
+
+#[test]
 fn test_a_set_before_a_clear_is_not_written_after_it() {
     let bench = Bench::new();
     let owner = bench.open("clock");
