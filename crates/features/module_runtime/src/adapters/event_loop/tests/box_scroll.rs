@@ -20,7 +20,7 @@ use cranky_render::vdom::domain::{
     ClickHandlers, ElementSelectors, Interactions, NodeKey, PopupSpec, ProgressBar, SliderParams,
     SliderSpec, TextContent, UiAction, VNode,
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 /// Boxes 40 px high with rows of 10 px.
@@ -324,6 +324,20 @@ fn a_still_pointer_hovers_what_moved_under_it() {
     assert!(!finger(&mut event_loop, 2.0), "the same row is under it");
     assert!(finger(&mut event_loop, 10.0), "the next row is under it");
     assert_eq!(called(&log), Vec::<String>::new());
+}
+
+/// A monitor that goes away takes the positions of its boxes with it (D13).
+#[test]
+fn a_monitor_that_left_forgets_where_its_boxes_were() {
+    let (mut event_loop, _wiring, _log) = showing(boxed("list", rows(20)));
+    finger(&mut event_loop, 30.0);
+    render(&mut event_loop);
+    assert_eq!(offset(&event_loop), 30);
+
+    event_loop.pointer_handler.retain_monitors(&HashSet::new());
+    render(&mut event_loop);
+
+    assert_eq!(offset(&event_loop), 0);
 }
 
 fn anchor_of(popup_rows: usize) -> VNode {

@@ -97,6 +97,7 @@ impl<
         self.popup_render_trees.retain(|id, _| live.contains(id));
         self.panel_render_trees.retain(|id, _| live.contains(id));
         self.tooltip_render_trees.retain(|id, _| live.contains(id));
+        self.popup_offsets.retain(|id, _| live.contains(id));
         self.child_layouts_present.retain(|id, _| live.contains(id));
         self.surface_sizes_used.retain(|id, _| live.contains(id));
         self.pointer_handler.retain_monitors(&live);
