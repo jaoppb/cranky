@@ -14,7 +14,7 @@ use cranky_events::core::InboxMessage;
 use cranky_events::signals::{BarSite, SignalKind};
 use cranky_events::state::notifications::NotificationRequest;
 use cranky_primitives::geometry::Rect;
-use cranky_primitives::{ModuleId, MonitorId};
+use cranky_primitives::{ModuleId, MonitorId, PopupOffset};
 use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use cranky_render::layout_engine::domain::{DisplayCommandSender, RenderNode};
 use cranky_render::vdom::domain::{UiCommand, UiCommandSender};
@@ -51,6 +51,8 @@ pub(crate) struct EventLoop<
     /// disappears, without spamming one on every render of a module that
     /// never has children.
     pub(crate) child_layouts_present: HashMap<MonitorId, bool>,
+    /// Where the script offset the popup it last showed on each monitor.
+    pub(super) popup_offsets: HashMap<MonitorId, PopupOffset>,
     /// The size the script's `surface` had at the last render on each monitor.
     pub(super) surface_sizes_used: HashMap<MonitorId, OnScreenSize>,
     /// The monitor sizes the script's list of monitors was last read with.
@@ -84,6 +86,7 @@ impl<
             panel_render_trees: HashMap::new(),
             tooltip_render_trees: HashMap::new(),
             child_layouts_present: HashMap::new(),
+            popup_offsets: HashMap::new(),
             surface_sizes_used: HashMap::new(),
             monitor_sizes_read: HashMap::new(),
         }

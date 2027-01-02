@@ -8,7 +8,7 @@ use crate::layout_engine::domain::{
 };
 use crate::styling::domain::grid_types::{DisplayMode, GridAutoFlow, GridLinePlacement, GridTrack};
 use crate::styling::domain::values::{
-    CssLength, FlexGrow, FlexShrink, ObjectFit, Opacity, StyleWeight,
+    CssLength, FlexGrow, FlexShrink, ObjectFit, Opacity, OverflowY, StyleWeight,
 };
 use cranky_canvas::ports::text::LineLimit;
 use cranky_config::domain::{BorderRadius, BorderSize, FontFamily, FontSize};
@@ -145,6 +145,10 @@ impl ComputedStyle {
     /// Sets the cursor the element declares.
     pub const fn set_cursor(&mut self, cursor: cranky_primitives::cursor::CursorShape) {
         self.cursor = Some(cursor);
+    }
+
+    pub(crate) const fn set_overflow_y(&mut self, overflow_y: OverflowY) {
+        self.overflow_y = Some(overflow_y);
     }
 
     pub(crate) const fn set_object_fit(&mut self, object_fit: ObjectFit) {

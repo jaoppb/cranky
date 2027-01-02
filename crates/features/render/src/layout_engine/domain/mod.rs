@@ -8,6 +8,7 @@ pub mod layout_root;
 pub mod node_ops;
 pub mod popup;
 pub mod render_node;
+mod scroll_box;
 mod slider_painter;
 pub mod style;
 pub mod styled_node;

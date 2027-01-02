@@ -3,6 +3,7 @@ mod calc_resolve;
 mod diff;
 mod grid_converter;
 mod layout_pass;
+mod natural_rows;
 mod reconciler;
 mod render_tree;
 mod style;

@@ -2,7 +2,7 @@
 use super::super::box_model::{BackgroundClip, BoxSizing, Side, Sides};
 use super::super::grid_types::{DisplayMode, GridAutoFlow, GridLinePlacement, GridTrack};
 use super::super::values::{
-    CssLength, FlexGrow, FlexShrink, ObjectFit, Opacity, StyleWeight, WhiteSpace,
+    CssLength, FlexGrow, FlexShrink, ObjectFit, Opacity, OverflowY, StyleWeight, WhiteSpace,
 };
 use crate::layout_engine::domain::{
     AlignItems, BoxMargin, FlexDirection, Gap, JustifyContent, PositionType,
@@ -60,6 +60,7 @@ pub struct ComputedStyle {
     pub(crate) position: Option<PositionType>,
     pub(crate) opacity: Option<Opacity>,
     pub(crate) object_fit: Option<ObjectFit>,
+    pub(crate) overflow_y: Option<OverflowY>,
     pub(crate) flex_grow: Option<FlexGrow>,
     pub(crate) flex_shrink: Option<FlexShrink>,
     pub(crate) flex_basis: Option<CssLength>,
@@ -174,6 +175,7 @@ impl ComputedStyle {
         override_if_set(&mut self.position, other.position.as_ref());
         override_if_set(&mut self.opacity, other.opacity.as_ref());
         override_if_set(&mut self.object_fit, other.object_fit.as_ref());
+        override_if_set(&mut self.overflow_y, other.overflow_y.as_ref());
         override_if_set(&mut self.flex_grow, other.flex_grow.as_ref());
         override_if_set(&mut self.flex_shrink, other.flex_shrink.as_ref());
         override_if_set(&mut self.flex_basis, other.flex_basis.as_ref());
@@ -359,6 +361,7 @@ mod tests {
         style.position = Some([PositionType::Absolute, PositionType::Relative][seed.flip()]);
         style.opacity = Some(Opacity::new(seed.number(25.0) / 100.0).unwrap());
         style.object_fit = Some([ObjectFit::Cover, ObjectFit::ScaleDown][seed.flip()]);
+        style.overflow_y = Some([OverflowY::Scroll, OverflowY::Hidden][seed.flip()]);
         style.flex_grow = Some(FlexGrow::new(seed.number(26.0)).unwrap());
         style.flex_shrink = Some(FlexShrink::new(seed.number(27.0)).unwrap());
         style.flex_basis = Some(seed.pixels(28.0));

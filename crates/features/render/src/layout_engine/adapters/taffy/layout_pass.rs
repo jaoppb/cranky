@@ -1,6 +1,7 @@
 use super::TaffyLayoutAdapter;
 use super::calc_resolve::resolve_pending_calcs;
 use super::diff::diff;
+use super::natural_rows::keep_natural_rows;
 use super::reconciler::{LayoutState, apply_patch, build_layout_state};
 use super::render_tree::{TaffyNode, build_render_tree};
 use super::tree_builder::TaffyTreeBuilder;
@@ -116,12 +117,14 @@ impl TaffyLayoutAdapter {
         measurer: &mut dyn TextMeasurer,
     ) -> Result<LayoutState, LayoutError> {
         let mut builder = TaffyTreeBuilder::new(&mut self.taffy);
-        if let Some(state) = &self.state {
+        let state = if let Some(state) = &self.state {
             let patch = diff(state, node, measurer);
             apply_patch(&mut builder, patch, measurer)
         } else {
             build_layout_state(&mut builder, node, measurer)
-        }
+        }?;
+        keep_natural_rows(&mut self.taffy, &state)?;
+        Ok(state)
     }
 
     /// A pinned root is laid out twice: unpinned first, whose size is what an embedder may

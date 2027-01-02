@@ -1,5 +1,6 @@
 mod answer;
 mod bar_context;
+mod box_scroll;
 mod child_layouts;
 mod context_stats;
 mod cursor;

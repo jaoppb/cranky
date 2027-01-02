@@ -13,6 +13,7 @@ impl ComputedStyle {
             "border-radius" => self.border_radius = None,
             "opacity" => self.opacity = None,
             "object-fit" => self.object_fit = None,
+            "overflow-y" => self.overflow_y = None,
             "line-clamp" => self.line_clamp = None,
             "display" => self.display = None,
             "position" => self.position = None,

@@ -14,7 +14,7 @@ use super::state::WaylandState;
 use crate::composite::{Hit, PointerTarget, crossing};
 use cranky_events::core::{
     InteractionEvent, PointerButton, PointerEvent, PointerSerial, ScrollAxis, ScrollDelta,
-    SurfaceKind,
+    ScrollSource, SurfaceKind,
 };
 use cranky_primitives::geometry::Position;
 use cranky_render::layout_engine::domain::FloatingKind;
@@ -343,6 +343,7 @@ pub(super) fn handle_pointer_axis(
         return;
     };
     let (surface, amount) = (target.2, ScrollDelta::new(value));
+    let source = state.pointer.scroll_source;
     send(
         state,
         &target,
@@ -350,8 +351,19 @@ pub(super) fn handle_pointer_axis(
             surface,
             axis: scroll_axis(axis),
             amount,
+            source,
         },
     );
+}
+
+/// What a `wl_pointer` axis source turns a scroll with: a wheel, or else a finger.
+pub(super) const fn scroll_source(source: WEnum<wl_pointer::AxisSource>) -> ScrollSource {
+    match source {
+        WEnum::Value(wl_pointer::AxisSource::Finger | wl_pointer::AxisSource::Continuous) => {
+            ScrollSource::Finger
+        }
+        _ => ScrollSource::Wheel,
+    }
 }
 
 /// The scroll axis of a `wl_pointer` axis: vertical, or else horizontal.
@@ -551,6 +563,7 @@ mod dispatch_pointer_button_tests {
             surface,
             axis: ScrollAxis::Vertical,
             amount: ScrollDelta::new(2.5),
+            source: cranky_events::core::ScrollSource::Wheel,
         }
     }
 
@@ -765,6 +778,7 @@ mod dispatch_pointer_button_tests {
             surface: SurfaceKind::Bar,
             axis: ScrollAxis::Horizontal,
             amount: ScrollDelta::new(1.5),
+            source: cranky_events::core::ScrollSource::Wheel,
         };
         assert_eq!(drain(&mut rx), vec![bar(scroll)]);
     }

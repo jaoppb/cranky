@@ -117,6 +117,7 @@ fn a_scroll_over_a_composited_module_reaches_it() {
         surface: SurfaceKind::Bar,
         axis: ScrollAxis::Vertical,
         amount: ScrollDelta::new(2.5),
+        source: cranky_events::core::ScrollSource::Wheel,
     };
     assert_eq!(drain(&mut rx), vec![routed(MODULE, scroll)]);
 }

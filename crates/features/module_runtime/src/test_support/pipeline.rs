@@ -75,6 +75,7 @@ pub struct PipelineFixture<E> {
     popup_engine: E,
     panel_engine: E,
     tooltip_engine: E,
+    scroll_positions: crate::domain::ScrollPositions,
 }
 
 impl<E: cranky_render::layout_engine::ports::LayoutEnginePort> PipelineFixture<E> {
@@ -101,6 +102,7 @@ impl<E: cranky_render::layout_engine::ports::LayoutEnginePort> PipelineFixture<E
             current_constraint: cranky_primitives::SizeConstraint::none(),
             current_child_sizes: None,
             interaction_context: None,
+            scroll_positions: &mut self.scroll_positions,
             canvas_factory: &mut self.factory,
             layout_engine: &mut self.engine,
             popup_layout_engine: &mut self.popup_engine,

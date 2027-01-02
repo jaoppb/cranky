@@ -1,6 +1,7 @@
 //! The canvas that paints into a borrowed pixel buffer with tiny-skia and cosmic-text.
 //!
 //! With the font cache it paints with, and the factory that builds a canvas over it.
+use super::clip::ClipStack;
 use super::measurer::CosmicTextMeasurer;
 use crate::ports::canvas::{Canvas, CanvasFactory};
 use crate::ports::draw::{BorderStroke, ImagePlacement, PaintTarget, RgbaImage, RoundedRect};
@@ -8,7 +9,7 @@ use crate::ports::text::{Font, TextPlacement, TextRun};
 use cosmic_text::fontdb::Database;
 use cosmic_text::{FontSystem, SwashCache};
 use cranky_primitives::color::DrawingColor;
-use cranky_primitives::geometry::Scale;
+use cranky_primitives::geometry::{Rect, Scale};
 use std::path::{Path, PathBuf};
 use tiny_skia::PixmapMut;
 
@@ -35,6 +36,7 @@ pub(crate) struct TinySkiaCosmicCanvas<'a> {
     pub(super) fonts: &'a mut FontCache,
     pub(crate) scale: Scale,
     pub(crate) default_font: Font,
+    pub(super) clips: ClipStack,
 }
 
 impl<'a> TinySkiaCosmicCanvas<'a> {
@@ -54,6 +56,7 @@ impl<'a> TinySkiaCosmicCanvas<'a> {
             fonts,
             scale,
             default_font,
+            clips: ClipStack::default(),
         }
     }
 }
@@ -73,6 +76,18 @@ impl Canvas for TinySkiaCosmicCanvas<'_> {
 
     fn draw_image(&mut self, image: RgbaImage<'_>, placement: ImagePlacement) {
         self.draw_image_impl(image, placement);
+    }
+
+    fn push_clip(&mut self, area: Rect) {
+        let Some(pixmap) = &self.pixmap else {
+            return;
+        };
+        let surface = (pixmap.width(), pixmap.height());
+        self.clips.push((area, self.scale), surface);
+    }
+
+    fn pop_clip(&mut self) {
+        self.clips.pop();
     }
 }
 

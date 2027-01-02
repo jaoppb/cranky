@@ -3,6 +3,7 @@
 //! and the layout invariants (#551).
 
 pub mod case;
+pub mod clipping;
 pub mod compare;
 pub mod composed;
 pub mod gallery;

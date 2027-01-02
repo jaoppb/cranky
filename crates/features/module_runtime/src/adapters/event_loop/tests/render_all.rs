@@ -8,7 +8,7 @@ use cranky_config::domain::{Config, Remarks, Wording};
 use cranky_primitives::geometry::{Position, Rect, Size};
 use cranky_primitives::{
     ChildBounds, ModuleId, ModuleKey, ModuleName, ModuleOptions, ModuleSite, MonitorId,
-    SizeConstraint,
+    PopupOffset, SizeConstraint,
 };
 use cranky_render::layout_engine::adapters::taffy::TaffyLayoutAdapter;
 use cranky_render::vdom::domain::{
@@ -38,6 +38,8 @@ fn fill_per_monitor_state(event_loop: &mut ChannelEventLoop, monitor: &MonitorId
     ] {
         trees.insert(monitor.clone(), (None, make_test_rect_node()));
     }
+    let offset = PopupOffset::new(1, 2);
+    event_loop.popup_offsets.insert(monitor.clone(), offset);
     event_loop
         .child_layouts_present
         .insert(monitor.clone(), true);
@@ -69,6 +71,7 @@ fn a_monitor_that_is_gone_loses_every_per_monitor_state() {
     ] {
         assert!(!trees.contains_key(&gone));
     }
+    assert!(!event_loop.popup_offsets.contains_key(&gone));
     assert_eq!(
         event_loop.child_layouts_present.keys().collect::<Vec<_>>(),
         [&dp1]

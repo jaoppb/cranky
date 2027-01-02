@@ -211,6 +211,7 @@ impl Painter {
             current_bounds: pass.bounds,
             current_constraint: pass.constraint,
             current_child_sizes: pass.child_sizes,
+            scroll_positions: &mut cranky_module_runtime::domain::ScrollPositions::default(),
             interaction_context: Some(stage.interaction.clone()),
             canvas_factory: &mut canvases,
             layout_engine: tree,

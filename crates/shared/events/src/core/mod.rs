@@ -8,7 +8,7 @@ pub mod window;
 
 pub use pointer::{
     InteractionEvent, PointerButton, PointerEvent, PointerSerial, ScrollAxis, ScrollDelta,
-    SurfaceKind, SurfaceLifecycleEvent,
+    ScrollSource, SurfaceKind, SurfaceLifecycleEvent,
 };
 pub use router::{InboxMessage, PointerInbox, PointerMessage, PointerRouter};
 pub use window::{WindowAddress, WindowManagerEvent, WindowTitle};

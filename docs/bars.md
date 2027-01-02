@@ -418,6 +418,22 @@ The Nerd Font package of the default font has Regular, Medium and Bold only, so 
 
 A text wraps only where something limits its width: a `width` or `max-width` on it or on a container, or a bar or output with a fixed width. Where nothing does (a popup or an `"auto"` side bar that grows with its content), give one a `max-width`. A fixed `height` does not cut lines. A module embedded with `ui.module` keeps its own width unless the embedding sheet gives it one (`module.name { width: 100%; }`); with a given width it wraps in it and is as tall as its lines.
 
+**Scrolling boxes.** `overflow-y` on a `ui.flex` or a `ui.grid` makes it a box whose content is painted, clicked and hovered inside its content box (its size less its border and padding) only. Give the box a height for the content to overflow, with `height` or `max-height` or by what holds it:
+
+```css
+.list {
+  flex-direction: column;
+  max-height: 240px;
+  overflow-y: auto; /* `scroll` is the same; `hidden` clips and never scrolls */
+}
+```
+
+The mouse wheel or a touchpad over the box scrolls it: a wheel notch moves 60 logical pixels and a touchpad moves pixel for pixel. Scrolling runs no script. One scroll goes to one taker, the innermost of a `ui.slider`, an element with `on_scroll` and a scrolling box under the pointer; a box already at its end keeps it, so nothing behind it moves. Only vertical scrolls move a box, and no scroll bar is drawn yet.
+
+Cranky keeps the position for each monitor, surface and box. A box is known by its `key` when it has one, else by its place in the tree, so give it another `key` to start it at the top again. When the content changes, the distance scrolled stays, held inside the new height. A closed popup or panel forgets the positions of its boxes; a hidden bar or surface keeps them.
+
+The items of a column with `overflow-y` keep their natural height instead of shrinking to fit, unless a `flex-shrink` says otherwise. Every item is still laid out, on screen or not, so a very long one costs what its length costs. Build items from plain elements: a `ui.module` inside such a box draws nothing yet and is named in one warning in the log. `overflow`, `overflow-x` and the other values of `overflow-y` are ignored with a warning.
+
 **Theme tokens.** `base.css` declares the colours and the sizes of the built-in sheets once, as custom properties in its `*` block. To change one for every module, copy the sheet with `cranky style eject base` and edit the value. To change one for a single module, declare it again in the `*` block of your copy of that module's sheet.
 
 | Token | Value | What it sizes |

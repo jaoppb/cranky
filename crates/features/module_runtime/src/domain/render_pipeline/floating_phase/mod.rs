@@ -9,8 +9,10 @@ pub use content::{FloatingCache, FloatingEngine, FloatingPass, PopupRenderLayout
 use content::{HoverTrees, layout_panel, layout_popup, layout_tooltip};
 pub(super) use gate::apply_gate;
 
+use crate::domain::ScrollPositions;
 use cranky_canvas::ports::canvas::CanvasFactory;
-use cranky_primitives::ChildModuleLayout;
+use cranky_events::core::SurfaceKind;
+use cranky_primitives::{ChildModuleLayout, MonitorId};
 use cranky_render::layout_engine::domain::RenderNode;
 use cranky_render::layout_engine::ports::LayoutEnginePort;
 
@@ -33,6 +35,8 @@ pub(crate) struct FloatingEngines<'a, E: LayoutEnginePort> {
     pub(crate) popup: FloatingEngine<'a, E>,
     pub(crate) panel: FloatingEngine<'a, E>,
     pub(crate) tooltip: FloatingEngine<'a, E>,
+    /// Places the boxes of the popup and the panel where they are scrolled to.
+    pub(crate) scrolls: &'a mut ScrollPositions,
 }
 
 /// Whether a floating surface must keep what it shows because an embedded child has not settled
@@ -141,13 +145,16 @@ pub(crate) fn layout_floating<F: CanvasFactory, E: LayoutEnginePort>(
         popup: popup_engine,
         panel: panel_engine,
         tooltip: tooltip_engine,
+        scrolls,
     } = engines;
-    let popup = render_node
+    let mut popup = render_node
         .find_popup_with_anchor()
         .and_then(|anchored| layout_popup(&anchored, popup_engine, pass));
-    let panel = render_node
+    let mut panel = render_node
         .find_panel()
         .and_then(|active| layout_panel(&active, panel_engine, pass));
+    let spot = (scrolls, pass.monitor_id);
+    place_scrolls(spot, popup.as_mut(), panel.as_mut());
     let trees = HoverTrees {
         bar: render_node,
         popup: popup.as_ref().map(PopupRenderLayout::node),
@@ -156,4 +163,16 @@ pub(crate) fn layout_floating<F: CanvasFactory, E: LayoutEnginePort>(
     let tooltip = layout_tooltip(trees, tooltip_engine, pass);
 
     FloatingLayouts::new(popup, panel, tooltip)
+}
+
+/// Places the boxes of the popup and the panel of a monitor where they are scrolled to, so the
+/// tooltip, hit testing and paint see them there.
+fn place_scrolls(
+    (scrolls, monitor): (&mut ScrollPositions, &MonitorId),
+    popup: Option<&mut PopupRenderLayout>,
+    panel: Option<&mut RenderNode>,
+) {
+    let popup = popup.map(PopupRenderLayout::node_mut);
+    scrolls.apply_floating((monitor, SurfaceKind::Popup), popup);
+    scrolls.apply_floating((monitor, SurfaceKind::Panel), panel);
 }

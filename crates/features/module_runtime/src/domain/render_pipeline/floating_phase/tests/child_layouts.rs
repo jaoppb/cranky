@@ -123,6 +123,7 @@ fn lay_out(bar: &RenderNode, caches: FloatingContentCaches<'_>) -> FloatingLayou
         popup: FloatingEngine::new(&mut calendar, popup),
         panel: FloatingEngine::new(&mut launcher, panel),
         tooltip: FloatingEngine::new(&mut weather, tooltip),
+        scrolls: &mut crate::domain::ScrollPositions::default(),
     };
     let mut pass = FloatingPass {
         monitor_id: &MonitorId::new(MONITOR),

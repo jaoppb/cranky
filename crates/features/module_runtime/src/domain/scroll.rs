@@ -1,13 +1,17 @@
 //! Routes a scroll to the element under the pointer: the wheel event carries no position, so the
 //! handler keeps the last one the pointer had on each surface.
-use super::pointer_handler::{PointerAction, PointerHandler, PointerOutcome, PointerTarget};
+use super::pointer_handler::{
+    PointerAction, PointerHandler, PointerOutcome, PointerTarget, capture_node_ref,
+};
+use super::scroll_positions::BoxScroll;
 use super::slider_input::{SliderTouch, WheelMove};
 use crate::domain::Change;
 use crate::ports::{ScriptArgs, ScriptCtx};
-use cranky_events::core::{PointerEvent, ScrollAxis, ScrollDelta, SurfaceKind};
+use cranky_events::core::{PointerEvent, ScrollAxis, ScrollDelta, ScrollSource, SurfaceKind};
 use cranky_primitives::geometry::Position;
 use cranky_primitives::{FunctionName, MonitorId};
-use cranky_render::vdom::domain::{ScriptCall, UiAction};
+use cranky_render::layout_engine::domain::RenderNode;
+use cranky_render::vdom::domain::{NodeRef, ScriptCall, UiAction};
 
 /// The call of a script function for one scroll: which function, on which monitor, and how far
 /// the wheel moved along which axis.
@@ -39,18 +43,24 @@ impl ScrollCall {
     }
 }
 
-/// The script function the nearest element at `pos` of the target's tree runs on a scroll, if it
-/// is a script call.
-fn scroll_handler(target: PointerTarget<'_>, pos: Position) -> Option<&ScriptCall> {
-    let hit = target.tree().hit_test(pos);
-    let handler = hit
-        .iter()
-        .rev()
-        .find_map(|node| node.on_click().and_then(|handlers| handlers.scroll()))?;
-    match handler {
-        UiAction::ScriptCall(call) => Some(call),
-        _ => None,
-    }
+/// What takes a scroll: a handler of the script, or a box to scroll.
+enum Taker<'a> {
+    Handler(&'a UiAction),
+    Box(NodeRef),
+}
+
+/// The first element from the deepest of `hit` up that takes a scroll along `axis`: one with an
+/// `on_scroll`, or, on the vertical axis, a scrolling box.
+fn taker<'a>(hit: &[&'a RenderNode], axis: ScrollAxis) -> Option<Taker<'a>> {
+    hit.iter().enumerate().rev().find_map(|(index, node)| {
+        if let Some(action) = node.on_click().and_then(|handlers| handlers.scroll()) {
+            return Some(Taker::Handler(action));
+        }
+        if axis != ScrollAxis::Vertical || !node.is_scroll_box() {
+            return None;
+        }
+        hit.get(..=index).and_then(capture_node_ref).map(Taker::Box)
+    })
 }
 
 impl PointerHandler {
@@ -85,6 +95,7 @@ impl PointerHandler {
             surface,
             axis,
             amount,
+            source,
         } = event
         else {
             return PointerOutcome::empty();
@@ -98,18 +109,33 @@ impl PointerHandler {
             amount: *amount,
         };
         let sliding = self.sliders.scroll(SliderTouch::new(target, pos), wheel);
-        sliding.unwrap_or_else(|| scroll_call_at(target, pos, wheel))
+        sliding.unwrap_or_else(|| element_scroll((target, *surface), pos, (wheel, *source)))
     }
 }
 
-/// The call of the nearest `on_scroll` under `pos` of `target` for `wheel`; no call when there is
-/// none or it is not a script call.
-fn scroll_call_at(target: PointerTarget<'_>, pos: Position, wheel: WheelMove) -> PointerOutcome {
-    let Some(function) = scroll_handler(target, pos) else {
-        return PointerOutcome::empty();
-    };
+/// What the element under `pos` that takes the scroll does with it: call its `on_scroll`, or
+/// scroll its box. Nothing when no element takes it or its handler is not a script call.
+fn element_scroll(
+    spot: (PointerTarget<'_>, SurfaceKind),
+    pos: Position,
+    turned: (WheelMove, ScrollSource),
+) -> PointerOutcome {
+    let (target, surface) = spot;
+    let (wheel, source) = turned;
+    match taker(&target.tree().hit_test(pos), wheel.axis) {
+        Some(Taker::Handler(UiAction::ScriptCall(call))) => scroll_call(target, call, wheel),
+        Some(Taker::Box(node_ref)) => {
+            let spot = (target.monitor_id(), surface);
+            let turned = (source, wheel.amount.value());
+            PointerOutcome::scrolling(BoxScroll::new(spot, node_ref, turned))
+        }
+        Some(Taker::Handler(_)) | None => PointerOutcome::empty(),
+    }
+}
+
+fn scroll_call(target: PointerTarget<'_>, call: &ScriptCall, wheel: WheelMove) -> PointerOutcome {
     let call = ScrollCall {
-        call: function.clone(),
+        call: call.clone(),
         monitor: target.monitor_id().clone(),
         axis: wheel.axis,
         amount: wheel.amount,
@@ -124,7 +150,7 @@ mod tests {
     use cranky_events::core::PointerEvent;
     use cranky_primitives::FunctionName;
     use cranky_primitives::geometry::{Rect, Size};
-    use cranky_render::layout_engine::domain::{NodePath, RenderNode, SurfaceSpace};
+    use cranky_render::layout_engine::domain::{NodePath, SurfaceSpace};
     use cranky_render::styling::domain::ComputedStyle;
     use cranky_render::vdom::domain::{ClickHandlers, ScriptValue};
 
@@ -185,6 +211,7 @@ mod tests {
             surface,
             axis: ScrollAxis::Vertical,
             amount: ScrollDelta::new(amount),
+            source: cranky_events::core::ScrollSource::Wheel,
         }
     }
 

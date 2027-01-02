@@ -6,6 +6,7 @@
 //! touched, `none` included: core `wl_pointer` could hide it but not bring it back.
 use super::dispatch_pointer::handle_pointer_enter;
 use super::state::WaylandState;
+use cranky_events::core::ScrollSource;
 use cranky_primitives::cursor::CursorShape;
 use cranky_render::layout_engine::domain::CursorRequest;
 use wayland_client::protocol::wl_pointer::WlPointer;
@@ -80,6 +81,8 @@ pub struct PointerDevice {
     serial: Option<u32>,
     shown: Option<CursorShape>,
     reported: MissingProtocol,
+    /// What turns the scroll of the frame in progress.
+    pub(super) scroll_source: ScrollSource,
 }
 
 /// Whether the missing protocol was logged.

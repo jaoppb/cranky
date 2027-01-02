@@ -27,6 +27,7 @@ fn run(bar: &RenderNode, interaction: Option<&InteractionContext>) -> (FloatingL
         popup: FloatingEngine::new(&mut engines.popup, &mut popup_cache),
         panel: FloatingEngine::new(&mut engines.panel, &mut panel_cache),
         tooltip: FloatingEngine::new(&mut engines.tooltip, &mut tooltip_cache),
+        scrolls: &mut crate::domain::ScrollPositions::default(),
     };
     let layouts = layout_floating(
         bar,

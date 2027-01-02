@@ -757,6 +757,7 @@ macro_rules! layout_context {
             current_bounds: None,
             current_constraint: cranky_primitives::SizeConstraint::none(),
             current_child_sizes: None,
+            scroll_positions: &mut cranky_module_runtime::domain::ScrollPositions::default(),
             interaction_context: None,
             canvas_factory: $canvas_factory,
             layout_engine: &mut $engines.layout,

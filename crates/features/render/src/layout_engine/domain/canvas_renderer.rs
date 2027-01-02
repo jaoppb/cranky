@@ -2,6 +2,7 @@
 //! and images, and places text leaves within their padded boxes.
 use super::image_fit::fitted_area;
 use super::render_node::RenderNode;
+use super::scroll_box::overlaps;
 use super::slider_painter::{SliderTrack, render_slider};
 use crate::styling::domain::{BackgroundClip, ComputedStyle, DisplayMode, Orientation, Side};
 use cranky_canvas::ports::canvas::Canvas;
@@ -170,11 +171,24 @@ fn render_text(
 }
 
 /// Paints a container's background and border, then each of its `children` over it, in order.
-fn render_container(canvas: &mut dyn Canvas, styled: StyledBox<'_>, children: &[RenderNode]) {
+/// A box that clips paints them inside `area` only, and not at all those wholly outside it.
+fn render_container(
+    canvas: &mut dyn Canvas,
+    styled: StyledBox<'_>,
+    (children, area): (&[RenderNode], Option<Rect>),
+) {
     draw_bg_and_border(canvas, styled, None);
-    for child in children {
+    let Some(area) = area else {
+        for child in children {
+            child.render_to_canvas(canvas);
+        }
+        return;
+    };
+    canvas.push_clip(area);
+    for child in children.iter().filter(|child| overlaps(child.rect(), area)) {
         child.render_to_canvas(canvas);
     }
+    canvas.pop_clip();
 }
 
 impl RenderNode {
@@ -196,7 +210,10 @@ impl RenderNode {
                 children,
                 style,
                 ..
-            } => render_container(canvas, StyledBox::new(rect, style), children),
+            } => {
+                let content = (children.as_slice(), self.clip_box());
+                render_container(canvas, StyledBox::new(rect, style), content);
+            }
             Self::Progress { .. } | Self::Text { .. } => self.render_content(canvas),
             Self::Rect { .. } | Self::Module { .. } | Self::Image { .. } => self.render_box(canvas),
         }
