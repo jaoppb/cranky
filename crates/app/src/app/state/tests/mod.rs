@@ -17,4 +17,5 @@ mod read_model;
 mod reload;
 mod run_loop;
 mod stats;
+mod store;
 mod variants;

@@ -5,6 +5,7 @@
 //! `{"ok":false,"error":{"code":"...","message":"..."}}`.
 pub use crate::error_reply::{ErrorCode, ErrorReply};
 use crate::instances::Answer;
+pub use crate::store_clear::{ClearReport, ClearTarget};
 use cranky_events::state::notification_command::{ActionOrder, ActionTarget, NotificationCommand};
 use cranky_events::state::notifications::{DoNotDisturb, Invocation};
 use serde::Deserialize;
@@ -32,6 +33,8 @@ pub enum ControlCommand {
     Bar(BarVerb, BarSelector),
     /// `cranky notifications ...`; answered by the notification service.
     Notifications(NotificationCommand),
+    /// `cranky store clear`; answered with what was cleared.
+    StoreClear(ClearTarget),
 }
 
 /// What a `cranky surface` command does to the surfaces it selects.
@@ -102,6 +105,7 @@ impl ControlCommand {
             Self::Bar(BarVerb::Show, _) => "bar.show",
             Self::Bar(BarVerb::Toggle, _) => "bar.toggle",
             Self::Notifications(command) => notification_wire_name(command),
+            Self::StoreClear(_) => STORE_CLEAR,
         }
     }
 
@@ -132,14 +136,17 @@ impl ControlCommand {
             Self::ModuleReload(name) | Self::StyleReload(name) | Self::ModuleStats(name) => {
                 name.as_deref()
             }
-            Self::ModuleInstances | Self::Surface(..) | Self::Bar(..) | Self::Notifications(_) => {
-                None
-            }
+            Self::ModuleInstances
+            | Self::Surface(..)
+            | Self::Bar(..)
+            | Self::Notifications(_)
+            | Self::StoreClear(_) => None,
         }
     }
 }
 
 /// The wire name of the command that runs an action.
+const STORE_CLEAR: &str = "store.clear";
 const INVOKE: &str = "notifications.invoke";
 
 /// The wire name of a notification command.
@@ -259,6 +266,7 @@ struct RawArgs {
     monitors: Vec<String>,
     id: Option<u32>,
     key: Option<String>,
+    scope: Option<String>,
 }
 
 /// The request line for `command`, newline included.
@@ -277,6 +285,7 @@ pub(crate) fn request_value(command: &ControlCommand) -> Value {
             json!({ "id": id })
         }
         ControlCommand::Notifications(NotificationCommand::Invoke(order)) => invoke_args(order),
+        ControlCommand::StoreClear(target) => target.args(),
         _ => command
             .name()
             .map_or_else(|| json!({}), |name| json!({ "name": name })),
@@ -330,6 +339,10 @@ pub(crate) fn command_of(value: Value) -> Result<ControlCommand, ErrorReply> {
     if request.cmd == INVOKE {
         let invoke = invoke_of(request.args.id, request.args.key)?;
         return Ok(ControlCommand::Notifications(invoke));
+    }
+    if request.cmd == STORE_CLEAR {
+        let scope = request.args.scope.as_deref();
+        return ClearTarget::from_args(request.args.names, scope).map(ControlCommand::StoreClear);
     }
     let selector = BarSelector::new(request.args.names, request.args.monitors);
     let notification = notification_of(&request.cmd, request.args.id);

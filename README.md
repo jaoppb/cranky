@@ -113,6 +113,7 @@ Three read-only commands show which copy of a module or style sheet the bar woul
 | `cranky style list` | The same for style sheets, without the engine. |
 | `cranky lib list` | Every script library, in each language, with where it loads from. |
 | `cranky config paths` | The config file, the config directory, the assets directory and the state directory of the instance (where its logs go), each with the rule that picked it and whether it exists. |
+| `cranky store list [--json]` | The files of saved data of the instance, with their size. See "Saved data" in [`docs/modules.md`](docs/modules.md). |
 
 A module is shown once, as the copy the bar loads when no engine is pinned, in the order of `[resolution]` (see below; by default your override first, then the assets directory, then the binary, trying Lua before Rhai in each place), with a module that pins an `engine` in `[modules.<name>]` resolved for that engine. The text table ends with a `resolution:` line and the JSON has a `resolution` object with `order` and `prefer_engine`. The origin is `user`, `assets_dir` or `embedded`, and `path` is `null` for `embedded`. A script that fails to parse is still listed as the winner; the bar skips it at load time.
 
@@ -211,6 +212,7 @@ A running bar listens on a Unix socket, `$XDG_RUNTIME_DIR/cranky/<instance>.sock
 | `cranky style reload [<name>]` | Reloads one style sheet (`base` reloads every module), or every module when no name is given. |
 | `cranky surface hide\|show\|toggle [<name>...] [--monitor <output>]...` | Hides, shows or toggles named surfaces, on every output or only on the `--monitor` ones; with no name, those configured `visible = true`. `cranky bar` is its deprecated spelling, gone in 0.26.0. |
 | `cranky events [--topic <topic>]...` | Prints the events of the running bar, one JSON line each as the bar writes it, until you interrupt it; `--topic` is repeatable and defaults to `surface`. Exits 1 when the bar goes away (or drops it for reading too slowly), 3 when no bar listens. |
+| `cranky store clear <owner>...\|--all` | Deletes saved data and reloads the modules it belonged to; with no bar running it deletes the files itself. See "Saved data" in [`docs/modules.md`](docs/modules.md). |
 
 A command prints nothing when the bar accepted it: the bar checks the name, queues the reload and answers, and does not make the command wait for the reload itself. Exit codes: `0` accepted, `1` the bar refused it (an unknown module, style, bar or output, for example) or the command failed, `2` a usage error, `3` no bar is listening on the instance's socket.
 

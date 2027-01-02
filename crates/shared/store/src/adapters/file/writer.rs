@@ -4,9 +4,9 @@ use super::disk::{self, Disk, DiskError};
 use super::owner::OwnerFile;
 use crate::adapters::lock;
 use crate::domain::{Backoff, OwnerName};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Instant;
@@ -75,6 +75,22 @@ impl Writer {
         let file = Arc::clone(file);
         drop(owners);
         file
+    }
+
+    pub(super) fn folder(&self) -> &Path {
+        &self.folder
+    }
+
+    /// The owners with data in memory, written or not.
+    pub(super) fn holding(&self) -> BTreeSet<OwnerName> {
+        let owners = lock(&self.owners);
+        let holding = owners
+            .iter()
+            .filter(|(_name, file)| file.holds_data())
+            .map(|(name, _file)| name.clone())
+            .collect();
+        drop(owners);
+        holding
     }
 
     pub(super) fn now(&self) -> Instant {

@@ -66,6 +66,11 @@ impl OwnerFile {
         }
     }
 
+    /// Whether anything is saved in memory.
+    pub(super) fn holds_data(&self) -> bool {
+        !lock(&self.state).document.is_empty()
+    }
+
     /// When the disk next has to be touched for this owner, `None` when it holds what memory
     /// does. A deletion that is owed is due `now`.
     pub(super) fn due(&self, now: Instant) -> Option<Instant> {

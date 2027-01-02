@@ -1,5 +1,6 @@
 //! What a part of Cranky that keeps data asks of a store.
-use crate::domain::{OwnerName, StoreError, Value};
+use crate::domain::{ListError, OwnerName, StoreError, Value};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use tokio::sync::watch;
 
@@ -8,6 +9,13 @@ pub trait Store: Send + Sync {
     /// The handle on the data of `owner`. The first open of an owner may read the disk, on the
     /// caller's thread.
     fn open(&self, owner: &OwnerName) -> Arc<dyn OwnerStore>;
+
+    /// The owners that have something saved: a file, or data not written yet.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ListError`] when the saved files cannot be listed.
+    fn owners(&self) -> Result<BTreeSet<OwnerName>, ListError>;
 }
 
 /// The data of one owner. No call but [`Self::clear`] waits for the disk.

@@ -1,4 +1,5 @@
 //! What a bar answers a command: that it accepted it, or the module instances it runs.
+use crate::domain::ClearReport;
 use crate::stats::StatsAnswer;
 use cranky_events::state::notifications::{DoNotDisturb, NotificationsState};
 use serde_json::{Value, json};
@@ -134,6 +135,8 @@ pub enum Answer {
     Dnd(DoNotDisturb),
     /// The notification list; its `Debug` prints no notification text.
     Notifications(NotificationsState),
+    /// What `cranky store clear` did.
+    Cleared(ClearReport),
 }
 
 impl Answer {
@@ -148,6 +151,7 @@ impl Answer {
             Self::Stats(stats) => Some(json!({ "stats": stats.to_json() })),
             Self::Dnd(dnd) => Some(json!({ "dnd": bool::from(*dnd) })),
             Self::Notifications(state) => Some(json!({ "notifications": state })),
+            Self::Cleared(report) => Some(report.data()),
         }
     }
 
@@ -177,6 +181,9 @@ impl Answer {
         if let Some(state) = data.get("notifications") {
             let state = serde_json::from_value(state.clone()).ok()?;
             return Some(Self::Notifications(state));
+        }
+        if data.get("cleared").is_some() {
+            return ClearReport::from_data(data).map(Self::Cleared);
         }
         StatsAnswer::from_json(data.get("stats")?).map(Self::Stats)
     }

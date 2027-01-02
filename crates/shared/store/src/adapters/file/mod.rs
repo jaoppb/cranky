@@ -1,12 +1,15 @@
 //! The store that keeps each owner in `<state dir>/data/<owner>.json`.
 
 mod disk;
+mod folder;
 mod owner;
 mod writer;
 
-use crate::domain::OwnerName;
+use crate::domain::{ListError, OwnerName};
 use crate::ports::{OwnerStore, Store};
+pub use folder::saved_files;
 use owner::FileOwner;
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
@@ -58,6 +61,13 @@ impl Store for FileStore {
     fn open(&self, owner: &OwnerName) -> Arc<dyn OwnerStore> {
         let file = self.writer.file(owner);
         Arc::new(FileOwner::new(file, Arc::clone(&self.writer)))
+    }
+
+    fn owners(&self) -> Result<BTreeSet<OwnerName>, ListError> {
+        let on_disk = folder::list(self.writer.folder())?;
+        let mut owners = self.writer.holding();
+        owners.extend(on_disk.iter().map(|file| file.owner().clone()));
+        Ok(owners)
     }
 }
 

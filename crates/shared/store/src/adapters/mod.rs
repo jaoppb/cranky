@@ -3,7 +3,7 @@
 mod file;
 mod memory;
 
-pub use file::FileStore;
+pub use file::{FileStore, saved_files};
 pub use memory::MemoryStore;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};

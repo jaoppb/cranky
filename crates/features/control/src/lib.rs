@@ -10,3 +10,4 @@ mod error_reply;
 pub mod instances;
 pub mod messages;
 pub mod stats;
+mod store_clear;

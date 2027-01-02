@@ -49,3 +49,17 @@ pub enum StoreError {
         source: std::io::Error,
     },
 }
+
+/// Why the folder of saved data could not be listed.
+#[derive(Debug, thiserror::Error)]
+#[error("cannot list {path}: {source}")]
+pub struct ListError {
+    path: PathBuf,
+    source: std::io::Error,
+}
+
+impl ListError {
+    pub(crate) const fn new(path: PathBuf, source: std::io::Error) -> Self {
+        Self { path, source }
+    }
+}

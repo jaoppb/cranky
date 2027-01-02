@@ -347,3 +347,69 @@ fn test_cranky_bar_still_works_and_says_on_stderr_that_it_is_deprecated() {
         std::fs::remove_file(home.socket("default")).unwrap();
     }
 }
+
+/// Writes `content` to the saved file `name` of the default instance of `runtime`.
+#[cfg(test)]
+fn save(runtime: &Runtime, name: &str, content: &str) -> PathBuf {
+    let folder = runtime.0.join("state/cranky/dev/data");
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = folder.join(name);
+    std::fs::write(&path, content).unwrap();
+    path
+}
+
+fn stdout(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+#[test]
+fn test_saved_data_is_listed_and_cleared_with_no_bar_listening() {
+    let runtime = Runtime::new();
+    let file = save(&runtime, "clock.json", "{}");
+
+    let listed = runtime.cranky(&["--instance", "dev", "store", "list", "--json"]);
+    let cleared = runtime.cranky(&["--instance", "dev", "store", "clear", "--all"]);
+    let after = runtime.cranky(&["--instance", "dev", "store", "list"]);
+
+    assert_eq!(
+        stdout(&listed),
+        "{\"files\":[{\"bad\":false,\"bytes\":2,\"owner\":\"clock\"}]}\n"
+    );
+    assert_eq!(cleared.status.code(), Some(0), "{}", stderr(&cleared));
+    assert_eq!(stdout(&cleared), "clock\n");
+    assert!(!file.exists());
+    assert_eq!(after.status.code(), Some(0), "{}", stderr(&after));
+    assert_eq!(stdout(&after), "");
+}
+
+#[test]
+fn test_a_running_bar_is_asked_to_clear_and_the_file_is_left_to_it() {
+    let runtime = Runtime::new();
+    let file = save(&runtime, "clock.json", "{}");
+    let listener = runtime.listen("dev");
+    let bar = fake_bar(
+        &listener,
+        "{\"ok\":true,\"data\":{\"cleared\":[\"clock\"],\"failed\":[\"volume: cannot delete it\"]}}\n",
+    );
+
+    let output = runtime.cranky(&["--instance", "dev", "store", "clear", "clock", "volume"]);
+
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "clock\n");
+    assert!(stderr(&output).contains("volume: cannot delete it"));
+    assert!(file.exists());
+    let request: serde_json::Value = serde_json::from_str(&bar.join().unwrap()).unwrap();
+    assert_eq!(
+        request,
+        serde_json::json!({"v": 1, "cmd": "store.clear", "args": {"names": ["clock", "volume"]}})
+    );
+}
+
+#[test]
+fn test_a_clear_that_names_nothing_is_a_usage_error() {
+    let runtime = Runtime::new();
+
+    let output = runtime.cranky(&["store", "clear"]);
+
+    assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
+}
