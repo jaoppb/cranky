@@ -4,6 +4,7 @@ pub(in crate::adapters) mod audio;
 pub(in crate::adapters) mod bar_command;
 pub(in crate::adapters) mod bound_value;
 pub(in crate::adapters) mod brightness;
+pub(in crate::adapters) mod date;
 pub(in crate::adapters) mod format;
 pub(in crate::adapters) mod level;
 pub(in crate::adapters) mod library;

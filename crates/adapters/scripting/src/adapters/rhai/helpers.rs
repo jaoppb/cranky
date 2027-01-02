@@ -9,6 +9,7 @@ use super::dsl_notifications::NOTIFICATIONS_NAMESPACE;
 use super::dsl_popup::POPUP_NAMESPACE;
 use super::dsl_store::STORE_NAMESPACE;
 use super::dsl_systray::SYSTRAY_NAMESPACE;
+use super::dsl_time::TIME_NAMESPACE;
 use cranky_module_runtime::ports::BarView;
 use cranky_primitives::geometry::Size;
 use cranky_primitives::{ScriptMonitorInfo, ScriptWorkspaceId};
@@ -121,12 +122,13 @@ fn initial_ui_map() -> rhai::Map {
 }
 
 /// The maps of `sys` whose functions share their names with other maps, each under its key.
-const SYS_NAMESPACES: [(&str, &str); 9] = [
+const SYS_NAMESPACES: [(&str, &str); 10] = [
     ("audio", AUDIO_NAMESPACE),
     ("brightness", BRIGHTNESS_NAMESPACE),
     ("metrics", METRICS_NAMESPACE),
     ("mpris", SYS_MPRIS_NAMESPACE),
     ("format", FORMAT_NAMESPACE),
+    ("time", TIME_NAMESPACE),
     ("popup", POPUP_NAMESPACE),
     ("store", STORE_NAMESPACE),
     ("notifications", NOTIFICATIONS_NAMESPACE),

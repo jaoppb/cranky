@@ -184,7 +184,7 @@ fn test_absent_arguments_fail_except_the_ellipsis_in_both_engines() {
 }
 
 #[test]
-fn test_sys_time_is_gone_in_both_engines() {
+fn test_sys_time_has_no_format_in_both_engines() {
     for mut module in modules() {
         assert!(call(module.as_mut(), "old_time").is_err());
     }

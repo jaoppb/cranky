@@ -8,6 +8,7 @@ use super::api_format::register_sys_format;
 use super::api_notifications::register_sys_notifications;
 use super::api_store::register_sys_store;
 use super::api_systray::register_sys_systray;
+use super::api_time::register_sys_time;
 use super::bar::set_bar;
 use super::library::register_libraries;
 use crate::adapters::shared::audio::AudioOutbox;
@@ -55,7 +56,7 @@ pub struct LuaModule {
     pub(super) notifications: NotificationOutbox,
     /// The request `sys.systray` queued and the actor has not taken yet.
     pub(super) menu: MenuOutbox,
-    /// The time `sys.format.time` writes.
+    /// The time `sys.format.time` writes and `sys.time` reads.
     pub(super) time: ScriptTime,
     /// The wording `sys.format.remark` follows.
     pub(super) wording: ScriptWording,
@@ -68,8 +69,8 @@ pub struct LuaModule {
     pub(crate) cached_styles: Vec<cranky_render::styling::domain::StyleSheetName>,
 }
 
-/// What a script's `sys` calls leave for its module to hand on, apart from `sys.format` and
-/// `sys.popup`.
+/// What a script's `sys` calls leave for its module to hand on, apart from `sys.format`,
+/// `sys.time` and `sys.popup`.
 #[derive(Default)]
 struct Outboxes {
     bar: BarOutbox,
@@ -95,15 +96,16 @@ fn register_sys_outboxes(lua: &Lua) -> Outboxes {
     outboxes
 }
 
-/// Registers `sys.format` and `sys.popup` on `lua`, returning the time, the popup state and the
+/// Registers `sys.format`, `sys.time` and `sys.popup` on `lua`, returning the time, the popup state and the
 /// wording they use.
-fn register_sys_format_and_popup(lua: &Lua) -> (ScriptTime, PopupState, ScriptWording) {
+fn register_sys_format_time_and_popup(lua: &Lua) -> (ScriptTime, PopupState, ScriptWording) {
     let state = (
         ScriptTime::default(),
         PopupState::default(),
         ScriptWording::default(),
     );
     let _ = register_sys_format(lua, &state.0, &state.2);
+    let _ = register_sys_time(lua, &state.0);
     let _ = register_sys_popup(lua, &state.1);
     state
 }
@@ -145,7 +147,7 @@ impl LuaModule {
         libraries.note_script(&source);
         let lua = state_with_api(&libraries, &ScriptStore::new(store, &name));
         let outboxes = register_sys_outboxes(&lua);
-        let (time, popups, wording) = register_sys_format_and_popup(&lua);
+        let (time, popups, wording) = register_sys_format_time_and_popup(&lua);
         let bar = base_bar(&lua);
         Self {
             lua: Mutex::new(lua),

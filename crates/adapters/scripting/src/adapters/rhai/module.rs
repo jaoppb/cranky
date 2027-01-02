@@ -10,6 +10,7 @@ use super::dsl_notifications::register_rhai_notifications;
 use super::dsl_popup::register_rhai_popup;
 use super::dsl_store::register_rhai_store;
 use super::dsl_systray::register_rhai_systray_menu;
+use super::dsl_time::register_rhai_time;
 use super::helpers::create_initial_scope;
 use super::library::install_libraries;
 use crate::adapters::shared::audio::AudioOutbox;
@@ -57,7 +58,7 @@ pub struct RhaiModule {
     pub(super) notifications: NotificationOutbox,
     /// The request `sys.systray` queued and the actor has not taken yet.
     pub(super) menu: MenuOutbox,
-    /// The time `sys.format.time` writes.
+    /// The time `sys.format.time` writes and `sys.time` reads.
     pub(super) time: ScriptTime,
     /// The wording `sys.format.remark` follows.
     pub(super) wording: ScriptWording,
@@ -98,6 +99,7 @@ fn engine_with_api(outboxes: &Outboxes, libraries: &Libraries, store: &ScriptSto
     register_rhai_metrics(&mut engine, &outboxes.process_watch);
     register_rhai_mpris(&mut engine, (&outboxes.mpris, &outboxes.audio));
     register_rhai_format(&mut engine, &outboxes.time, &outboxes.wording);
+    register_rhai_time(&mut engine, &outboxes.time);
     register_rhai_popup(&mut engine, &outboxes.popup);
     register_rhai_notifications(&mut engine, &outboxes.notifications);
     register_rhai_systray_menu(&mut engine, &outboxes.menu);

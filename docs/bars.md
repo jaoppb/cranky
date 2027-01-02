@@ -530,6 +530,36 @@ The rule then lies over the gap, or over the top of a window where there is none
 
 In Rhai a script function named `bytes`, `number`, `pad`, `truncate`, `slug`, `upper`, `time`, `level` or `remark` with the same number of parameters is called instead of the one on `sys.format`: do not give a helper one of those names. A helper function cannot see `sys`, so pass it in from the callback (`fn price(sys, value) { sys.format.number(value, 2) }`).
 
+**`sys.time`** does date arithmetic, the same in Lua and Rhai. Its names and rules are those of JavaScript's `Temporal.PlainDate`, in snake case, on the proleptic Gregorian calendar with ISO 8601 weeks. It writes no text: `sys.format.time` does that.
+
+| Call | Result |
+| --- | --- |
+| `sys.time.today()` | The date of the latest `signals.time` (the system's date before the first one). |
+| `sys.time.date(value)` | The date `value` names: a table or map with `year`, `month` and `day` (other keys are ignored, so a date can be passed back), or the local date, in the zone of `signals.time`, of the instant `value` in whole seconds since the Unix epoch. |
+| `sys.time.add(date, duration)` | `date` moved by `duration`, a table or map of `years`, `months`, `weeks` and `days`, each optional and possibly negative. Years and months come first, keeping the day within the month (January 31 plus one month is the last day of February), then weeks and days. |
+| `sys.time.days_between(from, to)` | The days from the date `from` to the date `to`, negative when `to` is earlier. |
+
+`today`, `date` and `add` return a table (Lua) or a map (Rhai):
+
+| Field | Meaning |
+| --- | --- |
+| `year`, `month`, `day` | The date, `month` from 1. |
+| `day_of_week` | 1 for Monday to 7 for Sunday. |
+| `day_of_year` | From 1. |
+| `days_in_month`, `days_in_year` | The length of its month and of its year. |
+| `in_leap_year` | `true` when its year has a February 29. |
+| `week_of_year`, `year_of_week` | The ISO 8601 week, and the year that week belongs to, which differs from `year` for a few days around January 1. |
+
+A bad value is a script error, never clamped: a value of the wrong type, a missing field, a day that does not exist (month 13, April 31), an unknown key in a duration, or a year outside 1 to 9999, given or computed. The message is the same in both engines (`sys.time.date: expected value.day to be from 1 to 30`). The limit on the years also holds for dates a script only passes through: the built-in calendar cannot draw January of year 1, nor, with `week_numbers`, December 9999.
+
+```lua
+local first = sys.time.date({ year = 2027, month = 2, day = 1 })
+local blanks = first.day_of_week - 1 -- cells before the 1st in a grid that starts on Monday
+local next_month = sys.time.add(first, { months = 1 })
+```
+
+In Rhai a script function named `today`, `date`, `add` or `days_between` with the same number of parameters is called instead of the one on `sys.time`: do not give a helper one of those names.
+
 **`sys.popup.toggle(monitor)`, `close(monitor)`, `is_open(monitor)` and `any_open()`** keep which monitors a module shows its popup on, the same in Lua and Rhai. `monitor` is `ctx.monitor` of a callback or the monitor `render` receives; `nil` / `()` does nothing and reads as closed, and any other value is an error. The state is per module and keyed by monitor, and Cranky closes it when the popup is dismissed, before it calls `on_popup_dismiss`, so that callback is only needed for something else the script does on a dismissal. In Rhai, do not name a script function `toggle`, `close`, `is_open` or `any_open`: a call on `sys.popup` would reach it instead.
 
 ```lua
