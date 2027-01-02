@@ -14,7 +14,7 @@ How the parts work. The folder map, the shape of a crate and the rule that binds
 
 Every visual element — including the bar itself (`bar.lua`) — is a Lua or Rhai script in `assets/modules/`, embedded in the binary via `include_str!` (`crates/shared/embedded/`, which also embeds the script libraries of `assets/lib/` and the style sheets of `assets/styles/`) and never written to disk. User overrides live in `modules/` (and `lib/` for libraries, which `require` and `import` load) of the cranky config directory (`$XDG_CONFIG_HOME/cranky`, else `~/.config/cranky`, resolved once in `AppEnvironment::config_dir`) and take precedence over the embedded copy. `EngineSelection::Auto` tries Lua then Rhai; `EngineSelection::Explicit` pins one.
 
-The Rust side sees a module only through `AnyModulePort` (`crates/features/module_runtime/src/ports/module.rs`): `init`, `subscriptions`, `dbus_subscriptions`, `styles`, `refresh`, `render(monitor) -> VNode`, `call_function`, `call_function_with_args`.
+The Rust side sees a module only through `AnyModulePort` (`crates/features/module_runtime/src/ports/module.rs`): `init`, `subscriptions`, `dbus_subscriptions`, `styles`, `style_sheets` (its own sheets and those its libraries declare), `refresh`, `render(monitor) -> VNode`, `call_function`, `call_function_with_args`.
 
 Script-side contract: define `init()`, `metadata()` (returns `subscriptions` + `styles`), `refresh()`, `render(monitor)`. Globals injected: `ui` (element constructors `flex`/`grid`/`text`/`progress`/`rect`/`image`/`module`/`popup`/`panel`, plus `ui.action.exec|call|systray`), `signals`, `config`, `sys`. `ui.module(name)` embeds a child module — that's how `bar.lua` composes the left/center/right slots.
 
@@ -39,7 +39,7 @@ A show of a hidden surface waits until its content is measured. So does a first 
 
 ## Styling
 
-CSS files in `assets/styles/`, embedded like modules and resolved per module — a module declares its sheets in `metadata().styles`. Classes are scoped per module (convention 7 of [`AGENTS.md`](../../AGENTS.md)). Element tags (`bar`, `text`, `flex`, …) and pseudo-classes (`:focus`, `:hover`) are selectable.
+CSS files in `assets/styles/`, embedded like modules and resolved per module — a module declares its sheets in `metadata().styles`, and a library it imports declares its own the same way. The declarations live in the module's `LibraryRecord`, which is shared and only grows: `style_sheets()` puts the library sheets before the module's, and a late import makes the render pipeline and the module's resolver (`crates/app/src/app/registry/live_styles.rs`) restyle without a reload. Classes are scoped per module (convention 7 of [`AGENTS.md`](../../AGENTS.md)). Element tags (`bar`, `text`, `flex`, …) and pseudo-classes (`:focus`, `:hover`) are selectable.
 
 ## Hot reload
 
