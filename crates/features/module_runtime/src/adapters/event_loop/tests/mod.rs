@@ -11,6 +11,7 @@ pub(super) mod fixture;
 mod floating_dedup;
 mod floating_hold;
 mod floating_stats;
+mod frame_order;
 mod images;
 mod lifecycle;
 mod monitor_focus;

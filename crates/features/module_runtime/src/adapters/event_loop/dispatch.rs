@@ -8,7 +8,7 @@ use crate::ports::{LayoutEvent, LayoutEventSender};
 use cranky_canvas::ports::canvas::CanvasFactory;
 use cranky_events::core::SurfaceKind;
 use cranky_events::signals::SignalHub;
-use cranky_primitives::render::{ModuleFrame, PlacedBuffer};
+use cranky_primitives::render::{Measure, ModuleFrame, PlacedBuffer};
 use cranky_primitives::{LayoutSurface, ModuleId, MonitorId};
 use cranky_render::layout_engine::domain::{DisplayCommandSender, FloatingKind, PopupTarget};
 use cranky_render::vdom::domain::UiCommandSender;
@@ -129,14 +129,20 @@ impl<
         }
         self.child_layouts_present
             .insert(monitor_id.clone(), has_children_now);
+    }
 
+    /// Reports the module's new size on `monitor_id`, if the render changed it. Sent after the
+    /// frame, so the display side holds the frame before the surface is resized for it.
+    fn dispatch_outcome_size(&self, monitor_id: &MonitorId, outcome: &RenderOutcome) {
         if let Some(size_change) = outcome.size_change() {
-            layout_sender.send_layout_event(LayoutEvent::ModuleSizeChanged {
-                monitor_id: monitor_id.clone(),
-                module_id,
-                size: size_change.new_size(),
-                settled_width: size_change.settled_width(),
-            });
+            self.ctx
+                .layout_sender()
+                .send_layout_event(LayoutEvent::ModuleSizeChanged {
+                    monitor_id: monitor_id.clone(),
+                    module_id: self.ctx.id(),
+                    size: size_change.new_size(),
+                    settled_width: size_change.settled_width(),
+                });
         }
     }
 
@@ -148,7 +154,10 @@ impl<
     pub(super) fn dispatch_outcome_buffer(&self, monitor_id: &MonitorId, outcome: &RenderOutcome) {
         if let Some((buffer, position)) = outcome.buffer().cloned() {
             let placed = PlacedBuffer::new(position, buffer);
-            self.submit_buffer(monitor_id, (placed, outcome.overhang()));
+            let measure = outcome
+                .size_change()
+                .map_or(Measure::Kept, |_| Measure::Changed);
+            self.submit_buffer(monitor_id, (placed, outcome.overhang(), measure));
         }
     }
 
@@ -156,7 +165,7 @@ impl<
     pub(super) fn submit_buffer(
         &self,
         monitor_id: &MonitorId,
-        (placed, overhang): (PlacedBuffer, u32),
+        (placed, overhang, measure): (PlacedBuffer, u32, Measure),
     ) {
         let surface = self.ctx.surface();
         let parent = self
@@ -166,7 +175,8 @@ impl<
         self.ctx.surface_manager().submit_child_buffer(
             ModuleFrame::new(self.ctx.id(), monitor_id.clone(), placed)
                 .with_bar(self.ctx.bar().clone())
-                .with_overhang(overhang),
+                .with_overhang(overhang)
+                .with_measure(measure),
             parent,
         );
     }
@@ -234,6 +244,7 @@ impl<
     ) {
         self.dispatch_outcome_layouts(monitor_id, outcome);
         self.dispatch_outcome_buffer(monitor_id, outcome);
+        self.dispatch_outcome_size(monitor_id, outcome);
         self.remember_popup_offset(monitor_id, outcome);
         let floating_parent = self.floating_parent(monitor_id);
         let mut floating = FloatingDispatcher {
