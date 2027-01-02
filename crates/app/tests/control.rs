@@ -389,7 +389,7 @@ fn test_a_running_bar_is_asked_to_clear_and_the_file_is_left_to_it() {
     let listener = runtime.listen("dev");
     let bar = fake_bar(
         &listener,
-        "{\"ok\":true,\"cleared\":[\"clock\"],\"failed\":[\"volume: cannot delete it\"]}\n",
+        "{\"ok\":true,\"data\":{\"cleared\":[\"clock\"],\"failed\":[\"volume: cannot delete it\"]}}\n",
     );
 
     let output = runtime.cranky(&["--instance", "dev", "store", "clear", "clock", "volume"]);
