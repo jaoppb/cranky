@@ -21,7 +21,7 @@ end
 function metadata()
 	return {
 		subscriptions = { "metrics" },
-		styles = { "card", "parts", "metrics_card" },
+		styles = { "metrics_card" },
 	}
 end
 

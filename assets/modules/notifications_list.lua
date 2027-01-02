@@ -26,7 +26,7 @@ function metadata()
 	if host ~= "popup" then
 		subscriptions[#subscriptions + 1] = "surfaces"
 	end
-	return { subscriptions = subscriptions, styles = { "card", "parts", "notifications_list" } }
+	return { subscriptions = subscriptions, styles = { "notifications_list" } }
 end
 
 local function on_screen()

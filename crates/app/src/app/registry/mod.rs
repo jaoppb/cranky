@@ -2,7 +2,7 @@ use cranky_config::domain::{ModuleConfig, VariantOutputs};
 use cranky_images::domain::limits::{ImageLimits, SharedLimits};
 
 use cranky_module_runtime::domain::stats::{Stage, StageGuard, StatsKey};
-use cranky_module_runtime::ports::{AnyModulePort, ModuleRegistryPort};
+use cranky_module_runtime::ports::{AnyModulePort, LibraryRecord, ModuleRegistryPort};
 
 use cranky_module_runtime::ports::{BarView, InitContext};
 use cranky_primitives::{BarName, ContentVariant, ModuleId, ModuleOptions};
@@ -14,6 +14,7 @@ use crate::app::builtins;
 mod bars;
 mod deprecations;
 mod fonts;
+mod live_styles;
 mod variants;
 mod watch;
 use bars::BarScope;
@@ -21,10 +22,10 @@ pub(in crate::app) use bars::bar_modules;
 use cranky_config::ports::FontValidatorPort;
 use deprecations::DeprecationWarnings;
 use fonts::FontWarnings;
+use live_styles::{LiveStyles, SheetLoading};
 
-use cranky_render::styling::adapters::fs_loader::CompositeStyleResolver;
 use cranky_render::styling::domain::StyleSheetName;
-use cranky_render::styling::ports::{ParsedStyleSheetPort, StyleResolverPort};
+use cranky_render::styling::ports::StyleResolverPort;
 use std::collections::HashSet;
 
 /// One module site's durable facts: its full key (name + instance), the
@@ -137,7 +138,7 @@ pub(super) struct ModuleRegistry {
     /// count it.
     stats: Arc<cranky_module_runtime::domain::stats::StatsTable>,
     /// Reports the fonts the loaded sheets name that are not installed; `None` reports nothing.
-    font_warnings: Option<FontWarnings>,
+    font_warnings: Option<Arc<FontWarnings>>,
     /// Says which modules use names a later release stops reading.
     deprecations: DeprecationWarnings,
 }
@@ -188,7 +189,7 @@ impl ModuleRegistry {
         mut self,
         validator: impl FontValidatorPort + 'static,
     ) -> Self {
-        self.font_warnings = Some(FontWarnings::new(Box::new(validator)));
+        self.font_warnings = Some(Arc::new(FontWarnings::new(Box::new(validator))));
         self
     }
 
@@ -259,9 +260,25 @@ impl ModuleRegistry {
         &self,
         sheet: &StyleSheetName,
     ) -> Vec<cranky_primitives::ModuleName> {
-        self.style_to_modules
+        let mut users: HashSet<cranky_primitives::ModuleName> = self
+            .style_to_modules
             .get(sheet)
-            .map_or_default(|set| set.iter().cloned().collect())
+            .cloned()
+            .unwrap_or_default();
+        users.extend(self.modules_brought(sheet));
+        users.into_iter().collect()
+    }
+
+    /// The modules whose libraries declare `sheet`, including one loaded after `init`.
+    fn modules_brought(
+        &self,
+        sheet: &StyleSheetName,
+    ) -> impl Iterator<Item = cranky_primitives::ModuleName> {
+        self.library_records
+            .iter()
+            .filter(|(_, record)| record.declares(sheet))
+            .filter_map(|(id, _)| self.module_configs.get(id))
+            .map(|config| config.name().clone())
     }
 
     #[must_use]
@@ -276,23 +293,15 @@ impl ModuleRegistry {
         users.into_iter().collect()
     }
 
+    /// The resolver of a module whose own list is `styles` and whose libraries fill `record`.
     #[must_use]
     pub(crate) fn create_style_resolver_for_module(
         &self,
         styles: &[StyleSheetName],
+        record: LibraryRecord,
     ) -> std::sync::Arc<dyn StyleResolverPort> {
-        tracing::debug!(requested_styles = ?styles.iter().map(cranky_render::styling::domain::StyleSheetName::as_str).collect::<Vec<_>>(), "Creating composite style resolver for module");
-
-        let sheets = builtins::parsed_sheets(styles, &self.app_env);
-        self.check_fonts(&sheets);
-
-        std::sync::Arc::new(CompositeStyleResolver::new(sheets))
-    }
-
-    fn check_fonts(&self, sheets: &[Box<dyn ParsedStyleSheetPort>]) {
-        if let Some(warnings) = &self.font_warnings {
-            warnings.check(sheets);
-        }
+        let loading = SheetLoading::new(Arc::clone(&self.app_env), self.font_warnings.clone());
+        std::sync::Arc::new(LiveStyles::new((styles, record), loading))
     }
 
     /// Mints an id for the module `config` names, finds and initialises it,
@@ -488,7 +497,8 @@ impl ModuleRegistry {
     ) -> (WatchLayoutSender, tokio::task::AbortHandle) {
         let (ctx, sender) = self.build_site_context(id, deps);
 
-        let style_resolver = self.create_style_resolver_for_module(module.styles());
+        let style_resolver =
+            self.create_style_resolver_for_module(module.styles(), module.library_record());
         let vdom_diff = Arc::new(cranky_render::vdom::adapters::DefaultVdomDiffAdapter::new());
 
         let task = cranky_module_runtime::application::ModuleActor::new(

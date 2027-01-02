@@ -37,7 +37,7 @@ fn init() {
 fn metadata() {
     #{
         subscriptions: ["battery"],
-        styles: ["parts", "battery"]
+        styles: ["battery"]
     }
 }
 

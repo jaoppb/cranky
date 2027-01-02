@@ -1,5 +1,9 @@
-// A slider row of the built-in modules. The `card`, `parts` and `slider` style sheets draw it.
+// A slider row of the built-in modules. It declares the `slider` style sheet, and the `card` and `parts` ones come with `parts`.
 import "parts" as parts;
+
+fn metadata() {
+    #{ styles: ["slider"] }
+}
 
 // A card with `title` and the node `value` in its band, over the nodes `icon` and `slider`.
 fn row(ui, title, icon, slider, value) {

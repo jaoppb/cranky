@@ -49,8 +49,9 @@ pub(crate) fn diff_pipeline(
 ) -> Option<PipelineDiff> {
     let monitor_id = input.monitor_id;
     let (new_vdom, script) = render_script(pipeline, port, &input)?;
+    let declared_sheets = port.library_record().declared_count();
     let (diff, compared) = timed_in(pipeline.stats(), Stage::Diff, || {
-        compare(pipeline, &input, new_vdom)
+        compare(pipeline, &input, (new_vdom, declared_sheets))
     });
     let timings = PassTimings::default()
         .with(Segment::Script, script)
@@ -93,9 +94,15 @@ fn failed_render_fallback(pipeline: &RenderPipeline, input: &DiffInput<'_>) -> O
 }
 
 /// What differs between the script's `new_vdom` and the last render on the input's monitor.
-fn compare(pipeline: &RenderPipeline, input: &DiffInput<'_>, new_vdom: VNode) -> PipelineDiff {
+fn compare(
+    pipeline: &RenderPipeline,
+    input: &DiffInput<'_>,
+    (new_vdom, declared_sheets): (VNode, usize),
+) -> PipelineDiff {
+    let restyled = declared_sheets != pipeline.styled_sheets(input.monitor_id);
     PipelineDiff {
-        vdom: Change::from(vdom_dirty(pipeline, input, &new_vdom)),
+        declared_sheets,
+        vdom: Change::from(restyled || vdom_dirty(pipeline, input, &new_vdom)),
         bounds: Change::from(bounds_changed(pipeline, input)),
         child_sizes: Change::from(child_sizes_changed(pipeline, input)),
         new_vdom,

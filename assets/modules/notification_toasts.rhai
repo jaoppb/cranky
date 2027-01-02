@@ -39,7 +39,7 @@ fn metadata() {
     #{
         // Hyprland is what says which monitor is focused.
         subscriptions: ["notifications", "surfaces", "hyprland", "time"],
-        styles: ["card", "parts", "notification_toasts"]
+        styles: ["notification_toasts"]
     }
 }
 

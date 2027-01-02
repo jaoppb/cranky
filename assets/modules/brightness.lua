@@ -28,7 +28,7 @@ end
 function metadata()
 	return {
 		subscriptions = { "brightness" },
-		styles = { "parts", "slider", "brightness" },
+		styles = { "slider", "brightness" },
 	}
 end
 

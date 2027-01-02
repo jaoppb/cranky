@@ -1,11 +1,14 @@
 #[cfg(test)]
 mod tests {
     use crate::domain::render_pipeline::pipeline::RenderPipeline;
+    use crate::ports::LibraryRecord;
     use crate::test_support::{
-        MockLayoutEngine, MockVdomDiff, PipelineFixture, TestModulePort, process_monitor,
+        MockLayoutEngine, MockVdomDiff, PipelineFixture, RecordingModulePort, TestModulePort,
+        process_monitor,
     };
     use cranky_primitives::geometry::{Position, Rect, Size};
     use cranky_primitives::{ChildReport, ChildSizesMap, ModuleKey, ModuleName, MonitorId};
+    use cranky_render::styling::domain::StyleSheetName;
     use cranky_render::vdom::domain::{ElementSelectors, Interactions, VNode};
     use cranky_test_utils::capture_logs;
 
@@ -51,6 +54,34 @@ mod tests {
         assert!(pipeline.layout(diff, &mut ctx).is_some());
         let again = pipeline.diff(&port, ctx.diff_input(&MockVdomDiff));
         assert!(again.is_none());
+    }
+
+    /// A library that declares a sheet after a layout leaves the tree unchanged, and the module
+    /// is still styled and laid out again, once.
+    #[test]
+    fn a_sheet_declared_late_triggers_one_relayout() {
+        let mut pipeline = RenderPipeline::new();
+        let mon = MonitorId::new("DP-1");
+        let record = LibraryRecord::default();
+        let rect = VNode::new_rect(ElementSelectors::default(), Interactions::default());
+        let port = RecordingModulePort::new(rect, Vec::new()).recording_libraries(record.clone());
+        let mut fixture = PipelineFixture::<MockLayoutEngine>::default();
+        let mut ctx = fixture.ctx(&mon);
+        let first = pipeline.diff(&port, ctx.diff_input(&MockVdomDiff));
+        assert!(pipeline.layout(first.unwrap(), &mut ctx).is_some());
+
+        record.declare("words", &[StyleSheetName::new("words").unwrap()]);
+        let diff = pipeline
+            .diff(&port, ctx.diff_input(&MockVdomDiff))
+            .expect("a new sheet is a change");
+        assert!(diff.vdom_dirty());
+
+        assert!(pipeline.layout(diff, &mut ctx).is_some());
+        assert!(
+            pipeline
+                .diff(&port, ctx.diff_input(&MockVdomDiff))
+                .is_none()
+        );
     }
 
     /// New bounds alone are reported as a bounds change, not as a dirty tree.

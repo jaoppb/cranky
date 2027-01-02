@@ -54,7 +54,7 @@ fn init() {
 fn metadata() {
     #{
         subscriptions: ["audio"],
-        styles: ["parts", "volume"]
+        styles: ["volume"]
     }
 }
 

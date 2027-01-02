@@ -1,4 +1,5 @@
 //! `import` of a cranky library in a Rhai script.
+use super::metadata::declared_styles;
 use crate::adapters::shared::library::Libraries;
 use rhai::module_resolvers::{FileModuleResolver, ModuleResolversCollection};
 use rhai::{Engine, EvalAltResult, Module, ModuleResolver, Position, Scope, Shared};
@@ -47,7 +48,10 @@ impl LibraryResolver {
             .compile(source)
             .map_err(|error| format!("lib/{name}.{}: {error}", self.libraries.extension()))?;
         ast.set_source(format!("lib/{name}.{}", self.libraries.extension()));
-        Module::eval_ast_as_new(Scope::new(), &ast, engine).map(Into::into)
+        let module = Module::eval_ast_as_new(Scope::new(), &ast, engine)?;
+        // After the module ran, so that a library it imports has declared first.
+        self.libraries.declare(name, &declared_styles(engine, &ast));
+        Ok(module.into())
     }
 
     /// Builds the library `name`, which [`start_building`](Self::start_building) recorded, and

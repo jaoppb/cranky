@@ -2,7 +2,8 @@
 //! would, for the tests of what the event loop does with them.
 
 use crate::ports::{
-    AnyModulePort, BarView, InitContext, ModuleInitError, RenderContext, ScriptArgs, ScriptError,
+    AnyModulePort, BarView, InitContext, LibraryRecord, ModuleInitError, RenderContext, ScriptArgs,
+    ScriptError,
 };
 use cranky_config::domain::ModuleConfig;
 use cranky_events::signals::{SignalHub, SignalKind};
@@ -96,6 +97,7 @@ pub struct RecordingModulePort {
     queued_mpris: Vec<cranky_events::state::mpris::MprisControl>,
     queued_position_watch: Option<cranky_events::signals::PositionWatch>,
     queued_menu: Option<cranky_events::state::systray::MenuRequest>,
+    libraries: LibraryRecord,
 }
 
 impl RecordingModulePort {
@@ -116,7 +118,16 @@ impl RecordingModulePort {
             queued_mpris: Vec::new(),
             queued_position_watch: None,
             queued_menu: None,
+            libraries: LibraryRecord::default(),
         }
+    }
+
+    /// Makes `record` the port's library record, so that what is declared in it later is seen
+    /// as libraries loaded late.
+    #[must_use]
+    pub fn recording_libraries(mut self, record: LibraryRecord) -> Self {
+        self.libraries = record;
+        self
     }
 
     /// Makes the script hold `commands` as if it had queued them with `sys.bar`; the next
@@ -239,6 +250,10 @@ impl AnyModulePort for RecordingModulePort {
         _ctx: &InitContext<'_>,
     ) -> Result<(), ModuleInitError> {
         Ok(())
+    }
+
+    fn library_record(&self) -> LibraryRecord {
+        self.libraries.clone()
     }
 
     fn subscriptions(&self) -> &[SignalKind] {

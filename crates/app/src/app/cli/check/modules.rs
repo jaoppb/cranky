@@ -28,6 +28,8 @@ pub(super) struct Outcome {
 #[derive(Default)]
 pub(super) struct Declared {
     pub(super) styles: Vec<StyleSheetName>,
+    /// The sheets the libraries it imported declare, each with the library's name.
+    pub(super) brought: Vec<(String, StyleSheetName)>,
     pub(super) signals: Vec<SignalKind>,
     /// What the module uses that is deprecated.
     pub(super) deprecation: Option<String>,
@@ -222,6 +224,7 @@ fn init(
         })?;
     Ok(Declared {
         styles: loaded.styles().to_vec(),
+        brought: loaded.library_record().declared(),
         signals: loaded.subscriptions().to_vec(),
         deprecation: deprecation_of(loaded.as_ref(), &placed.module),
     })

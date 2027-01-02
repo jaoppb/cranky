@@ -163,6 +163,8 @@ pub struct PipelineDiff {
     pub(super) vdom: Change,
     pub(super) bounds: Change,
     pub(super) child_sizes: Change,
+    /// How many sheet declarations the module's libraries had made when the script rendered.
+    pub(super) declared_sheets: usize,
     /// What the script and the diff phase took, for the pass to write with the rest.
     pub(super) timings: PassTimings,
 }
@@ -191,6 +193,11 @@ impl PipelineDiff {
     #[must_use]
     pub(crate) const fn child_sizes_changed(&self) -> bool {
         self.child_sizes.is_changed()
+    }
+
+    #[must_use]
+    pub(crate) const fn declared_sheets(&self) -> usize {
+        self.declared_sheets
     }
 }
 

@@ -1,6 +1,10 @@
 -- The shared parts of the built-in modules that are more than a class: the heading band, the
--- card under it and the icon plate. The `card` and `parts` style sheets draw them.
+-- card under it and the icon plate. It declares the `card` and `parts` style sheets that draw them.
 local parts = {}
+
+function parts.metadata()
+	return { styles = { "card", "parts" } }
+end
 
 -- A heading band: `title` on the left and, on the right, the nodes of the list `trailing`, when
 -- there is one. The node `lead`, when there is one, goes before the title.

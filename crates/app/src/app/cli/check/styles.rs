@@ -9,7 +9,7 @@ use cranky_render::styling::ports::CssParserPort;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// The sheets to check, each with the modules that declare it, by name; `base` is always there,
+/// The sheets to check, each with the modules and libraries that declare it, by name; `base` is always there,
 /// as the bar always loads it.
 pub(super) fn wanted(declared: &[(String, Vec<StyleSheetName>)]) -> BTreeMap<String, Vec<String>> {
     let mut wanted = BTreeMap::from([("base".to_owned(), Vec::new())]);
@@ -23,6 +23,15 @@ pub(super) fn wanted(declared: &[(String, Vec<StyleSheetName>)]) -> BTreeMap<Str
         }
     }
     wanted
+}
+
+/// The sheets libraries declare, each under the library that declares it, as `wanted` takes them.
+pub(super) fn by_library(
+    brought: Vec<(String, StyleSheetName)>,
+) -> impl Iterator<Item = (String, Vec<StyleSheetName>)> {
+    brought
+        .into_iter()
+        .map(|(library, sheet)| (format!("the `{library}` library"), vec![sheet]))
 }
 
 /// The problems of the sheets in `wanted`: one that cannot be found, or that does not parse.

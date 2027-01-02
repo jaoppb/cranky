@@ -42,7 +42,8 @@ fn pinned((name, engine): (&str, &str), hub: &SignalHub, width: u32) -> RenderNo
     let signals = module.subscriptions().to_vec();
     module.refresh(hub, &signals);
     let tree = render_in_bar(module.as_ref(), &bar);
-    let names = std::iter::once("base").chain(module.styles().iter().map(StyleSheetName::as_str));
+    let styles = module.style_sheets();
+    let names = std::iter::once("base").chain(styles.iter().map(StyleSheetName::as_str));
     lay_out(&tree, names, width)
 }
 

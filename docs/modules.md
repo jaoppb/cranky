@@ -129,11 +129,33 @@ The built-in libraries are below. In Rhai each function also takes `sys` or `ui`
 | `sliders` | `row(title, icon, slider, value)` | `row(ui, title, icon, slider, value)` | a card with `title` and `value` in its band over a `.row` of `icon` and `slider` |
 | `sliders` | `control(value, min, on_change, state)` | `control(ui, value, min, on_change)`, `control(ui, value, min, on_change, state)` | a `.slider` from `min` to 100 in steps of 1, calling the action `on_change`; `state`, such as `"muted"`, is one more class |
 
-`volume`, `brightness`, `notifications` and `quick_actions` draw their glyphs with `icons`, and `quick_actions` its rows with `sliders` and `parts`. A library cannot bring a style sheet: a module that uses `parts` or `sliders` lists the sheets that draw them in its styles (see below).
+`volume`, `brightness`, `notifications` and `quick_actions` draw their glyphs with `icons`, and `quick_actions` its rows with `sliders` and `parts`. `parts` and `sliders` declare the sheets that draw them, so a module that imports one lists none of those (see below).
+
+### The style sheets of a library
+
+A library declares the sheets that draw what it builds with a `metadata()` of the same shape as a module's: a function of the table a Lua library returns, or a `fn metadata()` of a Rhai library. Only `styles` is read from it, once, when the library loads, and it names sheets of `styles/`, not CSS.
+
+```lua
+local gauge = {}
+
+function gauge.metadata()
+	return { styles = { "gauge" } }
+end
+
+return gauge
+```
+
+```rhai
+fn metadata() {
+    #{ styles: ["gauge"] }
+}
+```
+
+A module that imports the library gets the sheet without listing it. The order, later sheets winning, is `base`, then the sheets of its libraries, then the module's own list. A library that another one imports comes before that one, and two libraries beside each other come in the order they are imported. Each sheet loads once, and one the module lists too stays where the module put it. A module that lists none still gets the sheet named after it. A library first imported after `init()` restyles the module without reloading it, so the script keeps what it holds. A sheet no place has is warned of and skipped, and `cranky config check` names the library that declared it; the check only sees the libraries a module imports by the end of `init()`.
 
 ### Shared style sheets
 
-A module opts in by listing a shared sheet before its own, and keeps in its own only what differs, since a later sheet wins:
+A module opts in by importing the library that declares a shared sheet, or by listing the sheet before its own, and keeps in its own only what differs, since a later sheet wins:
 
 | Sheet | What it draws |
 | --- | --- |
@@ -141,10 +163,11 @@ A module opts in by listing a shared sheet before its own, and keeps in its own 
 | `parts` | `.label` (a label plate, on a text) with `.warning`, `.critical` and `.bone`; `.icon` (an icon plate, around a glyph) with `.muted`, `.ok`, `.warning` and `.critical`; `.button` (around a glyph) with `.primary`, `.disabled` and `.text` (around a word, as wide as it); `.chip` (on a text); `progress` with `.warning` and `.critical`; `.frame`, the frame of a popup or panel |
 | `slider` | the `.row` of `sliders.row` and its `.slider`, with `.muted` and `.disabled` |
 
-A card built by `parts` needs `card` and `parts`; a slider row needs `card`, `parts` and `slider`. An `.icon`, a `.button` and a `.band` colour the `text` inside them, so a `text { }` rule of your own sheet does not reach it. The tooltip (`.tooltip`, its naming line `.title`) and the module error are in `base.css`, so every module has them.
+`parts` declares `card` and `parts`, and `sliders` declares `slider`. A card built by `parts` is drawn by `card` and `parts`; a slider row by `card`, `parts` and `slider`. An `.icon`, a `.button` and a `.band` colour the `text` inside them, so a `text { }` rule of your own sheet does not reach it. The tooltip (`.tooltip`, its naming line `.title`) and the module error are in `base.css`, so every module has them.
 
 ```lua
 function metadata()
+	-- Draws its own card, importing no library that would bring the sheets.
 	return { styles = { "card", "parts", "mine" } }
 end
 ```

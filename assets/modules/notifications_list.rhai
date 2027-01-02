@@ -25,7 +25,7 @@ fn metadata() {
     if host != "popup" {
         subscriptions.push("surfaces");
     }
-    #{ subscriptions: subscriptions, styles: ["card", "parts", "notifications_list"] }
+    #{ subscriptions: subscriptions, styles: ["notifications_list"] }
 }
 
 fn on_screen(surfaces, host, name) {

@@ -9,7 +9,7 @@ local state = {}
 function metadata()
 	return {
 		subscriptions = { "notifications" },
-		styles = { "parts", "notifications" },
+		styles = { "notifications" },
 	}
 end
 

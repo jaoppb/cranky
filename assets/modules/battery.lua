@@ -57,7 +57,7 @@ end
 function metadata()
 	return {
 		subscriptions = { "battery" },
-		styles = { "parts", "battery" },
+		styles = { "battery" },
 	}
 end
 

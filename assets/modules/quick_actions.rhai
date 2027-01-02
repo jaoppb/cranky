@@ -66,7 +66,7 @@ fn metadata() {
     }
     #{
         subscriptions: subscriptions,
-        styles: ["card", "parts", "slider", "quick_actions"]
+        styles: ["quick_actions"]
     }
 }
 

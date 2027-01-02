@@ -7,6 +7,7 @@ use async_trait::async_trait;
 use cranky_config::domain::ModuleConfig;
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_primitives::MonitorId;
+use cranky_render::styling::domain::StyleSheetName;
 use cranky_render::vdom::domain::{
     ElementSelectors, Interactions, ScriptNumber, ScriptValue, VNode,
 };
@@ -151,6 +152,11 @@ pub trait AnyModulePort: Send + Sync {
     /// runs; empty by default.
     fn library_record(&self) -> LibraryRecord {
         LibraryRecord::default()
+    }
+    /// The sheets the module is styled with, in cascade order: those the libraries it has
+    /// loaded declare, then [`styles`](Self::styles). It grows with a library loaded late.
+    fn style_sheets(&self) -> Vec<StyleSheetName> {
+        self.library_record().sheets_with(self.styles())
     }
     /// The deprecated names the script and the libraries it has loaded use, sorted; none by
     /// default.

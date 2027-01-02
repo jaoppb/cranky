@@ -61,6 +61,7 @@ fn record_layout_inputs<F: CanvasFactory, E: LayoutEnginePort>(
     ctx: &LayoutContext<'_, F, E>,
 ) {
     let monitor_id = ctx.monitor_id;
+    pipeline.restyle(monitor_id, diff.declared_sheets());
     pipeline
         .last_child_sizes_mut()
         .insert(monitor_id.clone(), ctx.current_child_sizes.cloned());

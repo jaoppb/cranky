@@ -420,6 +420,43 @@ fn a_library_imported_after_init_counts_the_module_among_its_users() {
     );
 }
 
+/// Writes the `options` library, which declares the sheet `brought`, into `home`.
+fn write_styled_library(home: &cranky_test_utils::TestHome) {
+    let lib = home.config_dir().as_path().join("lib");
+    std::fs::create_dir_all(&lib).unwrap();
+    let source = r#"return { metadata = function() return { styles = { "brought" } } end }"#;
+    std::fs::write(lib.join("options.lua"), source).unwrap();
+}
+
+/// A sheet a library declares counts the module that imports the library among the sheet's users,
+/// also when the import comes after `init`.
+#[test]
+fn the_sheet_of_a_library_counts_the_modules_that_import_it_among_its_users() {
+    let home = cranky_test_utils::TestHome::new("registry-library-sheet");
+    write_styled_library(&home);
+    for (file, source) in [("importer.lua", IMPORTER), LATE_IMPORTERS[0]] {
+        write_user_module(home.path(), file, source);
+    }
+    let (mut registry, _config) = loaded(
+        home.env(),
+        "[bar.main.options]\nleft = [\"importer\", \"late_lua\"]",
+    );
+    let sheet = StyleSheetName::new("brought").unwrap();
+    assert_eq!(
+        registry.modules_using_style(&sheet),
+        [ModuleName::new("importer")]
+    );
+
+    call_later(&mut registry, &ModuleName::new("late_lua"));
+
+    let mut users = registry.modules_using_style(&sheet);
+    users.sort_by_key(ToString::to_string);
+    assert_eq!(
+        users,
+        [ModuleName::new("importer"), ModuleName::new("late_lua")]
+    );
+}
+
 /// Calls the script function `later` of the one module `name`.
 fn call_later(registry: &mut ModuleRegistry, name: &ModuleName) {
     let id = registry.name_to_ids[name][0];

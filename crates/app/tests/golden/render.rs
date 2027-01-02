@@ -289,7 +289,7 @@ impl<'a> Stage<'a> {
             .with_bar_edge(scene.bar().edge().unwrap_or_default());
         Self {
             scene,
-            styles: style_resolver(scene.module().styles(), &scene.environment()),
+            styles: style_resolver(&scene.module().style_sheets(), &scene.environment()),
             interaction,
             pipeline: RenderPipeline::new(),
             engines: std::array::from_fn(|_| TaffyLayoutAdapter::default()),

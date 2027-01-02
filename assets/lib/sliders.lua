@@ -1,6 +1,10 @@
--- A slider row of the built-in modules. The `card`, `parts` and `slider` style sheets draw it.
+-- A slider row of the built-in modules. It declares the `slider` style sheet, and the `card` and `parts` ones come with `parts`.
 local parts = require("parts")
 local sliders = {}
+
+function sliders.metadata()
+	return { styles = { "slider" } }
+end
 
 -- A card with `title` and the node `value` in its band, over the nodes `icon` and `slider`.
 function sliders.row(title, icon, slider, value)

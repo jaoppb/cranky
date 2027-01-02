@@ -191,7 +191,8 @@ fn test_the_panel_loads_the_shared_sheets_before_its_own() {
             ModuleOptions::default(),
         );
 
-        let sheets: Vec<&str> = module.styles().iter().map(StyleSheetName::as_str).collect();
+        let styles = module.style_sheets();
+        let sheets: Vec<&str> = styles.iter().map(StyleSheetName::as_str).collect();
 
         assert_eq!(
             sheets,

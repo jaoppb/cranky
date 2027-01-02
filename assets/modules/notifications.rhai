@@ -9,7 +9,7 @@ let state = #{ available: false };
 fn metadata() {
     #{
         subscriptions: ["notifications"],
-        styles: ["parts", "notifications"]
+        styles: ["notifications"]
     }
 }
 

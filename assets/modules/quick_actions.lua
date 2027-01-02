@@ -84,7 +84,7 @@ function metadata()
 	end
 	return {
 		subscriptions = subscriptions,
-		styles = { "card", "parts", "slider", "quick_actions" },
+		styles = { "quick_actions" },
 	}
 end
 

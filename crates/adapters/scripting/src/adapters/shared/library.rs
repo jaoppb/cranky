@@ -2,6 +2,7 @@
 use crate::adapters::shared::old_names::{Syntax, old_names};
 use crate::ports::LibrarySourcePort;
 use cranky_module_runtime::ports::{DeprecatedName, LibraryRecord};
+use cranky_render::styling::domain::StyleSheetName;
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
@@ -82,6 +83,11 @@ impl Libraries {
     /// [`Self::note`], sorted.
     pub(in crate::adapters) fn deprecated(&self) -> Vec<DeprecatedName> {
         locked(&self.deprecated).iter().copied().collect()
+    }
+
+    /// Records the sheets the loaded library `name` declares.
+    pub(in crate::adapters) fn declare(&self, name: &str, sheets: &[StyleSheetName]) {
+        self.asked.declare(name, sheets);
     }
 
     /// The record of every name asked for, which later lookups keep filling.
