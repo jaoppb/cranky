@@ -17,6 +17,7 @@ mod dsl_popup;
 mod dsl_store;
 mod dsl_sys;
 mod dsl_systray;
+mod dsl_time;
 mod helpers;
 mod library;
 mod metadata;

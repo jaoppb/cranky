@@ -1,10 +1,11 @@
-//! What both engines share of `sys.format.time`: the time of the latest `time` signal a module
-//! was given, and how it is written.
+//! What both engines share of `sys.format.time` and `sys.time`: the time of the latest `time`
+//! signal a module was given, and how it is written.
 use cranky_events::signals::{SignalHub, SignalKind};
 use cranky_time::{Clock, LocalTime};
 use std::sync::{Arc, Mutex};
 
-/// The time `sys.format.time` writes: the latest the module was refreshed with.
+/// The time `sys.format.time` writes and `sys.time` reads: the latest the module was refreshed
+/// with.
 #[derive(Debug, Clone, Default)]
 pub(in crate::adapters) struct ScriptTime {
     latest: Arc<Mutex<Option<LocalTime>>>,
@@ -18,23 +19,21 @@ impl ScriptTime {
         }
     }
 
-    /// The latest time written as `pattern` says, or the system's time now when no `time` signal
-    /// has arrived yet, so a script has a time to show before the first one.
-    pub(in crate::adapters) fn format(&self, pattern: &str) -> String {
+    /// The latest time, or the system's time now when no `time` signal has arrived yet, so a
+    /// script has a time to show before the first one.
+    pub(in crate::adapters) fn latest(&self) -> LocalTime {
         let recorded = self.locked().clone();
-        recorded
-            .unwrap_or_else(|| Clock::new().now())
-            .format(pattern)
+        recorded.unwrap_or_else(|| Clock::new().now())
     }
 
-    /// The instant `unix_seconds` written as `pattern` says, in the zone of the latest time (the
-    /// system's before the first `time` signal).
+    /// The latest time written as `pattern` says.
+    pub(in crate::adapters) fn format(&self, pattern: &str) -> String {
+        self.latest().format(pattern)
+    }
+
+    /// The instant `unix_seconds` written as `pattern` says, in the zone of the latest time.
     pub(in crate::adapters) fn format_at(&self, pattern: &str, unix_seconds: i64) -> String {
-        let recorded = self.locked().clone();
-        recorded
-            .unwrap_or_else(|| Clock::new().now())
-            .at_second(unix_seconds)
-            .format(pattern)
+        self.latest().at_second(unix_seconds).format(pattern)
     }
 
     /// The slot, even when a holder panicked.

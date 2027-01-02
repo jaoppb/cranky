@@ -6,6 +6,7 @@
 //! every [`LocalTime`] names the [`Source`] its zone came from, down to UTC
 //! when nothing else can be read.
 
+mod calendar_date;
 pub mod civil;
 mod clock;
 pub mod environment;
@@ -17,6 +18,7 @@ pub mod tzif;
 pub mod utc;
 pub mod zone;
 
+pub use calendar_date::{CalendarDate, DateDuration, YEARS};
 pub use clock::Clock;
 pub use environment::Environment;
 pub use local_time::{LocalTime, Source};

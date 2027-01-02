@@ -7,6 +7,7 @@ mod api_format;
 mod api_notifications;
 mod api_store;
 mod api_systray;
+mod api_time;
 mod bar;
 mod bound_value;
 pub mod convert;
